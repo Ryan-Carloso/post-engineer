@@ -35,8 +35,8 @@ export const apiKeysI18nEn = {
   openCreate: 'New API key',
   createTitle: 'New API key',
   editTitle: 'Edit API key',
-  createSubtitle: 'Choose a name, the personas this key can act on, and whether publishing needs your approval.',
-  editSubtitle: 'Edit this key’s personas and approval mode.',
+  createSubtitle: 'Choose a name and the personas this key can act on. Whether publishing waits comes from each persona pipeline gate, never from the key.',
+  editSubtitle: 'Edit this key’s personas. Publishing waits only where a pipeline gate sits before scheduling.',
   nameLabel: 'Name',
   namePlaceholder: 'E.g. CheckTheFilings integration',
   personasHelp:

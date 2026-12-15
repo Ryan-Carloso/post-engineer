@@ -6,7 +6,7 @@ import { useCopyPrompt } from '@/lib/use-copy-prompt';
 import { Button } from '@/components/ui/button';
 import { INPUT_CLASS, SpinnerIcon } from '@/lib/ui';
 import { filterPromptSummaries } from '@/lib/prompt-search';
-import { PROMPT_SEARCH_MAX_LENGTH } from '@/lib/contracts/prompts';
+import { PROMPT_KINDS, PROMPT_SEARCH_MAX_LENGTH, legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
 import {
   useCreatePromptMutation,
   useDeletePromptMutation,
@@ -15,16 +15,19 @@ import {
 } from '@/lib/use-user-prompts';
 import { fetchPrompt, promptFailureKey, type PromptCallFailure, type PromptDraft } from '@/lib/user-prompts-client';
 import type { PromptSummary } from '@/lib/user-prompts-types';
-import UserPromptForm from './user-prompt-form';
+import UserPromptForm, { PROMPT_KIND_LABEL_KEYS, type UserPromptFormInitial } from './user-prompt-form';
 import UserPromptRow from './user-prompt-row';
 
-const EMPTY_DRAFT: PromptDraft = { title: '', prompt: '', visibility: 'private' };
+const EMPTY_DRAFT: UserPromptFormInitial = { title: '', prompt: '', kind: '', visibility: 'private' };
+
+const EMPTY_PROMPTS: PromptSummary[] = [];
 
 type FormState = { mode: 'new' } | { mode: 'edit'; slug: string; draft: PromptDraft };
 
 export default function MyPromptsSection(): React.ReactElement {
   const { t } = useI18n();
-  const query = useUserPromptsQuery();
+  const [kindFilter, setKindFilter] = useState<PromptKind | undefined>(undefined);
+  const query = useUserPromptsQuery(kindFilter);
   const createMutation = useCreatePromptMutation();
   const updateMutation = useUpdatePromptMutation();
   const deleteMutation = useDeletePromptMutation();
@@ -36,9 +39,9 @@ export default function MyPromptsSection(): React.ReactElement {
   const [search, setSearch] = useState('');
 
   const listing = query.data !== undefined && query.data.success ? query.data.body.prompts : null;
-  const displayable = (listing ?? []).filter((prompt) => prompt.source === 'own');
+  const displayable = listing === null ? EMPTY_PROMPTS : listing.filter((prompt) => prompt.source === 'own');
   const own = filterPromptSummaries(displayable, { q: search });
-  const searching = search.trim() !== '';
+  const searching = search.trim() !== '' || kindFilter !== undefined;
   const emptyMessage = own.length > 0 ? null : searching ? t('userPrompts.noResults') : t('userPrompts.empty');
   const busy =
     createMutation.isPending ||
@@ -73,6 +76,7 @@ export default function MyPromptsSection(): React.ReactElement {
       draft: {
         title: detail.title,
         prompt: detail.body,
+        kind: legacyPromptKind(detail.kind),
         visibility: detail.visibility,
       },
     });
@@ -87,6 +91,7 @@ export default function MyPromptsSection(): React.ReactElement {
           changes: {
             title: draft.title,
             prompt: draft.prompt,
+            kind: draft.kind,
             visibility: draft.visibility,
           },
         })
@@ -149,6 +154,25 @@ export default function MyPromptsSection(): React.ReactElement {
           {errorMessage}
         </p>
       ) : null}
+
+      {listing === null || (displayable.length === 0 && kindFilter === undefined) ? null : (
+        <select
+          value={kindFilter === undefined ? '' : kindFilter}
+          onChange={(event) =>
+            setKindFilter(event.target.value === '' ? undefined : (event.target.value as PromptKind))
+          }
+          aria-label={t('userPrompts.kindFilterLabel')}
+          data-testid="user-prompts-kind-filter"
+          className={INPUT_CLASS}
+        >
+          <option value="">{t('userPrompts.kindFilterAll')}</option>
+          {PROMPT_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {t(PROMPT_KIND_LABEL_KEYS[kind])}
+            </option>
+          ))}
+        </select>
+      )}
 
       {listing === null || displayable.length === 0 ? null : (
         <input

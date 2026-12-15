@@ -32,7 +32,7 @@ describe('persona pipeline client', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual({
       ok: true,
-      value: { version: 2, pipelineSlug: 'default', graph: { nodes: graph.nodes, edges: graph.edges }, counts: { ideas: { ready: 1, claimed: 0 } } },
+      value: { version: 2, pipelineSlug: 'default', name: 'Pipeline', isDefault: true, template: null, graph: { nodes: graph.nodes, edges: graph.edges }, counts: { ideas: { ready: 1, claimed: 0 } } },
     });
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ success: false }, false));
@@ -60,8 +60,8 @@ describe('persona pipeline client', () => {
       if (init?.method === 'PUT') {
         expect(url).toBe('/api/persona/pipeline');
         expect(init.headers).toEqual({ 'content-type': 'application/json' });
-        expect(JSON.parse(String(init.body))).toEqual({ personaId: PERSONA_ID, nodes: graph.nodes, edges: graph.edges });
-        return jsonResponse({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 5, nodes: graph.nodes, edges: graph.edges });
+        expect(JSON.parse(String(init.body))).toEqual({ personaId: PERSONA_ID, pipeline: 'my-flow', name: 'My flow', isDefault: false, nodes: graph.nodes, edges: graph.edges });
+        return jsonResponse({ success: true, pipeline: 'my-flow', name: 'My flow', isDefault: false, version: 5, template: { slug: 'default', name: 'Default pipeline', roles: [{ nodeId: 'ideas', role: 'Ideator', suggestedPromptKind: 'script' }] }, nodes: graph.nodes, edges: graph.edges });
       }
       return jsonResponse({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: { ideas: { ready: 4, claimed: 1 } } });
     });
@@ -74,8 +74,8 @@ describe('persona pipeline client', () => {
     const loaded = renderHook(() => usePersonaPipelineQuery(PERSONA_ID), { wrapper: QueryWrapper });
     await waitFor(() => expect(loaded.result.current.isSuccess).toBe(true));
     const saved = renderHook(() => useSavePersonaPipelineMutation(PERSONA_ID), { wrapper: QueryWrapper });
-    const result = await saved.result.current.mutateAsync(graph);
-    expect(result).toEqual({ ok: true, value: { version: 5, pipelineSlug: 'default', graph: { nodes: graph.nodes, edges: graph.edges }, counts: {} } });
+    const result = await saved.result.current.mutateAsync({ pipeline: 'my-flow', name: 'My flow', isDefault: false, nodes: graph.nodes, edges: graph.edges });
+    expect(result).toEqual({ ok: true, value: { version: 5, pipelineSlug: 'my-flow', name: 'My flow', isDefault: false, template: { slug: 'default', name: 'Default pipeline', roles: [{ nodeId: 'ideas', role: 'Ideator', suggestedPromptKind: 'script' }] }, graph: { nodes: graph.nodes, edges: graph.edges }, counts: {} } });
     await waitFor(() => {
       const current = client.getQueryData(['persona-pipeline', PERSONA_ID]) as { ok: true; value: { counts: unknown; version: number } };
       expect(current.value.version).toBe(5);
@@ -83,14 +83,15 @@ describe('persona pipeline client', () => {
     });
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ success: false }, false));
-    await expect(saved.result.current.mutateAsync(graph)).resolves.toEqual({ ok: false });
+    await expect(saved.result.current.mutateAsync({ pipeline: 'my-flow', name: 'My flow', isDefault: false, nodes: graph.nodes, edges: graph.edges })).resolves.toEqual({ ok: false });
   });
 
   it('does not save when the persona is still unsaved', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useSavePersonaPipelineMutation(null), { wrapper: wrapper() });
-    await expect(result.current.mutateAsync(defaultPersonaPipelineGraph())).resolves.toEqual({ ok: false });
+    const g = defaultPersonaPipelineGraph();
+    await expect(result.current.mutateAsync({ pipeline: 'default', name: 'Pipeline', isDefault: true, nodes: g.nodes, edges: g.edges })).resolves.toEqual({ ok: false });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

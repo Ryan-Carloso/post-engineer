@@ -1,8 +1,9 @@
-import type { PromptSource } from '@/lib/contracts/prompts';
+import type { PromptKind, PromptSource } from '@/lib/contracts/prompts';
 
 export interface PromptListFilter {
   q?: string;
   source?: PromptSource;
+  kind?: PromptKind;
 }
 
 interface Searchable {

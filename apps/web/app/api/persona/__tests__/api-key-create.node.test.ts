@@ -25,15 +25,22 @@ interface Calls {
   rpc: Array<{ fn: string; args: unknown }>;
   deletedPersonas: string[];
   removedPaths: string[][];
+  rolledBackTables: string[];
 }
 
-function mockDatabase(rpcError: { code: string } | null = null, deleteError: { code: string } | null = null): Calls {
-  const calls: Calls = { rpc: [], deletedPersonas: [], removedPaths: [] };
+function mockDatabase(
+  rpcErrors: { code: string } | { grant?: { code: string } | null; pipeline?: { code: string } | null } | null = null,
+  deleteError: { code: string } | null = null,
+): Calls {
+  const calls: Calls = { rpc: [], deletedPersonas: [], removedPaths: [], rolledBackTables: [] };
   let createdId = '';
+  const grantError = rpcErrors !== null && 'grant' in rpcErrors ? rpcErrors.grant ?? null : rpcErrors;
+  const pipelineError = rpcErrors !== null && 'pipeline' in rpcErrors ? rpcErrors.pipeline ?? null : null;
   const client = {
     rpc: vi.fn(async (fn: string, args: unknown) => {
       calls.rpc.push({ fn, args });
-      return { data: null, error: rpcError };
+      const error = fn === 'save_persona_pipeline' ? pipelineError : grantError;
+      return { data: null, error };
     }),
     storage: {
       from: () => ({
@@ -50,6 +57,19 @@ function mockDatabase(rpcError: { code: string } | null = null, deleteError: { c
       }
       if (table === 'persona_default_accounts') {
         return { delete: () => ({ eq: async () => ({ error: null }) }), insert: () => ({ error: null }) };
+      }
+      if (table === 'schedules' || table === 'scheduled_posts' || table === 'post_metrics') {
+        const builder: Record<string, unknown> = {
+          select: vi.fn(() => builder),
+          delete: vi.fn(() => {
+            calls.rolledBackTables.push(table);
+            return builder;
+          }),
+          in: vi.fn(() => builder),
+          eq: vi.fn(() => builder),
+          then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
+        };
+        return builder;
       }
       return {
         insert: (values: { id: string }) => {
@@ -105,9 +125,8 @@ describe('POST /api/persona with an API key', () => {
     const body = (await response.json()) as { personaId?: string };
 
     expect(response.status).toBe(200);
-    expect(calls.rpc).toEqual([
-      { fn: 'grant_created_persona_to_api_key', args: { p_user_id: USER_ID, p_api_key_id: 'key-1', p_persona_id: body.personaId } },
-    ]);
+    expect(calls.rpc.map((call) => call.fn)).toEqual(['save_persona_pipeline', 'grant_created_persona_to_api_key']);
+    expect(calls.rpc[1]?.args).toEqual({ p_user_id: USER_ID, p_api_key_id: 'key-1', p_persona_id: body.personaId });
     expect(calls.deletedPersonas).toEqual([]);
   });
 
@@ -121,7 +140,7 @@ describe('POST /api/persona with an API key', () => {
     const response = await POST(createRequest());
 
     expect(response.status).toBe(200);
-    expect(calls.rpc).toEqual([]);
+    expect(calls.rpc.map((call) => call.fn)).toEqual(['save_persona_pipeline']);
   });
 
   it('removes the persona and its photo when the grant fails', async () => {
@@ -130,10 +149,11 @@ describe('POST /api/persona with an API key', () => {
     signIn({ isApiKey: true, keyId: 'key-1', personaIds: [ALLOWED_ID] });
 
     const response = await POST(createRequest(true));
-    const body = (await response.json()) as { success: boolean; error?: string };
+    const body = (await response.json()) as { success: boolean; error?: string; code?: string };
 
     expect(response.status).toBe(500);
     expect(body.success).toBe(false);
+    expect(body.code).toBe('INTERNAL_ERROR');
     expect(body.error).toBe('Failed to give the API key access to the new persona.');
     expect(calls.deletedPersonas).toHaveLength(1);
     expect(calls.removedPaths.filter((paths) => paths.some((path) => path.endsWith('/photo.png')))).toHaveLength(1);
@@ -167,7 +187,7 @@ describe('POST /api/persona with an API key', () => {
     const response = await POST(createRequest());
 
     expect(response.status).toBe(500);
-    expect(calls.rpc).toEqual([]);
+    expect(calls.rpc.map((call) => call.fn)).toEqual(['save_persona_pipeline']);
     expect(calls.deletedPersonas).toHaveLength(1);
   });
 });

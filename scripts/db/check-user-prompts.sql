@@ -91,6 +91,32 @@ select pg_temp.expect_state(
     values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'long-body', 'T', repeat('x', 20001))$$,
   '23514', 'an over-long body is rejected');
 
+select pg_temp.expect_value(
+  $$select kind from public.user_prompts where id = 'cccccccc-cccc-cccc-cccc-cccccccccc01'$$,
+  'general', 'a prompt that omits kind defaults to general (141)');
+
+insert into public.user_prompts (id, owner_id, slug, title, body, kind)
+values ('cccccccc-cccc-cccc-cccc-cccccccccc03', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'video-prompt', 'Video', 'Video body', 'video');
+select pg_temp.expect_value(
+  $$select kind from public.user_prompts where id = 'cccccccc-cccc-cccc-cccc-cccccccccc03'$$,
+  'video', 'a prompt can carry an explicit kind (141)');
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body, kind)
+    values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'bogus-kind', 'T', 'B', 'bogus')$$,
+  '23514', 'an unknown prompt kind is rejected (141)');
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body, kind)
+    values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'null-kind', 'T', 'B', null)$$,
+  '23502', 'an explicit null prompt kind is rejected (141)');
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body, kind)
+    values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'image-kind', 'T', 'B', 'image')$$,
+  'ok', 'the image kind is accepted (141)');
+select pg_temp.expect_state(
+  $$insert into public.user_prompts (owner_id, slug, title, body, kind)
+    values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'script-kind', 'T', 'B', 'script')$$,
+  'ok', 'the script kind is accepted (141)');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
 select pg_temp.expect_state(

@@ -18,18 +18,20 @@ async function grantToKey(keyId: string | undefined, created: CreatedPersona): P
   return error === null ? null : { cause: error };
 }
 
+export type GrantCreatorKeyResult = { ok: true } | { ok: false; cause: unknown };
+
 export async function grantCreatorKey(
   supabase: SupabaseClient,
   creator: PersonaCreator,
   created: CreatedPersona,
-): Promise<boolean> {
-  if (creator.isApiKey !== true) return true;
+): Promise<GrantCreatorKeyResult> {
+  if (creator.isApiKey !== true) return { ok: true };
   const failure = await grantToKey(creator.keyId, created);
-  if (failure === null) return true;
+  if (failure === null) return { ok: true };
   logger.error('[api/persona] key grant failed; rolling back creation', failure.cause, {
     keyId: creator.keyId,
     personaId: created.personaId,
   });
   await rollbackCreatedPersona(supabase, created, '[api/persona] creation rollback failed after key grant');
-  return false;
+  return { ok: false, cause: failure.cause };
 }

@@ -228,7 +228,7 @@ The same API key works everywhere.
 
 23 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
 
-- `personas` — Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node. Actions: `list`, `get`, `get_pipeline`.
+- `personas` — Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node and the matched template (default, auto or review-first). Actions: `list`, `get`, `get_pipeline`.
 - `personas_write` — Create, update and delete personas (avatar, language, niche) and save a pipeline graph. Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `create`, `update`, `delete`, `set_pipeline`.
 - `persona_media` — A persona's identity card and the image prompts rendered from it, for your own image tool. Actions: `get_card`, `render_prompt`.
 - `persona_bible` — Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`.
@@ -247,8 +247,8 @@ The same API key works everywhere.
 - `scripts_write` — Save a script draft for a persona with its outfit and sources, review it, take the next approved script to make the video, or give it back. Actions: `create`, `review`, `next`, `release`.
 - `experiments` — Compare your prompts inside each publishing account: per account, each prompt version with its results. Actions: `results`.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
-- `prompts` — The prompt library, read-only: list and read prompts, read their version history, and see which personas use one. Actions: `list`, `get`, `versions`, `personas`.
-- `prompts_write` — Write your own prompts: create, update, delete and restore versions, and link a prompt to personas. A public prompt never shows who uses it. Actions: `create`, `update`, `delete`, `restore`, `link_personas`.
+- `prompts` — The prompt library, read-only: list prompts (optionally filtered by kind: script, video, image or general) and read one by slug, read their version history, and see which personas use one. Actions: `list`, `get`, `versions`, `personas`.
+- `prompts_write` — Write your own prompts: create (with a kind: script, video, image or general), update, delete and restore versions, and link a prompt to personas. A public prompt never shows who uses it. Actions: `create`, `update`, `delete`, `restore`, `link_personas`.
 - `pipeline_posts` — The persona pipeline queue, read-only: what waits on a pipeline (ready and claimed totals, oldest ready time) without claiming it. Actions: `queue`.
 - `pipeline_posts_write` — Work the persona pipeline: enqueue an item, claim the next one at a node and submit it. A human approval gate is decided by the owner on the site. A missing persona permission returns 403 and nothing moves. Actions: `enqueue`, `claim`, `submit`.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs` (GitHub PRs become posts), `/full-setup` (full setup becomes posts).

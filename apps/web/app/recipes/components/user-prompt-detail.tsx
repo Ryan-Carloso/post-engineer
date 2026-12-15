@@ -7,9 +7,11 @@ import { SpinnerIcon } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { fetchPrompt, promptFailureKey } from '@/lib/user-prompts-client';
 import { userPromptDetailKey } from '@/lib/use-user-prompts';
+import { legacyPromptKind } from '@/lib/contracts/prompts';
 import CopyPromptBlock from '../copy-prompt-block';
 import PromptPersonasSection from './prompt-personas-section';
 import PromptVersionHistory from './prompt-version-history';
+import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
 
 export default function UserPromptDetail({ slug }: { slug: string }): React.ReactElement {
   const { t } = useI18n();
@@ -49,6 +51,7 @@ export default function UserPromptDetail({ slug }: { slug: string }): React.Reac
   }
 
   const prompt = result.body.prompt;
+  const promptKind = legacyPromptKind(prompt.kind);
   const isPublic = prompt.visibility === 'public';
 
   return (
@@ -77,6 +80,9 @@ export default function UserPromptDetail({ slug }: { slug: string }): React.Reac
         <span className="text-xs font-semibold text-muted-text">
           {t('userPrompts.versionLabel', { version: prompt.version })}
         </span>
+        <span className="text-xs font-semibold text-muted-text" data-testid="user-prompt-detail-kind">
+          {t('userPrompts.kindLabel')}: {t(PROMPT_KIND_LABEL_KEYS[promptKind])}
+        </span>
       </div>
       <h1 className="mt-3 text-4xl font-black tracking-tight wrap-break-word text-ink sm:text-5xl">{prompt.title}</h1>
       <p className="mt-2 font-mono text-sm text-muted-text">{prompt.slug}</p>
@@ -91,6 +97,7 @@ export default function UserPromptDetail({ slug }: { slug: string }): React.Reac
           currentVersion={prompt.version}
           currentTitle={prompt.title}
           currentBody={prompt.body}
+          currentKind={promptKind}
         />
       ) : null}
     </div>

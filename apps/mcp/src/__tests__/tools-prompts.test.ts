@@ -16,7 +16,7 @@ import { COMMUNITY_PROMPT_NOTICE, MCP_RECIPES_KNOWN_HEADER, recipeRunText } from
 
 const BASE_URL = 'https://api.example.test';
 
-const SHAPE = { source: 'own', visibility: 'public', verified: false } as const;
+const SHAPE = { source: 'own', visibility: 'public', kind: 'general', verified: false } as const;
 
 const CATALOG = [
   { slug: 'daily-news', title: 'Daily news becomes a video', ...SHAPE },
@@ -142,21 +142,34 @@ describe('handleListPrompts', () => {
     expect(requestedUrls()).toEqual(['/api/prompts?q=daily+news&source=community']);
   });
 
+  it('sends the kind as a query parameter and normalizes a legacy catalog without kind', async () => {
+    await handleListPrompts(client(), { kind: 'script' });
+    expect(requestedUrls()).toEqual(['/api/prompts?kind=script']);
+    fetchMock.mockResolvedValueOnce(
+      json(200, { success: true, prompts: [{ slug: 'x', title: 'X', source: 'own', visibility: 'private', verified: false }] }),
+    );
+    const legacy = await handleListPrompts(client());
+    expect(JSON.parse(textOf(legacy))[0]).toMatchObject({ slug: 'x', kind: 'general' });
+  });
+
   it('sends no query string when the filters are empty', async () => {
     await handleListPrompts(client(), { query: '   ' });
     expect(requestedUrls()).toEqual(['/api/prompts']);
   });
 
-  it('rejects an unknown source and an over-long query before any request', async () => {
+  it('rejects an unknown source, an unknown kind and an over-long query before any request', async () => {
     const unknownSource = await handleListPrompts(client(), { source: 'mine' });
+    const unknownKind = await handleListPrompts(client(), { kind: 'approved' });
     const longQuery = await handleListPrompts(client(), { query: 'x'.repeat(101) });
     expect(unknownSource.isError).toBe(true);
+    expect(unknownKind.isError).toBe(true);
+    expect(textOf(unknownKind)).toContain('kind');
     expect(longQuery.isError).toBe(true);
     expect(requestedPaths()).toEqual([]);
   });
 
-  it('takes an optional query and source for list and only a slug for get', () => {
-    expect(Object.keys(ListPromptsShape)).toEqual(['query', 'source']);
+  it('takes an optional query, source and kind for list and only a slug for get', () => {
+    expect(Object.keys(ListPromptsShape)).toEqual(['query', 'source', 'kind']);
     expect(Object.keys(GetPromptShape)).toEqual(['slug', 'persona', 'account', 'topic']);
   });
 });
@@ -239,14 +252,14 @@ describe('prompt tools over MCP', () => {
       const { tools } = await mcp.listTools();
       const prompts = tools.find((tool) => tool.name === 'prompts');
       expect(Object.keys(prompts?.inputSchema.properties ?? {}).sort()).toEqual([
-        'account', 'action', 'before', 'limit', 'persona', 'query', 'slug', 'source', 'topic', 'version',
+        'account', 'action', 'before', 'kind', 'limit', 'persona', 'query', 'slug', 'source', 'topic', 'version',
       ]);
       expect(prompts?.inputSchema.required ?? []).toEqual([]);
       expect(prompts?.description).toContain('get (slug)');
       expect(prompts?.description).not.toContain('restore (');
       const write = tools.find((tool) => tool.name === 'prompts_write');
       expect(Object.keys(write?.inputSchema.properties ?? {}).sort()).toEqual([
-        'action', 'expectedCurrentVersion', 'personas', 'prompt', 'slug', 'title', 'version', 'visibility',
+        'action', 'expectedCurrentVersion', 'kind', 'personas', 'prompt', 'slug', 'title', 'version', 'visibility',
       ]);
       expect(write?.inputSchema.required).toEqual(['action']);
       expect(write?.description).toContain('restore (slug, version, expectedCurrentVersion)');

@@ -97,6 +97,17 @@ function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?
       updated.push(values);
       return { eq: vi.fn(() => ({ eq: vi.fn(async () => ({ error: failure })) })) };
     }),
+    delete: vi.fn(() => ({ eq: vi.fn(() => ({ eq: vi.fn(async () => ({ error: null })) })) })),
+  };
+  const chainable = () => {
+    const builder: Record<string, unknown> = {
+      select: vi.fn(() => builder),
+      delete: vi.fn(() => builder),
+      in: vi.fn(() => builder),
+      eq: vi.fn(() => builder),
+      then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
+    };
+    return builder;
   };
   const socialAccounts = {
     select: vi.fn(() => ({
@@ -108,6 +119,7 @@ function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?
     insert: vi.fn(() => ({ error: null })),
   };
   const client = {
+    rpc: vi.fn(async () => ({ data: null, error: null })),
     auth: { getUser: vi.fn(async () => ({ data: { user: { id: USER_ID } }, error: null })) },
     storage: {
       from: vi.fn(() => ({
@@ -121,7 +133,8 @@ function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?
     from: vi.fn((table: string) => {
       if (table === 'personas') return personas;
       if (table === 'social_accounts') return socialAccounts;
-      return binding;
+      if (table === 'persona_default_accounts') return binding;
+      return chainable();
     }),
   };
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);

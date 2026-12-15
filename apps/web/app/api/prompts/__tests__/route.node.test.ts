@@ -85,8 +85,8 @@ describe('GET /api/prompts', () => {
     const body = (await response.json()) as { prompts: Array<Record<string, unknown>> };
     expect(ListPromptsResponseSchema.safeParse(body).success).toBe(true);
     expect(body.prompts).toEqual([
-      { slug: 'mine', title: 'Mine', source: 'own', visibility: 'private', verified: false },
-      { slug: 'bobs-shared', title: 'Bobs shared', source: 'community', visibility: 'public', verified: false },
+      { slug: 'mine', title: 'Mine', source: 'own', visibility: 'private', kind: 'general', verified: false },
+      { slug: 'bobs-shared', title: 'Bobs shared', source: 'community', visibility: 'public', kind: 'general', verified: false },
     ]);
     expect(JSON.stringify(body)).not.toContain('bobs-private');
     expect(JSON.stringify(body)).not.toContain('Community text');
@@ -197,6 +197,68 @@ describe('GET /api/prompts', () => {
     expect(community.prompts.map((entry) => entry.slug)).toEqual(['theirs']);
   });
 
+  it('filters by kind in the database, combined with search and source', async () => {
+    const db = seedDb([
+      { owner_id: ALICE, slug: 'script-mine', title: 'Weekly Script', body: 'a', kind: 'script' },
+      { owner_id: ALICE, slug: 'general-mine', title: 'Weekly Notes', body: 'a', kind: 'general' },
+      { ...publicRow(BOB, 'script-theirs', 'Weekly Script'), kind: 'script' },
+      { ...publicRow(BOB, 'video-theirs', 'Weekly Video'), kind: 'video' },
+    ]);
+    authenticatedAs(ALICE);
+    const script = (await (await listPrompts(request('/api/prompts?kind=script'))).json()) as { prompts: Array<{ slug: string; kind: string }> };
+    expect(script.prompts.map((entry) => entry.slug).sort()).toEqual(['script-mine', 'script-theirs']);
+    expect(db.queries.some((query) => query.includes('eq kind=script'))).toBe(true);
+    const ownScript = (await (await listPrompts(request('/api/prompts?kind=script&source=own&q=weekly'))).json()) as { prompts: Array<{ slug: string }> };
+    expect(ownScript.prompts.map((entry) => entry.slug)).toEqual(['script-mine']);
+    const communityScript = (await (await listPrompts(request('/api/prompts?kind=script&source=community'))).json()) as { prompts: Array<{ slug: string }> };
+    expect(communityScript.prompts.map((entry) => entry.slug)).toEqual(['script-theirs']);
+  });
+
+  it('finds a kind match beyond the newest 200 because the kind filter runs in the database before the cap', async () => {
+    const filler = Array.from({ length: 205 }, (_, index) => ({
+      owner_id: BOB,
+      slug: `filler-${index}`,
+      title: `Filler ${index}`,
+      body: 'x',
+      visibility: 'public' as const,
+      kind: 'general' as const,
+    }));
+    const oldest = {
+      owner_id: BOB,
+      slug: 'needle-script',
+      title: 'Needle',
+      body: 'x',
+      visibility: 'public' as const,
+      kind: 'script' as const,
+      created_at: '2020-01-01T00:00:00.000Z',
+    };
+    seedDb([oldest, ...filler]);
+    authenticatedAs(ALICE);
+    const everything = (await (await listPrompts(request('/api/prompts?source=community'))).json()) as { prompts: Array<{ slug: string }> };
+    const scripted = (await (await listPrompts(request('/api/prompts?source=community&kind=script'))).json()) as { prompts: Array<{ slug: string }> };
+    expect(everything.prompts.map((entry) => entry.slug)).not.toContain('needle-script');
+    expect(scripted.prompts.map((entry) => entry.slug)).toEqual(['needle-script']);
+  });
+
+  it('keeps hiding a community prompt whose slug an own prompt of another kind shadows', async () => {
+    seedDb([
+      { owner_id: ALICE, slug: 'clash', title: 'Own clash', body: 'a', kind: 'video' },
+      { ...publicRow(BOB, 'clash', 'Community clash'), kind: 'script' },
+    ]);
+    authenticatedAs(ALICE);
+    const body = (await (await listPrompts(request('/api/prompts?kind=script'))).json()) as { prompts: Array<{ slug: string }> };
+    expect(body.prompts.map((entry) => entry.slug)).not.toContain('clash');
+  });
+
+  it('rejects an unknown kind with 400 before reading the database', async () => {
+    const db = seedDb();
+    authenticatedAs(ALICE);
+    const response = await listPrompts(request('/api/prompts?kind=approved'));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'VALIDATION_FAILED', field: 'kind' });
+    expect(db.queries).toEqual([]);
+  });
+
   it('rejects an unknown source, an unknown parameter and an over-long query with 400 before reading the database', async () => {
     const db = seedDb();
     authenticatedAs(ALICE);
@@ -212,7 +274,7 @@ describe('GET /api/prompts', () => {
     scopedKeyOf(ALICE);
     const body = (await (await listPrompts(request('/api/prompts'))).json()) as { prompts: Array<{ slug: string; source: string }> };
     expect(body.prompts.filter((entry) => entry.slug === 'mine-shared')).toEqual([
-      { slug: 'mine-shared', title: 'Mine shared', source: 'community', visibility: 'public', verified: false },
+      { slug: 'mine-shared', title: 'Mine shared', source: 'community', visibility: 'public', kind: 'general', verified: false },
     ]);
   });
 
@@ -267,7 +329,7 @@ describe('POST /api/prompts', () => {
     expect(GetPromptResponseSchema.safeParse(body).success).toBe(true);
     expect(body).toEqual({
       success: true,
-      prompt: { slug: 'title', title: 'Title', source: 'own', visibility: 'private', verified: false, prompt: 'Body text', body: 'Body text', versionId: db.versions[0]?.id, version: 1 },
+      prompt: { slug: 'title', title: 'Title', source: 'own', visibility: 'private', kind: 'general', verified: false, prompt: 'Body text', body: 'Body text', versionId: db.versions[0]?.id, version: 1 },
     });
     expect(db.rows).toHaveLength(1);
     expect(db.rows[0].owner_id).toBe(ALICE);
@@ -280,6 +342,35 @@ describe('POST /api/prompts', () => {
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ prompt: { visibility: 'public' } });
     expect(db.rows[0].visibility).toBe('public');
+  });
+
+  it('creates a prompt with the kind the caller sent, version included', async () => {
+    const db = seedDb();
+    authenticatedAs(ALICE);
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: { ...valid, kind: 'script' } }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ prompt: { kind: 'script' } });
+    expect(db.rows[0].kind).toBe('script');
+    expect(db.versions[0]?.kind).toBe('script');
+  });
+
+  it('creates an old-client prompt without kind as general through the route adapter', async () => {
+    const db = seedDb();
+    authenticatedAs(ALICE);
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: valid }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ prompt: { kind: 'general' } });
+    expect(db.rows[0].kind).toBe('general');
+  });
+
+  it('returns 400 for an unknown kind without writing anything', async () => {
+    const db = seedDb();
+    authenticatedAs(ALICE);
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: { ...valid, kind: 'approved' } }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'VALIDATION_FAILED', field: 'kind' });
+    expect(db.rows).toEqual([]);
+    expect(db.queries).toEqual([]);
   });
 
   it('derives the slug from the title, stripping accents', async () => {
@@ -501,6 +592,28 @@ describe('PATCH /api/prompts/[slug]', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ prompt: { title: 'New', prompt: 'new body', body: 'new body', visibility: 'private' } });
     expect(db.rows[0]).toMatchObject({ title: 'New', body: 'new body' });
+  });
+
+  it('accepts a kind-only patch and versions it', async () => {
+    const db = seedDb([{ owner_id: ALICE, slug: 'mine', title: 'T', body: 'a', kind: 'general' }]);
+    authenticatedAs(ALICE);
+    const response = await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body: { kind: 'video' } }), slugContext('mine'));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ prompt: { kind: 'video', body: 'a' } });
+    expect(db.rows[0].kind).toBe('video');
+    expect(db.versions).toHaveLength(2);
+    expect(db.versions[1]).toMatchObject({ body: 'a', kind: 'video' });
+  });
+
+  it('names kind in the empty patch error and rejects an unknown kind', async () => {
+    seedDb([{ owner_id: ALICE, slug: 'mine', title: 'T', body: 'a' }]);
+    authenticatedAs(ALICE);
+    const empty = await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body: {} }), slugContext('mine'));
+    expect(empty.status).toBe(400);
+    expect(await empty.json()).toMatchObject({ error: expect.stringContaining('at least one of title, prompt, kind or visibility') });
+    const invalid = await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body: { kind: 'approved' } }), slugContext('mine'));
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ code: 'VALIDATION_FAILED', field: 'kind' });
   });
 
   it('makes a prompt public and private again with no review in between', async () => {

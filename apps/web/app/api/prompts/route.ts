@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { CreateUserPromptBodySchema, promptSlugCandidate, promptSlugFromTitle } from '@/lib/contracts/prompts';
+import {
+  CreateUserPromptBodySchema,
+  legacyPromptKind,
+  promptSlugCandidate,
+  promptSlugFromTitle,
+} from '@/lib/contracts/prompts';
 import { filterPromptSummaries, searchTerms } from '@/lib/prompt-search';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -29,16 +34,20 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (!filter.ok) return filter.response;
   try {
     const db = createSupabaseServiceClient();
-    const { source } = filter.filter;
+    const { source, kind } = filter.filter;
     const terms = searchTerms(filter.filter.q);
     const wantsOwn = source === undefined || source === 'own';
     const wantsCommunity = source === undefined || source === 'community';
     const reader = caller.access === 'public' ? null : caller.userId;
-    const own = !wantsOwn || reader === null ? [] : await listOwnUserPrompts(db, reader, terms);
-    const publicPrompts = wantsCommunity ? await listPublicUserPrompts(db, terms) : [];
+    const own = !wantsOwn || reader === null ? [] : await listOwnUserPrompts(db, reader, terms, kind);
+    const publicPrompts = wantsCommunity ? await listPublicUserPrompts(db, terms, kind) : [];
     const slugOwner = wantsCommunity ? reader : null;
     const ownSlugs =
-      slugOwner === null ? [] : wantsOwn && terms.length === 0 ? own.map((row) => row.slug) : await listOwnPromptSlugs(db, slugOwner);
+      slugOwner === null
+        ? []
+        : wantsOwn && terms.length === 0 && kind === undefined
+          ? own.map((row) => row.slug)
+          : await listOwnPromptSlugs(db, slugOwner);
     const taken = new Set(ownSlugs);
     const community = publicPrompts
       .filter((row) => (reader === null || row.owner_id !== reader) && !taken.has(row.slug))
@@ -63,6 +72,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const parsed = await readJsonBody(request, CreateUserPromptBodySchema, POST_ROUTE);
   if (!parsed.ok) return parsed.response;
   const { title, prompt, visibility } = parsed.body;
+  const kind = legacyPromptKind(parsed.body.kind);
   const base = promptSlugFromTitle(title);
   if (base === null) {
     return apiErrorResponse(400, 'title: The title must carry at least one letter or digit to name the prompt.', {
@@ -80,6 +90,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
         slug,
         title,
         prompt,
+        kind,
         visibility: wantedVisibility,
       });
       if (outcome.kind === 'saved') {

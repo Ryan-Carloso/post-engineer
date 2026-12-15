@@ -18,7 +18,14 @@ import {
   PersonaPageError,
   usePersonaEditForm,
 } from './persona-form-parts';
-import { SparklesIcon } from '@/lib/ui';
+import { INPUT_CLASS, SparklesIcon } from '@/lib/ui';
+import { usePersonaStore } from '@/lib/store';
+import {
+  PIPELINE_TEMPLATES,
+  PIPELINE_TEMPLATE_SLUGS,
+  type PipelineTemplateSlug,
+} from '@/lib/contracts/persona-pipeline-templates';
+import type { TranslationKey } from '@/lib/i18n';
 
 export default function PersonaPage() {
   return (
@@ -60,6 +67,7 @@ const PersonaPageContent = () => {
           <PersonaIdentityCardSection personaId={editingPersonaId} />
           <PersonaMemorySection key={`memory-${editingPersonaId ?? 'new'}`} personaId={editingPersonaId} />
           <PersonaPreferencesSection />
+          {editingPersonaId === null ? <PersonaPipelineTemplateField /> : null}
           <PersonaPublishingAccountsSection personaId={editingPersonaId ?? undefined} />
           <PersonaSubmit editId={editId} />
           <PersonaFeedback />
@@ -68,6 +76,47 @@ const PersonaPageContent = () => {
     </FormProvider>
   );
 }
+
+const TEMPLATE_NAME_KEYS: Record<PipelineTemplateSlug, TranslationKey> = {
+  default: 'personaPipeline.templateNameDefault',
+  auto: 'personaPipeline.templateNameAuto',
+  'review-first': 'personaPipeline.templateNameReviewFirst',
+};
+
+const PersonaPipelineTemplateField = () => {
+  const { t } = useI18n();
+  const pipelineTemplate = usePersonaStore((s) => s.pipelineTemplate);
+  const setPipelineTemplate = usePersonaStore((s) => s.setPipelineTemplate);
+  return (
+    <section className="space-y-4 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
+      <div>
+        <label htmlFor="persona-pipeline-template" className="text-md block font-medium text-ink">
+          {t('personaPipeline.templateLabel')}
+        </label>
+        <p className="mt-1 text-xs leading-5 text-muted-text">{t('personaPipeline.templateHint')}</p>
+      </div>
+      <select
+        id="persona-pipeline-template"
+        name="pipelineTemplate"
+        data-testid="persona-pipeline-template"
+        data-error-field="pipelineTemplate"
+        className={INPUT_CLASS}
+        value={pipelineTemplate}
+        onChange={(event) => {
+          const value = event.target.value;
+          const slug = PIPELINE_TEMPLATE_SLUGS.find((candidate) => candidate === value);
+          if (slug !== undefined) setPipelineTemplate(slug);
+        }}
+      >
+        {PIPELINE_TEMPLATE_SLUGS.map((slug) => (
+          <option key={slug} value={slug}>
+            {t(TEMPLATE_NAME_KEYS[slug])} — {PIPELINE_TEMPLATES[slug].description}
+          </option>
+        ))}
+      </select>
+    </section>
+  );
+};
 
 const PersonaHeader = ({ editing }: { editing: boolean }) => {
   const { t } = useI18n();

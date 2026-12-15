@@ -20,6 +20,7 @@ import {
   type PromptChanges,
   type PromptDraft,
 } from '@/lib/user-prompts-client';
+import type { PromptKind } from '@/lib/contracts/prompts';
 
 type Listing = Awaited<ReturnType<typeof fetchPrompts>>;
 
@@ -52,8 +53,12 @@ export const promptVersionQueryOptions = (slug: string, version: number) =>
     staleTime: 60_000,
   });
 
-export function useUserPromptsQuery(): UseQueryResult<Listing, Error> {
-  return useQuery<Listing, Error>({ queryKey: USER_PROMPTS_KEY, queryFn: fetchPrompts, staleTime: 30_000 });
+export function useUserPromptsQuery(kind?: PromptKind): UseQueryResult<Listing, Error> {
+  return useQuery<Listing, Error>({
+    queryKey: kind === undefined ? USER_PROMPTS_KEY : [...USER_PROMPTS_KEY, 'kind', kind],
+    queryFn: () => fetchPrompts(kind),
+    staleTime: 30_000,
+  });
 }
 
 function useInvalidatingMutation<Input, Body>(

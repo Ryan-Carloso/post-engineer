@@ -67,13 +67,16 @@ function mockSupabase(overrides: {
   uploadError?: { message: string } | null;
   insertError?: { message: string } | null;
   socialAccounts?: Array<{ provider: string; provider_account_id: string }>;
-  bindingError?: { message: string } | null;
+  bindingError?: { message: string; code?: string } | null;
   existingPersonas?: number;
   countError?: { message: string } | null;
+  pipelineError?: { message: string; code?: string } | null;
+  rpcCalls?: Array<{ fn: string; args: Record<string, unknown> }>;
 } = {}) {
   const uploaded: Array<{ path: string; options: { contentType: string } }> = [];
   const inserted: Array<Record<string, unknown>> = [];
   const bindingRows: Array<Record<string, unknown>> = [];
+  const rpcCalls = overrides.rpcCalls ?? [];
 
   vi.mocked(putR2Object).mockImplementation(async (key: string, _body: Uint8Array, contentType: string) => {
     if (overrides.uploadError) throw new Error(overrides.uploadError.message);
@@ -139,8 +142,21 @@ function mockSupabase(overrides: {
     }),
   };
 
+  const chainable = () => {
+    const builder: Record<string, unknown> = {
+      select: vi.fn(() => builder),
+      delete: vi.fn(() => builder),
+      in: vi.fn(() => builder),
+      eq: vi.fn(() => builder),
+      then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
+    };
+    return builder;
+  };
+
   const defaultFrom = {
     insert: personasFrom.insert,
+    select: vi.fn(() => chainable()),
+    delete: vi.fn(() => chainable()),
   };
 
   const client = {
@@ -150,11 +166,19 @@ function mockSupabase(overrides: {
         error: null,
       })),
     },
+    rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
+      rpcCalls.push({ fn, args });
+      if (fn === 'save_persona_pipeline' && overrides.pipelineError) {
+        return { data: null, error: overrides.pipelineError };
+      }
+      return { data: null, error: null };
+    }),
     storage: { from: vi.fn(() => storageFrom) },
     from: vi.fn((table: string) => {
       if (table === 'personas') return personasFrom;
       if (table === 'social_accounts') return socialAccountsFrom;
       if (table === 'persona_default_accounts') return bindingFrom;
+      if (table === 'schedules' || table === 'scheduled_posts' || table === 'post_metrics') return defaultFrom;
       return defaultFrom;
     }),
   };
@@ -165,7 +189,7 @@ function mockSupabase(overrides: {
     error: null,
   });
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-  return { client, uploaded, inserted, bindingRows };
+  return { client, uploaded, inserted, bindingRows, rpcCalls };
 }
 
 function formRequest(fields: Record<string, string>, files: File[] = [], opts: { omitBinding?: boolean } = {}): Request {

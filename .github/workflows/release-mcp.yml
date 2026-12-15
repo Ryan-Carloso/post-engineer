@@ -185,11 +185,44 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
+  probe:
     needs: build
     if: github.repository == 'Ryan-Carloso/post-engineer' && github.ref == 'refs/heads/main' && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && needs.build.outputs.exists == 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+
+      - name: Probe production API capabilities
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 60 -o "$RUNNER_TEMP/openapi.json" "https://post-engineer.com/openapi.json"
+          node -e "
+            const spec = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'));
+            const fail = (msg) => { console.error('::error::' + msg); process.exit(1); };
+            if (!spec.paths || !spec.paths['/api/persona/pipeline']) fail('production openapi.json has no /api/persona/pipeline path');
+            const pipelineText = JSON.stringify(spec.paths['/api/persona/pipeline']);
+            if (!pipelineText.includes('\"template\"')) fail('production pipeline schema has no template field');
+            const promptsText = JSON.stringify(spec.paths['/api/prompts'] || {});
+            if (!promptsText.includes('\"kind\"')) fail('production prompt schema has no kind field');
+            const allText = JSON.stringify(spec);
+            for (const kind of ['script', 'video', 'image', 'general']) {
+              if (!allText.includes('\"' + kind + '\"')) fail('production openapi.json is missing prompt kind ' + kind);
+            }
+            console.log('production openapi.json carries prompt kind and pipeline template');
+          " "$RUNNER_TEMP/openapi.json"
+
+  publish:
+    needs: probe
+    if: github.repository == 'Ryan-Carloso/post-engineer' && github.ref == 'refs/heads/main' && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && needs.build.outputs.exists == 'false'
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: mcp-release
     permissions:
       contents: read
       id-token: write

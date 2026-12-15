@@ -126,7 +126,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.wait('@revokeApiKey');
   });
 
-  it('edits the personas and the approval mode of an active key', () => {
+  it('edits the personas and pipeline gate hint of an active key', () => {
     cy.intercept('GET', '/api/persona/list', {
       statusCode: 200,
       body: {

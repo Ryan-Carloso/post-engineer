@@ -24,6 +24,7 @@ interface FakePromptVersion {
   title: string;
   version: number;
   body: string;
+  kind: string;
   body_hash: string;
   created_at: string;
 }
@@ -54,6 +55,7 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
       slug: '',
       title: '',
       body: '',
+      kind: 'general',
       visibility: 'private',
       verified: false,
       created_at: stamp,
@@ -65,7 +67,7 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
 
   function recordVersion(row: UserPromptRow): void {
     const latest = versions.filter((entry) => entry.prompt_id === row.id).sort((a, b) => b.version - a.version)[0];
-    if (latest !== undefined && latest.body === row.body) return;
+    if (latest !== undefined && latest.body === row.body && latest.kind === row.kind) return;
     versions.push({
       id: randomUUID(),
       prompt_id: row.id,
@@ -75,6 +77,7 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
       title: row.title,
       version: (latest?.version ?? 0) + 1,
       body: row.body,
+      kind: row.kind,
       body_hash: createHash('sha256').update(row.body, 'utf8').digest('hex'),
       created_at: now(),
     });

@@ -5,4 +5,5 @@ export const LANDING_FAQ_ENTRIES = [
   { question: 'faqBetaQ', answer: 'faqBetaA' },
   { question: 'faqPlatformsQ', answer: 'faqPlatformsA' },
   { question: 'faqOpenSourceQ', answer: 'faqOpenSourceA' },
+  { question: 'faqPipelineQ', answer: 'faqPipelineA' },
 ] as const;

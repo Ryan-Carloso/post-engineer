@@ -207,7 +207,8 @@
           "youtube": [
             "UC1"
           ]
-        }
+        },
+        "pipelineTemplate": "default"
       }
     },
     {
@@ -219,7 +220,8 @@
             "UC1"
           ]
         },
-        "avatarPath": "{{tmp:face.png}}"
+        "avatarPath": "{{tmp:face.png}}",
+        "pipelineTemplate": "default"
       }
     }
   ],
@@ -312,7 +314,8 @@
         "action": "create",
         "title": "My prompt",
         "prompt": "Write the script in three beats.",
-        "visibility": "public"
+        "visibility": "public",
+        "kind": "script"
       }
     }
   ],

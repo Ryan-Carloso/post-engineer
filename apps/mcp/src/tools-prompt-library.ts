@@ -10,6 +10,7 @@ import {
   updateUserPrompt,
 } from './client-prompt-library.js';
 import {
+  PROMPT_KINDS,
   PROMPT_PERSONA_LINK_LIMIT,
   PROMPT_VERSION_LIST_LIMITS,
   PROMPT_VERSION_MAX,
@@ -34,9 +35,12 @@ const VisibilityField = z
   .enum(PROMPT_VISIBILITIES)
   .describe('"private" (default): only this account. "public": anyone can read it.');
 
+const KindField = z.enum(PROMPT_KINDS).describe('Prompt kind: script, video, image or general.');
+
 export const CreatePromptShape = {
   title: TitleField,
   prompt: PromptField,
+  kind: KindField,
   visibility: VisibilityField.optional(),
 };
 
@@ -44,6 +48,7 @@ export const UpdatePromptShape = {
   slug: SlugField,
   title: TitleField.optional(),
   prompt: PromptField.optional(),
+  kind: KindField.optional(),
   visibility: VisibilityField.optional(),
 };
 
@@ -109,7 +114,7 @@ export async function handleUpdatePrompt(
 ): Promise<McpToolResponse> {
   const { slug, ...changes } = args;
   if (Object.keys(changes).length === 0) {
-    return invalid('update', 'send at least one of title, prompt or visibility.');
+    return invalid('update', 'send at least one of title, prompt, kind or visibility.');
   }
   return handleLibraryCall(() => updateUserPrompt(client, slug, changes), 'updating prompt', 'Prompt updated');
 }
