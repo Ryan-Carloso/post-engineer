@@ -10,6 +10,17 @@ import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
 import type { PromptVersionSummary } from '@/lib/user-prompts-types';
 import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
 
+function sameAsCurrentVersion(
+  entry: PromptVersionSummary,
+  fullBody: string | undefined,
+  currentBody: string,
+  entryKind: PromptKind,
+  currentKind: PromptKind,
+): boolean {
+  const sameBody = entry.previewTruncated ? fullBody === currentBody : entry.preview === currentBody;
+  return sameBody && entryKind === currentKind;
+}
+
 const ACTION_CLASS =
   'rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -41,9 +52,7 @@ export default function PromptVersionRow({
   const { t, locale } = useI18n();
   const full = useQuery({ ...promptVersionQueryOptions(slug, entry.version), enabled: expanded });
   const entryKind = legacyPromptKind(entry.kind);
-  const sameBody = entry.previewTruncated ? full.data?.version.body === currentBody : entry.preview === currentBody;
-  const sameAsCurrent = sameBody && entryKind === currentKind;
-  const canRestore = !entry.current && !sameAsCurrent;
+  const canRestore = !entry.current && !sameAsCurrentVersion(entry, full.data?.version.body, currentBody, entryKind, currentKind);
 
   let fullText: React.ReactNode = null;
   if (expanded) {

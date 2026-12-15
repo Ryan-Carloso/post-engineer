@@ -33,32 +33,24 @@ export type PromptChanges = Partial<PromptDraft>;
 
 const NETWORK_FAILURE: PromptCallFailure = { success: false, status: 0, code: null };
 
+function normalizeKindEntry(entry: unknown): void {
+  if (typeof entry === 'object' && entry !== null) {
+    const target = entry as Record<string, unknown>;
+    target.kind = legacyPromptKind(target.kind);
+  }
+}
+
 function normalizeKinds(body: unknown): void {
   if (typeof body !== 'object' || body === null) return;
   const record = body as Record<string, unknown>;
-  if (Array.isArray(record.prompts)) {
-    for (const entry of record.prompts) {
-      if (typeof entry === 'object' && entry !== null) {
-        const prompt = entry as Record<string, unknown>;
-        prompt.kind = legacyPromptKind(prompt.kind);
-      }
+  for (const key of ['prompts', 'versions'] as const) {
+    const entries = record[key];
+    if (Array.isArray(entries)) {
+      for (const entry of entries) normalizeKindEntry(entry);
     }
   }
-  if (Array.isArray(record.versions)) {
-    for (const entry of record.versions) {
-      if (typeof entry === 'object' && entry !== null) {
-        const version = entry as Record<string, unknown>;
-        version.kind = legacyPromptKind(version.kind);
-      }
-    }
-  }
-  for (const key of ['prompt', 'version'] as const) {
-    const entry = record[key];
-    if (typeof entry === 'object' && entry !== null) {
-      const target = entry as Record<string, unknown>;
-      target.kind = legacyPromptKind(target.kind);
-    }
-  }
+  normalizeKindEntry(record.prompt);
+  normalizeKindEntry(record.version);
 }
 
 function codeOf(body: unknown): string | null {

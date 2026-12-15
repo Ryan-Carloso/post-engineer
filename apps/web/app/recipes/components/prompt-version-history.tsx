@@ -33,6 +33,28 @@ const NOTICE_CLASS: Record<Notice['tone'], string> = {
   error: 'bg-destructive-soft text-destructive',
 };
 
+function restoreDialogBody(
+  target: PromptVersionSummary | null,
+  currentVersion: number,
+  currentKind: PromptKind,
+  t: ReturnType<typeof useI18n>['t'],
+): string {
+  const base = t('userPrompts.restoreDialogBody', { next: currentVersion + 1 });
+  if (target === null || legacyPromptKind(target.kind) === currentKind) return base;
+  return `${base} ${t('userPrompts.restoreKindBody', {
+    kind: t(PROMPT_KIND_LABEL_KEYS[legacyPromptKind(target.kind)]),
+  })}`;
+}
+
+async function loadRestorableOutcome(
+  fetchVersion: () => Promise<{ version: { body: string; kind?: string } }>,
+  currentBody: string,
+  currentKind: PromptKind,
+): Promise<'unchanged' | 'restore'> {
+  const result = await fetchVersion();
+  return result.version.body === currentBody && legacyPromptKind(result.version.kind) === currentKind ? 'unchanged' : 'restore';
+}
+
 export interface PromptVersionHistoryProps {
   slug: string;
   currentVersion: number;
@@ -86,10 +108,13 @@ export default function PromptVersionHistory({
       return;
     }
     setChecking(true);
-    queryClient
-      .fetchQuery(promptVersionQueryOptions(slug, entry.version))
-      .then((result) => {
-        if (result.version.body === currentBody && legacyPromptKind(result.version.kind) === currentKind) {
+    loadRestorableOutcome(
+      () => queryClient.fetchQuery(promptVersionQueryOptions(slug, entry.version)),
+      currentBody,
+      currentKind,
+    )
+      .then((outcome) => {
+        if (outcome === 'unchanged') {
           setNotice({ tone: 'info', key: 'userPrompts.restoreUnchanged' });
         } else {
           setTarget(entry);
@@ -225,13 +250,7 @@ export default function PromptVersionHistory({
         open={target !== null}
         pending={restore.isPending}
         title={t('userPrompts.restoreDialogTitle', { version: target?.version ?? 0 })}
-        body={
-          target !== null && legacyPromptKind(target.kind) !== currentKind
-            ? `${t('userPrompts.restoreDialogBody', { next: currentVersion + 1 })} ${t('userPrompts.restoreKindBody', {
-                kind: t(PROMPT_KIND_LABEL_KEYS[legacyPromptKind(target.kind)]),
-              })}`
-            : t('userPrompts.restoreDialogBody', { next: currentVersion + 1 })
-        }
+        body={restoreDialogBody(target, currentVersion, currentKind, t)}
         cancelLabel={t('userPrompts.restoreCancel')}
         confirmLabel={t('userPrompts.restoreConfirm')}
         onClose={() => setTarget(null)}

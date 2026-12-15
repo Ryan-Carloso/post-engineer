@@ -45,6 +45,10 @@
     "sonarjs/no-nested-conditional": 1,
     "sonarjs/no-nested-template-literals": 2
   },
+  "apps/web/app/__tests__/theme-tokens.node.test.ts": {
+    "sonarjs/regex-complexity": 1,
+    "sonarjs/super-linear-regex": 2
+  },
   "apps/web/app/(main)/accounts/__tests__/page.test.tsx": {
     "sonarjs/no-extra-arguments": 1,
     "sonarjs/no-nested-conditional": 11
@@ -70,14 +74,14 @@
   "apps/web/app/(main)/personas/delete-persona-modal.tsx": {
     "sonarjs/no-duplicated-branches": 1
   },
+  "apps/web/app/(main)/posts/__tests__/onboarding-wizard.test.tsx": {
+    "sonarjs/testing-library-query-assertion": 1
+  },
   "apps/web/app/(main)/posts/[id]/page.tsx": {
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/(main)/posts/[id]/script-section.tsx": {
     "sonarjs/no-nested-conditional": 1
-  },
-  "apps/web/app/(main)/posts/__tests__/onboarding-wizard.test.tsx": {
-    "sonarjs/testing-library-query-assertion": 1
   },
   "apps/web/app/(main)/posts/new/__tests__/account-field.test.tsx": {
     "sonarjs/parameterized-tests": 1
@@ -96,10 +100,6 @@
   },
   "apps/web/app/(main)/posts/scripts/scripts-list.tsx": {
     "sonarjs/no-nested-conditional": 2
-  },
-  "apps/web/app/__tests__/theme-tokens.node.test.ts": {
-    "sonarjs/regex-complexity": 1,
-    "sonarjs/super-linear-regex": 2
   },
   "apps/web/app/api/account/__tests__/route.test.ts": {
     "sonarjs/parameterized-tests": 1
