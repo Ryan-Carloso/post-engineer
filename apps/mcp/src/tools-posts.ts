@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { PostEngineerClient } from './client.js';
-import { getLast24hMetrics, getPost, getPostMetrics, getYouTubeRetentionCurve, listPostsInRange } from './client-posts.js';
+import { getLast24hMetrics, getPost, getPostMetrics, getPublishFailures, getYouTubeRetentionCurve, listPostsInRange } from './client-posts.js';
 import { postImageSources } from './image-sources.js';
 import { ListPostsSchema } from './schedule-shapes.js';
 import {
@@ -70,6 +70,23 @@ export const GetPostMetricsSchema = z.object({
   postId: GetPostMetricsShape.postId,
 });
 
+export const GetPublishFailuresShape = {
+  period: z
+    .enum(['7d', '28d'])
+    .optional()
+    .describe('Failure window: 7d (last week) or 28d (last four weeks, the default).'),
+  persona: personaRef,
+  account: GetPostMetricsShape.account,
+  provider: GetPostMetricsShape.provider,
+};
+
+export const GetPublishFailuresSchema = z.object({
+  period: GetPublishFailuresShape.period,
+  persona: queryPersona,
+  account: GetPostMetricsShape.account,
+  provider: GetPostMetricsShape.provider,
+});
+
 export const GetLast24hMetricsShape = {
   persona: personaRef,
   account: GetPostMetricsShape.account,
@@ -110,6 +127,7 @@ type PersonaQuery = { persona?: string; account?: string; provider?: string };
 type ShapeArgs<TShape extends Record<string, z.ZodType>> = z.infer<z.ZodObject<TShape>>;
 export type GetPostMetricsArgs = ShapeArgs<typeof GetPostMetricsShape>;
 export type GetLast24hMetricsArgs = ShapeArgs<typeof GetLast24hMetricsShape>;
+export type GetPublishFailuresArgs = ShapeArgs<typeof GetPublishFailuresShape>;
 
 type ResolvedQuery<TSchema extends z.ZodType> = { kind: 'ok'; value: z.infer<TSchema> } | { kind: 'response'; response: McpToolResponse };
 
@@ -303,6 +321,15 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
     if (resolved === undefined) return listing;
     return labelPersonaListing(listing, resolved.personaId, resolved.persona);
   }, 'listing posts');
+}
+
+export async function handleGetPublishFailures(
+  client: PostEngineerClient,
+  args: GetPublishFailuresArgs,
+): Promise<McpToolResponse> {
+  const query = await resolveMetricsQuery(client, GetPublishFailuresSchema, args, 'getting publish failures');
+  if (query.kind === 'response') return query.response;
+  return handleLibraryCall(() => getPublishFailures(client, query.value), 'getting publish failures');
 }
 
 export async function handleGetLast24hMetrics(

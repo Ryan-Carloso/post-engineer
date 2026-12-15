@@ -46,9 +46,6 @@
     "GET /api/linkedin-auth/start": {
       "kind": "oauth-redirect"
     },
-    "GET /api/metrics/publish-failures": {
-      "kind": "web-only"
-    },
     "GET /api/pinterest-auth/callback": {
       "kind": "oauth-redirect"
     },
