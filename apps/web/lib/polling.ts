@@ -13,7 +13,7 @@ function readySlotPollInterval(slot: PollableSlot, now: number): number {
   if (!Number.isFinite(slotAt)) return IDLE_POLL_INTERVAL_MS;
   if (slotAt <= now + DUE_SOON_WINDOW_MS) return ACTIVE_POLL_INTERVAL_MS;
   const untilDueSoon = slotAt - DUE_SOON_WINDOW_MS - now;
-  return Math.max(ACTIVE_POLL_INTERVAL_MS, untilDueSoon);
+  return Math.min(IDLE_POLL_INTERVAL_MS, Math.max(ACTIVE_POLL_INTERVAL_MS, untilDueSoon));
 }
 
 function schedulePollInterval(

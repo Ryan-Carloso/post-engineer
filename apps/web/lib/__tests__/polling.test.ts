@@ -39,6 +39,8 @@ describe('scheduleStatusPollInterval and scheduleRangePollInterval', () => {
     expect(statusWith([{ status: 'ready', slotAt: iso(6 * 60_000) }])).toBe(60_000);
     expect(statusWith([{ status: 'ready', slotAt: iso(DUE_SOON_WINDOW_MS + 1) }])).toBe(ACTIVE_POLL_INTERVAL_MS);
     expect(statusWith([{ status: 'ready', slotAt: iso(15 * 60_000) }])).toBe(IDLE_POLL_INTERVAL_MS);
+    expect(statusWith([{ status: 'ready', slotAt: iso(60 * 60_000) }])).toBe(IDLE_POLL_INTERVAL_MS);
+    expect(statusWith([{ status: 'ready', slotAt: iso(30 * 24 * 60 * 60_000) }])).toBe(IDLE_POLL_INTERVAL_MS);
   });
 
   it('read upcoming slots and range slots respectively', () => {
@@ -56,6 +58,8 @@ describe('postDetailPollInterval', () => {
     expect(postDetailPollInterval({ slot: { status: 'ready', slotAt: iso(DUE_SOON_WINDOW_MS + 1) } }, NOW)).toBe(ACTIVE_POLL_INTERVAL_MS);
     expect(postDetailPollInterval({ slot: { status: 'ready', slotAt: iso(6 * 60_000) } }, NOW)).toBe(60_000);
     expect(postDetailPollInterval({ slot: { status: 'ready', slotAt: iso(15 * 60_000) } }, NOW)).toBe(IDLE_POLL_INTERVAL_MS);
+    expect(postDetailPollInterval({ slot: { status: 'ready', slotAt: iso(60 * 60_000) } }, NOW)).toBe(IDLE_POLL_INTERVAL_MS);
+    expect(postDetailPollInterval({ slot: { status: 'ready', slotAt: iso(30 * 24 * 60 * 60_000) } }, NOW)).toBe(IDLE_POLL_INTERVAL_MS);
     expect(postDetailPollInterval({ slot: { status: 'published', slotAt: iso(-60_000) } }, NOW)).toBe(IDLE_POLL_INTERVAL_MS);
     expect(postDetailPollInterval({ slot: { status: 'awaiting_approval', slotAt: iso(0) } }, NOW)).toBe(IDLE_POLL_INTERVAL_MS);
     expect(postDetailPollInterval(null, NOW)).toBe(IDLE_POLL_INTERVAL_MS);
