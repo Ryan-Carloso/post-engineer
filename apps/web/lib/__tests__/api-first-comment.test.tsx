@@ -88,4 +88,27 @@ describe('useUpdateFirstCommentMutation', () => {
       (client.getQueryData(['post-detail', 'slot-1']) as { slot: { firstComment: string } }).slot.firstComment,
     ).toBe('Old');
   });
+
+  it('keeps the saved first comment and invalidates post detail on success', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValue(json(200, { success: true, firstComment: 'Saved' }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['post-detail', 'slot-1'], {
+      slot: { id: 'slot-1', firstComment: 'Old' },
+      schedule: { id: 's1' },
+    });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useUpdateFirstCommentMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ slotId: 'slot-1', firstComment: 'Saved' });
+    });
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { firstComment: string } }).slot.firstComment,
+    ).toBe('Saved');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 'slot-1'] });
+  });
 });

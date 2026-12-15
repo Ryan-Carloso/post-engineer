@@ -91,4 +91,34 @@ describe('useRescheduleSlotMutation', () => {
     ).toBe(original);
     vi.unstubAllGlobals();
   });
+
+  it('stores the saved slotAt and invalidates slot queries on success', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () =>
+      jsonResponse({ success: true, slotAt: '2026-11-15T10:00:00.000Z' }),
+    ));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const slot = { id: 'slot-1', scheduleId: 's1', slotAt: '2026-11-13T10:00:00.000Z', status: 'ready', title: 'T' };
+    client.setQueryData(['schedule-status', 'default'], { upcoming: [slot], recent: [], hasAnyPost: true });
+    client.setQueryData(['schedule-range', '2030-06', 'from', 'to'], { slots: [slot], truncated: false });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { ...slot, firstComment: null }, schedule: { id: 's1' } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode =>
+      createElement(QueryClientProvider, { client }, children);
+    const { useRescheduleSlotMutation } = await import('@/lib/api-slot-reschedule');
+    const { result } = renderHook(() => useRescheduleSlotMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ slotId: 'slot-1', slotAt: '2026-11-14T10:00:00.000Z' });
+    });
+    expect(
+      (client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<{ slotAt: string }> }).upcoming[0]?.slotAt,
+    ).toBe('2026-11-15T10:00:00.000Z');
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { slotAt: string } }).slot.slotAt,
+    ).toBe('2026-11-15T10:00:00.000Z');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-status'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-range'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 'slot-1'] });
+    vi.unstubAllGlobals();
+  });
 });

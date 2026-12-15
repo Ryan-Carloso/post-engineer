@@ -63,6 +63,13 @@ describe('approveSlot / rejectSlot', () => {
 
     await expect(rejectSlot('slot-1')).rejects.toThrow('Failed to reject slot');
   });
+
+  it('throws when a 200 answer reports success false', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: false }));
+    const { approveSlot } = await import('@/lib/api-approval');
+
+    await expect(approveSlot('slot-1')).rejects.toThrow('Failed to approve slot');
+  });
 });
 
 describe('useApproveSlotMutation / useRejectSlotMutation', () => {
@@ -153,6 +160,26 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
     result.current.mutate('slot-1');
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-status'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-range'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 'slot-1'] });
+  });
+
+  it('optimistically retries a failed slot, clearing its error and invalidating caches', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true, status: 'ready' }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const failed = { id: 'slot-1', scheduleId: 's1', slotAt: '2030-06-01T10:00:00.000Z', status: 'failed', title: 'T', error: 'boom' };
+    client.setQueryData(['schedule-status', 'default'], { upcoming: [failed], recent: [], hasAnyPost: true });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { useRetrySlotMutation } = await import('@/lib/api-approval');
+    const { result } = renderHook(() => useRetrySlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('slot-1');
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(
+      (client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<{ status: string; error: string | null }> }).upcoming[0],
+    ).toMatchObject({ status: 'ready', error: null });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-status'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-range'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 'slot-1'] });
