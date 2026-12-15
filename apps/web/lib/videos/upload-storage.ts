@@ -84,11 +84,16 @@ export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadSt
   };
 }
 
-export async function signVideoUploadReadUrl(path: string, ttlSeconds: number, client: SupabaseClient): Promise<string> {
+export async function signVideoUploadReadUrl(
+  path: string,
+  ttlSeconds: number,
+  client: SupabaseClient,
+  minRemainingMs = 0,
+): Promise<string> {
   return cachedSignedUrl(client, `videos:${path}:${ttlSeconds}`, ttlSeconds, async () => {
     if ((await headR2Object(path)) !== null) return presignR2Get(path, ttlSeconds);
     return legacyStorage(client).signReadUrl(path, ttlSeconds);
-  });
+  }, minRemainingMs);
 }
 
 export async function signStoredObjectReadUrl(

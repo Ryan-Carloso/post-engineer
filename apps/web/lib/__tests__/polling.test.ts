@@ -3,6 +3,7 @@ import {
   ACTIVE_POLL_INTERVAL_MS,
   DUE_SOON_WINDOW_MS,
   MAX_TIMER_DELAY_MS,
+  MEDIA_URL_REFRESH_INTERVAL_MS,
   PUBLISHING_POLL_INTERVAL_MS,
   postDetailPollInterval,
   scheduleRangePollInterval,
@@ -49,6 +50,16 @@ describe('scheduleStatusPollInterval and scheduleRangePollInterval', () => {
     expect(scheduleRangePollInterval({ slots: active }, NOW)).toBe(ACTIVE_POLL_INTERVAL_MS);
     expect(scheduleRangePollInterval({ slots: [] }, NOW)).toBe(false);
   });
+
+  it('refreshes before signed media URLs expire in lists', () => {
+    const withMedia = { status: 'ready', slotAt: iso(6 * 60 * 60_000), media: { url: 'https://signed.test/pic.jpg' } };
+    expect(statusWith([withMedia])).toBe(MEDIA_URL_REFRESH_INTERVAL_MS);
+    expect(scheduleRangePollInterval({ slots: [withMedia] }, NOW)).toBe(MEDIA_URL_REFRESH_INTERVAL_MS);
+    expect(scheduleStatusPollInterval({
+      upcoming: [],
+      recent: [{ status: 'published', slotAt: iso(-60_000), media: { url: 'https://signed.test/thumb.jpg' } }],
+    }, NOW)).toBe(MEDIA_URL_REFRESH_INTERVAL_MS);
+  });
 });
 
 describe('postDetailPollInterval', () => {
@@ -64,5 +75,26 @@ describe('postDetailPollInterval', () => {
     expect(postDetailPollInterval({ slot: { status: 'ready', slotAt: 'not-a-date' } }, NOW)).toBe(false);
     expect(postDetailPollInterval(null, NOW)).toBe(false);
     expect(postDetailPollInterval(undefined, NOW)).toBe(false);
+  });
+
+  it('refreshes before signed media URLs expire', () => {
+    expect(postDetailPollInterval({
+      slot: { status: 'published', customThumbnailUrl: 'https://signed.test/thumb.jpg' },
+    }, NOW)).toBe(MEDIA_URL_REFRESH_INTERVAL_MS);
+    expect(postDetailPollInterval({
+      slot: { status: 'failed', media: { url: 'https://signed.test/video.mp4' } },
+    }, NOW)).toBe(MEDIA_URL_REFRESH_INTERVAL_MS);
+    expect(postDetailPollInterval({
+      slot: { status: 'ready', slotAt: iso(6 * 60 * 60_000), media: { url: 'https://signed.test/video.mp4' } },
+    }, NOW)).toBe(MEDIA_URL_REFRESH_INTERVAL_MS);
+    expect(postDetailPollInterval({
+      slot: { status: 'ready', slotAt: iso(DUE_SOON_WINDOW_MS), media: { url: 'https://signed.test/video.mp4' } },
+    }, NOW)).toBe(ACTIVE_POLL_INTERVAL_MS);
+    expect(postDetailPollInterval({
+      slot: { status: 'publishing', media: { url: 'https://signed.test/video.mp4' } },
+    }, NOW)).toBe(PUBLISHING_POLL_INTERVAL_MS);
+    expect(postDetailPollInterval({
+      slot: { status: 'published', customThumbnailUrl: null, media: { url: null } },
+    }, NOW)).toBe(false);
   });
 });

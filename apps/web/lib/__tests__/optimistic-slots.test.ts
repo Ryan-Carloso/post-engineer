@@ -94,10 +94,15 @@ describe('optimistic slot caches', () => {
     expect((cancelled.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: unknown[] }).slots).toEqual([]);
     expect((cancelled.getQueryData(['post-detail', 'slot-1']) as { slot: { status: string } }).slot.status).toBe('cancelled');
 
+    const deleting = seededClient();
+    const originalDetail = deleting.getQueryData(['post-detail', 'slot-1']);
+    applyOptimisticSlotPatch(deleting, 'slot-1', {}, { remove: true, removeDetail: false });
+    expect((deleting.getQueryData(['schedule-status', 'default']) as { upcoming: unknown[] }).upcoming).toEqual([]);
+    expect((deleting.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: unknown[] }).slots).toEqual([]);
+    expect(deleting.getQueryData(['post-detail', 'slot-1'])).toBe(originalDetail);
+
     const deleted = seededClient();
     applyOptimisticSlotPatch(deleted, 'slot-1', {}, { remove: true });
-    expect((deleted.getQueryData(['schedule-status', 'default']) as { upcoming: unknown[] }).upcoming).toEqual([]);
-    expect((deleted.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: unknown[] }).slots).toEqual([]);
     expect(deleted.getQueryData(['post-detail', 'slot-1'])).toBeNull();
   });
 

@@ -4,6 +4,7 @@ const MAX_ENTRIES_PER_CLIENT = 2_000;
 interface CacheEntry {
   promise: Promise<string>;
   expiresAt: number;
+  validUntil: number;
 }
 
 const caches = new WeakMap<object, Map<string, CacheEntry>>();
@@ -21,6 +22,7 @@ export async function cachedSignedUrl(
   key: string,
   ttlSeconds: number,
   sign: () => Promise<string>,
+  minRemainingMs = 0,
 ): Promise<string> {
   const ttlMs = ttlSeconds * 1000;
   if (ttlMs <= CACHE_SAFETY_MARGIN_MS) return sign();
@@ -29,12 +31,13 @@ export async function cachedSignedUrl(
   const now = Date.now();
   const existing = cache.get(key);
   if (existing !== undefined) {
-    if (existing.expiresAt > now) return existing.promise;
+    if (existing.expiresAt > now && existing.validUntil - now >= minRemainingMs) return existing.promise;
     cache.delete(key);
   }
 
   const promise = sign();
-  cache.set(key, { promise, expiresAt: now + ttlMs - CACHE_SAFETY_MARGIN_MS });
+  const validUntil = now + ttlMs;
+  cache.set(key, { promise, expiresAt: validUntil - CACHE_SAFETY_MARGIN_MS, validUntil });
   if (cache.size > MAX_ENTRIES_PER_CLIENT) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);

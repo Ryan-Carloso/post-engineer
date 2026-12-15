@@ -1,13 +1,34 @@
 export const ACTIVE_POLL_INTERVAL_MS = 30_000;
 export const PUBLISHING_POLL_INTERVAL_MS = 15_000;
+export const MEDIA_URL_REFRESH_INTERVAL_MS = 60 * 60_000;
+export const MEDIA_MIN_REMAINING_MS = MEDIA_URL_REFRESH_INTERVAL_MS + 5 * 60_000;
 export const DUE_SOON_WINDOW_MS = 5 * 60_000;
 export const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 type PollInterval = number | false;
 
-interface PollableSlot {
+interface MediaCarrier {
+  media?: { url?: string | null } | null;
+  customThumbnailUrl?: string | null;
+}
+
+interface PollableSlot extends MediaCarrier {
   status: string;
   slotAt: string;
+}
+
+function slotHasSignedMedia(slot: MediaCarrier): boolean {
+  return (typeof slot.customThumbnailUrl === 'string' && slot.customThumbnailUrl.length > 0)
+    || (slot.media !== null && slot.media !== undefined && typeof slot.media.url === 'string' && slot.media.url.length > 0);
+}
+
+function slotsHaveSignedMedia(slots: readonly MediaCarrier[] | undefined): boolean {
+  return slots?.some(slotHasSignedMedia) === true;
+}
+
+function capForMediaRefresh(interval: PollInterval, hasMedia: boolean): PollInterval {
+  if (!hasMedia) return interval;
+  return interval === false ? MEDIA_URL_REFRESH_INTERVAL_MS : Math.min(interval, MEDIA_URL_REFRESH_INTERVAL_MS);
 }
 
 function readySlotPollInterval(slot: PollableSlot, now: number): PollInterval {
@@ -24,21 +45,24 @@ function schedulePollInterval(
 ): PollInterval {
   if (slots === undefined) return false;
   let interval: PollInterval = false;
+  let hasMedia = false;
   for (const slot of slots) {
+    if (slotHasSignedMedia(slot)) hasMedia = true;
     if (slot.status === 'publishing') return ACTIVE_POLL_INTERVAL_MS;
     if (slot.status !== 'ready') continue;
     const candidate = readySlotPollInterval(slot, now);
     if (candidate === false) continue;
     interval = interval === false ? candidate : Math.min(interval, candidate);
   }
-  return interval;
+  return capForMediaRefresh(interval, hasMedia);
 }
 
 export function scheduleStatusPollInterval(
-  data: { upcoming?: readonly PollableSlot[] } | undefined,
+  data: { upcoming?: readonly PollableSlot[]; recent?: readonly PollableSlot[] } | undefined,
   now = Date.now(),
 ): PollInterval {
-  return schedulePollInterval(data?.upcoming, now);
+  const upcoming = schedulePollInterval(data?.upcoming, now);
+  return capForMediaRefresh(upcoming, slotsHaveSignedMedia(data?.recent));
 }
 
 export function scheduleRangePollInterval(
@@ -49,14 +73,22 @@ export function scheduleRangePollInterval(
 }
 
 export function postDetailPollInterval(
-  data: { slot?: { status?: string; slotAt?: string } } | null | undefined,
+  data: {
+    slot?: {
+      status?: string;
+      slotAt?: string;
+      media?: { url?: string | null } | null;
+      customThumbnailUrl?: string | null;
+    };
+  } | null | undefined,
   now = Date.now(),
 ): PollInterval {
   const slot = data?.slot;
   if (slot === undefined) return false;
   if (slot.status === 'publishing') return PUBLISHING_POLL_INTERVAL_MS;
+  let interval: PollInterval = false;
   if (slot.status === 'ready' && typeof slot.slotAt === 'string') {
-    return readySlotPollInterval({ status: 'ready', slotAt: slot.slotAt }, now);
+    interval = readySlotPollInterval({ status: 'ready', slotAt: slot.slotAt }, now);
   }
-  return false;
+  return capForMediaRefresh(interval, slotHasSignedMedia(slot));
 }

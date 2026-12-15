@@ -121,7 +121,7 @@ export function applyOptimisticSlotPatch(
   queryClient: QueryClient,
   slotId: string,
   patch: SlotPatch,
-  options: { remove?: boolean } = {},
+  options: { remove?: boolean; removeDetail?: boolean } = {},
 ): void {
   const remove = options.remove === true;
   queryClient.setQueriesData<ScheduleStatusCache>({ queryKey: ['schedule-status'] }, (current) =>
@@ -142,6 +142,7 @@ export function applyOptimisticSlotPatch(
     }
     return changed ? { ...current, slots } : current;
   });
+  if (remove && options.removeDetail === false) return;
   queryClient.setQueryData<PostDetail | null | undefined>(['post-detail', slotId], (current) => {
     if (current === null || current === undefined) return current;
     return patchDetailSlot(current, slotId, patch, remove);

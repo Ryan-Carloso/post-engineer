@@ -479,9 +479,10 @@ describe('GET query contracts', () => {
     expect(descending).toHaveLength(1);
   });
 
-  it('only fetches upcoming slots at or after now', async () => {
+  it('keeps overdue ready slots in upcoming so polling does not stop before they publish', async () => {
     const client = await getWithLimit(null);
-    expect(client.chain.gte).toHaveBeenCalledWith('slot_at', expect.any(String));
+    expect(client.chain.gte).not.toHaveBeenCalledWith('slot_at', expect.any(String));
+    expect(client.chain.in).toHaveBeenCalledWith('status', ['ready']);
   });
 
   it('applies the parsed limit to the paginated lists, and 1 to the existence row', async () => {

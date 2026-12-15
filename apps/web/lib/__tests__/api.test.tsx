@@ -444,6 +444,7 @@ describe('api', () => {
     const slot = { id: 'slot-1', scheduleId: 's1', slotAt: '2030-06-01T10:00:00.000Z', status: 'ready', title: 'Old' };
     client.setQueryData(['schedule-status', 'default'], { upcoming: [slot], recent: [], hasAnyPost: true });
     client.setQueryData(['schedule-range', '2030-06', 'from', 'to'], { slots: [slot], truncated: false });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { ...slot, firstComment: null }, schedule: { id: 's1' } });
     const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
@@ -459,6 +460,9 @@ describe('api', () => {
     expect(
       (client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: unknown[] }).slots,
     ).toEqual([]);
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { id: string } }).slot.id,
+    ).toBe('slot-1');
 
     rejectFetch(new Error('network down'));
     await waitFor(() => expect(result.current.isError).toBe(true));
@@ -467,6 +471,9 @@ describe('api', () => {
     ).toBe('slot-1');
     expect(
       (client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: Array<{ id: string }> }).slots[0]?.id,
+    ).toBe('slot-1');
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { id: string } }).slot.id,
     ).toBe('slot-1');
   });
 

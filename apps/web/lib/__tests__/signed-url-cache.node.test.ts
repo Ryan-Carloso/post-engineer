@@ -4,6 +4,25 @@ import { cachedSignedUrl } from '../signed-url-cache';
 const CACHE_CAP = 2_000;
 
 describe('cachedSignedUrl', () => {
+  it('re-signs when the remaining URL lifetime drops below the required minimum', async () => {
+    vi.useFakeTimers();
+    try {
+      const owner = {};
+      let calls = 0;
+      const sign = async () => {
+        calls += 1;
+        return `https://signed.test/${String(calls)}`;
+      };
+      expect(await cachedSignedUrl(owner, 'key', 3600, sign, 3_000_000)).toBe('https://signed.test/1');
+      vi.advanceTimersByTime(500_000);
+      expect(await cachedSignedUrl(owner, 'key', 3600, sign, 3_000_000)).toBe('https://signed.test/1');
+      vi.advanceTimersByTime(101_000);
+      expect(await cachedSignedUrl(owner, 'key', 3600, sign, 3_000_000)).toBe('https://signed.test/2');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('evicts the oldest entry once the per-client cache exceeds its cap', async () => {
     const owner = {};
     const sign = vi.fn(async (key: string) => `https://signed.test/${key}`);

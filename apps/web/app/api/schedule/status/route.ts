@@ -169,14 +169,11 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const limit = parseStatusLimit(
     request ? new URL(request.url).searchParams.get('limit') : null,
   );
-  const nowIso = new Date().toISOString();
-
   let upcomingQuery = supabase
     .from('scheduled_posts')
     .select(`id, slot_at, status, title, error, published_at, schedule_id, ${MEDIA_SELECT}`)
     .eq('user_id', userId)
     .in('status', ['ready'])
-    .gte('slot_at', nowIso)
     .order('slot_at', { ascending: true });
   let awaitingQuery = supabase
     .from('scheduled_posts')

@@ -364,14 +364,16 @@ export function useDeleteSlotMutation() {
     mutationFn: deleteSlot,
     onMutate: async (slotId) => {
       const snapshot = await prepareOptimisticSlot(queryClient, slotId);
-      applyOptimisticSlotPatch(queryClient, slotId, {}, { remove: true });
+      applyOptimisticSlotPatch(queryClient, slotId, {}, { remove: true, removeDetail: false });
       return snapshot;
     },
     onError: (_error, _slotId, snapshot) => {
       if (snapshot !== undefined) restoreOptimisticSlot(queryClient, snapshot);
     },
     onSuccess: (_data, slotId) => {
-      invalidateSlotQueries(queryClient, slotId);
+      void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['schedule-range'] });
+      void queryClient.invalidateQueries({ queryKey: ['post-detail', slotId], refetchType: 'none' });
     },
   });
 }
