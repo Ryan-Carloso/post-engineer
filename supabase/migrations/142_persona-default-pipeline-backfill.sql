@@ -126,44 +126,6 @@ declare
     "kind": "reject"
   }
 ]'::jsonb;
-  v_template_edges constant jsonb := '[
-  {
-    "id": "ideas-approve-idea",
-    "source": "ideas",
-    "target": "approve-idea",
-    "kind": "forward"
-  },
-  {
-    "id": "approve-idea-generate",
-    "source": "approve-idea",
-    "target": "generate",
-    "kind": "forward"
-  },
-  {
-    "id": "generate-edit",
-    "source": "generate",
-    "target": "edit",
-    "kind": "forward"
-  },
-  {
-    "id": "edit-approve-cut",
-    "source": "edit",
-    "target": "approve-cut",
-    "kind": "forward"
-  },
-  {
-    "id": "approve-cut-schedule",
-    "source": "approve-cut",
-    "target": "schedule",
-    "kind": "forward"
-  },
-  {
-    "id": "approve-cut-edit-reject",
-    "source": "approve-cut",
-    "target": "edit",
-    "kind": "reject"
-  }
-]'::jsonb;
 begin
   perform set_config('lock_timeout', '5s', true);
   lock table public.persona_pipelines in share row exclusive mode;

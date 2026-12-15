@@ -196,12 +196,12 @@ describe('app/(main)/persona/page — create', () => {
     const user = userEvent.setup();
     renderPage();
     act(() => seedBoundAccount());
-    const select = screen.getByTestId('persona-pipeline-template') as HTMLSelectElement;
+    const select = screen.getByTestId('persona-pipeline-template');
     expect(select).toBeInTheDocument();
     expect(screen.getByText('personaPipeline.templateLabel')).toBeInTheDocument();
-    expect([...select.options].map((option) => option.value)).toEqual(['default', 'auto', 'review-first']);
-    expect(select.value).toBe('default');
-    await user.selectOptions(select, 'auto');
+    expect(select).toHaveTextContent('personaPipeline.templateNameDefault');
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: /personaPipeline\.templateNameAuto/ }));
     expect(usePersonaStore.getState().pipelineTemplate).toBe('auto');
     await user.type(screen.getByLabelText('persona.name'), 'Ana');
     await user.click(screen.getByRole('button', { name: 'persona.submit' }));

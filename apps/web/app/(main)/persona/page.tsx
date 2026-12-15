@@ -18,7 +18,8 @@ import {
   PersonaPageError,
   usePersonaEditForm,
 } from './persona-form-parts';
-import { INPUT_CLASS, SparklesIcon } from '@/lib/ui';
+import { SparklesIcon } from '@/lib/ui';
+import { SelectField } from '@/components/ui/select';
 import { usePersonaStore } from '@/lib/store';
 import {
   PIPELINE_TEMPLATES,
@@ -95,25 +96,22 @@ const PersonaPipelineTemplateField = () => {
         </label>
         <p className="mt-1 text-xs leading-5 text-muted-text">{t('personaPipeline.templateHint')}</p>
       </div>
-      <select
-        id="persona-pipeline-template"
-        name="pipelineTemplate"
-        data-testid="persona-pipeline-template"
-        data-error-field="pipelineTemplate"
-        className={INPUT_CLASS}
-        value={pipelineTemplate}
-        onChange={(event) => {
-          const value = event.target.value;
-          const slug = PIPELINE_TEMPLATE_SLUGS.find((candidate) => candidate === value);
-          if (slug !== undefined) setPipelineTemplate(slug);
-        }}
-      >
-        {PIPELINE_TEMPLATE_SLUGS.map((slug) => (
-          <option key={slug} value={slug}>
-            {t(TEMPLATE_NAME_KEYS[slug])} — {PIPELINE_TEMPLATES[slug].description}
-          </option>
-        ))}
-      </select>
+      <div data-error-field="pipelineTemplate">
+        <SelectField
+          id="persona-pipeline-template"
+          data-testid="persona-pipeline-template"
+          aria-label={t('personaPipeline.templateLabel')}
+          value={pipelineTemplate}
+          onValueChange={(value) => {
+            const slug = PIPELINE_TEMPLATE_SLUGS.find((candidate) => candidate === value);
+            if (slug !== undefined) setPipelineTemplate(slug);
+          }}
+          options={PIPELINE_TEMPLATE_SLUGS.map((slug) => ({
+            value: slug,
+            label: `${t(TEMPLATE_NAME_KEYS[slug])} — ${PIPELINE_TEMPLATES[slug].description}`,
+          }))}
+        />
+      </div>
     </section>
   );
 };

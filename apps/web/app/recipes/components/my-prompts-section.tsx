@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyPrompt } from '@/lib/use-copy-prompt';
 import { Button } from '@/components/ui/button';
+import { SelectField } from '@/components/ui/select';
 import { INPUT_CLASS, SpinnerIcon } from '@/lib/ui';
 import { filterPromptSummaries } from '@/lib/prompt-search';
 import { PROMPT_KINDS, PROMPT_SEARCH_MAX_LENGTH, legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
@@ -24,6 +25,37 @@ const EMPTY_PROMPTS: PromptSummary[] = [];
 
 type FormState = { mode: 'new' } | { mode: 'edit'; slug: string; draft: PromptDraft };
 
+function ownListing(
+  data: ReturnType<typeof useUserPromptsQuery>['data'],
+  search: string,
+): { listing: PromptSummary[] | null; displayable: PromptSummary[]; own: PromptSummary[] } {
+  const listing = data !== undefined && data.success ? data.body.prompts : null;
+  const displayable = listing === null ? EMPTY_PROMPTS : listing.filter((prompt) => prompt.source === 'own');
+  return { listing, displayable, own: filterPromptSummaries(displayable, { q: search }) };
+}
+
+function KindFilterSelect({
+  kindFilter,
+  onKindFilter,
+}: {
+  kindFilter: PromptKind | undefined;
+  onKindFilter: (kind: PromptKind | undefined) => void;
+}): React.ReactElement {
+  const { t } = useI18n();
+  return (
+    <SelectField
+      value={kindFilter === undefined ? 'all' : kindFilter}
+      onValueChange={(value) => onKindFilter(value === 'all' ? undefined : (value as PromptKind))}
+      aria-label={t('userPrompts.kindFilterLabel')}
+      data-testid="user-prompts-kind-filter"
+      options={[
+        { value: 'all', label: t('userPrompts.kindFilterAll') },
+        ...PROMPT_KINDS.map((kind) => ({ value: kind, label: t(PROMPT_KIND_LABEL_KEYS[kind]) })),
+      ]}
+    />
+  );
+}
+
 export default function MyPromptsSection(): React.ReactElement {
   const { t } = useI18n();
   const [kindFilter, setKindFilter] = useState<PromptKind | undefined>(undefined);
@@ -38,9 +70,7 @@ export default function MyPromptsSection(): React.ReactElement {
   const [loadingSlug, setLoadingSlug] = useState<string | null>(null);
   const [search, setSearch] = useState('');
 
-  const listing = query.data !== undefined && query.data.success ? query.data.body.prompts : null;
-  const displayable = listing === null ? EMPTY_PROMPTS : listing.filter((prompt) => prompt.source === 'own');
-  const own = filterPromptSummaries(displayable, { q: search });
+  const { listing, displayable, own } = ownListing(query.data, search);
   const searching = search.trim() !== '' || kindFilter !== undefined;
   const emptyMessage = own.length > 0 ? null : searching ? t('userPrompts.noResults') : t('userPrompts.empty');
   const busy =
@@ -156,22 +186,7 @@ export default function MyPromptsSection(): React.ReactElement {
       ) : null}
 
       {listing === null || (displayable.length === 0 && kindFilter === undefined) ? null : (
-        <select
-          value={kindFilter === undefined ? '' : kindFilter}
-          onChange={(event) =>
-            setKindFilter(event.target.value === '' ? undefined : (event.target.value as PromptKind))
-          }
-          aria-label={t('userPrompts.kindFilterLabel')}
-          data-testid="user-prompts-kind-filter"
-          className={INPUT_CLASS}
-        >
-          <option value="">{t('userPrompts.kindFilterAll')}</option>
-          {PROMPT_KINDS.map((kind) => (
-            <option key={kind} value={kind}>
-              {t(PROMPT_KIND_LABEL_KEYS[kind])}
-            </option>
-          ))}
-        </select>
+        <KindFilterSelect kindFilter={kindFilter} onKindFilter={setKindFilter} />
       )}
 
       {listing === null || displayable.length === 0 ? null : (

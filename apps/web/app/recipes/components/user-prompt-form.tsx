@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
+import { SelectField } from '@/components/ui/select';
 import { INPUT_CLASS, SECTION_LABEL_CLASS } from '@/lib/ui';
 import { PROMPT_KINDS, USER_PROMPT_LIMITS, type PromptKind } from '@/lib/contracts/prompts';
 import type { TranslationKey } from '@/lib/i18n';
@@ -86,24 +87,15 @@ export default function UserPromptForm({
       </label>
       <label className="block">
         <span className={SECTION_LABEL_CLASS}>{t('userPrompts.kindLabel')}</span>
-        <select
-          value={draft.kind}
-          onChange={(event) =>
-            setDraft((current) => ({ ...current, kind: event.target.value === '' ? '' : (event.target.value as PromptKind) }))
-          }
+        <SelectField
+          value={draft.kind === '' ? null : draft.kind}
+          onValueChange={(value) => setDraft((current) => ({ ...current, kind: value as PromptKind }))}
           disabled={pending}
-          required
+          placeholder={t('userPrompts.kindChoose')}
           data-testid="user-prompt-kind"
           aria-label={t('userPrompts.kindLabel')}
-          className={INPUT_CLASS}
-        >
-          <option value="">{t('userPrompts.kindChoose')}</option>
-          {PROMPT_KINDS.map((kind) => (
-            <option key={kind} value={kind}>
-              {t(PROMPT_KIND_LABEL_KEYS[kind])}
-            </option>
-          ))}
-        </select>
+          options={PROMPT_KINDS.map((kind) => ({ value: kind, label: t(PROMPT_KIND_LABEL_KEYS[kind]) }))}
+        />
       </label>
       <fieldset className="flex flex-col gap-2" disabled={pending}>
         <legend className={SECTION_LABEL_CLASS}>{t('userPrompts.visibilityLabel')}</legend>

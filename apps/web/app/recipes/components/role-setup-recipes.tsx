@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePersonasQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import { ROLE_DEFINITIONS, type PipelineRoleDefinition } from '@/lib/contracts/persona-pipeline-templates';
+import { SelectField } from '@/components/ui/select';
 import { buildMcpInstallSnippet } from '@/lib/mcp-install-prompt';
 import { buildSetupRecipe } from '@/lib/setup-recipe';
 import { useSignedIn } from '../viewer-context';
@@ -70,32 +71,24 @@ function RoleSetupRecipesInner() {
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-medium text-ink">
           {t('personaPipeline.setupRecipePersonaLabel')}
-          <select
+          <SelectField
             data-testid="role-recipe-persona"
             disabled={personas.length === 0}
-            value={selectedPersona === undefined ? '' : selectedPersona.id}
-            onChange={(event) => setPersonaId(event.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-line bg-card px-3 py-2 text-sm text-ink disabled:opacity-50"
-          >
-            {personas.length === 0 ? <option value="">{t('personaPipeline.setupRecipePersonaLabel')}</option> : null}
-            {personas.map((persona) => (
-              <option key={persona.id} value={persona.id}>{persona.name}</option>
-            ))}
-          </select>
+            value={selectedPersona === undefined ? null : selectedPersona.id}
+            placeholder={t('personaPipeline.setupRecipePersonaLabel')}
+            onValueChange={setPersonaId}
+            options={personas.map((persona) => ({ value: persona.id, label: persona.name }))}
+          />
         </label>
         <label className="block text-sm font-medium text-ink">
           {t('personaPipeline.setupRecipeRoleLabel')}
-          <select
+          <SelectField
             data-testid="role-recipe-role"
             disabled={personas.length === 0}
             value={role}
-            onChange={(event) => setRole(event.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-line bg-card px-3 py-2 text-sm text-ink disabled:opacity-50"
-          >
-            {ROLE_NAMES.map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
+            onValueChange={setRole}
+            options={ROLE_NAMES.map((name) => ({ value: name, label: name }))}
+          />
         </label>
       </div>
       {personas.length === 0 ? (

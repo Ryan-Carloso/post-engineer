@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
+import { SelectField } from '@/components/ui/select';
 import {
   PIPELINE_DEFAULT_MAX_LOOPS,
   parsePersonaPipelineGraph,
@@ -19,7 +20,6 @@ import {
   PIPELINE_TEMPLATE_SLUGS,
   matchPipelineTemplate,
 } from '@/lib/contracts/persona-pipeline-templates';
-import type { PipelineTemplateSummary } from '@/lib/contracts/persona-pipeline';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation, type PipelineSaveInput, type PipelineSaveTarget } from '@/lib/persona-pipeline-api';
 import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { personaKitHref } from '@/lib/persona-kit';
@@ -97,7 +97,6 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
       pipelineSlug={query.data.value.pipelineSlug}
       pipelineName={query.data.value.name}
       isDefault={query.data.value.isDefault}
-      template={query.data.value.template}
       counts={query.data.value.counts}
       personaId={personaId}
       personaName={personaName}
@@ -131,7 +130,6 @@ function PipelineForm({
   pipelineSlug,
   pipelineName,
   isDefault,
-  template,
   counts,
   personaId,
   personaName,
@@ -146,7 +144,6 @@ function PipelineForm({
   pipelineSlug: string;
   pipelineName: string;
   isDefault: boolean;
-  template: PipelineTemplateSummary | null;
   counts: Record<string, { ready: number; claimed: number }>;
   personaId: string;
   personaName: string | undefined;
@@ -210,7 +207,7 @@ function PipelineForm({
   const flowEdges = buildPipelineFlowEdges(graph, counts, t);
 
   const matchedSlug = matchPipelineTemplate(graph);
-  const templateSlug = matchedSlug ?? template?.slug ?? null;
+  const templateSlug = matchedSlug;
 
   const saveWith = (nextTarget: PipelineSaveTarget) => {
     if (!parsed.ok || pending) return;
@@ -275,22 +272,18 @@ function PipelineForm({
             {t('personaPipeline.setupRecipeSaveThisTemplate')}
           </button>
         ) : null}
-        <label className="flex items-center gap-2 text-[11px] font-medium text-[#a8b6dc]">
-          {t('personaPipeline.setupRecipeStartFromTemplate')}
-          <select
+        <div className="flex items-center gap-2 text-[11px] font-medium text-[#a8b6dc]">
+          <span>{t('personaPipeline.setupRecipeStartFromTemplate')}</span>
+          <SelectField
             data-testid="pipeline-template-picker"
             aria-label={t('personaPipeline.setupRecipeStartFromTemplate')}
             disabled={pending}
-            value={templateSlug === null ? '' : templateSlug}
-            onChange={(event) => startFromTemplate(event.target.value)}
-            className="rounded-lg border border-[#2a3850] bg-[#101830] px-2 py-1.5 text-[11px] text-[#f8fafc]"
-          >
-            <option value="" disabled>{t('personaPipeline.setupRecipeStartFromTemplate')}</option>
-            {PIPELINE_TEMPLATE_SLUGS.map((slug) => (
-              <option key={slug} value={slug}>{PIPELINE_TEMPLATES[slug].name}</option>
-            ))}
-          </select>
-        </label>
+            value={templateSlug}
+            placeholder={t('personaPipeline.setupRecipeStartFromTemplate')}
+            onValueChange={startFromTemplate}
+            options={PIPELINE_TEMPLATE_SLUGS.map((slug) => ({ value: slug, label: PIPELINE_TEMPLATES[slug].name }))}
+          />
+        </div>
       </div>
       <PipelineStage
         title={title}

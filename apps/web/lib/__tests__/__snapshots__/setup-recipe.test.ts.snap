@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`buildMcpInstallSnippet > is the exact MCP client config JSON per locale and under 2KB 1`] = `
+exports[`buildMcpInstallSnippet > is the exact MCP client config JSON per locale and under 2KB > en snippet 1`] = `
 "{
   "mcpServers": {
     "post-engineer": {
@@ -17,7 +17,7 @@ exports[`buildMcpInstallSnippet > is the exact MCP client config JSON per locale
 }"
 `;
 
-exports[`buildMcpInstallSnippet > is the exact MCP client config JSON per locale and under 2KB 2`] = `
+exports[`buildMcpInstallSnippet > is the exact MCP client config JSON per locale and under 2KB > pt snippet 1`] = `
 "{
   "mcpServers": {
     "post-engineer": {

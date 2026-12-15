@@ -115,6 +115,12 @@ def test_publish_ships_the_tarball_built_without_the_token(workflow):
     publish = workflow["jobs"]["publish"]
     assert publish["needs"] == "probe"
     assert publish["environment"] == "mcp-release"
+    assert "needs.probe.outputs.exists == 'false'" in publish["if"]
+    assert "needs.build" not in publish["if"]
+    assert publish["env"]["VERSION"] == "${{ needs.probe.outputs.version }}"
+    probe = workflow["jobs"]["probe"]
+    assert probe["outputs"]["exists"] == "${{ needs.build.outputs.exists }}"
+    assert probe["outputs"]["version"] == "${{ needs.build.outputs.version }}"
     assert publish["permissions"] == {"contents": "read", "id-token": "write"}
     run = "\n".join(_run_blocks(publish))
     assert 'npm publish "$TARBALL" --provenance --access public' in run

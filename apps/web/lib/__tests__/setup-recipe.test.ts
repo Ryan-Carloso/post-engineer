@@ -217,7 +217,7 @@ describe('buildMcpInstallSnippet', () => {
     expect(buildMcpInstallSnippet('pt')).toContain('<MINHA_API_KEY>');
     expect(buildMcpInstallSnippet('en').length).toBeLessThan(2048);
     expect(buildMcpInstallSnippet('pt').length).toBeLessThan(2048);
-    expect(buildMcpInstallSnippet('en')).toMatchSnapshot();
-    expect(buildMcpInstallSnippet('pt')).toMatchSnapshot();
+    expect(buildMcpInstallSnippet('en')).toMatchSnapshot('en snippet');
+    expect(buildMcpInstallSnippet('pt')).toMatchSnapshot('pt snippet');
   });
 });

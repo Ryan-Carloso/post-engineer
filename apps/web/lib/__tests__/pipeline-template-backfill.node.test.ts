@@ -60,6 +60,15 @@ describe('pipeline template backfill literals (142)', () => {
     expect(extractTemplateBlock(sqlText)).toBe(renderTemplateBlock(defaultPersonaPipelineGraph()));
   });
 
+  it('declares each template literal exactly once in migration 142', () => {
+    const sqlText = readFileSync(
+      join(root, 'supabase/migrations/142_persona-default-pipeline-backfill.sql'),
+      'utf8',
+    );
+    expect(sqlText.split('v_template_nodes constant').length - 1).toBe(1);
+    expect(sqlText.split('v_template_edges constant').length - 1).toBe(1);
+  });
+
   it('checkMigrationText accepts 142 and refuses a tampered literal', async () => {
     const { checkMigrationText } = await loadGenerator();
     const graph = defaultPersonaPipelineGraph();

@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { enDictionary, ptDictionary } from '@/lib/i18n';
 import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
@@ -415,7 +416,9 @@ describe('PersonaPipelineEditor', () => {
   it('start-from-template picker replaces the local graph before saving', async () => {
     renderEditor();
     const picker = await screen.findByTestId('pipeline-template-picker');
-    fireEvent.change(picker, { target: { value: 'auto' } });
+    const user = userEvent.setup();
+    await user.click(picker);
+    await user.click(await screen.findByRole('option', { name: 'Auto' }));
     expect(screen.queryByRole('button', { name: 'approve-idea' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'approve-cut' })).toBeNull();
     expect(await screen.findByTestId('pipeline-unsaved-template')).toHaveTextContent('auto');

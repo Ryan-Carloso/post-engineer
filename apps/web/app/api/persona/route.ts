@@ -53,6 +53,14 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
   const body = parsed.value;
 
+  const template = PIPELINE_TEMPLATES[body.values.pipelineTemplate];
+  if (template === undefined) {
+    return personaValidationError(
+      `pipelineTemplate must be one of: ${Object.keys(PIPELINE_TEMPLATES).join(', ')}.`,
+      'POST /api/persona',
+    );
+  }
+
   const personaId = randomUUID();
   let photoPath: string | null = null;
   if (body.photoUploadId !== null) {
@@ -93,13 +101,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const machine = auth.isApiKey === true || auth.isOAuth === true;
-  const template = PIPELINE_TEMPLATES[body.values.pipelineTemplate];
-  if (template === undefined) {
-    return personaValidationError(
-      `pipelineTemplate must be one of: ${Object.keys(PIPELINE_TEMPLATES).join(', ')}.`,
-      'POST /api/persona',
-    );
-  }
   let pipelineError: { code?: string; message?: string } | null = null;
   let pipelineCause: unknown = null;
   try {

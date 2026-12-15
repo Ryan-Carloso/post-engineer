@@ -188,6 +188,9 @@ jobs:
   probe:
     needs: build
     if: github.repository == 'Ryan-Carloso/post-engineer' && github.ref == 'refs/heads/main' && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && needs.build.outputs.exists == 'false'
+    outputs:
+      exists: ${{ needs.build.outputs.exists }}
+      version: ${{ needs.build.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -219,7 +222,7 @@ jobs:
 
   publish:
     needs: probe
-    if: github.repository == 'Ryan-Carloso/post-engineer' && github.ref == 'refs/heads/main' && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && needs.build.outputs.exists == 'false'
+    if: github.repository == 'Ryan-Carloso/post-engineer' && github.ref == 'refs/heads/main' && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && needs.probe.outputs.exists == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: mcp-release
@@ -227,7 +230,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      VERSION: ${{ needs.build.outputs.version }}
+      VERSION: ${{ needs.probe.outputs.version }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

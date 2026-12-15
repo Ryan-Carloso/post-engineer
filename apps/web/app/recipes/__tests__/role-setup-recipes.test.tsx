@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 const state = vi.hoisted(() => ({
   signedIn: true as boolean,
@@ -100,7 +101,9 @@ describe('RoleSetupRecipes', () => {
     await waitFor(() => expect(window.navigator.clipboard.writeText).toHaveBeenCalled());
     const written = String((window.navigator.clipboard.writeText as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]);
     expect(written).toContain('persona_bible (action: get)');
-    fireEvent.change(screen.getByTestId('role-recipe-role'), { target: { value: 'Publisher' } });
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('role-recipe-role'));
+    await user.click(await screen.findByRole('option', { name: 'Publisher' }));
     await waitFor(() => expect(screen.getByTestId('role-setup-recipe')).toHaveTextContent('publish_video'));
   });
 });
