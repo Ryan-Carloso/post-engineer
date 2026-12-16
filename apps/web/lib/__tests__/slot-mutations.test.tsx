@@ -68,7 +68,12 @@ describe('updateSlotTitle', () => {
 
   it('throws on a non-ok response', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ error: 'boom' }, false, 500));
-    await expect(updateSlotTitle('s1', 'Local title')).rejects.toThrow();
+    await expect(updateSlotTitle('s1', 'Local title')).rejects.toMatchObject({ status: 500, message: 'boom' });
+  });
+
+  it('throws the generic message when the body is not an object', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(null));
+    await expect(updateSlotTitle('s1', 'Local title')).rejects.toThrow('Failed to update slot');
   });
 });
 
@@ -90,7 +95,23 @@ describe('deleteSlot', () => {
 
   it('throws on a non-ok response', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ error: 'boom' }, false, 409));
-    await expect(deleteSlot('s1')).rejects.toThrow();
+    await expect(deleteSlot('s1')).rejects.toMatchObject({ status: 409, message: 'boom' });
+  });
+
+  it('throws the generic message when the body is not an object', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(null));
+    await expect(deleteSlot('s1')).rejects.toThrow('Failed to delete slot');
+  });
+
+  it('falls back to the generic message on a non-ok response without an error field', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({}, false, 409));
+    await expect(deleteSlot('s1')).rejects.toMatchObject({ status: 409, message: 'Failed to delete slot' });
+  });
+
+  it('deletes by the encoded slot id', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true }));
+    await expect(deleteSlot('a/b')).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledWith('/api/schedule/slots/a%2Fb', { method: 'DELETE' });
   });
 });
 
@@ -110,6 +131,11 @@ describe('useUpdateSlotMutation', () => {
       expect(detail?.slot.description).toBe('Old text');
     });
     expect(client.getQueryData<SlotLike[]>(['schedule-status'])?.[0]).toMatchObject({ title: 'New title', description: 'Old text' });
+    expect(fetch).toHaveBeenCalledWith('/api/schedule/slots/s1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'New title' }),
+    });
 
     pending.resolve(jsonResponse({ success: true, title: 'New title' }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -131,6 +157,7 @@ describe('useUpdateSlotMutation', () => {
       expect(detail?.slot.title).toBe('Old title');
     });
     expect(client.getQueryData<SlotLike[]>(['schedule-status'])?.[0]?.description).toBe('New text');
+    expect(client.getQueryData<SlotLike[]>(['schedule-status'])?.[0]?.title).toBe('Old title');
 
     pending.resolve(jsonResponse({ success: false, error: 'nope' }));
     await waitFor(() => expect(result.current.isError).toBe(true));
@@ -154,5 +181,21 @@ describe('useDeleteSlotMutation', () => {
     pending.resolve(jsonResponse({ success: true }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-status'] });
+  });
+
+  it('restores the detail and the lists when the delete fails', async () => {
+    const pending = deferred<Response>();
+    vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
+    const client = newClient();
+    const seeded = seedSlot(client);
+    const { result } = renderHook(() => useDeleteSlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('s1');
+    await waitFor(() => expect(client.getQueryData(['schedule-status'])).toEqual([]));
+
+    pending.resolve(jsonResponse({ success: false, error: 'still live' }));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(client.getQueryData(['post-detail', 's1'])).toEqual(seeded);
+    expect(client.getQueryData(['schedule-status'])).toEqual([seeded.slot]);
   });
 });

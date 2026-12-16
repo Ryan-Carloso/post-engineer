@@ -59,6 +59,7 @@ describe('api key optimistic builders', () => {
     const pending = deferred<Response>();
     vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
     const client = newClient();
+    const cancel = vi.spyOn(client, 'cancelQueries');
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     client.setQueryData(['user-api-keys'], [KEY_A]);
     const { useCreateApiKeyMutation } = await import('@/lib/api-keys-client');
@@ -75,6 +76,7 @@ describe('api key optimistic builders', () => {
     expect(temp?.revokedAt).toBeNull();
     expect(typeof temp?.createdAt).toBe('string');
     expect(cached(client)?.[1]).toEqual(KEY_A);
+    expect(cancel).toHaveBeenCalledWith({ queryKey: ['user-api-keys'] });
 
     pending.resolve(
       jsonResponse({
@@ -127,6 +129,7 @@ describe('api key optimistic builders', () => {
     const pending = deferred<Response>();
     vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
     const client = newClient();
+    const cancel = vi.spyOn(client, 'cancelQueries');
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     client.setQueryData(['user-api-keys'], [KEY_A, KEY_B]);
     const { useRevokeApiKeyMutation } = await import('@/lib/api-keys-client');
@@ -134,16 +137,35 @@ describe('api key optimistic builders', () => {
 
     result.current.mutate('k1');
     await waitFor(() => expect(cached(client)).toEqual([KEY_B]));
+    expect(cancel).toHaveBeenCalledWith({ queryKey: ['user-api-keys'] });
 
     pending.resolve(jsonResponse({ success: true }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['user-api-keys'] });
   });
 
+  it('revoke restores the list when the revoke fails', async () => {
+    const pending = deferred<Response>();
+    vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
+    const client = newClient();
+    const seeded = [KEY_A, KEY_B];
+    client.setQueryData(['user-api-keys'], seeded);
+    const { useRevokeApiKeyMutation } = await import('@/lib/api-keys-client');
+    const { result } = renderHook(() => useRevokeApiKeyMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('k1');
+    await waitFor(() => expect(cached(client)).toEqual([KEY_B]));
+
+    pending.resolve(jsonResponse({ error: 'nope' }, false, 500));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(cached(client)).toEqual(seeded);
+  });
+
   it('update patches only the name when only the name is sent', async () => {
     const pending = deferred<Response>();
     vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
     const client = newClient();
+    const cancel = vi.spyOn(client, 'cancelQueries');
     client.setQueryData(['user-api-keys'], [KEY_A, KEY_B]);
     const { useUpdateApiKeyMutation } = await import('@/lib/api-keys-client');
     const { result } = renderHook(() => useUpdateApiKeyMutation(), { wrapper: wrapper(client) });
@@ -152,6 +174,7 @@ describe('api key optimistic builders', () => {
     await waitFor(() => expect(cached(client)?.[1]?.name).toBe('Renamed'));
     expect(cached(client)?.[1]?.personaIds).toEqual(KEY_B.personaIds);
     expect(cached(client)?.[0]).toEqual(KEY_A);
+    expect(cancel).toHaveBeenCalledWith({ queryKey: ['user-api-keys'] });
 
     pending.resolve(jsonResponse({ success: true, key: { ...KEY_B, name: 'Renamed' } }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));

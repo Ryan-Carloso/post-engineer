@@ -264,7 +264,7 @@ describe('metrics dashboard', () => {
     cy.then(() => {
       fail = false;
     });
-    cy.contains('button', 'Tentar novamente').click();
+    cy.get('[data-testid="metrics-retry"]').should('be.visible').click();
     cy.wait('@getMetricsFlaky');
     cy.contains('Medições').scrollIntoView().should('be.visible');
     cy.contains('p', '1.200').scrollIntoView().should('be.visible');
@@ -384,7 +384,7 @@ describe('last YouTube day', () => {
     cy.then(() => {
       fail = false;
     });
-    cy.contains('button', 'Tentar novamente').click();
+    cy.get('[data-testid="last-24h-retry"]').should('be.visible').click();
     cy.wait('@getLast24hFlaky');
     cy.contains('[data-testid="persona-metrics"] p', '42').scrollIntoView().should('be.visible');
   });

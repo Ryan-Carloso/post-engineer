@@ -381,6 +381,7 @@ function LifeWindowListBody({ model }: { model: PerformanceModel }): React.React
         action={(
           <button
             type="button"
+            data-testid="metrics-retry"
             onClick={() => void model.metricsQuery.refetch()}
             disabled={model.metricsQuery.isFetching}
             className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-50"
