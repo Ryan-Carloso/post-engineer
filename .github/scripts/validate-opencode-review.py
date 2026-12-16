@@ -197,7 +197,8 @@ def main() -> int:
           all(token in race_section for token in (
               '[ "$diff_bytes" -gt 120000 ]', '[ "$diff_files" -gt 40 ]',
               '[ "$diff_lines" -gt 1500 ]', '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"'))
-          and "--target-bytes 50000 --max-chunks 10" in chunked
+          and "--target-bytes 25000 --max-chunks 16" in chunked
+          and "limit=20m" in chunked and "limit=12m" not in chunked
           and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
     check("test diffs are summarized before the model diff is measured or reviewed",

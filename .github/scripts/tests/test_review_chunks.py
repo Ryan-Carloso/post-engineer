@@ -146,9 +146,10 @@ def test_merge_dedupes_identical_findings():
 def test_chunk_count_bands_by_lines_and_files():
     assert chunks.chunk_count(600, 15, 1000) == 1
     assert chunks.chunk_count(601, 1, 1000) == 2
-    assert chunks.chunk_count(1786, 54, 149718) == 4
+    assert chunks.chunk_count(1786, 54, 149718) == 6
     assert chunks.chunk_count(3600, 90, 1000) == 6
-    assert chunks.chunk_count(100000, 500, 1000) == 10
+    assert chunks.chunk_count(100000, 500, 1000) == 16
+    assert chunks.chunk_count(0, 0, 100000) == 4
 
 
 def test_merge_ignores_quoted_verdict_inside_fence():
@@ -163,6 +164,48 @@ def test_merge_keeps_distinct_findings_with_same_title():
     b = "### MAJOR: missing test\n\n**Location:** `b.ts:1`\n\nVerdict: REQUEST_CHANGES\n"
     merged = chunks.merge_reviews([a, b])
     assert merged.count("### MAJOR: missing test") == 2
+
+
+def test_chunked_script_uses_20m_limit_smaller_chunks_and_budget_prompt(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    root = Path(__file__).resolve().parents[3]
+    script_text = (root / ".github/scripts/review-chunked.sh").read_text()
+    assert "limit=20m" in script_text
+    assert "limit=12m" not in script_text
+    assert "--target-bytes 25000 --max-chunks 16" in script_text
+
+    work = tmp_path / "work"
+    (work / ".github/scripts").mkdir(parents=True)
+    shutil.copy(root / ".github/scripts/review-chunked.sh", work / ".github/scripts/")
+    shutil.copy(root / ".github/scripts/review-chunks.py", work / ".github/scripts/")
+    diff = "".join(file_diff(f"f{i}.ts", 30000) for i in range(3))
+    (work / "pr.diff").write_text(diff)
+    (work / "prompt.md").write_text("review")
+    (work / "context.md").write_text("context")
+    (work / "checklist.md").write_text("checklist")
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    capture = tmp_path / "capture.txt"
+    (stub / "opencode").write_text(
+        "#!/usr/bin/env bash\n"
+        "printf '%s\\n' \"$*\" >> \"$STUB_CAPTURE\"\n"
+        "echo 'No material findings.'; echo; echo 'Verdict: APPROVE'\n"
+    )
+    (stub / "opencode").chmod(0o755)
+    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}", STUB_CAPTURE=str(capture))
+    result = subprocess.run(
+        ["bash", ".github/scripts/review-chunked.sh", "model", "title",
+         "prompt.md", "pr.diff", "context.md", "checklist.md"],
+        cwd=work, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0
+    assert (work / "review.md").read_text().rstrip().endswith("Verdict: APPROVE")
+    captured = capture.read_text()
+    assert "Budget:" in captured
+    assert "always end with the Verdict line" in captured
 
 
 def test_merge_conflicting_verdicts_request_changes_wins():
