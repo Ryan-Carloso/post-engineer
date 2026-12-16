@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PostEngineerClient } from '../client.js';
 import { createLive, endLive, getLive, mintLivePairingCode } from '../client-live.js';
-import { handleCreateLive } from '../tools-live.js';
+import { CreateLiveSchema, handleCreateLive } from '../tools-live.js';
 
 const SESSION_ID = '22222222-2222-4222-8222-222222222222';
 
@@ -101,5 +101,32 @@ describe('live client', () => {
     });
     expect(JSON.stringify(result)).toContain('pe-live-sample-code');
     expect(JSON.stringify(result)).not.toContain('streamKey');
+  });
+});
+
+describe('CreateLiveSchema', () => {
+  it('rejects destinations that repeat a provider', () => {
+    const parsed = CreateLiveSchema.safeParse({
+      title: 'Live',
+      destinations: [
+        { provider: 'youtube', accountId: 'channel-1' },
+        { provider: 'youtube', accountId: 'channel-2' },
+      ],
+    });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(JSON.stringify(parsed.error.issues)).toContain('destinations must not repeat a provider');
+  });
+
+  it('accepts one destination per provider', () => {
+    const parsed = CreateLiveSchema.safeParse({
+      title: 'Live',
+      destinations: [
+        { provider: 'youtube', accountId: 'channel-1' },
+        { provider: 'facebook', accountId: 'page-1' },
+        { provider: 'rumble', accountId: 'rumble-1' },
+      ],
+    });
+    expect(parsed.success).toBe(true);
   });
 });

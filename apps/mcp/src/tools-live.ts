@@ -31,6 +31,10 @@ export const CreateLiveShape = {
     .array(z.object(LiveDestinationShape).strict())
     .min(1)
     .max(3)
+    .refine(
+      (destinations) => new Set(destinations.map((destination) => destination.provider)).size === destinations.length,
+      { message: 'destinations must not repeat a provider' },
+    )
     .describe('Destinations.'),
 };
 
