@@ -35,6 +35,34 @@ function isValidationCall(node) {
   return receiverName(node) !== 'JSON';
 }
 
+function literalStatus(node) {
+  const init = node.arguments?.[1];
+  if (init === undefined || !ts.isObjectLiteralExpression(init)) return null;
+  for (const prop of init.properties) {
+    if (
+      ts.isPropertyAssignment(prop) &&
+      prop.name.text === 'status' &&
+      ts.isNumericLiteral(prop.initializer)
+    ) {
+      return Number(prop.initializer.text);
+    }
+  }
+  return null;
+}
+
+function isSuccessResponseReturn(node) {
+  const expr = node.expression;
+  if (expr === undefined) return false;
+  if (ts.isNewExpression(expr) && ts.isIdentifier(expr.expression) && expr.expression.text === 'Response') {
+    const status = literalStatus(expr);
+    return status === null || status < 400;
+  }
+  if (!ts.isCallExpression(expr) || callName(ts, expr) !== 'json') return false;
+  if (!RESPONSE_RECEIVERS.has(receiverName(expr))) return false;
+  const status = literalStatus(expr);
+  return status === null || status < 400;
+}
+
 function functionLikeOf(node) {
   if (ts.isFunctionDeclaration(node)) return node;
   if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return node;
@@ -113,9 +141,13 @@ function analyzeFunction(fn, functionsByName, source, visited = new Set()) {
   const calledNames = new Set();
   const validationPositions = [];
   const writePositions = [];
+  const responsePositions = [];
   const callSites = new Map();
   const visit = (node) => {
     if (node !== fn && functionLikeOf(node) !== null) return;
+    if (ts.isReturnStatement(node) && isSuccessResponseReturn(node)) {
+      responsePositions.push(node.getStart(source));
+    }
     if (ts.isCallExpression(node)) {
       const pos = node.getStart(source);
       if (isBodyRead(node)) hasBodyRead = true;
@@ -136,6 +168,7 @@ function analyzeFunction(fn, functionsByName, source, visited = new Set()) {
   };
   visit(fn);
   let validationAfterWrite = false;
+  let validationAfterResponse = false;
   for (const name of [...calledNames]) {
     const helper = functionsByName.get(name);
     if (helper === undefined || helper === fn || visited.has(helper)) continue;
@@ -144,11 +177,15 @@ function analyzeFunction(fn, functionsByName, source, visited = new Set()) {
     hasBodyRead = hasBodyRead || inner.hasBodyRead;
     validated = validated || inner.validated;
     validationAfterWrite = validationAfterWrite || inner.validationAfterWrite;
+    validationAfterResponse = validationAfterResponse || inner.validationAfterResponse;
     if (inner.wrote) {
       for (const pos of callSites.get(name) ?? []) writePositions.push(pos);
     }
     if (inner.validated) {
       for (const pos of callSites.get(name) ?? []) validationPositions.push(pos);
+    }
+    if (inner.returnedResponse) {
+      for (const pos of callSites.get(name) ?? []) responsePositions.push(pos);
     }
     for (const innerName of inner.calledNames) calledNames.add(innerName);
   }
@@ -159,7 +196,22 @@ function analyzeFunction(fn, functionsByName, source, visited = new Set()) {
   ) {
     validationAfterWrite = true;
   }
-  return { hasBodyRead, validated, validationAfterWrite, wrote: writePositions.length > 0, calledNames: [...calledNames] };
+  if (
+    responsePositions.length > 0 &&
+    validationPositions.length > 0 &&
+    Math.min(...responsePositions) < Math.min(...validationPositions)
+  ) {
+    validationAfterResponse = true;
+  }
+  return {
+    hasBodyRead,
+    validated,
+    validationAfterWrite,
+    validationAfterResponse,
+    wrote: writePositions.length > 0,
+    returnedResponse: responsePositions.length > 0,
+    calledNames: [...calledNames],
+  };
 }
 
 export function scanSource(file, text) {
@@ -222,6 +274,7 @@ export function scanSource(file, text) {
       let hasBodyRead = false;
       let validated = false;
       let validationAfterWrite = false;
+      let validationAfterResponse = false;
       const calledNames = new Set();
       for (const extra of entry.extraCalledNames ?? []) calledNames.add(extra);
       for (const target of entry.targets) {
@@ -229,6 +282,7 @@ export function scanSource(file, text) {
         hasBodyRead = hasBodyRead || analyzed.hasBodyRead;
         validated = validated || analyzed.validated;
         validationAfterWrite = validationAfterWrite || analyzed.validationAfterWrite;
+        validationAfterResponse = validationAfterResponse || analyzed.validationAfterResponse;
         for (const called of analyzed.calledNames) calledNames.add(called);
       }
       methods.push({
@@ -237,6 +291,7 @@ export function scanSource(file, text) {
         hasBodyRead,
         validated,
         validationAfterWrite,
+        validationAfterResponse,
         calledNames: [...calledNames],
       });
     }

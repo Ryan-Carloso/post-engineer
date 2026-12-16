@@ -154,7 +154,9 @@ export function findViolations(scans, entries) {
       ) {
         continue;
       }
-      const outOfOrder = methodField(rawMethod, 'validationAfterWrite', false) === true;
+      const afterWrite = methodField(rawMethod, 'validationAfterWrite', false) === true;
+      const afterResponse = methodField(rawMethod, 'validationAfterResponse', false) === true;
+      const outOfOrder = afterWrite || afterResponse;
       if (!outOfOrder && methodField(rawMethod, 'validated', false) === true) continue;
       if (!outOfOrder && handlerReachesValidation(scan, rawMethod, byFile, knownFiles)) continue;
       covered.add(key);
@@ -164,11 +166,13 @@ export function findViolations(scans, entries) {
           file: scan.file,
           line: methodLine(rawMethod),
           method,
-          message: outOfOrder
-            ? `${method} writes before validating the request body; move validation before the first write or add a typed entry in ${ALLOWLIST_PATH}`
-            : `${method} reads a request body without reaching validation ` +
-              `(a validate*/parse*/check* call, .safeParse(, or .parse() in this file or its local import closure); ` +
-              `validate first or add a typed entry in ${ALLOWLIST_PATH}`,
+          message: afterResponse
+            ? `${method} validates the request body after returning a success response; move validation before the first success response or add a typed entry in ${ALLOWLIST_PATH}`
+            : afterWrite
+              ? `${method} writes before validating the request body; move validation before the first write or add a typed entry in ${ALLOWLIST_PATH}`
+              : `${method} reads a request body without reaching validation ` +
+                `(a validate*/parse*/check* call, .safeParse(, or .parse() in this file or its local import closure); ` +
+                `validate first or add a typed entry in ${ALLOWLIST_PATH}`,
         });
       }
     }
