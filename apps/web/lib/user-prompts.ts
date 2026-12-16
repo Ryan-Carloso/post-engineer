@@ -10,7 +10,7 @@ type Db = SupabaseClient<Database>;
 export type UserPromptRow = Database['public']['Tables']['user_prompts']['Row'] & { kind: PromptKind };
 
 type UserPromptInsert = Database['public']['Tables']['user_prompts']['Insert'] & { kind: PromptKind };
-type UserPromptUpdate = Database['public']['Tables']['user_prompts']['Update'] & { kind?: PromptKind };
+export type UserPromptUpdate = Database['public']['Tables']['user_prompts']['Update'] & { kind?: PromptKind };
 
 const USER_PROMPT_LIST_LIMIT = 200;
 

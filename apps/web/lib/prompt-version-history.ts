@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 import { PROMPT_VERSION_PREVIEW_LENGTH, legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
 import { currentUserPromptVersion } from '@/lib/prompt-versions';
-import { findOwnUserPrompt, UserPromptStoreError, type UserPromptRow } from '@/lib/user-prompts';
+import { findOwnUserPrompt, UserPromptStoreError, type UserPromptRow, type UserPromptUpdate } from '@/lib/user-prompts';
 
 type Db = SupabaseClient<Database>;
 
@@ -133,7 +133,7 @@ export async function restoreUserPromptVersion(
   if (target === null) return { kind: 'version_not_found' };
   const targetKind = legacyPromptKind(target.kind);
   if (target.body === row.body && targetKind === legacyPromptKind(row.kind)) return { kind: 'unchanged', row };
-  const values: Database['public']['Tables']['user_prompts']['Update'] & { kind: PromptKind } = {
+  const values: UserPromptUpdate & { kind: PromptKind } = {
     body: target.body,
     kind: targetKind,
   };
