@@ -208,6 +208,21 @@ describe('list optimistic updates', () => {
     expect(client.getQueryData<{ bible: { voice: string } }>(['persona-bible', 'p1'])?.bible).toEqual({ voice: 'old' });
   });
 
+  it('bible save works when nothing was loaded yet', async () => {
+    const pending = deferred<Response>();
+    vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
+    const client = newClient();
+    const { useSavePersonaBibleMutation } = await import('@/lib/persona-bible-api');
+    const { result } = renderHook(() => useSavePersonaBibleMutation('p1'), { wrapper: wrapper(client) });
+
+    result.current.mutate(null);
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+    expect(client.getQueryData(['persona-bible', 'p1'])).toBeUndefined();
+
+    pending.resolve(jsonResponse({ success: true, bible: null, bibleUpdatedAt: 't1' }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+
   it('pipeline save patches the graph immediately and restores when the server answers failure as a value', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: false }, false, 500));
     const client = newClient();

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@/lib/client-logger', () => ({ logClientError: vi.fn() }));
 
+import { logClientError } from '@/lib/client-logger';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { STORAGE_KEY } from '@/lib/i18n/types';
 import SegmentError from '../(main)/error';
@@ -44,5 +45,26 @@ describe('app/(main)/error boundary', () => {
     expect(screen.getByText('Algo deu errado')).toBeInTheDocument();
     expect(screen.getByText('Tentar novamente')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Voltar para o início' })).toHaveAttribute('href', '/');
+  });
+
+  it('logs the render error with its digest', () => {
+    renderBoundary(vi.fn());
+    expect(vi.mocked(logClientError)).toHaveBeenCalledWith(
+      'React render error (segment boundary)',
+      expect.objectContaining({ message: 'boom' }),
+      { digest: 'DIGEST123' },
+    );
+  });
+
+  it('hides the digest line when the error carries no digest', () => {
+    window.localStorage.setItem(STORAGE_KEY, 'en');
+    render(
+      <I18nProvider>
+        <SegmentError error={new Error('boom')} reset={vi.fn()} />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    expect(screen.queryByText(/error reference/i)).not.toBeInTheDocument();
   });
 });

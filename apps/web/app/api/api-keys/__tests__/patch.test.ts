@@ -422,3 +422,176 @@ describe('PATCH /api/api-keys/[id] rate limiting', () => {
     expect((await send()).status).toBe(429);
   });
 });
+
+describe('PATCH /api/api-keys/[id] error bodies', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionAuth();
+  });
+
+  it('rejects a non-object body naming the route in the log', async () => {
+    const response = await call([1, 2]);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ success: false, error: 'Body must be a JSON object.' });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 400 Body must be a JSON object.'),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]' }),
+    );
+  });
+
+  it('rejects the removed personas payload on the personaIds field', async () => {
+    const response = await call({ personas: [PERSONA_A] });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: 'Send personaIds instead of personas.',
+      field: 'personaIds',
+    });
+  });
+
+  it('rejects a non-array personaIds on the personaIds field', async () => {
+    const response = await call({ personaIds: 'everyone' });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: 'personaIds must be an array of persona IDs.',
+      field: 'personaIds',
+    });
+  });
+
+  it('rejects a non-string name on the name field', async () => {
+    const response = await call({ name: 42 });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ success: false, error: 'name is required.', field: 'name' });
+  });
+
+  it('rejects invalid JSON and a non-uuid id with their own sentences', async () => {
+    const invalid = await call('{oops', KEY_ID, true);
+    expect(invalid.status).toBe(400);
+    await expect(invalid.json()).resolves.toMatchObject({ success: false, error: 'Body must be valid JSON.' });
+
+    const badId = await call({ name: 'Renamed' }, 'not-a-uuid');
+    expect(badId.status).toBe(400);
+    await expect(badId.json()).resolves.toMatchObject({ success: false, error: 'Invalid key ID.' });
+  });
+
+  it('rejects an empty patch', async () => {
+    const response = await call({});
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: 'Send name and/or personaIds to change.',
+    });
+  });
+
+  it('rejects a 65 character name but accepts exactly 64', async () => {
+    const { update } = installSupabase({
+      existing: { id: KEY_ID, revoked_at: null },
+      updated: updatedRow({ name: 'a'.repeat(64) }),
+    });
+    const tooLong = await call({ name: 'a'.repeat(65) });
+    expect(tooLong.status).toBe(400);
+    await expect(tooLong.json()).resolves.toMatchObject({ success: false, error: 'name is too long.', field: 'name' });
+    expect(update).not.toHaveBeenCalled();
+
+    const exact = await call({ name: 'a'.repeat(64) });
+    expect(exact.status).toBe(200);
+  });
+
+  it('answers 500 with the internal code when the lookup fails', async () => {
+    installSupabase({ existing: null, lookupError: { message: 'db down' } });
+    const response = await call({ name: 'Renamed' });
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: 'Failed to update API key.',
+      code: 'INTERNAL_ERROR',
+    });
+  });
+
+  it('answers 404 for a missing key and 409 for a revoked one', async () => {
+    installSupabase({ existing: null });
+    const missing = await call({ name: 'Renamed' });
+    expect(missing.status).toBe(404);
+    await expect(missing.json()).resolves.toMatchObject({ success: false, error: 'API key not found.' });
+
+    installSupabase({ existing: { id: KEY_ID, revoked_at: '2026-01-01T00:00:00.000Z' } });
+    const revoked = await call({ name: 'Renamed' });
+    expect(revoked.status).toBe(409);
+    await expect(revoked.json()).resolves.toMatchObject({ success: false, error: 'API key is revoked.' });
+  });
+
+  it('answers 500 with the internal code when the update fails and 409 when it lands on a revoked key', async () => {
+    installSupabase({ existing: { id: KEY_ID, revoked_at: null }, updateError: { message: 'boom' } });
+    const failed = await call({ name: 'Renamed' });
+    expect(failed.status).toBe(500);
+    await expect(failed.json()).resolves.toMatchObject({
+      success: false,
+      error: 'Failed to update API key.',
+      code: 'INTERNAL_ERROR',
+    });
+
+    installSupabase({ existing: { id: KEY_ID, revoked_at: null }, updated: null });
+    const raced = await call({ name: 'Renamed' });
+    expect(raced.status).toBe(409);
+    await expect(raced.json()).resolves.toMatchObject({ success: false, error: 'API key is revoked.' });
+  });
+
+  it('rejects an API-key caller with the edit sentence', async () => {
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: nextUserId(), accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'k1', personaIds: [PERSONA_A] },
+      error: null,
+    });
+    const response = await call({ personaIds: null });
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: 'API keys cannot edit API keys. Sign in to edit keys.',
+    });
+  });
+
+  it('rejects an API-key caller on delete with the manage sentence', async () => {
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: nextUserId(), accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'k1', personaIds: [PERSONA_A] },
+      error: null,
+    });
+    const response = await DELETE(new Request(`http://localhost:3434/api/api-keys/${KEY_ID}`, { method: 'DELETE' }), {
+      params: Promise.resolve({ id: KEY_ID }),
+    });
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: 'API keys cannot manage API keys. Sign in to manage keys.',
+    });
+  });
+
+  it('answers 500 with the internal code when the revoke update fails', async () => {
+    const supabase = {
+      from: vi.fn().mockReturnValue({
+        update: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockResolvedValue({ error: { message: 'db down' } }),
+          }),
+        }),
+      }),
+    };
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(supabase as unknown as SupabaseClient);
+    const response = await DELETE(new Request(`http://localhost:3434/api/api-keys/${KEY_ID}`, { method: 'DELETE' }), {
+      params: Promise.resolve({ id: KEY_ID }),
+    });
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: 'Failed to revoke API key.',
+      code: 'INTERNAL_ERROR',
+    });
+  });
+
+  it('rejects an empty key id on delete with its own sentence', async () => {
+    const response = await DELETE(new Request('http://localhost:3434/api/api-keys/', { method: 'DELETE' }), {
+      params: Promise.resolve({ id: '' }),
+    });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ success: false, error: 'Invalid key ID.' });
+  });
+});

@@ -149,4 +149,55 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-range'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 'slot-1'] });
   });
+
+  it('flips the status to cancelled optimistically on reject', async () => {
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { status: 'awaiting_approval' } });
+    client.setQueryData(['schedule-status', 'default'], [{ id: 'slot-1', status: 'awaiting_approval' }]);
+    const { useRejectSlotMutation } = await import('@/lib/api-approval');
+    const { result } = renderHook(() => useRejectSlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('slot-1');
+    await waitFor(() =>
+      expect(client.getQueryData<{ slot: { status: string } }>(['post-detail', 'slot-1'])?.slot.status).toBe('cancelled'),
+    );
+    expect(client.getQueryData<Array<{ id: string; status: string }>>(['schedule-status', 'default'])).toEqual([
+      { id: 'slot-1', status: 'cancelled' },
+    ]);
+
+    resolveFetch(jsonResponse({ success: true, status: 'cancelled' }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+
+  it('retry flips to ready and carries the retry mutation key', async () => {
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { status: 'failed' } });
+    const { useRetrySlotMutation, RETRY_SLOT_MUTATION_KEY } = await import('@/lib/api-approval');
+    const { result } = renderHook(() => useRetrySlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('slot-1');
+    await waitFor(() =>
+      expect(client.getQueryData<{ slot: { status: string } }>(['post-detail', 'slot-1'])?.slot.status).toBe('ready'),
+    );
+    const mutation = client.getMutationCache().getAll()[0];
+    expect(mutation?.options.mutationKey).toEqual(RETRY_SLOT_MUTATION_KEY);
+    expect(fetch).toHaveBeenCalledWith('/api/schedule/slots/slot-1/retry', expect.objectContaining({ method: 'POST' }));
+
+    resolveFetch(jsonResponse({ success: true, status: 'ready' }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
 });

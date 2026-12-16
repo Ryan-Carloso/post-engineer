@@ -93,4 +93,78 @@ describe('persona pipeline client', () => {
     await expect(result.current.mutateAsync(defaultPersonaPipelineGraph())).resolves.toEqual({ ok: false });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('patches the graph before the save answers and keeps the loaded counts', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    const edited = { nodes: graph.nodes, edges: [] };
+    let resolveFetch!: (value: Response) => void;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function QueryWrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    }
+    QueryWrapper.displayName = 'OptimisticWrapper';
+    const counts = { ideas: { ready: 4, claimed: 1 } };
+    client.setQueryData(['persona-pipeline', PERSONA_ID], {
+      ok: true,
+      value: { version: 2, pipelineSlug: 'default', graph: { nodes: [], edges: graph.edges }, counts },
+    });
+    const { result } = renderHook(() => useSavePersonaPipelineMutation(PERSONA_ID), { wrapper: QueryWrapper });
+
+    result.current.mutate(edited);
+    await waitFor(() => {
+      const current = client.getQueryData(['persona-pipeline', PERSONA_ID]) as {
+        ok: boolean;
+        value: { graph: unknown; counts: unknown };
+      };
+      expect(current.value.graph).toEqual({ nodes: graph.nodes, edges: [] });
+      expect(current.value.counts).toEqual(counts);
+    });
+
+    resolveFetch(
+      jsonResponse({
+        success: true,
+        pipeline: 'default',
+        name: 'Pipeline',
+        isDefault: true,
+        version: 5,
+        nodes: edited.nodes,
+        edges: edited.edges,
+      }),
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+
+  it('does not patch a failed load and restores it when the save is refused', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    let resolveFetch!: (value: Response) => void;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function QueryWrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    }
+    QueryWrapper.displayName = 'FailedLoadWrapper';
+    client.setQueryData(['persona-pipeline', PERSONA_ID], { ok: false });
+    const { result } = renderHook(() => useSavePersonaPipelineMutation(PERSONA_ID), { wrapper: QueryWrapper });
+
+    result.current.mutate(graph);
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+    expect(client.getQueryData(['persona-pipeline', PERSONA_ID])).toEqual({ ok: false });
+
+    resolveFetch(jsonResponse({ success: false }, false));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(client.getQueryData(['persona-pipeline', PERSONA_ID])).toEqual({ ok: false });
+  });
 });

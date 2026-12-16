@@ -60,4 +60,60 @@ describe('usePipelineGateDecision optimistic update', () => {
 
     expect(client.getQueryData(['pipeline-gate'])).toEqual(items);
   });
+
+  it('restores the snapshot when an ok response still carries success false', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: false }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const items = [{ id: 'item-1' }, { id: 'item-2' }];
+    client.setQueryData(['pipeline-gate'], items);
+    const { usePipelineGateDecision } = await import('@/lib/pipeline-gate');
+    const { result } = renderHook(() => usePipelineGateDecision(), { wrapper: wrapper(client) });
+
+    result.current.mutate({ itemId: 'item-1', nodeId: 'node-1', decision: 'approve' });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(client.getQueryData(['pipeline-gate'])).toEqual(items);
+  });
+
+  it('treats an unreadable ok body as a decision without throwing', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new Error('not json');
+      },
+    } as unknown as Response);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['pipeline-gate'], [{ id: 'item-1' }]);
+    const { usePipelineGateDecision } = await import('@/lib/pipeline-gate');
+    const { result } = renderHook(() => usePipelineGateDecision(), { wrapper: wrapper(client) });
+
+    result.current.mutate({ itemId: 'item-1', nodeId: 'node-1', decision: 'approve' });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+  });
+
+  it('trims the comment and omits a blank one from the decision body', async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: true }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { usePipelineGateDecision } = await import('@/lib/pipeline-gate');
+    const { result } = renderHook(() => usePipelineGateDecision(), { wrapper: wrapper(client) });
+
+    result.current.mutate({ itemId: 'item-1', nodeId: 'node-1', decision: 'approve', comment: '  ship it  ' });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))).toEqual({
+      itemId: 'item-1',
+      nodeId: 'node-1',
+      decision: 'approve',
+      comment: 'ship it',
+    });
+
+    result.current.mutate({ itemId: 'item-1', nodeId: 'node-1', decision: 'approve', comment: '   ' });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[1]?.[1]?.body))).toEqual({
+      itemId: 'item-1',
+      nodeId: 'node-1',
+      decision: 'approve',
+    });
+  });
 });

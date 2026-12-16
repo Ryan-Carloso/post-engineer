@@ -107,6 +107,28 @@ describe('noticesFromOutcomes', () => {
     expect(content.providerFailures[0]?.notice).toContain('Only you can fix it');
   });
 
+  it('presents a suspended account with its own sentence and forces requiresUser', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'account_suspended', requiresUser: false, notice: '' },
+    ]);
+    expect(userNotices[0]).toMatchObject({ code: 'account_suspended', requiresUser: true });
+    expect(userNotices[0]?.notice).toBe(providerFailures[0]?.notice);
+    expect(providerFailures[0]).toMatchObject({ code: 'account_suspended', requiresUser: true });
+    expect(providerFailures[0]?.notice).toContain('account is suspended');
+    expect(providerFailures[0]?.notice).toContain('suspension is lifted');
+  });
+
+  it('presents missing permissions with its own sentence and forces requiresUser', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'insufficient_scopes', requiresUser: false, notice: '' },
+    ]);
+    expect(userNotices[0]).toMatchObject({ code: 'insufficient_scopes', requiresUser: true });
+    expect(userNotices[0]?.notice).toBe(providerFailures[0]?.notice);
+    expect(providerFailures[0]).toMatchObject({ code: 'insufficient_scopes', requiresUser: true });
+    expect(providerFailures[0]?.notice).toContain('missing permissions');
+    expect(providerFailures[0]?.notice).toContain('accept every permission requested');
+  });
+
   it('surfaces a retrying upload limit while the slot is still publishing', () => {
     const presented = presentPublishRow({
       id: 'slot-1',
