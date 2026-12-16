@@ -6,7 +6,7 @@ import {
   endYouTubeLive,
   splitStreamUrl,
 } from '@/lib/live-providers';
-import { scrubLiveSecrets } from '@/lib/live-scrub';
+import { liveErrorMessage, scrubLiveSecrets } from '@/lib/live-scrub';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -195,5 +195,148 @@ describe('splitStreamUrl and scrubLiveSecrets', () => {
     expect(cleaned).not.toContain('abc123');
     expect(cleaned).not.toContain('tok123');
     expect(cleaned).not.toContain('known-secret');
+  });
+});
+
+describe('createYouTubeLive failures', () => {
+  const input = {
+    accessToken: 'token-1',
+    accountId: 'channel-1',
+    title: 'Live',
+    description: '',
+    now: NOW,
+  };
+
+  it('fails without deleting anything when the broadcast has no id', async () => {
+    const fetchFn = vi.fn(async () => jsonResponse({}));
+    await expect(createYouTubeLive({ ...input, fetchFn: fetchFn as never })).rejects.toThrow(
+      'YOUTUBE_LIVE_CREATE_FAILED: missing broadcast id',
+    );
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes the broadcast when the stream ingestion info is missing', async () => {
+    const methods: string[] = [];
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      methods.push(`${init.method} ${url}`);
+      if (url.includes('/liveBroadcasts?') && init.method === 'POST') return jsonResponse({ id: 'broadcast-1' });
+      return jsonResponse({ id: 'stream-1' });
+    });
+    await expect(createYouTubeLive({ ...input, fetchFn: fetchFn as never })).rejects.toThrow(
+      'YOUTUBE_LIVE_CREATE_FAILED: missing stream ingestion info',
+    );
+    expect(methods.some((entry) => entry.startsWith('DELETE '))).toBe(true);
+  });
+
+  it('falls back to the plain ingestion address when no rtmps address is returned', async () => {
+    const fetchFn = vi.fn(async (url: string) => {
+      if (url.includes('/liveBroadcasts?')) return jsonResponse({ id: 'broadcast-1' });
+      if (url.includes('/liveStreams?')) {
+        return jsonResponse({
+          id: 'stream-1',
+          cdn: { ingestionInfo: { ingestionAddress: 'rtmp://a.rtmp.youtube.com/live2', streamName: 'yt-key' } },
+        });
+      }
+      return jsonResponse({ id: 'broadcast-1' });
+    });
+    const created = await createYouTubeLive({ ...input, fetchFn: fetchFn as never });
+    expect(created.connection).toEqual({ streamUrl: 'rtmp://a.rtmp.youtube.com/live2', streamKey: 'yt-key' });
+  });
+
+  it('reports the status when the error body has no message', async () => {
+    const fetchFn = vi.fn(async () => jsonResponse({ error: {} }, 503));
+    await expect(createYouTubeLive({ ...input, fetchFn: fetchFn as never })).rejects.toThrow(
+      'YOUTUBE_LIVE_CREATE_FAILED: status 503',
+    );
+  });
+
+  it('rejects a non-object success body and a non-JSON error body', async () => {
+    const arrayBody = vi.fn(async () => jsonResponse(['nope']));
+    await expect(createYouTubeLive({ ...input, fetchFn: arrayBody as never })).rejects.toThrow(
+      'YOUTUBE_LIVE_CREATE_FAILED: invalid response body',
+    );
+    const htmlError = vi.fn(
+      async () => new Response('<html>bad gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }),
+    );
+    await expect(createYouTubeLive({ ...input, fetchFn: htmlError as never })).rejects.toThrow(
+      'YOUTUBE_LIVE_CREATE_FAILED: status 502',
+    );
+  });
+});
+
+describe('createFacebookLive failures and permalinks', () => {
+  const input = {
+    accessToken: 'page-token',
+    accountId: 'page-1',
+    title: 'Live',
+    description: '',
+    now: NOW,
+  };
+
+  it('fails when the live id or stream url is missing', async () => {
+    const noId = vi.fn(async () => jsonResponse({ secure_stream_url: 'rtmps://host/rtmp/key' }));
+    await expect(createFacebookLive({ ...input, fetchFn: noId as never })).rejects.toThrow(
+      'FACEBOOK_LIVE_CREATE_FAILED: missing live id or stream url',
+    );
+    const noUrl = vi.fn(async () => jsonResponse({ id: 'live-1' }));
+    await expect(createFacebookLive({ ...input, fetchFn: noUrl as never })).rejects.toThrow(
+      'FACEBOOK_LIVE_CREATE_FAILED: missing live id or stream url',
+    );
+  });
+
+  it('fails when the stream url cannot be split into url and key', async () => {
+    const fetchFn = vi.fn(async () =>
+      jsonResponse({ id: 'live-1', secure_stream_url: 'https://example.com/key' }),
+    );
+    await expect(createFacebookLive({ ...input, fetchFn: fetchFn as never })).rejects.toThrow(
+      'FACEBOOK_LIVE_CREATE_FAILED: unusable stream url',
+    );
+  });
+
+  it('keeps absolute permalinks, roots bare permalinks, and allows a missing permalink', async () => {
+    const absolute = vi.fn(async () =>
+      jsonResponse({
+        id: 'live-1',
+        secure_stream_url: 'rtmps://host/rtmp/key',
+        permalink_url: 'https://www.facebook.com/page/videos/live-1',
+      }),
+    );
+    await expect(createFacebookLive({ ...input, fetchFn: absolute as never })).resolves.toMatchObject({
+      permalink: 'https://www.facebook.com/page/videos/live-1',
+    });
+    const bare = vi.fn(async () =>
+      jsonResponse({ id: 'live-1', secure_stream_url: 'rtmps://host/rtmp/key', permalink_url: 'page/videos/live-1' }),
+    );
+    await expect(createFacebookLive({ ...input, fetchFn: bare as never })).resolves.toMatchObject({
+      permalink: 'https://www.facebook.com/page/videos/live-1',
+    });
+    const missing = vi.fn(async () =>
+      jsonResponse({ id: 'live-1', secure_stream_url: 'rtmps://host/rtmp/key' }),
+    );
+    await expect(createFacebookLive({ ...input, fetchFn: missing as never })).resolves.toMatchObject({
+      permalink: null,
+    });
+  });
+
+  it('rejects stream urls with no key segment', () => {
+    expect(splitStreamUrl('rtmps://host')).toBeNull();
+    expect(splitStreamUrl('rtmp:///key')).toBeNull();
+    expect(splitStreamUrl('rtmp://host/rtmp/key')).toEqual({ streamUrl: 'rtmp://host/rtmp', streamKey: 'key' });
+  });
+});
+
+describe('liveErrorMessage', () => {
+  it('scrubs stream fields and truncates long provider errors', () => {
+    const cleaned = liveErrorMessage(
+      new Error('failed stream_url=rtmps://host/rtmp/key stream-name: abc123 ' + 'x'.repeat(600)),
+    );
+    expect(cleaned).not.toContain('abc123');
+    expect(cleaned).not.toContain('rtmps://');
+    expect(cleaned.length).toBe(500);
+  });
+
+  it('answers a generic message for non-error throws', () => {
+    expect(liveErrorMessage('boom')).toBe('Unknown error');
+    expect(liveErrorMessage(null)).toBe('Unknown error');
   });
 });
