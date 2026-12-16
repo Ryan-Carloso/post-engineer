@@ -24,10 +24,7 @@ import {
   pruneAccounts,
   pruneDisconnectedAccounts,
 } from './composer-accounts';
-import {
-  SCHEDULE_MAX_AHEAD_DAYS,
-  SCHEDULE_MIN_ADVANCE_HOURS,
-} from '@/lib/schedule-window';
+import { serverIssues } from '@/lib/post-composer/server-issues';
 import {
   buildSubmission,
   browserTimezone,
@@ -64,22 +61,6 @@ type SubmitStatus =
   | { kind: 'done'; result: PublishResult };
 
 const subscribe = (): (() => void) => () => undefined;
-
-const SCHEDULE_FIELDS = ['publishing.schedule.publishAt', 'publishing.schedule.timezone'];
-
-function serverIssues(error: ComposerRequestError): ComposerIssue[] {
-  const scheduleField =
-    error.code === 'SCHEDULE_OUT_OF_RANGE' ||
-    (error.field !== null && SCHEDULE_FIELDS.includes(error.field));
-  if (!scheduleField) return [];
-  return [
-    {
-      field: 'schedule',
-      key: error.field === 'publishing.schedule.timezone' ? 'composer.validationTimezone' : 'composer.validationSchedule',
-      vars: { min: SCHEDULE_MIN_ADVANCE_HOURS, max: SCHEDULE_MAX_AHEAD_DAYS },
-    },
-  ];
-}
 
 export function PostComposer() {
   const { t } = useI18n();
@@ -428,6 +409,10 @@ export function PostComposer() {
               value={draft.personaId}
               boundCount={boundAccounts === null ? null : totalBoundAccounts(boundAccounts)}
               disabled={busy}
+              error={personasQuery.isError}
+              onRetry={() => {
+                void personasQuery.refetch();
+              }}
               onChange={onChangePersona}
             />
             <WhenField

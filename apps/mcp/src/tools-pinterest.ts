@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type { PostEngineerClient } from './client.js';
-import { ApiError, getErrorMessage } from './errors.js';
-import { sanitizeEngineError } from './tools.js';
+import { apiErrorBody, ApiError, getErrorMessage } from './errors.js';
 import type { McpToolResponse } from './tools-call.js';
 import { parseContractResponse } from './contract-response.js';
 import { listPinterestBoards as listPinterestBoardsContract } from './contracts/accounts.js';
@@ -41,11 +40,7 @@ export async function handleListPinterestBoards(
         content: [
           {
             type: 'text',
-            text: `Error listing Pinterest boards: ${JSON.stringify({
-              code: error.code,
-              message: sanitizeEngineError(getErrorMessage(error)),
-              field: error.field,
-            })}`,
+            text: `Error listing Pinterest boards: ${JSON.stringify(apiErrorBody(error, 'accounts', 'list_boards'))}`,
           },
         ],
         isError: true,

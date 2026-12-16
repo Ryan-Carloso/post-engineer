@@ -288,7 +288,7 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
     });
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;
-    for (const outcome of started) failOutcome(outcome, error.message, 'publish_rejected', round.clock());
+    for (const outcome of started) failOutcome(outcome, error.message, 'content_rejected', round.clock());
     round.noteError(error.message);
     await round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
     return null;

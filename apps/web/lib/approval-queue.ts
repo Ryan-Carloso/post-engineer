@@ -22,6 +22,7 @@ export interface ApprovalQueueState {
   count: number;
   isLoading: boolean;
   isError: boolean;
+  refetch: () => void;
 }
 
 export function useApprovalQueue(): ApprovalQueueState {
@@ -32,5 +33,8 @@ export function useApprovalQueue(): ApprovalQueueState {
     count: statusQuery.data?.awaitingCount ?? slots.length,
     isLoading: statusQuery.isLoading,
     isError: statusQuery.isError,
+    refetch: () => {
+      void statusQuery.refetch();
+    },
   };
 }

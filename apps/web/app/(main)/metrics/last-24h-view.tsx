@@ -53,6 +53,7 @@ function RetryButton({ label, onRetry, retrying }: { label: string; onRetry: () 
   return (
     <button
       type="button"
+      data-testid="last-24h-retry"
       onClick={onRetry}
       disabled={retrying}
       className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-50"

@@ -121,6 +121,8 @@ describe('promptVersionQueryOptions', () => {
       .catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(PromptVersionReadError);
     expect(error instanceof PromptVersionReadError && error.failure.status).toBe(404);
+    expect(error instanceof Error && error.name).toBe('PromptVersionReadError');
+    expect(error instanceof Error && error.message).toBe('Reading a prompt version failed (status 404)');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/prompts/my-prompt/versions/2');
   });

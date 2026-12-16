@@ -1,6 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
-import { getErrorMessage } from './errors.js';
+import { ApiError, getErrorMessage, sanitizeEngineError } from './errors.js';
 import { buildImageBlocks, type ImageSource } from './image-content.js';
 
 export type McpToolResponse = CallToolResult;
@@ -12,6 +12,15 @@ export function jsonText(value: unknown): string {
 export interface LibraryImageOptions {
   baseUrl?: string;
   maxImages?: number;
+}
+
+function apiErrorSuffix(error: unknown): string {
+  if (!(error instanceof ApiError)) return '';
+  const parts = [`status=${error.status}`];
+  if (error.code !== null) parts.push(`code=${error.code}`);
+  if (error.field !== null) parts.push(`field=${error.field}`);
+  if (error.retryAfterSeconds !== null) parts.push(`retryAfterSeconds=${error.retryAfterSeconds}`);
+  return ` [${parts.join(' ')}]`;
 }
 
 export async function handleLibraryCall<Result>(
@@ -38,7 +47,7 @@ export async function handleLibraryCall<Result>(
       content: [
         {
           type: 'text',
-          text: `Error ${errorVerb}: ${getErrorMessage(error)}`,
+          text: `Error ${errorVerb}: ${sanitizeEngineError(getErrorMessage(error))}${apiErrorSuffix(error)}`,
         },
       ],
       isError: true,

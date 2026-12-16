@@ -3,12 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { postDetailPollInterval, scheduleStatusPollInterval } from '@/lib/polling';
-import {
-  applyOptimisticSlotPatch,
-  invalidateSlotQueries,
-  prepareOptimisticSlot,
-  restoreOptimisticSlot,
-} from '@/lib/optimistic-slots';
 import { useUploadStore } from '@/lib/store';
 import { mapSchedule, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
 import { fetchScheduleStatus, type ScheduledSlot } from '@/lib/schedule-status';
@@ -155,6 +149,7 @@ export async function deletePersona(personaId: string): Promise<DeletePersonaRes
 export interface UpdatePersonaResult {
   success: boolean;
   error?: string;
+  code?: string;
 }
 
 export interface UpdatePersonaInput {
@@ -175,7 +170,7 @@ export async function updatePersona(
   if (!response.ok) {
     notifyIfSessionExpired(response);
     const parsed = await parseErrorResponse(response, `Update request failed (${response.status}).`);
-    return { success: false, error: parsed.error };
+    return { success: false, error: parsed.error, code: parsed.code };
   }
   try {
     return (await response.json()) as UpdatePersonaResult;
@@ -191,6 +186,7 @@ export function useUpdatePersonaMutation() {
       updatePersona(input.personaId, input.formData),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['persona-list'] });
+      void queryClient.invalidateQueries({ queryKey: ['personas'] });
     },
   });
 }
@@ -246,11 +242,40 @@ export async function disconnectAccount(
   return response.json();
 }
 
+interface SocialAccountsPayload {
+  authenticated: boolean;
+  accounts: Array<{ provider: string; providerAccountId: string }>;
+}
+
 export function useDisconnectAccountMutation(provider: DisconnectableProvider) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: DisconnectAccountInput) => disconnectAccount(provider, input.providerAccountId),
-    onSuccess: (_data, input) => {
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ['social-accounts'] });
+      const snapshot = queryClient.getQueryData<SocialAccountsPayload>(['social-accounts']);
+      if (snapshot !== undefined) {
+        queryClient.setQueryData<SocialAccountsPayload>(['social-accounts'], {
+          ...snapshot,
+          accounts: snapshot.accounts.filter(
+            (account) => !(account.provider === provider && account.providerAccountId === input.providerAccountId),
+          ),
+        });
+      }
+      return { snapshot };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.snapshot !== undefined) {
+        queryClient.setQueryData(['social-accounts'], context.snapshot);
+      }
+    },
+    onSuccess: (data, input, context) => {
+      if (!data.success) {
+        if (context?.snapshot !== undefined) {
+          queryClient.setQueryData(['social-accounts'], context.snapshot);
+        }
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: ['social-accounts'] });
       useUploadStore.getState().deselectAccount(provider, input.providerAccountId);
     },
@@ -292,6 +317,7 @@ export {
 } from './api-keys-client';
 
 export { fetchScheduleStatus, mapSlot } from './schedule-status';
+export { deleteSlot, updateSlotTitle, useDeleteSlotMutation, useUpdateSlotMutation } from './api-slot-mutations';
 export type { ScheduledSlot, SlotRow } from './schedule-status';
 
 export function useScheduleStatusQuery(limit?: number) {
@@ -300,81 +326,6 @@ export function useScheduleStatusQuery(limit?: number) {
     queryFn: () => fetchScheduleStatus(limit),
     refetchOnWindowFocus: true,
     refetchInterval: (query) => scheduleStatusPollInterval(query.state.data),
-  });
-}
-
-export async function updateSlotTitle(slotId: string, title: string): Promise<string> {
-  const fields = await updateSlotFields(slotId, { title });
-  return fields.title ?? title;
-}
-
-async function updateSlotFields(
-  slotId: string,
-  fields: { title?: string; description?: string },
-): Promise<{ title?: string; description?: string }> {
-  const response = await fetch(`/api/schedule/slots/${encodeURIComponent(slotId)}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(fields),
-  });
-  if (!response.ok) await throwForBadResponse(response, 'Failed to update slot');
-  const data = await parseJsonBody<{ success: boolean; title?: string; description?: string; error?: string }>(response);
-  if (!data?.success) throw new Error(data?.error ?? 'Failed to update slot');
-  return { title: data.title, description: data.description };
-}
-
-export async function deleteSlot(slotId: string): Promise<void> {
-  const response = await fetch(`/api/schedule/slots/${encodeURIComponent(slotId)}`, {
-    method: 'DELETE',
-  });
-  if (!response.ok) await throwForBadResponse(response, 'Failed to delete slot');
-  const data = await parseJsonBody<{ success: boolean; error?: string }>(response);
-  if (!data?.success) throw new Error(data?.error ?? 'Failed to delete slot');
-}
-
-export function useUpdateSlotMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ slotId, title, description }: { slotId: string; title?: string; description?: string }) =>
-      updateSlotFields(slotId, { title, description }),
-    onMutate: async (variables) => {
-      const snapshot = await prepareOptimisticSlot(queryClient, variables.slotId);
-      applyOptimisticSlotPatch(queryClient, variables.slotId, {
-        title: variables.title,
-        description: variables.description,
-      });
-      return snapshot;
-    },
-    onError: (_error, _variables, snapshot) => {
-      if (snapshot !== undefined) restoreOptimisticSlot(queryClient, snapshot);
-    },
-    onSuccess: (data, variables) => {
-      applyOptimisticSlotPatch(queryClient, variables.slotId, {
-        ...(data.title !== undefined ? { title: data.title } : {}),
-        ...(data.description !== undefined ? { description: data.description } : {}),
-      });
-      invalidateSlotQueries(queryClient, variables.slotId);
-    },
-  });
-}
-
-export function useDeleteSlotMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: deleteSlot,
-    onMutate: async (slotId) => {
-      const snapshot = await prepareOptimisticSlot(queryClient, slotId);
-      applyOptimisticSlotPatch(queryClient, slotId, {}, { remove: true, removeDetail: false });
-      return snapshot;
-    },
-    onError: (_error, _slotId, snapshot) => {
-      if (snapshot !== undefined) restoreOptimisticSlot(queryClient, snapshot);
-    },
-    onSuccess: (_data, slotId) => {
-      void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
-      void queryClient.invalidateQueries({ queryKey: ['schedule-range'] });
-      void queryClient.invalidateQueries({ queryKey: ['post-detail', slotId], refetchType: 'none' });
-    },
   });
 }
 

@@ -35,14 +35,14 @@ function GateItems({
   personaFallback,
   feedbackByItem,
   onDecide,
-  busy,
+  busyItemId,
 }: {
   items: PipelineGateItem[];
   personaNameById: Map<string, string>;
   personaFallback: string;
   feedbackByItem: Partial<Record<string, GateDecisionFeedback>>;
   onDecide: (input: GateDecisionInput) => void;
-  busy: boolean;
+  busyItemId: string | null;
 }) {
   const { t } = useI18n();
   if (items.length === 0) {
@@ -62,7 +62,7 @@ function GateItems({
           personaName={personaNameById.get(item.personaId) ?? personaFallback}
           feedback={feedbackFor(feedbackByItem, item)}
           onDecide={onDecide}
-          busy={busy}
+          busy={busyItemId === item.id}
         />
       ))}
     </ul>
@@ -105,14 +105,14 @@ function GateBody({
   personaFallback,
   feedbackByItem,
   onDecide,
-  busy,
+  busyItemId,
 }: {
   gate: UseQueryResult<PipelineGateItem[], Error>;
   personaNameById: Map<string, string>;
   personaFallback: string;
   feedbackByItem: Partial<Record<string, GateDecisionFeedback>>;
   onDecide: (input: GateDecisionInput) => void;
-  busy: boolean;
+  busyItemId: string | null;
 }) {
   if (gate.isError) return <GateFailure onRetry={() => void gate.refetch()} />;
   if (gate.data === undefined) return <GateSkeleton />;
@@ -124,7 +124,7 @@ function GateBody({
         personaFallback={personaFallback}
         feedbackByItem={feedbackByItem}
         onDecide={onDecide}
-        busy={busy}
+        busyItemId={busyItemId}
       />
       <GateQueue items={gate.data} />
     </div>
@@ -143,7 +143,7 @@ export function GateInbox({
   const gate = usePipelineGateQuery();
   const decision = usePipelineGateDecision();
   const [feedbackByItem, setFeedbackByItem] = useState<Partial<Record<string, GateDecisionFeedback>>>({});
-  const busy = decision.isPending;
+  const busyItemId = decision.isPending ? decision.variables.itemId : null;
   const items = gate.data;
   const onDecide = (input: GateDecisionInput) => {
     const loopCount = items?.find((entry) => entry.id === input.itemId)?.loopCount ?? 0;
@@ -192,7 +192,7 @@ export function GateInbox({
           personaFallback={personaFallback}
           feedbackByItem={feedbackByItem}
           onDecide={onDecide}
-          busy={busy}
+          busyItemId={busyItemId}
         />
       ) : (
         <GateSkeleton />

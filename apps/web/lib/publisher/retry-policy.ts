@@ -4,7 +4,14 @@ import {
   UPLOAD_LIMIT_RETRY_DELAY_SECONDS,
 } from '@/lib/publisher/constants';
 
-const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 'token_missing', 'disconnected'];
+const USER_CODES: readonly string[] = [
+  'email_not_verified',
+  'token_expired',
+  'token_missing',
+  'disconnected',
+  'account_suspended',
+  'insufficient_scopes',
+];
 
 export interface FailureDisposition {
   code: string;

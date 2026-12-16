@@ -55,7 +55,8 @@ import type { PostEngineerClient } from './client.js';
 import type { PublicAccountItem } from './contracts/accounts.js';
 import { accountImageSources, personaImageSources } from './image-sources.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
-import { getErrorMessage, ApiError } from './errors.js';
+import { apiErrorBody, getErrorMessage, ApiError } from './errors.js';
+
 import { CreatePersonaSchema } from './persona-create.js';
 import { presentSlotDetail } from './slot-detail-present.js';
 import { jsonText } from './tools-call.js';
@@ -129,8 +130,16 @@ export async function handleListSchedules(
   }
   const wanted = parsed.data.persona;
   return handleLibraryCall(async () => {
+    let personasError: unknown = null;
     const personas =
-      typeof client.listPersonas === 'function' ? Promise.resolve(client.listPersonas()).catch(() => null) : null;
+      typeof client.listPersonas === 'function'
+        ? Promise.resolve()
+            .then(() => client.listPersonas())
+            .catch((error: unknown) => {
+              personasError = error;
+              return null;
+            })
+        : null;
     const [raw, personaListing] = await Promise.all([client.listSchedules(), personas]);
     const names = new Map((personaListing?.personas ?? []).map((persona) => [persona.id, persona.name]));
     const listing = presentScheduleList(raw) as unknown as Record<string, unknown> & { schedules?: Record<string, unknown>[] };
@@ -143,6 +152,11 @@ export async function handleListSchedules(
     if (wanted === undefined) return listing;
     const match = [...names].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
     if (match === undefined) {
+      if (personasError !== null) {
+        throw new Error(
+          `Error listing personas to resolve "${wanted}": ${getErrorMessage(personasError)}. Call personas (action: list) directly and pass the persona id.`,
+        );
+      }
       throw new Error(
         `unknown persona "${wanted}". personas (action: list) shows them: ${[...names.values()].join(', ') || 'none yet'}.`,
       );
@@ -176,11 +190,7 @@ export async function handleGetSlot(
         content: [
           {
             type: 'text',
-            text: `Error getting post: ${JSON.stringify({
-              code: error.code,
-              message: sanitizeEngineError(getErrorMessage(error)),
-              field: error.field,
-            })}`,
+            text: `Error getting post: ${JSON.stringify(apiErrorBody(error, 'schedules', 'get_slot'))}`,
           },
         ],
         isError: true,
@@ -239,11 +249,7 @@ export async function handleUpdateSlotTitle(
         content: [
           {
             type: 'text',
-            text: `Error updating post: ${JSON.stringify({
-              code: error.code,
-              message: sanitizeEngineError(getErrorMessage(error)),
-              field: error.field,
-            })}`,
+            text: `Error updating post: ${JSON.stringify(apiErrorBody(error, 'schedules_write', 'update_slot_title'))}`,
           },
         ],
         isError: true,
@@ -336,11 +342,7 @@ export async function handleDeletePersona(
         content: [
           {
             type: 'text',
-            text: `Error deleting persona: ${JSON.stringify({
-              code: error.code,
-              message: sanitizeEngineError(getErrorMessage(error)),
-              field: error.field,
-            })}`,
+            text: `Error deleting persona: ${JSON.stringify(apiErrorBody(error, 'personas_write', 'delete'))}`,
           },
         ],
         isError: true,
@@ -378,11 +380,7 @@ export async function handleDisconnectAccount(
         content: [
           {
             type: 'text',
-            text: `Error disconnecting account: ${JSON.stringify({
-              code: error.code,
-              message: sanitizeEngineError(getErrorMessage(error)),
-              field: error.field,
-            })}`,
+            text: `Error disconnecting account: ${JSON.stringify(apiErrorBody(error, 'accounts_write', 'disconnect'))}`,
           },
         ],
         isError: true,
@@ -401,14 +399,6 @@ export async function handleDisconnectAccount(
 }
 
 export { handleLibraryCall } from './tools-call.js';
-
-export function sanitizeEngineError(error: string): string {
-  return error
-    .replace(/\bBearer\s+[^\s]+/gi, 'Bearer [redacted]')
-    .replace(/(https?:\/\/)[^\s/@]+@/gi, '$1[redacted]@')
-    .replace(/([?&](?:api[_-]?key|access[_-]?token|token)=)[^\s&]+/gi, '$1[redacted]')
-    .replace(/\bsk-[A-Za-z0-9_-]{20,}/g, '[redacted]');
-}
 
 export async function handlePublishVideoDirect(
   client: PostEngineerClient,
@@ -440,11 +430,7 @@ export async function handlePublishVideoDirect(
         content: [
           {
             type: 'text',
-            text: `Error publishing video: ${JSON.stringify({
-              code: error.code,
-              message: sanitizeEngineError(getErrorMessage(error)),
-              field: error.field,
-            })}`,
+            text: `Error publishing video: ${JSON.stringify(apiErrorBody(error, 'publish_video', 'from_file'))}`,
           },
         ],
         isError: true,

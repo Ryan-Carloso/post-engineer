@@ -2,7 +2,14 @@ import type { SocialProvider } from '@/lib/contracts/providers';
 import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import type { UploadAccountErrorCode } from '@/lib/upload/account-error-codes';
 
-type ProviderErrorClass = 'upload_limit' | 'transient' | 'auth' | 'content_rejected' | 'unknown';
+type ProviderErrorClass =
+  | 'upload_limit'
+  | 'transient'
+  | 'auth'
+  | 'content_rejected'
+  | 'account_suspended'
+  | 'insufficient_scopes'
+  | 'unknown';
 
 export interface ClassifiedProviderError {
   code: UploadAccountErrorCode;
@@ -220,6 +227,18 @@ function contentRejected(): ClassifiedProviderError {
   return { code: 'content_rejected', errorClass: 'content_rejected', requiresUser: true };
 }
 
+const ACCOUNT_SUSPENDED = /account.*\bsuspended\b|\bsuspended\b.*account|authenticatedUserAccountSuspended/i;
+const INSUFFICIENT_SCOPES =
+  /insufficient (authentication )?scopes?|insufficient.*permission|insufficientPermissions/i;
+
+function accountSuspended(): ClassifiedProviderError {
+  return { code: 'account_suspended', errorClass: 'account_suspended', requiresUser: true };
+}
+
+function insufficientScopes(): ClassifiedProviderError {
+  return { code: 'insufficient_scopes', errorClass: 'insufficient_scopes', requiresUser: true };
+}
+
 function unknown(): ClassifiedProviderError {
   return { code: 'publish_rejected', errorClass: 'unknown', requiresUser: false };
 }
@@ -237,6 +256,9 @@ function statusDecides(status: number | undefined): boolean {
 }
 
 export function classifyProviderError(input: ProviderErrorInput): ClassifiedProviderError {
+  const codeText = typeof input.providerCode === 'string' ? input.providerCode : '';
+  if (ACCOUNT_SUSPENDED.test(input.message) || ACCOUNT_SUSPENDED.test(codeText)) return accountSuspended();
+  if (INSUFFICIENT_SCOPES.test(input.message) || INSUFFICIENT_SCOPES.test(codeText)) return insufficientScopes();
   if (statusDecides(input.status)) return fromStatus(input.status);
   const message = input.message;
   if (input.providerCode !== undefined && RATE_LIMIT_CODES.has(input.providerCode)) return uploadLimit();

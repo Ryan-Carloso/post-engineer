@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { HttpStatusError } from '@/lib/errors';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -629,8 +630,9 @@ describe('PostDetailPage', () => {
       mutateAsync: vi.fn().mockResolvedValue(undefined),
       isPending: false,
       isError: true,
-      error: new Error(
+      error: new HttpStatusError(
         'The scheduled post is still live on Facebook (Facebook is down), so this post was not deleted. Remove it on Facebook or try again.',
+        409,
       ),
     } as never);
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });

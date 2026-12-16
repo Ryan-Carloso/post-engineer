@@ -4,14 +4,13 @@ import type { PostEngineerClient } from './client.js';
 import type { PublishExistingInput, PublishExistingResult, PublishExistingWarning } from './client-types.js';
 import { publishExisting } from './client-publish-existing.js';
 import { readLocalImage } from './local-image.js';
-import { ApiError, getErrorMessage } from './errors.js';
+import { apiErrorBody, ApiError, getErrorMessage } from './errors.js';
 import { IMAGE_PROVIDERS, isImageProvider, postsFirstComment, type SocialProvider as Provider } from './contracts/providers.js';
 import { boundAccounts } from './bound-accounts.js';
 import { PublishExistingSchema, type PublishExistingArgs } from './publish-existing-shape.js';
 import { createRefResolvers } from './refs.js';
 import { publishWarningSuffix } from './publish-warnings.js';
 import { promptDecisionFailure } from './prompt-decision.js';
-import { sanitizeEngineError } from './tools.js';
 import { type McpToolResponse } from './tools-call.js';
 import { uploadBytes } from './signed-upload.js';
 
@@ -223,7 +222,9 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
       (input.firstComment === undefined || input.firstComment.trim() === '') &&
       providers.some((provider) => postsFirstComment(provider))
     ) {
-      return failure('firstComment is required: the target networks post a first comment.');
+      return failure(
+        `firstComment is required for ${providers.join(', ')}: those networks post a first comment. Send firstComment with the publish call.`,
+      );
     }
     const videoOnly = providers.filter((provider) => !isImageProvider(provider));
     if (input.mediaKind === 'image' && videoOnly.length > 0) {
@@ -250,19 +251,18 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
       scriptId: input.scriptId,
       idempotencyKey,
     });
-    return { content: [{ type: 'text', text: summary(result, input.mediaKind, targets.value.note, idempotencyKey) }] };
+    const partialFailure = 'publishes' in result && result.success === false;
+    return {
+      content: [{ type: 'text', text: summary(result, input.mediaKind, targets.value.note, idempotencyKey) }],
+      ...(partialFailure ? { isError: true } : {}),
+    };
   } catch (error) {
-    if (error instanceof ApiError && error.code !== null) {
+    if (error instanceof ApiError) {
       return {
         content: [
           {
             type: 'text',
-            text: `Error publishing existing media: ${JSON.stringify({
-              code: error.code,
-              message: sanitizeEngineError(getErrorMessage(error)),
-              field: error.field,
-              idempotencyKey,
-            })}`,
+            text: `Error publishing existing media: ${JSON.stringify({ ...apiErrorBody(error, 'publish_video', 'publish_existing'), idempotencyKey })}`,
           },
         ],
         isError: true,

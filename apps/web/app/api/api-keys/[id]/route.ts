@@ -15,21 +15,24 @@ const patchApiKeyBodySchema = z.object({
 
 function parsePatchApiKeyBody(input: unknown): Record<string, unknown> | NextResponse {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    return NextResponse.json({ success: false, error: 'Body must be a JSON object.' }, { status: 400 });
+    return apiErrorResponse(400, 'Body must be a JSON object.', { route: 'PATCH /api/api-keys/[id]' });
   }
   if ('personas' in input) {
-    return NextResponse.json(
-      { success: false, error: 'Send personaIds instead of personas.' },
-      { status: 400 },
-    );
+    return apiErrorResponse(400, 'Send personaIds instead of personas.', {
+      route: 'PATCH /api/api-keys/[id]',
+      field: 'personaIds',
+    });
   }
   const parsed = patchApiKeyBodySchema.safeParse(input);
   if (parsed.success) return parsed.data as Record<string, unknown>;
   const field = parsed.error.issues[0]?.path[0];
   if (field === 'personaIds') {
-    return NextResponse.json({ success: false, error: 'personaIds must be an array of persona IDs.' }, { status: 400 });
+    return apiErrorResponse(400, 'personaIds must be an array of persona IDs.', {
+      route: 'PATCH /api/api-keys/[id]',
+      field: 'personaIds',
+    });
   }
-  return NextResponse.json({ success: false, error: 'name is required.' }, { status: 400 });
+  return apiErrorResponse(400, 'name is required.', { route: 'PATCH /api/api-keys/[id]', field: 'name' });
 }
 
 async function deleteHandler(
@@ -42,10 +45,9 @@ async function deleteHandler(
   if (limited) return limited;
 
   if (auth.isApiKey === true || auth.isOAuth === true) {
-    return NextResponse.json(
-      { success: false, error: 'API keys cannot manage API keys. Sign in to manage keys.' },
-      { status: 403 },
-    );
+    return apiErrorResponse(403, 'API keys cannot manage API keys. Sign in to manage keys.', {
+      route: 'DELETE /api/api-keys/[id]',
+    });
   }
 
   const { id } = await context.params;
@@ -62,10 +64,10 @@ async function deleteHandler(
 
   if (error) {
     logger.error('[api/api-keys] revoke failed', error);
-    return NextResponse.json(
-      { success: false, error: 'Failed to revoke API key.' },
-      { status: 500 },
-    );
+    return apiErrorResponse(500, 'Failed to revoke API key.', {
+      route: 'DELETE /api/api-keys/[id]',
+      code: 'INTERNAL_ERROR',
+    });
   }
 
   return NextResponse.json({ success: true });
@@ -81,10 +83,9 @@ async function patchHandler(
   if (limited) return limited;
 
   if (auth.isApiKey === true || auth.isOAuth === true) {
-    return NextResponse.json(
-      { success: false, error: 'API keys cannot edit API keys. Sign in to edit keys.' },
-      { status: 403 },
-    );
+    return apiErrorResponse(403, 'API keys cannot edit API keys. Sign in to edit keys.', {
+      route: 'PATCH /api/api-keys/[id]',
+    });
   }
 
   const { id } = await params;
@@ -96,7 +97,7 @@ async function patchHandler(
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
+    return apiErrorResponse(400, 'Body must be valid JSON.', { route: 'PATCH /api/api-keys/[id]' });
   }
   const parsedInput = parsePatchApiKeyBody(body);
   if (parsedInput instanceof NextResponse) return parsedInput;
@@ -105,24 +106,23 @@ async function patchHandler(
   const changes: { persona_ids?: string[] | null; name?: string } = {};
   if (input.name !== undefined) {
     if (typeof input.name !== 'string' || input.name.trim().length === 0) {
-      return NextResponse.json({ success: false, error: 'name is required.' }, { status: 400 });
+      return apiErrorResponse(400, 'name is required.', { route: 'PATCH /api/api-keys/[id]', field: 'name' });
     }
     const name = input.name.trim();
     if (name.length > 64) {
-      return NextResponse.json({ success: false, error: 'name is too long.' }, { status: 400 });
+      return apiErrorResponse(400, 'name is too long.', { route: 'PATCH /api/api-keys/[id]', field: 'name' });
     }
     changes.name = name;
   }
   if (input.personaIds !== undefined) {
     const scope = parsePersonaScope(input.personaIds);
-    if (!scope.ok) return NextResponse.json({ success: false, error: scope.error }, { status: 400 });
+    if (!scope.ok) return apiErrorResponse(400, scope.error, { route: 'PATCH /api/api-keys/[id]', field: 'personaIds' });
     changes.persona_ids = scope.value;
   }
   if (Object.keys(changes).length === 0) {
-    return NextResponse.json(
-      { success: false, error: 'Send name and/or personaIds to change.' },
-      { status: 400 },
-    );
+    return apiErrorResponse(400, 'Send name and/or personaIds to change.', {
+      route: 'PATCH /api/api-keys/[id]',
+    });
   }
 
   const supabase = createSupabaseServiceClient();
@@ -135,17 +135,20 @@ async function patchHandler(
     .maybeSingle();
   if (lookupError) {
     logger.error('[api/api-keys] update lookup failed', lookupError);
-    return NextResponse.json({ success: false, error: 'Failed to update API key.' }, { status: 500 });
+    return apiErrorResponse(500, 'Failed to update API key.', {
+      route: 'PATCH /api/api-keys/[id]',
+      code: 'INTERNAL_ERROR',
+    });
   }
   if (!existing) {
-    return NextResponse.json({ success: false, error: 'API key not found.' }, { status: 404 });
+    return apiErrorResponse(404, 'API key not found.', { route: 'PATCH /api/api-keys/[id]' });
   }
   if (existing.revoked_at !== null) {
-    return NextResponse.json({ success: false, error: 'API key is revoked.' }, { status: 409 });
+    return apiErrorResponse(409, 'API key is revoked.', { route: 'PATCH /api/api-keys/[id]' });
   }
 
   if (changes.persona_ids !== undefined && changes.persona_ids !== null && changes.persona_ids.length > 0) {
-    const rejection = await rejectUnownedPersonas(supabase, auth.userId, changes.persona_ids);
+    const rejection = await rejectUnownedPersonas(supabase, auth.userId, changes.persona_ids, 'PATCH /api/api-keys/[id]');
     if (rejection) return rejection;
   }
 
@@ -159,10 +162,13 @@ async function patchHandler(
     .maybeSingle();
   if (updateError) {
     logger.error('[api/api-keys] update failed', updateError);
-    return NextResponse.json({ success: false, error: 'Failed to update API key.' }, { status: 500 });
+    return apiErrorResponse(500, 'Failed to update API key.', {
+      route: 'PATCH /api/api-keys/[id]',
+      code: 'INTERNAL_ERROR',
+    });
   }
   if (!updated) {
-    return NextResponse.json({ success: false, error: 'API key is revoked.' }, { status: 409 });
+    return apiErrorResponse(409, 'API key is revoked.', { route: 'PATCH /api/api-keys/[id]' });
   }
 
   return NextResponse.json({ success: true, key: serializeKey(updated) });
