@@ -109,3 +109,25 @@ describe('liveSessionId', () => {
     expect(JSON.stringify(await refused.json())).toContain('LIVE_SESSION_NOT_FOUND');
   });
 });
+
+describe('liveOutcomeResponse failure statuses', () => {
+  it.each([401, 403, 404, 409, 500])('passes through status %i', (status) => {
+    const response = liveOutcomeResponse('POST /api/live', {
+      ok: false,
+      status,
+      message: 'Nope.',
+      code: 'LIVE_SESSION_NOT_FOUND',
+    });
+    expect(response.status).toBe(status);
+  });
+
+  it('maps an unexpected failure status to 500', () => {
+    const response = liveOutcomeResponse('POST /api/live', {
+      ok: false,
+      status: 418,
+      message: 'Nope.',
+      code: 'INTERNAL_ERROR',
+    });
+    expect(response.status).toBe(500);
+  });
+});

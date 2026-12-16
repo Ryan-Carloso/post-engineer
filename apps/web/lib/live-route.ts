@@ -30,7 +30,18 @@ export function liveCaller(auth: PersonaRouteAuth): LiveCaller {
 export function liveOutcomeResponse<T>(route: string, outcome: LiveOutcome<T>, status = 200): NextResponse {
   if (outcome.ok) return NextResponse.json(outcome.value, { status });
   const code = ERROR_CODES[outcome.code];
-  return apiErrorResponse(outcome.status, outcome.message, { route, code });
+  switch (outcome.status) {
+    case 401:
+      return apiErrorResponse(401, outcome.message, { route, code });
+    case 403:
+      return apiErrorResponse(403, outcome.message, { route, code });
+    case 404:
+      return apiErrorResponse(404, outcome.message, { route, code });
+    case 409:
+      return apiErrorResponse(409, outcome.message, { route, code });
+    default:
+      return apiErrorResponse(500, outcome.message, { route, code });
+  }
 }
 
 export async function readLiveBody<T>(
