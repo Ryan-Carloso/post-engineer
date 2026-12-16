@@ -1,7 +1,9 @@
+import { LIVE_PROVIDERS } from '../../../shared/contracts/providers.ts';
+
 export function liveOperationSchemas({ success, object, str }) {
   const destination = object(
     {
-      provider: { type: 'string', enum: ['youtube', 'facebook', 'rumble'] },
+      provider: { type: 'string', enum: [...LIVE_PROVIDERS] },
       accountId: { type: 'string', description: 'Provider account id: YouTube channel, Facebook Page, Rumble channel.' },
       status: { type: 'string', enum: ['pending', 'ready', 'failed', 'ended'] },
       permalink: { type: 'string', nullable: true },
@@ -38,7 +40,7 @@ export function liveOperationSchemas({ success, object, str }) {
             maxItems: 3,
             items: object(
               {
-                provider: { type: 'string', enum: ['youtube', 'facebook', 'rumble'] },
+                provider: { type: 'string', enum: [...LIVE_PROVIDERS] },
                 accountId: { type: 'string', minLength: 1 },
               },
               ['provider', 'accountId'],

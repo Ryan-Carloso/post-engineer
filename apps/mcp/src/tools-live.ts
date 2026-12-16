@@ -2,10 +2,11 @@ import { z } from 'zod';
 import type { PostEngineerClient } from './client.js';
 import { createLive, endLive, getLive, mintLivePairingCode } from './client-live.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
+import { LIVE_PROVIDERS } from './contracts/providers.js';
 
 const LiveDestinationShape = {
   provider: z
-    .enum(['youtube', 'facebook', 'rumble'])
+    .enum(LIVE_PROVIDERS)
     .describe('Network.'),
   accountId: z
     .string()

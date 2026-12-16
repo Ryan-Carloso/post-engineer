@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
+import { LIVE_PROVIDERS } from './providers.js';
 
-const LIVE_PROVIDERS = ['youtube', 'facebook', 'rumble'] as const;
+export type { LiveProvider } from './providers.js';
+
 const LiveProviderSchema = z.enum(LIVE_PROVIDERS);
-export type LiveProvider = z.infer<typeof LiveProviderSchema>;
 
 const LIVE_TITLE_MAX_CHARS = 100;
 const LIVE_DESCRIPTION_MAX_CHARS = 5000;
