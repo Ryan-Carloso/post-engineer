@@ -39,6 +39,7 @@ const PLACEHOLDERS: Partial<Record<keyof PersonaBibleDraft, TranslationKey>> = {
 export function PersonaBibleSection({ personaId }: { personaId: string | null }) {
   const { t } = useI18n();
   const query = usePersonaBibleQuery(personaId);
+  const mutation = useSavePersonaBibleMutation(personaId);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
 
   return (
@@ -75,8 +76,8 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
         {personaId !== null && query.isSuccess ? (
           <PersonaBibleForm
             key={query.dataUpdatedAt}
-            personaId={personaId}
             stored={query.data}
+            mutation={mutation}
             status={status}
             onStatus={setStatus}
           />
@@ -88,15 +89,14 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
 }
 
 interface PersonaBibleFormProps {
-  personaId: string;
   stored: PersonaBibleState;
+  mutation: ReturnType<typeof useSavePersonaBibleMutation>;
   status: Status;
   onStatus: (status: Status) => void;
 }
 
-function PersonaBibleForm({ personaId, stored, status, onStatus }: PersonaBibleFormProps) {
+function PersonaBibleForm({ stored, mutation, status, onStatus }: PersonaBibleFormProps) {
   const { t, locale } = useI18n();
-  const mutation = useSavePersonaBibleMutation(personaId);
   const [draft, setDraft] = useState<PersonaBibleDraft>(() => bibleToDraft(stored.bible));
   const disabled = mutation.isPending;
 

@@ -49,7 +49,7 @@ export function validatedFiles(scans) {
 }
 
 export function findViolations(scans, entries) {
-  return sinkViolations(scans, entries, {
+  const violations = sinkViolations(scans, entries, {
     maxDepth: MAX_IMPORT_DEPTH,
     allowlistPath: ALLOWLIST_PATH,
     staleMessage: (sink, entry) =>
@@ -59,6 +59,22 @@ export function findViolations(scans, entries) {
       `(validatePublishPlan/buildProviderPlan or a wrapper) in this file or its local import closure; ` +
       `validate first or add a typed entry in ${ALLOWLIST_PATH}`,
   });
+  const exempt = new Set(entries.map((entry) => `${entry.file} ${entry.sink}`));
+  for (const scan of scans) {
+    for (const sink of scan.sinks) {
+      if (sink.outOfOrder !== true) continue;
+      if (exempt.has(`${sink.file} ${sink.kind}`)) continue;
+      if (violations.some((violation) => violation.file === sink.file && violation.line === sink.line)) continue;
+      violations.push({
+        file: sink.file,
+        line: sink.line,
+        message:
+          `${sink.kind} runs before publish-required-field validation in the same function; ` +
+          `validate first (validatePublishPlan/buildProviderPlan or a wrapper) or add a typed entry in ${ALLOWLIST_PATH}`,
+      });
+    }
+  }
+  return violations;
 }
 
 export function run(root) {

@@ -99,12 +99,13 @@ export async function handleCreateScript(
 ): Promise<McpToolResponse> {
   const failure = await promptDecisionFailure(client, args);
   if (failure !== null) {
-    return { content: [{ type: 'text', text: `Error creating script: ${failure}` }], isError: true };
+    return { content: [{ type: 'text', text: `Error in scripts_write · create: ${failure}` }], isError: true };
   }
   return withPersona(client, args, ({ personaId, title, hook, body, scene, sources, promptVersionId }) =>
     handleLibraryCall(
+      'scripts_write',
+      'create',
       () => createVideoScript(client, { personaId, title, hook, body, scene, sources, promptVersionId }),
-      'creating script',
       'Script saved as a draft with its sources checked. The user reviews it and approves it on the site (Posts > Scripts)',
     ),
   );
@@ -115,22 +116,19 @@ export async function handleListScripts(
   args: z.infer<z.ZodObject<typeof ListScriptsShape>>,
 ): Promise<McpToolResponse> {
   return withOptionalPersona(client, args, ({ personaId, status }) =>
-    handleLibraryCall(() => listVideoScripts(client, { personaId, status }), 'listing scripts'),
+    handleLibraryCall('scripts', 'list', () => listVideoScripts(client, { personaId, status })),
   );
 }
 
 export async function handleGetScript(client: PostEngineerClient, args: { id: string }): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getVideoScript(client, args.id), 'getting script');
+  return handleLibraryCall('scripts', 'get', () => getVideoScript(client, args.id));
 }
 
 export async function handleReviewScript(
   client: PostEngineerClient,
   args: z.infer<z.ZodObject<typeof ReviewScriptShape>>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(
-    () => reviewVideoScript(client, args.id, { decision: args.decision, note: args.note }),
-    'reviewing script',
-  );
+  return handleLibraryCall('scripts_write', 'review', () => reviewVideoScript(client, args.id, { decision: args.decision, note: args.note }));
 }
 
 export const NEXT_SCRIPT_TAKEN =
@@ -145,8 +143,9 @@ export async function handleNextScript(
 ): Promise<McpToolResponse> {
   return withOptionalPersona(client, args, ({ personaId }) =>
     handleLibraryCall(
+      'scripts_write',
+      'next',
       () => claimVideoScript(client, personaId),
-      'taking the next script',
       (result) => (result.script === null ? NO_SCRIPT_WAITING : NEXT_SCRIPT_TAKEN),
     ),
   );
@@ -157,8 +156,9 @@ export async function handleReleaseScript(
   args: z.infer<z.ZodObject<typeof ReleaseScriptShape>>,
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'scripts_write',
+    'release',
     () => releaseVideoScript(client, args.id, args.note),
-    'releasing script',
     'Script released: it is approved again and the next agent can take it',
   );
 }

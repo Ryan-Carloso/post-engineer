@@ -12,13 +12,13 @@ import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; username: string; postingKey: string }
-  | { ok: false; error: string }
+  | { ok: false; error: string; field: string }
 > {
   const read = await readConnectFields(request, ['username', 'postingKey']);
   if (!read.ok) return read;
   const { username, postingKey } = read.fields;
-  if (!isFilled(username)) return { ok: false, error: 'Hive username is required.' };
-  if (!isFilled(postingKey)) return { ok: false, error: 'Hive posting key is required.' };
+  if (!isFilled(username)) return { ok: false, error: 'Hive username is required.', field: 'username' };
+  if (!isFilled(postingKey)) return { ok: false, error: 'Hive posting key is required.', field: 'postingKey' };
   return { ok: true, username: username.trim(), postingKey };
 }
 
@@ -33,7 +33,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const credentials = await readCredentials(request);
   if (!credentials.ok) {
-    return routeErrorResponse(400, credentials.error, 'POST /api/threespeak-connect');
+    return routeErrorResponse(400, credentials.error, 'POST /api/threespeak-connect', { field: credentials.field });
   }
   const { username, postingKey } = credentials;
 

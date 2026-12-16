@@ -11,13 +11,13 @@ import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; channelId: string; accessToken: string }
-  | { ok: false; error: string }
+  | { ok: false; error: string; field: string }
 > {
   const read = await readConnectFields(request, ['channelId', 'accessToken']);
   if (!read.ok) return read;
   const { channelId, accessToken } = read.fields;
-  if (!isFilled(channelId)) return { ok: false, error: 'Rumble channel ID is required.' };
-  if (!isFilled(accessToken)) return { ok: false, error: 'Rumble access token is required.' };
+  if (!isFilled(channelId)) return { ok: false, error: 'Rumble channel ID is required.', field: 'channelId' };
+  if (!isFilled(accessToken)) return { ok: false, error: 'Rumble access token is required.', field: 'accessToken' };
   return { ok: true, channelId: channelId.trim(), accessToken: accessToken.trim() };
 }
 
@@ -32,7 +32,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const credentials = await readCredentials(request);
   if (!credentials.ok) {
-    return routeErrorResponse(400, credentials.error, 'POST /api/rumble-connect');
+    return routeErrorResponse(400, credentials.error, 'POST /api/rumble-connect', { field: credentials.field });
   }
   const { channelId, accessToken } = credentials;
 
@@ -41,6 +41,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       400,
       'Rumble access token must be the 40-character token issued by Rumble (email bd@rumble.com).',
       'POST /api/rumble-connect',
+      { field: 'accessToken' },
     );
   }
 

@@ -5,7 +5,7 @@ describe('readApiFailure', () => {
   it('keeps a non-JSON body as capped text with no code or field', () => {
     const raw = 'x'.repeat(250);
     const failure = readApiFailure(raw);
-    expect(failure.detail).toBe('x'.repeat(200));
+    expect(failure.detail).toBe(`${'x'.repeat(200)}…(+50 chars)`);
     expect(failure.code).toBeNull();
     expect(failure.field).toBeNull();
   });
@@ -43,13 +43,13 @@ describe('readApiFailure', () => {
     expect(failure.field).toBeNull();
   });
 
-  it('caps a joined list at 200 characters', () => {
+  it('caps a joined list at 200 characters and marks the cut', () => {
     const failure = readApiFailure(JSON.stringify({
       error: 'short',
       errors: [{ message: 'a'.repeat(180) }, { message: 'b'.repeat(80) }],
     }));
-    expect(failure.detail).toHaveLength(200);
-    expect(failure.detail.startsWith('a'.repeat(180))).toBe(true);
+    expect(failure.detail.startsWith(`${'a'.repeat(180)} `)).toBe(true);
+    expect(failure.detail).toContain('…(+61 chars)');
   });
 
   it('reads the delivered flag from the body when present', () => {

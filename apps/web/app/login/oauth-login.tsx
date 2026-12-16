@@ -21,6 +21,7 @@ const getServerOrigin = (): null => null;
 export const OAuthLogin = () => {
   const supabase = useMemo(() => createSupabaseClient(), []);
   const [pendingProvider, setPendingProvider] = useState<OAuthProvider | null>(null);
+  const [oauthFailed, setOauthFailed] = useState(false);
   const next = safeNext(useSearchParams().get('next'));
   const { t } = useI18n();
   const origin = useSyncExternalStore(subscribeToOrigin, getBrowserOrigin, getServerOrigin);
@@ -33,6 +34,7 @@ export const OAuthLogin = () => {
 
   const handleOAuthLogin = async (provider: OAuthProvider) => {
     if (pendingProvider !== null) return;
+    setOauthFailed(false);
     setPendingProvider(provider);
     const redirectTo = resolveLoginRedirectUrl(
       window.location.hostname,
@@ -46,12 +48,18 @@ export const OAuthLogin = () => {
 
     if (error) {
       logClientError(`${provider} OAuth error:`, error);
+      setOauthFailed(true);
       setPendingProvider(null);
     }
   };
 
   return (
     <>
+      {oauthFailed && (
+        <p role="alert" data-testid="oauth-error" className="mb-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
+          {t('login.oauthError')}
+        </p>
+      )}
       <LoginButton
         provider="google"
         disabled={pendingProvider !== null}

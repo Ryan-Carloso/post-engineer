@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { Button } from '@/components/ui/button';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useI18n } from '@/lib/i18n/provider';
@@ -88,9 +89,10 @@ interface MetricsChartsProps {
   personaLabel: (id: string | null) => string;
   rowTitle: (row: MetricsRowView) => string;
   onSelectRow: (row: MetricsRowView) => void;
+  onRetry?: () => void;
 }
 
-export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabel, rowTitle, onSelectRow }: MetricsChartsProps): React.ReactElement {
+export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabel, rowTitle, onSelectRow, onRetry }: MetricsChartsProps): React.ReactElement {
   const { t, locale } = useI18n();
   const [metric, setMetric] = useState<ChartMetric>('views');
   const [breakdownGroup, setBreakdownGroup] = useState<BreakdownGroup>('provider');
@@ -154,7 +156,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
             </TabsList>
           </Tabs>
         </div>
-        <ChartState isLoading={isLoading} isError={isError} isEmpty={overTime.points.length === 0}>
+        <ChartState isLoading={isLoading} isError={isError} isEmpty={overTime.points.length === 0} onRetry={onRetry}>
           <ChartContainer config={overTimeConfig} className="aspect-auto h-52 w-full">
             <AreaChart data={overTime.points} margin={{ left: 0, right: 12, top: 8, bottom: 0 }}>
               <CartesianGrid vertical={false} />
@@ -188,7 +190,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
             </TabsList>
           </Tabs>
         </div>
-        <ChartState isLoading={isLoading} isError={isError} isEmpty={breakdown.length === 0}>
+        <ChartState isLoading={isLoading} isError={isError} isEmpty={breakdown.length === 0} onRetry={onRetry}>
           <ChartContainer config={breakdownConfig} className="aspect-auto h-64 w-full">
             <BarChart
               data={breakdown.map((item) => ({ label: breakdownLabel(item.key), value: item.value }))}
@@ -221,7 +223,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
 
       <section className={CARD_CLASS} aria-label={t('metrics.chartsTopTitle')}>
         <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">{t('metrics.chartsTopTitle')}</h2>
-        <ChartState isLoading={isLoading} isError={isError} isEmpty={topData.length === 0}>
+        <ChartState isLoading={isLoading} isError={isError} isEmpty={topData.length === 0} onRetry={onRetry}>
           <ChartContainer config={topConfig} className="aspect-auto h-72 w-full">
             <BarChart
               data={topData}
@@ -261,7 +263,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
   );
 }
 
-function ChartState({ isLoading, isError, isEmpty, children }: { isLoading: boolean; isError: boolean; isEmpty: boolean; children: React.ReactNode }): React.ReactElement {
+function ChartState({ isLoading, isError, isEmpty, onRetry, children }: { isLoading: boolean; isError: boolean; isEmpty: boolean; onRetry?: () => void; children: React.ReactNode }): React.ReactElement {
   const { t } = useI18n();
   if (isLoading) {
     return (
@@ -276,6 +278,11 @@ function ChartState({ isLoading, isError, isEmpty, children }: { isLoading: bool
       <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-line bg-surface px-6 py-12 text-center">
         <span className="flex size-11 items-center justify-center rounded-full bg-destructive-soft text-destructive [&>svg]:size-5"><AlertIcon /></span>
         <p className="max-w-md text-sm text-ink-soft">{t('metrics.loadError')}</p>
+        {onRetry !== undefined && (
+          <Button type="button" size="sm" variant="outline" data-testid="metrics-charts-retry" onClick={onRetry}>
+            {t('metrics.retry')}
+          </Button>
+        )}
       </div>
     );
   }

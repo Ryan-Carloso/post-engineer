@@ -58,6 +58,7 @@ export type ComposerField =
 type ComposerIssueKey =
   | 'composer.validationMedia'
   | 'composer.validationMediaType'
+  | 'composer.validationMediaExpired'
   | 'composer.validationAccounts'
   | 'composer.validationPersona'
   | 'composer.validationPersonaAccounts'

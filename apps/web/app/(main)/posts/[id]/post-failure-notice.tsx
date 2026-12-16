@@ -109,8 +109,8 @@ function failureHeadline(
   return 'posts.retryPartial';
 }
 
-function failureCopy(
-  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept', vars?: Record<string, string | number>) => string,
+export function failureCopy(
+  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes', vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
 ): string {
   const provider = providerLabel(failure.provider);
@@ -122,12 +122,14 @@ function failureCopy(
   if (failure.code === 'content_rejected') return t('posts.failureContentRejected', { provider });
   if (failure.code === 'retries_exhausted') return t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS });
   if (failure.code === 'publish_rejected') return t('posts.failureRejected', { provider });
+  if (failure.code === 'account_suspended') return t('posts.failureSuspended', { provider });
+  if (failure.code === 'insufficient_scopes') return t('posts.failureScopes', { provider });
   if (failure.code === 'access_lapsed_removed') return t('posts.failureAccessLapsedRemoved', { provider });
   if (failure.code === 'access_lapsed_kept') return t('posts.failureAccessLapsedKept', { provider });
   return t('posts.failureUnknown', { provider });
 }
 
-function visibleFailures(
+export function visibleFailures(
   failures: readonly PublishProviderFailure[] | undefined,
   notices: readonly PublishUserNotice[] | undefined,
 ): PublishProviderFailure[] {
@@ -196,6 +198,16 @@ export function PostFailureNotice({
           {failureCopy(t, failure)}
         </p>
       ))}
+      {detailLines.length > 0 && !failed && !expired && !partial && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-xs font-semibold text-destructive underline-offset-4 hover:underline">
+            {t('posts.cardDetails')}
+          </summary>
+          <p className="mt-2 font-mono text-xs leading-relaxed wrap-break-word whitespace-pre-wrap text-ink-soft">
+            {detailLines.join('\n\n')}
+          </p>
+        </details>
+      )}
       {(failed || expired || partial) && (
         <div
           data-post-failure

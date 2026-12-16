@@ -87,8 +87,8 @@ async function getHandler(request: NextRequest) {
         profileSyncedAt: new Date().toISOString(),
       },
       tokens: {
-        access_token: tokens.access_token || '',
-        refresh_token: tokens.refresh_token || '',
+        access_token: typeof tokens.access_token === 'string' ? tokens.access_token : '',
+        refresh_token: typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '',
         token_type: tokens.token_type || 'Bearer',
         expiry_date: tokens.expiry_date || undefined,
       },

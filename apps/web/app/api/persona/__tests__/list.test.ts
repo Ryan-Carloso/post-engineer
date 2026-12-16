@@ -275,6 +275,12 @@ describe('GET /api/persona/list', () => {
     expect(call).toBeDefined();
     expect(call?.[1]).toBeInstanceOf(Error);
     expect((call?.[1] as Error).message).toContain('bindings down');
+    expect(await res.json()).toMatchObject({ success: false, error: 'Failed to list personas.', code: 'INTERNAL_ERROR' });
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('[GET /api/persona/list] 500 Failed to list personas.'),
+      undefined,
+      expect.objectContaining({ route: 'GET /api/persona/list', code: 'INTERNAL_ERROR' }),
+    );
   });
 
   it('does not let a scoped key see another persona binding', async () => {
@@ -306,6 +312,12 @@ describe('GET /api/persona/list', () => {
     expect(call).toBeDefined();
     expect(typeof call?.[1]).not.toBe('string');
     expect(call?.[1]).toMatchObject({ message: 'db down' });
+    expect(await res.json()).toMatchObject({ success: false, error: 'Failed to list personas.', code: 'INTERNAL_ERROR' });
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('[GET /api/persona/list] 500 Failed to list personas.'),
+      undefined,
+      expect.objectContaining({ route: 'GET /api/persona/list', code: 'INTERNAL_ERROR' }),
+    );
   });
 
   it('omits photoUrl when createSignedUrl returns error even if data.signedUrl is set', async () => {

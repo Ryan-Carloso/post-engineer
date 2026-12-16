@@ -2,6 +2,7 @@ import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { after, NextResponse } from 'next/server';
 import { readWakeupFire } from '@/lib/dispatch/fire-request';
 import { logger } from '@/lib/logger';
+import { apiErrorResponse } from '@/lib/api-error';
 import { createRunOneDeps } from '@/lib/publisher/fired-slot';
 import { answerFiredSlot } from '@/lib/publisher/run-one';
 
@@ -12,7 +13,8 @@ export const POST = withApiErrorReporting(
   'POST /api/internal/publish-slot',
   async (request: Request): Promise<Response> => {
     const read = await readWakeupFire(request, 'slot');
-    if (!read.ok) return NextResponse.json({ error: read.error }, { status: read.status });
+    if (!read.ok)
+      return apiErrorResponse(read.status, read.error, { route: 'POST /api/internal/publish-slot' });
     const { fire } = read;
     try {
       const answer = await answerFiredSlot(createRunOneDeps(), fire.target.id, fire.version);
@@ -22,7 +24,10 @@ export const POST = withApiErrorReporting(
       logger.error('[publish-slot] wake-up could not be handled; the Worker retries it', error, {
         key: fire.key,
       });
-      return NextResponse.json({ error: 'publish wake-up failed' }, { status: 500 });
+      return apiErrorResponse(500, 'publish wake-up failed', {
+        route: 'POST /api/internal/publish-slot',
+        code: 'INTERNAL_ERROR',
+      });
     }
   },
 );

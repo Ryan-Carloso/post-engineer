@@ -12,6 +12,16 @@ export function missingServerEnv(env: NodeJS.ProcessEnv = process.env): string[]
   return REQUIRED_SERVER_ENV.filter((name) => !env[name]?.trim());
 }
 
+export function tokenEncryptionKeyProblem(env: NodeJS.ProcessEnv = process.env): string | null {
+  const raw = env.TOKEN_ENCRYPTION_KEY;
+  if (raw === undefined || raw.trim().length === 0) return null;
+  const decoded = Buffer.from(raw.trim(), 'base64');
+  if (decoded.length !== 32) {
+    return 'TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes (base64, AES-256)';
+  }
+  return null;
+}
+
 export function assertServerEnv(env: NodeJS.ProcessEnv = process.env): void {
   const missing = missingServerEnv(env);
   if (missing.length > 0) {
@@ -19,6 +29,10 @@ export function assertServerEnv(env: NodeJS.ProcessEnv = process.env): void {
       `Missing required server environment variables: ${missing.join(', ')}. ` +
         'Set them in the environment (see apps/web/.env.example) and redeploy; the server refuses to start misconfigured.',
     );
+  }
+  const keyProblem = tokenEncryptionKeyProblem(env);
+  if (keyProblem !== null) {
+    throw new Error(`Invalid server environment variable: ${keyProblem}. The server refuses to start misconfigured.`);
   }
   const dispatch = dispatchEnvProblems(env);
   if (dispatch.length > 0) {

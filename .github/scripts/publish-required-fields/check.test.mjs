@@ -97,6 +97,128 @@ test('an allowlisted sink passes and a stale allowlist entry fails', () => {
   assert.match(missing[0].message, /names no sink/);
 });
 
+test('a sink before the validation call in the same function is a violation', () => {
+  const text = `
+    export async function create(supabase, fields) {
+      await supabase.from('scheduled_posts').insert({ status: 'ready' });
+      validateRequiredAccountFields(fields);
+    }
+  `;
+  const violations = findViolations([scanSource(EXAMPLE_FILE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /runs before publish-required-field validation/);
+});
+
+test('an update through a variable holding a dangerous status is a sink', () => {
+  const text = `
+    export async function create(supabase, input) {
+      const payload = { title: input.title, status: 'ready' };
+      await supabase.from('scheduled_posts').update(payload);
+    }
+  `;
+  const violations = findViolations([scanSource(EXAMPLE_FILE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /^scheduled-posts-update/);
+});
+
+test('a computed status variable resolving to a dangerous literal is a sink', () => {
+  const text = `
+    export async function create(supabase, input) {
+      const nextStatus = 'publishing';
+      await supabase.from('scheduled_posts').update({ status: nextStatus });
+    }
+  `;
+  const violations = findViolations([scanSource(EXAMPLE_FILE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /^scheduled-posts-update/);
+});
+
+test('an update spreading a variable that holds a dangerous status is a sink', () => {
+  const text = `
+    export async function create(supabase, input) {
+      const dangerous = { status: 'ready' };
+      await supabase.from('scheduled_posts').update({ ...input, ...dangerous });
+    }
+  `;
+  const violations = findViolations([scanSource(EXAMPLE_FILE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /^scheduled-posts-update/);
+});
+
+test('a later dangerous assignment to a reused variable name is still a sink', () => {
+  const text = `
+    export async function first(supabase) {
+      const payload = { title: 'a', status: 'draft' };
+      await supabase.from('scheduled_posts').update(payload);
+    }
+    export async function second(supabase) {
+      const payload = { title: 'b', status: 'ready' };
+      await supabase.from('scheduled_posts').update(payload);
+    }
+  `;
+  const scan = scanSource(EXAMPLE_FILE, text);
+  assert.ok(scan.sinks.some((sink) => sink.kind === 'scheduled-posts-update' && sink.line > 5));
+});
+
+test('a status constant shadowed by a safe local does not inherit the dangerous module value', () => {
+  const text = `
+    const nextStatus = 'ready';
+    export async function first(supabase) {
+      const nextStatus = 'draft';
+      await supabase.from('scheduled_posts').update({ status: nextStatus });
+    }
+    export async function second(supabase) {
+      await supabase.from('scheduled_posts').update({ status: nextStatus });
+    }
+  `;
+  const scan = scanSource(EXAMPLE_FILE, text);
+  assert.deepEqual(
+    scan.sinks.filter((sink) => sink.kind === 'scheduled-posts-update').map((sink) => sink.line),
+    [8],
+  );
+});
+
+test('a sink in a helper called before validation in the same file is out of order', () => {
+  const text = `
+    export async function writeSlot(supabase) {
+      await supabase.from('scheduled_posts').insert({ status: 'pending' });
+    }
+    export async function handler(supabase, fields) {
+      await writeSlot(supabase);
+      validateRequiredAccountFields(fields);
+    }
+  `;
+  const violations = findViolations([scanSource(EXAMPLE_FILE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /runs before publish-required-field validation in the same function/);
+});
+
+test('a sink in a helper called after validation in the same file is clean', () => {
+  const text = `
+    export async function writeSlot(supabase) {
+      await supabase.from('scheduled_posts').insert({ status: 'pending' });
+    }
+    export async function handler(supabase, fields) {
+      validateRequiredAccountFields(fields);
+      await writeSlot(supabase);
+    }
+  `;
+  assert.deepEqual(findViolations([scanSource(EXAMPLE_FILE, text)], []), []);
+});
+
+test('an update through a caller-supplied payload parameter is a sink', () => {
+  const text = `
+    export async function storeFields(supabase, payload) {
+      await supabase.from('scheduled_posts').update(payload);
+    }
+  `;
+  const scan = scanSource(EXAMPLE_FILE, text);
+  assert.deepEqual(
+    scan.sinks.map((sink) => sink.kind),
+    ['scheduled-posts-update'],
+  );
+});
+
 test('retry, held publish and status writes are sinks', () => {
   const text = `
     export async function retry(client) {
