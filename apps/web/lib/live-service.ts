@@ -381,24 +381,28 @@ export class LiveService {
     const hash = hashPairingCode(pairingCode);
     const found = await store.getSessionByPairingHash(hash);
     if (found === null) return failure(401, 'Pairing code is invalid or expired.', 'LIVE_PAIRING_INVALID');
-    const nowIso = this.now().toISOString();
-    const claimed = await store.claimPairing(found.session.id, hash, nowIso);
-    if (!claimed) return failure(401, 'Pairing code is invalid or expired.', 'LIVE_PAIRING_INVALID');
     if (found.session.status !== 'created' && found.session.status !== 'live') {
       return failure(409, 'This live session has ended. Create a new live.', 'LIVE_SESSION_ENDED');
     }
-    const connections = found.destinations
-      .filter((destination) => destination.status === 'ready' && destination.encrypted_connection !== null)
-      .map((destination) => {
-        const connection = this.decrypt(destination.encrypted_connection as string);
+    const connections: ExchangePairingResponse['connections'] = [];
+    for (const destination of found.destinations) {
+      if (destination.status !== 'ready' || destination.encrypted_connection === null) continue;
+      try {
+        const connection = this.decrypt(destination.encrypted_connection);
         const provider = destination.provider;
         const streamUrl = connection.streamUrl;
         const streamKey = connection.streamKey;
-        return { provider, streamUrl, streamKey };
-      });
+        connections.push({ provider, streamUrl, streamKey });
+      } catch {
+        continue;
+      }
+    }
     if (connections.length === 0) {
       return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_DESTINATION_NOT_READY');
     }
+    const nowIso = this.now().toISOString();
+    const claimed = await store.claimPairing(found.session.id, hash, nowIso);
+    if (!claimed) return failure(401, 'Pairing code is invalid or expired.', 'LIVE_PAIRING_INVALID');
     if (found.session.status === 'created') {
       await store.updateSession(found.session.id, found.session.user_id, {
         status: 'live',

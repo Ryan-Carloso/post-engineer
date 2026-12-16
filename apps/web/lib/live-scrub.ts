@@ -1,4 +1,4 @@
-import { scrubSecretValues } from '@/lib/scrub-error-text';
+import { scrubErrorText, scrubSecretValues } from '@/lib/scrub-error-text';
 
 const RTMP_URL_PATTERN = /rtmps?:\/\/[^\s"'<>]+/gi;
 const STREAM_KEY_FIELD_PATTERN =
@@ -18,5 +18,5 @@ export function scrubLiveSecrets(text: string, secrets: readonly string[] = []):
 
 export function liveErrorMessage(error: unknown, secrets: readonly string[] = []): string {
   const raw = error instanceof Error ? error.message : 'Unknown error';
-  return scrubLiveSecrets(raw, secrets).slice(0, 500);
+  return scrubErrorText(scrubLiveSecrets(raw, secrets), 500);
 }

@@ -978,3 +978,63 @@ describe('LiveService thrown-create provider cleanup', () => {
     expect(store.destinations[0]?.encrypted_connection).toBeNull();
   });
 });
+
+describe('LiveService.exchange validation before claim', () => {
+  async function createdLive() {
+    const store = new FakeStore();
+    const service = makeService(store);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [
+        { provider: 'youtube', accountId: 'channel-1' },
+        { provider: 'facebook', accountId: 'page-1' },
+      ],
+    });
+    if (!outcome.ok || outcome.value.pairingCode === undefined) throw new Error('create failed');
+    return { store, service, pairingCode: outcome.value.pairingCode };
+  }
+
+  it('does not consume the code when the session has ended', async () => {
+    const { store, service, pairingCode } = await createdLive();
+    const session = store.sessions[0];
+    if (session) session.status = 'ended';
+    expect(await service.exchange(pairingCode)).toMatchObject({ ok: false, status: 409 });
+    expect(store.sessions[0]?.pairing_used_at).toBeNull();
+    if (session) session.status = 'created';
+    expect((await service.exchange(pairingCode)).ok).toBe(true);
+  });
+
+  it('does not consume the code when no destination is ready', async () => {
+    const { store, service, pairingCode } = await createdLive();
+    for (const destination of store.destinations) destination.encrypted_connection = null;
+    expect(await service.exchange(pairingCode)).toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'LIVE_DESTINATION_NOT_READY',
+    });
+    expect(store.sessions[0]?.pairing_used_at).toBeNull();
+  });
+
+  it('skips a destination whose stored connection cannot be decrypted', async () => {
+    const { store, service, pairingCode } = await createdLive();
+    const facebook = store.destinations.find((destination) => destination.provider === 'facebook');
+    if (facebook) facebook.encrypted_connection = 'enc:not-json';
+    const exchanged = await service.exchange(pairingCode);
+    expect(exchanged.ok).toBe(true);
+    if (!exchanged.ok) return;
+    expect(exchanged.value.connections).toEqual([
+      { provider: 'youtube', streamUrl: 'rtmps://a.rtmps.youtube.com/live2', streamKey: 'yt-key' },
+    ]);
+  });
+
+  it('answers not-ready without consuming the code when every connection is unreadable', async () => {
+    const { store, service, pairingCode } = await createdLive();
+    for (const destination of store.destinations) destination.encrypted_connection = 'enc:not-json';
+    expect(await service.exchange(pairingCode)).toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'LIVE_DESTINATION_NOT_READY',
+    });
+    expect(store.sessions[0]?.pairing_used_at).toBeNull();
+  });
+});

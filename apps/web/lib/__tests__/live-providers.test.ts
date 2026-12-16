@@ -428,3 +428,11 @@ describe('provider partial-failure cleanup', () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('liveErrorMessage path scrubbing', () => {
+  it('redacts absolute local paths from stored provider errors', () => {
+    const cleaned = liveErrorMessage(new Error('failed reading /home/runner/work/post-engineer/secret.txt'));
+    expect(cleaned).not.toContain('/home/runner');
+    expect(cleaned).toContain('<path>/secret.txt');
+  });
+});
