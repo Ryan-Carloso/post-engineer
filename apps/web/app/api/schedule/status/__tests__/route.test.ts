@@ -1096,14 +1096,14 @@ describe('GET failure handling', () => {
     }));
   }
 
-  it('returns 500 when the upcoming query fails', async () => {
-    const { response } = await getWithFailures({ upcomingError: { message: 'failed at /srv/data/cache/clip.mp4 api_key=sk-secretvalue1234567890' } });
+  it('returns 500 and scrubs secrets when the upcoming query fails', async () => {
+    const { response } = await getWithFailures({ upcomingError: { message: 'failed at /srv/data/cache/clip.mp4 api_key=TEST_SECRET_DO_NOT_USE' } });
     expect(response.status).toBe(500);
     const body = await response.json();
     expect(body).toEqual({ success: false, error: 'Failed to load schedule status.' });
     expect(logger.error).toHaveBeenCalledWith('[api/schedule/status] query failed', expect.objectContaining({ message: expect.stringContaining('<path>/clip.mp4') }), expect.objectContaining({ upcoming: expect.objectContaining({ message: expect.stringContaining('<path>/clip.mp4') }) }));
     expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain('/srv/data/cache/clip.mp4');
-    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain('sk-secretvalue1234567890');
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain('TEST_SECRET_DO_NOT_USE');
   });
 
   it('returns 500 when the recent query fails', async () => {

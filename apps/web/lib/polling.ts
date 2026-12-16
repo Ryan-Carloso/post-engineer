@@ -58,8 +58,10 @@ export function scheduleStatusPollInterval(
   now = Date.now(),
 ): PollInterval {
   const interval = schedulePollInterval(data?.upcoming, now);
-  if (data?.hasPublishing !== true) return interval;
-  return interval === false ? ACTIVE_POLL_INTERVAL_MS : Math.min(interval, ACTIVE_POLL_INTERVAL_MS);
+  if (data?.hasPublishing === true) {
+    return interval === false ? ACTIVE_POLL_INTERVAL_MS : Math.min(interval, ACTIVE_POLL_INTERVAL_MS);
+  }
+  return interval;
 }
 
 export function scheduleRangePollInterval(
