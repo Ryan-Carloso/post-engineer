@@ -143,7 +143,8 @@
                       "threads",
                       "facebook",
                       "pinterest",
-                      "fanvue"
+                      "fanvue",
+                      "kick"
                     ]
                   }
                 },
@@ -11446,12 +11447,13 @@
                                 "enum": [
                                   "youtube",
                                   "facebook",
-                                  "rumble"
+                                  "rumble",
+                                  "kick"
                                 ]
                               },
                               "accountId": {
                                 "type": "string",
-                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel."
+                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel, Kick user."
                               },
                               "status": {
                                 "type": "string",
@@ -11608,7 +11610,7 @@
                   "destinations": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 3,
+                    "maxItems": 4,
                     "items": {
                       "type": "object",
                       "properties": {
@@ -11617,12 +11619,18 @@
                           "enum": [
                             "youtube",
                             "facebook",
-                            "rumble"
+                            "rumble",
+                            "kick"
                           ]
                         },
                         "accountId": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "categoryId": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "description": "Kick category id; only for kick destinations."
                         }
                       },
                       "required": [
@@ -11640,7 +11648,7 @@
             }
           }
         },
-        "description": "Create a live multistream session on YouTube, Facebook and Rumble. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per user."
+        "description": "Create a live multistream session on YouTube, Facebook, Rumble and Kick. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per user."
       }
     },
     "/api/live/{id}": {
@@ -11706,12 +11714,13 @@
                                 "enum": [
                                   "youtube",
                                   "facebook",
-                                  "rumble"
+                                  "rumble",
+                                  "kick"
                                 ]
                               },
                               "accountId": {
                                 "type": "string",
-                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel."
+                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel, Kick user."
                               },
                               "status": {
                                 "type": "string",
@@ -11892,12 +11901,13 @@
                                 "enum": [
                                   "youtube",
                                   "facebook",
-                                  "rumble"
+                                  "rumble",
+                                  "kick"
                                 ]
                               },
                               "accountId": {
                                 "type": "string",
-                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel."
+                                "description": "Provider account id: YouTube channel, Facebook Page, Rumble channel, Kick user."
                               },
                               "status": {
                                 "type": "string",
@@ -12022,7 +12032,7 @@
             }
           }
         ],
-        "description": "End the live session everywhere. YouTube and Facebook close through their APIs; Rumble ends when the signal stops."
+        "description": "End the live session everywhere. YouTube and Facebook close through their APIs; Rumble and Kick end when the signal stops."
       }
     },
     "/api/live/{id}/pairing": {
