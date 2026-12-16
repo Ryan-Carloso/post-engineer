@@ -59,7 +59,7 @@ describe('parseStatusLimit', () => {
 
 const USER_ID = 'user-1';
 
-function mockPostsClient(upcoming: unknown[], recent: unknown[], queue: unknown[] = [], any?: unknown[], awaiting: unknown[] = [], awaitingCount?: number, publishing: unknown[] = []) {
+function mockPostsClient(upcoming: unknown[], recent: unknown[], queue: unknown[] = [], any?: unknown[], awaiting: unknown[] = [], awaitingCount?: number, publishing: unknown[] = [], publishingAny: unknown[] = publishing.length > 0 ? [{ id: 'any-pub' }] : []) {
   let limitCalls = 0;
   const chain = {
     select: vi.fn().mockReturnThis(),
@@ -72,7 +72,7 @@ function mockPostsClient(upcoming: unknown[], recent: unknown[], queue: unknown[
     limit: vi.fn(async (value?: number) => {
       const call = limitCalls++;
       const anyRows = any ?? (upcoming.length > 0 || recent.length > 0 || awaiting.length > 0 ? [{ id: 'any-1' }] : []);
-      const byCall = [upcoming, awaiting.slice(0, value ?? awaiting.length), recent, publishing, anyRows];
+      const byCall = [upcoming, awaiting.slice(0, value ?? awaiting.length), recent, publishing, anyRows, publishingAny];
       return { data: byCall[call] ?? [], error: null };
     }),
     then: (resolve: (value: unknown) => void) =>
@@ -436,10 +436,10 @@ describe('GET query contracts', () => {
   it('queries scheduled_posts six times, each scoped by the caller user id', async () => {
     const client = await getWithLimit(null);
     const fromCalls: unknown[][] = client.from.mock.calls;
-    expect(fromCalls).toHaveLength(6);
+    expect(fromCalls).toHaveLength(7);
     expect(fromCalls.every(([table]) => table === 'scheduled_posts')).toBe(true);
     const eqCalls: unknown[][] = client.chain.eq.mock.calls;
-    expect(eqCalls).toHaveLength(6);
+    expect(eqCalls).toHaveLength(7);
     expect(eqCalls.every(([column, value]) => column === 'user_id' && value === USER_ID)).toBe(true);
   });
 
@@ -450,7 +450,7 @@ describe('GET query contracts', () => {
     expect(inCalls).toContainEqual(['status', ['awaiting_approval']]);
     expect(inCalls).toContainEqual(['status', ['published', 'failed', 'expired']]);
     expect(inCalls).toContainEqual(['status', ['publishing']]);
-    expect(inCalls.filter(([column]: unknown[]) => column === 'status')).toHaveLength(5);
+    expect(inCalls.filter(([column]: unknown[]) => column === 'status')).toHaveLength(6);
   });
 
   it('selects the documented columns on every query', async () => {
@@ -479,19 +479,21 @@ describe('GET query contracts', () => {
     expect(descending).toHaveLength(1);
   });
 
-  it('only fetches upcoming slots at or after now', async () => {
+  it('keeps overdue ready slots in upcoming so polling does not stop before they publish', async () => {
     const client = await getWithLimit(null);
-    expect(client.chain.gte).toHaveBeenCalledWith('slot_at', expect.any(String));
+    expect(client.chain.gte).not.toHaveBeenCalledWith('slot_at', expect.any(String));
+    expect(client.chain.in).toHaveBeenCalledWith('status', ['ready']);
   });
 
   it('applies the parsed limit to the paginated lists, and 1 to the existence row', async () => {
     const client = await getWithLimit('5');
-    expect(client.chain.limit).toHaveBeenCalledTimes(5);
+    expect(client.chain.limit).toHaveBeenCalledTimes(6);
     expect(client.chain.limit).toHaveBeenNthCalledWith(1, 5);
     expect(client.chain.limit).toHaveBeenNthCalledWith(2, 5);
     expect(client.chain.limit).toHaveBeenNthCalledWith(3, 5);
     expect(client.chain.limit).toHaveBeenNthCalledWith(4, 5);
     expect(client.chain.limit).toHaveBeenNthCalledWith(5, 1);
+    expect(client.chain.limit).toHaveBeenNthCalledWith(6, 1);
   });
 
   it('does not filter by schedule id for unscoped callers', async () => {
@@ -508,7 +510,7 @@ describe('GET query contracts', () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const response = await GET(new Request('https://example.com/api/schedule/status'));
     expect(response.status).toBe(200);
-    expect(scheduleIdFilters(client.postsChain)).toHaveLength(6);
+    expect(scheduleIdFilters(client.postsChain)).toHaveLength(7);
     expect(client.schedulesChain.select).toHaveBeenCalledWith('id, persona_id');
   });
 
@@ -569,6 +571,17 @@ describe('GET query contracts', () => {
     expect(client.chain.or).toHaveBeenCalledWith(
       'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}]',
     );
+  });
+
+  it('reports hasPublishing when an ordinary publishing slot is hidden from upcoming', async () => {
+    const client = mockPostsClient([], [], [], undefined, [], undefined, [], [{ id: 'pub-any' }]);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const response = await GET(new Request('https://example.com/api/schedule/status'));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.upcoming).toEqual([]);
+    expect(body.hasPublishing).toBe(true);
   });
 
   it('puts a publishing slot waiting out an upload limit into upcoming', async () => {
@@ -1083,11 +1096,14 @@ describe('GET failure handling', () => {
     }));
   }
 
-  it('returns 500 when the upcoming query fails', async () => {
-    const { response } = await getWithFailures({ upcomingError: { message: 'db down' } });
+  it('returns 500 and scrubs secrets when the upcoming query fails', async () => {
+    const { response } = await getWithFailures({ upcomingError: { message: 'failed at /srv/data/cache/clip.mp4 api_key=TEST_SECRET_DO_NOT_USE' } });
     expect(response.status).toBe(500);
     const body = await response.json();
     expect(body).toEqual({ success: false, error: 'Failed to load schedule status.' });
+    expect(logger.error).toHaveBeenCalledWith('[api/schedule/status] query failed', expect.objectContaining({ message: expect.stringContaining('<path>/clip.mp4') }), expect.objectContaining({ upcoming: expect.objectContaining({ message: expect.stringContaining('<path>/clip.mp4') }) }));
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain('/srv/data/cache/clip.mp4');
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain('TEST_SECRET_DO_NOT_USE');
   });
 
   it('returns 500 when the recent query fails', async () => {

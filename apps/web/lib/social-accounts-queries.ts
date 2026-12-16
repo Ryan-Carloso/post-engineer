@@ -21,7 +21,7 @@ interface ServerAccountPayload {
 }
 
 const SOCIAL_ACCOUNTS_QUERY_KEY = ['social-accounts'];
-const PROFILE_VERIFICATION_REFETCH_MS = 3_000;
+const PROFILE_VERIFICATION_REFETCH_MS = 15_000;
 
 function selectProviderAccounts<T extends PublicAccountItem>(
   provider: T['provider'],
@@ -80,7 +80,7 @@ export function useSocialAccountsQuery<TData>(
     refetchOnWindowFocus: true,
     refetchInterval: (query) =>
       query.state.data?.refreshPending === true ? PROFILE_VERIFICATION_REFETCH_MS : false,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
     select,
   });
 }
@@ -95,7 +95,7 @@ export function useSocialAccountsQueryWhenEnabled(
     refetchOnWindowFocus: true,
     refetchInterval: (query) =>
       query.state.data?.refreshPending === true ? PROFILE_VERIFICATION_REFETCH_MS : false,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
     enabled,
   });
 }

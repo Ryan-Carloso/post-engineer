@@ -5,10 +5,11 @@ import { signMediaReadUrl } from './storage/media-store';
 import { R2_MEDIA_BUCKET } from './storage/r2';
 import { signVideoUploadReadUrl } from './videos/upload-storage';
 import { displayMediaKind } from './slot-detail';
+import { MEDIA_MIN_REMAINING_MS } from './polling';
 
 type SlotMediaWithUpload = SlotMedia & { uploadId: string | null };
 
-const SIGNED_URL_TTL_SECONDS = 60 * 60;
+const SIGNED_URL_TTL_SECONDS = 48 * 60 * 60;
 const PREVIEW_STATUSES = new Set(['ready', 'publishing', 'awaiting_approval', 'failed']);
 const THUMBNAIL_STATUSES = new Set([...PREVIEW_STATUSES, 'published']);
 
@@ -41,7 +42,9 @@ function isUploadRow(value: unknown): value is UploadRow {
 
 async function signScheduledImageUrl(service: SupabaseClient, path: string, slotId: string): Promise<string | null> {
   try {
-    return await signMediaReadUrl('uploads', path, SIGNED_URL_TTL_SECONDS, service);
+    return await signMediaReadUrl('uploads', path, SIGNED_URL_TTL_SECONDS, service, {
+      minRemainingMs: MEDIA_MIN_REMAINING_MS,
+    });
   } catch (error) {
     logger.warn('[post-detail] media preview signing failed', {
       slotId,
@@ -54,7 +57,7 @@ async function signScheduledImageUrl(service: SupabaseClient, path: string, slot
 
 async function signUploadObjectUrl(service: SupabaseClient, path: string, slotId: string): Promise<string | null> {
   try {
-    return await signVideoUploadReadUrl(path, SIGNED_URL_TTL_SECONDS, service);
+    return await signVideoUploadReadUrl(path, SIGNED_URL_TTL_SECONDS, service, MEDIA_MIN_REMAINING_MS);
   } catch (error) {
     logger.warn('[post-detail] media preview signing failed', {
       slotId,

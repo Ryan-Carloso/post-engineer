@@ -2,6 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createSupabaseClient } from '@/lib/supabase/client';
+import { postDetailPollInterval, scheduleStatusPollInterval } from '@/lib/polling';
+import {
+  applyOptimisticSlotPatch,
+  invalidateSlotQueries,
+  prepareOptimisticSlot,
+  restoreOptimisticSlot,
+} from '@/lib/optimistic-slots';
 import { useUploadStore } from '@/lib/store';
 import { mapSchedule, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
 import { fetchScheduleStatus, type ScheduledSlot } from '@/lib/schedule-status';
@@ -288,10 +295,11 @@ export { fetchScheduleStatus, mapSlot } from './schedule-status';
 export type { ScheduledSlot, SlotRow } from './schedule-status';
 
 export function useScheduleStatusQuery(limit?: number) {
-  return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; awaitingCount?: number }>({
+  return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; awaitingCount?: number; hasPublishing?: boolean }>({
     queryKey: ['schedule-status', limit ?? 'default'],
     queryFn: () => fetchScheduleStatus(limit),
-    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => scheduleStatusPollInterval(query.state.data),
   });
 }
 
@@ -329,9 +337,23 @@ export function useUpdateSlotMutation() {
   return useMutation({
     mutationFn: ({ slotId, title, description }: { slotId: string; title?: string; description?: string }) =>
       updateSlotFields(slotId, { title, description }),
-    onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
-      void queryClient.invalidateQueries({ queryKey: ['post-detail', variables.slotId] });
+    onMutate: async (variables) => {
+      const snapshot = await prepareOptimisticSlot(queryClient, variables.slotId);
+      applyOptimisticSlotPatch(queryClient, variables.slotId, {
+        title: variables.title,
+        description: variables.description,
+      });
+      return snapshot;
+    },
+    onError: (_error, _variables, snapshot) => {
+      if (snapshot !== undefined) restoreOptimisticSlot(queryClient, snapshot);
+    },
+    onSuccess: (data, variables) => {
+      applyOptimisticSlotPatch(queryClient, variables.slotId, {
+        ...(data.title !== undefined ? { title: data.title } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+      });
+      invalidateSlotQueries(queryClient, variables.slotId);
     },
   });
 }
@@ -340,8 +362,18 @@ export function useDeleteSlotMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteSlot,
-    onSuccess: () => {
+    onMutate: async (slotId) => {
+      const snapshot = await prepareOptimisticSlot(queryClient, slotId);
+      applyOptimisticSlotPatch(queryClient, slotId, {}, { remove: true, removeDetail: false });
+      return snapshot;
+    },
+    onError: (_error, _slotId, snapshot) => {
+      if (snapshot !== undefined) restoreOptimisticSlot(queryClient, snapshot);
+    },
+    onSuccess: (_data, slotId) => {
       void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['schedule-range'] });
+      void queryClient.invalidateQueries({ queryKey: ['post-detail', slotId], refetchType: 'none' });
     },
   });
 }
@@ -426,7 +458,8 @@ export function usePostDetailQuery(id: string) {
     queryFn: () => fetchPostDetail(id),
     enabled: id !== '',
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => postDetailPollInterval(query.state.data),
   });
 }
 
