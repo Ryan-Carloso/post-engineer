@@ -903,3 +903,78 @@ describe('LiveService failed-session cleanup', () => {
     expect(store.destinations[0]?.encrypted_connection).toBeNull();
   });
 });
+
+describe('LiveService thrown-create provider cleanup', () => {
+  it('ends ready provider lives when issuing the pairing code throws', async () => {
+    const store = new FakeStore();
+    const original = store.updateSession.bind(store);
+    store.updateSession = async (id, userId, patch) => {
+      if (patch.pairing_code_hash !== undefined && patch.pairing_code_hash !== null) {
+        throw new Error('write failed');
+      }
+      return original(id, userId, patch);
+    };
+    const fetchFn = providerFetch();
+    const service = makeService(store, fetchFn);
+    await expect(
+      service.create(caller, {
+        title: 'Live',
+        destinations: [
+          { provider: 'youtube', accountId: 'channel-1' },
+          { provider: 'facebook', accountId: 'page-1' },
+        ],
+      }),
+    ).rejects.toThrow('write failed');
+    expect(store.sessions[0]?.status).toBe('failed');
+    for (const destination of store.destinations) {
+      expect(destination.status).toBe('ended');
+      expect(destination.encrypted_connection).toBeNull();
+    }
+    const urls = fetchFn.mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.includes('broadcastStatus=complete'))).toBe(true);
+    expect(urls.some((url) => url.includes('/fb-live-1'))).toBe(true);
+  });
+
+  it('ends ready provider lives when the session cannot be reloaded after pairing', async () => {
+    const store = new FakeStore();
+    store.getSession = async () => null;
+    const fetchFn = providerFetch();
+    const outcome = await makeService(store, fetchFn).create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(outcome).toMatchObject({ ok: false, status: 500, code: 'INTERNAL_ERROR' });
+    expect(store.sessions[0]?.status).toBe('failed');
+    expect(store.destinations[0]?.status).toBe('ended');
+    expect(store.destinations[0]?.encrypted_connection).toBeNull();
+    const urls = fetchFn.mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.includes('broadcastStatus=complete'))).toBe(true);
+  });
+
+  it('ends the provider live when encrypting its connection fails', async () => {
+    const store = new FakeStore();
+    const fetchFn = providerFetch();
+    const service = new LiveService({
+      store,
+      accessToken: async () => 'provider-token',
+      fetchFn: fetchFn as never,
+      now: () => NOW,
+      encryptConnection: () => {
+        throw new Error('encryption key unavailable');
+      },
+      decryptConnection: () => ({ streamUrl: 'rtmp://live.rumble.com/live', streamKey: 'rumble-key' }),
+    });
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.value.session.status).toBe('failed');
+    expect(outcome.value.session.destinations[0]?.status).toBe('failed');
+    expect(outcome.value.session.destinations[0]?.error).toContain('encryption key unavailable');
+    const urls = fetchFn.mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.includes('broadcastStatus=complete'))).toBe(true);
+    expect(store.destinations[0]?.encrypted_connection).toBeNull();
+  });
+});

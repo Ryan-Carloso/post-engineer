@@ -188,8 +188,18 @@ export class LiveService {
     try {
       return await this.finishCreate(caller, body, session);
     } catch (error) {
+      const found = await store.getSession(caller.userId, session.id).catch(() => null);
+      await this.endReadyDestinations(caller.userId, found === null ? [] : found.destinations);
       await this.failSession(caller.userId, session.id);
       throw error;
+    }
+  }
+
+  private async endReadyDestinations(userId: string, destinations: LiveDestinationRow[]): Promise<void> {
+    for (const destination of destinations) {
+      if (destination.status === 'ready') {
+        await this.endDestination(userId, destination).catch(() => null);
+      }
     }
   }
 
@@ -228,6 +238,7 @@ export class LiveService {
     const pairing = await this.issuePairingCode(caller.userId, session.id);
     const found = await store.getSession(caller.userId, session.id);
     if (found === null) {
+      await this.endReadyDestinations(caller.userId, settled);
       await this.failSession(caller.userId, session.id);
       return failure(500, 'Failed to load the live session.', 'INTERNAL_ERROR');
     }
@@ -248,6 +259,7 @@ export class LiveService {
     destination: LiveDestinationRow,
   ): Promise<LiveDestinationRow> {
     const store = this.deps.store;
+    let created: CreatedProviderLive | null = null;
     try {
       const exists = await store.accountExists(userId, destination.provider, destination.provider_account_id);
       if (!exists) {
@@ -255,7 +267,7 @@ export class LiveService {
           `The ${PROVIDER_LABEL[destination.provider]} account is not connected. Connect it first, then create the live again.`,
         );
       }
-      const created = await this.createOnProvider(userId, session, destination);
+      created = await this.createOnProvider(userId, session, destination);
       const patch = {
         external_id: created.externalId,
         external_stream_id: created.externalStreamId,
@@ -268,10 +280,20 @@ export class LiveService {
         await store.updateDestination(destination.id, userId, patch);
       } catch (persistError) {
         await this.endDestination(userId, { ...destination, ...patch }).catch(() => null);
+        created = null;
         throw persistError;
       }
       return { ...destination, ...patch };
     } catch (error) {
+      if (created !== null) {
+        await this.endDestination(userId, {
+          ...destination,
+          external_id: created.externalId,
+          external_stream_id: created.externalStreamId,
+          status: 'ready' as const,
+          encrypted_connection: null,
+        }).catch(() => null);
+      }
       const message = liveErrorMessage(error);
       const patch = { status: 'failed' as const, error: message, encrypted_connection: null };
       await store.updateDestination(destination.id, userId, patch);
