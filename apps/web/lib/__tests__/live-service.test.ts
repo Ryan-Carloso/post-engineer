@@ -146,7 +146,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function providerFetch(failFacebook = false) {
   return vi.fn(async (url: string, init: RequestInit) => {
-    if (url.includes('youtube.googleapis.com')) {
+    if (new URL(url).hostname === 'youtube.googleapis.com') {
       if (url.includes('/liveBroadcasts?') && init.method === 'POST') return jsonResponse({ id: 'broadcast-1' });
       if (url.includes('/liveStreams?')) {
         return jsonResponse({
