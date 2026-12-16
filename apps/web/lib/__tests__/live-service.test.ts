@@ -931,13 +931,15 @@ describe('LiveService create cleanup end failure', () => {
     });
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
+    expect(outcome.value.session.status).toBe('failed');
+    expect(outcome.value.pairingCode).toBeUndefined();
     expect(outcome.value.session.destinations[0]?.status).toBe('ready');
     expect(outcome.value.session.destinations[0]?.error).toContain('write failed');
     expect(store.destinations[0]?.status).toBe('ready');
     expect(store.destinations[0]?.external_id).toBe('broadcast-1');
     expect(store.destinations[0]?.encrypted_connection).toBeNull();
     const mint = await service.mintPairing(caller, outcome.value.session.id);
-    expect(mint).toMatchObject({ ok: false, status: 409, code: 'LIVE_DESTINATION_NOT_READY' });
+    expect(mint).toMatchObject({ ok: false, status: 409, code: 'LIVE_SESSION_ENDED' });
     failEnd = false;
     const ended = await service.end(caller, outcome.value.session.id);
     expect(ended.ok).toBe(true);

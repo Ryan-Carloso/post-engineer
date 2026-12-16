@@ -230,7 +230,9 @@ export class LiveService {
     for (const destination of destinations) {
       settled.push(await this.prepareDestination(caller.userId, session, destination));
     }
-    const ready = settled.filter((destination) => destination.status === 'ready');
+    const ready = settled.filter(
+      (destination) => destination.status === 'ready' && destination.encrypted_connection !== null,
+    );
     if (ready.length === 0) {
       await this.failSession(caller.userId, session.id);
       const found = await store.getSession(caller.userId, session.id);
