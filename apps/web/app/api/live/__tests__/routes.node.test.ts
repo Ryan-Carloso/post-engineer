@@ -300,10 +300,11 @@ describe('live route guards', () => {
     expect(service.setRumbleKey).not.toHaveBeenCalled();
   });
 
-  it('refuses the rumble key save for OAuth callers', async () => {
+  it('refuses the rumble key save for OAuth callers, naming OAuth in the message', async () => {
     signedIn({ isOAuth: true });
     const response = await setRumbleKey(putRumble());
     expect(response.status).toBe(403);
+    expect(JSON.stringify(await response.json())).toContain('not through an API key or OAuth app');
     expect(service.setRumbleKey).not.toHaveBeenCalled();
   });
 
