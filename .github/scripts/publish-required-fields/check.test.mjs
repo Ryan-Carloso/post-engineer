@@ -178,6 +178,47 @@ test('a status constant shadowed by a safe local does not inherit the dangerous 
   );
 });
 
+test('a sink in a helper called before validation in the same file is out of order', () => {
+  const text = `
+    export async function writeSlot(supabase) {
+      await supabase.from('scheduled_posts').insert({ status: 'pending' });
+    }
+    export async function handler(supabase, fields) {
+      await writeSlot(supabase);
+      validateRequiredAccountFields(fields);
+    }
+  `;
+  const violations = findViolations([scanSource(EXAMPLE_FILE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /runs before publish-required-field validation in the same function/);
+});
+
+test('a sink in a helper called after validation in the same file is clean', () => {
+  const text = `
+    export async function writeSlot(supabase) {
+      await supabase.from('scheduled_posts').insert({ status: 'pending' });
+    }
+    export async function handler(supabase, fields) {
+      validateRequiredAccountFields(fields);
+      await writeSlot(supabase);
+    }
+  `;
+  assert.deepEqual(findViolations([scanSource(EXAMPLE_FILE, text)], []), []);
+});
+
+test('an update through a caller-supplied payload parameter is a sink', () => {
+  const text = `
+    export async function storeFields(supabase, payload) {
+      await supabase.from('scheduled_posts').update(payload);
+    }
+  `;
+  const scan = scanSource(EXAMPLE_FILE, text);
+  assert.deepEqual(
+    scan.sinks.map((sink) => sink.kind),
+    ['scheduled-posts-update'],
+  );
+});
+
 test('retry, held publish and status writes are sinks', () => {
   const text = `
     export async function retry(client) {
