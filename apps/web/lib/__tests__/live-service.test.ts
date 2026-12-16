@@ -752,3 +752,66 @@ describe('LiveService default wiring', () => {
     }
   });
 });
+
+describe('LiveService.create partial-failure cleanup', () => {
+  it('marks the session failed when inserting destinations throws, so the next create is not blocked', async () => {
+    const store = new FakeStore();
+    const original = store.insertDestinations.bind(store);
+    let failOnce = true;
+    store.insertDestinations = async (rows) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error('connection reset');
+      }
+      return original(rows);
+    };
+    const service = makeService(store);
+    await expect(
+      service.create(caller, { title: 'Live', destinations: [{ provider: 'youtube', accountId: 'channel-1' }] }),
+    ).rejects.toThrow('connection reset');
+    expect(store.sessions[0]?.status).toBe('failed');
+    expect(store.sessions[0]?.ended_at).toBe(NOW.toISOString());
+    const retry = await service.create(caller, {
+      title: 'Live again',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(retry.ok).toBe(true);
+  });
+
+  it('marks the session failed when recording a destination failure throws', async () => {
+    const store = new FakeStore();
+    store.updateDestination = async () => {
+      throw new Error('write failed');
+    };
+    const service = makeService(store);
+    await expect(
+      service.create(caller, { title: 'Live', destinations: [{ provider: 'youtube', accountId: 'unknown-channel' }] }),
+    ).rejects.toThrow('write failed');
+    expect(store.sessions[0]?.status).toBe('failed');
+  });
+
+  it('marks the session failed when it cannot be reloaded after the pairing code is issued', async () => {
+    const store = new FakeStore();
+    store.getSession = async () => null;
+    const outcome = await makeService(store).create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(outcome).toMatchObject({ ok: false, status: 500, code: 'INTERNAL_ERROR' });
+    expect(store.sessions[0]?.status).toBe('failed');
+  });
+
+  it('still rethrows the original error when marking the session failed also fails', async () => {
+    const store = new FakeStore();
+    store.insertDestinations = async () => {
+      throw new Error('connection reset');
+    };
+    store.updateSession = async () => {
+      throw new Error('write failed');
+    };
+    const service = makeService(store);
+    await expect(
+      service.create(caller, { title: 'Live', destinations: [{ provider: 'youtube', accountId: 'channel-1' }] }),
+    ).rejects.toThrow('connection reset');
+  });
+});

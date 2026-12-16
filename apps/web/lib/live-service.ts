@@ -184,6 +184,26 @@ export class LiveService {
       }
       throw error;
     }
+    try {
+      return await this.finishCreate(caller, body, session);
+    } catch (error) {
+      await this.failSession(caller.userId, session.id);
+      throw error;
+    }
+  }
+
+  private async failSession(userId: string, sessionId: string): Promise<void> {
+    await this.deps.store
+      .updateSession(sessionId, userId, { status: 'failed', ended_at: this.now().toISOString() })
+      .catch(() => null);
+  }
+
+  private async finishCreate(
+    caller: LiveCaller,
+    body: CreateLiveBody,
+    session: LiveSessionRow,
+  ): Promise<LiveOutcome<LiveSessionResponse>> {
+    const store = this.deps.store;
     const destinations = await store.insertDestinations(
       body.destinations.map((destination) => ({
         session_id: session.id,
@@ -199,14 +219,17 @@ export class LiveService {
     }
     const ready = settled.filter((destination) => destination.status === 'ready');
     if (ready.length === 0) {
-      await store.updateSession(session.id, caller.userId, { status: 'failed', ended_at: this.now().toISOString() });
+      await this.failSession(caller.userId, session.id);
       const found = await store.getSession(caller.userId, session.id);
       if (found === null) return failure(500, 'Failed to load the live session.', 'INTERNAL_ERROR');
       return { ok: true, value: { success: true, session: sessionView(found) } };
     }
     const pairing = await this.issuePairingCode(caller.userId, session.id);
     const found = await store.getSession(caller.userId, session.id);
-    if (found === null) return failure(500, 'Failed to load the live session.', 'INTERNAL_ERROR');
+    if (found === null) {
+      await this.failSession(caller.userId, session.id);
+      return failure(500, 'Failed to load the live session.', 'INTERNAL_ERROR');
+    }
     return {
       ok: true,
       value: {
