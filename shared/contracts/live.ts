@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { LIVE_PROVIDERS } from './providers.js';
 
-export type { LiveProvider } from './providers.js';
+import type { LiveProvider } from './providers.js';
+
+export type { LiveProvider };
 
 const LiveProviderSchema = z.enum(LIVE_PROVIDERS);
 
@@ -30,10 +32,12 @@ export const CreateLiveBodySchema = z
   );
 export type CreateLiveBody = z.infer<typeof CreateLiveBodySchema>;
 
-const LiveDestinationStatusSchema = z.enum(['pending', 'ready', 'failed', 'ended']);
+export const LIVE_DESTINATION_STATUSES = ['pending', 'ready', 'failed', 'ended'] as const;
+const LiveDestinationStatusSchema = z.enum(LIVE_DESTINATION_STATUSES);
 export type LiveDestinationStatus = z.infer<typeof LiveDestinationStatusSchema>;
 
-const LiveSessionStatusSchema = z.enum(['created', 'live', 'ended', 'failed']);
+export const LIVE_SESSION_STATUSES = ['created', 'live', 'ended', 'failed'] as const;
+const LiveSessionStatusSchema = z.enum(LIVE_SESSION_STATUSES);
 export type LiveSessionStatus = z.infer<typeof LiveSessionStatusSchema>;
 
 const LiveDestinationViewSchema = z.object({
@@ -79,19 +83,12 @@ export const ExchangePairingBodySchema = z
   })
   .strict();
 
-const ExchangePairingResponseSchema = z.object({
-  success: z.literal(true),
-  sessionId: z.string().uuid(),
-  title: z.string(),
-  connections: z.array(
-    z.object({
-      provider: LiveProviderSchema,
-      streamUrl: z.string(),
-      streamKey: z.string(),
-    }),
-  ),
-});
-export type ExchangePairingResponse = z.infer<typeof ExchangePairingResponseSchema>;
+export interface ExchangePairingResponse {
+  success: true;
+  sessionId: string;
+  title: string;
+  connections: Array<{ provider: LiveProvider; streamUrl: string; streamKey: string }>;
+}
 
 export const SetRumbleLiveKeyBodySchema = z
   .object({
@@ -108,12 +105,11 @@ export const SetRumbleLiveKeyBodySchema = z
   .strict();
 export type SetRumbleLiveKeyBody = z.infer<typeof SetRumbleLiveKeyBodySchema>;
 
-const SetRumbleLiveKeyResponseSchema = z.object({
-  success: z.literal(true),
-  accountId: z.string(),
-  configured: z.literal(true),
-});
-export type SetRumbleLiveKeyResponse = z.infer<typeof SetRumbleLiveKeyResponseSchema>;
+export interface SetRumbleLiveKeyResponse {
+  success: true;
+  accountId: string;
+  configured: true;
+}
 
 export const createLive = defineEndpoint({
   method: 'POST',

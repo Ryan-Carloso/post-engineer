@@ -18,6 +18,8 @@ import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
 import { PIPELINE_ITEM_STATUSES } from '@/lib/contracts/persona-pipeline';
 import { PRIVACY_STATUSES } from '@/lib/types';
 import { PERSONA_MEMORY_KINDS } from '@/lib/contracts/persona-memory';
+import { LIVE_DESTINATION_STATUSES, LIVE_SESSION_STATUSES } from '@/lib/contracts/live';
+import { LIVE_PROVIDERS } from '@/lib/contracts/providers';
 
 interface SnapshotTable {
   constraints: Record<string, string>;
@@ -84,6 +86,9 @@ const EXPECTED: Record<string, readonly string[]> = {
   user_tool_configs_stock_sources_check: TOOL_CONFIG_STOCK_SOURCES,
   user_prompts_visibility_check: PROMPT_VISIBILITIES,
   prompt_versions_source_check: PROMPT_VERSION_SOURCES,
+  live_sessions_status_check: LIVE_SESSION_STATUSES,
+  live_destinations_status_check: LIVE_DESTINATION_STATUSES,
+  live_destinations_provider_check: LIVE_PROVIDERS,
 };
 
 describe('database enum checks match the code', () => {
