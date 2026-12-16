@@ -16,6 +16,11 @@ create table if not exists public.live_sessions (
 
 do $$
 begin
+  if not exists (select 1 from pg_constraint where conname = 'live_sessions_user_id_fkey') then
+    alter table public.live_sessions
+      add constraint live_sessions_user_id_fkey
+      foreign key (user_id) references public.user_profiles(id) on delete cascade;
+  end if;
   if not exists (select 1 from pg_constraint where conname = 'live_sessions_persona_id_fkey') then
     alter table public.live_sessions
       add constraint live_sessions_persona_id_fkey
@@ -72,6 +77,11 @@ create table if not exists public.live_destinations (
 
 do $$
 begin
+  if not exists (select 1 from pg_constraint where conname = 'live_destinations_user_id_fkey') then
+    alter table public.live_destinations
+      add constraint live_destinations_user_id_fkey
+      foreign key (user_id) references public.user_profiles(id) on delete cascade;
+  end if;
   if not exists (select 1 from pg_constraint where conname = 'live_destinations_session_id_fkey') then
     alter table public.live_destinations
       add constraint live_destinations_session_id_fkey

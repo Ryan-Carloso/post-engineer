@@ -34,6 +34,9 @@ begin
 end;
 $$;
 
+insert into public.user_profiles (id)
+values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+
 insert into public.live_sessions (id, user_id, title, status)
 values ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Live one', 'created');
 
@@ -83,5 +86,26 @@ select pg_temp.expect_value(
   $$select count(*)::text from public.live_destinations
     where session_id = '11111111-1111-4111-8111-111111111111'$$,
   '0', 'deleting the session deletes its destinations');
+
+select pg_temp.expect_state(
+  $$insert into public.live_sessions (user_id, title, status)
+    values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'Live', 'ended')$$,
+  '23503', 'a live session for an unknown user is rejected');
+
+insert into public.live_sessions (id, user_id, title, status)
+values ('22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Cascade live', 'ended');
+
+insert into public.live_destinations (session_id, user_id, provider, provider_account_id, status)
+values ('22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'facebook', 'page-1', 'ready');
+
+delete from public.user_profiles where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+
+select pg_temp.expect_value(
+  $$select (select count(*) from public.live_sessions
+      where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')::text
+    || '/' ||
+    (select count(*) from public.live_destinations
+      where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')::text$$,
+  '0/0', 'deleting the user deletes their live sessions and destinations');
 
 rollback;

@@ -632,6 +632,7 @@
                 "live_sessions_title_check": "CHECK (((char_length(title) >= 1) AND (char_length(title) <= 100)))",
                 "live_sessions_status_check": "CHECK ((status = ANY (ARRAY['created'::text, 'live'::text, 'ended'::text, 'failed'::text])))",
                 "live_sessions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE SET NULL",
+                "live_sessions_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
                 "live_sessions_description_check": "CHECK ((char_length(description) <= 5000))"
             }
         },
@@ -1737,6 +1738,7 @@
                 "live_destinations_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'ready'::text, 'failed'::text, 'ended'::text])))",
                 "live_destinations_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'facebook'::text, 'rumble'::text])))",
                 "live_destinations_session_id_fkey": "FOREIGN KEY (session_id) REFERENCES live_sessions(id) ON DELETE CASCADE",
+                "live_destinations_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
                 "live_destinations_session_provider_key": "UNIQUE (session_id, provider)"
             }
         },
