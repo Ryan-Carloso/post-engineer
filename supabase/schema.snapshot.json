@@ -543,6 +543,98 @@
                 "user_prompts_owner_slug_unique": "UNIQUE (owner_id, slug)"
             }
         },
+        "live_sessions": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "title",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "description",
+                    "type": "text",
+                    "default": "''::text",
+                    "notNull": true
+                },
+                {
+                    "name": "status",
+                    "type": "text",
+                    "default": "'created'::text",
+                    "notNull": true
+                },
+                {
+                    "name": "pairing_code_hash",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "pairing_expires_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "pairing_used_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "started_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "ended_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "live_sessions_pkey": "PRIMARY KEY (id)",
+                "live_sessions_title_check": "CHECK (((char_length(title) >= 1) AND (char_length(title) <= 100)))",
+                "live_sessions_status_check": "CHECK ((status = ANY (ARRAY['created'::text, 'live'::text, 'ended'::text, 'failed'::text])))",
+                "live_sessions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE SET NULL",
+                "live_sessions_description_check": "CHECK ((char_length(description) <= 5000))"
+            }
+        },
         "user_api_keys": {
             "rls": true,
             "columns": [
@@ -1374,6 +1466,12 @@
                     "type": "boolean",
                     "default": "false",
                     "notNull": true
+                },
+                {
+                    "name": "encrypted_rumble_live_connection",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -1542,6 +1640,104 @@
             },
             "constraints": {
                 "scheduler_leases_pkey": "PRIMARY KEY (job)"
+            }
+        },
+        "live_destinations": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "session_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider_account_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "external_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "external_stream_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "status",
+                    "type": "text",
+                    "default": "'pending'::text",
+                    "notNull": true
+                },
+                {
+                    "name": "encrypted_connection",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "permalink",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "error",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "ended_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "live_destinations_pkey": "PRIMARY KEY (id)",
+                "live_destinations_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'ready'::text, 'failed'::text, 'ended'::text])))",
+                "live_destinations_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'facebook'::text, 'rumble'::text])))",
+                "live_destinations_session_id_fkey": "FOREIGN KEY (session_id) REFERENCES live_sessions(id) ON DELETE CASCADE",
+                "live_destinations_session_provider_key": "UNIQUE (session_id, provider)"
             }
         },
         "mcp_oauth_clients": {
