@@ -81,8 +81,28 @@ describe('public/openapi.json', () => {
   it('documents a JSON or binary success response for every operation', () => {
     const ops = Object.values(spec.paths).flatMap((methods) => Object.values(methods));
     for (const op of ops as unknown as Array<{ operationId: string; responses: Record<string, { content?: unknown }> }>) {
-      expect(op.responses['200'].content, `${op.operationId} has no typed 200`).toBeDefined();
+      const success = op.responses['200'] ?? op.responses['201'];
+      expect(success?.content, `${op.operationId} has no typed success response`).toBeDefined();
+      expect(JSON.stringify(success?.content)).not.toContain('#/components/schemas/Error');
     }
+  });
+
+  it('documents live creation and pairing mint as 201 success, not 200 or Error', () => {
+    const ops = spec.paths as unknown as Record<
+      string,
+      Record<string, { responses: Record<string, { description: string; content?: unknown }> }>
+    >;
+    for (const [path, description] of [
+      ['/api/live', 'Session created.'],
+      ['/api/live/{id}/pairing', 'Pairing code minted.'],
+    ] as const) {
+      const responses = ops[path].post.responses;
+      expect(responses['200']).toBeUndefined();
+      expect(responses['201'].description).toBe(description);
+      expect(JSON.stringify(responses['201'].content)).not.toContain('#/components/schemas/Error');
+      expect(JSON.stringify(responses['201'].content)).toContain('pairingCode');
+    }
+    expect(JSON.stringify(ops['/api/live'].post)).toContain('One active live per user.');
   });
 
   it('documents the route-specific statuses clients must handle', () => {

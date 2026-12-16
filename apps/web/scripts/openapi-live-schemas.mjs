@@ -28,7 +28,7 @@ export function liveOperationSchemas({ success, object, str }) {
   return {
     'POST /api/live': {
       description:
-        'Create a live multistream session on YouTube, Facebook and Rumble. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per account.',
+        'Create a live multistream session on YouTube, Facebook and Rumble. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per user.',
       request: object(
         {
           title: { type: 'string', minLength: 1, maxLength: 100 },

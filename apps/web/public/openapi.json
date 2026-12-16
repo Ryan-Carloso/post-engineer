@@ -11008,8 +11008,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success.",
+          "201": {
+            "description": "Session created.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11137,16 +11137,6 @@
               }
             }
           },
-          "201": {
-            "description": "Session created.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "400": {
             "description": "Invalid input.",
             "content": {
@@ -11263,7 +11253,7 @@
             }
           }
         },
-        "description": "Create a live multistream session on YouTube, Facebook and Rumble. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per account."
+        "description": "Create a live multistream session on YouTube, Facebook and Rumble. Returns the session plus a single-use pairing code for the local runner; stream keys are never in this response. One destination failing does not block the others. One active live per user."
       }
     },
     "/api/live/{id}": {
@@ -11661,8 +11651,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success.",
+          "201": {
+            "description": "Pairing code minted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11689,16 +11679,6 @@
                   "required": [
                     "success"
                   ]
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Pairing code minted.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
