@@ -78,6 +78,10 @@ def test_vercel_hook_deploys_the_merge_commit_not_the_branch_tip(workflow):
     assert '${DEPLOY_SHA}' in hook["run"] and "ref" in hook["run"], (
         "the hook payload must name the commit whose migrations just ran"
     )
+    assert "::warning::" in hook["run"], (
+        "skipping the hook after this run already applied its migrations must be a "
+        "visible warning annotation, not a silent exit 0"
+    )
 
 
 def test_manual_dispatch_deploys_the_checked_out_main_tip(workflow):

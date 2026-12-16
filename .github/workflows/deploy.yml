@@ -70,7 +70,7 @@ jobs:
           : "${DEPLOY_SHA:?DEPLOY_SHA is not set}"
           current_main="$(curl -fsSL --max-time 30 -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GH_REPO}/branches/main" | jq -re .object.sha)"
           if [ "${current_main}" != "${DEPLOY_SHA}" ]; then
-            echo "main has moved past ${DEPLOY_SHA}; skipping the deploy hook so newer code is not deployed before its own migrations"
+            echo "::warning::main has moved past ${DEPLOY_SHA}; skipping the deploy hook (its migrations are already applied) so newer code is not deployed before its own migrations. A later deploy run for current main is expected to deploy; if none will run, re-run Deploy via workflow_dispatch."
             exit 0
           fi
           curl -fsSL --max-time 30 -X POST "$VERCEL_DEPLOY_HOOK_URL" \
