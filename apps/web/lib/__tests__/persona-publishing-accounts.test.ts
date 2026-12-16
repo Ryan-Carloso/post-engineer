@@ -3,6 +3,7 @@ import {
   emptyPersonaDefaultAccounts,
   getPersonaDefaultAccounts,
   getPersonaDefaultAccountsForPersonas,
+  listAccountBoundPersonaIds,
   parsePublishingAccountsField,
   prunePublishingAccounts,
   samePublishingAccounts,
@@ -402,5 +403,62 @@ describe('parsePublishingAccountsField — the create-persona form field (issue 
     if (!parsed.ok) {
       expect(parsed.error).toMatch(/at least one/i);
     }
+  });
+});
+
+describe('listAccountBoundPersonaIds', () => {
+  it('returns the owner persona bound to the account, deduped', async () => {
+    const db = baseDb();
+    db.tables.persona_default_accounts = [
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-1' },
+      { persona_id: PERSONA, provider: 'youtube', provider_account_id: 'UC-2' },
+    ];
+    expect(await listAccountBoundPersonaIds(db as never, USER, 'youtube', 'UC-1')).toEqual([PERSONA]);
+  });
+
+  it('excludes bindings to personas owned by another user', async () => {
+    const db = baseDb();
+    db.tables.personas = [
+      { id: PERSONA, user_id: USER },
+      { id: 'persona-other', user_id: 'user-2' },
+    ];
+    db.tables.persona_default_accounts = [
+      { persona_id: 'persona-other', provider: 'youtube', provider_account_id: 'UC-1' },
+    ];
+    expect(await listAccountBoundPersonaIds(db as never, USER, 'youtube', 'UC-1')).toEqual([]);
+  });
+
+  it('returns empty when the account is unbound', async () => {
+    const db = baseDb();
+    expect(await listAccountBoundPersonaIds(db as never, USER, 'youtube', 'UC-1')).toEqual([]);
+  });
+
+  function stubDb(errorTable: string) {
+    const chainFor = (result: { data: unknown; error: { message: string } | null }) => {
+      const chain: Record<string, unknown> = {
+        select: () => chain,
+        eq: () => chain,
+        in: () => chain,
+        then: (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve),
+      };
+      return chain;
+    };
+    return {
+      from: (table: string) =>
+        chainFor(
+          table === errorTable
+            ? { data: null, error: { message: 'boom' } }
+            : { data: table === 'personas' ? [{ id: PERSONA }] : [{ persona_id: PERSONA }], error: null },
+        ),
+    };
+  }
+
+  it('throws when the binding lookup fails', async () => {
+    await expect(listAccountBoundPersonaIds(stubDb('persona_default_accounts') as never, USER, 'youtube', 'UC-1')).rejects.toThrow(/boom/);
+  });
+
+  it('throws when the ownership lookup fails', async () => {
+    await expect(listAccountBoundPersonaIds(stubDb('personas') as never, USER, 'youtube', 'UC-1')).rejects.toThrow(/boom/);
   });
 });
