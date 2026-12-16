@@ -26,6 +26,10 @@ import { decryptJson, encryptJson } from '@/lib/token-crypto';
 
 const PAIRING_CODE_TTL_MS = 15 * 60_000;
 
+function hasStoredConnection(destination: LiveDestinationRow): boolean {
+  return destination.status === 'ready' && destination.encrypted_connection !== null;
+}
+
 export interface LiveCaller {
   userId: string;
   scopedPersonaIds: string[] | null;
@@ -230,9 +234,7 @@ export class LiveService {
     for (const destination of destinations) {
       settled.push(await this.prepareDestination(caller.userId, session, destination));
     }
-    const ready = settled.filter(
-      (destination) => destination.status === 'ready' && destination.encrypted_connection !== null,
-    );
+    const ready = settled.filter((destination) => hasStoredConnection(destination));
     if (ready.length === 0) {
       await this.failSession(caller.userId, session.id);
       const found = await store.getSession(caller.userId, session.id);
@@ -373,11 +375,7 @@ export class LiveService {
     if (found.session.status !== 'created' && found.session.status !== 'live') {
       return failure(409, 'This live session has ended. Create a new live to get a pairing code.', 'LIVE_SESSION_ENDED');
     }
-    if (
-      !found.destinations.some(
-        (destination) => destination.status === 'ready' && destination.encrypted_connection !== null,
-      )
-    ) {
+    if (!found.destinations.some((destination) => hasStoredConnection(destination))) {
       return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_DESTINATION_NOT_READY');
     }
     const pairing = await this.issuePairingCode(caller.userId, id);
