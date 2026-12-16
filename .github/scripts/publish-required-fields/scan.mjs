@@ -31,64 +31,90 @@ function chainHasScheduledPosts(node) {
   return chainReadsTable(ts, node, 'scheduled_posts');
 }
 
-function dangerousStatusValue(node, stringConstants = new Map()) {
+function enclosingScopes(node) {
+  const scopes = [];
+  let current = node.parent;
+  while (current !== undefined) {
+    if (ts.isFunctionLike(current) || ts.isSourceFile(current)) scopes.push(current);
+    current = current.parent;
+  }
+  return scopes;
+}
+
+function nearestScopeDecls(decls, name, usageNode) {
+  const usagePos = usageNode.getStart();
+  for (const scope of enclosingScopes(usageNode)) {
+    const inScope = decls.filter((decl) => decl.name === name && decl.scope === scope);
+    if (inScope.length === 0) continue;
+    const before = inScope.filter((decl) => decl.pos < usagePos);
+    return before.length > 0 ? before : inScope;
+  }
+  return [];
+}
+
+function resolveStringValues(name, usageNode, stringDecls) {
+  const values = new Set(nearestScopeDecls(stringDecls, name, usageNode).map((decl) => decl.value));
+  return values.size === 1 ? values : new Set();
+}
+
+function resolveObjectLiterals(name, usageNode, objectDecls) {
+  return nearestScopeDecls(objectDecls, name, usageNode).map((decl) => decl.value);
+}
+
+function dangerousStatusValue(node, constants) {
   if (ts.isStringLiteral(node)) return DANGEROUS_STATUSES.has(node.text);
   if (ts.isIdentifier(node)) {
     if (DANGEROUS_STATUS_IDENTIFIERS.has(node.text)) return true;
-    const resolved = stringConstants.get(node.text);
-    if (resolved === undefined) return false;
-    const values = resolved instanceof Set ? resolved : new Set([resolved]);
-    return [...values].some((value) => DANGEROUS_STATUSES.has(value));
+    return [...resolveStringValues(node.text, node, constants.stringDecls)].some((value) => DANGEROUS_STATUSES.has(value));
   }
   return false;
 }
 
-function objectHasDangerousStatus(node, stringConstants = new Map(), objectConstants = new Map()) {
+function objectHasDangerousStatus(node, constants) {
   if (!ts.isObjectLiteralExpression(node)) return false;
   return node.properties.some((property) => {
     if (ts.isSpreadAssignment(property)) {
       const spread = property.expression;
       if (!ts.isIdentifier(spread)) return false;
-      const assigned = objectConstants.get(spread.text) ?? [];
-      const literals = assigned instanceof Set ? [...assigned] : assigned;
-      return literals.some((literal) => objectHasDangerousStatus(literal, stringConstants, objectConstants));
+      return resolveObjectLiterals(spread.text, spread, constants.objectDecls).some((literal) =>
+        objectHasDangerousStatus(literal, constants),
+      );
     }
     if (!ts.isPropertyAssignment(property)) return false;
     const name = property.name;
     const key = ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : null;
-    return key === 'status' && dangerousStatusValue(property.initializer, stringConstants);
+    return key === 'status' && dangerousStatusValue(property.initializer, constants);
   });
 }
 
-function updateArgIsDangerous(node, objectConstants = new Map(), stringConstants = new Map()) {
+function updateArgIsDangerous(node, constants) {
   const arg = node.arguments[0];
   if (arg === undefined) return false;
-  if (objectHasDangerousStatus(arg, stringConstants, objectConstants)) return true;
+  if (objectHasDangerousStatus(arg, constants)) return true;
   if (!ts.isIdentifier(arg)) return false;
   if (arg.text === 'patch' || arg.text === 'fields') return true;
-  const assigned = objectConstants.get(arg.text) ?? [];
-  const literals = assigned instanceof Set ? [...assigned] : assigned;
-  return literals.some((literal) => objectHasDangerousStatus(literal, stringConstants, objectConstants));
+  return resolveObjectLiterals(arg.text, arg, constants.objectDecls).some((literal) =>
+    objectHasDangerousStatus(literal, constants),
+  );
 }
 
-function collectConstants(tsModule, source) {
-  const stringConstants = new Map();
-  const objectConstants = new Map();
+function collectDeclarations(source) {
+  const stringDecls = [];
+  const objectDecls = [];
   const visit = (node) => {
-    if (tsModule.isVariableDeclaration(node) && tsModule.isIdentifier(node.name) && node.initializer !== undefined) {
-      if (tsModule.isStringLiteral(node.initializer)) {
-        if (!stringConstants.has(node.name.text)) stringConstants.set(node.name.text, new Set());
-        stringConstants.get(node.name.text).add(node.initializer.text);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      const scope = enclosingScopes(node)[0];
+      if (ts.isStringLiteral(node.initializer)) {
+        stringDecls.push({ name: node.name.text, value: node.initializer.text, scope, pos: node.getStart(source) });
       }
-      if (tsModule.isObjectLiteralExpression(node.initializer)) {
-        if (!objectConstants.has(node.name.text)) objectConstants.set(node.name.text, []);
-        objectConstants.get(node.name.text).push(node.initializer);
+      if (ts.isObjectLiteralExpression(node.initializer)) {
+        objectDecls.push({ name: node.name.text, value: node.initializer, scope, pos: node.getStart(source) });
       }
     }
-    tsModule.forEachChild(node, visit);
+    ts.forEachChild(node, visit);
   };
   visit(source);
-  return { stringConstants, objectConstants };
+  return { stringDecls, objectDecls };
 }
 
 export function scanSource(file, text) {
@@ -96,7 +122,7 @@ export function scanSource(file, text) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const sinks = [];
   let validated = false;
-  const { stringConstants, objectConstants } = collectConstants(ts, source);
+  const constants = collectDeclarations(source);
   const frames = [];
   let nextFrameId = 0;
 
@@ -135,7 +161,7 @@ export function scanSource(file, text) {
       if (
         name === 'update' &&
         chainHasScheduledPosts(node.expression) &&
-        updateArgIsDangerous(node, objectConstants, stringConstants)
+        updateArgIsDangerous(node, constants)
       ) {
         addSink('scheduled-posts-update', node, currentFrame);
       }
@@ -148,10 +174,10 @@ export function scanSource(file, text) {
       if (name === 'publishHeldMedia') {
         addSink('publish-held-media', node, currentFrame);
       }
-      if (name === 'persistOutcomes' && node.arguments.some((arg) => objectHasDangerousStatus(arg, stringConstants, objectConstants))) {
+      if (name === 'persistOutcomes' && node.arguments.some((arg) => objectHasDangerousStatus(arg, constants))) {
         addSink('persist-outcomes-status', node, currentFrame);
       }
-      if (name === 'updateSlot' && node.arguments.some((arg) => objectHasDangerousStatus(arg, stringConstants, objectConstants))) {
+      if (name === 'updateSlot' && node.arguments.some((arg) => objectHasDangerousStatus(arg, constants))) {
         addSink('update-slot-status', node, currentFrame);
       }
     }
@@ -161,7 +187,7 @@ export function scanSource(file, text) {
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
       ts.isPropertyAccessExpression(node.left) &&
       node.left.name.text === 'status' &&
-      dangerousStatusValue(node.right, stringConstants)
+      dangerousStatusValue(node.right, constants)
     ) {
       addSink('status-assignment', node, currentFrame);
     }

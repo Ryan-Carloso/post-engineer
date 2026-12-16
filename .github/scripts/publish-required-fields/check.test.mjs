@@ -160,6 +160,24 @@ test('a later dangerous assignment to a reused variable name is still a sink', (
   assert.ok(scan.sinks.some((sink) => sink.kind === 'scheduled-posts-update' && sink.line > 5));
 });
 
+test('a status constant shadowed by a safe local does not inherit the dangerous module value', () => {
+  const text = `
+    const nextStatus = 'ready';
+    export async function first(supabase) {
+      const nextStatus = 'draft';
+      await supabase.from('scheduled_posts').update({ status: nextStatus });
+    }
+    export async function second(supabase) {
+      await supabase.from('scheduled_posts').update({ status: nextStatus });
+    }
+  `;
+  const scan = scanSource(EXAMPLE_FILE, text);
+  assert.deepEqual(
+    scan.sinks.filter((sink) => sink.kind === 'scheduled-posts-update').map((sink) => sink.line),
+    [8],
+  );
+});
+
 test('retry, held publish and status writes are sinks', () => {
   const text = `
     export async function retry(client) {

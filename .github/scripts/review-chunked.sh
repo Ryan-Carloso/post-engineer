@@ -17,7 +17,7 @@ echo "Large diff: reviewing $count chunks in parallel with $model (timeout $limi
 pids=()
 
 run_chunk() {
-  local i="$1" tag="$2" extra="$3" lim="$4"
+  local i="$1" tag="$2" extra="$3" lim="$4" budget="$5"
   {
     cat "$prompt_file"
     echo
@@ -27,7 +27,7 @@ run_chunk() {
     echo "finding format and end with exactly one Verdict line."
     echo "The attached context lists every changed file in the PR; use it"
     echo "to spot cross-file contract breaks involving your chunk."
-    echo "Hard budget for this chunk: at most 8 tool calls in total. Review"
+    echo "Hard budget for this chunk: at most $budget tool calls in total. Review"
     echo "from the attached chunk diff first; open a full file only to quote"
     echo "a finding verbatim or to check one named contract. When the budget"
     echo "is spent, stop exploring and write the review from what you have,"
@@ -77,7 +77,7 @@ collect_chunk() {
 }
 
 for i in $(seq 0 $((count - 1))); do
-  run_chunk "$i" "" "" "$limit"
+  run_chunk "$i" "" "" "$limit" "8"
 done
 
 failed=0
@@ -93,7 +93,7 @@ if [ "${#retry_chunks[@]}" -gt 0 ]; then
   echo "Retrying ${#retry_chunks[@]} chunk(s) once with a tighter budget." >&2
   pids=()
   for i in "${retry_chunks[@]}"; do
-    run_chunk "$i" "-retry" "Retry: the previous attempt produced no Verdict line. Use at most 3 tool calls, then write only the findings (if any) and the Verdict line." "15m"
+    run_chunk "$i" "-retry" "Retry: the previous attempt produced no Verdict line. Write only the findings (if any) and the Verdict line." "15m" "3"
   done
   retry_index=0
   for i in "${retry_chunks[@]}"; do

@@ -88,28 +88,40 @@ function handlerCallsBodyReadingImport(scan, entry, byFile, knownFiles) {
   return false;
 }
 
+function bindingValidates(file, importedName, depth, seen, byFile, knownFiles) {
+  const current = byFile.get(file);
+  if (current === undefined) return false;
+  const binding = importedName === null ? undefined : current.functionValidations?.[importedName];
+  if (binding === undefined) return current.validated === true;
+  if (binding.validated === true) return true;
+  if (depth >= MAX_IMPORT_DEPTH) return false;
+  const key = `${file}:${importedName}`;
+  if (seen.has(key)) return false;
+  seen.add(key);
+  const origins = current.importOriginsByName ?? {};
+  for (const called of binding.calledNames ?? []) {
+    if (!Object.hasOwn(origins, called)) continue;
+    const origin = origins[called];
+    const resolved = resolveImport(file, origin.specifier, knownFiles);
+    if (resolved === null) continue;
+    if (bindingValidates(resolved, origin.namespace ? called : origin.importedName, depth + 1, seen, byFile, knownFiles)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function handlerReachesValidation(scan, entry, byFile, knownFiles) {
   const calledNames = methodField(entry, 'calledNames', []);
-  const importsByName = scan.importsByName ?? {};
-  const reaches = (file, depth, seen) => {
-    const current = byFile.get(file);
-    if (current === undefined) return false;
-    if (current.validated === true) return true;
-    if (depth >= MAX_IMPORT_DEPTH) return false;
-    if (seen.has(file)) return false;
-    seen.add(file);
-    const result = (current.imports ?? []).some((specifier) => {
-      const resolved = resolveImport(file, specifier, knownFiles);
-      return resolved !== null && reaches(resolved, depth + 1, seen);
-    });
-    seen.delete(file);
-    return result;
-  };
+  const origins = scan.importOriginsByName ?? {};
   for (const name of calledNames) {
-    const specifier = importsByName[name];
-    if (typeof specifier !== 'string') continue;
-    const resolved = resolveImport(scan.file, specifier, knownFiles);
-    if (resolved !== null && reaches(resolved, 1, new Set())) return true;
+    if (!Object.hasOwn(origins, name)) continue;
+    const origin = origins[name];
+    const resolved = resolveImport(scan.file, origin.specifier, knownFiles);
+    if (resolved === null) continue;
+    if (bindingValidates(resolved, origin.namespace ? name : origin.importedName, 1, new Set(), byFile, knownFiles)) {
+      return true;
+    }
   }
   return false;
 }

@@ -224,6 +224,36 @@ test('request.text() counts as a body read and JSON.parse alone is not validatio
   assert.deepEqual(findViolations([validated], []), []);
 });
 
+test('response.clone().json() reads the response, not the request body', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        const response = NextResponse.json({ ok: true });
+        const peek = await response.clone().json();
+        return new Response(String(peek.ok));
+      };
+    `,
+  );
+  assert.equal(scan.methods[0].hasBodyRead, false);
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('request.clone().json() still counts as a body read', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      export const POST = async (request) => {
+        const body = await request.clone().json();
+        return new Response(String(body.name));
+      };
+    `,
+  );
+  assert.equal(scan.methods[0].hasBodyRead, true);
+  assert.equal(findViolations([scan], []).length, 1);
+});
+
 test('NextResponse.json builds a response, not a body read', () => {
   const scan = scanSource(
     ROUTE_FILE,
@@ -394,6 +424,83 @@ test('validation before the write passes the order check', () => {
     `,
   );
   assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('an imported non-validating helper does not borrow validation from a sibling export in the same module', () => {
+  const helperFile = 'apps/web/app/api/example/validate.ts';
+  const scans = [
+    scanSource(
+      ROUTE_FILE,
+      `
+        import { readExample } from './validate';
+        export const POST = async (request) => {
+          const body = await request.json();
+          return new Response(String(readExample(body)));
+        };
+      `,
+    ),
+    scanSource(
+      helperFile,
+      `
+        export function readExample(body) {
+          return body.name;
+        }
+        export function validateExample(body) {
+          checkExampleBody(body);
+          return body;
+        }
+      `,
+    ),
+  ];
+  const violations = findViolations(scans, []);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].method, 'POST');
+});
+
+test('validation through an imported binding that delegates to another imported validator counts', () => {
+  const scans = [
+    scanSource(
+      ROUTE_FILE,
+      `
+        import { a } from './a';
+        export const POST = async (request) => {
+          const body = await request.json();
+          return new Response(String(a(body)));
+        };
+      `,
+    ),
+    scanSource('apps/web/app/api/example/a.ts', `import { b } from './b'; export function a(x) { return b(x); }`),
+    scanSource(
+      'apps/web/app/api/example/b.ts',
+      `
+        export function b(x) {
+          checkDeep(x);
+          return x;
+        }
+      `,
+    ),
+  ];
+  assert.deepEqual(findViolations(scans, []), []);
+});
+
+test('a write inside a same-file helper before validation is a violation', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      async function insertRow(supabase, body) {
+        await supabase.from('rows').insert({ name: body.name });
+      }
+      export const POST = async (request, supabase) => {
+        const body = await request.json();
+        await insertRow(supabase, body);
+        validateExampleBody(body);
+        return new Response('ok');
+      };
+    `,
+  );
+  const violations = findViolations([scan], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /writes before validating/);
 });
 
 test('selectSources and isRouteFile keep production route closure files only', () => {

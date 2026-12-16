@@ -115,7 +115,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const supabase = createSupabaseServiceClient();
 
   if (scope.value !== null) {
-    const rejection = await rejectUnownedPersonas(supabase, auth.userId, scope.value);
+    const rejection = await rejectUnownedPersonas(supabase, auth.userId, scope.value, 'POST /api/api-keys');
     if (rejection) return rejection;
   }
 

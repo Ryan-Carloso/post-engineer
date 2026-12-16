@@ -148,7 +148,7 @@ async function patchHandler(
   }
 
   if (changes.persona_ids !== undefined && changes.persona_ids !== null && changes.persona_ids.length > 0) {
-    const rejection = await rejectUnownedPersonas(supabase, auth.userId, changes.persona_ids);
+    const rejection = await rejectUnownedPersonas(supabase, auth.userId, changes.persona_ids, 'PATCH /api/api-keys/[id]');
     if (rejection) return rejection;
   }
 

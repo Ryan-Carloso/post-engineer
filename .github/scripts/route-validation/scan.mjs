@@ -8,11 +8,14 @@ const ts = require('typescript');
 export const MUTATING_METHODS = ['POST', 'PATCH', 'PUT', 'DELETE'];
 const VALIDATION_CALL = /^(validate|parse|check)[A-Z]/;
 const BODY_READ_CALLS = new Set(['json', 'formData', 'text']);
-const RESPONSE_RECEIVERS = new Set(['NextResponse', 'Response']);
+const RESPONSE_RECEIVERS = new Set(['NextResponse', 'Response', 'response', 'res']);
 
 function receiverName(node) {
   if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return null;
-  const receiver = node.expression.expression;
+  let receiver = node.expression.expression;
+  while (ts.isCallExpression(receiver) && ts.isPropertyAccessExpression(receiver.expression)) {
+    receiver = receiver.expression.expression;
+  }
   return ts.isIdentifier(receiver) ? receiver.text : null;
 }
 
@@ -76,6 +79,31 @@ function importBindingsOf(source) {
   return bindings;
 }
 
+function importOriginsOf(source) {
+  const origins = Object.create(null);
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const specifier = statement.moduleSpecifier.text;
+    const clause = statement.importClause;
+    if (clause === undefined) continue;
+    if (clause.name !== undefined) origins[clause.name.text] = { specifier, importedName: 'default', namespace: false };
+    if (clause.namedBindings !== undefined) {
+      if (ts.isNamespaceImport(clause.namedBindings)) {
+        origins[clause.namedBindings.name.text] = { specifier, importedName: null, namespace: true };
+      } else {
+        for (const element of clause.namedBindings.elements) {
+          origins[element.name.text] = {
+            specifier,
+            importedName: element.propertyName?.text ?? element.name.text,
+            namespace: false,
+          };
+        }
+      }
+    }
+  }
+  return origins;
+}
+
 const WRITE_CALLS = new Set(['insert', 'update', 'upsert', 'delete', 'rpc']);
 
 function analyzeFunction(fn, functionsByName, source, visited = new Set()) {
@@ -116,6 +144,9 @@ function analyzeFunction(fn, functionsByName, source, visited = new Set()) {
     hasBodyRead = hasBodyRead || inner.hasBodyRead;
     validated = validated || inner.validated;
     validationAfterWrite = validationAfterWrite || inner.validationAfterWrite;
+    if (inner.wrote) {
+      for (const pos of callSites.get(name) ?? []) writePositions.push(pos);
+    }
     if (inner.validated) {
       for (const pos of callSites.get(name) ?? []) validationPositions.push(pos);
     }
@@ -128,13 +159,18 @@ function analyzeFunction(fn, functionsByName, source, visited = new Set()) {
   ) {
     validationAfterWrite = true;
   }
-  return { hasBodyRead, validated, validationAfterWrite, calledNames: [...calledNames] };
+  return { hasBodyRead, validated, validationAfterWrite, wrote: writePositions.length > 0, calledNames: [...calledNames] };
 }
 
 export function scanSource(file, text) {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const functionsByName = collectFunctions(source);
+  const functionValidations = Object.create(null);
+  for (const [name, fn] of functionsByName) {
+    const analyzed = analyzeFunction(fn, functionsByName, source, new Set());
+    functionValidations[name] = { validated: analyzed.validated, calledNames: analyzed.calledNames };
+  }
   const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
 
   function handlerTargets(node) {
@@ -225,5 +261,7 @@ export function scanSource(file, text) {
     hasBodyRead,
     imports: importsOf(ts, source),
     importsByName: importBindingsOf(source),
+    importOriginsByName: importOriginsOf(source),
+    functionValidations,
   };
 }

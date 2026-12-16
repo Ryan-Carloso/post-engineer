@@ -32,6 +32,7 @@ export async function rejectUnownedPersonas(
   supabase: SupabaseClient,
   userId: string,
   personaIds: string[],
+  route: string,
 ): Promise<NextResponse | null> {
   const { data, error } = await supabase
     .from('personas')
@@ -41,14 +42,14 @@ export async function rejectUnownedPersonas(
   if (error) {
     logger.error('[api/api-keys] persona ownership check failed', error);
     return apiErrorResponse(500, 'Failed to verify personas.', {
-      route: 'POST /api/api-keys',
+      route,
       code: 'INTERNAL_ERROR',
     });
   }
   const ownedIds = new Set((data ?? []).map((p) => p.id as string));
   if (personaIds.some((id) => !ownedIds.has(id))) {
     return apiErrorResponse(400, 'personaIds must reference only your own personas.', {
-      route: 'POST /api/api-keys',
+      route,
       field: 'personaIds',
     });
   }
