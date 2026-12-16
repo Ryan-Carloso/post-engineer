@@ -21,7 +21,7 @@ import {
   type PipelineTemplateSlug,
 } from '@/lib/contracts/persona-pipeline-templates';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation, type PipelineSaveInput, type PipelineSaveTarget } from '@/lib/persona-pipeline-api';
-import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, stripPipelineRejectEdges, updatePipelineNode } from '@/lib/persona-pipeline-edit';
+import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { personaKitHref } from '@/lib/persona-kit';
 import { PipelineCanvas } from './pipeline-canvas';
 import { PipelineConfigPanel } from './pipeline-config-panel';
@@ -78,6 +78,12 @@ function personaOptionsOf(personas: unknown): readonly PipelinePersonaOption[] {
     options.push({ id, name });
   }
   return options;
+}
+
+function unsavedBannerKey(pickedTemplate: boolean, isUnsaved: boolean): TranslationKey {
+  return pickedTemplate && !isUnsaved
+    ? 'personaPipeline.setupRecipePickedTemplate'
+    : 'personaPipeline.setupRecipeUnsavedTemplate';
 }
 
 export function PersonaPipelineEditor({ personaId }: { personaId: string | null }) {
@@ -167,7 +173,8 @@ function PipelineForm({
 }) {
   const { t } = useI18n();
   const gate = usePipelineGateQuery();
-  const [graph, setGraph] = useState<PersonaPipelineGraph>(() => stripPipelineRejectEdges(initial));
+  const [graph, setGraph] = useState<PersonaPipelineGraph>(initial);
+  const [pickedTemplate, setPickedTemplate] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
   const [savedVersion, setSavedVersion] = useState<number | null>(null);
@@ -222,6 +229,7 @@ function PipelineForm({
       if (ok && saved !== undefined) {
         if (saved.version !== undefined) setSavedVersion(saved.version);
         setTarget({ pipeline: saved.pipeline, name: saved.name, isDefault: saved.isDefault });
+        setPickedTemplate(false);
       }
       if (ok) setSavedAt(Date.now());
       setStatus(ok ? 'saved' : 'error');
@@ -240,13 +248,15 @@ function PipelineForm({
     const entry = (PIPELINE_TEMPLATES as Partial<Record<string, (typeof PIPELINE_TEMPLATES)[keyof typeof PIPELINE_TEMPLATES]>>)[slug];
     if (entry === undefined) return;
     setGraph(JSON.parse(JSON.stringify(entry.graph)) as PersonaPipelineGraph);
-    setTarget((current) => ({ ...current, pipeline: slug }));
+    setTarget((current) => ({ pipeline: slug, name: entry.name, isDefault: current.isDefault }));
+    setPickedTemplate(true);
+    setSavedAt(null);
     setSelectedId(null);
     setStatus('idle');
     setFitKey((current) => current + 1);
   };
 
-  const currentVersion = savedVersion ?? version;
+  const currentVersion = pickedTemplate ? null : savedVersion ?? version;
   const versionLabel = currentVersion === null ? t('personaPipeline.unsaved') : t('personaPipeline.version', { version: String(currentVersion) });
   const title = personaName === undefined ? t('personaPipeline.tabPipeline') : `${t('personaPipeline.tabPipeline')} · ${personaName}`;
   const savedLabel = (seconds: number) => (seconds < SAVED_NOW_SECONDS
@@ -254,21 +264,22 @@ function PipelineForm({
     : t('personaPipeline.savedAgo', { since: formatSince(seconds) }));
 
   const isUnsaved = version === null && savedVersion === null;
+  const showUnsaved = isUnsaved || pickedTemplate;
   const templateLabel = matchedSlug ?? t('personaPipeline.setupRecipeCustomTemplate');
 
   return (
     <div data-testid="persona-pipeline">
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        {isUnsaved ? (
+        {showUnsaved ? (
           <p data-testid="pipeline-unsaved-template" className="text-sm text-[#a8b6dc]">
-            {t('personaPipeline.setupRecipeUnsavedTemplate', { template: templateLabel })}
+            {t(unsavedBannerKey(pickedTemplate, isUnsaved), { template: templateLabel })}
           </p>
         ) : (
           <p data-testid="pipeline-template-name" className="text-sm text-[#a8b6dc]">
             {t('personaPipeline.setupRecipeCurrentTemplate', { template: templateLabel })}
           </p>
         )}
-        {isUnsaved ? (
+        {showUnsaved ? (
           <button
             type="button"
             data-testid="pipeline-save-template"

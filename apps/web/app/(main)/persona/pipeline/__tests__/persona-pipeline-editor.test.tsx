@@ -443,6 +443,59 @@ describe('PersonaPipelineEditor', () => {
     expect(await screen.findByTestId('pipeline-unsaved-template')).toHaveTextContent('auto');
   });
 
+  it('saving preserves a reject loop loaded from the saved graph', async () => {
+    const graph = structuredClone(defaultPersonaPipelineGraph());
+    const gate = graph.nodes.find((node) => node.id === 'approve-cut');
+    if (gate === undefined) throw new Error('approve-cut node missing');
+    gate.config = { ...gate.config, rejectTargetId: 'edit', maxLoops: 2 };
+    graph.edges.push({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
+    const bodies: Array<{ nodes: Array<{ id: string; config: Record<string, unknown> }>; edges: Array<Record<string, unknown>> }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as (typeof bodies)[number] & Record<string, unknown>;
+          bodies.push(body);
+          return Response.json({ success: true, pipeline: body.pipeline, name: body.name, isDefault: body.isDefault, version: 4, nodes: body.nodes, edges: body.edges });
+        }
+        return Response.json({ success: true, pipeline: 'my-flow', name: 'My flow', isDefault: false, version: 3, template: null, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
+      }),
+    );
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('pipeline-save'));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]?.edges).toContainEqual({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
+    expect(bodies[0]?.nodes.find((node) => node.id === 'approve-cut')?.config).toMatchObject({ rejectTargetId: 'edit', maxLoops: 2 });
+  });
+
+  it('start-from-template on a saved pipeline sends the template name and stays unsaved until saved', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+          bodies.push(body);
+          return Response.json({ success: true, pipeline: body.pipeline, name: body.name, isDefault: body.isDefault, version: 4, nodes: body.nodes, edges: body.edges });
+        }
+        return Response.json({ success: true, pipeline: 'my-flow', name: 'My flow', isDefault: false, version: 3, template: null, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
+      }),
+    );
+    renderEditor();
+    expect(await screen.findByTestId('pipeline-version')).toHaveTextContent('v3');
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('pipeline-template-picker'));
+    await user.click(await screen.findByRole('option', { name: 'Auto' }));
+    expect(await screen.findByTestId('pipeline-unsaved-template')).toHaveTextContent('auto');
+    expect(screen.getByTestId('pipeline-version')).toHaveTextContent(enDictionary.personaPipeline.unsaved);
+    fireEvent.click(screen.getByTestId('pipeline-save-template'));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ pipeline: 'auto', name: 'Auto', isDefault: false });
+    await waitFor(() => expect(screen.getByTestId('pipeline-version')).toHaveTextContent('v4'));
+    expect(screen.getByTestId('pipeline-template-name')).toHaveTextContent('auto');
+  });
+
   it('claimable steps show the connect-agent recipe and gates show only the gate note', async () => {
     renderEditor();
     fireEvent.click(await screen.findByRole('button', { name: 'generate' }));

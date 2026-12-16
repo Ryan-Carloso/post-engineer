@@ -6,7 +6,6 @@ import {
   removePipelineNode,
   resizePipelineNode,
   setPipelineRejectTarget,
-  stripPipelineRejectEdges,
   updatePipelineNode,
 } from '@/lib/persona-pipeline-edit';
 
@@ -60,18 +59,6 @@ describe('persona pipeline edits', () => {
     const cleared = setPipelineRejectTarget(set, 'approve-idea', null);
     expect(cleared.nodes.find((node) => node.id === 'approve-idea')?.config.rejectTargetId).toBeUndefined();
     expect(cleared.edges.some((edge) => edge.kind === 'reject' && edge.source === 'approve-idea')).toBe(false);
-  });
-
-  it('strips reject edges and their config, leaving forward edges untouched', () => {
-    const withReject = setPipelineRejectTarget(graph(), 'approve-idea', 'ideas');
-    const stripped = stripPipelineRejectEdges(withReject);
-    expect(stripped.edges.some((edge) => edge.kind === 'reject')).toBe(false);
-    expect(stripped.edges.filter((edge) => edge.kind === 'forward')).toEqual(
-      withReject.edges.filter((edge) => edge.kind === 'forward'),
-    );
-    expect(stripped.nodes.find((node) => node.id === 'approve-idea')?.config.rejectTargetId).toBeUndefined();
-    expect(stripped.nodes.find((node) => node.id === 'approve-idea')?.config.maxLoops).toBeUndefined();
-    expect(stripPipelineRejectEdges(stripped)).toBe(stripped);
   });
 
   it('connects a forward edge once and ignores a self connection', () => {
