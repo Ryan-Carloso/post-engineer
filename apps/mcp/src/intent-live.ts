@@ -43,7 +43,7 @@ export function registerLiveTools(server: McpServer, client: PostEngineerClient)
     server,
     'live_write',
     actionDescription(
-      'Live: YouTube, Facebook, Rumble. create: session id + pairing code, no keys.',
+      'Live: YouTube, Facebook, Rumble. create: id + pairing code, no keys.',
       LIVE_WRITE_SPECS,
     ),
     LIVE_WRITE_SPECS,
