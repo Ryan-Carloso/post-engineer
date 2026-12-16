@@ -2,7 +2,7 @@ import type { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { PublishPlanError } from '@/lib/publisher/plan';
+import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateRequiredPublishFields } from '@/lib/publisher/required-fields';
 import type { PublishExistingContext } from './context';
 import type { Provider } from './providers-validation';
@@ -44,17 +44,6 @@ export function validatePublishExistingPlan(fields: PublishExistingPlanFields): 
     mediaRef: fields.mediaRef ?? null,
     requireMedia: fields.requireMedia ?? false,
   });
-}
-
-export function fieldForPlanError(message: string): string {
-  if (message.includes('description')) return 'description';
-  if (message.includes('tag')) return 'tags';
-  if (message.includes('board')) return 'publishing.pinterestBoardId';
-  if (message.includes('account')) return 'publishing.accounts';
-  if (message.includes('provider')) return 'publishing.providers';
-  if (message.includes('title')) return 'title';
-  if (message.includes('media')) return 'media';
-  return 'publishing';
 }
 
 export function publishExistingPlanFailure(

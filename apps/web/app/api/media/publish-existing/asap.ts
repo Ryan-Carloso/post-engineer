@@ -35,9 +35,9 @@ import { discardThumbnailUpload } from './thumbnail-media';
 import { buildExistingMediaForm } from './publish-form';
 import type { PublishExistingRequest } from './schema';
 import { warningsField } from './warnings-field';
-import { PublishPlanError } from '@/lib/publisher/plan';
+import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { fieldForPlanError, validatePublishExistingContext } from './plan-validation';
+import { validatePublishExistingContext } from './plan-validation';
 
 export interface AsapLedger {
   client: SupabaseClient;

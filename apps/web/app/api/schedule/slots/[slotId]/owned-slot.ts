@@ -8,7 +8,7 @@ import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
-import { PublishPlanError } from '@/lib/publisher/plan';
+import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateStoredPublishSlot } from '@/lib/publisher/required-fields';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -137,17 +137,6 @@ export async function loadAwaitingApprovalSlot(
     return { error: notAwaitingApproval(route, operation, owned.slot.status) };
   }
   return owned;
-}
-
-export function fieldForPlanError(message: string): string {
-  if (message.includes('description')) return 'description';
-  if (message.includes('tag')) return 'tags';
-  if (message.includes('board')) return 'pinterestBoardId';
-  if (message.includes('account')) return 'accounts';
-  if (message.includes('provider')) return 'providers';
-  if (message.includes('title')) return 'title';
-  if (message.includes('media')) return 'media';
-  return 'publishing';
 }
 
 export async function validateOwnedSlotPlan(

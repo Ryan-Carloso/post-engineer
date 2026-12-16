@@ -38,8 +38,7 @@ import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resol
 import { readMedia } from '@/lib/storage/media-store';
 import type { HeldPublishExistingRequest } from '@/app/api/media/publish-existing/schema';
 import type { Provider } from '@/app/api/media/publish-existing/providers-validation';
-import { PublishPlanError } from '@/lib/publisher/plan';
-import { fieldForPlanError } from '../owned-slot';
+import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateStoredPublishSlot } from '@/lib/publisher/required-fields';
 
 const HELD_PUBLISH_LEASE_MS = 30 * 60 * 1000;
