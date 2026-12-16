@@ -10,6 +10,8 @@ export const mcpToolDescPt = {
   toolDescAccountsWrite: 'Conecte e desconecte contas e escolha onde a persona publica',
   toolDescToolConfig: 'Configuração salva de pesquisa e stock — chaves criptografadas, nunca exibidas',
   toolDescToolConfigWrite: 'Salve a configuração de pesquisa e stock',
+  toolDescLive: 'Sua live multistream: status dos destinos, links e erros — as chaves nunca são exibidas',
+  toolDescLiveWrite: 'Crie ou termine uma live no YouTube, Facebook e Rumble; o runner recebe as conexões pelo código',
   toolDescSchedules: 'Seus agendamentos: as regras recorrentes e um post em detalhe',
   toolDescSchedulesWrite: 'Altere um post: cancele um agendamento (com prévia), renomeie, repita, troque a mídia e ressincronize',
   toolDescPosts: 'Seus posts futuros e publicados',

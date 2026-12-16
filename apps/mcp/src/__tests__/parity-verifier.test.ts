@@ -399,3 +399,30 @@ describe('parity verifier: web-only', () => {
     expect(errors).toContainEqual(expect.stringContaining('must not be mapped to an MCP tool'));
   });
 });
+
+describe('parity verifier: pairing-code', () => {
+  it('accepts a rate-limited exchange handler with no session or bearer handling', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const limited = await applyRateLimit(request, RATE_LIMITS.livePairingExchange);
+        if (limited) return limited;
+        const body = await readLiveBody(request, ROUTE, ExchangePairingBodySchema);
+        const outcome = await liveService().exchange(body.pairingCode);
+        return liveOutcomeResponse(ROUTE, outcome);
+      }
+      export const POST = withApiErrorReporting('POST /api/live/pairing/exchange', postHandler);
+    `;
+    expect(verify('POST /api/live/pairing/exchange', { kind: 'pairing-code' }, text)).toEqual([]);
+  });
+
+  it('rejects a pairing-code claim on a session handler', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const { auth } = await requireSupabaseSession(request);
+        return NextResponse.json({ auth });
+      }
+      export const POST = withApiErrorReporting('POST /api/live/pairing/exchange', postHandler);
+    `;
+    expect(verify('POST /api/live/pairing/exchange', { kind: 'pairing-code' }, text).length).toBeGreaterThan(0);
+  });
+});

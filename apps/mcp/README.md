@@ -51,9 +51,9 @@ endpoint, OAuth, and tool annotations — at that URL and sign in; no
 local install or API key is needed. The OAuth sign-in reaches every
 persona of the account, including personas created later: it has no
 persona selection. To limit an agent to some personas, use the stdio
-package with an API key that selects them. Every tool carries MCP annotations: the 13 read tools (the bare nouns, plus
+package with an API key that selects them. Every tool carries MCP annotations: the 14 read tools (the bare nouns, plus
 `posts`, `insights`, `experiments` and `persona_media`) carry `readOnlyHint: true`
-with `destructiveHint: false`, and the 10 write tools (the `_write` twins, plus
+with `destructiveHint: false`, and the 11 write tools (the `_write` twins, plus
 `publish_video`) carry the opposite pair, so annotation-aware clients can
 auto-approve reads and confirm writes. The stdio package above
 remains fully supported for local agents.
@@ -165,7 +165,7 @@ Run it before and after a change to tool schemas and put both outputs in the PR.
 
 ## Tools
 
-The server offers **23 tools**, one per intent. Every intent that both reads and writes is split into a read tool and a `<name>_write` twin, so the name and the annotations say what a call can do before you make it: a read tool carries `readOnlyHint: true`, `destructiveHint: false` and the bare noun (`personas`); a write tool carries `readOnlyHint: false`, `destructiveHint: true` and the `_write` suffix (`personas_write`). `publish_video` is the only write tool named after the verb instead of the noun. An agent that may only read can be given the 13 read-only tools and nothing else.
+The server offers **25 tools**, one per intent. Every intent that both reads and writes is split into a read tool and a `<name>_write` twin, so the name and the annotations say what a call can do before you make it: a read tool carries `readOnlyHint: true`, `destructiveHint: false` and the bare noun (`personas`); a write tool carries `readOnlyHint: false`, `destructiveHint: true` and the `_write` suffix (`personas_write`). `publish_video` is the only write tool named after the verb instead of the noun. An agent that may only read can be given the 14 read-only tools and nothing else.
 
 A tool is a complete abstraction of an intent: it takes what you would say ("the persona Maria", "my YouTube channel"), resolves the ids inside the call, and returns only what the agent needs for the next step. The schema is one flat object (an `action` field plus the fields of every action), and each tool's description lists the required fields per action. A tool with a single action runs it without the `action` field. A key the tool does not have, or a field another action takes, is rejected before any request is sent, naming the tool, the action and the field, and saying which actions take it; an action that moved to the twin says which tool offers it now.
 
@@ -193,6 +193,8 @@ A tool is a complete abstraction of an intent: it takes what you would say ("the
 | `prompts` | `list`, `get`, `versions`, `personas` | Reads prompts. `list` (optional `query` words and `source` own or community) and `get` return the account's own prompts (private ones included) and other users' public ones; unverified community prompts carry a notice, verified ones do not. `versions` only reads the account's own history: it lists a prompt's saved texts newest first (a short preview each, plus `currentVersion`; pass `version` to read one in full) and is owner-only. `personas` shows which of your personas use a prompt and which do not; a public prompt never shows who uses it. Write them with `prompts_write`. |
 | `prompts_write` | `create`, `update`, `delete`, `restore`, `link_personas` | Writes the account's own prompts, private by default; only the owner can change one. `restore` makes an old version the current text by writing it as a new version (pass the `currentVersion` from `prompts` `versions` as `expectedCurrentVersion`; the title stays, and experiment results count the new version separately). `visibility` `public` makes a prompt readable by anyone (no review while the product is in beta), `private` keeps it to the account. `link_personas` replaces the set of personas that use a prompt with names or ids; an empty list unlinks every persona. |
 | `pipeline_posts` | `queue` | The per-persona pipeline queue, read-only: `queue` answers what waits on a pipeline (ready and claimed totals plus the oldest ready timestamp) without claiming it. Work it with `pipeline_posts_write`; a persona can hold several named pipelines, so pass `pipeline` when it has more than one. |
+| `live` | `get` | Your live multistream session, read-only: `get` reads the session and each destination status, permalink and error. Stream keys are never returned. |
+| `live_write` | `create`, `end`, `pairing_code` | Go live on YouTube, Facebook and Rumble at once: `create` creates the YouTube broadcast and Facebook Page live through their APIs and prepares the Rumble static connection, returning only the session id, a single-use pairing code for the local runner and per-destination status — stream keys never appear in the result, the runner downloads the connections with the code. One active live per user; one destination failing does not block the others. `end` closes the YouTube broadcast and Facebook live through their APIs. `pairing_code` mints a fresh single-use pairing code. |
 | `pipeline_posts_write` | `enqueue`, `claim`, `submit` | `enqueue` puts a payload (text, links or media) on the start node of one pipeline (`pipeline` picks the slug), `claim` takes the next ready item at a node and returns its `claimToken`, `submit` moves it forward or fans it out into several items on the next step (`items`, with the `claimToken` from claim). A `human_approval` gate is decided by the owner on the site, never by a key: claim at a gate returns 403. A missing persona permission returns 403 and nothing moves. |
 
 Actions that read a file from the disk (`publish_video` `from_file`, a local `imagePath` and a persona `avatarPath`) exist only on the stdio server: a path served over HTTP would resolve on the server's host. Over HTTP a video or an image goes through the signed upload of `publish_video`.
@@ -243,7 +245,7 @@ Content rules:
 
 ### Measuring the size of `tools/list`
 
-See "Measuring the `tools/list` payload" above. Run it to see the current size of the 23 tools.
+See "Measuring the `tools/list` payload" above. Run it to see the current size of the 25 tools.
 
 ### Breaking change: video generation and tokens are gone
 
@@ -251,7 +253,7 @@ Post Engineer no longer generates video and has no tokens. These tools and actio
 
 ### Breaking change: reading and writing are separate tools
 
-Nine intents used to answer both reads and writes on one tool, so a client could not allow the read half without allowing the write half: `personas`, `persona_bible`, `persona_memory`, `accounts`, `tool_config`, `schedules`, `scripts`, `prompts` and `pipeline_posts` each became two tools, the bare name for reading and the `_write` twin for writing. The server now offers **13 read-only tools** and **10 that can change the account**. An action that moved answers `It moved: call <tool> with action <action>.` instead of failing quietly, so a saved prompt that still calls `personas` `create` is told where to go. `publish_video`, `posts`, `insights`, `experiments` and `persona_media` keep the surface they had.
+Nine intents used to answer both reads and writes on one tool, so a client could not allow the read half without allowing the write half: `personas`, `persona_bible`, `persona_memory`, `accounts`, `tool_config`, `schedules`, `scripts`, `prompts` and `pipeline_posts` each became two tools, the bare name for reading and the `_write` twin for writing. The server now offers **14 read-only tools** and **11 that can change the account**. An action that moved answers `It moved: call <tool> with action <action>.` instead of failing quietly, so a saved prompt that still calls `personas` `create` is told where to go. `publish_video`, `posts`, `insights`, `experiments` and `persona_media` keep the surface they had.
 
 ### Breaking change: the 56 old tool names are gone
 

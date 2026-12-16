@@ -394,5 +394,29 @@
       "tool": "schedules_write",
       "action": "cancel"
     }
+  ],
+  "POST /api/live": [
+    {
+      "tool": "live_write",
+      "action": "create"
+    }
+  ],
+  "GET /api/live/[id]": [
+    {
+      "tool": "live",
+      "action": "get"
+    }
+  ],
+  "POST /api/live/[id]/end": [
+    {
+      "tool": "live_write",
+      "action": "end"
+    }
+  ],
+  "POST /api/live/[id]/pairing": [
+    {
+      "tool": "live_write",
+      "action": "pairing_code"
+    }
   ]
 }

@@ -51,6 +51,8 @@ const ACTIONS: Record<string, string[]> = {
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
   pipeline_posts: ['queue'],
   pipeline_posts_write: ['enqueue', 'claim', 'submit'],
+  live: ['get'],
+  live_write: ['create', 'end', 'pairing_code'],
 };
 const EXPECTED_TOOLS = Object.keys(ACTIONS).sort();
 
@@ -75,7 +77,7 @@ function actionsOf(tool: Tool | undefined): string[] {
 }
 
 describe('createPostEngineerMcpServer', () => {
-  it.each(['stdio', 'http'] as const)('registers exactly the 23 intent tools on the %s server', async (transport) => {
+  it.each(['stdio', 'http'] as const)('registers exactly the 25 intent tools on the %s server', async (transport) => {
     expect([...(await listTools(transport)).keys()].sort()).toEqual(EXPECTED_TOOLS);
   });
 

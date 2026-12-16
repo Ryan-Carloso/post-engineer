@@ -14,6 +14,7 @@ import { registerPersonaMediaTools, registerPersonaTools } from './intent-person
 import { registerPersonaBibleTools } from './intent-persona-bible.js';
 import { registerPersonaMemoryTools } from './intent-persona-memory.js';
 import { registerToolConfigTools } from './intent-tool-config.js';
+import { registerLiveTools } from './intent-live.js';
 import { parseHttpTransportOptions, serveHttpTransport } from './http-transport.js';
 import { parseHttpAuthOptions } from './http-auth.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
@@ -106,6 +107,7 @@ export function createPostEngineerMcpServer(
   registerPersonaMemoryTools(server, apiClient);
   registerAccountTools(server, apiClient, recipeSession);
   registerToolConfigTools(server, apiClient);
+  registerLiveTools(server, apiClient);
   registerLibraryTools(server, apiClient);
   registerScriptTools(server, apiClient);
   registerContentTools(server, apiClient, remote);

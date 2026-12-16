@@ -67,7 +67,7 @@ describe('McpDocsSection', () => {
     expect(within(tools).getByText('Available tools').closest('summary')).not.toBeNull();
   });
 
-  it('renders the tools grid with the 23 tools and the actions of each', () => {
+  it('renders the tools grid with the 25 tools and the actions of each', () => {
     render(<McpDocsSection />);
 
     const grid = screen.getByTestId('mcp-tools-grid');
@@ -97,6 +97,8 @@ describe('McpDocsSection', () => {
       'prompts_write',
       'pipeline_posts',
       'pipeline_posts_write',
+      'live',
+      'live_write',
     ]);
     const ACTIONS: Record<string, string> = {
       publish_video: 'from_file · create_upload · complete_upload · publish_upload · publish_existing',
@@ -122,6 +124,8 @@ describe('McpDocsSection', () => {
       prompts_write: 'create · update · delete · restore · link_personas',
       pipeline_posts: 'queue',
       pipeline_posts_write: 'enqueue · claim · submit',
+      live: 'get',
+      live_write: 'create · end · pairing_code',
     };
     for (const [tool, actions] of Object.entries(ACTIONS)) {
       const card = [...grid.querySelectorAll('p.font-bold')].find((p) => p.textContent === tool)?.parentElement;
