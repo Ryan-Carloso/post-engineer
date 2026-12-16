@@ -136,7 +136,13 @@ describe('PATCH /api/api-keys/[id]', () => {
     const response = await call({ name: 'x'.repeat(65) });
     expect(response.status).toBe(400);
     expect(update).not.toHaveBeenCalled();
-    expect((await response.json()).error).toBe('name is too long.');
+    const body = await response.json();
+    expect(body.error).toBe('name is too long.');
+    expect(body.field).toBe('name');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 400 name is too long.'),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]', field: 'name' }),
+    );
   });
 
   it('rejects a blank name and never updates', async () => {
@@ -147,7 +153,13 @@ describe('PATCH /api/api-keys/[id]', () => {
     const response = await call({ name: '   ' });
     expect(response.status).toBe(400);
     expect(update).not.toHaveBeenCalled();
-    expect((await response.json()).error).toBe('name is required.');
+    const body = await response.json();
+    expect(body.error).toBe('name is required.');
+    expect(body.field).toBe('name');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 400 name is required.'),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]', field: 'name' }),
+    );
   });
 
   it('changes the persona scope and returns the serialized key', async () => {
@@ -177,7 +189,13 @@ describe('PATCH /api/api-keys/[id]', () => {
     const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
     const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] });
     expect(response.status).toBe(400);
-    expect((await response.json()).error).toBe('Send personaIds instead of personas.');
+    const body = await response.json();
+    expect(body.error).toBe('Send personaIds instead of personas.');
+    expect(body.field).toBe('personaIds');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 400 Send personaIds instead of personas.'),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]', field: 'personaIds' }),
+    );
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
@@ -231,21 +249,28 @@ describe('PATCH /api/api-keys/[id]', () => {
   });
 
   it.each([
-    ['a non-string name', { name: 42 }],
-    ['a blank name', { name: '   ' }],
-    ['a non-array personaIds', { personaIds: PERSONA_A }],
-    ['malformed persona ids', { personaIds: ['not-a-uuid'] }],
-    ['an empty personaIds array', { personaIds: [] }],
-    ['duplicate persona ids', { personaIds: [PERSONA_A, PERSONA_A] }],
-    ['an empty object', {}],
-    ['only an unknown field', { nickname: 'renamed' }],
-    ['a JSON array body', []],
-    ['a JSON null body', null],
-  ])('rejects %s with 400 and never touches the database', async (_label, body) => {
+    ['a non-string name', { name: 42 }, 'name is required.', 'name'],
+    ['a blank name', { name: '   ' }, 'name is required.', 'name'],
+    ['a non-array personaIds', { personaIds: PERSONA_A }, 'personaIds must be an array of persona IDs.', 'personaIds'],
+    ['malformed persona ids', { personaIds: ['not-a-uuid'] }, 'personaIds must contain only valid persona IDs.', 'personaIds'],
+    ['an empty personaIds array', { personaIds: [] }, 'Select at least one persona or leave the key unrestricted.', 'personaIds'],
+    ['duplicate persona ids', { personaIds: [PERSONA_A, PERSONA_A] }, 'personaIds must contain only valid persona IDs.', 'personaIds'],
+    ['an empty object', {}, 'Send name and/or personaIds to change.', undefined],
+    ['only an unknown field', { nickname: 'renamed' }, 'Send name and/or personaIds to change.', undefined],
+    ['a JSON array body', [], 'Body must be a JSON object.', undefined],
+    ['a JSON null body', null, 'Body must be a JSON object.', undefined],
+  ])('rejects %s with 400 and never touches the database', async (_label, body, expectedError, expectedField) => {
     const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
     const response = await call(body);
     expect(response.status).toBe(400);
-    expect((await response.json()).success).toBe(false);
+    const data = await response.json();
+    expect(data.success).toBe(false);
+    expect(data.error).toBe(expectedError);
+    expect(data.field).toBe(expectedField);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining(`[PATCH /api/api-keys/[id]] 400 ${expectedError}`),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]' }),
+    );
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
@@ -254,6 +279,11 @@ describe('PATCH /api/api-keys/[id]', () => {
     installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
     const response = await call('{nope', KEY_ID, true);
     expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('Body must be valid JSON.');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 400 Body must be valid JSON.'),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]' }),
+    );
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
 
@@ -268,6 +298,11 @@ describe('PATCH /api/api-keys/[id]', () => {
     const { update } = installSupabase({ existing: null });
     const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(404);
+    expect((await response.json()).error).toBe('API key not found.');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 404 API key not found.'),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]' }),
+    );
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -277,6 +312,11 @@ describe('PATCH /api/api-keys/[id]', () => {
     });
     const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(409);
+    expect((await response.json()).error).toBe('API key is revoked.');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 409 API key is revoked.'),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]' }),
+    );
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -284,6 +324,11 @@ describe('PATCH /api/api-keys/[id]', () => {
     installSupabase({ existing: { id: KEY_ID, revoked_at: null }, updated: null });
     const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(409);
+    expect((await response.json()).error).toBe('API key is revoked.');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 409 API key is revoked.'),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]' }),
+    );
   });
 
   it('answers 500 and logs the original error when the lookup fails', async () => {
@@ -292,6 +337,12 @@ describe('PATCH /api/api-keys/[id]', () => {
     const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('update lookup failed'), lookupError);
+    expect(await response.json()).toMatchObject({ success: false, error: 'Failed to update API key.', code: 'INTERNAL_ERROR' });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 500 Failed to update API key.'),
+      undefined,
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]', code: 'INTERNAL_ERROR' }),
+    );
   });
 
   it('answers 500 and logs the original error when the update fails', async () => {
@@ -300,6 +351,12 @@ describe('PATCH /api/api-keys/[id]', () => {
     const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('update failed'), updateError);
+    expect(await response.json()).toMatchObject({ success: false, error: 'Failed to update API key.', code: 'INTERNAL_ERROR' });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 500 Failed to update API key.'),
+      undefined,
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]', code: 'INTERNAL_ERROR' }),
+    );
   });
 
   it('rejects an empty key id on delete with 400', async () => {
@@ -333,9 +390,18 @@ describe('PATCH /api/api-keys/[id]', () => {
     ['an OAuth token', { userId: 'user-1', accessToken: 'header.payload.signature', isOAuth: true }],
   ])('rejects %s with 403 so a key can never widen its own scope', async (_label, auth) => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { ...auth, userId: nextUserId() }, error: null });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const response = await call({ personaIds: null });
     expect(response.status).toBe(403);
-    expect((await response.json()).success).toBe(false);
+    const data = await response.json();
+    expect(data.success).toBe(false);
+    expect(data.error).toBe('API keys cannot edit API keys. Sign in to edit keys.');
+    expect(warn).toHaveBeenCalledWith(
+      '%s',
+      expect.stringContaining('[PATCH /api/api-keys/[id]] 403 API keys cannot edit API keys. Sign in to edit keys.'),
+      expect.objectContaining({ route: 'PATCH /api/api-keys/[id]' }),
+    );
+    warn.mockRestore();
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
   it('scopes the key to several personas and checks them all at once', async () => {

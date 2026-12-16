@@ -1005,6 +1005,13 @@ describe('GET personaId filter', () => {
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
     const response = await GET(new Request('https://example.com/api/schedule/status?personaId=ana'));
     expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toBe('personaId must be a UUID.');
+    expect(body.field).toBe('personaId');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[GET /api/schedule/status] 400 personaId must be a UUID.'),
+      expect.objectContaining({ route: 'GET /api/schedule/status', field: 'personaId' }),
+    );
   });
 });
 
@@ -1108,6 +1115,11 @@ describe('GET failure handling', () => {
     const body = await response.json();
     expect(body).toMatchObject({ success: false, error: 'Failed to load schedule status.', code: 'INTERNAL_ERROR' });
     expect(typeof body.errorId).toBe('string');
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('[GET /api/schedule/status] 500 Failed to load schedule status.'),
+      undefined,
+      expect.objectContaining({ route: 'GET /api/schedule/status', code: 'INTERNAL_ERROR' }),
+    );
     expect(client.from).not.toHaveBeenCalledWith('scheduled_posts');
   });
 
@@ -1260,6 +1272,13 @@ describe('GET range mode', () => {
   it('answers 400 on a malformed range before touching auth or the database', async () => {
     const response = await GET(new Request('https://example.com/api/schedule/status?from=nope&to=nope'));
     expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toBe('from and to must be ISO-8601 timestamps with a UTC offset.');
+    expect(body.field).toBe('range');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('[GET /api/schedule/status] 400 from and to must be ISO-8601 timestamps with a UTC offset.'),
+      expect.objectContaining({ route: 'GET /api/schedule/status', field: 'range' }),
+    );
     expect(requireSupabaseSession).not.toHaveBeenCalled();
     expect(createSupabaseServerClient).not.toHaveBeenCalled();
   });
@@ -1267,6 +1286,7 @@ describe('GET range mode', () => {
   it('answers 400 when the range is combined with limit', async () => {
     const response = await GET(new Request(`${url}&limit=5`));
     expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('limit cannot be combined with from/to.');
   });
 
   it('logs and answers 500 when the range query fails', async () => {
@@ -1275,6 +1295,16 @@ describe('GET range mode', () => {
     const response = await GET(new Request(url));
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith('[api/schedule/status] range query failed', { message: 'boom' });
+    expect(await response.json()).toMatchObject({
+      success: false,
+      error: 'Failed to load schedule status.',
+      code: 'INTERNAL_ERROR',
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('[GET /api/schedule/status] 500 Failed to load schedule status.'),
+      undefined,
+      expect.objectContaining({ route: 'GET /api/schedule/status', code: 'INTERNAL_ERROR' }),
+    );
   });
 
   it('restricts a persona-scoped key to its schedules in range mode', async () => {
