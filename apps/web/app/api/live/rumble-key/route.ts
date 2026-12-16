@@ -4,7 +4,6 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { SetRumbleLiveKeyBodySchema } from '@/lib/contracts/live';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { liveCaller, liveOutcomeResponse, liveService, readLiveBody } from '@/lib/live-route';
-import { isMachineCaller } from '@/lib/persona-route-auth';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 
@@ -15,8 +14,14 @@ async function putHandler(request: Request): Promise<NextResponse> {
   if (authError || !auth) return authError;
   const limited = await applyRateLimit(request, RATE_LIMITS.liveRumbleKey, auth.userId);
   if (limited) return limited;
-  if (isMachineCaller(auth)) {
-    return apiErrorResponse(403, 'Save the Rumble static stream key on the site, not through an API key or OAuth app.', {
+  if (auth.isApiKey === true) {
+    return apiErrorResponse(403, 'Save the Rumble static stream key on the site, not through an API key.', {
+      route: ROUTE,
+      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
+    });
+  }
+  if (auth.isOAuth === true) {
+    return apiErrorResponse(403, 'Save the Rumble static stream key on the site, not through an OAuth app.', {
       route: ROUTE,
       code: ERROR_CODES.PERSONA_SCOPE_DENIED,
     });
