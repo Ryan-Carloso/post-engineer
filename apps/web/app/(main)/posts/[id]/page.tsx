@@ -5,9 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
-import { HttpStatusError } from '@/lib/errors';
-import Image from 'next/image';
-import { ArrowLeft, Check, Play } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import {
   usePostDetailQuery,
   useDeleteSlotMutation,
@@ -17,10 +15,14 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
-import { SlotImagePreview } from './slot-image-preview';
-import { PublishedEmbed } from './published-embed';
-import { MediaUnavailable } from './media-unavailable';
-import { YoutubeThumbnail } from './youtube-thumbnail';
+import {
+  EMPTY_DAILY_METRICS,
+  EMPTY_LIVE,
+  EMPTY_NATIVE_ACCOUNTS,
+  EMPTY_PROVIDERS,
+  slotMediaNode,
+} from './post-slot-media';
+import { deleteSlotErrorCopy } from '@/lib/delete-slot-error';
 import { ScriptSection } from './script-section';
 import { PostMetricsSection } from './post-metrics-section';
 import { PostEditor } from './post-editor';
@@ -39,7 +41,6 @@ import { FirstCommentSection } from './first-comment-section';
 import { ApprovalSection } from './approval-section';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { DescriptionSection } from './description-section';
-import { resolvePublishEmbed, youtubeThumbnailUrl } from '@/lib/publish-embed';
 import { DetailSkeleton } from './detail-skeleton';
 import { NativeAccountsSection } from './native-accounts-section';
 import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
@@ -210,40 +211,6 @@ const PublishedSuccess = () => (
   </span>
 );
 
-export const MediaFacade = ({ src, posterUrl }: { src: string; posterUrl: string | null }) => {
-  const { t } = useI18n();
-  const [playing, setPlaying] = useState(false);
-  if (posterUrl === null || playing) {
-    return (
-      <div className="mt-4 overflow-hidden rounded-2xl bg-black">
-        <video src={src} controls autoPlay={playing} className="mx-auto h-auto max-h-[70vh] w-full" />
-      </div>
-    );
-  }
-  return (
-    <div className="relative mt-4 overflow-hidden rounded-2xl bg-black">
-      <Image
-        src={posterUrl}
-        alt={t('posts.youtubeThumbnailTitle')}
-        width={1280}
-        height={720}
-        unoptimized
-        className="aspect-video w-full object-cover opacity-90"
-      />
-      <button
-        type="button"
-        aria-label={t('posts.playVideo')}
-        onClick={() => setPlaying(true)}
-        className="absolute inset-0 flex items-center justify-center"
-      >
-        <span className="flex size-16 items-center justify-center rounded-full bg-black/65 text-white">
-          <Play className="size-7 fill-current" aria-hidden />
-        </span>
-      </button>
-    </div>
-  );
-};
-
 export const PostIdSection = ({ postId }: { postId: string }) => {
   const { t } = useI18n();
   const { copied, copy } = useCopyText();
@@ -269,39 +236,6 @@ export const PostIdSection = ({ postId }: { postId: string }) => {
 };
 
 
-function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLink[]): React.JSX.Element {
-  const posterUrl = slot.customThumbnailUrl ?? youtubeThumbnailUrl(publishLinks);
-  const published = slot.status === 'published';
-  if (!published && slot.media !== null && slot.media !== undefined) {
-    if (slot.media.url === null) return <MediaUnavailable posterUrl={slot.customThumbnailUrl} />;
-    if (slot.media.kind === 'image') return <SlotImagePreview src={slot.media.url} />;
-    return <MediaFacade src={slot.media.url} posterUrl={posterUrl} />;
-  }
-  if (resolvePublishEmbed(publishLinks) !== null) {
-    return <PublishedEmbed links={publishLinks} thumbnailUrl={slot.customThumbnailUrl} />;
-  }
-  if (slot.customThumbnailUrl !== null) {
-    return <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl} links={publishLinks} />;
-  }
-  return <PublishedEmbed links={publishLinks} thumbnailUrl={slot.customThumbnailUrl} />;
-}
-
-const EMPTY_DAILY_METRICS: SlotDetailPayload['dailyMetrics'] = [];
-const EMPTY_LIVE: SlotDetailPayload['live'] = [];
-const EMPTY_PROVIDERS: readonly string[] = [];
-const EMPTY_NATIVE_ACCOUNTS: SlotDetailPayload['nativeAccounts'] = [];
-
-function deleteSlotErrorCopy(
-  error: unknown,
-  t: ReturnType<typeof useI18n>['t'],
-): { headline: string; detail: string | null } {
-  const status = error instanceof HttpStatusError ? error.status : null;
-  let headline = t('posts.deleteError');
-  if (status === 404) headline = t('posts.deleteErrorNotFound');
-  if (status === 409) headline = t('posts.deleteErrorConflict');
-  const detail = status === 409 && error instanceof Error && error.message !== '' ? error.message : null;
-  return { headline, detail };
-}
 
 export const SlotDetail = ({
   slot,
