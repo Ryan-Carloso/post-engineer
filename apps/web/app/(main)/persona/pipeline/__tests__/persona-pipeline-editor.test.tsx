@@ -365,7 +365,7 @@ describe('PersonaPipelineEditor', () => {
     const label = (id: string) => capturedEdges.current.find((edge) => edge.id === id)?.label;
     expect(label('ideas-approve-idea')).toBe('5 enter');
     expect(label('approve-idea-generate')).toBeUndefined();
-    expect(label('approve-cut-edit-reject')).toBe(enDictionary.personaPipeline.rejectEdge.replace('{count}', '3'));
+    expect(label('approve-cut-edit-reject')).toBeUndefined();
   });
 
   it('shows the unsaved template banner and one-click save sends default/Pipeline/true', async () => {

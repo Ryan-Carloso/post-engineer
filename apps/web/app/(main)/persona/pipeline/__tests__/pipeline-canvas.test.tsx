@@ -46,7 +46,6 @@ function canvasProps(overrides: Partial<Parameters<typeof PipelineCanvas>[0]> = 
     nodes,
     edges: [] as Edge[],
     disabled: false,
-    rejectLabel: 'reject',
     zoomInLabel: 'Zoom in',
     zoomOutLabel: 'Zoom out',
     onSelect: vi.fn(),
@@ -59,7 +58,7 @@ function canvasProps(overrides: Partial<Parameters<typeof PipelineCanvas>[0]> = 
 }
 
 describe('PipelineCanvas', () => {
-  it('paints reject edges in red, forward edges in blue and ignores a disabled drop', () => {
+  it('paints forward edges in blue, draws no reject edge and ignores a disabled drop', () => {
     const onConnect = vi.fn();
     const onSelect = vi.fn();
     const edges: Edge[] = [
@@ -77,11 +76,8 @@ describe('PipelineCanvas', () => {
       labelStyle: { fill: '#cbd6e6' },
       labelBgStyle: { fill: '#0b1322' },
     });
-    expect(flow.edges[1]).toMatchObject({
-      label: 'reject',
-      style: { stroke: '#f87171', strokeDasharray: '6 4' },
-      labelStyle: { fill: '#f87171', fontSize: 11 },
-    });
+    expect(flow.edges).toHaveLength(1);
+    expect(flow.edges.some((edge) => edge.id === 'reject')).toBe(false);
     expect(screen.getByTestId('pipeline-dots')).toHaveAttribute('data-gap', '18');
     expect(screen.getByTestId('pipeline-dots')).toHaveAttribute('data-size', '1');
     flow.onNodeClick({}, { id: 'ideas' });

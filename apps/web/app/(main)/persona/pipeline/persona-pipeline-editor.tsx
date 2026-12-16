@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { SelectField } from '@/components/ui/select';
 import {
-  PIPELINE_DEFAULT_MAX_LOOPS,
   parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
   type PipelineGraphIssue,
@@ -341,7 +340,6 @@ function PipelineForm({
           nodes={flowNodes}
           edges={flowEdges}
           disabled={pending}
-          rejectLabel={t('personaPipeline.rejectEdge', { count: String(PIPELINE_DEFAULT_MAX_LOOPS) })}
           zoomInLabel={t('personaPipeline.zoomIn')}
           zoomOutLabel={t('personaPipeline.zoomOut')}
           onSelect={setSelectedId}
