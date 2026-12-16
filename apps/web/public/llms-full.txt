@@ -191,6 +191,10 @@ PUT    /api/prompts/{slug}/personas                           set the personas t
 GET    /api/prompts/{slug}/versions                           list old versions of your prompt
 GET    /api/prompts/{slug}/versions/{version}                 read one old version in full
 POST   /api/prompts/{slug}/versions/{version}/restore         restore an old version as a new one
+POST   /api/live                                              create a live multistream session (YouTube, Facebook, Rumble); returns a pairing code, never stream keys
+GET    /api/live/{id}                                         get a live session (destination status, links, errors)
+POST   /api/live/{id}/end                                     end a live session everywhere
+POST   /api/live/{id}/pairing                                 mint a fresh single-use pairing code for the local runner
 
 Not in this list: session-only routes (OAuth callbacks, API key management,
 logout, GET /api/health) and the public
