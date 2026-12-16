@@ -6,7 +6,6 @@ import type {
 } from './persona-pipeline-core.js';
 import {
   PIPELINE_DEFAULT_CLAIM_LEASE_MINUTES,
-  PIPELINE_DEFAULT_MAX_LOOPS,
   parsePersonaPipelineGraph,
 } from './persona-pipeline-core.js';
 
@@ -49,7 +48,7 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
     node('approve-idea', 'human_approval', 460, 40, 'Human'),
     node('generate', 'generate', 920, 40, 'Generator'),
     node('edit', 'edit', 920, 310, 'Editor', { captions: true }),
-    node('approve-cut', 'human_approval', 460, 310, 'Human', { rejectTargetId: 'edit', maxLoops: PIPELINE_DEFAULT_MAX_LOOPS }),
+    node('approve-cut', 'human_approval', 460, 310, 'Human'),
     node('schedule', 'schedule', 0, 310, 'Publisher'),
   ];
   const edges = [
@@ -58,7 +57,6 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
     forward('generate', 'edit'),
     forward('edit', 'approve-cut'),
     forward('approve-cut', 'schedule'),
-    { id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' as const },
   ];
   const parsed = parsePersonaPipelineGraph({ nodes, edges });
   if (!parsed.ok) throw new Error(parsed.error);

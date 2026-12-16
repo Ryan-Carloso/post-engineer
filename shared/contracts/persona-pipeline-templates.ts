@@ -207,8 +207,6 @@ interface StructuralNode {
   type: string;
   botRole: string;
   captions: boolean;
-  rejectTargetId: string | null;
-  maxLoops: number | null;
 }
 
 interface StructuralEdge {
@@ -224,11 +222,10 @@ function structuralForm(graph: PersonaPipelineGraph): string {
       type: node.type,
       botRole: node.config.botRole,
       captions: node.config.captions,
-      rejectTargetId: node.config.rejectTargetId ?? null,
-      maxLoops: node.config.maxLoops ?? null,
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
   const edges: StructuralEdge[] = graph.edges
+    .filter((edge) => edge.kind === 'forward')
     .map((edge) => ({ source: edge.source, target: edge.target, kind: edge.kind }))
     .sort((a, b) => `${a.source}->${a.target}:${a.kind}`.localeCompare(`${b.source}->${b.target}:${b.kind}`));
   return JSON.stringify({ nodes, edges });

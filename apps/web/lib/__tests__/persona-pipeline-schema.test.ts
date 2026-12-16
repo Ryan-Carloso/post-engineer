@@ -3,7 +3,6 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { findRepoRoot } from '@/test/repo-root';
 import {
-  PIPELINE_DEFAULT_MAX_LOOPS,
   PIPELINE_GRAPH_MAX_BYTES,
   PIPELINE_NODE_TYPES,
   defaultPersonaPipelineGraph,
@@ -41,7 +40,7 @@ describe('parsePersonaPipelineGraph', () => {
     expect(parseBoth(graph()).ok).toBe(true);
   });
 
-  it('accepts the default template: one start, one schedule, and a capped reject back to edit', () => {
+  it('accepts the default template: one start, one schedule, and no reject loop back', () => {
     const parsed = parseBoth(graph());
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -57,10 +56,10 @@ describe('parsePersonaPipelineGraph', () => {
     expect(PIPELINE_NODE_TYPES).toContain('review');
     expect(PIPELINE_NODE_TYPES).toContain('custom');
     const reject = parsed.value.edges.find((edge) => edge.kind === 'reject');
-    expect(reject).toEqual({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
+    expect(reject).toBeUndefined();
     const approval = parsed.value.nodes.find((node) => node.id === 'approve-cut');
-    expect(approval?.config.maxLoops).toBe(PIPELINE_DEFAULT_MAX_LOOPS);
-    expect(approval?.config.rejectTargetId).toBe('edit');
+    expect(approval?.config.maxLoops).toBeUndefined();
+    expect(approval?.config.rejectTargetId).toBeUndefined();
     expect(parsed.value.nodes.find((node) => node.id === 'edit')?.config.captions).toBe(true);
     expect(parsed.value.nodes.find((node) => node.id === 'ideas')?.config.rejectTargetId).toBeUndefined();
   });
@@ -70,9 +69,7 @@ describe('parsePersonaPipelineGraph', () => {
     const approval = value.nodes.find((node) => node.id === 'approve-cut');
     if (approval === undefined) throw new Error('missing approval');
     approval.config.rejectTargetId = 'ideas';
-    const reject = value.edges.find((edge) => edge.kind === 'reject');
-    if (reject === undefined) throw new Error('missing reject');
-    reject.target = 'ideas';
+    value.edges.push({ id: 'approve-cut-ideas-reject', source: 'approve-cut', target: 'ideas', kind: 'reject' });
     const parsed = parseBoth(value);
     expect(parsed.ok).toBe(true);
   });
@@ -81,6 +78,8 @@ describe('parsePersonaPipelineGraph', () => {
     const value = graph();
     const approval = value.nodes.find((node) => node.id === 'approve-cut');
     if (approval === undefined) throw new Error('missing approval');
+    approval.config.rejectTargetId = 'edit';
+    value.edges.push({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
     delete approval.config.maxLoops;
     const parsed = parseBoth(value);
     expect(parsed.ok).toBe(true);

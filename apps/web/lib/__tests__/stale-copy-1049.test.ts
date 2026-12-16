@@ -100,7 +100,7 @@ describe('issue 1049 stale copy is gone', () => {
   it('AGENTS.md carries the exact new sentences and not the old one', () => {
     const agents = readRepoFile('AGENTS.md');
     expect(agents).toContain(
-      'new personas are created with a saved template pipeline; a persona with no saved graph exists only during the deploy gap and publishes freely until saved',
+      'new personas are created with a saved template pipeline; a persona with no saved graph publishes freely until saved',
     );
     expect(agents).not.toContain('; a persona with no saved graph publishes freely.');
     expect(agents).toContain('legacyPromptKind');
