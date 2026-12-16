@@ -4,6 +4,25 @@ import { cachedSignedUrl } from '../signed-url-cache';
 const CACHE_CAP = 2_000;
 
 describe('cachedSignedUrl', () => {
+  it('defaults to requiring nearly the full TTL remaining', async () => {
+    vi.useFakeTimers();
+    try {
+      const owner = {};
+      let calls = 0;
+      const sign = async () => {
+        calls += 1;
+        return `https://signed.test/${String(calls)}`;
+      };
+      expect(await cachedSignedUrl(owner, 'everywhere-else', 3600, sign)).toBe('https://signed.test/1');
+      vi.advanceTimersByTime(299_999);
+      expect(await cachedSignedUrl(owner, 'everywhere-else', 3600, sign)).toBe('https://signed.test/1');
+      vi.advanceTimersByTime(2);
+      expect(await cachedSignedUrl(owner, 'everywhere-else', 3600, sign)).toBe('https://signed.test/2');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('re-signs when the remaining URL lifetime drops below the required minimum', async () => {
     vi.useFakeTimers();
     try {

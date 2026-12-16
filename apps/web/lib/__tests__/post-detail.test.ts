@@ -207,9 +207,12 @@ describe('getSlotPost', () => {
       ...tables,
       scheduled_posts: { data: { ...SLOT_ROW, status: 'published', thumbnail_upload_id: 'thumb-1' }, error: null },
     });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(published.supabase);
+    const publishedStorage = published.supabase as unknown as Record<string, unknown>;
+    publishedStorage.storage = withStorage.storage;
     const publishedDetail = await getSlotPost(published.supabase, 'slot-1', 'user-1', null);
     expect(publishedDetail?.slot.customThumbnailUrl).toBe('https://signed.test/thumb.jpg');
-    expect(scheduled.from).toHaveBeenCalledWith('video_uploads');
+    expect(published.from).toHaveBeenCalledWith('video_uploads');
   });
 
   it('returns the linked script for the owner and hides a foreign script', async () => {

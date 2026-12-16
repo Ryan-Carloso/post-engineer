@@ -69,5 +69,5 @@ export async function signMediaReadUrl(
     const { data, error } = await legacyClient(client).storage.from(area).createSignedUrl(path, ttlSeconds);
     if (error !== null || data === null || !data.signedUrl) throw new Error(error?.message ?? 'no url');
     return data.signedUrl;
-  }, options.minRemainingMs ?? 0);
+  }, options.minRemainingMs);
 }

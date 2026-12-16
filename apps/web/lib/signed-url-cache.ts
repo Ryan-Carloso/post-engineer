@@ -22,16 +22,17 @@ export async function cachedSignedUrl(
   key: string,
   ttlSeconds: number,
   sign: () => Promise<string>,
-  minRemainingMs = 0,
+  minRemainingMs?: number,
 ): Promise<string> {
   const ttlMs = ttlSeconds * 1000;
   if (ttlMs <= CACHE_SAFETY_MARGIN_MS) return sign();
+  const requiredRemaining = minRemainingMs ?? Math.max(0, ttlMs - CACHE_SAFETY_MARGIN_MS);
 
   const cache = cacheFor(owner);
   const now = Date.now();
   const existing = cache.get(key);
   if (existing !== undefined) {
-    if (existing.expiresAt > now && existing.validUntil - now >= minRemainingMs) return existing.promise;
+    if (existing.expiresAt > now && existing.validUntil - now >= requiredRemaining) return existing.promise;
     cache.delete(key);
   }
 
