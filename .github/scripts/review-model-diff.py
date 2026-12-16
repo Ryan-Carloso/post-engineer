@@ -14,9 +14,7 @@ from pathlib import Path
 
 DIFF_START = re.compile(r"^diff --git ", re.M)
 TEST_PATH = re.compile(r"(__tests__|/tests?/|\.test\.|\.spec\.|\.cy\.ts|test_[^/]+\.py$)")
-TEST_NAME = re.compile(
-    r"^\+\s*(?:it|test|describe)(?:\.each\([^)]*\))?\(\s*(['\"`])((?:\\.|(?!\1).)*?)\1"
-)
+TEST_CALL = re.compile(r"^\+\s*(?:it|test|describe)(?:\.each\([^)]*\))?\(\s*")
 PY_TEST_NAME = re.compile(r"^\+\s*(?:async\s+)?def\s+(test_\w+)")
 HEADER = "# Test files changed (diff summarized; full test diff is covered by mechanical checks and CI):"
 
@@ -30,6 +28,30 @@ def is_test(path: str) -> bool:
     return TEST_PATH.search(path) is not None
 
 
+def quoted_test_name(line: str) -> str | None:
+    match = TEST_CALL.match(line)
+    if match is None:
+        return None
+    rest = line[match.end():]
+    if not rest or rest[0] not in "'\"`":
+        return None
+    quote = rest[0]
+    chars: list[str] = []
+    index = 1
+    while index < len(rest):
+        char = rest[index]
+        if char == "\\" and index + 1 < len(rest):
+            chars.append(char)
+            chars.append(rest[index + 1])
+            index += 2
+            continue
+        if char == quote:
+            return "".join(chars)[:100]
+        chars.append(char)
+        index += 1
+    return None
+
+
 def summarize(tests: list[tuple[str, str]]) -> str:
     lines = [HEADER]
     for path, block in tests:
@@ -38,11 +60,11 @@ def summarize(tests: list[tuple[str, str]]) -> str:
         for line in block.splitlines():
             if line.startswith("+") and not line.startswith("+++"):
                 added += 1
-                match = TEST_NAME.match(line) or PY_TEST_NAME.match(line)
-                if match:
-                    name = (match.group(2) if match.lastindex == 2 else match.group(1))[:100]
-                    if name not in names:
-                        names.append(name)
+                quoted = quoted_test_name(line)
+                python_match = PY_TEST_NAME.match(line)
+                name = quoted if quoted is not None else (python_match.group(1)[:100] if python_match else None)
+                if name is not None and name not in names:
+                    names.append(name)
             elif line.startswith("-") and not line.startswith("---"):
                 deleted += 1
         lines.append(f"- `{path}` (+{added}/-{deleted} lines)")
