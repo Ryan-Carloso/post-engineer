@@ -117,7 +117,16 @@ describe('oauthPopupResponse (XSS hardening)', () => {
     });
     const html = await response.text();
     expect(html).toContain('window.opener.postMessage(payload, window.location.origin)');
-    expect(html).toContain(`window.localStorage.setItem('${OAUTH_POPUP_RESULT_STORAGE_KEY}', JSON.stringify({ at: Date.now(), payload: payload }))`);
+    expect(html).toContain(`window.localStorage.setItem('${OAUTH_POPUP_RESULT_STORAGE_KEY}', JSON.stringify({ at: Date.now(), flowId: flowId, payload: payload }))`);
+  });
+
+  it('stamps the mirrored result with the SHA-256 flow id of the callback state', async () => {
+    const response = oauthPopupResponse('facebook-oauth-success', {});
+    const html = await response.text();
+
+    expect(html).toContain("new URLSearchParams(window.location.search).get('state')");
+    expect(html).toContain("window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(state))");
+    expect(html).toContain('flowId: flowId');
   });
 
   it('keeps the storage mirror key in sync with the opener listener', async () => {

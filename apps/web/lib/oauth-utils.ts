@@ -155,12 +155,26 @@ export function oauthPopupResponse(
       if (window.opener) {
         window.opener.postMessage(payload, window.location.origin);
       }
-      try {
-        window.localStorage.setItem('${OAUTH_POPUP_RESULT_STORAGE_KEY}', JSON.stringify({ at: Date.now(), payload: payload }));
-      } catch (storageError) {
-        console.warn('OAuth popup result could not be stored', storageError);
-      }
-      window.close();
+      (async function () {
+        var flowId = null;
+        try {
+          var state = new URLSearchParams(window.location.search).get('state');
+          if (state && window.crypto && window.crypto.subtle) {
+            var digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(state));
+            flowId = Array.from(new Uint8Array(digest), function (byte) {
+              return byte.toString(16).padStart(2, '0');
+            }).join('');
+          }
+        } catch (flowIdError) {
+          console.warn('OAuth popup flow id could not be derived', flowIdError);
+        }
+        try {
+          window.localStorage.setItem('${OAUTH_POPUP_RESULT_STORAGE_KEY}', JSON.stringify({ at: Date.now(), flowId: flowId, payload: payload }));
+        } catch (storageError) {
+          console.warn('OAuth popup result could not be stored', storageError);
+        }
+        window.close();
+      })();
     </script>
   </body>
 </html>`;

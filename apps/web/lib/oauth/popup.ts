@@ -70,8 +70,33 @@ interface OAuthPopupMessage {
 
 export const OAUTH_POPUP_RESULT_STORAGE_KEY = 'post-engineer.oauth-popup-result';
 
+export async function oauthPopupFlowId(state: string): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return null;
+  try {
+    const digest = await subtle.digest('SHA-256', new TextEncoder().encode(state));
+    return Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, '0')
+    ).join('');
+  } catch {
+    return null;
+  }
+}
+
+export async function oauthPopupFlowIdFromUrl(url: string): Promise<string | null> {
+  let state: string | null;
+  try {
+    state = new URL(url).searchParams.get('state');
+  } catch {
+    return null;
+  }
+  if (!state) return null;
+  return oauthPopupFlowId(state);
+}
+
 interface StoredOAuthPopupResult {
   at?: unknown;
+  flowId?: unknown;
   payload?: OAuthPopupMessage | null;
 }
 
@@ -79,7 +104,7 @@ type OAuthPopupOutcome = { ok: true } | { ok: false; error?: string };
 
 export function waitForOAuthPopup(
   popup: Window,
-  options: { successType: string; errorType: string }
+  options: { successType: string; errorType: string; flowId?: string | null }
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let settled = false;
@@ -124,6 +149,8 @@ export function waitForOAuthPopup(
       } catch {
         return;
       }
+      if (!stored || typeof stored !== 'object') return;
+      if (!options.flowId || stored.flowId !== options.flowId) return;
       if (typeof stored.at !== 'number' || stored.at < startedAt) return;
       handlePayload(stored.payload ?? null);
     }

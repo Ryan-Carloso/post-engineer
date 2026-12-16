@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import {
   OAuthError,
+  oauthPopupFlowIdFromUrl,
   openOAuthPopup,
   toOAuthErrorMessage,
   waitForOAuthPopup,
@@ -48,7 +49,11 @@ export function useOAuthFlow({ startUrl, popupTitle, successType, errorType, que
         throw new OAuthError('popup-blocked');
       }
 
-      await waitForOAuthPopup(popup, { successType, errorType });
+      await waitForOAuthPopup(popup, {
+        successType,
+        errorType,
+        flowId: await oauthPopupFlowIdFromUrl(authUrlData.auth_url),
+      });
 
       await queryClient.invalidateQueries({ queryKey });
     } catch (err) {

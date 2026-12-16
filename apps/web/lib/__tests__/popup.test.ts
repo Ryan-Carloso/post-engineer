@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   OAUTH_POPUP_RESULT_STORAGE_KEY,
   OAuthError,
+  oauthPopupFlowId,
+  oauthPopupFlowIdFromUrl,
   toOAuthErrorMessage,
   openOAuthPopup,
   waitForOAuthPopup,
@@ -193,15 +195,22 @@ describe('oauth/popup', () => {
         }
       }
 
-      function storedResult(payload: Record<string, unknown>, at: number = Date.now()): string {
-        return JSON.stringify({ at, payload });
+      function storedResult(
+        payload: Record<string, unknown>,
+        at: number = Date.now(),
+        flowId: string | null = 'flow-1'
+      ): string {
+        return JSON.stringify({ at, flowId, payload });
       }
 
+      const mirrorOptions = {
+        successType: 'oauth:success',
+        errorType: 'oauth:error',
+        flowId: 'flow-1',
+      };
+
       it('resolves on a fresh success result written by the callback page', async () => {
-        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
-          successType: 'oauth:success',
-          errorType: 'oauth:error',
-        });
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
 
         dispatchStorage({
           key: OAUTH_POPUP_RESULT_STORAGE_KEY,
@@ -213,10 +222,7 @@ describe('oauth/popup', () => {
       });
 
       it('rejects with the detail on a fresh error result', async () => {
-        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
-          successType: 'oauth:success',
-          errorType: 'oauth:error',
-        });
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
 
         dispatchStorage({
           key: OAUTH_POPUP_RESULT_STORAGE_KEY,
@@ -231,10 +237,7 @@ describe('oauth/popup', () => {
       });
 
       it('ignores a result from an earlier flow', async () => {
-        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
-          successType: 'oauth:success',
-          errorType: 'oauth:error',
-        });
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
 
         dispatchStorage({
           key: OAUTH_POPUP_RESULT_STORAGE_KEY,
@@ -246,18 +249,93 @@ describe('oauth/popup', () => {
       });
 
       it('ignores other storage keys and malformed values', async () => {
-        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
-          successType: 'oauth:success',
-          errorType: 'oauth:error',
-        });
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
 
         dispatchStorage({ key: 'unrelated-key', newValue: storedResult({ type: 'oauth:success' }) });
         dispatchStorage({ key: OAUTH_POPUP_RESULT_STORAGE_KEY, newValue: 'not-json' });
+        dispatchStorage({ key: OAUTH_POPUP_RESULT_STORAGE_KEY, newValue: 'null' });
+        dispatchStorage({ key: OAUTH_POPUP_RESULT_STORAGE_KEY, newValue: '"just-a-string"' });
+        dispatchStorage({ key: OAUTH_POPUP_RESULT_STORAGE_KEY, newValue: '42' });
         dispatchStorage({ key: OAUTH_POPUP_RESULT_STORAGE_KEY, newValue: storedResult({ type: 'other' }) });
 
         const outcome = await Promise.race([promise, new Promise((r) => setTimeout(r, 20, 'pending'))]);
         expect(outcome).toBe('pending');
       });
+
+      it('ignores a fresh result from a concurrent flow, then settles on its own', async () => {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
+
+        dispatchStorage({
+          key: OAUTH_POPUP_RESULT_STORAGE_KEY,
+          newValue: storedResult({ type: 'oauth:success' }, Date.now(), 'flow-2'),
+        });
+
+        const outcome = await Promise.race([promise, new Promise((r) => setTimeout(r, 20, 'pending'))]);
+        expect(outcome).toBe('pending');
+        expect(fakePopup.close).not.toHaveBeenCalled();
+
+        dispatchStorage({
+          key: OAUTH_POPUP_RESULT_STORAGE_KEY,
+          newValue: storedResult({ type: 'oauth:success' }),
+        });
+
+        await expect(promise).resolves.toBeUndefined();
+        expect(fakePopup.close).toHaveBeenCalled();
+      });
+
+      it('ignores a mirrored result with no flow identifier', async () => {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
+
+        dispatchStorage({
+          key: OAUTH_POPUP_RESULT_STORAGE_KEY,
+          newValue: storedResult({ type: 'oauth:success' }, Date.now(), null),
+        });
+
+        const outcome = await Promise.race([promise, new Promise((r) => setTimeout(r, 20, 'pending'))]);
+        expect(outcome).toBe('pending');
+        expect(fakePopup.close).not.toHaveBeenCalled();
+      });
+
+      it('never settles from the mirror when the flow identifier is unknown', async () => {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+          successType: 'oauth:success',
+          errorType: 'oauth:error',
+          flowId: null,
+        });
+
+        dispatchStorage({
+          key: OAUTH_POPUP_RESULT_STORAGE_KEY,
+          newValue: storedResult({ type: 'oauth:success' }),
+        });
+
+        const outcome = await Promise.race([promise, new Promise((r) => setTimeout(r, 20, 'pending'))]);
+        expect(outcome).toBe('pending');
+        expect(fakePopup.close).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('oauthPopupFlowId', () => {
+    it('is the SHA-256 of the state, stable and distinct across states', async () => {
+      await expect(oauthPopupFlowId('state-a')).resolves.toBe(
+        'c73b6af0dd2d6e3bbbf2e513983243c41bf734cbf7c7bc9ee67d4e3123e5faaa'
+      );
+      await expect(oauthPopupFlowId('state-b')).resolves.not.toBe(
+        'c73b6af0dd2d6e3bbbf2e513983243c41bf734cbf7c7bc9ee67d4e3123e5faaa'
+      );
+    });
+
+    it('derives the flow id from the state param of the authorization url', async () => {
+      const authUrl = 'https://provider.example/oauth?client_id=x&state=state-a&scope=y';
+      await expect(oauthPopupFlowIdFromUrl(authUrl)).resolves.toBe(
+        'c73b6af0dd2d6e3bbbf2e513983243c41bf734cbf7c7bc9ee67d4e3123e5faaa'
+      );
+    });
+
+    it('returns null when the authorization url has no state', async () => {
+      await expect(oauthPopupFlowIdFromUrl('https://provider.example/oauth?client_id=x')).resolves.toBeNull();
+      await expect(oauthPopupFlowIdFromUrl('https://provider.example/oauth?state=')).resolves.toBeNull();
+      await expect(oauthPopupFlowIdFromUrl('not a url')).resolves.toBeNull();
     });
   });
 });
