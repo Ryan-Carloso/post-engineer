@@ -16,6 +16,7 @@ export const RescheduleSection = ({
 }) => {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const failed = slot.status === 'failed';
   const mediaGone = failed && slot.retry === 'media_expired';
@@ -36,8 +37,19 @@ export const RescheduleSection = ({
           slotId={slot.id}
           slotAt={slot.slotAt}
           timezone={timezone}
-          onDone={() => setEditing(false)}
-          onCancel={() => setEditing(false)}
+          onDone={() => {
+            setSaveFailed(false);
+            setEditing(false);
+          }}
+          onCancel={() => {
+            setSaveFailed(false);
+            setEditing(false);
+          }}
+          onFailed={() => {
+            setSaveFailed(true);
+            setEditing(true);
+          }}
+          initialError={saveFailed}
         />
       ) : (
         <button

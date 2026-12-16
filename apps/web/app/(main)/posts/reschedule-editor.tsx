@@ -11,17 +11,22 @@ export function RescheduleEditor({
   timezone,
   onDone,
   onCancel,
+  onFailed,
+  initialError = false,
 }: {
   slotId: string;
   slotAt: string;
   timezone: string;
   onDone: () => void;
   onCancel: () => void;
+  onFailed?: () => void;
+  initialError?: boolean;
 }) {
   const { t } = useI18n();
   const reschedule = useRescheduleSlotMutation();
   const [draft, setDraft] = useState(() => utcToZonedInputValue(slotAt, timezone) ?? '');
   const [invalid, setInvalid] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(initialError);
   const [createdAt] = useState(() => Date.now());
   const min = useMemo(
     () => utcToZonedInputValue(new Date(createdAt + 3 * 60 * 60 * 1000).toISOString(), timezone),
@@ -39,7 +44,17 @@ export function RescheduleEditor({
       return;
     }
     setInvalid(false);
-    reschedule.mutate({ slotId, slotAt: parsed.toISOString() }, { onSuccess: () => onDone() });
+    setSaveFailed(false);
+    reschedule.mutate(
+      { slotId, slotAt: parsed.toISOString() },
+      {
+        onError: () => {
+          setSaveFailed(true);
+          onFailed?.();
+        },
+      },
+    );
+    onDone();
   };
 
   return (
@@ -62,7 +77,7 @@ export function RescheduleEditor({
           {t('posts.rescheduleInvalid')}
         </p>
       )}
-      {reschedule.isError && (
+      {(reschedule.isError || saveFailed) && (
         <p className="mt-2 text-sm text-destructive" role="alert">
           {t('posts.rescheduleError')}
         </p>

@@ -100,6 +100,7 @@ export function ReviewCard({
   const [dragging, setDragging] = useState(false);
   const [decisive, setDecisive] = useState<ReviewDecision | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
+  const [rescheduleFailed, setRescheduleFailed] = useState(false);
   const startRef = useRef<number | null>(null);
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -229,8 +230,19 @@ export function ReviewCard({
                     slotId={slot.id}
                     slotAt={slot.slotAt}
                     timezone={schedule.timezone}
-                    onDone={() => setRescheduling(false)}
-                    onCancel={() => setRescheduling(false)}
+                    onDone={() => {
+                      setRescheduleFailed(false);
+                      setRescheduling(false);
+                    }}
+                    onCancel={() => {
+                      setRescheduleFailed(false);
+                      setRescheduling(false);
+                    }}
+                    onFailed={() => {
+                      setRescheduleFailed(true);
+                      setRescheduling(true);
+                    }}
+                    initialError={rescheduleFailed}
                   />
                 ) : (
                   <Button
