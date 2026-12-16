@@ -954,19 +954,23 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'posts.reschedule' })).not.toBeInTheDocument();
   });
 
-  it('shows the reschedule error instead of closing the editor', async () => {
+  it('reopens the reschedule editor with the error when the save fails', async () => {
     vi.mocked(useRescheduleSlotMutation).mockReturnValue({
-      mutate: vi.fn(),
+      mutate: vi.fn((_variables: unknown, options?: { onError?: (error: Error) => void }) => {
+        queueMicrotask(() => options?.onError?.(new Error('nope')));
+      }),
       mutateAsync: vi.fn().mockRejectedValue(new Error('nope')),
       isPending: false,
-      isError: true,
-      error: new Error('nope'),
+      isError: false,
+      error: null,
     } as never);
     const user = userEvent.setup();
     render(<DetailPage />);
 
     await user.click(screen.getByRole('button', { name: 'posts.reschedule' }));
-    expect(screen.getByText('posts.rescheduleError')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.save' }));
+
+    expect(await screen.findByText('posts.rescheduleError')).toBeInTheDocument();
     expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
   });
 

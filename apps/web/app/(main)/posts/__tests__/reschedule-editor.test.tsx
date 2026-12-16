@@ -3,12 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-const { mutateMock } = vi.hoisted(() => ({ mutateMock: vi.fn() }));
-
-vi.mock('@/lib/api-slot-reschedule', () => ({
-  useRescheduleSlotMutation: () => ({ mutate: mutateMock, isPending: false, isError: false }),
-}));
-
 vi.mock('@/lib/i18n/provider', () => {
   const t = (key: string) => key;
   function I18nProvider({ children }: { children: ReactNode }) {
@@ -28,20 +22,19 @@ const SLOT_ID = 'slot-1';
 const SLOT_AT = '2026-12-05T15:00:00.000Z';
 const MOUNT_TIME = new Date('2026-11-28T12:00:00.000Z');
 
-function renderEditor(timezone = 'UTC', extra: { onFailed?: () => void; initialError?: boolean } = {}) {
-  const onDone = vi.fn();
+function renderEditor(timezone = 'UTC', extra: { initialError?: boolean } = {}) {
+  const onSave = vi.fn();
   const rendered = render(
     <RescheduleEditor
       slotId={SLOT_ID}
       slotAt={SLOT_AT}
       timezone={timezone}
-      onDone={onDone}
+      onSave={onSave}
       onCancel={vi.fn()}
-      onFailed={extra.onFailed}
       initialError={extra.initialError}
     />,
   );
-  return { ...rendered, onDone };
+  return { ...rendered, onSave };
 }
 
 function boundsAt(now: Date, timezone: string) {
@@ -54,7 +47,6 @@ function boundsAt(now: Date, timezone: string) {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(MOUNT_TIME);
-  mutateMock.mockReset();
 });
 
 afterEach(() => {
@@ -87,7 +79,7 @@ describe('RescheduleEditor', () => {
         slotId={SLOT_ID}
         slotAt={SLOT_AT}
         timezone="America/Sao_Paulo"
-        onDone={vi.fn()}
+        onSave={vi.fn()}
         onCancel={vi.fn()}
       />,
     );
@@ -96,23 +88,21 @@ describe('RescheduleEditor', () => {
     expect(input.max).toBe(expected.max ?? '');
   });
 
-  it('closes immediately on save without waiting for the mutation to settle', () => {
-    mutateMock.mockImplementation(() => undefined);
-    const { onDone } = renderEditor();
+  it('hands the parsed slot time to onSave on save', () => {
+    const { onSave } = renderEditor();
     fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
-    expect(mutateMock).toHaveBeenCalledTimes(1);
-    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(SLOT_AT);
   });
 
-  it('reports the failure through onFailed when the mutation errors', () => {
-    mutateMock.mockImplementation((_variables: unknown, options?: { onError?: (error: Error) => void }) => {
-      options?.onError?.(new Error('boom'));
-    });
-    const onFailed = vi.fn();
-    const { onDone } = renderEditor('UTC', { onFailed });
-    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
-    expect(onDone).toHaveBeenCalledTimes(1);
-    expect(onFailed).toHaveBeenCalledTimes(1);
+  it('disables save when the draft is empty', () => {
+    const { onSave } = renderEditor();
+    const input = screen.getByLabelText('posts.reschedule');
+    fireEvent.change(input, { target: { value: '' } });
+    const save = screen.getByRole('button', { name: 'posts.save' });
+    expect(save).toBeDisabled();
+    fireEvent.click(save);
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('shows the save error when reopened with initialError', () => {
@@ -126,19 +116,10 @@ describe('RescheduleEditor', () => {
   });
 
   it('clears a reopened save error when saving again', () => {
-    mutateMock.mockImplementation(() => undefined);
-    renderEditor('UTC', { initialError: true });
+    const { onSave } = renderEditor('UTC', { initialError: true });
     expect(screen.getByText('posts.rescheduleError')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
-  });
-
-  it('shows the save error when the mutation fails, even without onFailed', () => {
-    mutateMock.mockImplementation((_variables: unknown, options?: { onError?: (error: Error) => void }) => {
-      options?.onError?.(new Error('boom'));
-    });
-    renderEditor();
-    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
-    expect(screen.getByText('posts.rescheduleError')).toBeInTheDocument();
   });
 });

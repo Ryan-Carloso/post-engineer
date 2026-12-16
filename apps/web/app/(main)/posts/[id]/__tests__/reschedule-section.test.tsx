@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { SlotDetailPayload } from '@/lib/api';
 
@@ -16,32 +17,6 @@ vi.mock('@/lib/i18n/provider', () => {
   };
 });
 
-vi.mock('../../reschedule-editor', () => ({
-  RescheduleEditor: ({
-    onDone,
-    onCancel,
-    onFailed,
-    initialError = false,
-  }: {
-    onDone: () => void;
-    onCancel: () => void;
-    onFailed?: () => void;
-    initialError?: boolean;
-  }) => (
-    <div data-testid="reschedule-editor" data-initial-error={String(initialError)}>
-      <button type="button" data-testid="editor-done" onClick={onDone}>
-        done
-      </button>
-      <button type="button" data-testid="editor-cancel" onClick={onCancel}>
-        cancel
-      </button>
-      <button type="button" data-testid="editor-failed" onClick={() => onFailed?.()}>
-        failed
-      </button>
-    </div>
-  ),
-}));
-
 import { RescheduleSection } from '../reschedule-section';
 
 const SLOT = {
@@ -51,16 +26,38 @@ const SLOT = {
   retry: null,
 } as unknown as SlotDetailPayload['slot'];
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 function renderSection() {
-  return render(<RescheduleSection slot={SLOT} timezone="UTC" publishMode="scheduled" />);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <RescheduleSection slot={SLOT} timezone="UTC" publishMode="scheduled" />
+    </QueryClientProvider>,
+  );
 }
 
 function openEditor() {
   fireEvent.click(screen.getByRole('button', { name: 'posts.reschedule' }));
 }
 
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn());
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe('RescheduleSection', () => {
@@ -68,49 +65,51 @@ describe('RescheduleSection', () => {
     renderSection();
     openEditor();
 
-    expect(screen.getByTestId('reschedule-editor')).toHaveAttribute('data-initial-error', 'false');
+    expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
   });
 
-  it('closes on done and reopens without a save error', () => {
+  it('closes immediately on save and stays closed when the mutation succeeds', async () => {
+    const pending = deferred<Response>();
+    vi.mocked(fetch).mockReturnValue(pending.promise);
     renderSection();
     openEditor();
-    fireEvent.click(screen.getByTestId('editor-done'));
+    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
 
-    expect(screen.queryByTestId('reschedule-editor')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('posts.reschedule')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.reschedule' })).toBeInTheDocument();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 
+    pending.resolve({
+      ok: true,
+      json: async () => ({ success: true, slotAt: '2030-06-01T10:00:00.000Z' }),
+    } as Response);
+    await waitFor(() => expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument());
+    expect(screen.queryByLabelText('posts.reschedule')).not.toBeInTheDocument();
+  });
+
+  it('reopens with the save error when the mutation fails after the editor closed', async () => {
+    const pending = deferred<Response>();
+    vi.mocked(fetch).mockReturnValue(pending.promise);
+    renderSection();
     openEditor();
-    expect(screen.getByTestId('reschedule-editor')).toHaveAttribute('data-initial-error', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
+
+    expect(screen.queryByLabelText('posts.reschedule')).not.toBeInTheDocument();
+
+    pending.reject(new Error('network down'));
+    expect(await screen.findByText('posts.rescheduleError')).toBeInTheDocument();
+    expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
   });
 
   it('closes on cancel and reopens without a save error', () => {
     renderSection();
     openEditor();
-    fireEvent.click(screen.getByTestId('editor-cancel'));
+    fireEvent.click(screen.getByRole('button', { name: 'posts.cancel' }));
 
-    expect(screen.queryByTestId('reschedule-editor')).not.toBeInTheDocument();
-
-    openEditor();
-    expect(screen.getByTestId('reschedule-editor')).toHaveAttribute('data-initial-error', 'false');
-  });
-
-  it('keeps the editor open with the save error after a failed save', () => {
-    renderSection();
-    openEditor();
-    fireEvent.click(screen.getByTestId('editor-failed'));
-
-    expect(screen.getByTestId('reschedule-editor')).toHaveAttribute('data-initial-error', 'true');
-  });
-
-  it('clears the save error when cancelling after a failed save', () => {
-    renderSection();
-    openEditor();
-    fireEvent.click(screen.getByTestId('editor-failed'));
-    fireEvent.click(screen.getByTestId('editor-cancel'));
-
-    expect(screen.queryByTestId('reschedule-editor')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('posts.reschedule')).not.toBeInTheDocument();
 
     openEditor();
-    expect(screen.getByTestId('reschedule-editor')).toHaveAttribute('data-initial-error', 'false');
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
   });
 });

@@ -40,6 +40,10 @@ vi.mock('../../reschedule-editor', () => ({
   RescheduleEditor: ({ slotId }: { slotId: string }) => <div data-testid="reschedule-editor">{slotId}</div>,
 }));
 
+vi.mock('@/lib/api-slot-reschedule', () => ({
+  useRescheduleSlotMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+}));
+
 vi.mock('next/image', () => ({
   default: ({ alt, ...props }: React.ComponentProps<'img'>) => <img alt={alt} {...props} />,
 }));
