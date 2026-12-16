@@ -441,6 +441,7 @@ describe('MCP Tool Handlers', () => {
     const response = await handleConnectAccount(mockClient, { provider: 'instagram' });
 
     expect(response.isError).toBe(true);
+    expect(textOf(response)).toMatch(/^Error in accounts_write · connect: .*non-https auth_url/);
     expect(textOf(response)).not.toContain('javascript:');
   });
 
@@ -519,7 +520,7 @@ describe('schema bounds', () => {
     const response = await handleConnectAccount(client, { provider: 'youtube' });
 
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toMatch(/auth_url/i);
+    expect(textOf(response)).toMatch(/^Error in accounts_write · connect: .*did not return an auth_url/);
   });
 });
 

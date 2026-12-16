@@ -43,7 +43,7 @@ export async function handleConnectAccount(
         content: [
           {
             type: 'text',
-            text: `Error: the connect endpoint for ${args.provider} did not return an auth_url. Retry accounts (action: connect, provider: ${args.provider}), or connect at post-engineer.com/accounts.`,
+            text: `Error in accounts_write · connect: the connect endpoint for ${args.provider} did not return an auth_url. Retry accounts (action: connect, provider: ${args.provider}), or connect at post-engineer.com/accounts.`,
           },
         ],
         isError: true,
@@ -55,7 +55,7 @@ export async function handleConnectAccount(
         content: [
           {
             type: 'text',
-            text: `Error: the connect endpoint for ${args.provider} returned a non-https auth_url. Retry accounts (action: connect, provider: ${args.provider}), or connect at post-engineer.com/accounts.`,
+            text: `Error in accounts_write · connect: the connect endpoint for ${args.provider} returned a non-https auth_url. Retry accounts (action: connect, provider: ${args.provider}), or connect at post-engineer.com/accounts.`,
           },
         ],
         isError: true,

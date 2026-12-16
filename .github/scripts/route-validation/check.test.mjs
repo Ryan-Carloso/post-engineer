@@ -535,6 +535,23 @@ test('validation before the success response passes the response order check', (
   assert.deepEqual(findViolations([scan], []), []);
 });
 
+test('a new NextResponse success response returned before validation is a violation', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        const body = await request.json();
+        return new NextResponse(null, { status: 204 });
+        validateExampleBody(body);
+      };
+    `,
+  );
+  const violations = findViolations([scan], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /validates the request body after returning a success response/);
+});
+
 test('validation inside the returned success expression passes the response order check', () => {
   const scan = scanSource(
     ROUTE_FILE,

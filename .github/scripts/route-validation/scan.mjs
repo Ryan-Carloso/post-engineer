@@ -53,7 +53,12 @@ function literalStatus(node) {
 function isSuccessResponseReturn(node) {
   const expr = node.expression;
   if (expr === undefined) return false;
-  if (ts.isNewExpression(expr) && ts.isIdentifier(expr.expression) && expr.expression.text === 'Response') {
+  const isResponseConstructor =
+    ts.isNewExpression(expr) &&
+    ((ts.isIdentifier(expr.expression) &&
+      (expr.expression.text === 'Response' || expr.expression.text === 'NextResponse')) ||
+      (ts.isPropertyAccessExpression(expr.expression) && expr.expression.name.text === 'NextResponse'));
+  if (isResponseConstructor) {
     const status = literalStatus(expr);
     return status === null || status < 400;
   }
