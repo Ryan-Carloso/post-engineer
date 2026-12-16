@@ -262,6 +262,15 @@ export type ResolveOAuthCallbackAuthResult =
   | { ok: true; userId: string; viaMcp: boolean; redirectUri?: string; codeVerifier?: string }
   | { ok: false; error: string; status: number };
 
+function pkceCodeVerifierFromCookie(
+  request: NextRequest,
+  provider: OAuthConnectProvider
+): string | undefined {
+  if (provider === 'fanvue') return getFanvueCodeVerifier(request) ?? undefined;
+  if (provider === 'kick') return getKickCodeVerifier(request) ?? undefined;
+  return undefined;
+}
+
 export async function resolveOAuthCallbackAuth(
   request: NextRequest,
   rawState: string | null,
@@ -299,12 +308,7 @@ export async function resolveOAuthCallbackAuth(
       provider: expectedProvider,
       stateRef,
     });
-    const codeVerifier =
-      expectedProvider === 'fanvue'
-        ? (getFanvueCodeVerifier(request) ?? undefined)
-        : expectedProvider === 'kick'
-          ? (getKickCodeVerifier(request) ?? undefined)
-          : undefined;
+    const codeVerifier = pkceCodeVerifierFromCookie(request, expectedProvider);
     return {
       ok: true,
       userId: sessionUserId,
