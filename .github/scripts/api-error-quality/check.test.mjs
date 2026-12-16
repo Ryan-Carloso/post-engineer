@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { findViolations, run, selectSources } from './check.mjs';
+import { UNRESOLVED_CEILING, findViolations, run, selectSources } from './check.mjs';
 import { scanSource } from './scan.mjs';
 
 const ROUTE_FILE = 'apps/web/app/api/example/route.ts';
@@ -128,29 +128,67 @@ test('5xx responses pass without a field', () => {
   assert.deepEqual(violations, []);
 });
 
-test('options built with a spread are not judged', () => {
+test('a spread without a trailing field fails the unresolved-options rule', () => {
   const violations = violationsFor(`
     export function exampleValidationError(error, route, options) {
       return apiErrorResponse(400, error, { route, code: ERROR_CODES.VALIDATION_FAILED, ...options });
     }
   `);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /options the gate cannot read/);
+});
+
+test('a spread followed by an explicit field is judged and passes', () => {
+  const violations = violationsFor(`
+    export function exampleValidationError(error, route, options) {
+      return apiErrorResponse(400, error, { route, ...options, field: 'body' });
+    }
+  `);
   assert.deepEqual(violations, []);
 });
 
-test('non-literal options and non-literal status are not judged', () => {
-  const variableOptions = violationsFor(`
+test('non-literal options at a literal 4xx status fail the unresolved-options rule', () => {
+  const violations = violationsFor(`
     export async function POST(request) {
       return apiErrorResponse(400, 'Bad.', buildOptions(request));
     }
   `);
-  assert.deepEqual(variableOptions, []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /options the gate cannot read/);
+});
 
-  const variableStatus = violationsFor(`
+test('a dynamic status without a validation code is unresolved, not judged', () => {
+  const source = `
     export async function POST(request) {
       return apiErrorResponse(statusFor(request), 'Bad.', { route: 'POST /api/example' });
     }
+  `;
+  assert.deepEqual(violationsFor(source), []);
+  assert.equal(scanSource(ROUTE_FILE, source).unresolved, 1);
+});
+
+test('a validation code without a field fails even when the status is dynamic', () => {
+  const violations = violationsFor(`
+    export async function POST(request) {
+      return apiErrorResponse(statusFor(request), 'Bad.', {
+        route: 'POST /api/example',
+        code: ERROR_CODES.VALIDATION_FAILED,
+      });
+    }
   `);
-  assert.deepEqual(variableStatus, []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /a client-error status with code VALIDATION_FAILED but no field/);
+});
+
+test('a status held in a same-file constant is resolved and judged', () => {
+  const violations = violationsFor(`
+    const BAD_REQUEST = 400;
+    export async function POST(request) {
+      return apiErrorResponse(BAD_REQUEST, 'Bad.', { route: 'POST /api/example' });
+    }
+  `);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /returns 400 without naming a field/);
 });
 
 test('selectSources keeps production web sources only', () => {
@@ -168,6 +206,7 @@ test('selectSources keeps production web sources only', () => {
 
 test('the repository passes the api error quality gate', () => {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-  const { violations } = run(root);
+  const { violations, unresolved } = run(root);
   assert.deepEqual(violations, []);
+  assert.ok(unresolved <= UNRESOLVED_CEILING, `${unresolved} unresolved exceeds ceiling ${UNRESOLVED_CEILING}`);
 });

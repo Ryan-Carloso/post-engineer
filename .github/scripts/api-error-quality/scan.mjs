@@ -27,59 +27,102 @@ function isValidationCodeValue(node) {
 }
 
 function analyzeOptions(arg) {
-  if (arg === undefined) return { hasField: false, hasSpread: false, validationCode: false };
-  if (!ts.isObjectLiteralExpression(arg)) return null;
+  if (arg === undefined) {
+    return { hasField: false, hasSpread: false, fieldAfterSpread: false, validationCode: false, unresolved: false };
+  }
+  if (!ts.isObjectLiteralExpression(arg)) {
+    return { hasField: false, hasSpread: false, fieldAfterSpread: false, validationCode: false, unresolved: true };
+  }
   let hasField = false;
   let hasSpread = false;
+  let fieldAfterSpread = false;
   let validationCode = false;
-  for (const prop of arg.properties) {
+  let lastSpreadIndex = -1;
+  arg.properties.forEach((prop, index) => {
     if (ts.isSpreadAssignment(prop)) {
       hasSpread = true;
-      continue;
+      lastSpreadIndex = index;
+      return;
     }
     const name = propertyName(prop);
-    if (name === 'field') hasField = true;
+    if (name === 'field') {
+      hasField = true;
+      if (index > lastSpreadIndex) fieldAfterSpread = true;
+    }
     if (name === 'code' && ts.isPropertyAssignment(prop) && isValidationCodeValue(prop.initializer)) {
       validationCode = true;
     }
     if (name === 'extra' && ts.isPropertyAssignment(prop) && ts.isObjectLiteralExpression(prop.initializer)) {
       for (const inner of prop.initializer.properties) {
         if (ts.isSpreadAssignment(inner)) hasSpread = true;
-        if (propertyName(inner) === 'field') hasField = true;
+        if (propertyName(inner) === 'field') {
+          hasField = true;
+          if (index > lastSpreadIndex) fieldAfterSpread = true;
+        }
       }
     }
-  }
-  return { hasField, hasSpread, validationCode };
+  });
+  return { hasField, hasSpread, fieldAfterSpread, validationCode, unresolved: false };
+}
+
+function collectNumericConsts(source) {
+  const consts = new Map();
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      const init = ts.isAsExpression(node.initializer) ? node.initializer.expression : node.initializer;
+      if (ts.isNumericLiteral(init)) consts.set(node.name.text, Number(init.text));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return consts;
+}
+
+function resolveStatus(statusArg, consts) {
+  if (statusArg === undefined) return null;
+  if (ts.isNumericLiteral(statusArg)) return Number(statusArg.text);
+  if (ts.isIdentifier(statusArg) && consts.has(statusArg.text)) return consts.get(statusArg.text);
+  return null;
 }
 
 export function scanSource(file, text) {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const consts = collectNumericConsts(source);
   const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
   const sites = [];
   let judged = 0;
+  let unresolved = 0;
   const visit = (node) => {
     if (ts.isCallExpression(node)) {
       const callee = calleeName(node);
       const optionsIndex = callee === null ? undefined : ERROR_CALLS.get(callee);
       if (optionsIndex !== undefined) {
-        const statusArg = node.arguments[0];
-        if (statusArg !== undefined && ts.isNumericLiteral(statusArg)) {
-          const status = Number(statusArg.text);
-          const options = analyzeOptions(node.arguments[optionsIndex]);
-          if (options !== null && !options.hasSpread && status >= 400) {
+        const status = resolveStatus(node.arguments[0], consts);
+        const options = analyzeOptions(node.arguments[optionsIndex]);
+        const unreadableOptions = options.unresolved || (options.hasSpread && !options.fieldAfterSpread);
+        if (unreadableOptions) {
+          if (status !== null && status >= 400) {
             judged += 1;
-            if (!options.hasField && options.validationCode) {
-              sites.push({ line: lineOf(node), callee, status, rule: 'validation-code-field' });
-            } else if (!options.hasField && status === 400) {
-              sites.push({ line: lineOf(node), callee, status, rule: 'status-400-field' });
-            }
+            sites.push({ line: lineOf(node), callee, status, rule: 'unresolved-options-field' });
+          } else {
+            unresolved += 1;
           }
+        } else if (options.validationCode && !options.hasField && (status === null || status >= 400)) {
+          judged += 1;
+          sites.push({ line: lineOf(node), callee, status, rule: 'validation-code-field' });
+        } else if (status === 400 && !options.hasField) {
+          judged += 1;
+          sites.push({ line: lineOf(node), callee, status, rule: 'status-400-field' });
+        } else if (status !== null && status >= 400) {
+          judged += 1;
+        } else {
+          unresolved += 1;
         }
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { file, judged, sites };
+  return { file, judged, unresolved, sites };
 }
