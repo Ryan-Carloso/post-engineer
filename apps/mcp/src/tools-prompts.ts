@@ -77,7 +77,7 @@ export async function handleListPrompts(client: PostEngineerClient, args: unknow
 }
 
 const GetPromptDescription =
-  'Return the full prompt for one slug from prompts (action: list): one of yours or a verified public prompt; unverified community prompts are refused. Load only the prompt the agent will follow, and pass its versionId as promptVersionId on scripts_write (action: create) or publish_video (action: publish_existing, mode scheduled). Optional persona, account and topic add a Context for this run block. Unknown slugs fail with the list of valid slugs — call prompts (action: list) first when unsure.';
+  'Return the full prompt for one slug from prompts (action: list): one of yours or a verified public prompt; unverified ones are refused. Load only the prompt to follow, and pass its versionId as promptVersionId on scripts_write (action: create) or publish_video (action: publish_existing, mode scheduled). Optional persona, account and topic add a Context for this run block. Unknown slugs fail with the list of valid slugs — call prompts (action: list) first when unsure.';
 
 export const GetPromptShape = {
   slug: SlugField,
@@ -226,7 +226,7 @@ const PROMPTS_READ_DESCRIPTION =
   `${ListPromptsDescription}\n${GetPromptDescription}\n` +
   'versions: the saved texts of your own prompt, newest first, with a short preview and the currentVersion (pass version to read one in full). ' +
   'personas: which of your personas use a prompt and which do not; only the prompt owner can read it, and a public prompt never shows who uses it. ' +
-  'Unverified community prompts are refused on get. To create, change, delete or restore your own prompts, or to link personas to a prompt, use prompts_write.';
+  'Unverified community prompts are refused. To create, change, delete or restore your own prompts, or to link personas to a prompt, use prompts_write.';
 
 const PROMPTS_WRITE_DESCRIPTION =
   'Create and change your own prompts. A prompt slug cannot change after creation. Prompts are private by default and only the owner can change one. kind is required on create (script, video, image or general) and optional on update. ' +
