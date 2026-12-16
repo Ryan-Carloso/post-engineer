@@ -21,7 +21,7 @@ import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate
 
 const MEDIA_SELECT = 'media_kind, media_ref, media_content_type, media_expires_at';
 const firstQueryError = (results: { error: unknown }[]): unknown => results.find((result) => result.error)?.error ?? null;
-const publishingField = (result: { data: unknown[] | null }): { hasPublishing?: true } => ((result.data ?? []).length > 0 ? { hasPublishing: true } : {});
+const publishingField = (rows: unknown[] | null): { hasPublishing?: true } => (rows !== null && rows.length > 0 ? { hasPublishing: true } : {});
 const RESULT_SELECT =
   `id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, ${MEDIA_SELECT}`;
 
@@ -272,7 +272,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     recent: recentEnriched,
     hasAnyPost: (anyPost.data?.length ?? 0) > 0,
     awaitingCount,
-    ...publishingField(publishingAny),
+    ...publishingField(publishingAny.data),
   });
 }
 
