@@ -1,0 +1,271 @@
+import 'server-only';
+
+import { withCallSignal } from '@/lib/call-signal';
+import { FACEBOOK_API_VERSION } from '@/lib/facebook';
+import { scrubLiveSecrets } from '@/lib/live-scrub';
+
+const REQUEST_TIMEOUT_MS = 15_000;
+const YOUTUBE_API = 'https://youtube.googleapis.com/youtube/v3';
+const FACEBOOK_GRAPH = `https://graph.facebook.com/${FACEBOOK_API_VERSION}`;
+
+export interface LiveConnection {
+  streamUrl: string;
+  streamKey: string;
+}
+
+export interface CreatedProviderLive {
+  externalId: string;
+  externalStreamId: string | null;
+  permalink: string | null;
+  connection: LiveConnection;
+}
+
+export type LiveFetch = typeof fetch;
+
+type JsonRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readString(body: JsonRecord, key: string): string | null {
+  const value = body[key];
+  return typeof value === 'string' && value !== '' ? value : null;
+}
+
+function readRecord(body: JsonRecord, key: string): JsonRecord | null {
+  const value = body[key];
+  return isRecord(value) ? value : null;
+}
+
+function providerErrorMessage(body: JsonRecord | null, status: number, secret: string): string {
+  const error = body === null ? null : readRecord(body, 'error');
+  const message = error === null ? null : readString(error, 'message');
+  return scrubLiveSecrets(message === null ? `status ${status}` : message, [secret]);
+}
+
+async function providerFetch(
+  code: string,
+  fetchFn: LiveFetch,
+  url: string,
+  init: RequestInit,
+  secret: string,
+): Promise<JsonRecord> {
+  const signal = withCallSignal(undefined, REQUEST_TIMEOUT_MS);
+  const response = await fetchFn(url, { ...init, signal });
+  const parsed: unknown = await response.json().catch(() => null);
+  const body = isRecord(parsed) ? parsed : null;
+  if (!response.ok) {
+    throw new Error(`${code}: ${providerErrorMessage(body, response.status, secret)}`);
+  }
+  if (body === null) throw new Error(`${code}: invalid response body`);
+  return body;
+}
+
+function jsonPost(accessToken: string, payload: JsonRecord): RequestInit {
+  return {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  };
+}
+
+function formPost(accessToken: string, params: Record<string, string>): RequestInit {
+  return {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams(params).toString(),
+  };
+}
+
+export interface CreateProviderLiveInput {
+  accessToken: string;
+  accountId: string;
+  title: string;
+  description: string;
+  now: Date;
+  fetchFn?: LiveFetch;
+}
+
+export async function createYouTubeLive(input: CreateProviderLiveInput): Promise<CreatedProviderLive> {
+  const fetchFn = input.fetchFn ?? fetch;
+  const broadcast = await providerFetch(
+    'YOUTUBE_LIVE_CREATE_FAILED',
+    fetchFn,
+    `${YOUTUBE_API}/liveBroadcasts?part=snippet,status,contentDetails`,
+    jsonPost(input.accessToken, {
+      snippet: {
+        title: input.title,
+        description: input.description,
+        scheduledStartTime: input.now.toISOString(),
+      },
+      status: {
+        privacyStatus: 'public',
+        selfDeclaredMadeForKids: false,
+      },
+      contentDetails: {
+        enableAutoStart: true,
+        enableAutoStop: true,
+        monitorStream: { enableMonitorStream: false },
+      },
+    }),
+    input.accessToken,
+  );
+  const broadcastId = readString(broadcast, 'id');
+  if (broadcastId === null) throw new Error('YOUTUBE_LIVE_CREATE_FAILED: missing broadcast id');
+  try {
+    const stream = await providerFetch(
+      'YOUTUBE_LIVE_CREATE_FAILED',
+      fetchFn,
+      `${YOUTUBE_API}/liveStreams?part=snippet,cdn,contentDetails`,
+      jsonPost(input.accessToken, {
+        snippet: { title: input.title },
+        cdn: {
+          ingestionType: 'rtmp',
+          resolution: 'variable',
+          frameRate: 'variable',
+        },
+        contentDetails: { isReusable: false },
+      }),
+      input.accessToken,
+    );
+    const streamId = readString(stream, 'id');
+    const cdn = readRecord(stream, 'cdn');
+    const ingestion = cdn === null ? null : readRecord(cdn, 'ingestionInfo');
+    const streamUrl =
+      ingestion === null
+        ? null
+        : readString(ingestion, 'rtmpsIngestionAddress') ?? readString(ingestion, 'ingestionAddress');
+    const streamKey = ingestion === null ? null : readString(ingestion, 'streamName');
+    if (streamId === null || streamUrl === null || streamKey === null) {
+      throw new Error('YOUTUBE_LIVE_CREATE_FAILED: missing stream ingestion info');
+    }
+    const bindParams = new URLSearchParams({
+      id: broadcastId,
+      streamId,
+      part: 'id,contentDetails',
+    });
+    await providerFetch(
+      'YOUTUBE_LIVE_CREATE_FAILED',
+      fetchFn,
+      `${YOUTUBE_API}/liveBroadcasts/bind?${bindParams.toString()}`,
+      jsonPost(input.accessToken, {}),
+      input.accessToken,
+    );
+    const connection: LiveConnection = { streamUrl, streamKey };
+    return {
+      externalId: broadcastId,
+      externalStreamId: streamId,
+      permalink: `https://www.youtube.com/watch?v=${broadcastId}`,
+      connection,
+    };
+  } catch (error) {
+    await deleteYouTubeBroadcast(input.accessToken, broadcastId, fetchFn).catch(() => null);
+    throw error;
+  }
+}
+
+async function deleteYouTubeBroadcast(
+  accessToken: string,
+  broadcastId: string,
+  fetchFn: LiveFetch,
+): Promise<void> {
+  const params = new URLSearchParams({ id: broadcastId });
+  const signal = withCallSignal(undefined, REQUEST_TIMEOUT_MS);
+  await fetchFn(`${YOUTUBE_API}/liveBroadcasts?${params.toString()}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+}
+
+export async function endYouTubeLive(
+  accessToken: string,
+  broadcastId: string,
+  fetchFn: LiveFetch = fetch,
+): Promise<void> {
+  const params = new URLSearchParams({
+    id: broadcastId,
+    broadcastStatus: 'complete',
+    part: 'status',
+  });
+  await providerFetch(
+    'YOUTUBE_LIVE_END_FAILED',
+    fetchFn,
+    `${YOUTUBE_API}/liveBroadcasts/transition?${params.toString()}`,
+    jsonPost(accessToken, {}),
+    accessToken,
+  );
+}
+
+export function splitStreamUrl(secureStreamUrl: string): LiveConnection | null {
+  const cut = secureStreamUrl.lastIndexOf('/');
+  if (cut <= 'rtmps://'.length || cut === secureStreamUrl.length - 1) return null;
+  const streamUrl = secureStreamUrl.slice(0, cut);
+  const streamKey = secureStreamUrl.slice(cut + 1);
+  if (!streamUrl.startsWith('rtmp://') && !streamUrl.startsWith('rtmps://')) return null;
+  return { streamUrl, streamKey };
+}
+
+export async function createFacebookLive(input: CreateProviderLiveInput): Promise<CreatedProviderLive> {
+  const fetchFn = input.fetchFn ?? fetch;
+  const page = encodeURIComponent(input.accountId);
+  const created = await providerFetch(
+    'FACEBOOK_LIVE_CREATE_FAILED',
+    fetchFn,
+    `${FACEBOOK_GRAPH}/${page}/live_videos`,
+    formPost(input.accessToken, {
+      status: 'LIVE_NOW',
+      title: input.title,
+      description: input.description,
+      fields: 'id,secure_stream_url,permalink_url',
+    }),
+    input.accessToken,
+  );
+  const liveId = readString(created, 'id');
+  const secureStreamUrl = readString(created, 'secure_stream_url');
+  if (liveId === null || secureStreamUrl === null) {
+    throw new Error('FACEBOOK_LIVE_CREATE_FAILED: missing live id or stream url');
+  }
+  const connection = splitStreamUrl(secureStreamUrl);
+  if (connection === null) {
+    throw new Error('FACEBOOK_LIVE_CREATE_FAILED: unusable stream url');
+  }
+  const rawPermalink = readString(created, 'permalink_url');
+  let permalink: string | null = null;
+  if (rawPermalink !== null) {
+    if (rawPermalink.startsWith('https://')) {
+      permalink = rawPermalink;
+    } else if (rawPermalink.startsWith('/')) {
+      permalink = `https://www.facebook.com${rawPermalink}`;
+    } else {
+      permalink = `https://www.facebook.com/${rawPermalink}`;
+    }
+  }
+  return {
+    externalId: liveId,
+    externalStreamId: null,
+    permalink,
+    connection,
+  };
+}
+
+export async function endFacebookLive(
+  accessToken: string,
+  liveVideoId: string,
+  fetchFn: LiveFetch = fetch,
+): Promise<void> {
+  await providerFetch(
+    'FACEBOOK_LIVE_END_FAILED',
+    fetchFn,
+    `${FACEBOOK_GRAPH}/${encodeURIComponent(liveVideoId)}`,
+    formPost(accessToken, { end_live_video: 'true' }),
+    accessToken,
+  );
+}
