@@ -373,6 +373,29 @@ describe('fetchPublishFailures', () => {
     expect(result.total).toBe(5000);
   });
 
+  it('marks truncated when a schedules scope hits the lookup cap', async () => {
+    const manySchedules = Array.from({ length: 5001 }, (_, index) => ({ id: `sched-${index}`, persona_id: PERSONA }));
+    const scenarios: Array<{ query: PublishFailuresQuery; personaIds?: ReadonlyArray<string> | null }> = [
+      { query: query({ personaId: PERSONA }) },
+      { query: query({ personaId: '^@none' }) },
+      { query: query(), personaIds: [PERSONA] },
+    ];
+    for (const scenario of scenarios) {
+      const { client, calls } = fakeClient({
+        scheduled_posts: { data: [postRecord()], error: null },
+        schedules: { data: manySchedules, error: null },
+      });
+      const result = await fetchPublishFailures(client, 'user-1', scenario.query, NOW, { personaIds: scenario.personaIds ?? null });
+      expect(result.truncated).toBe(true);
+      const scopeLimits = calls.filter((call) => call.table === 'schedules' && call.method === 'limit' && call.args[0] === 5001);
+      expect(scopeLimits.length).toBeGreaterThanOrEqual(1);
+      const postScope = calls.find((call) => call.table === 'scheduled_posts' && call.method === 'in' && call.args[0] === 'schedule_id');
+      if (postScope !== undefined) {
+        expect(postScope.args[1] as string[]).toHaveLength(5000);
+      }
+    }
+  });
+
   it('hides other personas failures from a persona-scoped key', async () => {
     const { client } = fakeClient({
       scheduled_posts: { data: [postRecord()], error: null },

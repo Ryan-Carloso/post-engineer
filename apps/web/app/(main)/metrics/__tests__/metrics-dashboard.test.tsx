@@ -168,7 +168,7 @@ function stubMetricsFetch(body: unknown, status = 200): ReturnType<typeof vi.fn>
   const fetchMock = vi.fn(async (input: unknown) => {
     const url = typeof input === 'string' ? input : String((input as { url?: unknown } | null)?.url ?? input);
     if (url.includes('/api/metrics/publish-failures')) {
-      return new Response(JSON.stringify({ period: '28d', bars: [], total: 0, truncated: false }), { status: 200 });
+      return new Response(JSON.stringify({ success: true, period: '28d', bars: [], total: 0, truncated: false }), { status: 200 });
     }
     return new Response(JSON.stringify(body), { status });
   });
@@ -483,7 +483,7 @@ describe('MetricsDashboard', () => {
     window.localStorage.clear();
     stubMetricsFetch({ success: false, error: 'nope' }, 500);
     await renderLifeWindow();
-    await waitFor(() => expect(screen.getAllByText('metrics.loadError')).toHaveLength(6));
+    await waitFor(() => expect(screen.getAllByText('metrics.loadError')).toHaveLength(5));
   });
 
   it('shows no truncation caption while the chart data is still loading', async () => {

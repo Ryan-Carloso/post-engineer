@@ -242,13 +242,18 @@ function toFailurePost(
 type ScheduleScope =
   | { kind: 'all' }
   | { kind: 'empty' }
-  | { kind: 'ids'; ids: string[] }
-  | { kind: 'none-persona'; ids: string[] };
+  | { kind: 'ids'; ids: string[]; truncated: boolean }
+  | { kind: 'none-persona'; ids: string[]; truncated: boolean };
 
 const SCHEDULES_LOOKUP_LIMIT = 5000;
 
 function scheduleIdsOf(data: unknown): string[] {
   return (Array.isArray(data) ? data : []).flatMap((record) => (typeof record.id === 'string' ? [record.id] : []));
+}
+
+function cappedScheduleIds(data: unknown): { ids: string[]; truncated: boolean } {
+  const ids = scheduleIdsOf(data);
+  return { ids: ids.slice(0, SCHEDULES_LOOKUP_LIMIT), truncated: ids.length > SCHEDULES_LOOKUP_LIMIT };
 }
 
 function scopeContradictsFilter(query: PublishFailuresQuery, scope: ReadonlyArray<string> | null): boolean {
@@ -267,10 +272,10 @@ async function loadPersonaScheduleScope(
     .select('id')
     .eq('user_id', userId)
     .eq('persona_id', personaId)
-    .limit(SCHEDULES_LOOKUP_LIMIT);
+    .limit(SCHEDULES_LOOKUP_LIMIT + 1);
   if (error) throw new Error(`publish failures schedules lookup failed: ${error.message}`);
-  const ids = scheduleIdsOf(data);
-  return ids.length === 0 ? { kind: 'empty' } : { kind: 'ids', ids };
+  const { ids, truncated } = cappedScheduleIds(data);
+  return ids.length === 0 ? { kind: 'empty' } : { kind: 'ids', ids, truncated };
 }
 
 async function loadNonePersonaScheduleScope(
@@ -282,9 +287,10 @@ async function loadNonePersonaScheduleScope(
     .select('id')
     .eq('user_id', userId)
     .is('persona_id', null)
-    .limit(SCHEDULES_LOOKUP_LIMIT);
+    .limit(SCHEDULES_LOOKUP_LIMIT + 1);
   if (error) throw new Error(`publish failures schedules lookup failed: ${error.message}`);
-  return { kind: 'none-persona', ids: scheduleIdsOf(data) };
+  const { ids, truncated } = cappedScheduleIds(data);
+  return { kind: 'none-persona', ids, truncated };
 }
 
 async function loadScopedScheduleScope(
@@ -298,10 +304,10 @@ async function loadScopedScheduleScope(
     .select('id')
     .eq('user_id', userId)
     .in('persona_id', [...scope])
-    .limit(SCHEDULES_LOOKUP_LIMIT);
+    .limit(SCHEDULES_LOOKUP_LIMIT + 1);
   if (error) throw new Error(`publish failures schedules lookup failed: ${error.message}`);
-  const ids = scheduleIdsOf(data);
-  return ids.length === 0 ? { kind: 'empty' } : { kind: 'ids', ids };
+  const { ids, truncated } = cappedScheduleIds(data);
+  return ids.length === 0 ? { kind: 'empty' } : { kind: 'ids', ids, truncated };
 }
 
 async function loadScheduleScope(
@@ -375,7 +381,7 @@ export async function fetchPublishFailures(
   if (scheduleScope.kind === 'empty') return emptyPareto(query.period);
   const cutoff = new Date(periodCutoff(query.period, now));
   const batches: Array<Array<Record<string, unknown>>> = [];
-  let truncated = false;
+  let truncated = scheduleScope.kind === 'ids' || scheduleScope.kind === 'none-persona' ? scheduleScope.truncated : false;
   for (const status of ['failed', 'published'] as const) {
     const batch = await fetchPostsForStatus(supabase, userId, status, cutoff, scheduleScope);
     batches.push(batch.records);
