@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { readWakeupFire, type WakeupFire } from '@/lib/dispatch/fire-request';
 import type { WakeupKind } from '@/lib/dispatch/keys';
 import { logger } from '@/lib/logger';
+import { apiErrorResponse } from '@/lib/api-error';
 
 export interface FireAnswer {
   outcome: string;
@@ -15,7 +16,7 @@ export async function answerWakeupFire(
   handle: (fire: WakeupFire) => Promise<FireAnswer>,
 ): Promise<Response> {
   const read = await readWakeupFire(request, kind);
-  if (!read.ok) return NextResponse.json({ error: read.error }, { status: read.status });
+  if (!read.ok) return apiErrorResponse(read.status, read.error, { route: label });
   const { fire } = read;
   try {
     const { outcome, retry } = await handle(fire);
@@ -23,6 +24,6 @@ export async function answerWakeupFire(
     return NextResponse.json({ outcome }, { status: retry ? 500 : 200 });
   } catch (error) {
     logger.error(`[${label}] wake-up could not be handled; the Worker retries it`, error, { key: fire.key });
-    return NextResponse.json({ error: `${label} wake-up failed` }, { status: 500 });
+    return apiErrorResponse(500, `${label} wake-up failed`, { route: label, code: 'INTERNAL_ERROR' });
   }
 }

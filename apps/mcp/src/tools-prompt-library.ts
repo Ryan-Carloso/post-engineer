@@ -97,8 +97,8 @@ export const LinkPromptPersonasShape = {
     ),
 };
 
-function invalid(action: string, message: string): McpToolResponse {
-  return { content: [{ type: 'text', text: `Error in prompts_write · ${action}: ${message}` }], isError: true };
+function invalid(tool: string, action: string, message: string): McpToolResponse {
+  return { content: [{ type: 'text', text: `Error in ${tool} · ${action}: ${message}` }], isError: true };
 }
 
 export async function handleCreatePrompt(
@@ -114,7 +114,7 @@ export async function handleUpdatePrompt(
 ): Promise<McpToolResponse> {
   const { slug, ...changes } = args;
   if (Object.keys(changes).length === 0) {
-    return invalid('update', 'send at least one of title, prompt, kind or visibility.');
+    return invalid('prompts_write', 'update', 'send at least one of title, prompt, kind or visibility.');
   }
   return handleLibraryCall(() => updateUserPrompt(client, slug, changes), 'updating prompt', 'Prompt updated');
 }
@@ -132,7 +132,7 @@ export async function handleListPromptVersions(
 ): Promise<McpToolResponse> {
   const { slug, ...options } = args;
   if (options.version !== undefined && (options.limit !== undefined || options.before !== undefined)) {
-    return invalid('versions', 'version reads one version; limit and before page the list. Send one or the other.');
+    return invalid('prompts', 'versions', 'version reads one version; limit and before page the list. Send one or the other.');
   }
   return handleLibraryCall(() => listPromptVersions(client, slug, options), 'listing prompt versions');
 }

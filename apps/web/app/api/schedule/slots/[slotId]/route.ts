@@ -382,6 +382,15 @@ async function patchHandler(
   if ('error' in opened) return opened.error;
   const { auth, supabase, slotId: resolvedSlotId } = opened;
 
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiErrorResponse(400, 'Request body must be valid JSON.', {
+      route: 'PATCH /api/schedule/slots',
+    });
+  }
+
   const owned = await loadOwnedSlot(supabase, resolvedSlotId, auth.userId, personaScopeOf(auth));
   if ('error' in owned) return owned.error;
   const { slot } = owned;
@@ -390,15 +399,6 @@ async function patchHandler(
     return apiErrorResponse(409, 'This slot cannot be edited in its current state.', {
       route: 'PATCH /api/schedule/slots',
       metadata: { status: slot.status },
-    });
-  }
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'Request body must be valid JSON.', {
-      route: 'PATCH /api/schedule/slots',
     });
   }
   const fields = readEditFields(body);

@@ -157,6 +157,10 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const logId = logger.generateLogId();
   const startTime = Date.now();
 
+  const { auth, error: authError } = await requireSupabaseSession(request);
+  if (authError || !auth) return authError;
+  const userId = auth.userId;
+
   let body: unknown;
   try {
     body = await request.json();
@@ -168,10 +172,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const checked = checkPublishExistingSemantics(parsed.value);
   if (!checked.ok) return rejectInvalidRequest(checked.issues);
   const input = checked.value;
-
-  const { auth, error: authError } = await requireSupabaseSession(request);
-  if (authError || !auth) return authError;
-  const userId = auth.userId;
 
   const limited = await applyRateLimit(request, RATE_LIMITS.publishExisting, userId);
   if (limited) return limited;

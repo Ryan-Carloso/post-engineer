@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { REQUIRED_SERVER_ENV, assertServerEnv, missingServerEnv } from '@/lib/server-env';
+import { REQUIRED_SERVER_ENV, assertServerEnv, missingServerEnv, tokenEncryptionKeyProblem } from '@/lib/server-env';
 
-const fullEnv = Object.fromEntries(REQUIRED_SERVER_ENV.map((name) => [name, 'x'])) as NodeJS.ProcessEnv;
+const validTokenKey = Buffer.alloc(32, 1).toString('base64');
+const fullEnv = {
+  ...Object.fromEntries(REQUIRED_SERVER_ENV.map((name) => [name, 'x'])),
+  TOKEN_ENCRYPTION_KEY: validTokenKey,
+} as unknown as NodeJS.ProcessEnv;
 
 describe('missingServerEnv', () => {
   it('returns nothing when every required variable is set', () => {
@@ -15,6 +19,21 @@ describe('missingServerEnv', () => {
   it('treats blank values as missing', () => {
     const env = { ...fullEnv, TOKEN_ENCRYPTION_KEY: '   ' };
     expect(missingServerEnv(env)).toEqual(['TOKEN_ENCRYPTION_KEY']);
+  });
+});
+
+describe('tokenEncryptionKeyProblem', () => {
+  it('accepts a key that decodes to 32 bytes', () => {
+    expect(tokenEncryptionKeyProblem(fullEnv)).toBeNull();
+  });
+
+  it('rejects a key that does not decode to 32 bytes', () => {
+    expect(tokenEncryptionKeyProblem({ TOKEN_ENCRYPTION_KEY: 'not-a-32-byte-key' } as unknown as NodeJS.ProcessEnv)).toMatch(/32 bytes/);
+    expect(() => assertServerEnv({ ...fullEnv, TOKEN_ENCRYPTION_KEY: 'short' })).toThrow(/TOKEN_ENCRYPTION_KEY/);
+  });
+
+  it('stays silent when the variable is absent (missing check reports it)', () => {
+    expect(tokenEncryptionKeyProblem({} as unknown as NodeJS.ProcessEnv)).toBeNull();
   });
 });
 

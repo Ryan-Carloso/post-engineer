@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/api-error';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { generateRawApiKey, hashApiKey, extractKeyPrefix, storedPersonaIds } from '@/lib/api-keys';
@@ -39,11 +40,11 @@ async function readCreateApiKeyBody(request: Request): Promise<CreateKeyBody | N
   try {
     rawBody = await request.json();
   } catch {
-    return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
+    return apiErrorResponse(400, 'Body must be valid JSON.', { route: 'POST /api/api-keys' });
   }
   const parsedBody = parseCreateApiKeyBody(rawBody);
   if (!parsedBody.ok) {
-    return NextResponse.json({ success: false, error: parsedBody.error }, { status: 400 });
+    return apiErrorResponse(400, parsedBody.error, { route: 'POST /api/api-keys' });
   }
   return parsedBody.body;
 }
@@ -55,10 +56,9 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (limited) return limited;
 
   if (auth.isApiKey === true || auth.isOAuth === true) {
-    return NextResponse.json(
-      { success: false, error: 'API keys cannot manage API keys. Sign in to manage keys.' },
-      { status: 403 },
-    );
+    return apiErrorResponse(403, 'API keys cannot manage API keys. Sign in to manage keys.', {
+      route: 'GET /api/api-keys',
+    });
   }
 
   const supabase = createSupabaseServiceClient();
@@ -70,10 +70,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   if (error) {
     logger.error('[api/api-keys] list failed', error);
-    return NextResponse.json(
-      { success: false, error: 'Failed to list API keys.' },
-      { status: 500 },
-    );
+    return apiErrorResponse(500, 'Failed to list API keys.', {
+      route: 'GET /api/api-keys',
+      code: 'INTERNAL_ERROR',
+    });
   }
 
   return NextResponse.json({
@@ -90,10 +90,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (authError || !auth) return authError;
 
   if (auth.isApiKey === true || auth.isOAuth === true) {
-    return NextResponse.json(
-      { success: false, error: 'API keys cannot manage API keys. Sign in to manage keys.' },
-      { status: 403 },
-    );
+    return apiErrorResponse(403, 'API keys cannot manage API keys. Sign in to manage keys.', {
+      route: 'POST /api/api-keys',
+    });
   }
 
   const bodyOrError = await readCreateApiKeyBody(request);
@@ -105,21 +104,18 @@ async function postHandler(request: Request): Promise<NextResponse> {
       ? body.name.trim()
       : 'Default API Key';
   if (name.length > 64) {
-    return NextResponse.json({ success: false, error: 'name is too long.' }, { status: 400 });
+    return apiErrorResponse(400, 'name is too long.', { route: 'POST /api/api-keys', field: 'name' });
   }
 
   const scope = parsePersonaScope(body.personaIds);
   if (!scope.ok) {
-    return NextResponse.json(
-      { success: false, error: scope.error },
-      { status: 400 },
-    );
+    return apiErrorResponse(400, scope.error, { route: 'POST /api/api-keys', field: 'personaIds' });
   }
 
   const supabase = createSupabaseServiceClient();
 
   if (scope.value !== null) {
-    const rejection = await rejectUnownedPersonas(supabase, auth.userId, scope.value);
+    const rejection = await rejectUnownedPersonas(supabase, auth.userId, scope.value, 'POST /api/api-keys');
     if (rejection) return rejection;
   }
 
@@ -139,10 +135,10 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   if (error || !data) {
     logger.error('[api/api-keys] create failed', error);
-    return NextResponse.json(
-      { success: false, error: 'Failed to create API key.' },
-      { status: 500 },
-    );
+    return apiErrorResponse(500, 'Failed to create API key.', {
+      route: 'POST /api/api-keys',
+      code: 'INTERNAL_ERROR',
+    });
   }
 
   return NextResponse.json(

@@ -14,6 +14,7 @@ vi.mock('@/lib/i18n/provider', () => ({
 const state = vi.hoisted(() => ({
   drafts: { data: undefined as { scripts: VideoScript[]; truncated: boolean } | undefined, isLoading: false, isError: false },
   pending: false,
+  variables: undefined as { id: string; decision: string; note: string | null } | undefined,
   mutate: vi.fn(),
   speech: {
     languageOptions: [] as { value: string; label: string }[],
@@ -32,7 +33,7 @@ vi.mock('@/lib/use-script-speech', () => ({
 
 vi.mock('@/lib/video-scripts-client', () => ({
   useDraftScriptsQuery: () => state.drafts,
-  useReviewScriptMutation: () => ({ mutate: state.mutate, isPending: state.pending }),
+  useReviewScriptMutation: () => ({ mutate: state.mutate, isPending: state.pending, variables: state.variables }),
 }));
 vi.mock('@/lib/api', () => ({
   usePersonasQuery: () => ({ data: [{ id: 'persona-1', name: 'Ana' }] }),
@@ -69,6 +70,7 @@ function respondWith(result: ReviewScriptResult): void {
 beforeEach(() => {
   state.drafts = { data: { scripts: [script()], truncated: false }, isLoading: false, isError: false };
   state.pending = false;
+  state.variables = undefined;
   state.mutate.mockReset();
   state.speech.languageOptions = [];
   state.speech.language = null;
@@ -141,10 +143,20 @@ describe('ScriptsPage', () => {
     expect(screen.getByTestId('scripts-truncated')).toHaveTextContent('scripts.truncated {"count":1}');
   });
 
-  it('disables the cards while a decision is pending', () => {
+  it('disables only the card whose decision is pending', () => {
     state.pending = true;
+    state.variables = { id: 'script-1', decision: 'reject', note: null };
     render(<ScriptsPage />);
     expect(screen.getByTestId('script-reject')).toBeDisabled();
+  });
+
+  it('keeps other cards enabled while a decision is pending', () => {
+    state.drafts = { data: { scripts: [script(), script({ id: 'script-2' })], truncated: false }, isLoading: false, isError: false };
+    state.pending = true;
+    state.variables = { id: 'script-1', decision: 'reject', note: null };
+    render(<ScriptsPage />);
+    expect(screen.getAllByTestId('script-reject')[0]).toBeDisabled();
+    expect(screen.getAllByTestId('script-reject')[1]).not.toBeDisabled();
   });
 
   it('stops speech before deciding when this script is speaking', () => {

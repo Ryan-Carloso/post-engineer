@@ -4,7 +4,6 @@
   "apps/mcp/src/direct-publish-form.ts": 19,
   "apps/mcp/src/errors.ts": 18,
   "apps/mcp/src/http-transport.ts": 26,
-  "apps/web/app/(main)/persona/persona-submit.tsx": 17,
   "apps/web/app/(main)/posts/new/post-composer.tsx": 30,
   "apps/web/app/(main)/posts/page.tsx": 31,
   "apps/web/app/api/api-keys/[id]/route.ts": 24,

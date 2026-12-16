@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PostEngineerClient } from './client.js';
-import { ApiError, getErrorMessage } from './errors.js';
+import { apiErrorBody, ApiError } from './errors.js';
 import { handleLibraryCall, jsonText, type McpToolResponse } from './tools-call.js';
 import type { ResponseOf } from './contracts/endpoint.js';
 import { getCancelSchedulePreview as getCancelSchedulePreviewContract } from './contracts/schedule.js';
@@ -50,7 +50,7 @@ function previewText(preview: CancelPreview, confirmToken: string, note: string)
 
 async function failure(error: unknown): Promise<McpToolResponse> {
   if (error instanceof ApiError && error.code !== null) {
-    const body = JSON.stringify({ code: error.code, message: getErrorMessage(error), field: error.field });
+    const body = JSON.stringify(apiErrorBody(error, 'schedules_write', 'cancel'));
     return { content: [{ type: 'text', text: `Error previewing the schedule cancel: ${body}` }], isError: true };
   }
   return handleLibraryCall(async () => {

@@ -263,6 +263,12 @@ describe('/api/api-keys endpoints', () => {
       expect(response.status).toBe(400);
       const data = await response.json();
       expect(data.success).toBe(false);
+      expect(data.error).toBe('personaIds must reference only your own personas.');
+      expect(data.field).toBe('personaIds');
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('[POST /api/api-keys] 400 personaIds must reference only your own personas.'),
+        expect.objectContaining({ route: 'POST /api/api-keys', field: 'personaIds' }),
+      );
     });
 
     it('rejects malformed personaIds', async () => {
@@ -272,7 +278,12 @@ describe('/api/api-keys endpoints', () => {
       });
       mockSupabaseForCreate([]);
 
-      for (const personaIds of [['not-a-uuid'], [''], []]) {
+      const cases: Array<[string[], string]> = [
+        [['not-a-uuid'], 'personaIds must contain only valid persona IDs.'],
+        [[''], 'personaIds must contain only valid persona IDs.'],
+        [[], 'Select at least one persona or leave the key unrestricted.'],
+      ];
+      for (const [personaIds, expectedError] of cases) {
         const request = new Request('http://localhost:3434/api/api-keys', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -280,7 +291,14 @@ describe('/api/api-keys endpoints', () => {
         });
         const response = await POST(request);
         expect(response.status).toBe(400);
+        const data = await response.json();
+        expect(data.error).toBe(expectedError);
+        expect(data.field).toBe('personaIds');
       }
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('[POST /api/api-keys] 400 Select at least one persona or leave the key unrestricted.'),
+        expect.objectContaining({ route: 'POST /api/api-keys', field: 'personaIds' }),
+      );
     });
   });
 
@@ -384,6 +402,10 @@ describe('/api/api-keys endpoints', () => {
       const response = await postRaw('not json');
       expect(response.status).toBe(400);
       expect((await response.json()).error).toBe('Body must be valid JSON.');
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('[POST /api/api-keys] 400 Body must be valid JSON.'),
+        expect.objectContaining({ route: 'POST /api/api-keys' }),
+      );
       expect(insert).not.toHaveBeenCalled();
     });
 
@@ -393,6 +415,10 @@ describe('/api/api-keys endpoints', () => {
       const response = await postRaw(JSON.stringify(['Default API Key']));
       expect(response.status).toBe(400);
       expect((await response.json()).error).toBe('Body must be a JSON object.');
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('[POST /api/api-keys] 400 Body must be a JSON object.'),
+        expect.objectContaining({ route: 'POST /api/api-keys' }),
+      );
       expect(insert).not.toHaveBeenCalled();
     });
 
@@ -410,7 +436,13 @@ describe('/api/api-keys endpoints', () => {
       mockLegacy();
       const response = await postRaw(JSON.stringify({ name: 'x'.repeat(65) }));
       expect(response.status).toBe(400);
-      expect((await response.json()).error).toBe('name is too long.');
+      const body = await response.json();
+      expect(body.error).toBe('name is too long.');
+      expect(body.field).toBe('name');
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('[POST /api/api-keys] 400 name is too long.'),
+        expect.objectContaining({ route: 'POST /api/api-keys', field: 'name' }),
+      );
     });
 
     it('answers 500 when the persona ownership check fails', async () => {
@@ -491,6 +523,16 @@ describe('/api/api-keys failure logging', () => {
       expect.stringContaining('list failed'),
       dbError,
     );
+    expect(await response.json()).toMatchObject({
+      success: false,
+      error: 'Failed to list API keys.',
+      code: 'INTERNAL_ERROR',
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('[GET /api/api-keys] 500 Failed to list API keys.'),
+      undefined,
+      expect.objectContaining({ route: 'GET /api/api-keys', code: 'INTERNAL_ERROR' }),
+    );
   });
 
   it('logs when creating a key fails', async () => {
@@ -517,6 +559,16 @@ describe('/api/api-keys failure logging', () => {
       expect.stringContaining('create failed'),
       dbError,
     );
+    expect(await response.json()).toMatchObject({
+      success: false,
+      error: 'Failed to create API key.',
+      code: 'INTERNAL_ERROR',
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('[POST /api/api-keys] 500 Failed to create API key.'),
+      undefined,
+      expect.objectContaining({ route: 'POST /api/api-keys', code: 'INTERNAL_ERROR' }),
+    );
   });
 
   it('logs when revoking a key fails', async () => {
@@ -539,6 +591,16 @@ describe('/api/api-keys failure logging', () => {
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('revoke failed'),
       dbError,
+    );
+    expect(await response.json()).toMatchObject({
+      success: false,
+      error: 'Failed to revoke API key.',
+      code: 'INTERNAL_ERROR',
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('[DELETE /api/api-keys/[id]] 500 Failed to revoke API key.'),
+      undefined,
+      expect.objectContaining({ route: 'DELETE /api/api-keys/[id]', code: 'INTERNAL_ERROR' }),
     );
   });
 });
@@ -566,10 +628,43 @@ describe('API-key privilege escalation (H3)', () => {
       body: JSON.stringify({ name: 'Escalation attempt' }),
     });
 
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const response = await POST(request);
     expect(response.status).toBe(403);
     const data = await response.json();
     expect(data.success).toBe(false);
+    expect(data.error).toBe('API keys cannot manage API keys. Sign in to manage keys.');
+    expect(warn).toHaveBeenCalledWith(
+      '%s',
+      expect.stringContaining('[POST /api/api-keys] 403 API keys cannot manage API keys. Sign in to manage keys.'),
+      expect.objectContaining({ route: 'POST /api/api-keys' }),
+    );
+    warn.mockRestore();
+  });
+
+  it('GET rejects an API key caller with the manager sentence and route', async () => {
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: {
+        userId: 'user-1',
+        accessToken: 'pe_live_scoped',
+        isApiKey: true,
+        keyId: 'key-scoped',
+        personaIds: null,
+      },
+      error: null,
+    });
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const response = await GET(new Request('http://localhost:3434/api/api-keys'));
+    expect(response.status).toBe(403);
+    const data = await response.json();
+    expect(data.error).toBe('API keys cannot manage API keys. Sign in to manage keys.');
+    expect(warn).toHaveBeenCalledWith(
+      '%s',
+      expect.stringContaining('[GET /api/api-keys] 403 API keys cannot manage API keys. Sign in to manage keys.'),
+      expect.objectContaining({ route: 'GET /api/api-keys' }),
+    );
+    warn.mockRestore();
   });
 
   it('DELETE rejects a persona-scoped API key trying to revoke a sibling key', async () => {
@@ -585,12 +680,20 @@ describe('API-key privilege escalation (H3)', () => {
     });
 
     const request = new Request('http://localhost:3434/api/api-keys/key-other');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const response = await DELETE(request, {
       params: Promise.resolve({ id: 'key-other' }),
     });
     expect(response.status).toBe(403);
     const data = await response.json();
     expect(data.success).toBe(false);
+    expect(data.error).toBe('API keys cannot manage API keys. Sign in to manage keys.');
+    expect(warn).toHaveBeenCalledWith(
+      '%s',
+      expect.stringContaining('[DELETE /api/api-keys/[id]] 403 API keys cannot manage API keys. Sign in to manage keys.'),
+      expect.objectContaining({ route: 'DELETE /api/api-keys/[id]' }),
+    );
+    warn.mockRestore();
   });
 
   it('POST rejects an unrestricted API key — key management requires a full session', async () => {

@@ -57,7 +57,43 @@ describe('apiErrorFromResponse', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(429);
     expect(error.retryAfterSeconds).toBe(37);
-    expect(error.message).toBe('Failed to get video status: 429 Poll at most once per minute.');
+    expect(error.message).toBe('Failed to get video status: 429 retry after 37s Poll at most once per minute.');
+  });
+
+  it('surfaces code and field in the agent-visible message', async () => {
+    const response = new Response(
+      JSON.stringify({ success: false, error: 'Title is required for YouTube.', code: 'VALIDATION_ERROR', field: 'title' }),
+      { status: 400 },
+    );
+
+    const error = await apiErrorFromResponse(response, 'publish video');
+
+    expect(error.message).toBe(
+      'Failed to publish video: 400 [code=VALIDATION_ERROR] field=title Title is required for YouTube.',
+    );
+  });
+
+  it('marks truncation instead of cutting the detail silently', async () => {
+    const longDetail = 'x'.repeat(260);
+    const response = new Response(JSON.stringify({ success: false, error: longDetail, code: 'VALIDATION_ERROR', field: 'title' }), {
+      status: 400,
+    });
+
+    const error = await apiErrorFromResponse(response, 'publish video');
+
+    expect(error.message).toContain('field=title');
+    expect(error.message).toContain('…(+60 chars)');
+  });
+
+  it('uses a single entry from errors[] when error is absent', async () => {
+    const response = new Response(
+      JSON.stringify({ success: false, errors: [{ message: 'Board is required.' }], code: 'VALIDATION_ERROR', field: 'boardId' }),
+      { status: 400 },
+    );
+
+    const error = await apiErrorFromResponse(response, 'publish video');
+
+    expect(error.message).toContain('field=boardId Board is required.');
   });
 
   it('leaves retryAfterSeconds null without a Retry-After header', async () => {
@@ -80,7 +116,7 @@ describe('BETA_ACCESS_REQUIRED responses', () => {
     expect(error.code).toBe('BETA_ACCESS_REQUIRED');
     expect(error.status).toBe(402);
     expect(error.message).toBe(
-      'Failed to publish existing media: 402 This account has no active access window: scheduling and publishing are blocked, reading your data still works. Request access on the Post Engineer Discord: https://discord.gg/test',
+      'Failed to publish existing media: 402 [code=BETA_ACCESS_REQUIRED] This account has no active access window: scheduling and publishing are blocked, reading your data still works. Request access on the Post Engineer Discord: https://discord.gg/test',
     );
   });
 
@@ -93,6 +129,6 @@ describe('BETA_ACCESS_REQUIRED responses', () => {
   it('keeps the API message for any other code', async () => {
     const response = new Response(JSON.stringify({ success: false, error: 'Bad input', code: 'VALIDATION_ERROR', contactUrl: 'https://wa.me/0000000000' }), { status: 400 });
     const error = await apiErrorFromResponse(response, 'publish existing media');
-    expect(error.message).toBe('Failed to publish existing media: 400 Bad input');
+    expect(error.message).toBe('Failed to publish existing media: 400 [code=VALIDATION_ERROR] Bad input');
   });
 });

@@ -2,15 +2,15 @@
 
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useFormContext } from 'react-hook-form';
 import { createPersona, useUpdatePersonaMutation } from '@/lib/api';
 import { usePersonaStore } from '@/lib/store';
 import { useI18n } from '@/lib/i18n/provider';
 import { scrollToErrorField } from '@/lib/scroll-to-error';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
-import { surfaceAppErrorMessage } from '@/lib/errors';
-import { localizeIdentityCardResult, validateIdentityCardText, type IdentityCardErrorKey } from '@/lib/persona-identity-card-form';
+import { HttpStatusError, surfaceAppErrorMessage } from '@/lib/errors';
+import { localizeIdentityCardResult, validateIdentityCardText } from '@/lib/persona-identity-card-form';
 import { PERSONA_IDENTITY_CARD_QUERY_KEY } from '@/lib/persona-identity-card-api';
 import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts } from '@/lib/persona-publishing-accounts';
 import { SpinnerIcon } from '@/lib/ui';
@@ -57,11 +57,62 @@ function queueStarPromptAfterFirstPersona(personasBefore: unknown): void {
   if (Array.isArray(personasBefore) && personasBefore.length === 0) queueGithubStarPrompt();
 }
 
-type PersonaFormState = ReturnType<typeof usePersonaStore.getState>;
-type Translate = (key: IdentityCardErrorKey | 'persona.errName' | 'publishing.mustSelectAccount' | 'personaPipeline.templateInvalid') => string;
+type PersonaStoreState = ReturnType<typeof usePersonaStore.getState>;
+type Translate = ReturnType<typeof useI18n>['t'];
+type UpdatePersonaMutation = ReturnType<typeof useUpdatePersonaMutation>;
+
+async function submitPersonaEdit(deps: {
+  state: PersonaStoreState;
+  personaId: string;
+  t: Translate;
+  queryClient: QueryClient;
+  updateMutation: UpdatePersonaMutation;
+  loadedAccounts: PersonaDefaultAccounts | null;
+  afterSave: () => void;
+}): Promise<void> {
+  const { state, personaId, t, queryClient, updateMutation, loadedAccounts, afterSave } = deps;
+  const formData = state.buildPersonaEditFormData();
+  const result = localizeIdentityCardResult(await updateMutation.mutateAsync({ personaId, formData }), t);
+  usePersonaStore.getState().setResult(result);
+  if (!result.success) return;
+  await queryClient.invalidateQueries({ queryKey: [PERSONA_IDENTITY_CARD_QUERY_KEY, personaId] });
+  if (loadedAccounts === null || !samePublishingAccounts(state.publishingAccounts, loadedAccounts)) {
+    try {
+      await savePublishingAccounts(personaId, state.publishingAccounts, t('persona.publishingAccountsSaveError'));
+    } catch (error) {
+      usePersonaStore.getState().setResult({
+        success: false,
+        error: surfaceAppErrorMessage(error, t('persona.publishingAccountsSaveError')),
+        code: error instanceof HttpStatusError ? error.code : undefined,
+      });
+      scrollToErrorField('accounts');
+      return;
+    }
+    usePersonaStore.getState().setLoadedPublishingAccounts(state.publishingAccounts);
+  }
+  await queryClient.invalidateQueries({ queryKey: ['persona-list'] });
+  afterSave();
+}
+
+async function submitPersonaCreate(deps: {
+  state: PersonaStoreState;
+  t: Translate;
+  queryClient: QueryClient;
+  pushHref: (href: string) => void;
+}): Promise<void> {
+  const { state, t, queryClient, pushHref } = deps;
+  const personasBefore = queryClient.getQueryData<unknown>(['persona-list']);
+  const result = localizeIdentityCardResult(await createPersona(state.buildPersonaFormData()), t);
+  const createResult = result.success || result.error ? result : { success: false, error: t('persona.errServer') };
+  usePersonaStore.getState().setResult(createResult);
+  if (!result.success) return;
+  queueStarPromptAfterFirstPersona(personasBefore);
+  await queryClient.invalidateQueries({ queryKey: ['persona-list'] });
+  pushHref(createdPersonaHref(result.personaId));
+}
 
 function firstSubmitError(
-  state: PersonaFormState,
+  state: PersonaStoreState,
   editingPersonaId: string | null,
   t: Translate,
 ): { error: string; field: string } | null {
@@ -110,46 +161,24 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
     setIsPending(true);
     state.setSubmitting(true);
     try {
-      const personaId = editingPersonaId;
-      if (personaId) {
-        const formData = state.buildPersonaEditFormData();
-        const result = localizeIdentityCardResult(await updateMutation.mutateAsync({ personaId, formData }), t);
-        usePersonaStore.getState().setResult(result);
-        if (result.success) {
-          await queryClient.invalidateQueries({
-            queryKey: [PERSONA_IDENTITY_CARD_QUERY_KEY, personaId],
-          });
-          if (loadedAccounts === null || !samePublishingAccounts(state.publishingAccounts, loadedAccounts)) {
-            try {
-              await savePublishingAccounts(personaId, state.publishingAccounts, t('persona.publishingAccountsSaveError'));
-              usePersonaStore.getState().setLoadedPublishingAccounts(state.publishingAccounts);
-            } catch (error) {
-              usePersonaStore.getState().setResult({
-                success: false,
-                error: surfaceAppErrorMessage(error, t('persona.publishingAccountsSaveError')),
-              });
-              scrollToErrorField('accounts');
-              return;
-            }
-          }
-          await queryClient.invalidateQueries({ queryKey: ['persona-list'] });
-          afterSave();
-        }
+      if (editingPersonaId) {
+        await submitPersonaEdit({
+          state,
+          personaId: editingPersonaId,
+          t,
+          queryClient,
+          updateMutation,
+          loadedAccounts,
+          afterSave,
+        });
       } else {
-        const personasBefore = queryClient.getQueryData<unknown>(['persona-list']);
-        const result = localizeIdentityCardResult(await createPersona(state.buildPersonaFormData()), t);
-        const createResult = result.success || result.error ? result : { success: false, error: t('persona.errServer') };
-        usePersonaStore.getState().setResult(createResult);
-        if (result.success) {
-          queueStarPromptAfterFirstPersona(personasBefore);
-          await queryClient.invalidateQueries({ queryKey: ['persona-list'] });
-          router.push(createdPersonaHref(result.personaId));
-        }
+        await submitPersonaCreate({ state, t, queryClient, pushHref: (href) => router.push(href) });
       }
     } catch (error) {
       usePersonaStore.getState().setResult({
         success: false,
         error: surfaceAppErrorMessage(error, t('persona.errServer')),
+        code: error instanceof HttpStatusError ? error.code : undefined,
       });
     } finally {
       setIsPending(false);
