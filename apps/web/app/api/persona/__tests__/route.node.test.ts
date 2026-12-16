@@ -70,13 +70,10 @@ function mockSupabase(overrides: {
   bindingError?: { message: string; code?: string } | null;
   existingPersonas?: number;
   countError?: { message: string } | null;
-  pipelineError?: { message: string; code?: string } | null;
-  rpcCalls?: Array<{ fn: string; args: Record<string, unknown> }>;
 } = {}) {
   const uploaded: Array<{ path: string; options: { contentType: string } }> = [];
   const inserted: Array<Record<string, unknown>> = [];
   const bindingRows: Array<Record<string, unknown>> = [];
-  const rpcCalls = overrides.rpcCalls ?? [];
 
   vi.mocked(putR2Object).mockImplementation(async (key: string, _body: Uint8Array, contentType: string) => {
     if (overrides.uploadError) throw new Error(overrides.uploadError.message);
@@ -166,13 +163,7 @@ function mockSupabase(overrides: {
         error: null,
       })),
     },
-    rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
-      rpcCalls.push({ fn, args });
-      if (fn === 'save_persona_pipeline' && overrides.pipelineError) {
-        return { data: null, error: overrides.pipelineError };
-      }
-      return { data: null, error: null };
-    }),
+    rpc: vi.fn(async () => ({ data: null, error: null })),
     storage: { from: vi.fn(() => storageFrom) },
     from: vi.fn((table: string) => {
       if (table === 'personas') return personasFrom;
@@ -189,7 +180,7 @@ function mockSupabase(overrides: {
     error: null,
   });
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-  return { client, uploaded, inserted, bindingRows, rpcCalls };
+  return { client, uploaded, inserted, bindingRows };
 }
 
 function formRequest(fields: Record<string, string>, files: File[] = [], opts: { omitBinding?: boolean } = {}): Request {

@@ -62,6 +62,13 @@ def test_migrate_job_checks_the_schema_against_the_code_after_pushing(workflow):
     assert push < check, "the drift check must run after the migrations are applied"
 
 
+def test_schema_check_runs_before_the_vercel_deploy_hook(workflow):
+    steps = workflow["jobs"]["migrate"]["steps"]
+    check = next(i for i, step in enumerate(steps) if "schema-drift/check.mjs" in step.get("run", ""))
+    hook = next(i for i, step in enumerate(steps) if "VERCEL_DEPLOY_HOOK_URL" in step.get("run", ""))
+    assert check < hook, "a failed drift check must not leave a web deployment already triggered"
+
+
 def test_schema_drift_check_runs_the_committed_script_with_the_management_api_token(workflow):
     steps = workflow["jobs"]["migrate"]["steps"]
     check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))

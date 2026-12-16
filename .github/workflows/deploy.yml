@@ -44,15 +44,6 @@ jobs:
           supabase db push --yes --linked --include-all
           echo "production migrations up to date"
 
-      - name: Deploy the web app on Vercel
-        env:
-          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
-        run: |
-          set -euo pipefail
-          : "${VERCEL_DEPLOY_HOOK_URL:?VERCEL_DEPLOY_HOOK_URL secret is not set}"
-          curl -fsSL --max-time 30 -X POST "$VERCEL_DEPLOY_HOOK_URL"
-          echo "production web deploy triggered"
-
       - name: Check the production schema matches the code
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -62,3 +53,12 @@ jobs:
           : "${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN secret is not set}"
           : "${SUPABASE_PROJECT_ID:?SUPABASE_PROJECT_ID secret is not set}"
           node .github/scripts/schema-drift/check.mjs
+
+      - name: Deploy the web app on Vercel
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          set -euo pipefail
+          : "${VERCEL_DEPLOY_HOOK_URL:?VERCEL_DEPLOY_HOOK_URL secret is not set}"
+          curl -fsSL --max-time 30 -X POST "$VERCEL_DEPLOY_HOOK_URL"
+          echo "production web deploy triggered"

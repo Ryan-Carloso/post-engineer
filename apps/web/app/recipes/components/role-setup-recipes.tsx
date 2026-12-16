@@ -8,10 +8,19 @@ import { ROLE_DEFINITIONS, type PipelineRoleDefinition } from '@/lib/contracts/p
 import { SelectField } from '@/components/ui/select';
 import { buildMcpInstallSnippet } from '@/lib/mcp-install-prompt';
 import { buildSetupRecipe } from '@/lib/setup-recipe';
+import { useCopyText } from '@/lib/use-copy-text';
+import type { TranslationKey } from '@/lib/i18n';
 import { useSignedIn } from '../viewer-context';
 import SignInCta from './sign-in-cta';
 
 const ROLE_NAMES = ['Ideator', 'Generator', 'Editor', 'Publisher'] as const;
+
+const ROLE_LABEL_KEYS: Record<(typeof ROLE_NAMES)[number], TranslationKey> = {
+  Ideator: 'personaPipeline.roleIdeator',
+  Generator: 'personaPipeline.roleGenerator',
+  Editor: 'personaPipeline.roleEditor',
+  Publisher: 'personaPipeline.rolePublisher',
+};
 
 const EMPTY_PERSONAS: never[] = [];
 
@@ -20,7 +29,7 @@ function RoleSetupRecipesInner() {
   const personasQuery = usePersonasQuery();
   const [personaId, setPersonaId] = useState<string | null>(null);
   const [role, setRole] = useState<string>('Ideator');
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyText();
 
   if (personasQuery.isPending) {
     return (
@@ -50,13 +59,15 @@ function RoleSetupRecipesInner() {
   const personas = personasQuery.data === undefined ? EMPTY_PERSONAS : personasQuery.data;
   const selectedPersona = personas.find((persona) => persona.id === personaId) ?? personas[0];
   const definition: PipelineRoleDefinition = ROLE_DEFINITIONS[role] ?? ROLE_DEFINITIONS.Ideator;
+  const roleLabel =
+    role in ROLE_LABEL_KEYS ? t(ROLE_LABEL_KEYS[role as (typeof ROLE_NAMES)[number]]) : role;
   const recipe =
     selectedPersona === undefined
       ? null
       : buildSetupRecipe({
         personaId: selectedPersona.id,
         personaName: selectedPersona.name,
-        role,
+        role: roleLabel,
         pipelineSlug: null,
         nodeId: null,
         routine: null,
@@ -87,7 +98,7 @@ function RoleSetupRecipesInner() {
             disabled={personas.length === 0}
             value={role}
             onValueChange={setRole}
-            options={ROLE_NAMES.map((name) => ({ value: name, label: name }))}
+            options={ROLE_NAMES.map((name) => ({ value: name, label: t(ROLE_LABEL_KEYS[name]) }))}
           />
         </label>
       </div>
@@ -104,9 +115,7 @@ function RoleSetupRecipesInner() {
           <button
             type="button"
             data-testid="role-recipe-copy"
-            onClick={() => {
-              void navigator.clipboard?.writeText(recipe).then(() => setCopied(true));
-            }}
+            onClick={() => copy(recipe)}
             className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-on-ink"
           >
             {copied ? t('personaPipeline.setupRecipeCopied') : t('personaPipeline.setupRecipeCopy')}

@@ -156,6 +156,7 @@ describe('POST /api/persona with an API key', () => {
     expect(body.code).toBe('INTERNAL_ERROR');
     expect(body.error).toBe('Failed to give the API key access to the new persona.');
     expect(calls.deletedPersonas).toHaveLength(1);
+    expect(calls.rolledBackTables).toEqual(['post_metrics', 'schedules']);
     expect(calls.removedPaths.filter((paths) => paths.some((path) => path.endsWith('/photo.png')))).toHaveLength(1);
     expect(errorSpy).toHaveBeenCalledWith(
       '[api/persona] key grant failed; rolling back creation',
@@ -172,6 +173,7 @@ describe('POST /api/persona with an API key', () => {
     const response = await POST(createRequest(true));
 
     expect(response.status).toBe(500);
+    expect(calls.rolledBackTables).toEqual(['post_metrics', 'schedules']);
     expect(calls.removedPaths.filter((paths) => paths.some((path) => path.endsWith('/photo.png')))).toHaveLength(1);
     expect(errorSpy).toHaveBeenCalledWith(
       '[api/persona] creation rollback failed after key grant',
@@ -189,5 +191,6 @@ describe('POST /api/persona with an API key', () => {
     expect(response.status).toBe(500);
     expect(calls.rpc.map((call) => call.fn)).toEqual(['save_persona_pipeline']);
     expect(calls.deletedPersonas).toHaveLength(1);
+    expect(calls.rolledBackTables).toEqual(['post_metrics', 'schedules']);
   });
 });

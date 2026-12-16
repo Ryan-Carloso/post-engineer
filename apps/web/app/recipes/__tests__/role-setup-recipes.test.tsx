@@ -10,12 +10,14 @@ const state = vi.hoisted(() => ({
   query: { isPending: false, isError: false, data: undefined as unknown, refetch: vi.fn() },
 }));
 
+const usePersonasQueryMock = vi.hoisted(() => vi.fn());
+
 vi.mock('../viewer-context', () => ({
   useSignedIn: () => state.signedIn,
 }));
 
 vi.mock('@/lib/api', () => ({
-  usePersonasQuery: () => state.query,
+  usePersonasQuery: usePersonasQueryMock,
 }));
 
 vi.mock('@/lib/i18n/provider', async () => {
@@ -48,6 +50,8 @@ function renderRecipes() {
 
 describe('RoleSetupRecipes', () => {
   beforeEach(() => {
+    usePersonasQueryMock.mockClear();
+    usePersonasQueryMock.mockImplementation(() => state.query);
     state.signedIn = true;
     state.query = {
       isPending: false,
@@ -66,6 +70,7 @@ describe('RoleSetupRecipes', () => {
     renderRecipes();
     expect(await screen.findByTestId('recipes-sign-in-cta')).toBeInTheDocument();
     expect(screen.queryByTestId('role-setup-recipe')).toBeNull();
+    expect(usePersonasQueryMock).not.toHaveBeenCalled();
   });
 
   it('loading shows a skeleton', () => {
