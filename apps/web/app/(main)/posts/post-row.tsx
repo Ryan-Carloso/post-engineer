@@ -19,6 +19,7 @@ import {
 } from './status';
 import { StatusBadge, formatDate, formatTime } from './post-card';
 import { PublishAccountNotices } from './publish-user-notice';
+import { failureCopy, visibleFailures } from './[id]/post-failure-notice';
 
 const MAX_STATUS_ICONS = 3;
 
@@ -48,6 +49,9 @@ export function PostRow({
   const GroupIcon = CALENDAR_GROUP_ICON[group];
   const isFailed = slot.status === 'failed';
   const displayTitle = slot.title ?? t('posts.unknownTitle');
+  const failures = visibleFailures(slot.providerFailures, slot.userNotices);
+  const failureHeadline =
+    failures[0] !== undefined ? failureCopy(t, failures[0]) : t('posts.cardFailedPermanent');
 
   return (
     <Link
@@ -91,9 +95,9 @@ export function PostRow({
                 </span>
               )}
             </p>
-            {isFailed && (
+            {(isFailed || failures.length > 0) && (
               <p data-post-row-error className="mt-1 flex items-center gap-1.5 text-xs text-destructive">
-                <span className="truncate">{t('posts.cardFailedPermanent')}</span>
+                <span className="truncate">{failureHeadline}</span>
               </p>
             )}
           </div>

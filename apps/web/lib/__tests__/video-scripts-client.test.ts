@@ -1,9 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createElement, type ReactNode } from 'react';
 
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 import { logger } from '@/lib/logger';
-import { fetchDraftScripts, reviewScript } from '../video-scripts-client';
+import { fetchDraftScripts, reviewScript, useReviewScriptMutation, type DraftScripts } from '../video-scripts-client';
+
+const DRAFT_KEY = ['video-scripts', 'draft', null] as const;
+
+function wrapper(client: QueryClient): (props: { children: ReactNode }) => ReactNode {
+  return function HookProviders({ children }: { children: ReactNode }): ReactNode {
+    return createElement(QueryClientProvider, { client }, children);
+  };
+}
 
 const SCRIPT = {
   id: 'script-1',
@@ -91,5 +102,41 @@ describe('reviewScript', () => {
     fetchMock.mockResolvedValue(reply(200, '<html></html>'));
     expect(await reviewScript('s', 'approve', null)).toEqual({ success: false, status: 200, code: null });
     expect(logger.error).toHaveBeenCalledWith('[api/scripts] review returned an unreadable body', expect.anything());
+  });
+});
+
+describe('useReviewScriptMutation optimistic update', () => {
+  it('removes the script before the server answers', async () => {
+    let resolveFetch!: (value: Response) => void;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(DRAFT_KEY, { scripts: [SCRIPT], truncated: false } as unknown as DraftScripts);
+    const { result } = renderHook(() => useReviewScriptMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate({ id: 'script-1', decision: 'approve', note: null });
+    await waitFor(() =>
+      expect(client.getQueryData<DraftScripts>(DRAFT_KEY)?.scripts).toEqual([]),
+    );
+
+    resolveFetch(reply(200, { success: true, script: { ...SCRIPT, status: 'approved' } }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+
+  it('restores the draft list when the review is refused as a value', async () => {
+    fetchMock.mockResolvedValue(reply(409, { success: false, code: 'SCRIPT_SOURCES_MISSING' }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const seeded = { scripts: [SCRIPT], truncated: false } as unknown as DraftScripts;
+    client.setQueryData(DRAFT_KEY, seeded);
+    const { result } = renderHook(() => useReviewScriptMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate({ id: 'script-1', decision: 'approve', note: null });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(client.getQueryData(DRAFT_KEY)).toEqual(seeded);
   });
 });

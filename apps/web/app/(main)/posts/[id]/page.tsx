@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
+import { HttpStatusError } from '@/lib/errors';
 import Image from 'next/image';
 import { ArrowLeft, Check, Play } from 'lucide-react';
 import {
@@ -86,7 +87,14 @@ export default function PostDetailPage() {
     ? (postQuery.error instanceof Error ? postQuery.error.message : null)
     : null;
   if (loadError) {
-    return <DetailNotFound message={t('posts.detailLoadError')} />;
+    return (
+      <DetailNotFound
+        message={t('posts.detailLoadError')}
+        onRetry={() => {
+          void postQuery.refetch();
+        }}
+      />
+    );
   }
   if (!post) return <DetailNotFound />;
 
@@ -283,6 +291,18 @@ const EMPTY_LIVE: SlotDetailPayload['live'] = [];
 const EMPTY_PROVIDERS: readonly string[] = [];
 const EMPTY_NATIVE_ACCOUNTS: SlotDetailPayload['nativeAccounts'] = [];
 
+function deleteSlotErrorCopy(
+  error: unknown,
+  t: ReturnType<typeof useI18n>['t'],
+): { headline: string; detail: string | null } {
+  const status = error instanceof HttpStatusError ? error.status : null;
+  let headline = t('posts.deleteError');
+  if (status === 404) headline = t('posts.deleteErrorNotFound');
+  if (status === 409) headline = t('posts.deleteErrorConflict');
+  const detail = status === 409 && error instanceof Error && error.message !== '' ? error.message : null;
+  return { headline, detail };
+}
+
 export const SlotDetail = ({
   slot,
   accounts,
@@ -340,7 +360,9 @@ export const SlotDetail = ({
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
   const canDelete =
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired' || slot.status === 'awaiting_approval';
-  const mutationError = deleteSlot.isError ? deleteSlot.error?.message : null;
+  const mutationErrorCopy = deleteSlot.isError ? deleteSlotErrorCopy(deleteSlot.error, t) : null;
+  const mutationError = mutationErrorCopy?.headline ?? null;
+  const mutationErrorDetail = mutationErrorCopy?.detail ?? null;
 
   const handleDelete = (): void => {
     if (!armed) {
@@ -461,6 +483,7 @@ export const SlotDetail = ({
       {mutationError && (
         <p className="mt-6 rounded-xl bg-destructive-soft p-3 text-sm text-destructive" role="alert">
           {mutationError}
+          {mutationErrorDetail && <span className="mt-1 block">{mutationErrorDetail}</span>}
         </p>
       )}
 
@@ -484,14 +507,21 @@ export const SlotDetail = ({
   );
 };
 
-const DetailNotFound = ({ message }: { message?: string }) => {
+const DetailNotFound = ({ message, onRetry }: { message?: string; onRetry?: () => void }) => {
   const { t } = useI18n();
   return (
     <div className="mx-auto max-w-3xl py-16 text-center">
       <p className="text-sm font-semibold text-primary">{message ?? t('posts.notFound')}</p>
-      <Button asChild size="sm" className="mt-4">
-        <Link href="/posts">{t('posts.back')}</Link>
-      </Button>
+      <div className="mt-4 flex items-center justify-center gap-3">
+        <Button asChild size="sm">
+          <Link href="/posts">{t('posts.back')}</Link>
+        </Button>
+        {onRetry !== undefined && (
+          <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+            {t('posts.detailRetry')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 };

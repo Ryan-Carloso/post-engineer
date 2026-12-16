@@ -45,11 +45,11 @@ describe('resolvePersonaRef', () => {
     expect(outcome.kind === 'response' && body(outcome.response)).toContain('personas');
   });
 
-  it('returns candidates, not an error and not a guess, when several personas share the name', async () => {
+  it('returns candidates as an error response, not a guess, when several personas share the name', async () => {
     const { client: c } = client({ personas: { personas: [{ id: PERSONA_ID, name: 'Maria' }, { id: OTHER_ID, name: 'maria', niche: 'travel' }] } });
     const outcome = await resolvePersonaRef(c, 'Maria');
     if (outcome.kind !== 'response') throw new Error('expected a candidates response');
-    expect(outcome.response.isError).not.toBe(true);
+    expect(outcome.response.isError).toBe(true);
     const parsed = JSON.parse(body(outcome.response));
     expect(parsed.ambiguous).toBe(true);
     expect(parsed.actionTaken).toBe(false);
@@ -123,7 +123,7 @@ describe('resolveAccountRef', () => {
     const { client: c } = client({ accounts: shared });
     const wide = await resolveAccountRef(c, 'Maria');
     if (wide.kind !== 'response') throw new Error('expected candidates');
-    expect(wide.response.isError).not.toBe(true);
+    expect(wide.response.isError).toBe(true);
     expect(JSON.parse(body(wide.response)).candidates).toHaveLength(2);
     expect(await resolveAccountRef(c, 'Maria', 'instagram')).toMatchObject({ kind: 'ok', value: { provider: 'instagram', id: '9' } });
   });

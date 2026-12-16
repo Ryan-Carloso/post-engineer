@@ -2,14 +2,13 @@ import type { z } from 'zod';
 
 import type { PostEngineerClient } from './client.js';
 import { completeVideoUpload, createVideoUpload, publishUploadedVideo } from './client-publish-uploaded.js';
-import { ApiError, getErrorMessage } from './errors.js';
+import { apiErrorBody, ApiError, getErrorMessage } from './errors.js';
 import {
   CompleteVideoUploadSchema,
   CreateVideoUploadSchema,
   PublishUploadedVideoSchema,
 } from './publish-uploaded-shape.js';
 import { queuedPublishText } from './queued-publish.js';
-import { sanitizeEngineError } from './tools.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 export async function handleCreateVideoUpload(
@@ -52,11 +51,7 @@ export async function handlePublishUploadedVideo(
         content: [
           {
             type: 'text',
-            text: `Error publishing uploaded video: ${JSON.stringify({
-              code: error.code,
-              message: sanitizeEngineError(getErrorMessage(error)),
-              field: error.field,
-            })}`,
+            text: `Error publishing uploaded video: ${JSON.stringify(apiErrorBody(error, 'publish_video', 'publish_upload'))}`,
           },
         ],
         isError: true,

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MAX_UPLOAD_VIDEO_MB } from './limits.js';
 import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
-import { FIRST_COMMENT_PROVIDERS, SOCIAL_PROVIDERS, postsFirstComment } from './contracts/providers.js';
+import { FIRST_COMMENT_PROVIDERS, SOCIAL_PROVIDERS, isTitleProvider, postsFirstComment } from './contracts/providers.js';
 import { PERSONA_REF } from './refs.js';
 
 const FIRST_COMMENT_DESCRIPTION = `Required on comment networks: a comment the publisher posts on the new post right after it goes live, up to ${FIRST_COMMENT_MAX_LENGTH} characters. Posted on ${FIRST_COMMENT_PROVIDERS.join(', ')}; the other networks skip it. A failed comment never fails the post: the account result carries a warnings code (FIRST_COMMENT_FAILED, FIRST_COMMENT_RECONNECT_REQUIRED when the account was connected before the comment permission existed and must be reconnected, FIRST_COMMENT_UNSUPPORTED_CHAT for a Telegram channel, where a bot cannot comment; groups get a reply, FIRST_COMMENT_TOO_LONG over the network limit). It cannot be pinned.`;
@@ -92,4 +92,43 @@ export function requireFirstCommentForProvider(
   }
 }
 
-export const PublishVideoDirectSchema = z.object(PublishVideoDirectFields).strict().superRefine(requireFirstCommentForProvider);
+function requireProviderPublishFields(
+  value: {
+    provider: string;
+    title?: string;
+    description?: string;
+    tags?: string[];
+    privacyStatus?: string;
+    boardId?: string;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const blank = (field: string, text: string | undefined): void => {
+    if (text === undefined || text.trim().length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required for ${value.provider}.` });
+    }
+  };
+  if (isTitleProvider(value.provider)) {
+    blank('title', value.title);
+    blank('description', value.description);
+  }
+  if (value.provider === 'youtube') {
+    if (value.tags === undefined || value.tags.length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['tags'], message: 'tags is required for youtube.' });
+    }
+    if (value.privacyStatus === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['privacyStatus'],
+        message: 'privacyStatus is required for youtube.',
+      });
+    }
+  }
+  if (value.provider === 'pinterest') blank('boardId', value.boardId);
+}
+
+export const PublishVideoDirectSchema = z
+  .object(PublishVideoDirectFields)
+  .strict()
+  .superRefine(requireFirstCommentForProvider)
+  .superRefine(requireProviderPublishFields);

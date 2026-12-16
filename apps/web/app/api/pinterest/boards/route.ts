@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/api-error';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -18,7 +19,7 @@ async function getHandler(request: NextRequest) {
 
   const parsed = parseListPinterestBoardsQuery(new URL(request.url).searchParams);
   if (!parsed.ok) {
-    return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
+    return apiErrorResponse(400, parsed.error, { route: 'GET /api/pinterest/boards' });
   }
   const accountId = parsed.accountId;
 
@@ -30,13 +31,15 @@ async function getHandler(request: NextRequest) {
   } catch (error) {
     if (error instanceof PinterestError) {
       logger.warn('[pinterest/boards] Pinterest request failed', { metadata: { error: error.message } });
-      return NextResponse.json(
-        { success: false, error: 'Failed to list Pinterest boards.' },
-        { status: error.statusCode === 401 ? 401 : 502 },
-      );
+      return apiErrorResponse(error.statusCode === 401 ? 401 : 502, 'Failed to list Pinterest boards.', {
+        route: 'GET /api/pinterest/boards',
+      });
     }
     logger.error('[pinterest/boards] failed', error);
-    return NextResponse.json({ success: false, error: 'Failed to list Pinterest boards.' }, { status: 500 });
+    return apiErrorResponse(500, 'Failed to list Pinterest boards.', {
+      route: 'GET /api/pinterest/boards',
+      code: 'INTERNAL_ERROR',
+    });
   }
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   useApiKeysQuery,
   useCreateApiKeyMutation,
@@ -119,34 +119,80 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
             {revokeMutation.isError ? (
               <p role="alert" data-testid="revoke-api-key-error" className="mb-3 text-sm text-destructive">{t('apiKeys.revokeError')}</p>
             ) : null}
-            {query.isLoading ? (
-              <div className="flex justify-center py-6 text-faint"><SpinnerIcon /></div>
-            ) : query.isError ? (
-              <p className="py-4 text-sm text-destructive">{t('apiKeys.loadError')}</p>
-            ) : keys.length === 0 ? (
-              <div data-testid="api-keys-empty-state" className="rounded-xl border border-dashed border-line px-6 py-8 text-center">
-                <p className="text-sm font-bold text-ink">{t('apiKeys.emptyTitle')}</p>
-                <p className="mt-1 text-sm text-muted-text">{t('apiKeys.emptyDesc')}</p>
-              </div>
-            ) : (
-              <ApiKeysTable
-                keys={keys}
-                personas={personas}
-                busy={revokeMutation.isPending || updateMutation.isPending}
-                onEdit={(id) => {
-                  updateMutation.reset();
-                  setDialog(id);
-                }}
-                onRevoke={(id) => {
-                  if (!window.confirm(t('apiKeys.revokeConfirm'))) return;
-                  if (dialog === id) setDialog(null);
-                  revokeMutation.mutate(id);
-                }}
-              />
-            )}
+            <ApiKeysListBody
+              loading={query.isLoading}
+              failed={query.isError}
+              keys={keys}
+              personas={personas}
+              busy={revokeMutation.isPending || updateMutation.isPending}
+              onRetry={() => {
+                void query.refetch();
+              }}
+              onEdit={(id) => {
+                updateMutation.reset();
+                setDialog(id);
+              }}
+              onRevoke={(id) => {
+                if (!window.confirm(t('apiKeys.revokeConfirm'))) return;
+                if (dialog === id) setDialog(null);
+                revokeMutation.mutate(id);
+              }}
+            />
           </div>
         </details>
       </div>
     </section>
+  );
+}
+
+type ApiKeysTableProps = ComponentProps<typeof ApiKeysTable>;
+
+function ApiKeysListBody(props: {
+  loading: boolean;
+  failed: boolean;
+  keys: ApiKeysTableProps['keys'];
+  personas: ApiKeysTableProps['personas'];
+  busy: boolean;
+  onRetry: () => void;
+  onEdit: (id: string) => void;
+  onRevoke: (id: string) => void;
+}): ReactNode {
+  const { t } = useI18n();
+  if (props.loading) {
+    return <div className="flex justify-center py-6 text-faint"><SpinnerIcon /></div>;
+  }
+  if (props.failed) {
+    return (
+      <div className="py-4">
+        <p role="alert" className="text-sm text-destructive">{t('apiKeys.loadError')}</p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="mt-3"
+          data-testid="api-keys-retry"
+          onClick={props.onRetry}
+        >
+          {t('apiKeys.retry')}
+        </Button>
+      </div>
+    );
+  }
+  if (props.keys.length === 0) {
+    return (
+      <div data-testid="api-keys-empty-state" className="rounded-xl border border-dashed border-line px-6 py-8 text-center">
+        <p className="text-sm font-bold text-ink">{t('apiKeys.emptyTitle')}</p>
+        <p className="mt-1 text-sm text-muted-text">{t('apiKeys.emptyDesc')}</p>
+      </div>
+    );
+  }
+  return (
+    <ApiKeysTable
+      keys={props.keys}
+      personas={props.personas}
+      busy={props.busy}
+      onEdit={props.onEdit}
+      onRevoke={props.onRevoke}
+    />
   );
 }

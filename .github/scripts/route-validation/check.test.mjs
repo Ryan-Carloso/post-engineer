@@ -163,7 +163,7 @@ test('allowlist entries must carry a known method and kind, a real reason and no
   const entry = entryFor(ROUTE_FILE, 'POST');
   assert.deepEqual(parseAllowlist([entry]), { entries: [entry], errors: [] });
   const cases = [
-    [{ ...entry, method: 'DELETE' }, /method must be one of/],
+    [{ ...entry, method: 'GET' }, /method must be one of/],
     [{ ...entry, kind: 'because' }, /kind must be one of/],
     [{ ...entry, reason: 'too short' }, /reason must explain/],
     [{ ...entry, file: 'apps/web/lib/example.ts' }, /file must be a route file/],
@@ -177,6 +177,223 @@ test('allowlist entries must carry a known method and kind, a real reason and no
   }
   assert.match(parseAllowlist({}).errors[0], /must be a JSON array/);
   assert.match(parseAllowlist([entry, entry]).errors[0], /duplicates POST/);
+});
+
+test('validation is per handler: one validated handler does not bless its sibling', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      export const POST = async (request) => {
+        const body = await request.json();
+        validateExampleBody(body);
+        return new Response(body.name);
+      };
+      export const PATCH = async (request) => {
+        const body = await request.json();
+        return new Response(String(body.name));
+      };
+    `,
+  );
+  const violations = findViolations([scan], []);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].method, 'PATCH');
+});
+
+test('request.text() counts as a body read and JSON.parse alone is not validation', () => {
+  const unvalidated = scanSource(
+    ROUTE_FILE,
+    `
+      export const POST = async (request) => {
+        const body = JSON.parse(await request.text());
+        return new Response(String(body.name));
+      };
+    `,
+  );
+  assert.equal(findViolations([unvalidated], []).length, 1);
+
+  const validated = scanSource(
+    ROUTE_FILE,
+    `
+      export const POST = async (request) => {
+        const body = JSON.parse(await request.text());
+        const parsed = exampleSchema.safeParse(body);
+        return new Response(String(parsed.success));
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([validated], []), []);
+});
+
+test('NextResponse.json builds a response, not a body read', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        const id = request.nextUrl.searchParams.get('id');
+        return NextResponse.json({ id });
+      };
+    `,
+  );
+  assert.equal(scan.methods[0].hasBodyRead, false);
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('a DELETE handler that reads a body must validate it', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      export const DELETE = async (request) => {
+        const body = await request.json();
+        return new Response(String(body.name));
+      };
+    `,
+  );
+  const violations = findViolations([scan], []);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].method, 'DELETE');
+});
+
+test('validation inside a same-file helper the handler calls counts for that handler', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      async function readValidatedBody(request) {
+        const body = await request.json();
+        validateExampleBody(body);
+        return body;
+      }
+      export const POST = async (request) => {
+        const body = await readValidatedBody(request);
+        return new Response(body.name);
+      };
+    `,
+  );
+  assert.equal(scan.methods[0].validated, true);
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('a wrapped handler const resolves the wrapped same-file function', () => {
+  const unvalidated = scanSource(
+    ROUTE_FILE,
+    `
+      async function postHandler(request) {
+        const body = await request.json();
+        return new Response(String(body.name));
+      }
+      export const POST = withApiErrorReporting('POST /api/example', postHandler, {});
+    `,
+  );
+  assert.equal(unvalidated.methods.length, 1);
+  assert.equal(findViolations([unvalidated], []).length, 1);
+
+  const validated = scanSource(
+    ROUTE_FILE,
+    `
+      async function postHandler(request) {
+        const body = await request.json();
+        validateExampleBody(body);
+        return new Response(body.name);
+      }
+      export const POST = withApiErrorReporting('POST /api/example', postHandler, {});
+    `,
+  );
+  assert.deepEqual(findViolations([validated], []), []);
+});
+
+test('validation inside a nested arrow that is never called does not count', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      export const POST = async (request) => {
+        const body = await request.json();
+        const check = () => validateExampleBody(body);
+        return new Response(String(body.name));
+      };
+    `,
+  );
+  assert.equal(findViolations([scan], []).length, 1);
+});
+
+test('a validate call through a namespace object counts', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      export const POST = async (request) => {
+        const body = await request.json();
+        helpers.validateExampleBody(body);
+        return new Response(body.name);
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('a handler delegating the body read to an imported helper is judged by that helper', () => {
+  const helperFile = 'apps/web/app/api/example/read.ts';
+  const route = `
+    import { readExampleBody } from './read';
+    export const POST = async (request) => {
+      const body = await readExampleBody(request);
+      return new Response(String(body.name));
+    };
+  `;
+  const validatingHelper = `
+    export async function readExampleBody(request) {
+      const body = await request.json();
+      const parsed = exampleSchema.safeParse(body);
+      if (!parsed.success) throw new Error('invalid body');
+      return parsed.data;
+    }
+  `;
+  assert.deepEqual(
+    findViolations([scanSource(ROUTE_FILE, route), scanSource(helperFile, validatingHelper)], []),
+    [],
+  );
+
+  const readingOnlyHelper = `
+    export async function readExampleBody(request) {
+      return request.json();
+    }
+  `;
+  const violations = findViolations(
+    [scanSource(ROUTE_FILE, route), scanSource(helperFile, readingOnlyHelper)],
+    [],
+  );
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].method, 'POST');
+});
+
+test('a write before the validation call in the same handler is a violation even when validation exists', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      export const POST = async (request, supabase) => {
+        const body = await request.json();
+        await supabase.from('rows').insert({ name: body.name });
+        validateExampleBody(body);
+        return new Response('ok');
+      };
+    `,
+  );
+  const violations = findViolations([scan], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /writes before validating/);
+});
+
+test('validation before the write passes the order check', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      export const POST = async (request, supabase) => {
+        const body = await request.json();
+        validateExampleBody(body);
+        await supabase.from('rows').insert({ name: body.name });
+        return new Response('ok');
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([scan], []), []);
 });
 
 test('selectSources and isRouteFile keep production route closure files only', () => {

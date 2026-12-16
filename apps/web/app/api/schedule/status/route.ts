@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/api-error';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -100,11 +101,11 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const params = new URL(request.url).searchParams;
   const range = parseStatusRange(params);
   if (range.kind === 'error') {
-    return NextResponse.json({ success: false, error: range.message }, { status: 400 });
+    return apiErrorResponse(400, range.message, { route: 'GET /api/schedule/status', field: 'range' });
   }
   const persona = parseStatusPersonaId(params);
   if (persona.kind === 'error') {
-    return NextResponse.json({ success: false, error: persona.message }, { status: 400 });
+    return apiErrorResponse(400, persona.message, { route: 'GET /api/schedule/status', field: 'personaId' });
   }
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -123,10 +124,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
     persona.kind === 'persona' ? persona.personaId : null,
   );
   if (visible.kind === 'error') {
-    return NextResponse.json(
-      { success: false, error: 'Failed to load schedule status.' },
-      { status: 500 },
-    );
+    return apiErrorResponse(500, 'Failed to load schedule status.', {
+      route: 'GET /api/schedule/status',
+      code: 'INTERNAL_ERROR',
+    });
   }
   const scheduleIds = visible.kind === 'only' ? visible.scheduleIds : null;
   if (scheduleIds !== null && scheduleIds.length === 0) {
@@ -149,10 +150,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
     const { data, error } = await rangeQuery.limit(RANGE_MAX_SLOTS + 1);
     if (error) {
       logger.error('[api/schedule/status] range query failed', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to load schedule status.' },
-        { status: 500 },
-      );
+      return apiErrorResponse(500, 'Failed to load schedule status.', {
+        route: 'GET /api/schedule/status',
+        code: 'INTERNAL_ERROR',
+      });
     }
     const rows = data ?? [];
     const truncated = rows.length > RANGE_MAX_SLOTS;
@@ -230,10 +231,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
       anyPost: anyPost.error,
       awaitingCount: awaitingCountResult.error,
     });
-    return NextResponse.json(
-      { success: false, error: 'Failed to load schedule status.' },
-      { status: 500 },
-    );
+    return apiErrorResponse(500, 'Failed to load schedule status.', {
+      route: 'GET /api/schedule/status',
+      code: 'INTERNAL_ERROR',
+    });
   }
   const awaitingRows = presentPublishRows(awaiting.data ?? []);
   const serviceOf = () =>

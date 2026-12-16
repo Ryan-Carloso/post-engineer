@@ -324,6 +324,7 @@ function LifeWindowCharts({ model }: { model: PerformanceModel }): React.ReactEl
       personaLabel={model.labelPersona}
       rowTitle={(row) => metricRowTitle(row, model.formatDate)}
       onSelectRow={(row) => scrollToMetricRow(row, model.setView)}
+      onRetry={() => void model.metricsQuery.refetch()}
     />
   );
 }

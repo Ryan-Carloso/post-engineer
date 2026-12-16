@@ -1,7 +1,15 @@
 'use client';
 
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { PostDetail } from './api';
 import { parseJsonBody, throwForBadResponse } from './api-response';
+import {
+  patchPostDetailSlot,
+  patchSlotLists,
+  restorePostDetail,
+  restoreSlotLists,
+  snapshotPostDetail,
+} from './slot-optimistic';
 
 interface SlotDecisionResponse {
   success: boolean;
@@ -41,27 +49,50 @@ function invalidateSlotQueries(queryClient: QueryClient, slotId: string): void {
   void queryClient.invalidateQueries({ queryKey: ['post-detail', slotId] });
 }
 
-export function useApproveSlotMutation() {
+type SlotDecision = 'approve' | 'reject' | 'retry';
+
+const OPTIMISTIC_SLOT_STATUS: Record<SlotDecision, PostDetail['slot']['status']> = {
+  approve: 'ready',
+  reject: 'cancelled',
+  retry: 'ready',
+};
+
+function useSlotDecisionMutation(decision: SlotDecision, mutationKey?: readonly unknown[]) {
   const queryClient = useQueryClient();
+  let mutationFn: (slotId: string) => Promise<string>;
+  if (decision === 'approve') {
+    mutationFn = approveSlot;
+  } else if (decision === 'reject') {
+    mutationFn = rejectSlot;
+  } else {
+    mutationFn = retrySlot;
+  }
   return useMutation({
-    mutationFn: approveSlot,
+    ...(mutationKey === undefined ? {} : { mutationKey }),
+    mutationFn,
+    onMutate: async (slotId: string) => {
+      const snapshot = await snapshotPostDetail(queryClient, slotId);
+      const status = OPTIMISTIC_SLOT_STATUS[decision];
+      patchPostDetailSlot(queryClient, slotId, (slot) => ({ ...slot, status }));
+      const listSnapshot = patchSlotLists(queryClient, slotId, { status });
+      return { snapshot, listSnapshot };
+    },
+    onError: (_error, slotId, context) => {
+      restorePostDetail(queryClient, slotId, context?.snapshot);
+      restoreSlotLists(queryClient, context?.listSnapshot);
+    },
     onSuccess: (_data, slotId) => invalidateSlotQueries(queryClient, slotId),
   });
+}
+
+export function useApproveSlotMutation() {
+  return useSlotDecisionMutation('approve');
 }
 
 export function useRetrySlotMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: RETRY_SLOT_MUTATION_KEY,
-    mutationFn: retrySlot,
-    onSuccess: (_data, slotId) => invalidateSlotQueries(queryClient, slotId),
-  });
+  return useSlotDecisionMutation('retry', RETRY_SLOT_MUTATION_KEY);
 }
 
 export function useRejectSlotMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: rejectSlot,
-    onSuccess: (_data, slotId) => invalidateSlotQueries(queryClient, slotId),
-  });
+  return useSlotDecisionMutation('reject');
 }

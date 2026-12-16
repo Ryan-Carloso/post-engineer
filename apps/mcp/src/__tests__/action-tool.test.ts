@@ -69,6 +69,49 @@ describe('actionDescription', () => {
 });
 
 describe('byAction', () => {
+  it('refuses conflicting synonym values instead of silently dropping one', async () => {
+    const seen: unknown[] = [];
+    const specs = { get: { personaId: z.string().min(1).describe('Persona id.') } };
+    const run = byAction(
+      {
+        get: async (args) => {
+          seen.push(args);
+          return { content: [{ type: 'text', text: 'ok' }] };
+        },
+      },
+      specs,
+      'things',
+    );
+
+    const conflict = await run({ action: 'get', persona: 'one', personaId: 'two' });
+    expect(conflict.isError).toBe(true);
+    expect(text(conflict)).toContain('"persona" and "personaId" name the same field');
+    expect(seen).toEqual([]);
+
+    const agreed = await run({ action: 'get', persona: 'one', personaId: 'one' });
+    expect(agreed.isError).toBeFalsy();
+    expect(seen).toEqual([{ personaId: 'one' }]);
+  });
+
+  it('formats a thrown handler error with tool and action and scrubs secrets', async () => {
+    const specs = { get: { personaId: z.string().min(1).describe('Persona id.') } };
+    const run = byAction(
+      {
+        get: async () => {
+          throw new Error('Bearer super-secret-token failed');
+        },
+      },
+      specs,
+      'things',
+    );
+
+    const response = await run({ action: 'get', personaId: 'one' });
+    expect(response.isError).toBe(true);
+    expect(text(response)).toContain('Error in things · get:');
+    expect(text(response)).toContain('Bearer [redacted]');
+    expect(text(response)).not.toContain('super-secret-token');
+  });
+
   it('rejects a handler set that does not match the action specs, so a typo cannot ship', () => {
     expect(() => byAction({ list: async () => ({ content: [] }) } as never, SPECS, 'things')).toThrow(/create, remove/);
     expect(() => byAction({ ...handlers([]), extra: async () => ({ content: [] }) } as never, SPECS, 'things')).toThrow(/extra/);
@@ -112,7 +155,7 @@ describe('byAction', () => {
   it('applies the per-action limits, not just the advertised flat field', async () => {
     const response = await byAction(handlers([]), SPECS, 'things')({ action: 'list', limit: 99 });
     expect(response.isError).toBe(true);
-    expect(text(response)).toContain('limit');
+    expect(text(response)).toMatch(/limit:.*<=10/);
   });
 
   it('rejects an unknown action without calling any handler', async () => {

@@ -68,8 +68,28 @@ export function useSavePersonaPipelineMutation(personaId: string | null) {
       if (personaId === null) return Promise.resolve({ ok: false } as PipelineLoadResult);
       return savePersonaPipeline(personaId, graph);
     },
-    onSuccess: (saved) => {
-      if (!saved.ok || personaId === null) return;
+    onMutate: async (graph) => {
+      await queryClient.cancelQueries({ queryKey: [QUERY_KEY, personaId] });
+      const snapshot = queryClient.getQueryData<PipelineLoadResult>([QUERY_KEY, personaId]);
+      if (snapshot?.ok === true) {
+        const optimistic: PipelineLoadResult = { ok: true, value: { ...snapshot.value, graph } };
+        queryClient.setQueryData<PipelineLoadResult>([QUERY_KEY, personaId], optimistic);
+      }
+      return { snapshot };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.snapshot !== undefined) {
+        queryClient.setQueryData([QUERY_KEY, personaId], context.snapshot);
+      }
+    },
+    onSuccess: (saved, _variables, context) => {
+      if (!saved.ok) {
+        if (context?.snapshot !== undefined) {
+          queryClient.setQueryData([QUERY_KEY, personaId], context.snapshot);
+        }
+        return;
+      }
+      if (personaId === null) return;
       queryClient.setQueryData([QUERY_KEY, personaId], (current: PipelineLoadResult | undefined) => {
         if (current === undefined || !current.ok) return { ok: true, value: saved.value };
         return { ok: true, value: { ...saved.value, counts: current.value.counts } };

@@ -25,6 +25,14 @@ import {
   type SlotMedia,
 } from './slot-detail';
 import { parseJsonBody, throwForBadResponse } from './api-response';
+import {
+  patchPostDetailSlot,
+  patchSlotLists,
+  removeSlotFromLists,
+  restorePostDetail,
+  restoreSlotLists,
+  snapshotPostDetail,
+} from './slot-optimistic';
 import type { PersonaRecord } from './persona-record';
 import type { LiveCountView } from '@/lib/contracts/metrics';
 import { PersonaPhotoUploadError, withUploadedPhoto } from './persona-photo-client';
@@ -148,6 +156,7 @@ export async function deletePersona(personaId: string): Promise<DeletePersonaRes
 export interface UpdatePersonaResult {
   success: boolean;
   error?: string;
+  code?: string;
 }
 
 export interface UpdatePersonaInput {
@@ -168,7 +177,7 @@ export async function updatePersona(
   if (!response.ok) {
     notifyIfSessionExpired(response);
     const parsed = await parseErrorResponse(response, `Update request failed (${response.status}).`);
-    return { success: false, error: parsed.error };
+    return { success: false, error: parsed.error, code: parsed.code };
   }
   try {
     return (await response.json()) as UpdatePersonaResult;
@@ -184,6 +193,7 @@ export function useUpdatePersonaMutation() {
       updatePersona(input.personaId, input.formData),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['persona-list'] });
+      void queryClient.invalidateQueries({ queryKey: ['personas'] });
     },
   });
 }
@@ -239,11 +249,40 @@ export async function disconnectAccount(
   return response.json();
 }
 
+interface SocialAccountsPayload {
+  authenticated: boolean;
+  accounts: Array<{ provider: string; providerAccountId: string }>;
+}
+
 export function useDisconnectAccountMutation(provider: DisconnectableProvider) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: DisconnectAccountInput) => disconnectAccount(provider, input.providerAccountId),
-    onSuccess: (_data, input) => {
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ['social-accounts'] });
+      const snapshot = queryClient.getQueryData<SocialAccountsPayload>(['social-accounts']);
+      if (snapshot !== undefined) {
+        queryClient.setQueryData<SocialAccountsPayload>(['social-accounts'], {
+          ...snapshot,
+          accounts: snapshot.accounts.filter(
+            (account) => !(account.provider === provider && account.providerAccountId === input.providerAccountId),
+          ),
+        });
+      }
+      return { snapshot };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.snapshot !== undefined) {
+        queryClient.setQueryData(['social-accounts'], context.snapshot);
+      }
+    },
+    onSuccess: (data, input, context) => {
+      if (!data.success) {
+        if (context?.snapshot !== undefined) {
+          queryClient.setQueryData(['social-accounts'], context.snapshot);
+        }
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: ['social-accounts'] });
       useUploadStore.getState().deselectAccount(provider, input.providerAccountId);
     },
@@ -329,6 +368,24 @@ export function useUpdateSlotMutation() {
   return useMutation({
     mutationFn: ({ slotId, title, description }: { slotId: string; title?: string; description?: string }) =>
       updateSlotFields(slotId, { title, description }),
+    onMutate: async (variables) => {
+      const snapshot = await snapshotPostDetail(queryClient, variables.slotId);
+      const patch: Record<string, unknown> = {};
+      if (variables.title !== undefined) patch.title = variables.title;
+      if (variables.description !== undefined) patch.description = variables.description;
+      patchPostDetailSlot(queryClient, variables.slotId, (slot) => {
+        const next = { ...slot };
+        if (variables.title !== undefined) next.title = variables.title;
+        if (variables.description !== undefined) next.description = variables.description;
+        return next;
+      });
+      const listSnapshot = patchSlotLists(queryClient, variables.slotId, patch);
+      return { snapshot, listSnapshot };
+    },
+    onError: (_error, variables, context) => {
+      restorePostDetail(queryClient, variables.slotId, context?.snapshot);
+      restoreSlotLists(queryClient, context?.listSnapshot);
+    },
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
       void queryClient.invalidateQueries({ queryKey: ['post-detail', variables.slotId] });
@@ -340,6 +397,15 @@ export function useDeleteSlotMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteSlot,
+    onMutate: async (slotId) => {
+      const snapshot = await snapshotPostDetail(queryClient, slotId);
+      const listSnapshot = removeSlotFromLists(queryClient, slotId);
+      return { snapshot, listSnapshot };
+    },
+    onError: (_error, slotId, context) => {
+      restorePostDetail(queryClient, slotId, context?.snapshot);
+      restoreSlotLists(queryClient, context?.listSnapshot);
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
     },

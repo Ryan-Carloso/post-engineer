@@ -55,14 +55,16 @@ describe('noticesFromOutcomes', () => {
     ]);
   });
 
-  it('does not surface publish_unknown without the stored requiresUser flag', () => {
+  it('forces requiresUser for publish_unknown even on legacy rows without the stored flag', () => {
     const notice = 'Fanvue may already have published this video, but the publish record was lost.';
     const { userNotices, providerFailures } = noticesFromOutcomes([
       { provider: 'fanvue', accountId: 'f1', status: 'failed', code: 'publish_unknown', requiresUser: false, notice },
     ]);
-    expect(userNotices).toEqual([]);
+    expect(userNotices).toEqual([
+      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', requiresUser: true, notice },
+    ]);
     expect(providerFailures).toEqual([
-      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: false, notice },
+      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: true, notice },
     ]);
   });
 

@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { withToolCall } from './analytics.js';
+import { getErrorMessage, sanitizeEngineError } from './errors.js';
 import type { McpToolResponse } from './tools-call.js';
 
 export type ActionShape = Record<string, z.ZodType>;
@@ -286,16 +287,38 @@ export function byAction<TSpecs extends ActionSpecs>(
     }
     const spec = specs[action];
     const fields: Record<string, unknown> = {};
+    const conflicts: string[] = [];
+    const seenCanonical = new Map<string, { key: string; value: unknown }>();
     for (const [key, value] of Object.entries(rest)) {
       const canonical = synonymOf(key, spec, groups);
+      const resolved = canonical ?? key;
+      const previous = seenCanonical.get(resolved);
+      if (
+        previous !== undefined &&
+        previous.key !== key &&
+        previous.value !== value &&
+        JSON.stringify(previous.value) !== JSON.stringify(value)
+      ) {
+        conflicts.push(`"${previous.key}" and "${key}" name the same field but carry different values`);
+      }
+      if (previous === undefined) seenCanonical.set(resolved, { key, value });
       if (canonical === undefined) fields[key] = value;
       else if (!(canonical in rest)) fields[canonical] = value;
+    }
+    if (conflicts.length > 0) {
+      return errorResponse(`Error in ${tool} · ${action}: ${conflicts[0]}. Send only one of them.`);
     }
     const parsed = schema.safeParse(fields);
     if (!parsed.success) {
       return errorResponse(`Error in ${tool} · ${action}: ${describeIssues(parsed.error.issues, action, spec, ownersOf)}`);
     }
-    return withToolCall(tool, action, () => handler(parsed.data as never));
+    try {
+      return await withToolCall(tool, action, () => handler(parsed.data as never));
+    } catch (error) {
+      return errorResponse(
+        `Error in ${tool} · ${action}: ${sanitizeEngineError(getErrorMessage(error))}`,
+      );
+    }
   };
 }
 

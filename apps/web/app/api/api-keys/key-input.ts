@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/api-error';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { storedPersonaIds } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
@@ -39,14 +40,17 @@ export async function rejectUnownedPersonas(
     .in('id', personaIds);
   if (error) {
     logger.error('[api/api-keys] persona ownership check failed', error);
-    return NextResponse.json({ success: false, error: 'Failed to verify personas.' }, { status: 500 });
+    return apiErrorResponse(500, 'Failed to verify personas.', {
+      route: 'POST /api/api-keys',
+      code: 'INTERNAL_ERROR',
+    });
   }
   const ownedIds = new Set((data ?? []).map((p) => p.id as string));
   if (personaIds.some((id) => !ownedIds.has(id))) {
-    return NextResponse.json(
-      { success: false, error: 'personaIds must reference only your own personas.' },
-      { status: 400 },
-    );
+    return apiErrorResponse(400, 'personaIds must reference only your own personas.', {
+      route: 'POST /api/api-keys',
+      field: 'personaIds',
+    });
   }
   return null;
 }

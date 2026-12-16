@@ -17,7 +17,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 vi.mock('@/lib/logger', () => ({
-  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+  logger: { error: vi.fn(() => 'test-log-id'), warn: vi.fn(() => 'test-log-id'), info: vi.fn() },
 }));
 
 import { GET } from '../route';
@@ -1087,14 +1087,16 @@ describe('GET failure handling', () => {
     const { response } = await getWithFailures({ upcomingError: { message: 'db down' } });
     expect(response.status).toBe(500);
     const body = await response.json();
-    expect(body).toEqual({ success: false, error: 'Failed to load schedule status.' });
+    expect(body).toMatchObject({ success: false, error: 'Failed to load schedule status.', code: 'INTERNAL_ERROR' });
+    expect(typeof body.errorId).toBe('string');
   });
 
   it('returns 500 when the recent query fails', async () => {
     const { response } = await getWithFailures({ recentError: { message: 'db down' } });
     expect(response.status).toBe(500);
     const body = await response.json();
-    expect(body).toEqual({ success: false, error: 'Failed to load schedule status.' });
+    expect(body).toMatchObject({ success: false, error: 'Failed to load schedule status.', code: 'INTERNAL_ERROR' });
+    expect(typeof body.errorId).toBe('string');
   });
 
   it('returns 500 when the scoped schedule lookup fails', async () => {
@@ -1104,7 +1106,8 @@ describe('GET failure handling', () => {
     });
     expect(response.status).toBe(500);
     const body = await response.json();
-    expect(body).toEqual({ success: false, error: 'Failed to load schedule status.' });
+    expect(body).toMatchObject({ success: false, error: 'Failed to load schedule status.', code: 'INTERNAL_ERROR' });
+    expect(typeof body.errorId).toBe('string');
     expect(client.from).not.toHaveBeenCalledWith('scheduled_posts');
   });
 

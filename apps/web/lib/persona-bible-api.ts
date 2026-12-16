@@ -66,10 +66,26 @@ export function usePersonaBibleQuery(personaId: string | null) {
 
 export function useSavePersonaBibleMutation(personaId: string | null) {
   const queryClient = useQueryClient();
-  return useMutation<PersonaBibleState, Error, PersonaBible | null>({
+  return useMutation<PersonaBibleState, Error, PersonaBible | null, { snapshot: PersonaBibleState | undefined }>({
     mutationFn: (bible) => {
       if (personaId === null) throw new Error('personaId is required.');
       return savePersonaBible(personaId, bible);
+    },
+    onMutate: async (bible) => {
+      await queryClient.cancelQueries({ queryKey: [PERSONA_BIBLE_QUERY_KEY, personaId] });
+      const snapshot = queryClient.getQueryData<PersonaBibleState>([PERSONA_BIBLE_QUERY_KEY, personaId]);
+      if (snapshot !== undefined) {
+        queryClient.setQueryData<PersonaBibleState>([PERSONA_BIBLE_QUERY_KEY, personaId], {
+          bible,
+          bibleUpdatedAt: snapshot.bibleUpdatedAt,
+        });
+      }
+      return { snapshot };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.snapshot !== undefined) {
+        queryClient.setQueryData([PERSONA_BIBLE_QUERY_KEY, personaId], context.snapshot);
+      }
     },
     onSuccess: (saved) => {
       queryClient.setQueryData([PERSONA_BIBLE_QUERY_KEY, personaId], saved);

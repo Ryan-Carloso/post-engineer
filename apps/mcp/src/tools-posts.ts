@@ -14,6 +14,7 @@ import {
   YOUTUBE_VIDEO_ID,
 } from './limits.js';
 import { resolveAccountRef, resolvePersonaRef } from './refs.js';
+import { getErrorMessage } from './errors.js';
 import { presentPostList, presentPostRange } from './response-shape.js';
 import { presentSlotDetail } from './slot-detail-present.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
@@ -114,6 +115,15 @@ export type GetLast24hMetricsArgs = ShapeArgs<typeof GetLast24hMetricsShape>;
 type ResolvedQuery<TSchema extends z.ZodType> = { kind: 'ok'; value: z.infer<TSchema> } | { kind: 'response'; response: McpToolResponse };
 
 async function resolveMetricsQuery<TSchema extends z.ZodType>(client: PostEngineerClient, schema: TSchema, args: PersonaQuery, verb: string): Promise<ResolvedQuery<TSchema>> {
+  const preliminaryArgs =
+    args.persona !== undefined && args.persona !== METRICS_NONE && !UUID.test(args.persona)
+      ? { ...args, persona: '00000000-0000-4000-8000-000000000000' }
+      : args;
+  const preliminary = schema.safeParse(preliminaryArgs);
+  if (!preliminary.success) {
+    const problems = preliminary.error.issues.map((issue) => `${issue.path.map(String).join('.') || '(input)'}: ${issue.message}`).join('; ');
+    return { kind: 'response', response: { content: [{ type: 'text', text: `Error ${verb}: ${problems}` }], isError: true } };
+  }
   let persona: string | undefined = args.persona;
   if (persona !== undefined && persona !== METRICS_NONE && !UUID.test(persona)) {
     const outcome = await resolvePersonaRef(client, persona);
@@ -218,12 +228,17 @@ type PostRow = Record<string, unknown>;
 
 async function scheduleOwners(
   client: PostEngineerClient,
-): Promise<{ owners: Map<string, { personaId?: string; persona?: string }>; personas: Map<string, string> }> {
+): Promise<{
+  owners: Map<string, { personaId?: string; persona?: string }>;
+  personas: Map<string, string>;
+  listingError: unknown;
+}> {
   const owners = new Map<string, { personaId?: string; persona?: string }>();
   const personas = new Map<string, string>();
+  let listingError: unknown = null;
   try {
     if (typeof client.listSchedules !== 'function' || typeof client.listPersonas !== 'function') {
-      return { owners, personas };
+      return { owners, personas, listingError };
     }
     const [schedules, listing] = await Promise.all([client.listSchedules(), client.listPersonas()]);
     for (const persona of listing.personas) personas.set(persona.id, persona.name);
@@ -231,9 +246,10 @@ async function scheduleOwners(
       const personaId = schedule.persona_id ?? undefined;
       owners.set(schedule.id, { personaId, persona: personaId === undefined ? undefined : personas.get(personaId) });
     }
-  } catch {
+  } catch (error) {
+    listingError = error;
   }
-  return { owners, personas };
+  return { owners, personas, listingError };
 }
 
 function rowsOf(listing: Record<string, unknown>): PostRow[] {
@@ -247,9 +263,15 @@ function rowsOf(listing: Record<string, unknown>): PostRow[] {
 function resolveWantedPersona(
   wanted: string,
   personas: ReadonlyMap<string, string>,
+  listingError: unknown = null,
 ): { personaId: string; persona: string } {
   const match = [...personas].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
   if (match === undefined) {
+    if (listingError !== null) {
+      throw new Error(
+        `Error listing personas to resolve "${wanted}": ${getErrorMessage(listingError)}. Call personas (action: list) directly and pass the persona id.`,
+      );
+    }
     throw new Error(
       `unknown persona "${wanted}". personas (action: list) shows them: ${[...personas].map(([, name]) => name).join(', ') || 'none yet'}.`,
     );
@@ -283,8 +305,8 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
   }
   const { from, to, limit, persona: wanted } = parsed.data;
   return handleLibraryCall(async () => {
-    const { owners, personas } = await scheduleOwners(client);
-    const resolved = wanted === undefined ? undefined : resolveWantedPersona(wanted, personas);
+    const { owners, personas, listingError } = await scheduleOwners(client);
+    const resolved = wanted === undefined ? undefined : resolveWantedPersona(wanted, personas, listingError);
     const raw = from !== undefined && to !== undefined
       ? await listPostsInRange(client, { from, to, personaId: resolved?.personaId }).then(presentPostRange)
       : await client.listPosts(limit, resolved?.personaId).then(presentPostList);

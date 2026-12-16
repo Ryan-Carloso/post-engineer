@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CheckCircle2, FileText } from 'lucide-react';
 
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ScriptReviewCard } from '@/components/ui/script-review-card';
 import { usePersonasQuery } from '@/lib/api';
@@ -65,7 +66,23 @@ export function ScriptsList({ personaId }: { personaId?: string }) {
           <div className="skeleton-shimmer h-48 w-full rounded-2xl" />
         </div>
       ) : drafts.isError ? (
-        <EmptyState icon={FileText} title={t('scripts.loadError')} description={t('scripts.loadErrorBody')} />
+        <EmptyState
+          icon={FileText}
+          title={t('scripts.loadError')}
+          description={t('scripts.loadErrorBody')}
+          action={
+            <Button
+              type="button"
+              size="sm"
+              data-testid="scripts-retry"
+              onClick={() => {
+                void drafts.refetch();
+              }}
+            >
+              {t('scripts.retry')}
+            </Button>
+          }
+        />
       ) : scripts.length === 0 ? (
         <EmptyState icon={CheckCircle2} title={t('scripts.emptyTitle')} description={t('scripts.emptyBody')} />
       ) : (
@@ -80,7 +97,7 @@ export function ScriptsList({ personaId }: { personaId?: string }) {
               key={script.id}
               script={script}
               personaName={personaName(script.personaId)}
-              pending={review.isPending}
+              pending={review.isPending && review.variables?.id === script.id}
               listen={{
                 languageOptions: speech.languageOptions,
                 language: speech.language,

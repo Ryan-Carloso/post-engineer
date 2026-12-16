@@ -10,7 +10,11 @@ export const BASELINE_PATH = '.github/scripts/no-masking/baseline.json';
 export const NULLISH_EMPTY_SINGLE = /\?\?\s*''/g;
 export const NULLISH_EMPTY_DOUBLE = /\?\?\s*""/g;
 export const NULLISH_EMPTY_ARRAY = /\?\?\s*\[\s*\]/g;
-export const EMPTY_CATCH = /catch\s*(\([^)]*\)\s*)?\{\s*\}/g;
+export const EMPTY_CATCH = /catch\s*(\([^)]*\)\s*)?\{(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*\}/g;
+export const OR_EMPTY_SINGLE = /\|\|\s*''/g;
+export const OR_EMPTY_DOUBLE = /\|\|\s*""/g;
+export const OR_EMPTY_ARRAY = /\|\|\s*\[\s*\]/g;
+export const EMPTY_CATCH_CALLBACK = /\.catch\(\s*\(\s*\)\s*=>\s*\{\s*\}\s*\)/g;
 
 const SOURCE_FILE = /\.(ts|tsx)$/;
 const NOT_PRODUCTION = /(^|\/)__tests__\/|\.test\.(ts|tsx)$|(^|\/)database\.gen\.ts$/;
@@ -19,6 +23,10 @@ const PATTERNS = [
   ['nullishEmptyDouble', NULLISH_EMPTY_DOUBLE],
   ['nullishEmptyArray', NULLISH_EMPTY_ARRAY],
   ['emptyCatch', EMPTY_CATCH],
+  ['orEmptySingle', OR_EMPTY_SINGLE],
+  ['orEmptyDouble', OR_EMPTY_DOUBLE],
+  ['orEmptyArray', OR_EMPTY_ARRAY],
+  ['emptyCatchCallback', EMPTY_CATCH_CALLBACK],
 ];
 
 export function selectSources(paths) {
@@ -69,17 +77,30 @@ export function findViolations(current, baseline) {
       },
     ];
   }
-  if (currentTotal > baselineTotal) {
-    return [
-      {
-        file: BASELINE_PATH,
-        line: 1,
-        message:
-          `masking count ${currentTotal} exceeds baseline ${baselineTotal}; ` +
-          `remove the new ?? '' / ?? "" / ?? [] fallback or empty catch instead of raising the baseline`,
-      },
-    ];
+  const violations = [];
+  if (baseline !== null && typeof baseline === 'object' && current !== null && typeof current === 'object') {
+    for (const [key] of PATTERNS) {
+      const base = typeof baseline[key] === 'number' ? baseline[key] : 0;
+      const now = typeof current[key] === 'number' ? current[key] : 0;
+      if (now > base) {
+        violations.push({
+          file: BASELINE_PATH,
+          line: 1,
+          message: `masking pattern ${key} count ${now} exceeds baseline ${base}; remove the new masking site instead of raising the baseline`,
+        });
+      }
+    }
   }
+  if (currentTotal > baselineTotal) {
+    violations.push({
+      file: BASELINE_PATH,
+      line: 1,
+      message:
+        `masking count ${currentTotal} exceeds baseline ${baselineTotal}; ` +
+        `remove the new ?? '' / ?? "" / ?? [] fallback or empty catch instead of raising the baseline`,
+    });
+  }
+  if (violations.length > 0) return violations;
   if (currentTotal < baselineTotal) {
     return [
       {
@@ -96,16 +117,25 @@ export function findViolations(current, baseline) {
 
 export function parseBaseline(data) {
   if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    return { total: null, errors: [`${BASELINE_PATH} must be an object with a "total" number`] };
+    return { total: null, patterns: null, errors: [`${BASELINE_PATH} must be an object with a "total" number`] };
   }
-  const keys = Object.keys(data).sort().join(',');
-  if (keys !== 'total') {
-    return { total: null, errors: [`${BASELINE_PATH} must have exactly the key total (got ${keys})`] };
+  const allowed = new Set(['total', ...PATTERNS.map(([key]) => key)]);
+  const unknown = Object.keys(data).filter((key) => !allowed.has(key));
+  if (unknown.length > 0) {
+    return { total: null, patterns: null, errors: [`${BASELINE_PATH} has unknown baseline key(s): ${unknown.join(', ')}`] };
   }
   if (typeof data.total !== 'number' || !Number.isInteger(data.total) || data.total < 0) {
-    return { total: null, errors: [`${BASELINE_PATH}.total must be a non-negative integer`] };
+    return { total: null, patterns: null, errors: [`${BASELINE_PATH}.total must be a non-negative integer`] };
   }
-  return { total: data.total, errors: [] };
+  const patterns = {};
+  for (const [key] of PATTERNS) {
+    const value = data[key];
+    if (value !== undefined && (typeof value !== 'number' || !Number.isInteger(value) || value < 0)) {
+      return { total: null, patterns: null, errors: [`${BASELINE_PATH}.${key} must be a non-negative integer`] };
+    }
+    patterns[key] = value === undefined ? null : value;
+  }
+  return { total: data.total, patterns, errors: [] };
 }
 
 export function run(root) {
@@ -116,15 +146,17 @@ export function run(root) {
     .split('\n')
     .filter(Boolean);
   const files = selectSources(tracked);
-  const counts = { nullishEmptySingle: 0, nullishEmptyDouble: 0, nullishEmptyArray: 0, emptyCatch: 0, total: 0 };
+  const counts = { total: 0 };
+  for (const [key] of PATTERNS) counts[key] = 0;
   for (const file of files) {
     const perFile = countMasking(readFileSync(join(root, file), 'utf8'));
     for (const key of Object.keys(counts)) counts[key] += perFile[key];
   }
-  const { total, errors } = parseBaseline(JSON.parse(readFileSync(join(root, BASELINE_PATH), 'utf8')));
+  const { total, patterns, errors } = parseBaseline(JSON.parse(readFileSync(join(root, BASELINE_PATH), 'utf8')));
+  const baselineArg = patterns === null ? total : { ...patterns, total };
   const violations = [
     ...errors.map((message) => ({ file: BASELINE_PATH, line: 1, message })),
-    ...(total === null ? [] : findViolations(counts, total)),
+    ...(total === null ? [] : findViolations(counts, baselineArg)),
   ];
   return { files, counts, baseline: total, violations };
 }
@@ -137,7 +169,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   console.log(
     `no-masking: ${counts.total} masking site(s) ` +
-      `(?? '' ${counts.nullishEmptySingle}, ?? "" ${counts.nullishEmptyDouble}, ?? [] ${counts.nullishEmptyArray}, empty catch ${counts.emptyCatch}), ` +
+      `(?? '' ${counts.nullishEmptySingle}, ?? "" ${counts.nullishEmptyDouble}, ?? [] ${counts.nullishEmptyArray}, empty catch ${counts.emptyCatch}, || '' ${counts.orEmptySingle}, || "" ${counts.orEmptyDouble}, || [] ${counts.orEmptyArray}, empty catch callback ${counts.emptyCatchCallback}), ` +
       `baseline ${baseline}, ${violations.length} violation(s)`,
   );
   process.exit(violations.length === 0 ? 0 : 1);

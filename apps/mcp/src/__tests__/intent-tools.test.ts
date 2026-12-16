@@ -107,7 +107,7 @@ describe('accounts', () => {
   it('answers an ambiguous name with candidates and disconnects nothing', async () => {
     const { call, seen } = setup({ 'GET /api/account': ACCOUNTS });
     const result = await call('accounts_write', { action: 'disconnect', account: 'maria' });
-    expect(result.isError).toBe(false);
+    expect(result.isError).toBe(true);
     expect(JSON.parse(result.text)).toMatchObject({ ambiguous: true, actionTaken: false });
     expect(seen.some((request) => request.method === 'DELETE')).toBe(false);
   });

@@ -457,7 +457,7 @@ describe('publishSlotAccounts', () => {
     });
     const result = await setup(slot, publish).run();
     expect(publish).not.toHaveBeenCalled();
-    expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'publish_rejected' });
+    expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'content_rejected' });
     expect(result.providerFailures).toEqual([]);
     expect(result.firstError).toBe('pinterest publish requires a board id');
   });
@@ -604,7 +604,7 @@ describe('publishSlotAccounts', () => {
     );
     const slot = makeSlot({ schedule: makeSchedule({ personaId: null, accountIds: emptyAccountIds() }) });
     const result = await setup(slot, publish).run();
-    expect(result.outcomes[0]).toMatchObject({ accountId: '', status: 'failed', code: 'publish_rejected' });
+    expect(result.outcomes[0]).toMatchObject({ accountId: '', status: 'failed', code: 'content_rejected' });
   });
 });
 

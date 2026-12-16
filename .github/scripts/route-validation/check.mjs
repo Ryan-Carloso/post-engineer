@@ -71,6 +71,49 @@ export function validatedFiles(scans) {
   return validated;
 }
 
+function methodField(entry, field, fallback) {
+  if (entry === null || typeof entry !== 'object') return fallback;
+  return entry[field] === undefined ? fallback : entry[field];
+}
+
+function handlerCallsBodyReadingImport(scan, entry, byFile, knownFiles) {
+  const calledNames = methodField(entry, 'calledNames', []);
+  const importsByName = scan.importsByName ?? {};
+  for (const name of calledNames) {
+    const specifier = importsByName[name];
+    if (typeof specifier !== 'string') continue;
+    const resolved = resolveImport(scan.file, specifier, knownFiles);
+    if (resolved !== null && byFile.get(resolved)?.hasBodyRead === true) return true;
+  }
+  return false;
+}
+
+function handlerReachesValidation(scan, entry, byFile, knownFiles) {
+  const calledNames = methodField(entry, 'calledNames', []);
+  const importsByName = scan.importsByName ?? {};
+  const reaches = (file, depth, seen) => {
+    const current = byFile.get(file);
+    if (current === undefined) return false;
+    if (current.validated === true) return true;
+    if (depth >= MAX_IMPORT_DEPTH) return false;
+    if (seen.has(file)) return false;
+    seen.add(file);
+    const result = (current.imports ?? []).some((specifier) => {
+      const resolved = resolveImport(file, specifier, knownFiles);
+      return resolved !== null && reaches(resolved, depth + 1, seen);
+    });
+    seen.delete(file);
+    return result;
+  };
+  for (const name of calledNames) {
+    const specifier = importsByName[name];
+    if (typeof specifier !== 'string') continue;
+    const resolved = resolveImport(scan.file, specifier, knownFiles);
+    if (resolved !== null && reaches(resolved, 1, new Set())) return true;
+  }
+  return false;
+}
+
 function methodName(entry) {
   return typeof entry === 'string' ? entry : entry.method;
 }
@@ -81,7 +124,8 @@ function methodLine(entry) {
 
 export function findViolations(scans, entries) {
   const violations = [];
-  const validated = validatedFiles(scans);
+  const byFile = new Map(scans.map((scan) => [scan.file, scan]));
+  const knownFiles = new Set(byFile.keys());
   const exempt = new Map(entries.map((entry) => [`${entry.file} ${entry.method}`, entry]));
   const present = new Set();
   const covered = new Set();
@@ -92,8 +136,15 @@ export function findViolations(scans, entries) {
       const method = methodName(rawMethod);
       const key = `${scan.file} ${method}`;
       present.add(key);
-      if (!scan.hasBodyRead) continue;
-      if (validated.has(scan.file)) continue;
+      if (
+        !methodField(rawMethod, 'hasBodyRead', scan.hasBodyRead) &&
+        !handlerCallsBodyReadingImport(scan, rawMethod, byFile, knownFiles)
+      ) {
+        continue;
+      }
+      const outOfOrder = methodField(rawMethod, 'validationAfterWrite', false) === true;
+      if (!outOfOrder && methodField(rawMethod, 'validated', false) === true) continue;
+      if (!outOfOrder && handlerReachesValidation(scan, rawMethod, byFile, knownFiles)) continue;
       covered.add(key);
       const entry = exempt.get(key);
       if (entry === undefined) {
@@ -101,10 +152,11 @@ export function findViolations(scans, entries) {
           file: scan.file,
           line: methodLine(rawMethod),
           method,
-          message:
-            `${method} reads a request body without reaching validation ` +
-            `(a validate*/parse*/check* call, .safeParse(, or .parse() in this file or its local import closure); ` +
-            `validate first or add a typed entry in ${ALLOWLIST_PATH}`,
+          message: outOfOrder
+            ? `${method} writes before validating the request body; move validation before the first write or add a typed entry in ${ALLOWLIST_PATH}`
+            : `${method} reads a request body without reaching validation ` +
+              `(a validate*/parse*/check* call, .safeParse(, or .parse() in this file or its local import closure); ` +
+              `validate first or add a typed entry in ${ALLOWLIST_PATH}`,
         });
       }
     }

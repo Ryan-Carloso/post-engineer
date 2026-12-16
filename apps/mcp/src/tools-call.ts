@@ -1,6 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
-import { getErrorMessage } from './errors.js';
+import { ApiError, getErrorMessage, sanitizeEngineError } from './errors.js';
 import { buildImageBlocks, type ImageSource } from './image-content.js';
 
 export type McpToolResponse = CallToolResult;
@@ -34,11 +34,20 @@ export async function handleLibraryCall<Result>(
     }
     return { content };
   } catch (error) {
+    const suffix =
+      error instanceof ApiError
+        ? [
+            `status=${error.status}`,
+            ...(error.code !== null ? [`code=${error.code}`] : []),
+            ...(error.field !== null ? [`field=${error.field}`] : []),
+            ...(error.retryAfterSeconds !== null ? [`retryAfterSeconds=${error.retryAfterSeconds}`] : []),
+          ].join(' ')
+        : '';
     return {
       content: [
         {
           type: 'text',
-          text: `Error ${errorVerb}: ${getErrorMessage(error)}`,
+          text: `Error ${errorVerb}: ${sanitizeEngineError(getErrorMessage(error))}${suffix === '' ? '' : ` [${suffix}]`}`,
         },
       ],
       isError: true,

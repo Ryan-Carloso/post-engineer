@@ -50,6 +50,7 @@ export interface ApprovalReviewState {
   truncated: boolean;
   isLoading: boolean;
   isError: boolean;
+  refetch: () => void;
   failure: ReviewFailure | null;
   stage: (slotId: string, decision: ReviewDecision) => void;
   undo: (slotId: string) => void;
@@ -162,6 +163,7 @@ export function useApprovalReview(): ApprovalReviewState {
     truncated: queue.count > queue.slots.length,
     isLoading: queue.isLoading,
     isError: queue.isError,
+    refetch: queue.refetch,
     failure,
     stage,
     undo,

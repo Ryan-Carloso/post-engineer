@@ -93,6 +93,48 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 'slot-1'] });
   });
 
+  it('flips the post-detail status optimistically and keeps it after success', async () => {
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { status: 'awaiting_approval' } });
+    client.setQueryData(['schedule-status', 'default'], [{ id: 'slot-1', status: 'awaiting_approval' }]);
+    const { useApproveSlotMutation } = await import('@/lib/api-approval');
+    const { result } = renderHook(() => useApproveSlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('slot-1');
+    await waitFor(() =>
+      expect(client.getQueryData<{ slot: { status: string } }>(['post-detail', 'slot-1'])?.slot.status).toBe('ready'),
+    );
+    expect(client.getQueryData<Array<{ id: string; status: string }>>(['schedule-status', 'default'])).toEqual([
+      { id: 'slot-1', status: 'ready' },
+    ]);
+
+    resolveFetch(jsonResponse({ success: true, status: 'ready' }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+
+  it('restores the post-detail snapshot when the approve fails', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({ success: false, error: 'Only an awaiting-approval slot can be approved.' }, false, 409),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const seeded = { slot: { status: 'awaiting_approval' } };
+    client.setQueryData(['post-detail', 'slot-1'], seeded);
+    const { useApproveSlotMutation } = await import('@/lib/api-approval');
+    const { result } = renderHook(() => useApproveSlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('slot-1');
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(client.getQueryData(['post-detail', 'slot-1'])).toEqual(seeded);
+  });
+
   it('invalidates the status, range and post-detail queries after a reject', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true, status: 'cancelled' }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
