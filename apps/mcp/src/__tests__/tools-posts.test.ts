@@ -330,6 +330,31 @@ describe('registered posts and insights tools', () => {
     );
   });
 
+  it('publish_failures calls GET /api/metrics/publish-failures through the server', async () => {
+    const request = vi.fn().mockResolvedValue({
+      success: true,
+      period: '7d',
+      bars: [{ provider: 'youtube', category: 'auth', count: 2, cumulativePct: 1 }],
+      total: 2,
+      truncated: false,
+    });
+    const result = await callTool('insights', { action: 'publish_failures', period: '7d', provider: 'youtube' }, request);
+    expect(result.isError, JSON.stringify(result.content)).toBeFalsy();
+    expect(request).toHaveBeenCalledWith(
+      '/api/metrics/publish-failures?period=7d&provider=youtube',
+      { method: 'GET', headers: HEADERS },
+      'get publish failures',
+    );
+  });
+
+  it('publish_failures rejects a field of another action before any request', async () => {
+    const request = vi.fn();
+    const result = await callTool('insights', { action: 'publish_failures', period: '7d', window: '7d' }, request);
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('"window" is not a field of publish_failures; it belongs to post_metrics');
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it('get_youtube_retention_curve rejects a malformed video id before any request', async () => {
     const request = vi.fn();
     const result = await callTool('insights', { action: 'retention_curve', account: 'UC1', video: 'a;b' }, request);

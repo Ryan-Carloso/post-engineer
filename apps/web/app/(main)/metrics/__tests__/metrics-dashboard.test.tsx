@@ -89,6 +89,16 @@ vi.mock('recharts', async () => {
     ),
     CartesianGrid: nullComponent,
     Cell: nullComponent,
+    ComposedChart: ({ data, children }: { data?: Array<Record<string, unknown>>; children?: ReactNode }) => (
+      <div data-testid="composed-chart">
+        {Children.map(children, (child) => (isValidElement(child) ? cloneElement(child, { chartData: data } as Record<string, unknown>) : child))}
+      </div>
+    ),
+    Line: nullComponent,
+    ReferenceLine: nullComponent,
+    Scatter: nullComponent,
+    ScatterChart: ({ children }: { children?: ReactNode }) => <div data-testid="scatter-chart">{children}</div>,
+    ZAxis: nullComponent,
     Pie: nullComponent,
     PieChart: ({ data, children }: { data?: Array<Record<string, unknown>>; children?: ReactNode }) => (
       <div data-testid="pie-chart"><DatumButtons data={data} />{children}</div>
@@ -155,14 +165,21 @@ function renderPage(): void {
 }
 
 function stubMetricsFetch(body: unknown, status = 200): ReturnType<typeof vi.fn> {
-  const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), { status }));
+  const fetchMock = vi.fn(async (input: unknown) => {
+    const url = typeof input === 'string' ? input : String((input as { url?: unknown } | null)?.url ?? input);
+    if (url.includes('/api/metrics/publish-failures')) {
+      return new Response(JSON.stringify({ success: true, period: '28d', bars: [], total: 0, truncated: false }), { status: 200 });
+    }
+    return new Response(JSON.stringify(body), { status });
+  });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
 
 function lastFetchUrl(fetchMock: ReturnType<typeof vi.fn>): string {
   const calls = fetchMock.mock.calls as unknown as Array<[string]>;
-  return calls[calls.length - 1][0];
+  const urls = calls.map((call) => call[0]).filter((url) => !url.includes('/api/metrics/publish-failures'));
+  return urls.length > 0 ? urls[urls.length - 1] : calls[calls.length - 1][0];
 }
 
 function activateTab(label: string): void {
@@ -459,21 +476,21 @@ describe('MetricsDashboard', () => {
     });
     await renderLifeWindow();
     await waitFor(() => expect(screen.getByRole('button', { name: /YouTube · Oct 21, 2026 1200/ })).toBeInTheDocument());
-    expect(screen.getAllByText(/metrics\.chartsTruncated/)).toHaveLength(3);
+    expect(screen.getAllByText(/metrics\.chartsTruncated/)).toHaveLength(5);
   });
 
   it('shows the error state in the chart view when the metrics load fails', async () => {
     window.localStorage.clear();
     stubMetricsFetch({ success: false, error: 'nope' }, 500);
     await renderLifeWindow();
-    await waitFor(() => expect(screen.getAllByText('metrics.loadError')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByText('metrics.loadError')).toHaveLength(5));
   });
 
   it('shows no truncation caption while the chart data is still loading', async () => {
     window.localStorage.clear();
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
     await renderLifeWindow();
-    await waitFor(() => expect(screen.getAllByText('metrics.chartsLoading')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByText('metrics.chartsLoading')).toHaveLength(6));
     expect(screen.queryByText(/metrics\.chartsTruncated/)).toBeNull();
   });
 
