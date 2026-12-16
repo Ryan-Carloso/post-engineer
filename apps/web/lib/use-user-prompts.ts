@@ -74,7 +74,8 @@ function useInvalidatingMutation<Input, Body>(
 ): UseMutationResult<PromptCall<Body>, Error, Input> {
   const queryClient = useQueryClient();
   const restore = (snapshots: ListingSnapshot[] | undefined) => {
-    for (const { key, snapshot } of snapshots ?? []) {
+    if (snapshots === undefined) return;
+    for (const { key, snapshot } of snapshots) {
       if (snapshot !== undefined) queryClient.setQueryData(key, snapshot);
     }
   };
