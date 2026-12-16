@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { getErrorSuggestions } from './errors';
 import { useI18n } from './i18n/provider';
@@ -48,8 +48,10 @@ export function ErrorToastProvider({ children }: { children: ReactNode }) {
     [dismiss],
   );
 
+  const api = useMemo<ErrorToastApi>(() => ({ notify }), [notify]);
+
   return (
-    <ErrorToastContext.Provider value={{ notify }}>
+    <ErrorToastContext.Provider value={api}>
       {children}
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4" aria-live="polite">
         {toasts.map((toast) => (
