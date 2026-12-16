@@ -10,7 +10,7 @@ export const BASELINE_PATH = '.github/scripts/no-masking/baseline.json';
 export const NULLISH_EMPTY_SINGLE = /\?\?\s*''/g;
 export const NULLISH_EMPTY_DOUBLE = /\?\?\s*""/g;
 export const NULLISH_EMPTY_ARRAY = /\?\?\s*\[\s*\]/g;
-export const EMPTY_CATCH = /catch\s*(\([^)]*\)\s*)?\{(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*\}/g;
+export const EMPTY_CATCH = /catch\s*(\([^)]*\)\s*)?\{\s*\}/g;
 export const OR_EMPTY_SINGLE = /\|\|\s*''/g;
 export const OR_EMPTY_DOUBLE = /\|\|\s*""/g;
 export const OR_EMPTY_ARRAY = /\|\|\s*\[\s*\]/g;
@@ -42,11 +42,44 @@ function countPattern(text, pattern) {
   return matches === null ? 0 : matches.length;
 }
 
+function countEmptyCatches(text) {
+  let count = countPattern(text, EMPTY_CATCH);
+  const opening = /catch\s*(\([^)]*\)\s*)?\{/g;
+  let match;
+  while ((match = opening.exec(text)) !== null) {
+    let index = opening.lastIndex;
+    let sawComment = false;
+    let commentOnly = true;
+    for (;;) {
+      while (index < text.length && /\s/.test(text[index])) index += 1;
+      if (text.startsWith('//', index)) {
+        sawComment = true;
+        const newline = text.indexOf('\n', index);
+        index = newline === -1 ? text.length : newline + 1;
+        continue;
+      }
+      if (text.startsWith('/*', index)) {
+        const end = text.indexOf('*/', index + 2);
+        if (end === -1) {
+          commentOnly = false;
+          break;
+        }
+        sawComment = true;
+        index = end + 2;
+        continue;
+      }
+      break;
+    }
+    if (commentOnly && sawComment && text[index] === '}') count += 1;
+  }
+  return count;
+}
+
 export function countMasking(text) {
   const counts = {};
   let total = 0;
   for (const [key, pattern] of PATTERNS) {
-    const count = countPattern(text, pattern);
+    const count = key === 'emptyCatch' ? countEmptyCatches(text) : countPattern(text, pattern);
     counts[key] = count;
     total += count;
   }
