@@ -1,11 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-
-vi.mock('@/lib/api-slot-reschedule', () => ({
-  useRescheduleSlotMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
-}));
 
 vi.mock('@/lib/i18n/provider', () => {
   const t = (key: string) => key;
@@ -26,16 +22,19 @@ const SLOT_ID = 'slot-1';
 const SLOT_AT = '2026-12-05T15:00:00.000Z';
 const MOUNT_TIME = new Date('2026-11-28T12:00:00.000Z');
 
-function renderEditor(timezone = 'UTC') {
-  return render(
+function renderEditor(timezone = 'UTC', extra: { initialError?: boolean } = {}) {
+  const onSave = vi.fn();
+  const rendered = render(
     <RescheduleEditor
       slotId={SLOT_ID}
       slotAt={SLOT_AT}
       timezone={timezone}
-      onDone={vi.fn()}
+      onSave={onSave}
       onCancel={vi.fn()}
+      initialError={extra.initialError}
     />,
   );
+  return { ...rendered, onSave };
 }
 
 function boundsAt(now: Date, timezone: string) {
@@ -80,12 +79,47 @@ describe('RescheduleEditor', () => {
         slotId={SLOT_ID}
         slotAt={SLOT_AT}
         timezone="America/Sao_Paulo"
-        onDone={vi.fn()}
+        onSave={vi.fn()}
         onCancel={vi.fn()}
       />,
     );
     const expected = boundsAt(MOUNT_TIME, 'America/Sao_Paulo');
     expect(input.min).toBe(expected.min ?? '');
     expect(input.max).toBe(expected.max ?? '');
+  });
+
+  it('hands the parsed slot time to onSave on save', () => {
+    const { onSave } = renderEditor();
+    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(SLOT_AT);
+  });
+
+  it('disables save when the draft is empty', () => {
+    const { onSave } = renderEditor();
+    const input = screen.getByLabelText('posts.reschedule');
+    fireEvent.change(input, { target: { value: '' } });
+    const save = screen.getByRole('button', { name: 'posts.save' });
+    expect(save).toBeDisabled();
+    fireEvent.click(save);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('shows the save error when reopened with initialError', () => {
+    renderEditor('UTC', { initialError: true });
+    expect(screen.getByText('posts.rescheduleError')).toBeInTheDocument();
+  });
+
+  it('does not show the save error on a fresh editor', () => {
+    renderEditor();
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
+  });
+
+  it('clears a reopened save error when saving again', () => {
+    const { onSave } = renderEditor('UTC', { initialError: true });
+    expect(screen.getByText('posts.rescheduleError')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
   });
 });

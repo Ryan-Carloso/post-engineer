@@ -173,10 +173,14 @@ const FAILED_PAYLOAD = slotPayload({
 function mockQueries(overrides: {
   slot?: Record<string, unknown> | null;
   slotLoading?: boolean;
+  error?: Error;
 } = {}) {
   vi.mocked(usePostDetailQuery).mockImplementation((id: string) => {
     const slotPayloadId = ((overrides.slot as { slot?: { id?: string } } | null)?.slot as { id?: string } | undefined)?.id ?? 'u1';
     const isFixtureId = id === slotPayloadId;
+    if (overrides.error !== undefined) {
+      return { data: undefined, isLoading: false, isError: true, error: overrides.error } as never;
+    }
     if (overrides.slotLoading) {
       return { data: undefined, isLoading: true, isError: false, error: null } as never;
     }
@@ -270,6 +274,15 @@ beforeEach(() => {
 });
 
 describe('PostDetailPage', () => {
+  it('shows the scrubbed load error detail under the generic copy', () => {
+    mockQueries({ error: new Error('Request failed with token=supersecretvalue123') });
+    render(<DetailPage />);
+    expect(screen.getByText('posts.detailLoadError')).toBeInTheDocument();
+    expect(screen.getByText(/Request failed/)).toBeInTheDocument();
+    expect(screen.queryByText(/supersecretvalue123/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'posts.detailRetry' })).toBeInTheDocument();
+  });
+
   it('shows the ready slot with its caption and the edit/delete actions', async () => {
     const user = userEvent.setup();
     render(<DetailPage />);
@@ -941,28 +954,33 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'posts.reschedule' })).not.toBeInTheDocument();
   });
 
-  it('shows the reschedule error instead of closing the editor', async () => {
+  it('reopens the reschedule editor with the error when the save fails', async () => {
     vi.mocked(useRescheduleSlotMutation).mockReturnValue({
-      mutate: vi.fn(),
+      mutate: vi.fn((_variables: unknown, options?: { onError?: (error: Error) => void }) => {
+        queueMicrotask(() => options?.onError?.(new Error('nope')));
+      }),
       mutateAsync: vi.fn().mockRejectedValue(new Error('nope')),
       isPending: false,
-      isError: true,
-      error: new Error('nope'),
+      isError: false,
+      error: null,
     } as never);
     const user = userEvent.setup();
     render(<DetailPage />);
 
     await user.click(screen.getByRole('button', { name: 'posts.reschedule' }));
-    expect(screen.getByText('posts.rescheduleError')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.save' }));
+
+    expect(await screen.findByText('posts.rescheduleError')).toBeInTheDocument();
     expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
   });
 
   it('shows a not-found state with a way back when the post is not found', () => {
     mockQueries({ slot: null });
     vi.mocked(useParams).mockReturnValue({ id: 'unknown-id' });
-    render(<DetailPage />);
+    const { container } = render(<DetailPage />);
 
     expect(screen.getByText('posts.notFound')).toBeInTheDocument();
+    expect(container.querySelector('p.font-mono')).toBeNull();
     expect(screen.getByRole('link', { name: 'posts.back' })).toHaveAttribute('href', '/posts');
   });
 

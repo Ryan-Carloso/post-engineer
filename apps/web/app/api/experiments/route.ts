@@ -21,11 +21,19 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const personaId = params.get('personaId');
   params.delete('personaId');
   if (personaId !== null && !UUID.test(personaId)) {
-    return apiErrorResponse(400, 'personaId must be a UUID.', { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED });
+    return apiErrorResponse(400, 'personaId must be a UUID.', {
+      route: ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'personaId',
+    });
   }
   const window = parseComparisonWindow(params);
   if (typeof window !== 'string') {
-    return apiErrorResponse(400, window.error, { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED });
+    return apiErrorResponse(400, window.error, {
+      route: ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'window',
+    });
   }
   const allowed = isScopedApiKey(auth) ? auth.personaIds.filter((id) => UUID.test(id)) : null;
   const personaIds = personaId === null ? allowed : [personaId].filter((id) => allowed === null || allowed.includes(id));

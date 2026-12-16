@@ -28,6 +28,17 @@ export class AccountNotBoundError extends PublishPlanError {
   }
 }
 
+export function fieldForPlanError(message: string): string {
+  if (message.includes('description')) return 'description';
+  if (message.includes('tag')) return 'tags';
+  if (message.includes('board')) return 'publishing.pinterestBoardId';
+  if (message.includes('account')) return 'publishing.accounts';
+  if (message.includes('provider')) return 'publishing.providers';
+  if (message.includes('title')) return 'title';
+  if (message.includes('media')) return 'media';
+  return 'publishing';
+}
+
 type PlanField = [name: string, value: string];
 
 export interface ProviderPlan {

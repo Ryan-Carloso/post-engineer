@@ -217,7 +217,7 @@ describe('get_post / get_post_metrics handlers', () => {
     const request = vi.fn().mockRejectedValue(new Error('Post not found.'));
     const result = await handleGetPost(fakeClient(request), { postId: 'missing' });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe('Error getting post: Post not found.');
+    expect(textOf(result)).toBe('Error in posts · get: Post not found.');
   });
 
   it('handleGetPostMetrics returns rows and truncated', async () => {
@@ -236,7 +236,7 @@ describe('get_post / get_post_metrics handlers', () => {
     const request = vi.fn().mockRejectedValue(new Error('window must be 3d, 7d or 28d.'));
     const result = await handleGetPostMetrics(fakeClient(request), { window: '3d' });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe('Error getting post metrics: window must be 3d, 7d or 28d.');
+    expect(textOf(result)).toBe('Error in insights · post_metrics: window must be 3d, 7d or 28d.');
   });
 });
 
@@ -283,7 +283,7 @@ describe('get_youtube_retention_curve', () => {
     expect(textOf(ok)).toContain('"phase":"middle"');
     const failed = await handleGetYouTubeRetentionCurve(fakeClient(vi.fn().mockRejectedValue(new Error('403 YOUTUBE_ANALYTICS_SCOPE_MISSING'))), { account: 'UC1', video: 'v1' });
     expect(failed.isError).toBe(true);
-    expect(textOf(failed)).toContain('getting YouTube retention curve');
+    expect(textOf(failed)).toContain('Error in insights · retention_curve:');
   });
 });
 

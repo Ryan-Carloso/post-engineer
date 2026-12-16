@@ -40,7 +40,7 @@ type Resolved<T> = { kind: 'ok'; value: T } | { kind: 'response'; response: McpT
 function failure(message: string, idempotencyKey?: string): McpToolResponse {
   const retry = idempotencyKey === undefined ? '' : ` Retry with idempotencyKey "${idempotencyKey}" to get the original result instead of publishing again.`;
   const end = message.endsWith('.') ? '' : '.';
-  return { content: [{ type: 'text', text: `Error publishing existing media: ${message}${end}${retry}` }], isError: true };
+  return { content: [{ type: 'text', text: `Error in publish_video · publish_existing: ${message}${end}${retry}` }], isError: true };
 }
 
 async function resolveTargets(
@@ -262,7 +262,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
         content: [
           {
             type: 'text',
-            text: `Error publishing existing media: ${JSON.stringify({ ...apiErrorBody(error, 'publish_video', 'publish_existing'), idempotencyKey })}`,
+            text: `Error in publish_video · publish_existing: ${JSON.stringify({ ...apiErrorBody(error, 'publish_video', 'publish_existing'), idempotencyKey })}`,
           },
         ],
         isError: true,

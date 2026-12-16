@@ -72,13 +72,12 @@ export function registerPersonaMemoryTools(server: McpServer, client: PostEngine
     {
       context: (args) =>
         withPersona(client, args, (resolved) =>
-          handleLibraryCall(() => getPersonaContext(client, resolved.personaId), 'getting persona context'),
+          handleLibraryCall('persona_memory', 'context', () => getPersonaContext(client, resolved.personaId)),
         ),
       list: (args) =>
         withPersona(client, args, (resolved: { personaId: string; kind?: PersonaMemoryKind; limit?: number }) =>
-          handleLibraryCall(
-            () => listPersonaMemories(client, resolved.personaId, { kind: resolved.kind, limit: resolved.limit }),
-            'listing persona memories',
+          handleLibraryCall('persona_memory', 'list', () =>
+            listPersonaMemories(client, resolved.personaId, { kind: resolved.kind, limit: resolved.limit }),
           ),
         ),
     },
@@ -100,24 +99,22 @@ export function registerPersonaMemoryTools(server: McpServer, client: PostEngine
           client,
           args,
           (resolved: { personaId: string; kind: PersonaMemoryKind; content: string; source?: string; pinned?: boolean }) =>
-            handleLibraryCall(
-              () =>
-                addPersonaMemory(client, {
-                  personaId: resolved.personaId,
-                  kind: resolved.kind,
-                  content: resolved.content,
-                  source: resolved.source ?? 'agent',
-                  ...(resolved.pinned === undefined ? {} : { pinned: resolved.pinned }),
-                }),
-              'adding persona memory',
+            handleLibraryCall('persona_memory_write', 'add', () =>
+              addPersonaMemory(client, {
+                personaId: resolved.personaId,
+                kind: resolved.kind,
+                content: resolved.content,
+                source: resolved.source ?? 'agent',
+                ...(resolved.pinned === undefined ? {} : { pinned: resolved.pinned }),
+              }),
             ),
         ),
       update: (args: { id: string; kind?: PersonaMemoryKind; content?: string; pinned?: boolean }): Promise<McpToolResponse> => {
         const { id, ...changes } = args;
-        return handleLibraryCall(() => updatePersonaMemory(client, id, changes), 'updating persona memory');
+        return handleLibraryCall('persona_memory_write', 'update', () => updatePersonaMemory(client, id, changes));
       },
       delete: (args: { id: string }): Promise<McpToolResponse> =>
-        handleLibraryCall(() => deletePersonaMemory(client, args.id), 'deleting persona memory'),
+        handleLibraryCall('persona_memory_write', 'delete', () => deletePersonaMemory(client, args.id)),
     },
     { movedActions: movedTo('persona_memory', MEMORY_READ_SPECS) },
   );

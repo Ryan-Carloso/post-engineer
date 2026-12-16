@@ -59,7 +59,7 @@ export const SaveToolConfigShape = {
 export const SaveToolConfigSchema = z.object(SaveToolConfigShape);
 
 export async function handleGetToolConfig(client: PostEngineerClient): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getToolConfig(client), 'getting tool configuration');
+  return handleLibraryCall('tool_config', 'get', () => getToolConfig(client));
 }
 
 export async function handleSaveToolConfig(
@@ -67,8 +67,9 @@ export async function handleSaveToolConfig(
   args: z.infer<typeof SaveToolConfigSchema>,
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'tool_config_write',
+    'save',
     () => saveToolConfig(client, args),
-    'saving tool configuration',
     'Tool configuration saved successfully',
   );
 }

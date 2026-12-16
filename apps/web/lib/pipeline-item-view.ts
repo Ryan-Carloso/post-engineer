@@ -80,6 +80,7 @@ export function sqlFailure(route: string, error: RpcError, notFoundCode: string)
     return apiErrorResponse(400, 'The pipeline item cannot make that move.', {
       route,
       code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'action',
       cause: error,
     });
   }

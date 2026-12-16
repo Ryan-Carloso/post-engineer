@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ScheduledSlot } from '@/lib/api';
 import { useApproveSlotMutation, useRejectSlotMutation } from '@/lib/api-approval';
 import { useApprovalQueue } from '@/lib/approval-queue';
+import { useErrorToast } from '@/lib/error-toast';
 
 const REVIEW_UNDO_WINDOW_MS = 5_000;
 
@@ -61,6 +62,7 @@ export function useApprovalReview(): ApprovalReviewState {
   const queue = useApprovalQueue();
   const approve = useApproveSlotMutation();
   const reject = useRejectSlotMutation();
+  const { notify } = useErrorToast();
   const [staged, setStaged] = useState<StagedReviewDecision[]>([]);
   const [skippedIds, setSkippedIds] = useState<string[]>([]);
   const [failure, setFailure] = useState<ReviewFailure | null>(null);
@@ -79,10 +81,11 @@ export function useApprovalReview(): ApprovalReviewState {
         onError: (error: unknown) => {
           setStaged((previous) => previous.filter((item) => item.slotId !== slotId));
           setFailure({ slotId, decision, error });
+          notify(error);
         },
       });
     },
-    [approve, reject],
+    [approve, reject, notify],
   );
   useEffect(() => {
     commitRef.current = commit;

@@ -68,6 +68,7 @@ async function patchHandler(request: Request, context: RouteContext): Promise<Ne
     return apiErrorResponse(400, 'Send at least one of title, prompt or visibility.', {
       route: PATCH_ROUTE,
       code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'body',
     });
   }
   if (!USER_PROMPT_SLUG_PATTERN.test(slug)) return promptNotFound(PATCH_ROUTE);

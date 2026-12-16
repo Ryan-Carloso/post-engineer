@@ -503,6 +503,126 @@ test('a write inside a same-file helper before validation is a violation', () =>
   assert.match(violations[0].message, /writes before validating/);
 });
 
+test('a success response returned before the validation call is a violation even when validation exists', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        const body = await request.json();
+        return NextResponse.json({ name: body.name });
+        validateExampleBody(body);
+      };
+    `,
+  );
+  const violations = findViolations([scan], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /validates the request body after returning a success response/);
+});
+
+test('validation before the success response passes the response order check', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        const body = await request.json();
+        validateExampleBody(body);
+        return NextResponse.json({ name: body.name });
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('a new NextResponse success response returned before validation is a violation', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        const body = await request.json();
+        return new NextResponse(null, { status: 204 });
+        validateExampleBody(body);
+      };
+    `,
+  );
+  const violations = findViolations([scan], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /validates the request body after returning a success response/);
+});
+
+test('validation inside the returned success expression passes the response order check', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        const body = await request.json();
+        return NextResponse.json({ data: exampleBodySchema.parse(body) });
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('an apiErrorResponse guard before validation does not trip the response order check', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        if (request.headers.get('x-blocked') === '1') {
+          return apiErrorResponse(401, 'Blocked.', { route: 'POST /api/example' });
+        }
+        const body = await request.json();
+        validateExampleBody(body);
+        return NextResponse.json({ name: body.name });
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('an error-status NextResponse guard before validation does not trip the response order check', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        const body = await request.json();
+        if (body.locked === true) {
+          return NextResponse.json({ error: 'locked' }, { status: 409 });
+        }
+        validateExampleBody(body);
+        return NextResponse.json({ name: body.name });
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('building the success response through a same-file helper before validation is a violation', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      function okResponse(body) {
+        return NextResponse.json({ name: body.name });
+      }
+      export const POST = async (request) => {
+        const body = await request.json();
+        const response = okResponse(body);
+        validateExampleBody(body);
+        return response;
+      };
+    `,
+  );
+  const violations = findViolations([scan], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /after returning a success response/);
+});
+
 test('selectSources and isRouteFile keep production route closure files only', () => {
   assert.equal(isRouteFile('apps/web/app/api/example/route.ts'), true);
   assert.equal(isRouteFile('apps/web/app/api/example/handler.ts'), false);

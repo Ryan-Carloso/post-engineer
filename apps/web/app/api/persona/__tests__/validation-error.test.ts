@@ -15,6 +15,14 @@ describe('personaValidationError', () => {
     expect(body).toMatchObject({ success: false, error: 'name must be a string.', code: 'VALIDATION_FAILED', field: 'name' });
   });
 
+  it('defaults to VALIDATION_FAILED without options', async () => {
+    const res = personaValidationError('name must be a string.', 'POST /api/persona');
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string; field?: string };
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.field).toBeUndefined();
+  });
+
   it('lets a caller-supplied code win', async () => {
     const res = personaValidationError('Persona not found.', 'PATCH /api/persona', { code: 'PERSONA_NOT_FOUND' });
     expect(((await res.json()) as { code: string }).code).toBe('PERSONA_NOT_FOUND');

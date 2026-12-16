@@ -49,13 +49,12 @@ const BIBLE_WRITE_SPECS = {
 };
 
 async function handleGetBible(client: PostEngineerClient, args: { personaId: string }): Promise<McpToolResponse> {
-  return handleLibraryCall(async () => getPersonaBible(client, args.personaId), 'getting persona bible');
+  return handleLibraryCall('persona_bible', 'get', async () => getPersonaBible(client, args.personaId));
 }
 
 async function handleSetBible(client: PostEngineerClient, args: { personaId: string; bible: unknown }): Promise<McpToolResponse> {
-  return handleLibraryCall(
-    async () => setPersonaBible(client, args.personaId, PersonaBibleSchema.nullable().parse(args.bible)),
-    'saving persona bible',
+  return handleLibraryCall('persona_bible_write', 'set', async () =>
+    setPersonaBible(client, args.personaId, PersonaBibleSchema.nullable().parse(args.bible)),
   );
 }
 

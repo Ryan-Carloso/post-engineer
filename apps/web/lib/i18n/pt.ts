@@ -125,6 +125,7 @@ export const ptDictionary = {
     notFound: 'Post não encontrado — pode ter sido apagado.',
     detailLoadError: 'Não foi possível carregar este post. Tente novamente.',
     detailRetry: 'Tentar novamente',
+    toastDismiss: 'Dispensar',
     deleteError: 'Não foi possível excluir este post. Tente de novo.',
     deleteErrorConflict: 'Este post não pode mais ser excluído no estado atual.',
     deleteErrorNotFound: 'Este post não existe mais.',

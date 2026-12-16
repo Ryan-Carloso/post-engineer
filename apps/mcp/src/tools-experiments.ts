@@ -18,5 +18,5 @@ export async function handlePromptComparison(
   client: PostEngineerClient,
   args: z.infer<typeof PromptComparisonSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getPromptComparison(client, args.window, args.personaId), 'comparing prompts');
+  return handleLibraryCall('experiments', 'results', () => getPromptComparison(client, args.window, args.personaId));
 }

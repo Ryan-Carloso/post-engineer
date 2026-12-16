@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const SOURCE_ROOTS = ['apps/web/app/', 'apps/web/lib/'];
+export const SOURCE_ROOTS = ['apps/web/app/', 'apps/web/lib/', 'apps/mcp/src/'];
 export const BASELINE_PATH = '.github/scripts/no-masking/baseline.json';
 export const NULLISH_EMPTY_SINGLE = /\?\?\s*''/g;
 export const NULLISH_EMPTY_DOUBLE = /\?\?\s*""/g;
@@ -121,6 +121,14 @@ export function findViolations(current, baseline) {
           line: 1,
           message: `masking pattern ${key} count ${now} exceeds baseline ${base}; remove the new masking site instead of raising the baseline`,
         });
+      } else if (now < base) {
+        violations.push({
+          file: BASELINE_PATH,
+          line: 1,
+          message:
+            `masking pattern ${key} count ${now} is below baseline ${base}; ` +
+            `lower "${key}" in ${BASELINE_PATH} to ${now} so the per-pattern ratchet only moves down`,
+        });
       }
     }
   }
@@ -172,7 +180,7 @@ export function parseBaseline(data) {
 }
 
 export function run(root) {
-  const tracked = execFileSync('git', ['ls-files', 'apps/web/app', 'apps/web/lib'], {
+  const tracked = execFileSync('git', ['ls-files', 'apps/web/app', 'apps/web/lib', 'apps/mcp/src'], {
     cwd: root,
     encoding: 'utf8',
   })

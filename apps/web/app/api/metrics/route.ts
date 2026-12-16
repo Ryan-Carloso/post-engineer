@@ -60,6 +60,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (!parsed.ok) {
     return apiErrorResponse(400, parsed.error, {
       route: 'GET /api/metrics',
+      field: parsed.field,
       logMessage: 'Invalid metrics query.',
       metadata: { detail: parsed.error.slice(0, 200) },
     });

@@ -87,15 +87,46 @@ function objectHasDangerousStatus(node, constants) {
   });
 }
 
+function payloadArgIsDangerous(arg, constants) {
+  if (objectHasDangerousStatus(arg, constants)) return true;
+  if (!ts.isIdentifier(arg)) return false;
+  const literals = resolveObjectLiterals(arg.text, arg, constants.objectDecls);
+  if (literals.length === 0) return true;
+  return literals.some((literal) => objectHasDangerousStatus(literal, constants));
+}
+
 function updateArgIsDangerous(node, constants) {
   const arg = node.arguments[0];
   if (arg === undefined) return false;
-  if (objectHasDangerousStatus(arg, constants)) return true;
-  if (!ts.isIdentifier(arg)) return false;
-  if (arg.text === 'patch' || arg.text === 'fields') return true;
-  return resolveObjectLiterals(arg.text, arg, constants.objectDecls).some((literal) =>
-    objectHasDangerousStatus(literal, constants),
-  );
+  return payloadArgIsDangerous(arg, constants);
+}
+
+function collectNamedFunctions(source) {
+  const byName = new Map();
+  const nameByNode = new Map();
+  const visit = (node) => {
+    let name = null;
+    let fnNode = null;
+    if (ts.isFunctionDeclaration(node) && node.name !== undefined) {
+      name = node.name.text;
+      fnNode = node;
+    } else if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer !== undefined &&
+      (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+    ) {
+      name = node.name.text;
+      fnNode = node.initializer;
+    }
+    if (name !== null && fnNode !== null) {
+      byName.set(name, fnNode);
+      nameByNode.set(fnNode, name);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return { byName, nameByNode };
 }
 
 function collectDeclarations(source) {
@@ -123,7 +154,9 @@ export function scanSource(file, text) {
   const sinks = [];
   let validated = false;
   const constants = collectDeclarations(source);
+  const namedFunctions = collectNamedFunctions(source);
   const frames = [];
+  const moduleCalls = [];
   let nextFrameId = 0;
 
   const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
@@ -143,7 +176,7 @@ export function scanSource(file, text) {
   const visit = (node, frame) => {
     let currentFrame = frame;
     if (isFunctionLike(node)) {
-      currentFrame = { id: nextFrameId, markers: [] };
+      currentFrame = { id: nextFrameId, markers: [], calls: [], name: namedFunctions.nameByNode.get(node) ?? null };
       nextFrameId += 1;
       frames.push(currentFrame);
     }
@@ -153,6 +186,13 @@ export function scanSource(file, text) {
       if (name !== null && VALIDATION_MARKERS.has(name)) {
         validated = true;
         currentFrame?.markers.push(pos);
+      }
+      if (name !== null && namedFunctions.byName.has(name)) {
+        if (currentFrame === null) {
+          moduleCalls.push({ callee: name, pos });
+        } else {
+          currentFrame.calls.push({ callee: name, pos });
+        }
       }
 
       if (name === 'insert' && chainHasScheduledPosts(node.expression)) {
@@ -174,10 +214,13 @@ export function scanSource(file, text) {
       if (name === 'publishHeldMedia') {
         addSink('publish-held-media', node, currentFrame);
       }
-      if (name === 'persistOutcomes' && node.arguments.some((arg) => objectHasDangerousStatus(arg, constants))) {
+      if (
+        name === 'persistOutcomes' &&
+        node.arguments.slice(node.arguments.length > 1 ? 1 : 0).some((arg) => payloadArgIsDangerous(arg, constants))
+      ) {
         addSink('persist-outcomes-status', node, currentFrame);
       }
-      if (name === 'updateSlot' && node.arguments.some((arg) => objectHasDangerousStatus(arg, constants))) {
+      if (name === 'updateSlot' && node.arguments.slice(1).some((arg) => payloadArgIsDangerous(arg, constants))) {
         addSink('update-slot-status', node, currentFrame);
       }
     }
@@ -197,9 +240,59 @@ export function scanSource(file, text) {
   visit(source, null);
 
   const frameById = new Map(frames.map((frame) => [frame.id, frame]));
+  const frameByName = new Map();
+  for (const frame of frames) {
+    if (frame.name !== null && !frameByName.has(frame.name)) frameByName.set(frame.name, frame);
+  }
+  const effectiveFirstMarker = (frame, seen) => {
+    let best = frame.markers.length > 0 ? Math.min(...frame.markers) : Infinity;
+    for (const call of frame.calls) {
+      const callee = frameByName.get(call.callee);
+      if (callee === undefined || seen.has(callee.id)) continue;
+      seen.add(callee.id);
+      const sub = effectiveFirstMarker(callee, seen);
+      if (sub !== Infinity && call.pos < best) best = call.pos;
+    }
+    return best;
+  };
+  const effectiveByFrame = new Map(frames.map((frame) => [frame.id, effectiveFirstMarker(frame, new Set([frame.id]))]));
+  const callersOf = (frame) => {
+    const callers = [];
+    if (frame.name === null) return callers;
+    for (const call of moduleCalls) {
+      if (call.callee === frame.name) callers.push({ frame: null, pos: call.pos, effectiveFirst: Infinity });
+    }
+    for (const caller of frames) {
+      if (caller.id === frame.id) continue;
+      for (const call of caller.calls) {
+        if (call.callee === frame.name) {
+          callers.push({ frame: caller, pos: call.pos, effectiveFirst: effectiveByFrame.get(caller.id) ?? Infinity });
+        }
+      }
+    }
+    return callers;
+  };
+  const unsafeChain = (frame, seen) => {
+    for (const caller of callersOf(frame)) {
+      if (caller.effectiveFirst <= caller.pos) continue;
+      if (caller.frame === null) return true;
+      if (callersOf(caller.frame).length === 0) return true;
+      if (seen.has(caller.frame.id)) continue;
+      seen.add(caller.frame.id);
+      if (unsafeChain(caller.frame, seen)) return true;
+    }
+    return false;
+  };
   for (const sink of sinks) {
     const frame = sink.frameId === null ? undefined : frameById.get(sink.frameId);
-    if (frame !== undefined && frame.markers.length > 0 && frame.markers.every((pos) => pos > sink.pos)) {
+    if (frame === undefined) continue;
+    const effectiveFirst = effectiveByFrame.get(frame.id) ?? Infinity;
+    if (effectiveFirst > sink.pos && effectiveFirst !== Infinity) {
+      sink.outOfOrder = true;
+      continue;
+    }
+    if (effectiveFirst < sink.pos) continue;
+    if (unsafeChain(frame, new Set())) {
       sink.outOfOrder = true;
     }
   }

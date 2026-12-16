@@ -33,9 +33,9 @@ export async function handlePersonaDelete(
   } catch (error) {
     if (error instanceof ApiError && error.code !== null) {
       const body = JSON.stringify(apiErrorBody(error, 'personas_write', 'delete'));
-      return { content: [{ type: 'text', text: `Error previewing the persona deletion: ${body}` }], isError: true };
+      return { content: [{ type: 'text', text: `Error in personas_write · delete: ${body}` }], isError: true };
     }
-    return handleLibraryCall(async () => { throw error; }, 'previewing the persona deletion');
+    return handleLibraryCall('personas_write', 'delete', async () => { throw error; });
   }
   const token = digest(args.personaId, preview);
   if (args.confirmToken === undefined) {

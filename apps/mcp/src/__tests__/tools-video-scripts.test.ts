@@ -186,7 +186,7 @@ describe('scripts tool handlers', () => {
     const request = vi.fn().mockRejectedValue(new Error('The script is approved, so this change is not allowed.'));
     const response = await handleReleaseScript(fakeClient(request), { id: SCRIPT_ID, note: 'wrong persona' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toContain('Error releasing script: The script is approved');
+    expect(textOf(response)).toContain('Error in scripts_write · release: The script is approved');
   });
 });
 

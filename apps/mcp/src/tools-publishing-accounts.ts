@@ -35,10 +35,7 @@ export async function handleGetPersonaPublishingAccounts(
   client: PostEngineerClient,
   args: z.infer<typeof GetPersonaPublishingAccountsSchema>
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(
-    () => getPersonaPublishingAccounts(client, args.personaId),
-    'getting persona publishing accounts'
-  );
+  return handleLibraryCall('accounts', 'get_persona_publishing', () => getPersonaPublishingAccounts(client, args.personaId));
 }
 
 export async function handleSetPersonaPublishingAccounts(
@@ -46,8 +43,9 @@ export async function handleSetPersonaPublishingAccounts(
   args: z.infer<typeof SetPersonaPublishingAccountsSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'accounts_write',
+    'set_persona_publishing',
     () => setPersonaPublishingAccounts(client, args.personaId, args.accounts),
-    'setting persona publishing accounts',
-    'Persona publishing accounts updated successfully'
+    'Persona publishing accounts updated successfully',
   );
 }
