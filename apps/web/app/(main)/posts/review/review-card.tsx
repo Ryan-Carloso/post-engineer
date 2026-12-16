@@ -243,6 +243,7 @@ export function ReviewCard({
               {schedule !== undefined &&
                 (rescheduling ? (
                   <RescheduleEditor
+                    key={rescheduleFailed ? 'reschedule-error' : 'reschedule-edit'}
                     slotId={slot.id}
                     slotAt={slot.slotAt}
                     timezone={schedule.timezone}

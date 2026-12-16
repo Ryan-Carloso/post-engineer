@@ -102,6 +102,21 @@ describe('RescheduleSection', () => {
     expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
   });
 
+  it('shows the save error when the failure arrives while the editor is already reopened', async () => {
+    const pending = deferred<Response>();
+    vi.mocked(fetch).mockReturnValue(pending.promise);
+    renderSection();
+    openEditor();
+    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
+
+    expect(screen.queryByLabelText('posts.reschedule')).not.toBeInTheDocument();
+    openEditor();
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
+
+    pending.reject(new Error('network down'));
+    expect(await screen.findByText('posts.rescheduleError')).toBeInTheDocument();
+  });
+
   it('closes on cancel and reopens without a save error', () => {
     renderSection();
     openEditor();

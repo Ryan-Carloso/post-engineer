@@ -535,6 +535,20 @@ test('validation before the success response passes the response order check', (
   assert.deepEqual(findViolations([scan], []), []);
 });
 
+test('validation inside the returned success expression passes the response order check', () => {
+  const scan = scanSource(
+    ROUTE_FILE,
+    `
+      import { NextResponse } from 'next/server';
+      export const POST = async (request) => {
+        const body = await request.json();
+        return NextResponse.json({ data: exampleBodySchema.parse(body) });
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
 test('an apiErrorResponse guard before validation does not trip the response order check', () => {
   const scan = scanSource(
     ROUTE_FILE,

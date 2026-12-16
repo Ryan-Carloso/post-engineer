@@ -138,6 +138,26 @@ test('a spread without a trailing field fails the unresolved-options rule', () =
   assert.match(violations[0].message, /options the gate cannot read/);
 });
 
+test('a field placed before a spread fails the unresolved-options rule', () => {
+  const violations = violationsFor(`
+    export function exampleValidationError(error, route, options) {
+      return apiErrorResponse(400, error, { route, field: 'body', ...options });
+    }
+  `);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /options the gate cannot read/);
+});
+
+test('a field placed before a spread inside extra fails the unresolved-options rule', () => {
+  const violations = violationsFor(`
+    export function exampleValidationError(error, route, options) {
+      return apiErrorResponse(400, error, { route, ...options, extra: { field: 'x', ...options } });
+    }
+  `);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /options the gate cannot read/);
+});
+
 test('a spread followed by an explicit field is judged and passes', () => {
   const violations = violationsFor(`
     export function exampleValidationError(error, route, options) {

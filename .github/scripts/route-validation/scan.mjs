@@ -146,7 +146,7 @@ function analyzeFunction(fn, functionsByName, source, visited = new Set()) {
   const visit = (node) => {
     if (node !== fn && functionLikeOf(node) !== null) return;
     if (ts.isReturnStatement(node) && isSuccessResponseReturn(node)) {
-      responsePositions.push(node.getStart(source));
+      responsePositions.push(node.expression === undefined ? node.getStart(source) : node.expression.getEnd());
     }
     if (ts.isCallExpression(node)) {
       const pos = node.getStart(source);

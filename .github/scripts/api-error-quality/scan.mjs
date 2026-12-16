@@ -35,9 +35,9 @@ function analyzeOptions(arg) {
   }
   let hasField = false;
   let hasSpread = false;
-  let fieldAfterSpread = false;
   let validationCode = false;
   let lastSpreadIndex = -1;
+  let fieldIndex = -1;
   arg.properties.forEach((prop, index) => {
     if (ts.isSpreadAssignment(prop)) {
       hasSpread = true;
@@ -47,21 +47,29 @@ function analyzeOptions(arg) {
     const name = propertyName(prop);
     if (name === 'field') {
       hasField = true;
-      if (index > lastSpreadIndex) fieldAfterSpread = true;
+      fieldIndex = index;
     }
     if (name === 'code' && ts.isPropertyAssignment(prop) && isValidationCodeValue(prop.initializer)) {
       validationCode = true;
     }
     if (name === 'extra' && ts.isPropertyAssignment(prop) && ts.isObjectLiteralExpression(prop.initializer)) {
-      for (const inner of prop.initializer.properties) {
-        if (ts.isSpreadAssignment(inner)) hasSpread = true;
+      let innerFieldIndex = -1;
+      let innerLastSpreadIndex = -1;
+      prop.initializer.properties.forEach((inner, innerIndex) => {
+        if (ts.isSpreadAssignment(inner)) {
+          hasSpread = true;
+          innerLastSpreadIndex = innerIndex;
+          return;
+        }
         if (propertyName(inner) === 'field') {
           hasField = true;
-          if (index > lastSpreadIndex) fieldAfterSpread = true;
+          innerFieldIndex = innerIndex;
         }
-      }
+      });
+      if (innerFieldIndex > innerLastSpreadIndex) fieldIndex = index;
     }
   });
+  const fieldAfterSpread = hasField && fieldIndex > lastSpreadIndex;
   return { hasField, hasSpread, fieldAfterSpread, validationCode, unresolved: false };
 }
 

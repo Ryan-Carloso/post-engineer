@@ -50,6 +50,7 @@ export const RescheduleSection = ({
       {failed && !editing && <p className="mt-2 text-xs text-muted-foreground">{t('posts.rescheduleFailedHint')}</p>}
       {editing ? (
         <RescheduleEditor
+          key={saveFailed ? 'reschedule-error' : 'reschedule-edit'}
           slotId={slot.id}
           slotAt={slot.slotAt}
           timezone={timezone}
