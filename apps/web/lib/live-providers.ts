@@ -104,6 +104,7 @@ export async function createYouTubeLive(input: CreateProviderLiveInput): Promise
   );
   const broadcastId = readJsonString(broadcast, 'id');
   if (broadcastId === null) throw new Error('YOUTUBE_LIVE_CREATE_FAILED: missing broadcast id');
+  let streamId: string | null = null;
   try {
     const stream = await providerFetch(
       'YOUTUBE_LIVE_CREATE_FAILED',
@@ -120,7 +121,7 @@ export async function createYouTubeLive(input: CreateProviderLiveInput): Promise
       }),
       input.accessToken,
     );
-    const streamId = readJsonString(stream, 'id');
+    streamId = readJsonString(stream, 'id');
     const cdn = readJsonRecord(stream, 'cdn');
     const ingestion = cdn === null ? null : readJsonRecord(cdn, 'ingestionInfo');
     const streamUrl =
@@ -152,6 +153,9 @@ export async function createYouTubeLive(input: CreateProviderLiveInput): Promise
     };
   } catch (error) {
     await deleteYouTubeBroadcast(input.accessToken, broadcastId, fetchFn).catch(() => null);
+    if (streamId !== null) {
+      await deleteYouTubeStream(input.accessToken, streamId, fetchFn).catch(() => null);
+    }
     throw error;
   }
 }
@@ -164,6 +168,16 @@ async function deleteYouTubeBroadcast(
   const params = new URLSearchParams({ id: broadcastId });
   const signal = withCallSignal(undefined, REQUEST_TIMEOUT_MS);
   await fetchFn(`${YOUTUBE_API}/liveBroadcasts?${params.toString()}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+}
+
+async function deleteYouTubeStream(accessToken: string, streamId: string, fetchFn: LiveFetch): Promise<void> {
+  const params = new URLSearchParams({ id: streamId });
+  const signal = withCallSignal(undefined, REQUEST_TIMEOUT_MS);
+  await fetchFn(`${YOUTUBE_API}/liveStreams?${params.toString()}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${accessToken}` },
     signal,
@@ -215,12 +229,16 @@ export async function createFacebookLive(input: CreateProviderLiveInput): Promis
   );
   const liveId = readJsonString(created, 'id');
   const secureStreamUrl = readJsonString(created, 'secure_stream_url');
-  if (liveId === null || secureStreamUrl === null) {
-    throw new Error('FACEBOOK_LIVE_CREATE_FAILED: missing live id or stream url');
-  }
-  const connection = splitStreamUrl(secureStreamUrl);
-  if (connection === null) {
-    throw new Error('FACEBOOK_LIVE_CREATE_FAILED: unusable stream url');
+  const connection = secureStreamUrl === null ? null : splitStreamUrl(secureStreamUrl);
+  if (liveId === null || secureStreamUrl === null || connection === null) {
+    if (liveId !== null) {
+      await endFacebookLive(input.accessToken, liveId, fetchFn).catch(() => null);
+    }
+    throw new Error(
+      liveId === null || secureStreamUrl === null
+        ? 'FACEBOOK_LIVE_CREATE_FAILED: missing live id or stream url'
+        : 'FACEBOOK_LIVE_CREATE_FAILED: unusable stream url',
+    );
   }
   const rawPermalink = readJsonString(created, 'permalink_url');
   let permalink: string | null = null;

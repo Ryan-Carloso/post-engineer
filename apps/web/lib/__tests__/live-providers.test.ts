@@ -340,3 +340,91 @@ describe('liveErrorMessage', () => {
     expect(liveErrorMessage(null)).toBe('Unknown error');
   });
 });
+
+describe('provider partial-failure cleanup', () => {
+  it('deletes the youtube stream as well as the broadcast when binding fails', async () => {
+    const urls: string[] = [];
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      urls.push(`${init.method} ${url}`);
+      if (url.includes('/liveBroadcasts?') && init.method === 'POST') return jsonResponse({ id: 'broadcast-1' });
+      if (url.includes('/liveStreams?') && init.method === 'POST') {
+        return jsonResponse({
+          id: 'stream-1',
+          cdn: { ingestionInfo: { rtmpsIngestionAddress: 'rtmps://a.rtmps.youtube.com/live2', streamName: 'yt-key' } },
+        });
+      }
+      if (url.includes('/bind')) return jsonResponse({ error: { message: 'bind failed' } }, 403);
+      return jsonResponse({});
+    });
+    await expect(
+      createYouTubeLive({
+        accessToken: 'token-1',
+        accountId: 'channel-1',
+        title: 'Live',
+        description: '',
+        now: NOW,
+        fetchFn: fetchFn as never,
+      }),
+    ).rejects.toThrow(/bind failed/);
+    expect(urls).toContain('DELETE https://youtube.googleapis.com/youtube/v3/liveBroadcasts?id=broadcast-1');
+    expect(urls).toContain('DELETE https://youtube.googleapis.com/youtube/v3/liveStreams?id=stream-1');
+  });
+
+  it('ends the facebook live it created when the stream url is unusable or missing', async () => {
+    const calls: Array<{ url: string; body: string }> = [];
+    const unusable = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, body: String(init.body) });
+      if (url.includes('/live_videos')) {
+        return jsonResponse({ id: 'live-1', secure_stream_url: 'https://example.com/key' });
+      }
+      return jsonResponse({ success: true });
+    });
+    await expect(
+      createFacebookLive({
+        accessToken: 'page-token',
+        accountId: 'page-1',
+        title: 'Live',
+        description: '',
+        now: NOW,
+        fetchFn: unusable as never,
+      }),
+    ).rejects.toThrow('FACEBOOK_LIVE_CREATE_FAILED: unusable stream url');
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.url).toContain('/live-1');
+    expect(new URLSearchParams(calls[1]?.body).get('end_live_video')).toBe('true');
+
+    calls.length = 0;
+    const missingUrl = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, body: String(init.body) });
+      if (url.includes('/live_videos')) return jsonResponse({ id: 'live-2' });
+      return jsonResponse({ success: true });
+    });
+    await expect(
+      createFacebookLive({
+        accessToken: 'page-token',
+        accountId: 'page-1',
+        title: 'Live',
+        description: '',
+        now: NOW,
+        fetchFn: missingUrl as never,
+      }),
+    ).rejects.toThrow('FACEBOOK_LIVE_CREATE_FAILED: missing live id or stream url');
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.url).toContain('/live-2');
+  });
+
+  it('does not try to end a facebook live when no live id came back', async () => {
+    const fetchFn = vi.fn(async () => jsonResponse({ secure_stream_url: 'rtmps://host/rtmp/key' }));
+    await expect(
+      createFacebookLive({
+        accessToken: 'page-token',
+        accountId: 'page-1',
+        title: 'Live',
+        description: '',
+        now: NOW,
+        fetchFn: fetchFn as never,
+      }),
+    ).rejects.toThrow('FACEBOOK_LIVE_CREATE_FAILED: missing live id or stream url');
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+});
