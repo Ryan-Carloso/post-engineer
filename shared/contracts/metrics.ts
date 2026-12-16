@@ -161,27 +161,27 @@ export interface PublishFailuresQuery {
 
 type PublishFailuresParseResult =
   | { ok: true; query: PublishFailuresQuery }
-  | { ok: false; error: string };
+  | { ok: false; error: string; field: string };
 
 const PUBLISH_FAILURES_PARAMS = new Set(['period', 'persona', 'account', 'provider']);
 
 export function parsePublishFailuresQuery(params: URLSearchParams): PublishFailuresParseResult {
   for (const key of params.keys()) {
-    if (!PUBLISH_FAILURES_PARAMS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.` };
+    if (!PUBLISH_FAILURES_PARAMS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.`, field: key };
   }
   const period = readOptional(params, 'period');
   const persona = readOptional(params, 'persona');
   const account = readOptional(params, 'account');
   const provider = readOptional(params, 'provider');
   for (const value of [period, persona, account, provider]) {
-    if (typeof value === 'object' && value !== null) return { ok: false, error: value.error };
+    if (typeof value === 'object' && value !== null) return { ok: false, error: value.error, field: value.field };
   }
-  if (period !== null && !isFailurePeriod(period)) return { ok: false, error: 'period must be 7d or 28d.' };
+  if (period !== null && !isFailurePeriod(period)) return { ok: false, error: 'period must be 7d or 28d.', field: 'period' };
   if (typeof persona === 'string' && persona !== METRICS_NONE && !UUID.test(persona)) {
-    return { ok: false, error: `persona must be a uuid or ${METRICS_NONE}.` };
+    return { ok: false, error: `persona must be a uuid or ${METRICS_NONE}.`, field: 'persona' };
   }
   if (typeof provider === 'string' && !isSocialProvider(provider)) {
-    return { ok: false, error: 'Unknown provider.' };
+    return { ok: false, error: 'Unknown provider.', field: 'provider' };
   }
   return {
     ok: true,

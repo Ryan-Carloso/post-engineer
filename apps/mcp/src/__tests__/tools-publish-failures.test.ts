@@ -113,7 +113,9 @@ describe('publish_failures tool schema agrees with the shared contract', () => {
   });
 
   it('the contract rejects a window that the tool does not offer', () => {
-    expect(parsePublishFailuresQuery(new URLSearchParams({ window: '7d' }))).toEqual({ ok: false, error: 'Unknown parameter: window.' });
+    expect(parsePublishFailuresQuery(new URLSearchParams({ window: '7d' }))).toEqual({ ok: false, error: 'Unknown parameter: window.', field: 'window' });
+    expect(parsePublishFailuresQuery(new URLSearchParams({ period: '3d' }))).toEqual({ ok: false, error: 'period must be 7d or 28d.', field: 'period' });
+    expect(parsePublishFailuresQuery(new URLSearchParams({ provider: 'tiktok' }))).toEqual({ ok: false, error: 'Unknown provider.', field: 'provider' });
     expect(GetPublishFailuresSchema.shape).not.toHaveProperty('window');
     expect(GetPublishFailuresSchema.shape).not.toHaveProperty('postId');
   });
@@ -149,6 +151,6 @@ describe('handleGetPublishFailures', () => {
     const request = vi.fn().mockRejectedValue(new Error('Failed to load metrics.'));
     const result = await handleGetPublishFailures(fakeClient(request), {});
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe('Error getting publish failures: Failed to load metrics.');
+    expect(textOf(result)).toBe('Error in insights · publish_failures: Failed to load metrics.');
   });
 });

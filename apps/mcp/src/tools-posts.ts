@@ -351,9 +351,9 @@ export async function handleGetPublishFailures(
   client: PostEngineerClient,
   args: GetPublishFailuresArgs,
 ): Promise<McpToolResponse> {
-  const query = await resolveMetricsQuery(client, GetPublishFailuresSchema, args, 'getting publish failures');
+  const query = await resolveMetricsQuery(client, GetPublishFailuresSchema, args, 'insights', 'publish_failures');
   if (query.kind === 'response') return query.response;
-  return handleLibraryCall(() => getPublishFailures(client, query.value), 'getting publish failures');
+  return handleLibraryCall('insights', 'publish_failures', () => getPublishFailures(client, query.value));
 }
 
 export async function handleGetLast24hMetrics(
