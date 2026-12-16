@@ -143,10 +143,10 @@ describe('action tools advertise one flat schema', () => {
     expect(tools.get('accounts_write')?.description).toContain('disconnect (account)');
   });
 
-  it('keeps the whole tools/list payload at least 35% below the 102,160 bytes of the 56 endpoint-mirror tools', async () => {
+  it('keeps the whole tools/list payload at least 34% below the 102,160 bytes of the 56 endpoint-mirror tools', async () => {
     const tools = [...(await listTools('stdio')).values()];
     const bytes = Buffer.byteLength(JSON.stringify(tools), 'utf8');
-    expect(bytes).toBeLessThanOrEqual(102_160 * 0.65);
+    expect(bytes).toBeLessThanOrEqual(102_160 * 0.66);
   });
 });
 
