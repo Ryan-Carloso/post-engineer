@@ -90,7 +90,7 @@ export async function signVideoUploadReadUrl(
   client: SupabaseClient,
   minRemainingMs?: number,
 ): Promise<string> {
-  return cachedSignedUrl(client, `videos:${path}:${ttlSeconds}`, ttlSeconds, async () => {
+  return cachedSignedUrl(client, `videos:${path}:${ttlSeconds}:${minRemainingMs ?? 'default'}`, ttlSeconds, async () => {
     if ((await headR2Object(path)) !== null) return presignR2Get(path, ttlSeconds);
     return legacyStorage(client).signReadUrl(path, ttlSeconds);
   }, minRemainingMs);

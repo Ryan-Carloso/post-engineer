@@ -64,7 +64,7 @@ export async function signMediaReadUrl(
 ): Promise<string> {
   const key = mediaKey(area, path);
   const owner = client ?? DEFAULT_SERVICE_CLIENT_OWNER;
-  return cachedSignedUrl(owner, `media:${area}:${key}:${ttlSeconds}`, ttlSeconds, async () => {
+  return cachedSignedUrl(owner, `media:${area}:${key}:${ttlSeconds}:${options.minRemainingMs ?? 'default'}`, ttlSeconds, async () => {
     if ((await headR2Object(key)) !== null) return presignR2Get(key, ttlSeconds);
     const { data, error } = await legacyClient(client).storage.from(area).createSignedUrl(path, ttlSeconds);
     if (error !== null || data === null || !data.signedUrl) throw new Error(error?.message ?? 'no url');

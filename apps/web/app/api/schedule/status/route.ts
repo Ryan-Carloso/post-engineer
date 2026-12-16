@@ -5,6 +5,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { isScopedApiKey } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
+import { scrubTextLeaves } from '@/lib/scrub-error-text';
 import { resolveSlotMediaBatch } from '@/lib/post-detail-media';
 
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
@@ -22,6 +23,7 @@ import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate
 const MEDIA_SELECT = 'media_kind, media_ref, media_content_type, media_expires_at';
 const firstQueryError = (results: { error: unknown }[]): unknown => results.find((result) => result.error)?.error ?? null;
 const publishingField = (rows: unknown[] | null): { hasPublishing?: true } => (rows !== null && rows.length > 0 ? { hasPublishing: true } : {});
+const scrubbedError = (error: unknown): unknown => scrubTextLeaves(error);
 const RESULT_SELECT =
   `id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, ${MEDIA_SELECT}`;
 
@@ -229,14 +231,14 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   const queryError = firstQueryError([upcoming, awaiting, recent, publishing, anyPost, awaitingCountResult, publishingAny]);
   if (queryError !== null) {
-    logger.error('[api/schedule/status] query failed', queryError, {
-      upcoming: upcoming.error,
-      awaiting: awaiting.error,
-      recent: recent.error,
-      publishing: publishing.error,
-      anyPost: anyPost.error,
-      awaitingCount: awaitingCountResult.error,
-      publishingAny: publishingAny.error,
+    logger.error('[api/schedule/status] query failed', scrubbedError(queryError), {
+      upcoming: scrubbedError(upcoming.error),
+      awaiting: scrubbedError(awaiting.error),
+      recent: scrubbedError(recent.error),
+      publishing: scrubbedError(publishing.error),
+      anyPost: scrubbedError(anyPost.error),
+      awaitingCount: scrubbedError(awaitingCountResult.error),
+      publishingAny: scrubbedError(publishingAny.error),
     });
     return NextResponse.json(
       { success: false, error: 'Failed to load schedule status.' },

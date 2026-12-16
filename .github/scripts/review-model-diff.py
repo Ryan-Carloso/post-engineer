@@ -4,7 +4,7 @@ import re, sys
 from pathlib import Path
 DIFF_START = re.compile(r"^diff --git ", re.M)
 TEST_PATH = re.compile(r"(__tests__|/tests?/|\.test\.|\.spec\.|\.cy\.ts|test_[^/]+\.py$)")
-TEST_CALL = re.compile(r"^\+\s*(?:it|test|describe)(?:\.each\([^)]*\))?\(\s*")
+TEST_CALL = re.compile(r"^\+\s*(?:it|test|describe)(?:\.[a-z]+(?:\([^)]*\))?)*\(\s*")
 PY_TEST_NAME = re.compile(r"^\+\s*(?:async\s+)?def\s+(test_\w+)")
 HEADER = "# Test files changed (diff summarized; full test diff is covered by mechanical checks and CI):"
 
