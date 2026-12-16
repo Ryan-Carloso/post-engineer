@@ -15,7 +15,9 @@ limit=30m
 echo "Large diff: reviewing $count chunks in parallel with $model (timeout $limit each)."
 
 pids=()
-for i in $(seq 0 $((count - 1))); do
+
+run_chunk() {
+  local i="$1" tag="$2" extra="$3" lim="$4"
   {
     cat "$prompt_file"
     echo
@@ -31,13 +33,16 @@ for i in $(seq 0 $((count - 1))); do
     echo "is spent, stop exploring and write the review from what you have,"
     echo "always ending with the Verdict line. A chunk that times out with"
     echo "no Verdict line fails the whole review."
+    if [ -n "$extra" ]; then
+      echo "$extra"
+    fi
   } > "chunk-$i-prompt.md"
   (
     set +e
-    XDG_DATA_HOME="$work_root/opencode-chunk-$i/data" \
-    XDG_CACHE_HOME="$work_root/opencode-chunk-$i/cache" \
-    XDG_STATE_HOME="$work_root/opencode-chunk-$i/state" \
-    timeout "$limit" opencode run \
+    XDG_DATA_HOME="$work_root/opencode-chunk-$i$tag/data" \
+    XDG_CACHE_HOME="$work_root/opencode-chunk-$i$tag/cache" \
+    XDG_STATE_HOME="$work_root/opencode-chunk-$i$tag/state" \
+    timeout "$lim" opencode run \
       --agent reviewer \
       --model "$model" \
       --file "chunk-$i.diff" \
@@ -48,27 +53,57 @@ for i in $(seq 0 $((count - 1))); do
     echo $? > "chunk-$i.rc"
   ) &
   pids+=($!)
-done
+}
 
-failed=0
-for i in $(seq 0 $((count - 1))); do
-  wait "${pids[$i]}" || true
+collect_chunk() {
+  local i="$1"
+  local rc
   rc=$(cat "chunk-$i.rc")
   echo "chunk $((i + 1))/$count: exit $rc, $(wc -c < "chunk-$i.md") bytes of review output" >&2
   if grep -q 'Falling back to default agent' "chunk-$i.stderr.txt"; then
     echo "OpenCode fell back to the default agent for chunk $((i + 1)); failing the review." >&2
-    failed=1
+    return 1
   fi
   if [ "$rc" -ne 0 ] || [ ! -s "chunk-$i.md" ]; then
     tail -c 2000 "chunk-$i.stderr.txt" >&2 || true
-    failed=1
+    return 1
   fi
   sed -i -E 's/^\*\*Verdict: (APPROVE|REQUEST_CHANGES)\*\*[[:space:]]*$/Verdict: \1/' "chunk-$i.md"
   if ! grep -qE '^Verdict: (APPROVE|REQUEST_CHANGES)' "chunk-$i.md"; then
     echo "chunk $((i + 1)) wrote no Verdict line; failing the review." >&2
-    failed=1
+    return 1
+  fi
+  return 0
+}
+
+for i in $(seq 0 $((count - 1))); do
+  run_chunk "$i" "" "" "$limit"
+done
+
+failed=0
+retry_chunks=()
+for i in $(seq 0 $((count - 1))); do
+  wait "${pids[$i]}" || true
+  if ! collect_chunk "$i"; then
+    retry_chunks+=("$i")
   fi
 done
+
+if [ "${#retry_chunks[@]}" -gt 0 ]; then
+  echo "Retrying ${#retry_chunks[@]} chunk(s) once with a tighter budget." >&2
+  pids=()
+  for i in "${retry_chunks[@]}"; do
+    run_chunk "$i" "-retry" "Retry: the previous attempt produced no Verdict line. Use at most 3 tool calls, then write only the findings (if any) and the Verdict line." "15m"
+  done
+  retry_index=0
+  for i in "${retry_chunks[@]}"; do
+    wait "${pids[$retry_index]}" || true
+    retry_index=$((retry_index + 1))
+    if ! collect_chunk "$i"; then
+      failed=1
+    fi
+  done
+fi
 
 if [ "$failed" -ne 0 ]; then
   echo "Chunked review failed; no partial verdict will be posted." >&2

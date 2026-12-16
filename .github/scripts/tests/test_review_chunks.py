@@ -208,6 +208,50 @@ def test_chunked_script_uses_30m_limit_smaller_chunks_and_hard_budget_prompt(tmp
     assert "always ending with the Verdict line" in captured
 
 
+def test_chunked_script_retries_failed_chunk_once_with_tighter_budget(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    root = Path(__file__).resolve().parents[3]
+    work = tmp_path / "work"
+    (work / ".github/scripts").mkdir(parents=True)
+    shutil.copy(root / ".github/scripts/review-chunked.sh", work / ".github/scripts/")
+    shutil.copy(root / ".github/scripts/review-chunks.py", work / ".github/scripts/")
+    diff = "".join(file_diff(f"f{i}.ts", 30000) for i in range(3))
+    (work / "pr.diff").write_text(diff)
+    (work / "prompt.md").write_text("review")
+    (work / "context.md").write_text("context")
+    (work / "checklist.md").write_text("checklist")
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    state = tmp_path / "state"
+    state.mkdir()
+    capture = tmp_path / "capture.txt"
+    (stub / "opencode").write_text(
+        "#!/usr/bin/env bash\n"
+        "printf '%s\\n' \"$*\" >> \"$STUB_CAPTURE\"\n"
+        "name=''\n"
+        "for a in \"$@\"; do case \"$a\" in chunk-*.diff) name=\"$a\";; esac; done\n"
+        "if ! mkdir \"$STUB_STATE/$name\" 2>/dev/null; then\n"
+        "  echo 'No material findings.'; echo; echo 'Verdict: APPROVE'; exit 0\n"
+        "fi\n"
+        "echo boom >&2; exit 1\n"
+    )
+    (stub / "opencode").chmod(0o755)
+    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}", STUB_CAPTURE=str(capture), STUB_STATE=str(state))
+    result = subprocess.run(
+        ["bash", ".github/scripts/review-chunked.sh", "model", "title",
+         "prompt.md", "pr.diff", "context.md", "checklist.md"],
+        cwd=work, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0
+    assert (work / "review.md").read_text().rstrip().endswith("Verdict: APPROVE")
+    captured = capture.read_text()
+    assert "Retry: the previous attempt produced no Verdict line." in captured
+    assert "at most 3 tool calls" in captured
+
+
 def test_merge_conflicting_verdicts_request_changes_wins():
     review = "Verdict: REQUEST_CHANGES\n\nVerdict: APPROVE\n"
     assert chunks.merge_reviews([review]).rstrip().endswith("Verdict: REQUEST_CHANGES")
