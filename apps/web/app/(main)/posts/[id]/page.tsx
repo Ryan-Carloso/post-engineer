@@ -36,6 +36,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
 import { Button } from '@/components/ui/button';
 import { useAccessQuery } from '@/lib/access-query';
+import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { PostFailureNotice } from './post-failure-notice';
 import { FirstCommentSection } from './first-comment-section';
 import { ApprovalSection } from './approval-section';
@@ -91,6 +92,7 @@ export default function PostDetailPage() {
     return (
       <DetailNotFound
         message={t('posts.detailLoadError')}
+        detail={scrubSecretValues(loadError)}
         onRetry={() => {
           void postQuery.refetch();
         }}
@@ -441,11 +443,24 @@ export const SlotDetail = ({
   );
 };
 
-const DetailNotFound = ({ message, onRetry }: { message?: string; onRetry?: () => void }) => {
+const DetailNotFound = ({
+  message,
+  detail,
+  onRetry,
+}: {
+  message?: string;
+  detail?: string;
+  onRetry?: () => void;
+}) => {
   const { t } = useI18n();
   return (
     <div className="mx-auto max-w-3xl py-16 text-center">
       <p className="text-sm font-semibold text-primary">{message ?? t('posts.notFound')}</p>
+      {detail !== undefined && detail !== '' && (
+        <p className="mx-auto mt-3 max-w-xl font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+          {detail}
+        </p>
+      )}
       <div className="mt-4 flex items-center justify-center gap-3">
         <Button asChild size="sm">
           <Link href="/posts">{t('posts.back')}</Link>

@@ -173,10 +173,14 @@ const FAILED_PAYLOAD = slotPayload({
 function mockQueries(overrides: {
   slot?: Record<string, unknown> | null;
   slotLoading?: boolean;
+  error?: Error;
 } = {}) {
   vi.mocked(usePostDetailQuery).mockImplementation((id: string) => {
     const slotPayloadId = ((overrides.slot as { slot?: { id?: string } } | null)?.slot as { id?: string } | undefined)?.id ?? 'u1';
     const isFixtureId = id === slotPayloadId;
+    if (overrides.error !== undefined) {
+      return { data: undefined, isLoading: false, isError: true, error: overrides.error } as never;
+    }
     if (overrides.slotLoading) {
       return { data: undefined, isLoading: true, isError: false, error: null } as never;
     }
@@ -270,6 +274,15 @@ beforeEach(() => {
 });
 
 describe('PostDetailPage', () => {
+  it('shows the scrubbed load error detail under the generic copy', () => {
+    mockQueries({ error: new Error('Request failed with token=supersecretvalue123') });
+    render(<DetailPage />);
+    expect(screen.getByText('posts.detailLoadError')).toBeInTheDocument();
+    expect(screen.getByText(/Request failed/)).toBeInTheDocument();
+    expect(screen.queryByText(/supersecretvalue123/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'posts.detailRetry' })).toBeInTheDocument();
+  });
+
   it('shows the ready slot with its caption and the edit/delete actions', async () => {
     const user = userEvent.setup();
     render(<DetailPage />);
