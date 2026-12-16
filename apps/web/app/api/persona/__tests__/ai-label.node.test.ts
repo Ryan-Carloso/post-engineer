@@ -54,6 +54,7 @@ describe('persona create form aiLabel', () => {
     expect(parsePersonaForm(form({ name: 'Ana', aiLabel: 'yes', publishingAccounts: ACCOUNTS }), 'create')).toEqual({
       ok: false,
       error: 'Invalid aiLabel: yes. Use true or false.',
+      field: 'aiLabel',
     });
   });
 });

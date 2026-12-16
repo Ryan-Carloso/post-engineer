@@ -19,18 +19,22 @@ const createApiKeyBodySchema = z.object({
   personaIds: z.union([z.null(), z.array(z.string())]).optional(),
 });
 
-function parseCreateApiKeyBody(rawBody: unknown): { ok: true; body: CreateKeyBody } | { ok: false; error: string } {
+function parseCreateApiKeyBody(
+  rawBody: unknown,
+): { ok: true; body: CreateKeyBody } | { ok: false; error: string; field: string } {
   if (typeof rawBody !== 'object' || rawBody === null || Array.isArray(rawBody)) {
-    return { ok: false, error: 'Body must be a JSON object.' };
+    return { ok: false, error: 'Body must be a JSON object.', field: 'body' };
   }
   if ('personas' in rawBody) {
-    return { ok: false, error: 'Send personaIds instead of personas.' };
+    return { ok: false, error: 'Send personaIds instead of personas.', field: 'personaIds' };
   }
   const parsed = createApiKeyBodySchema.safeParse(rawBody);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
-    if (field === 'personaIds') return { ok: false, error: 'personaIds must be an array of persona IDs.' };
-    return { ok: false, error: 'name must be text.' };
+    if (field === 'personaIds') {
+      return { ok: false, error: 'personaIds must be an array of persona IDs.', field: 'personaIds' };
+    }
+    return { ok: false, error: 'name must be text.', field: 'name' };
   }
   return { ok: true, body: parsed.data as CreateKeyBody };
 }
@@ -40,11 +44,11 @@ async function readCreateApiKeyBody(request: Request): Promise<CreateKeyBody | N
   try {
     rawBody = await request.json();
   } catch {
-    return apiErrorResponse(400, 'Body must be valid JSON.', { route: 'POST /api/api-keys' });
+    return apiErrorResponse(400, 'Body must be valid JSON.', { route: 'POST /api/api-keys', field: 'body' });
   }
   const parsedBody = parseCreateApiKeyBody(rawBody);
   if (!parsedBody.ok) {
-    return apiErrorResponse(400, parsedBody.error, { route: 'POST /api/api-keys' });
+    return apiErrorResponse(400, parsedBody.error, { route: 'POST /api/api-keys', field: parsedBody.field });
   }
   return parsedBody.body;
 }

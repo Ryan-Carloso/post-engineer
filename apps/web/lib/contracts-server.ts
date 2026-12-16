@@ -23,7 +23,7 @@ export async function readBody<Endpoint extends { method: string; path: string; 
   } catch {
     return {
       ok: false,
-      response: apiErrorResponse(400, 'Invalid JSON payload.', { route, code: 'VALIDATION_FAILED' }),
+      response: apiErrorResponse(400, 'Invalid JSON payload.', { route, code: 'VALIDATION_FAILED', field: 'body' }),
     };
   }
   const parsed = schema.safeParse(body);

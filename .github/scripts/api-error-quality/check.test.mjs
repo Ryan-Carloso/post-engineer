@@ -1,0 +1,173 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { findViolations, run, selectSources } from './check.mjs';
+import { scanSource } from './scan.mjs';
+
+const ROUTE_FILE = 'apps/web/app/api/example/route.ts';
+
+function violationsFor(source) {
+  return findViolations([scanSource(ROUTE_FILE, source)]);
+}
+
+test('a 400 with code VALIDATION_FAILED but no field fails the validation-code rule', () => {
+  const violations = violationsFor(`
+    export async function POST(request) {
+      const body = await request.json();
+      return apiErrorResponse(400, 'title is required.', {
+        route: 'POST /api/example',
+        code: ERROR_CODES.VALIDATION_FAILED,
+      });
+    }
+  `);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].file, ROUTE_FILE);
+  assert.match(violations[0].message, /400 with code VALIDATION_FAILED but no field/);
+});
+
+test('a 409 with a string-literal VALIDATION_FAILED code but no field fails the validation-code rule', () => {
+  const violations = violationsFor(`
+    export async function POST(request) {
+      return apiErrorResponse(409, 'plan is incomplete.', { route: 'POST /api/example', code: 'VALIDATION_FAILED' });
+    }
+  `);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /409 with code VALIDATION_FAILED but no field/);
+});
+
+test('a plain 400 without a field fails the status-400 rule', () => {
+  const violations = violationsFor(`
+    export async function POST(request) {
+      const body = await request.json();
+      return apiErrorResponse(400, 'Body must be valid JSON.', { route: 'POST /api/example' });
+    }
+  `);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /400 without naming a field/);
+});
+
+test('a 400 without options at all fails the status-400 rule', () => {
+  const violations = violationsFor(`
+    export async function POST(request) {
+      return apiErrorResponse(400, 'Bad request.');
+    }
+  `);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /400 without naming a field/);
+});
+
+test('routeErrorResponse 400 sites are judged by their fourth argument', () => {
+  const failing = violationsFor(`
+    export async function POST(request) {
+      return routeErrorResponse(400, 'token is required.', 'POST /api/example');
+    }
+  `);
+  assert.equal(failing.length, 1);
+  assert.match(failing[0].message, /routeErrorResponse returns 400 without naming a field/);
+
+  const passing = violationsFor(`
+    export async function POST(request) {
+      return routeErrorResponse(400, 'token is required.', 'POST /api/example', { field: 'botToken' });
+    }
+  `);
+  assert.deepEqual(passing, []);
+});
+
+test('a field given as a literal, shorthand, or inside extra satisfies both rules', () => {
+  const literal = violationsFor(`
+    export async function POST(request) {
+      return apiErrorResponse(400, 'title is required.', {
+        route: 'POST /api/example',
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'title',
+      });
+    }
+  `);
+  assert.deepEqual(literal, []);
+
+  const shorthand = violationsFor(`
+    export async function POST(request) {
+      return apiErrorResponse(400, 'title is required.', {
+        route: 'POST /api/example',
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field,
+      });
+    }
+  `);
+  assert.deepEqual(shorthand, []);
+
+  const extra = violationsFor(`
+    export async function POST(request) {
+      return apiErrorResponse(400, 'title is required.', {
+        route: 'POST /api/example',
+        code: 'VALIDATION_FAILED',
+        extra: { field: 'title' },
+      });
+    }
+  `);
+  assert.deepEqual(extra, []);
+});
+
+test('non-validation 4xx statuses other than 400 pass without a field', () => {
+  for (const status of [401, 403, 404, 409, 413, 422]) {
+    const violations = violationsFor(`
+      export async function POST(request) {
+        return apiErrorResponse(${status}, 'Nope.', { route: 'POST /api/example' });
+      }
+    `);
+    assert.deepEqual(violations, [], `status ${status}`);
+  }
+});
+
+test('5xx responses pass without a field', () => {
+  const violations = violationsFor(`
+    export async function POST(request) {
+      return apiErrorResponse(500, 'Failed.', { route: 'POST /api/example', cause: error });
+    }
+  `);
+  assert.deepEqual(violations, []);
+});
+
+test('options built with a spread are not judged', () => {
+  const violations = violationsFor(`
+    export function exampleValidationError(error, route, options) {
+      return apiErrorResponse(400, error, { route, code: ERROR_CODES.VALIDATION_FAILED, ...options });
+    }
+  `);
+  assert.deepEqual(violations, []);
+});
+
+test('non-literal options and non-literal status are not judged', () => {
+  const variableOptions = violationsFor(`
+    export async function POST(request) {
+      return apiErrorResponse(400, 'Bad.', buildOptions(request));
+    }
+  `);
+  assert.deepEqual(variableOptions, []);
+
+  const variableStatus = violationsFor(`
+    export async function POST(request) {
+      return apiErrorResponse(statusFor(request), 'Bad.', { route: 'POST /api/example' });
+    }
+  `);
+  assert.deepEqual(variableStatus, []);
+});
+
+test('selectSources keeps production web sources only', () => {
+  assert.deepEqual(
+    selectSources([
+      'apps/web/app/api/a/route.ts',
+      'apps/web/lib/example.ts',
+      'apps/web/lib/__tests__/example.test.ts',
+      'apps/web/lib/supabase/database.gen.ts',
+      'apps/mcp/src/index.ts',
+    ]),
+    ['apps/web/app/api/a/route.ts', 'apps/web/lib/example.ts'],
+  );
+});
+
+test('the repository passes the api error quality gate', () => {
+  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  const { violations } = run(root);
+  assert.deepEqual(violations, []);
+});

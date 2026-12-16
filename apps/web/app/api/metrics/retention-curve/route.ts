@@ -25,6 +25,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if ('error' in parsed) {
     return apiErrorResponse(400, parsed.error, {
       route: ROUTE,
+      field: parsed.field,
       logMessage: 'Invalid retention curve query.',
       metadata: { detail: parsed.error.slice(0, 200) },
     });

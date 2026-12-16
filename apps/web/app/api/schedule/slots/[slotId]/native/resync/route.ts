@@ -21,7 +21,7 @@ async function readBody(request: Request): Promise<z.infer<typeof ResyncBodySche
   try {
     raw = await request.json();
   } catch {
-    return apiErrorResponse(400, 'Request body must be valid JSON.', { route: ROUTE });
+    return apiErrorResponse(400, 'Request body must be valid JSON.', { route: ROUTE, field: 'body' });
   }
   const parsed = ResyncBodySchema.safeParse(raw);
   if (!parsed.success) {

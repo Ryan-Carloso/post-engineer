@@ -19,7 +19,7 @@ async function getHandler(request: NextRequest) {
 
   const parsed = parseListPinterestBoardsQuery(new URL(request.url).searchParams);
   if (!parsed.ok) {
-    return apiErrorResponse(400, parsed.error, { route: 'GET /api/pinterest/boards' });
+    return apiErrorResponse(400, parsed.error, { route: 'GET /api/pinterest/boards', field: 'accountId' });
   }
   const accountId = parsed.accountId;
 

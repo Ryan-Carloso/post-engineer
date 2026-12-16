@@ -255,10 +255,10 @@ describe('PATCH /api/api-keys/[id]', () => {
     ['malformed persona ids', { personaIds: ['not-a-uuid'] }, 'personaIds must contain only valid persona IDs.', 'personaIds'],
     ['an empty personaIds array', { personaIds: [] }, 'Select at least one persona or leave the key unrestricted.', 'personaIds'],
     ['duplicate persona ids', { personaIds: [PERSONA_A, PERSONA_A] }, 'personaIds must contain only valid persona IDs.', 'personaIds'],
-    ['an empty object', {}, 'Send name and/or personaIds to change.', undefined],
-    ['only an unknown field', { nickname: 'renamed' }, 'Send name and/or personaIds to change.', undefined],
-    ['a JSON array body', [], 'Body must be a JSON object.', undefined],
-    ['a JSON null body', null, 'Body must be a JSON object.', undefined],
+    ['an empty object', {}, 'Send name and/or personaIds to change.', 'body'],
+    ['only an unknown field', { nickname: 'renamed' }, 'Send name and/or personaIds to change.', 'body'],
+    ['a JSON array body', [], 'Body must be a JSON object.', 'body'],
+    ['a JSON null body', null, 'Body must be a JSON object.', 'body'],
   ])('rejects %s with 400 and never touches the database', async (_label, body, expectedError, expectedField) => {
     const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
     const response = await call(body);

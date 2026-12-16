@@ -37,7 +37,7 @@ import type { PublishExistingRequest } from './schema';
 import { warningsField } from './warnings-field';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { validatePublishExistingContext } from './plan-validation';
+import { fieldForPlanError, validatePublishExistingContext } from './plan-validation';
 
 export interface AsapLedger {
   client: SupabaseClient;
@@ -181,7 +181,11 @@ async function publishToProvider(
 
 function mediaErrorResponse(error: unknown, ctx: PublishExistingContext): NextResponse {
   if (error instanceof PublishPlanError) {
-    return apiErrorResponse(400, error.message, { route: ctx.route, code: ERROR_CODES.VALIDATION_FAILED });
+    return apiErrorResponse(400, error.message, {
+      route: ctx.route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: fieldForPlanError(error.message),
+    });
   }
   if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
     return apiErrorResponse(error.status, error.message, { route: ctx.route, code: error.code });

@@ -46,7 +46,7 @@ export function validatePublishExistingPlan(fields: PublishExistingPlanFields): 
   });
 }
 
-function fieldForPlanError(message: string): string {
+export function fieldForPlanError(message: string): string {
   if (message.includes('description')) return 'description';
   if (message.includes('tag')) return 'tags';
   if (message.includes('board')) return 'publishing.pinterestBoardId';

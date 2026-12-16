@@ -15,7 +15,7 @@ const patchApiKeyBodySchema = z.object({
 
 function parsePatchApiKeyBody(input: unknown): Record<string, unknown> | NextResponse {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    return apiErrorResponse(400, 'Body must be a JSON object.', { route: 'PATCH /api/api-keys/[id]' });
+    return apiErrorResponse(400, 'Body must be a JSON object.', { route: 'PATCH /api/api-keys/[id]', field: 'body' });
   }
   if ('personas' in input) {
     return apiErrorResponse(400, 'Send personaIds instead of personas.', {
@@ -52,7 +52,7 @@ async function deleteHandler(
 
   const { id } = await context.params;
   if (!id || typeof id !== 'string') {
-    return apiErrorResponse(400, 'Invalid key ID.', { route: 'DELETE /api/api-keys/[id]' });
+    return apiErrorResponse(400, 'Invalid key ID.', { route: 'DELETE /api/api-keys/[id]', field: 'id' });
   }
 
   const supabase = createSupabaseServiceClient();
@@ -90,14 +90,14 @@ async function patchHandler(
 
   const { id } = await params;
   if (typeof id !== 'string' || !isUuid(id)) {
-    return apiErrorResponse(400, 'Invalid key ID.', { route: 'PATCH /api/api-keys/[id]' });
+    return apiErrorResponse(400, 'Invalid key ID.', { route: 'PATCH /api/api-keys/[id]', field: 'id' });
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return apiErrorResponse(400, 'Body must be valid JSON.', { route: 'PATCH /api/api-keys/[id]' });
+    return apiErrorResponse(400, 'Body must be valid JSON.', { route: 'PATCH /api/api-keys/[id]', field: 'body' });
   }
   const parsedInput = parsePatchApiKeyBody(body);
   if (parsedInput instanceof NextResponse) return parsedInput;
@@ -122,6 +122,7 @@ async function patchHandler(
   if (Object.keys(changes).length === 0) {
     return apiErrorResponse(400, 'Send name and/or personaIds to change.', {
       route: 'PATCH /api/api-keys/[id]',
+      field: 'body',
     });
   }
 

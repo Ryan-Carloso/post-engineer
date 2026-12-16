@@ -278,12 +278,12 @@ function applyTextPatches(
 ): NextResponse | null {
   const description = parseTextField(rawDescription, 'description', 5000);
   if (description !== undefined && !description.ok) {
-    return apiErrorResponse(400, description.error, { route: 'PATCH /api/schedule/slots' });
+    return apiErrorResponse(400, description.error, { route: 'PATCH /api/schedule/slots', field: 'description' });
   }
   if (description !== undefined) patch.description = description.text;
   const title = parseTextField(rawTitle, 'title', Number.POSITIVE_INFINITY);
   if (title !== undefined && !title.ok) {
-    return apiErrorResponse(400, title.error, { route: 'PATCH /api/schedule/slots' });
+    return apiErrorResponse(400, title.error, { route: 'PATCH /api/schedule/slots', field: 'title' });
   }
   if (title !== undefined) patch.title = title.text;
   return null;
@@ -392,6 +392,7 @@ async function patchHandler(
   } catch {
     return apiErrorResponse(400, 'Request body must be valid JSON.', {
       route: 'PATCH /api/schedule/slots',
+      field: 'body',
     });
   }
 
@@ -409,6 +410,7 @@ async function patchHandler(
   if (isEmptyEdit(fields)) {
     return apiErrorResponse(400, 'Provide title, description, slotAt, firstComment or thumbnailUploadId to update.', {
       route: 'PATCH /api/schedule/slots',
+      field: 'body',
     });
   }
   if (slot.status === 'awaiting_approval' && editNeedsApprovalFirst(fields)) {
