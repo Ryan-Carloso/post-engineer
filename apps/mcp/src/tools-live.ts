@@ -18,7 +18,7 @@ const LiveDestinationShape = {
     .int()
     .positive()
     .optional()
-    .describe('Kick category id.'),
+    .describe('Kick category.'),
 };
 
 export const CreateLiveShape = {

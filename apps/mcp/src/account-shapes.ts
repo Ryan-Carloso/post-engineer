@@ -4,7 +4,7 @@ import { ACCOUNT_PROVIDERS } from './contracts/providers.js';
 export const DisconnectAccountShape = {
   provider: z
     .enum(ACCOUNT_PROVIDERS)
-    .describe('The platform of the account to disconnect.'),
+    .describe('Platform.'),
   providerAccountId: z
     .string()
     .min(1, 'providerAccountId is required')

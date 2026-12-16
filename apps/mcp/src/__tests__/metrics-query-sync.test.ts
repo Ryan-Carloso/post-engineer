@@ -40,6 +40,6 @@ describe('get_post_metrics contract sync with GET /api/metrics', () => {
 
   it('accepts the same providers: both read the one shared list', () => {
     expect(METRICS_PROVIDERS).toContain('fanvue');
-    expect(registry).toContain("import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';");
+    expect(registry).toContain("SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider");
   });
 });

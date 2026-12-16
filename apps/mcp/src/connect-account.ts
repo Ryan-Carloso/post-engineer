@@ -5,7 +5,7 @@ import { ACCOUNT_PROVIDERS, isOAuthConnectProvider, type DirectConnectProvider }
 import { getErrorMessage } from './errors.js';
 
 export const ConnectAccountShape = {
-  provider: z.enum(ACCOUNT_PROVIDERS).describe('The platform to connect'),
+  provider: z.enum(ACCOUNT_PROVIDERS).describe('Platform.'),
 };
 
 export const ConnectAccountSchema = z.object(ConnectAccountShape);

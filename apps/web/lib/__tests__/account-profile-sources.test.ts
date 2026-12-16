@@ -29,7 +29,7 @@ import { fetchYouTubeChannel } from '@/lib/youtube-channel';
 import { fetchPinterestUserProfile, refreshPinterestAccessToken } from '@/lib/pinterest';
 import { fetchFanvueProfile } from '@/lib/fanvue';
 import { getValidFanvueAccessToken } from '@/lib/fanvue-tokens';
-import { SOCIAL_PROVIDERS, YOUTUBE_PLACEHOLDER_ACCOUNT_ID } from '@/lib/providers/registry';
+import { ACCOUNT_PROVIDERS, YOUTUBE_PLACEHOLDER_ACCOUNT_ID } from '@/lib/providers/registry';
 
 const supabase = {} as never;
 
@@ -53,7 +53,7 @@ describe('PROFILE_SOURCES', () => {
   });
 
   it('covers every provider', () => {
-    expect(Object.keys(PROFILE_SOURCES).sort()).toEqual([...SOCIAL_PROVIDERS].sort());
+    expect(Object.keys(PROFILE_SOURCES).sort()).toEqual([...ACCOUNT_PROVIDERS].sort());
   });
 
   it('3speak never resyncs (no profile endpoint) and keeps the stored name', async () => {
