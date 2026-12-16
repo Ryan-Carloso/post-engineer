@@ -160,11 +160,10 @@ describe('PersonaPipelineEditor', () => {
     expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
   });
 
-  it('edits the reject target with the shared select, not a native one', async () => {
+  it('offers no reject target control on a gate step', async () => {
     renderEditor();
     fireEvent.click(await screen.findByRole('button', { name: 'approve-cut' }));
-    expect(screen.getByTestId('pipeline-reject-target')).toHaveAttribute('role', 'combobox');
-    expect(screen.getByTestId('pipeline-config').querySelector('select')).toBeNull();
+    expect(screen.queryByTestId('pipeline-reject-target')).toBeNull();
   });
 
   it('uses the Portuguese labels', async () => {

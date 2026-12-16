@@ -57,8 +57,18 @@ jobs:
       - name: Deploy the web app on Vercel
         env:
           VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          DEPLOY_SHA: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.pull_request.merge_commit_sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           : "${VERCEL_DEPLOY_HOOK_URL:?VERCEL_DEPLOY_HOOK_URL secret is not set}"
-          curl -fsSL --max-time 30 -X POST "$VERCEL_DEPLOY_HOOK_URL"
-          echo "production web deploy triggered"
+          current_main="$(curl -fsSL --max-time 30 -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GH_REPO}/branches/main" | jq -r .object.sha)"
+          if [ "${current_main}" != "${DEPLOY_SHA}" ]; then
+            echo "main has moved past ${DEPLOY_SHA}; skipping the deploy hook so newer code is not deployed before its own migrations"
+            exit 0
+          fi
+          curl -fsSL --max-time 30 -X POST "$VERCEL_DEPLOY_HOOK_URL" \
+            -H 'Content-Type: application/json' \
+            -d "{\"ref\":\"${DEPLOY_SHA}\"}"
+          echo "production web deploy triggered for ${DEPLOY_SHA}"

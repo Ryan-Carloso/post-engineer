@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { SelectField } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { PersonaPipelineGraph, PipelineNode } from '@/lib/contracts/persona-pipeline';
 import { useI18n } from '@/lib/i18n/provider';
@@ -20,14 +19,11 @@ interface PipelineConfigPanelProps {
   counts: Record<string, { ready: number; claimed: number }>;
   disabled: boolean;
   onChange: (id: string, patch: Partial<PipelineNode['config']>) => void;
-  onRejectTarget: (id: string, targetId: string | null) => void;
   onRemove: (id: string) => void;
 }
 
 const DARK_INPUT_CLASS =
   'mt-1.5 w-full rounded-lg border border-[#2a3850] bg-[#101830] px-3 py-2 text-sm text-[#f8fafc] placeholder:text-[#7c89ad] transition-colors focus:border-[#60a5fa] focus:outline-none focus:ring-2 focus:ring-[#60a5fa]/20';
-const DARK_SELECT_CLASS =
-  'mt-1.5 border-[#2a3850] bg-[#101830] text-[#f8fafc] focus:border-[#60a5fa] focus:ring-[#60a5fa]/20';
 const DARK_SWITCH_CLASS = 'data-[state=checked]:bg-[#22c55e] data-[state=unchecked]:bg-[#2a3850]';
 
 function NodeRecipeSection({
@@ -87,7 +83,7 @@ function NodeRecipeSection({
   );
 }
 
-export function PipelineConfigPanel({ personaId, personaName, pipelineSlug, templateSlug, graph, selectedId, counts, disabled, onChange, onRejectTarget, onRemove }: PipelineConfigPanelProps) {
+export function PipelineConfigPanel({ personaId, personaName, pipelineSlug, templateSlug, graph, selectedId, counts, disabled, onChange, onRemove }: PipelineConfigPanelProps) {
   const { t } = useI18n();
   const selected = graph.nodes.find((node) => node.id === selectedId) ?? null;
   const queue = selected === null ? { ready: 0, claimed: 0 } : counts[selected.id] ?? { ready: 0, claimed: 0 };
@@ -122,25 +118,6 @@ export function PipelineConfigPanel({ personaId, personaName, pipelineSlug, temp
               onChange={(event) => onChange(selected.id, { tool: event.target.value })}
             />
           </label>
-          {selected.type === 'human_approval' ? (
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-medium text-[#a8b6dc]">{t('personaPipeline.rejectTarget')}</span>
-              <SelectField
-                value={selected.config.rejectTargetId ?? ''}
-                disabled={disabled}
-                data-testid="pipeline-reject-target"
-                aria-label={t('personaPipeline.rejectTarget')}
-                className={DARK_SELECT_CLASS}
-                options={[
-                  { value: '', label: t('personaPipeline.rejectNone') },
-                  ...graph.nodes
-                    .filter((node) => node.id !== selected.id)
-                    .map((node) => ({ value: node.id, label: t(PIPELINE_NODE_LABEL[node.type]) })),
-                ]}
-                onValueChange={(value) => onRejectTarget(selected.id, value === '' ? null : value)}
-              />
-            </div>
-          ) : null}
           <div className="flex items-center justify-between gap-3">
             <span className="text-[11px] font-medium text-[#a8b6dc]">{t('personaPipeline.captions')}</span>
             <Switch

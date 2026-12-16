@@ -20,7 +20,7 @@ import {
   matchPipelineTemplate,
 } from '@/lib/contracts/persona-pipeline-templates';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation, type PipelineSaveInput, type PipelineSaveTarget } from '@/lib/persona-pipeline-api';
-import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
+import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { personaKitHref } from '@/lib/persona-kit';
 import { PipelineCanvas } from './pipeline-canvas';
 import { PipelineConfigPanel } from './pipeline-config-panel';
@@ -368,10 +368,6 @@ function PipelineForm({
             templateSlug={templateSlug}
             onChange={(id, patch) => {
               setGraph((current) => updatePipelineNode(current, id, patch));
-              setStatus('idle');
-            }}
-            onRejectTarget={(id, targetId) => {
-              setGraph((current) => setPipelineRejectTarget(current, id, targetId));
               setStatus('idle');
             }}
             onRemove={removeNode}

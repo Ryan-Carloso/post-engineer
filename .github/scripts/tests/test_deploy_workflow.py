@@ -69,6 +69,17 @@ def test_schema_check_runs_before_the_vercel_deploy_hook(workflow):
     assert check < hook, "a failed drift check must not leave a web deployment already triggered"
 
 
+def test_vercel_hook_deploys_the_merge_commit_not_the_branch_tip(workflow):
+    steps = workflow["jobs"]["migrate"]["steps"]
+    hook = next(step for step in steps if "VERCEL_DEPLOY_HOOK_URL" in step.get("run", ""))
+    assert "github.event.pull_request.merge_commit_sha" in hook["env"]["DEPLOY_SHA"]
+    assert "branches/main" in hook["run"], "the hook must verify this run's commit is still the tip of main"
+    assert "current_main" in hook["run"]
+    assert '${DEPLOY_SHA}' in hook["run"] and "ref" in hook["run"], (
+        "the hook payload must name the commit whose migrations just ran"
+    )
+
+
 def test_schema_drift_check_runs_the_committed_script_with_the_management_api_token(workflow):
     steps = workflow["jobs"]["migrate"]["steps"]
     check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))
