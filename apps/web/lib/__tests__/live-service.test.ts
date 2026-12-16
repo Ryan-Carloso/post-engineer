@@ -6,6 +6,7 @@ import type {
   LiveStore,
 } from '@/lib/live-store';
 import type { LiveConnection } from '@/lib/live-providers';
+import { encryptJson } from '@/lib/token-crypto';
 
 const USER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const PERSONA = '11111111-2222-4333-8444-555555555555';
@@ -372,5 +373,382 @@ describe('LiveService.setRumbleKey', () => {
       streamKey: 'rumble-secret',
     });
     expect(missing).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe('LiveService.create failures', () => {
+  it('rejects an unknown persona before inserting anything', async () => {
+    const store = new FakeStore();
+    const service = makeService(store);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      personaId: '99999999-8888-4777-8666-555555555555',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(outcome).toEqual({ ok: false, status: 404, message: 'Persona not found.', code: 'LIVE_SESSION_NOT_FOUND' });
+    expect(store.sessions).toHaveLength(0);
+  });
+
+  it('rejects a scoped key whose bound persona no longer exists', async () => {
+    const store = new FakeStore();
+    store.bindings.add(`${PERSONA}:youtube:channel-1`);
+    store.personas.delete(PERSONA);
+    const service = makeService(store);
+    const scoped: LiveCaller = { userId: USER, scopedPersonaIds: [PERSONA] };
+    const outcome = await service.create(scoped, {
+      title: 'Live',
+      personaId: PERSONA,
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(outcome).toMatchObject({ ok: false, status: 404, message: 'Persona not found.' });
+    expect(store.sessions).toHaveLength(0);
+  });
+
+  it('keeps the description and persona on the created session', async () => {
+    const store = new FakeStore();
+    const service = makeService(store);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      description: 'Weekly show',
+      personaId: PERSONA,
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.value.session.description).toBe('Weekly show');
+    expect(outcome.value.session.personaId).toBe(PERSONA);
+  });
+
+  it('maps the one-active-session unique index race to a conflict', async () => {
+    const store = new FakeStore();
+    store.insertSession = async () => {
+      throw new Error('duplicate key value violates unique constraint "live_sessions_one_active_per_user_idx"');
+    };
+    const service = makeService(store);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(outcome).toEqual({
+      ok: false,
+      status: 409,
+      message: 'A live session is already active. End it before creating another.',
+      code: 'LIVE_ALREADY_ACTIVE',
+    });
+  });
+
+  it('rethrows unexpected insert failures instead of masking them', async () => {
+    const store = new FakeStore();
+    store.insertSession = async () => {
+      throw new Error('connection reset');
+    };
+    const service = makeService(store);
+    await expect(
+      service.create(caller, { title: 'Live', destinations: [{ provider: 'youtube', accountId: 'channel-1' }] }),
+    ).rejects.toThrow('connection reset');
+  });
+
+  it('fails the destination with a connect message when the account is not connected', async () => {
+    const store = new FakeStore();
+    const service = makeService(store);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'unknown-channel' }],
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.value.session.status).toBe('failed');
+    expect(outcome.value.session.destinations[0]?.error).toContain('YouTube account is not connected');
+  });
+
+  it('fails the rumble destination when the account row is gone', async () => {
+    const store = new FakeStore();
+    store.rumbleConnection = undefined;
+    const service = makeService(store);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'rumble', accountId: 'rumble-1' }],
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.value.session.destinations[0]?.status).toBe('failed');
+    expect(outcome.value.session.destinations[0]?.error).toContain('Rumble account is not connected');
+  });
+
+  it('answers 500 when the created session cannot be reloaded', async () => {
+    const readyStore = new FakeStore();
+    readyStore.getSession = async () => null;
+    const ready = await makeService(readyStore).create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(ready).toEqual({
+      ok: false,
+      status: 500,
+      message: 'Failed to load the live session.',
+      code: 'INTERNAL_ERROR',
+    });
+    const failedStore = new FakeStore();
+    failedStore.getSession = async () => null;
+    const failed = await makeService(failedStore).create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'rumble', accountId: 'rumble-1' }],
+    });
+    expect(failed).toMatchObject({ ok: false, status: 500, code: 'INTERNAL_ERROR' });
+  });
+});
+
+describe('LiveService get, mint and exchange failures', () => {
+  async function createdYouTubeLive() {
+    const store = new FakeStore();
+    const service = makeService(store);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    if (!outcome.ok || outcome.value.pairingCode === undefined) throw new Error('create failed');
+    return { store, service, sessionId: outcome.value.session.id, pairingCode: outcome.value.pairingCode };
+  }
+
+  it('gets a session and answers 404 for an unknown one', async () => {
+    const { service, sessionId } = await createdYouTubeLive();
+    const got = await service.get(caller, sessionId);
+    expect(got.ok).toBe(true);
+    if (!got.ok) return;
+    expect(got.value.session.id).toBe(sessionId);
+    expect(await service.get(caller, '99999999-8888-4777-8666-555555555555')).toEqual({
+      ok: false,
+      status: 404,
+      message: 'Live session not found.',
+      code: 'LIVE_SESSION_NOT_FOUND',
+    });
+  });
+
+  it('refuses to mint for unknown, ended, unready or out-of-scope sessions', async () => {
+    const { store, service, sessionId } = await createdYouTubeLive();
+    expect(await service.mintPairing(caller, '99999999-8888-4777-8666-555555555555')).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+    const scoped: LiveCaller = { userId: USER, scopedPersonaIds: [PERSONA] };
+    expect(await service.mintPairing(scoped, sessionId)).toMatchObject({ ok: false, status: 404 });
+    const destination = store.destinations[0];
+    if (destination) destination.status = 'failed';
+    expect(await service.mintPairing(caller, sessionId)).toEqual({
+      ok: false,
+      status: 409,
+      message: 'No destination is ready to stream to. Create a new live.',
+      code: 'LIVE_SESSION_ENDED',
+    });
+    const session = store.sessions[0];
+    if (session) session.status = 'ended';
+    expect(await service.mintPairing(caller, sessionId)).toEqual({
+      ok: false,
+      status: 409,
+      message: 'This live session has ended. Create a new live to get a pairing code.',
+      code: 'LIVE_SESSION_ENDED',
+    });
+  });
+
+  it('rejects an unknown pairing code', async () => {
+    const { service } = await createdYouTubeLive();
+    expect(await service.exchange('pe-live-unknown-code')).toEqual({
+      ok: false,
+      status: 401,
+      message: 'Pairing code is invalid or expired.',
+      code: 'LIVE_PAIRING_INVALID',
+    });
+  });
+
+  it('refuses exchange after the session ended even with a fresh code', async () => {
+    const { store, service, pairingCode } = await createdYouTubeLive();
+    const session = store.sessions[0];
+    if (session) session.status = 'ended';
+    expect(await service.exchange(pairingCode)).toEqual({
+      ok: false,
+      status: 409,
+      message: 'This live session has ended. Create a new live.',
+      code: 'LIVE_SESSION_ENDED',
+    });
+  });
+
+  it('refuses exchange when no ready destination has a stored connection', async () => {
+    const { store, service, pairingCode } = await createdYouTubeLive();
+    const destination = store.destinations[0];
+    if (destination) destination.encrypted_connection = null;
+    expect(await service.exchange(pairingCode)).toEqual({
+      ok: false,
+      status: 409,
+      message: 'No destination is ready to stream to. Create a new live.',
+      code: 'LIVE_SESSION_ENDED',
+    });
+    expect(store.sessions[0]?.status).toBe('created');
+  });
+});
+
+describe('LiveService.end failures', () => {
+  it('answers 404 for an unknown session', async () => {
+    const service = makeService(new FakeStore());
+    expect(await service.end(caller, '99999999-8888-4777-8666-555555555555')).toMatchObject({
+      ok: false,
+      status: 404,
+      code: 'LIVE_SESSION_NOT_FOUND',
+    });
+  });
+
+  it('ends the session while a failed destination stays failed', async () => {
+    const store = new FakeStore();
+    const service = makeService(store, providerFetch(true));
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [
+        { provider: 'youtube', accountId: 'channel-1' },
+        { provider: 'facebook', accountId: 'page-1' },
+      ],
+    });
+    if (!outcome.ok) throw new Error('create failed');
+    const ended = await service.end(caller, outcome.value.session.id);
+    expect(ended.ok).toBe(true);
+    if (!ended.ok) return;
+    expect(ended.value.session.status).toBe('ended');
+    const byProvider = new Map(ended.value.session.destinations.map((destination) => [destination.provider, destination]));
+    expect(byProvider.get('youtube')?.status).toBe('ended');
+    expect(byProvider.get('facebook')?.status).toBe('failed');
+  });
+
+  it('keeps the session open and records the error when the provider live id is missing', async () => {
+    const store = new FakeStore();
+    const service = makeService(store);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    if (!outcome.ok) throw new Error('create failed');
+    const destination = store.destinations[0];
+    if (destination) destination.external_id = null;
+    const ended = await service.end(caller, outcome.value.session.id);
+    expect(ended.ok).toBe(true);
+    if (!ended.ok) return;
+    expect(ended.value.session.status).toBe('created');
+    expect(ended.value.session.destinations[0]?.status).toBe('ready');
+    expect(ended.value.session.destinations[0]?.error).toContain('YouTube live id is missing');
+  });
+
+  it('keeps the session open with a scrubbed error when the provider refuses to end', async () => {
+    const store = new FakeStore();
+    const base = providerFetch();
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.includes('/liveBroadcasts/transition')) {
+        return jsonResponse({ error: { message: 'quota rtmps://a.rtmps.youtube.com/live2/yt-key' } }, 500);
+      }
+      return base(url, init);
+    });
+    const service = makeService(store, fetchFn as never);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    if (!outcome.ok) throw new Error('create failed');
+    const ended = await service.end(caller, outcome.value.session.id);
+    expect(ended.ok).toBe(true);
+    if (!ended.ok) return;
+    expect(ended.value.session.status).toBe('created');
+    expect(ended.value.session.destinations[0]?.error).toContain('quota');
+    expect(ended.value.session.destinations[0]?.error).not.toContain('yt-key');
+  });
+
+  it('answers 500 when the ended session cannot be reloaded', async () => {
+    const store = new FakeStore();
+    const service = makeService(store);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    if (!outcome.ok) throw new Error('create failed');
+    const original = store.getSession.bind(store);
+    let calls = 0;
+    store.getSession = async (userId: string, id: string) => {
+      calls += 1;
+      return calls === 1 ? original(userId, id) : null;
+    };
+    expect(await service.end(caller, outcome.value.session.id)).toEqual({
+      ok: false,
+      status: 500,
+      message: 'Failed to load the live session.',
+      code: 'INTERNAL_ERROR',
+    });
+  });
+});
+
+describe('LiveService default wiring', () => {
+  it('encrypts connections with the token key and exchanges them back', async () => {
+    const original = process.env.TOKEN_ENCRYPTION_KEY;
+    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32).toString('base64');
+    try {
+      const store = new FakeStore();
+      const service = new LiveService({
+        store,
+        accessToken: async () => 'provider-token',
+        fetchFn: providerFetch() as never,
+      });
+      const saved = await service.setRumbleKey(caller, {
+        accountId: 'rumble-1',
+        streamUrl: 'rtmp://live.rumble.com/live',
+        streamKey: 'rumble-secret',
+      });
+      expect(saved.ok).toBe(true);
+      expect(store.rumbleConnection).not.toContain('rumble-secret');
+      const outcome = await service.create(caller, {
+        title: 'Live',
+        destinations: [
+          { provider: 'youtube', accountId: 'channel-1' },
+          { provider: 'rumble', accountId: 'rumble-1' },
+        ],
+      });
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok || outcome.value.pairingCode === undefined) return;
+      expect(new Date(outcome.value.pairingExpiresAt as string).getTime()).toBeGreaterThan(Date.now());
+      for (const destination of store.destinations) {
+        expect(destination.encrypted_connection).not.toContain('yt-key');
+        expect(destination.encrypted_connection).not.toContain('rumble-secret');
+      }
+      const exchanged = await service.exchange(outcome.value.pairingCode);
+      expect(exchanged.ok).toBe(true);
+      if (!exchanged.ok) return;
+      expect(exchanged.value.connections).toEqual([
+        { provider: 'youtube', streamUrl: 'rtmps://a.rtmps.youtube.com/live2', streamKey: 'yt-key' },
+        { provider: 'rumble', streamUrl: 'rtmp://live.rumble.com/live', streamKey: 'rumble-secret' },
+      ]);
+    } finally {
+      if (original === undefined) delete process.env.TOKEN_ENCRYPTION_KEY;
+      else process.env.TOKEN_ENCRYPTION_KEY = original;
+    }
+  });
+
+  it('fails the rumble destination when the stored connection is unreadable', async () => {
+    const original = process.env.TOKEN_ENCRYPTION_KEY;
+    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32).toString('base64');
+    try {
+      const store = new FakeStore();
+      store.rumbleConnection = encryptJson({ streamUrl: '', streamKey: 'rumble-secret' });
+      const service = new LiveService({
+        store,
+        accessToken: async () => 'provider-token',
+        fetchFn: providerFetch() as never,
+        now: () => NOW,
+      });
+      const outcome = await service.create(caller, {
+        title: 'Live',
+        destinations: [{ provider: 'rumble', accountId: 'rumble-1' }],
+      });
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(outcome.value.session.destinations[0]?.status).toBe('failed');
+      expect(outcome.value.session.destinations[0]?.error).toContain('Stored live connection is unreadable');
+      expect(outcome.value.session.destinations[0]?.error).not.toContain('rumble-secret');
+    } finally {
+      if (original === undefined) delete process.env.TOKEN_ENCRYPTION_KEY;
+      else process.env.TOKEN_ENCRYPTION_KEY = original;
+    }
   });
 });
