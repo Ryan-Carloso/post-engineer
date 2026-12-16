@@ -103,6 +103,8 @@ describe('public/openapi.json', () => {
       expect(JSON.stringify(responses['201'].content)).toContain('pairingCode');
     }
     expect(JSON.stringify(ops['/api/live'].post)).toContain('One active live per user.');
+    expect(JSON.stringify(ops['/api/live'].post)).toContain('Omitted when every destination failed.');
+    expect(JSON.stringify(ops['/api/live'].post)).not.toContain('Null when every destination failed.');
   });
 
   it('documents the route-specific statuses clients must handle', () => {

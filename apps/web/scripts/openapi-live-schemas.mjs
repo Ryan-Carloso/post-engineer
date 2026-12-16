@@ -51,8 +51,8 @@ export function liveOperationSchemas({ success, object, str }) {
       ),
       response: success({
         session,
-        pairingCode: { type: 'string', nullable: true, description: 'Single-use code for the local runner. Null when every destination failed.' },
-        pairingExpiresAt: { type: 'string', format: 'date-time', nullable: true },
+        pairingCode: { type: 'string', description: 'Single-use code for the local runner. Omitted when every destination failed.' },
+        pairingExpiresAt: { type: 'string', format: 'date-time', description: 'Omitted when every destination failed.' },
       }),
       extraResponses: {
         201: 'Session created.',

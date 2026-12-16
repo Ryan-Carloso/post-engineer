@@ -11121,13 +11121,12 @@
                     },
                     "pairingCode": {
                       "type": "string",
-                      "nullable": true,
-                      "description": "Single-use code for the local runner. Null when every destination failed."
+                      "description": "Single-use code for the local runner. Omitted when every destination failed."
                     },
                     "pairingExpiresAt": {
                       "type": "string",
                       "format": "date-time",
-                      "nullable": true
+                      "description": "Omitted when every destination failed."
                     }
                   },
                   "required": [
