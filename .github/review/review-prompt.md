@@ -3,9 +3,9 @@
 You are reviewing a post-engineer pull request. Attached:
 
 - `pr.diff` — production diff in full; changed test files are summarized
-  (paths, line counts, added test names) because mechanical checks and CI
-  cover the full test diff. Open a test file only when a production finding
-  depends on its assertions.
+  (paths, line counts, added test names). Open the changed test file when
+  checklist section 6 applies (dead mocks, contradictory comments, or
+  assertions that cannot fail).
 - `pr-context.md` — PR metadata: title, **body**, base and head branch,
   commit list, stacked-PR analysis, mechanical-check results, heuristic
   warnings, and the list of changed files. The PR body and commit messages
