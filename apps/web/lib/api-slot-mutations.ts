@@ -1,13 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { parseJsonBody, throwForBadResponse } from './api-response';
 import {
-  patchPostDetailSlot,
-  patchSlotLists,
-  removeSlotFromLists,
-  restorePostDetail,
-  restoreSlotLists,
-  snapshotPostDetail,
-} from './slot-optimistic';
+  applyOptimisticSlotPatch,
+  invalidateSlotQueries,
+  prepareOptimisticSlot,
+  restoreOptimisticSlot,
+} from './optimistic-slots';
 
 export async function updateSlotTitle(slotId: string, title: string): Promise<string> {
   const fields = await updateSlotFields(slotId, { title });
@@ -44,26 +42,22 @@ export function useUpdateSlotMutation() {
     mutationFn: ({ slotId, title, description }: { slotId: string; title?: string; description?: string }) =>
       updateSlotFields(slotId, { title, description }),
     onMutate: async (variables) => {
-      const snapshot = await snapshotPostDetail(queryClient, variables.slotId);
-      const patch: Record<string, unknown> = {};
-      if (variables.title !== undefined) patch.title = variables.title;
-      if (variables.description !== undefined) patch.description = variables.description;
-      patchPostDetailSlot(queryClient, variables.slotId, (slot) => {
-        const next = { ...slot };
-        if (variables.title !== undefined) next.title = variables.title;
-        if (variables.description !== undefined) next.description = variables.description;
-        return next;
+      const snapshot = await prepareOptimisticSlot(queryClient, variables.slotId);
+      applyOptimisticSlotPatch(queryClient, variables.slotId, {
+        title: variables.title,
+        description: variables.description,
       });
-      const listSnapshot = patchSlotLists(queryClient, variables.slotId, patch);
-      return { snapshot, listSnapshot };
+      return snapshot;
     },
-    onError: (_error, variables, context) => {
-      restorePostDetail(queryClient, variables.slotId, context?.snapshot);
-      restoreSlotLists(queryClient, context?.listSnapshot);
+    onError: (_error, _variables, snapshot) => {
+      if (snapshot !== undefined) restoreOptimisticSlot(queryClient, snapshot);
     },
-    onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
-      void queryClient.invalidateQueries({ queryKey: ['post-detail', variables.slotId] });
+    onSuccess: (data, variables) => {
+      applyOptimisticSlotPatch(queryClient, variables.slotId, {
+        ...(data.title !== undefined ? { title: data.title } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+      });
+      invalidateSlotQueries(queryClient, variables.slotId);
     },
   });
 }
@@ -73,16 +67,17 @@ export function useDeleteSlotMutation() {
   return useMutation({
     mutationFn: deleteSlot,
     onMutate: async (slotId) => {
-      const snapshot = await snapshotPostDetail(queryClient, slotId);
-      const listSnapshot = removeSlotFromLists(queryClient, slotId);
-      return { snapshot, listSnapshot };
+      const snapshot = await prepareOptimisticSlot(queryClient, slotId);
+      applyOptimisticSlotPatch(queryClient, slotId, {}, { remove: true, removeDetail: false });
+      return snapshot;
     },
-    onError: (_error, slotId, context) => {
-      restorePostDetail(queryClient, slotId, context?.snapshot);
-      restoreSlotLists(queryClient, context?.listSnapshot);
+    onError: (_error, _slotId, snapshot) => {
+      if (snapshot !== undefined) restoreOptimisticSlot(queryClient, snapshot);
     },
-    onSuccess: () => {
+    onSuccess: (_data, slotId) => {
       void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['schedule-range'] });
+      void queryClient.invalidateQueries({ queryKey: ['post-detail', slotId], refetchType: 'none' });
     },
   });
 }

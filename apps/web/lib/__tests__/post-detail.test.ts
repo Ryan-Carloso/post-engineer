@@ -192,6 +192,7 @@ describe('getSlotPost', () => {
       ...tables,
       scheduled_posts: { data: { ...SLOT_ROW, thumbnail_upload_id: 'thumb-1' }, error: null },
     });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(scheduled.supabase);
     const withStorage = scheduled.supabase as unknown as Record<string, unknown>;
     withStorage.storage = {
       from: () => ({
@@ -200,11 +201,13 @@ describe('getSlotPost', () => {
     };
     const detail = await getSlotPost(scheduled.supabase, 'slot-1', 'user-1', null);
     expect(detail?.slot.customThumbnailUrl).toBe('https://signed.test/thumb.jpg');
+    expect(createSupabaseServiceClient).toHaveBeenCalled();
 
     const published = mockSupabase({
       ...tables,
       scheduled_posts: { data: { ...SLOT_ROW, status: 'published', thumbnail_upload_id: 'thumb-1' }, error: null },
     });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(published.supabase);
     const publishedStorage = published.supabase as unknown as Record<string, unknown>;
     publishedStorage.storage = withStorage.storage;
     const publishedDetail = await getSlotPost(published.supabase, 'slot-1', 'user-1', null);

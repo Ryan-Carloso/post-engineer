@@ -35,8 +35,12 @@ describe('slot optimistic updates', () => {
     const pending = deferred<Response>();
     vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
     const client = newClient();
-    client.setQueryData(['post-detail', 's1'], { slot: { slotAt: '2026-01-01T00:00:00.000Z' } });
-    client.setQueryData(['schedule-status', 'default'], [{ id: 's1', slotAt: '2026-01-01T00:00:00.000Z' }]);
+    client.setQueryData(['post-detail', 's1'], { slot: { id: 's1', slotAt: '2026-01-01T00:00:00.000Z' } });
+    client.setQueryData(['schedule-status', 'default'], {
+      upcoming: [{ id: 's1', slotAt: '2026-01-01T00:00:00.000Z' }],
+      recent: [],
+      hasAnyPost: true,
+    });
     const { useRescheduleSlotMutation } = await import('@/lib/api-slot-reschedule');
     const { result } = renderHook(() => useRescheduleSlotMutation(), { wrapper: wrapper(client) });
 
@@ -46,9 +50,9 @@ describe('slot optimistic updates', () => {
         '2026-01-02T00:00:00.000Z',
       ),
     );
-    expect(client.getQueryData<Array<{ slotAt: string }>>(['schedule-status', 'default'])?.[0].slotAt).toBe(
-      '2026-01-02T00:00:00.000Z',
-    );
+    expect(
+      client.getQueryData<{ upcoming: Array<{ slotAt: string }> }>(['schedule-status', 'default'])?.upcoming[0].slotAt,
+    ).toBe('2026-01-02T00:00:00.000Z');
 
     pending.resolve(jsonResponse({ success: false, error: 'nope' }, false, 500));
     await waitFor(() => expect(result.current.isError).toBe(true));
@@ -62,18 +66,28 @@ describe('slot optimistic updates', () => {
     vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
     const client = newClient();
     client.setQueryData(['post-detail', 's1'], { slot: { id: 's1' } });
-    client.setQueryData(['schedule-status', 'default'], [{ id: 's1' }, { id: 's2' }]);
+    client.setQueryData(['schedule-status', 'default'], {
+      upcoming: [{ id: 's1' }, { id: 's2' }],
+      recent: [],
+      hasAnyPost: true,
+    });
     const { useDeleteSlotMutation } = await import('@/lib/api');
     const { result } = renderHook(() => useDeleteSlotMutation(), { wrapper: wrapper(client) });
 
     result.current.mutate('s1');
     await waitFor(() =>
-      expect(client.getQueryData<Array<{ id: string }>>(['schedule-status', 'default'])).toEqual([{ id: 's2' }]),
+      expect(client.getQueryData<{ upcoming: Array<{ id: string }> }>(['schedule-status', 'default'])?.upcoming).toEqual([
+        { id: 's2' },
+      ]),
     );
 
     pending.resolve(jsonResponse({ success: false, error: 'conflict' }, false, 409));
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(client.getQueryData(['schedule-status', 'default'])).toEqual([{ id: 's1' }, { id: 's2' }]);
+    expect(client.getQueryData(['schedule-status', 'default'])).toEqual({
+      upcoming: [{ id: 's1' }, { id: 's2' }],
+      recent: [],
+      hasAnyPost: true,
+    });
   });
 
   it('disconnect removes the account immediately and restores when the server answers failure as a value', async () => {

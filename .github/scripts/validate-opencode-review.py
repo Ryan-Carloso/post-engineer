@@ -192,12 +192,19 @@ def main() -> int:
         'model_options = {"opencode-go": {"reasoningEffort": "high"}}' in text,
         "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
     )
+    race_section = text.split("Run OpenCode review (parallel race)", 1)[1]
     check("large diffs review in parallel chunks, never a partial verdict",
-          '[ "$diff_bytes" -gt 60000 ]' in text.split("Run OpenCode review (parallel race)", 1)[1]
-          and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in text.split("Run OpenCode review (parallel race)", 1)[1]
+          all(token in race_section for token in (
+              '[ "$diff_bytes" -gt 120000 ]', '[ "$diff_files" -gt 40 ]',
+              '[ "$diff_lines" -gt 1500 ]', '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"'))
           and "--target-bytes 50000 --max-chunks 10" in chunked
           and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
+    check("test diffs are summarized before the model diff is measured or reviewed",
+          "python3 .github/scripts/review-model-diff.py pr.diff > pr.diff.model" in text
+          and text.index("review-model-diff.py pr.diff") < text.index("MAX_BYTES=200000")
+          and text.index("review-model-diff.py pr.diff") < text.index("diff_bytes=$(wc -c < pr.diff)"),
+          "production diff stays full; test hunks are summarized for the strong model")
     check(
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
@@ -481,7 +488,6 @@ def main() -> int:
         re.search(r"^  edit:\s*deny\s*$", agent_text, re.M) is not None
         and re.search(r"^  bash:\s*deny\s*$", agent_text, re.M) is not None,
     )
-
     print()
     if FAILURES:
         print(f"{len(FAILURES)} check(s) failed.")

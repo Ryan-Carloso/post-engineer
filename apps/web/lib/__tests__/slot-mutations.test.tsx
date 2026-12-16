@@ -31,8 +31,12 @@ type SlotLike = { id: string; title?: string; description?: string; status?: str
 function seedSlot(client: QueryClient): { slot: SlotLike } {
   const detail = { slot: { id: 's1', title: 'Old title', description: 'Old text', status: 'scheduled' } };
   client.setQueryData(['post-detail', 's1'], detail);
-  client.setQueryData(['schedule-status'], [detail.slot]);
+  client.setQueryData(['schedule-status'], { upcoming: [detail.slot], recent: [], hasAnyPost: true });
   return detail;
+}
+
+function statusUpcoming(client: QueryClient): SlotLike[] {
+  return client.getQueryData<{ upcoming: SlotLike[] }>(['schedule-status'])?.upcoming ?? [];
 }
 
 beforeEach(() => {
@@ -130,7 +134,7 @@ describe('useUpdateSlotMutation', () => {
       expect(detail?.slot.title).toBe('New title');
       expect(detail?.slot.description).toBe('Old text');
     });
-    expect(client.getQueryData<SlotLike[]>(['schedule-status'])?.[0]).toMatchObject({ title: 'New title', description: 'Old text' });
+    expect(statusUpcoming(client)[0]).toMatchObject({ title: 'New title', description: 'Old text' });
     expect(fetch).toHaveBeenCalledWith('/api/schedule/slots/s1', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -140,6 +144,7 @@ describe('useUpdateSlotMutation', () => {
     pending.resolve(jsonResponse({ success: true, title: 'New title' }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-status'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-range'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 's1'] });
   });
 
@@ -156,13 +161,17 @@ describe('useUpdateSlotMutation', () => {
       expect(detail?.slot.description).toBe('New text');
       expect(detail?.slot.title).toBe('Old title');
     });
-    expect(client.getQueryData<SlotLike[]>(['schedule-status'])?.[0]?.description).toBe('New text');
-    expect(client.getQueryData<SlotLike[]>(['schedule-status'])?.[0]?.title).toBe('Old title');
+    expect(statusUpcoming(client)[0]?.description).toBe('New text');
+    expect(statusUpcoming(client)[0]?.title).toBe('Old title');
 
     pending.resolve(jsonResponse({ success: false, error: 'nope' }));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(client.getQueryData(['post-detail', 's1'])).toEqual(seeded);
-    expect(client.getQueryData(['schedule-status'])).toEqual([seeded.slot]);
+    expect(client.getQueryData(['schedule-status'])).toEqual({
+      upcoming: [seeded.slot],
+      recent: [],
+      hasAnyPost: true,
+    });
   });
 });
 
@@ -176,11 +185,13 @@ describe('useDeleteSlotMutation', () => {
     const { result } = renderHook(() => useDeleteSlotMutation(), { wrapper: wrapper(client) });
 
     result.current.mutate('s1');
-    await waitFor(() => expect(client.getQueryData(['schedule-status'])).toEqual([]));
+    await waitFor(() => expect(statusUpcoming(client)).toEqual([]));
 
     pending.resolve(jsonResponse({ success: true }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-status'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-range'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 's1'], refetchType: 'none' });
   });
 
   it('restores the detail and the lists when the delete fails', async () => {
@@ -191,11 +202,15 @@ describe('useDeleteSlotMutation', () => {
     const { result } = renderHook(() => useDeleteSlotMutation(), { wrapper: wrapper(client) });
 
     result.current.mutate('s1');
-    await waitFor(() => expect(client.getQueryData(['schedule-status'])).toEqual([]));
+    await waitFor(() => expect(statusUpcoming(client)).toEqual([]));
 
     pending.resolve(jsonResponse({ success: false, error: 'still live' }));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(client.getQueryData(['post-detail', 's1'])).toEqual(seeded);
-    expect(client.getQueryData(['schedule-status'])).toEqual([seeded.slot]);
+    expect(client.getQueryData(['schedule-status'])).toEqual({
+      upcoming: [seeded.slot],
+      recent: [],
+      hasAnyPost: true,
+    });
   });
 });

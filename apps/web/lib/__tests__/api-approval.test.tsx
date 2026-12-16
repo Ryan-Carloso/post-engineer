@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -63,6 +63,13 @@ describe('approveSlot / rejectSlot', () => {
 
     await expect(rejectSlot('slot-1')).rejects.toThrow('Failed to reject slot');
   });
+
+  it('throws when a 200 answer reports success false', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: false }));
+    const { approveSlot } = await import('@/lib/api-approval');
+
+    await expect(approveSlot('slot-1')).rejects.toThrow('Failed to approve slot');
+  });
 });
 
 describe('useApproveSlotMutation / useRejectSlotMutation', () => {
@@ -77,6 +84,56 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
     }
     return HookProviders;
   }
+
+  it('optimistically approves the slot and rolls back when the request fails', async () => {
+    let rejectFetch: (error: Error) => void = (_error: Error) => undefined;
+    vi.mocked(fetch).mockImplementationOnce(
+      () => new Promise<Response>((_resolve, reject) => {
+        rejectFetch = reject;
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const slot = { id: 'slot-1', scheduleId: 's1', slotAt: '2030-06-01T10:00:00.000Z', status: 'awaiting_approval', title: 'T' };
+    client.setQueryData(['schedule-status', '200'], {
+      upcoming: [slot],
+      recent: [],
+      hasAnyPost: true,
+      awaitingCount: 1,
+    });
+    client.setQueryData(['schedule-range', '2030-06', 'from', 'to'], { slots: [slot], truncated: false });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { ...slot, firstComment: null }, schedule: { id: 's1' } });
+    const { useApproveSlotMutation } = await import('@/lib/api-approval');
+    const { result } = renderHook(() => useApproveSlotMutation(), { wrapper: wrapper(client) });
+
+    act(() => {
+      result.current.mutate('slot-1');
+    });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(
+      (client.getQueryData(['schedule-status', '200']) as { upcoming: Array<{ status: string }> }).upcoming[0]?.status,
+    ).toBe('ready'));
+    expect(
+      (client.getQueryData(['schedule-status', '200']) as { awaitingCount: number }).awaitingCount,
+    ).toBe(0);
+    expect(
+      (client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: Array<{ status: string }> }).slots[0]?.status,
+    ).toBe('ready');
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { status: string } }).slot.status,
+    ).toBe('ready');
+
+    rejectFetch(new Error('network down'));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(
+      (client.getQueryData(['schedule-status', '200']) as { upcoming: Array<{ status: string }> }).upcoming[0]?.status,
+    ).toBe('awaiting_approval');
+    expect(
+      (client.getQueryData(['schedule-status', '200']) as { awaitingCount: number }).awaitingCount,
+    ).toBe(1);
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { status: string } }).slot.status,
+    ).toBe('awaiting_approval');
+  });
 
   it('invalidates the status, range and post-detail queries after an approve', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true, status: 'ready' }));
@@ -102,8 +159,12 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
         }),
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(['post-detail', 'slot-1'], { slot: { status: 'awaiting_approval' } });
-    client.setQueryData(['schedule-status', 'default'], [{ id: 'slot-1', status: 'awaiting_approval' }]);
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { id: 'slot-1', status: 'awaiting_approval' } });
+    client.setQueryData(['schedule-status', 'default'], {
+      upcoming: [{ id: 'slot-1', status: 'awaiting_approval' }],
+      recent: [],
+      hasAnyPost: true,
+    });
     const { useApproveSlotMutation } = await import('@/lib/api-approval');
     const { result } = renderHook(() => useApproveSlotMutation(), { wrapper: wrapper(client) });
 
@@ -111,9 +172,9 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
     await waitFor(() =>
       expect(client.getQueryData<{ slot: { status: string } }>(['post-detail', 'slot-1'])?.slot.status).toBe('ready'),
     );
-    expect(client.getQueryData<Array<{ id: string; status: string }>>(['schedule-status', 'default'])).toEqual([
-      { id: 'slot-1', status: 'ready' },
-    ]);
+    expect(
+      client.getQueryData<{ upcoming: Array<{ id: string; status: string }> }>(['schedule-status', 'default'])?.upcoming,
+    ).toEqual([{ id: 'slot-1', status: 'ready' }]);
 
     resolveFetch(jsonResponse({ success: true, status: 'ready' }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -159,8 +220,13 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
         }),
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(['post-detail', 'slot-1'], { slot: { status: 'awaiting_approval' } });
-    client.setQueryData(['schedule-status', 'default'], [{ id: 'slot-1', status: 'awaiting_approval' }]);
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { id: 'slot-1', status: 'awaiting_approval' } });
+    client.setQueryData(['schedule-status', 'default'], {
+      upcoming: [{ id: 'slot-1', status: 'awaiting_approval' }],
+      recent: [],
+      hasAnyPost: true,
+      awaitingCount: 1,
+    });
     const { useRejectSlotMutation } = await import('@/lib/api-approval');
     const { result } = renderHook(() => useRejectSlotMutation(), { wrapper: wrapper(client) });
 
@@ -168,9 +234,7 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
     await waitFor(() =>
       expect(client.getQueryData<{ slot: { status: string } }>(['post-detail', 'slot-1'])?.slot.status).toBe('cancelled'),
     );
-    expect(client.getQueryData<Array<{ id: string; status: string }>>(['schedule-status', 'default'])).toEqual([
-      { id: 'slot-1', status: 'cancelled' },
-    ]);
+    expect(client.getQueryData(['schedule-status', 'default'])).toMatchObject({ upcoming: [], awaitingCount: 0 });
 
     resolveFetch(jsonResponse({ success: true, status: 'cancelled' }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -185,7 +249,7 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
         }),
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(['post-detail', 'slot-1'], { slot: { status: 'failed' } });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { id: 'slot-1', status: 'failed' } });
     const { useRetrySlotMutation, RETRY_SLOT_MUTATION_KEY } = await import('@/lib/api-approval');
     const { result } = renderHook(() => useRetrySlotMutation(), { wrapper: wrapper(client) });
 
@@ -199,5 +263,25 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
 
     resolveFetch(jsonResponse({ success: true, status: 'ready' }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+
+  it('optimistically retries a failed slot, clearing its error and invalidating caches', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true, status: 'ready' }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const failed = { id: 'slot-1', scheduleId: 's1', slotAt: '2030-06-01T10:00:00.000Z', status: 'failed', title: 'T', error: 'boom' };
+    client.setQueryData(['schedule-status', 'default'], { upcoming: [failed], recent: [], hasAnyPost: true });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { useRetrySlotMutation } = await import('@/lib/api-approval');
+    const { result } = renderHook(() => useRetrySlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('slot-1');
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(
+      (client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<{ status: string; error: string | null }> }).upcoming[0],
+    ).toMatchObject({ status: 'ready', error: null });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-status'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-range'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 'slot-1'] });
   });
 });

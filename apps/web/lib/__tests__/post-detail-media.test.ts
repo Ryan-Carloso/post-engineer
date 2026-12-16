@@ -315,7 +315,7 @@ describe('signUploadPreviewUrl', () => {
     const { service, storageFrom, createSignedUrl } = fakeService({ upload: OWNED, signedUrl: 'https://signed.test/thumb.jpg' });
     expect(await signUploadPreviewUrl(service, 'slot-1', 'user-1', 'thumb-1')).toBe('https://signed.test/thumb.jpg');
     expect(storageFrom).toHaveBeenCalledWith('videos');
-    expect(createSignedUrl).toHaveBeenCalledWith('user-1/direct-uploads/thumb-1.jpg', 3600);
+    expect(createSignedUrl).toHaveBeenCalledWith('user-1/direct-uploads/thumb-1.jpg', 48 * 60 * 60);
   });
 
   it("never signs another user's upload or one that was already consumed", async () => {

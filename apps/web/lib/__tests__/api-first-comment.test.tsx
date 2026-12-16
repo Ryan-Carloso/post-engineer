@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 
-import { updateSlotFirstComment } from '@/lib/api-first-comment';
+import { updateSlotFirstComment, useUpdateFirstCommentMutation } from '@/lib/api-first-comment';
 
 const fetchMock = vi.fn();
 
@@ -47,5 +50,65 @@ describe('updateSlotFirstComment', () => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockResolvedValue(json(200, { success: false }));
     await expect(updateSlotFirstComment('s', 'x')).rejects.toThrow('Failed to update the first comment');
+  });
+});
+
+describe('useUpdateFirstCommentMutation', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+  });
+
+  it('updates the first comment optimistically and rolls back on failure', async () => {
+    let rejectFetch: (error: Error) => void = (_error: Error) => undefined;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((_resolve, reject) => {
+      rejectFetch = reject;
+    })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['post-detail', 'slot-1'], {
+      slot: { id: 'slot-1', firstComment: 'Old' },
+      schedule: { id: 's1' },
+    });
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useUpdateFirstCommentMutation(), { wrapper });
+
+    act(() => {
+      result.current.mutate({ slotId: 'slot-1', firstComment: 'New' });
+    });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { firstComment: string } }).slot.firstComment,
+    ).toBe('New'));
+
+    rejectFetch(new Error('network down'));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { firstComment: string } }).slot.firstComment,
+    ).toBe('Old');
+  });
+
+  it('keeps the saved first comment and invalidates post detail on success', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValue(json(200, { success: true, firstComment: 'Saved' }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['post-detail', 'slot-1'], {
+      slot: { id: 'slot-1', firstComment: 'Old' },
+      schedule: { id: 's1' },
+    });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useUpdateFirstCommentMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ slotId: 'slot-1', firstComment: 'Saved' });
+    });
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { firstComment: string } }).slot.firstComment,
+    ).toBe('Saved');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 'slot-1'] });
   });
 });
