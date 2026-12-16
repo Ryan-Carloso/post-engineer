@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { apiErrorResponse } from '@/lib/api-error';
 
 async function postHandler() {
   const logId = logger.generateLogId();
@@ -15,10 +16,7 @@ async function postHandler() {
     } = await supabase.auth.getUser();
 
     if (sessionError || !user) {
-      return NextResponse.json(
-        { success: false, error: 'Authentication required.' },
-        { status: 401 },
-      );
+      return apiErrorResponse(401, 'Authentication required.', { route: 'POST /api/logout' });
     }
 
     const { error } = await supabase.auth.signOut({ scope: 'local' });
@@ -30,10 +28,10 @@ async function postHandler() {
         error: error.message,
       });
 
-      return NextResponse.json(
-        { success: false, error: 'Failed to sign out.' },
-        { status: 500 },
-      );
+      return apiErrorResponse(500, 'Failed to sign out.', {
+        route: 'POST /api/logout',
+        code: 'INTERNAL_ERROR',
+      });
     }
 
     logger.info('Logout — Supabase session ended successfully', {
@@ -54,10 +52,10 @@ async function postHandler() {
       error: errorMessage,
     });
 
-    return NextResponse.json(
-      { success: false, error: 'An unexpected error occurred.' },
-      { status: 500 },
-    );
+    return apiErrorResponse(500, 'An unexpected error occurred.', {
+      route: 'POST /api/logout',
+      code: 'INTERNAL_ERROR',
+    });
   }
 }
 

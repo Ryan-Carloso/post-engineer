@@ -1,29 +1,87 @@
 'use client';
 
-import { SelectField } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { useCopyText } from '@/lib/use-copy-text';
 import type { PersonaPipelineGraph, PipelineNode } from '@/lib/contracts/persona-pipeline';
 import { useI18n } from '@/lib/i18n/provider';
+import { buildMcpInstallSnippet } from '@/lib/mcp-install-prompt';
+import { buildSetupRecipe, resolveStepRecipeContext } from '@/lib/setup-recipe';
 import { cn } from '@/lib/utils';
 import { PIPELINE_NODE_LABEL } from './pipeline-node-meta';
 
 interface PipelineConfigPanelProps {
+  personaId?: string;
+  personaName?: string;
+  pipelineSlug?: string;
+  templateSlug?: string | null;
   graph: PersonaPipelineGraph;
   selectedId: string | null;
   counts: Record<string, { ready: number; claimed: number }>;
   disabled: boolean;
   onChange: (id: string, patch: Partial<PipelineNode['config']>) => void;
-  onRejectTarget: (id: string, targetId: string | null) => void;
   onRemove: (id: string) => void;
 }
 
 const DARK_INPUT_CLASS =
   'mt-1.5 w-full rounded-lg border border-[#2a3850] bg-[#101830] px-3 py-2 text-sm text-[#f8fafc] placeholder:text-[#7c89ad] transition-colors focus:border-[#60a5fa] focus:outline-none focus:ring-2 focus:ring-[#60a5fa]/20';
-const DARK_SELECT_CLASS =
-  'mt-1.5 border-[#2a3850] bg-[#101830] text-[#f8fafc] focus:border-[#60a5fa] focus:ring-[#60a5fa]/20';
 const DARK_SWITCH_CLASS = 'data-[state=checked]:bg-[#22c55e] data-[state=unchecked]:bg-[#2a3850]';
 
-export function PipelineConfigPanel({ graph, selectedId, counts, disabled, onChange, onRejectTarget, onRemove }: PipelineConfigPanelProps) {
+function NodeRecipeSection({
+  selected,
+  personaId,
+  personaName,
+  pipelineSlug,
+  templateSlug,
+  disabled,
+}: {
+  selected: PipelineNode;
+  personaId?: string;
+  personaName?: string;
+  pipelineSlug?: string;
+  templateSlug?: string | null;
+  disabled: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const { copied, copy } = useCopyText();
+  const stepRecipe = personaId === undefined ? null : buildSetupRecipe({
+    personaId,
+    personaName: personaName === undefined ? personaId : personaName,
+    ...resolveStepRecipeContext(selected, templateSlug ?? null),
+    pipelineSlug: pipelineSlug ?? null,
+    nodeId: selected.id,
+    mcpInstallSnippet: buildMcpInstallSnippet(locale),
+    locale,
+  });
+  if (selected.type === 'human_approval') {
+    return (
+      <p data-testid="pipeline-gate-note" className="text-[11px] leading-4 text-[#a8b6dc]">
+        {t('personaPipeline.setupRecipeGateOwnerOnly')}
+      </p>
+    );
+  }
+  if (stepRecipe === null) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-[10px] font-semibold tracking-[0.16em] text-[#7c89ad] uppercase">
+        {t('personaPipeline.setupRecipeConnectAgent')}
+      </p>
+      <pre data-testid="pipeline-step-recipe" className="max-h-64 overflow-auto rounded-lg border border-[#2a3850] bg-[#101830] p-2 text-[10px] leading-4 whitespace-pre-wrap text-[#dbe4f6]">
+        {stepRecipe}
+      </pre>
+      <button
+        type="button"
+        data-testid="pipeline-copy-recipe"
+        disabled={disabled}
+        onClick={() => copy(stepRecipe)}
+        className="text-[11px] font-medium text-[#8cb4ff] disabled:opacity-60"
+      >
+        {copied ? t('personaPipeline.setupRecipeCopied') : t('personaPipeline.setupRecipeCopy')}
+      </button>
+    </div>
+  );
+}
+
+export function PipelineConfigPanel({ personaId, personaName, pipelineSlug, templateSlug, graph, selectedId, counts, disabled, onChange, onRemove }: PipelineConfigPanelProps) {
   const { t } = useI18n();
   const selected = graph.nodes.find((node) => node.id === selectedId) ?? null;
   const queue = selected === null ? { ready: 0, claimed: 0 } : counts[selected.id] ?? { ready: 0, claimed: 0 };
@@ -58,25 +116,6 @@ export function PipelineConfigPanel({ graph, selectedId, counts, disabled, onCha
               onChange={(event) => onChange(selected.id, { tool: event.target.value })}
             />
           </label>
-          {selected.type === 'human_approval' ? (
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-medium text-[#a8b6dc]">{t('personaPipeline.rejectTarget')}</span>
-              <SelectField
-                value={selected.config.rejectTargetId ?? ''}
-                disabled={disabled}
-                data-testid="pipeline-reject-target"
-                aria-label={t('personaPipeline.rejectTarget')}
-                className={DARK_SELECT_CLASS}
-                options={[
-                  { value: '', label: t('personaPipeline.rejectNone') },
-                  ...graph.nodes
-                    .filter((node) => node.id !== selected.id)
-                    .map((node) => ({ value: node.id, label: t(PIPELINE_NODE_LABEL[node.type]) })),
-                ]}
-                onValueChange={(value) => onRejectTarget(selected.id, value === '' ? null : value)}
-              />
-            </div>
-          ) : null}
           <div className="flex items-center justify-between gap-3">
             <span className="text-[11px] font-medium text-[#a8b6dc]">{t('personaPipeline.captions')}</span>
             <Switch
@@ -107,6 +146,15 @@ export function PipelineConfigPanel({ graph, selectedId, counts, disabled, onCha
             </span>
           </label>
           <p className="text-[11px] leading-4 text-[#7c89ad]">{t('personaPipeline.claimLeaseHint')}</p>
+          <NodeRecipeSection
+            key={selected.id}
+            selected={selected}
+            personaId={personaId}
+            personaName={personaName}
+            pipelineSlug={pipelineSlug}
+            templateSlug={templateSlug}
+            disabled={disabled}
+          />
           <div>
             <p className="text-[10px] font-semibold tracking-[0.16em] text-[#7c89ad] uppercase">{t('personaPipeline.inThisNode')}</p>
             <p className="mt-1 text-[11px] text-[#a8b6dc]">{t('personaPipeline.ready', { count: String(queue.ready) })} · {t('personaPipeline.claimed', { count: String(queue.claimed) })}</p>

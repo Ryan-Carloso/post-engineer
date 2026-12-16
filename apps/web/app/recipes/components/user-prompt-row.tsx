@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { legacyPromptKind } from '@/lib/contracts/prompts';
 import type { PromptSummary } from '@/lib/user-prompts-types';
+import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
 
 const ACTION_CLASS =
   'rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink disabled:opacity-50';
@@ -48,6 +50,9 @@ export default function UserPromptRow({
             </Link>
           </h3>
           <p className="font-mono text-xs text-muted-text">{prompt.slug}</p>
+          <p className="mt-1 text-xs text-muted-text" data-testid={`user-prompt-kind-${prompt.slug}`}>
+            {t('userPrompts.kindLabel')}: {t(PROMPT_KIND_LABEL_KEYS[legacyPromptKind(prompt.kind)])}
+          </p>
         </div>
         {prompt.source === 'community' ? (
           <span

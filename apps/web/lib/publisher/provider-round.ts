@@ -288,7 +288,7 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
     });
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;
-    for (const outcome of started) failOutcome(outcome, error.message, 'publish_rejected', round.clock());
+    for (const outcome of started) failOutcome(outcome, error.message, 'content_rejected', round.clock());
     round.noteError(error.message);
     await round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
     return null;
@@ -387,15 +387,15 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   });
   if (started.length === 0) return;
 
+  const plan = await planOrFail(round, provider, started);
+  if (plan === null) return;
+
   await round.persistOutcomes(slot.outcomes, {
     status: 'publishing',
     publish_attempts: maxAttemptsOf(slot.outcomes),
     publish_not_before: leaseIso(clock(), round.leaseSeconds),
   });
   await round.syncAlarm?.();
-
-  const plan = await planOrFail(round, provider, started);
-  if (plan === null) return;
 
   const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media);
   const schedule = provider === 'youtube'

@@ -120,7 +120,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (limited) return limited;
 
   const parsed = parseCancelScheduleQuery(new URL(request.url).searchParams);
-  if (!parsed.ok) return apiErrorResponse(400, parsed.error, { route: ROUTE });
+  if (!parsed.ok) return apiErrorResponse(400, parsed.error, { route: ROUTE, field: 'id' });
   const scheduleId = parsed.query.id;
   if (!isUuid(scheduleId)) return apiErrorResponse(404, 'Schedule not found.', { route: ROUTE });
 

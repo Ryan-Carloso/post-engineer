@@ -187,7 +187,7 @@ describe('parseMetricsQuery / metricsSearchParams', () => {
 
   it('rejects a post filter that is not a uuid', () => {
     expect(parseMetricsQuery(new URLSearchParams({ window: '3d', post: 'post-1' })))
-      .toEqual({ ok: false, error: 'post must be a uuid.' });
+      .toEqual({ ok: false, error: 'post must be a uuid.', field: 'post' });
   });
 
   it('lowercases uuid filters, so JS comparisons match the lowercase ids Postgres returns', () => {
@@ -211,7 +211,7 @@ describe('parseMetricsQuery / metricsSearchParams', () => {
 
   it('rejects over-length filters', () => {
     const params = new URLSearchParams({ window: '3d', account: 'a'.repeat(METRICS_FILTER_MAX_LENGTH + 1) });
-    expect(parseMetricsQuery(params)).toEqual({ ok: false, error: 'account is too long.' });
+    expect(parseMetricsQuery(params)).toEqual({ ok: false, error: 'account is too long.', field: 'account' });
   });
 });
 
@@ -253,7 +253,11 @@ describe('retention helpers (metrics-query)', () => {
     expect(parseMetricsQuery(new URLSearchParams({ window: '3d' })).ok).toBe(true);
     expect(parseMetricsQuery(new URLSearchParams({ window: '24h' }))).toMatchObject({ ok: true, query: { window: '24h' } });
     expect(parseMetricsQuery(new URLSearchParams({ window: '2d' })).ok).toBe(false);
-    expect(parseMetricsQuery(new URLSearchParams({ window: '30d' }))).toEqual({ ok: false, error: 'window must be 3d, 7d or 28d.' });
+    expect(parseMetricsQuery(new URLSearchParams({ window: '30d' }))).toEqual({
+      ok: false,
+      error: 'window must be 3d, 7d or 28d.',
+      field: 'window',
+    });
   });
 
   it('reads numeric columns from numbers or decimal strings only', () => {

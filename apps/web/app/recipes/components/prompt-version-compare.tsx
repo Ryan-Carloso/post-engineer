@@ -10,6 +10,8 @@ import { SelectField } from '@/components/ui/select';
 import { SpinnerIcon } from '@/lib/ui';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
+import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
+import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
 
 const GRANULARITY_NOTE: Record<TextDiff['granularity'], TranslationKey | null> = {
   word: null,
@@ -26,6 +28,7 @@ export interface PromptVersionCompareProps {
   slug: string;
   currentVersion: number;
   currentBody: string;
+  currentKind: PromptKind;
   pair: VersionPair;
   onChange: (pair: VersionPair) => void;
   onClose: () => void;
@@ -33,20 +36,32 @@ export interface PromptVersionCompareProps {
 
 interface VersionBody {
   body: string | null;
+  kind: PromptKind | null;
   error: Error | null;
 }
 
-function useVersionBody(slug: string, version: number, currentVersion: number, currentBody: string): VersionBody {
+function useVersionBody(
+  slug: string,
+  version: number,
+  currentVersion: number,
+  currentBody: string,
+  currentKind: PromptKind,
+): VersionBody {
   const isCurrent = version === currentVersion;
   const query = useQuery({ ...promptVersionQueryOptions(slug, version), enabled: !isCurrent });
-  if (isCurrent) return { body: currentBody, error: null };
-  return { body: query.data?.version.body ?? null, error: query.isError ? query.error : null };
+  if (isCurrent) return { body: currentBody, kind: currentKind, error: null };
+  return {
+    body: query.data?.version.body ?? null,
+    kind: query.data === undefined ? null : legacyPromptKind(query.data.version.kind),
+    error: query.isError ? query.error : null,
+  };
 }
 
 export default function PromptVersionCompare({
   slug,
   currentVersion,
   currentBody,
+  currentKind,
   pair,
   onChange,
   onClose,
@@ -57,8 +72,8 @@ export default function PromptVersionCompare({
     const element = panel.current;
     if (element !== null && typeof element.scrollIntoView === 'function') element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [pair.from, pair.to]);
-  const from = useVersionBody(slug, pair.from, currentVersion, currentBody);
-  const to = useVersionBody(slug, pair.to, currentVersion, currentBody);
+  const from = useVersionBody(slug, pair.from, currentVersion, currentBody, currentKind);
+  const to = useVersionBody(slug, pair.to, currentVersion, currentBody, currentKind);
   const diff = useMemo(
     () => (from.body === null || to.body === null ? null : diffText(from.body, to.body)),
     [from.body, to.body],
@@ -83,6 +98,14 @@ export default function PromptVersionCompare({
     const note = GRANULARITY_NOTE[diff.granularity];
     content = (
       <>
+        {from.kind !== null && to.kind !== null && from.kind !== to.kind ? (
+          <p className="text-xs font-semibold text-ink" data-testid="prompt-version-compare-kind">
+            {t('userPrompts.compareKind', {
+              from: t(PROMPT_KIND_LABEL_KEYS[from.kind]),
+              to: t(PROMPT_KIND_LABEL_KEYS[to.kind]),
+            })}
+          </p>
+        ) : null}
         {note === null ? null : <p className="text-xs text-warning">{t(note)}</p>}
         <TextDiffView
           segments={diff.segments}

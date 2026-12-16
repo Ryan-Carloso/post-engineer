@@ -73,16 +73,18 @@ afterEach(() => {
 describe('prompts write actions', () => {
   it('create posts the prompt text as `prompt` and leaves visibility to the server default', async () => {
     const { call, seen } = setup({ 'POST /api/prompts': { success: true, prompt: OWN } });
-    const result = await call({ action: 'create', title: 'My prompt', prompt: 'Write it in three beats.' });
+    const result = await call({ action: 'create', title: 'My prompt', prompt: 'Write it in three beats.', kind: 'script' });
     expect(result.isError).toBe(false);
-    expect(seen).toEqual([{ method: 'POST', path: '/api/prompts', body: { title: 'My prompt', prompt: 'Write it in three beats.' } }]);
+    expect(seen).toEqual([
+      { method: 'POST', path: '/api/prompts', body: { title: 'My prompt', prompt: 'Write it in three beats.', kind: 'script' } },
+    ]);
     expect(result.text).toContain('Prompt created');
   });
 
   it('create sends visibility public when asked', async () => {
     const { call, seen } = setup({ 'POST /api/prompts': { success: true, prompt: { ...OWN, visibility: 'public' } } });
-    await call({ action: 'create', title: 'T', prompt: 'P', visibility: 'public' });
-    expect(seen[0]?.body).toEqual({ title: 'T', prompt: 'P', visibility: 'public' });
+    await call({ action: 'create', title: 'T', prompt: 'P', kind: 'video', visibility: 'public' });
+    expect(seen[0]?.body).toEqual({ title: 'T', prompt: 'P', kind: 'video', visibility: 'public' });
   });
 
   it('update sends only the fields given and never the slug in the body', async () => {
@@ -99,11 +101,26 @@ describe('prompts write actions', () => {
     expect(seen[0]?.body).toEqual({ visibility });
   });
 
+  it('update sends only the kind on a kind-only change', async () => {
+    const { call, seen } = setup({ 'PATCH /api/prompts/my-prompt': { success: true, prompt: { ...OWN, kind: 'image' } } });
+    const result = await call({ action: 'update', slug: 'my-prompt', kind: 'image' });
+    expect(result.isError).toBe(false);
+    expect(seen[0]?.body).toEqual({ kind: 'image' });
+  });
+
+  it('create without kind is refused before any request', async () => {
+    const { call, seen } = setup({});
+    const result = await call({ action: 'create', title: 'T', prompt: 'P' });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('kind');
+    expect(seen).toEqual([]);
+  });
+
   it('update with nothing to change is refused before any request', async () => {
     const { call, seen } = setup({});
     const result = await call({ action: 'update', slug: 'my-prompt' });
     expect(result.isError).toBe(true);
-    expect(result.text).toContain('at least one of title, prompt or visibility');
+    expect(result.text).toContain('at least one of title, prompt, kind or visibility');
     expect(seen).toEqual([]);
   });
 
@@ -368,14 +385,14 @@ describe('prompts write actions', () => {
 
     it('describes the write actions and no longer names prompt_library', async () => {
       const { description } = await listPromptsTool('prompts_write');
-      expect(description).toContain('create (title, prompt)');
+      expect(description).toContain('create (title, prompt, kind)');
       expect(description).toContain('restore (slug, version, expectedCurrentVersion)');
       expect(description).not.toContain('prompt_library');
     });
 
     it('sends no session or recipe headers on a write but does on a list', async () => {
       const { call, headers } = setup({ 'POST /api/prompts': { success: true, prompt: OWN }, 'GET /api/prompts': { success: true, prompts: [] } });
-      await call({ action: 'create', title: 'T', prompt: 'P' });
+      await call({ action: 'create', title: 'T', prompt: 'P', kind: 'image' });
       await call({ action: 'list' });
       const [writeHeaders, listHeaders] = headers;
       expect(writeHeaders).toBeDefined();
@@ -481,7 +498,7 @@ describe('prompts write actions', () => {
       const { call } = setup({ 'GET /api/prompts/my-prompt/personas': { success: false, code: 'PROMPT_NOT_FOUND' } });
       const result = await call({ action: 'personas', slug: 'my-prompt' });
       expect(result.isError).toBe(true);
-      expect(result.text.startsWith('Error listing prompt personas:')).toBe(true);
+      expect(result.text.startsWith('Error in prompts · personas:')).toBe(true);
     });
   });
 });

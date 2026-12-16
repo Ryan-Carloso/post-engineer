@@ -55,14 +55,16 @@ describe('noticesFromOutcomes', () => {
     ]);
   });
 
-  it('does not surface publish_unknown without the stored requiresUser flag', () => {
+  it('forces requiresUser for publish_unknown even on legacy rows without the stored flag', () => {
     const notice = 'Fanvue may already have published this video, but the publish record was lost.';
     const { userNotices, providerFailures } = noticesFromOutcomes([
       { provider: 'fanvue', accountId: 'f1', status: 'failed', code: 'publish_unknown', requiresUser: false, notice },
     ]);
-    expect(userNotices).toEqual([]);
+    expect(userNotices).toEqual([
+      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', requiresUser: true, notice },
+    ]);
     expect(providerFailures).toEqual([
-      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: false, notice },
+      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: true, notice },
     ]);
   });
 
@@ -103,6 +105,28 @@ describe('noticesFromOutcomes', () => {
     expect(content.userNotices).toEqual([]);
     expect(content.providerFailures[0]).toMatchObject({ code: 'content_rejected', requiresUser: true });
     expect(content.providerFailures[0]?.notice).toContain('Only you can fix it');
+  });
+
+  it('presents a suspended account with its own sentence and forces requiresUser', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'account_suspended', requiresUser: false, notice: '' },
+    ]);
+    expect(userNotices[0]).toMatchObject({ code: 'account_suspended', requiresUser: true });
+    expect(userNotices[0]?.notice).toBe(providerFailures[0]?.notice);
+    expect(providerFailures[0]).toMatchObject({ code: 'account_suspended', requiresUser: true });
+    expect(providerFailures[0]?.notice).toContain('account is suspended');
+    expect(providerFailures[0]?.notice).toContain('suspension is lifted');
+  });
+
+  it('presents missing permissions with its own sentence and forces requiresUser', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'insufficient_scopes', requiresUser: false, notice: '' },
+    ]);
+    expect(userNotices[0]).toMatchObject({ code: 'insufficient_scopes', requiresUser: true });
+    expect(userNotices[0]?.notice).toBe(providerFailures[0]?.notice);
+    expect(providerFailures[0]).toMatchObject({ code: 'insufficient_scopes', requiresUser: true });
+    expect(providerFailures[0]?.notice).toContain('missing permissions');
+    expect(providerFailures[0]?.notice).toContain('accept every permission requested');
   });
 
   it('surfaces a retrying upload limit while the slot is still publishing', () => {

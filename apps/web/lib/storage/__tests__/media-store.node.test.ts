@@ -139,4 +139,45 @@ describe('signMediaReadUrl', () => {
     await expect(signMediaReadUrl('personas', 'u/p/photo.png', 60, legacy({ signed: null }).client)).rejects.toThrow('gone');
     await expect(signMediaReadUrl('personas', 'u/p/photo.png', 60, legacy({ signed: '' }).client)).rejects.toThrow('no url');
   });
+
+  it('does not cache a failed signing attempt', async () => {
+    const held = legacy({ signed: null });
+    const path = 'scheduled-media/u/retry.jpg';
+    await expect(signMediaReadUrl('uploads', path, 3600, held.client)).rejects.toThrow('gone');
+    held.bucket.createSignedUrl.mockResolvedValueOnce({
+      data: { signedUrl: 'https://legacy.test/retry' },
+      error: null,
+    });
+    await expect(signMediaReadUrl('uploads', path, 3600, held.client)).resolves.toBe('https://legacy.test/retry');
+    expect(held.bucket.createSignedUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares one cache entry between the implicit floor and its explicit value', async () => {
+    const held = legacy({ signed: 'https://legacy.test/shared' });
+    const path = 'scheduled-media/u/shared.jpg';
+    await expect(signMediaReadUrl('uploads', path, 3600, held.client)).resolves.toBe('https://legacy.test/shared');
+    await expect(signMediaReadUrl('uploads', path, 3600, held.client, { minRemainingMs: 3_300_000 })).resolves.toBe('https://legacy.test/shared');
+    expect(held.bucket.createSignedUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses a signed URL for the same client and path until near expiry', async () => {
+    vi.useFakeTimers();
+    try {
+      const held = legacy({ signed: 'https://legacy.test/cached-photo' });
+      const path = 'scheduled-media/u/cached.jpg';
+      await expect(signMediaReadUrl('uploads', path, 3600, held.client)).resolves.toBe('https://legacy.test/cached-photo');
+      await expect(signMediaReadUrl('uploads', path, 3600, held.client)).resolves.toBe('https://legacy.test/cached-photo');
+      expect(held.bucket.createSignedUrl).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(55 * 60_000 + 1);
+      held.bucket.createSignedUrl.mockResolvedValueOnce({
+        data: { signedUrl: 'https://legacy.test/cached-photo-2' },
+        error: null,
+      });
+      await expect(signMediaReadUrl('uploads', path, 3600, held.client)).resolves.toBe('https://legacy.test/cached-photo-2');
+      expect(held.bucket.createSignedUrl).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

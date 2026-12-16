@@ -21,6 +21,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (!parsed.ok) {
     return apiErrorResponse(400, parsed.error, {
       route: ROUTE,
+      field: parsed.field,
       logMessage: 'Invalid last-24h metrics query.',
       metadata: { detail: parsed.error.slice(0, 200) },
     });

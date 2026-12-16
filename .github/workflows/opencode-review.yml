@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REVIEW_PRIMARY_MODEL: opencode-go/deepseek-v4.1-flash
+  REVIEW_PRIMARY_MODEL: opencode-go/subq-savant-1.4-free
   REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/deepseek-v4.1-flash-free,opencode/flint-v1.1-free,opencode/nemotron-3.5-lightning-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
 
 jobs:
@@ -24,6 +24,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Check for review API keys
         id: check
@@ -207,7 +208,8 @@ jobs:
           find . -path ./.git -prune -o -type f \( -name '.env*' -o -name '*.pem' -o -name '*.key' \) -exec rm -f {} +
           find . -path ./.git -prune -o -type d \( -name secrets -o -name private \) -prune -exec rm -rf {} +
           git fetch --quiet origin "${GITHUB_BASE_REF}"
-          base="origin/${GITHUB_BASE_REF}"
+          base=$(git merge-base "origin/${GITHUB_BASE_REF}" HEAD)
+          echo "review diff base (merge-base with ${GITHUB_BASE_REF}): $base"
           git diff --patch "$base" HEAD > full.diff
           git diff --name-only "$base" HEAD > pr-files.txt
           omit=(
@@ -243,7 +245,10 @@ jobs:
             fi
             git diff --patch --diff-filter=d "$base" HEAD -- . "${omit[@]}"
           } > pr.diff
-          echo "full diff: $(wc -c < full.diff) bytes; model diff: $(wc -c < pr.diff) bytes"
+          echo "full diff: $(wc -c < full.diff) bytes; raw model diff: $(wc -c < pr.diff) bytes"
+          python3 .github/scripts/review-model-diff.py pr.diff > pr.diff.model
+          mv pr.diff.model pr.diff
+          echo "model diff after test summary: $(wc -c < pr.diff) bytes"
           MAX_BYTES=200000
           SIZE=$(wc -c < pr.diff)
           if [ "$SIZE" -gt "$MAX_BYTES" ]; then
@@ -315,7 +320,7 @@ jobs:
           diff_bytes=$(wc -c < pr.diff)
           diff_files=$(wc -l < pr-files.txt)
           diff_lines=$(grep -cE '^[+-]' pr.diff || true)
-          if [ -n "${OPENCODE_GO_API_KEY:-}" ] && { [ "$diff_bytes" -gt 60000 ] || [ "$diff_files" -gt 15 ] || [ "$diff_lines" -gt 600 ]; }; then
+          if [ -n "${OPENCODE_GO_API_KEY:-}" ] && { [ "$diff_bytes" -gt 120000 ] || [ "$diff_files" -gt 40 ] || [ "$diff_lines" -gt 1500 ]; }; then
             .github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL" \
               "PR #$PR_NUMBER review" .github/review/review-prompt.md \
               pr.diff pr-context.md .github/review/review-checklist.md

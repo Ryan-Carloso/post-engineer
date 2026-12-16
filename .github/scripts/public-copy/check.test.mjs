@@ -81,6 +81,31 @@ test('comparison counting every provider fails', () => {
   assert.ok(messages.some((m) => m.includes('comparison table must not count SOCIAL_PROVIDERS')));
 });
 
+test('rendered README block carries the Pipelines section in both locales', () => {
+  const en = renderReadmeBlock('en', FEATURES);
+  assert.ok(en.includes('**Pipelines**'));
+  assert.ok(en.includes('born with a pipeline'));
+  assert.ok(en.includes('`pipeline_posts_write`'));
+  assert.ok(en.includes('`pipeline_posts (action: queue)`'));
+  assert.ok(!en.includes('**Approval mode**'));
+  const pt = renderReadmeBlock('pt', FEATURES);
+  assert.ok(pt.includes('**Pipelines**'));
+  assert.ok(pt.includes('nasce com um pipeline'));
+  assert.ok(pt.includes('`pipeline_posts_write`'));
+  assert.ok(!pt.includes('**Modo de aprovação**'));
+});
+
+test('dropping the Pipelines section from a README fails drift', () => {
+  const files = cleanFiles();
+  files.readmeEn = files.readmeEn.replace('`pipeline_posts_write` (`claim`, then `submit` with the claim token)', '`pipeline_posts`');
+  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes('drifts')));
+  const ptFiles = cleanFiles();
+  ptFiles.readmePt = ptFiles.readmePt.replace('nasce com um pipeline', 'usa um pipeline');
+  const ptMessages = checkContents(ptFiles, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(ptMessages.some((m) => m.includes('drifts')));
+});
+
 test('generator guard rejects empty PUBLIC_FEATURES', () => {
   assert.throws(() => assertPublicFeatures([]), /must not be empty/);
   assert.doesNotThrow(() => assertPublicFeatures(FEATURES));

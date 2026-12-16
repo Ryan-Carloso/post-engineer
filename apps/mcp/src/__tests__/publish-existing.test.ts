@@ -453,13 +453,13 @@ describe('publish_existing tool handler', () => {
       throw new Error('boom');
     });
     const plainText = textOf(await handlePublishExisting(plain.client, args()));
-    expect(plainText).toMatch(/^Error publishing existing media: boom\. Retry with idempotencyKey "[0-9a-f-]{36}" to get the original result instead of publishing again\.$/);
+    expect(plainText).toMatch(/^Error in publish_video · publish_existing: boom\. Retry with idempotencyKey "[0-9a-f-]{36}" to get the original result instead of publishing again\.$/);
   });
 
   it('reports schema problems by field without calling the API', async () => {
     const { client, request } = fakeClient(async () => SCHEDULED_REPLY);
     const response = await handlePublishExisting(client, args({ publishAt: undefined }));
-    expect(textOf(response)).toBe('Error publishing existing media: publishAt: publishAt is required when mode is scheduled.');
+    expect(textOf(response)).toBe('Error in publish_video · publish_existing: publishAt: publishAt is required when mode is scheduled.');
     expect(request).not.toHaveBeenCalled();
   });
 });

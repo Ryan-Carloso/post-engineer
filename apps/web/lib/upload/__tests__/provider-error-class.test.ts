@@ -55,7 +55,21 @@ describe('classifyProviderError', () => {
     });
     expect(classifyProviderError({ message: 'invalid_grant', status: 400 }).errorClass).toBe('auth');
     expect(classifyProviderError({ message: 'The token has been revoked' }).code).toBe('token_expired');
-    expect(classifyProviderError({ message: 'insufficientPermissions', status: 403 }).code).toBe('token_expired');
+    expect(classifyProviderError({ message: 'insufficientPermissions', status: 403 }).code).toBe(
+      'insufficient_scopes',
+    );
+    expect(classifyProviderError({ message: 'Authenticated user account suspended', status: 403 })).toMatchObject({
+      code: 'account_suspended',
+      errorClass: 'account_suspended',
+      requiresUser: true,
+    });
+    expect(classifyProviderError({ message: 'authenticatedUserAccountSuspended', status: 401 }).code).toBe(
+      'account_suspended',
+    );
+    expect(classifyProviderError({ message: 'Request had insufficient scopes.', status: 403 })).toMatchObject({
+      code: 'insufficient_scopes',
+      requiresUser: true,
+    });
   });
 
   it('marks invalid media, policy and length limits as a permanent content rejection', () => {

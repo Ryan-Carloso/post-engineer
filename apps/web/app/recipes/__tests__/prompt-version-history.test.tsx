@@ -60,7 +60,9 @@ function route(method: string, url: string, respond: () => Response | Promise<Re
   routes[`${method} ${url}`] = respond;
 }
 
-function renderHistory(props: Partial<{ currentBody: string; currentTitle: string; currentVersion: number }> = {}): void {
+function renderHistory(
+  props: Partial<{ currentBody: string; currentTitle: string; currentVersion: number; currentKind: 'script' | 'video' | 'image' | 'general' }> = {},
+): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -69,6 +71,7 @@ function renderHistory(props: Partial<{ currentBody: string; currentTitle: strin
         currentVersion={props.currentVersion ?? 3}
         currentTitle={props.currentTitle ?? 'Current title'}
         currentBody={props.currentBody ?? 'current text'}
+        currentKind={props.currentKind ?? 'general'}
       />
     </QueryClientProvider>,
   );
@@ -228,6 +231,20 @@ describe('PromptVersionHistory restore', () => {
     await screen.findByTestId('prompt-version-3');
     expect(screen.queryByTestId('prompt-version-restore-3')).not.toBeInTheDocument();
     expect(screen.getByTestId('prompt-version-restore-2')).toBeInTheDocument();
+  });
+
+  it('offers Restore on a same-text row whose kind differs, and the dialog names the kind', async () => {
+    route('GET', '/api/prompts/my-prompt/versions', () =>
+      Response.json({
+        ...PAGE,
+        versions: [entry(3, { current: true, preview: 'current text', kind: 'video' }), entry(2, { preview: 'current text', kind: 'general' })],
+      }),
+    );
+    renderHistory({ currentBody: 'current text', currentKind: 'video' });
+    expect(await screen.findByTestId('prompt-version-kind-2')).toHaveTextContent('Kind: General');
+    fireEvent.click(await screen.findByTestId('prompt-version-restore-2'));
+    const dialog = await screen.findByTestId('confirm-dialog');
+    expect(within(dialog).getByText(/It also restores the kind: General\./)).toBeInTheDocument();
   });
 
   it('offers no Restore on an old row whose whole text equals the current text', async () => {

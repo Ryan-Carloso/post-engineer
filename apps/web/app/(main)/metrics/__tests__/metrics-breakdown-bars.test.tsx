@@ -26,6 +26,18 @@ const END_SAMPLES: unknown[] = [9, Number.NaN, Number.POSITIVE_INFINITY, '9', '1
 vi.mock('recharts', () => ({
   Area: () => null,
   AreaChart: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  ComposedChart: ({ children }: { children?: ReactNode }) => {
+    captured.recording = false;
+    return <div>{children}</div>;
+  },
+  Line: () => null,
+  ReferenceLine: () => null,
+  Scatter: () => null,
+  ScatterChart: ({ children }: { children?: ReactNode }) => {
+    captured.recording = false;
+    return <div>{children}</div>;
+  },
+  ZAxis: () => null,
   CartesianGrid: (props: { horizontal?: boolean }) => {
     if (captured.recording) captured.grid = props;
     return null;

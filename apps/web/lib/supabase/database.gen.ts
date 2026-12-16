@@ -576,6 +576,7 @@ export interface Database {
         body: string;
         body_hash: string;
         created_at: string;
+        kind: 'script' | 'video' | 'image' | 'general';
         };
         Insert: {
         id?: string;
@@ -588,6 +589,7 @@ export interface Database {
         body: string;
         body_hash: string;
         created_at?: string;
+        kind?: 'script' | 'video' | 'image' | 'general';
         };
         Update: {
         id?: string;
@@ -600,6 +602,7 @@ export interface Database {
         body?: string;
         body_hash?: string;
         created_at?: string;
+        kind?: 'script' | 'video' | 'image' | 'general';
         };
         Relationships: [];
       };
@@ -1031,6 +1034,7 @@ export interface Database {
         created_at: string;
         updated_at: string;
         verified: boolean;
+        kind: 'script' | 'video' | 'image' | 'general';
         };
         Insert: {
         id?: string;
@@ -1042,6 +1046,7 @@ export interface Database {
         created_at?: string;
         updated_at?: string;
         verified?: boolean;
+        kind?: 'script' | 'video' | 'image' | 'general';
         };
         Update: {
         id?: string;
@@ -1053,6 +1058,7 @@ export interface Database {
         created_at?: string;
         updated_at?: string;
         verified?: boolean;
+        kind?: 'script' | 'video' | 'image' | 'general';
         };
         Relationships: [];
       };

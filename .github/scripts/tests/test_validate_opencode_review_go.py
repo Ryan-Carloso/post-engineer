@@ -29,9 +29,19 @@ def test_the_committed_workflow_passes():
         ('echo "::add-mask::${OPENCODE_ZEN_API_KEY}"', "true", "masks every provider secret in logs"),
         ('key_var = "OPENCODE_GO_API_KEY"', 'key_var = "OPENROUTER_API_KEY"', "providers map to their own key variable"),
         ('"OPENCODE_GO_API_KEY"):', '):', "scrubs every provider secret from review.md"),
-        ("REVIEW_PRIMARY_MODEL: opencode-go/deepseek-v4.1-flash", "REVIEW_PRIMARY_MODEL: modal/qwen4-35b", "the primary model gets a bounded head start"),
+        ("REVIEW_PRIMARY_MODEL: opencode-go/subq-savant-1.4-free", "REVIEW_PRIMARY_MODEL: modal/qwen4-35b", "the primary model gets a bounded head start"),
         ('export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"', "true", "opencode go primary gets the head start only with its own key"),
         ('{"reasoningEffort": "high"}', '{"reasoningEffort": "low"}', "the go primary model thinks high"),
+        (
+            'base=$(git merge-base "origin/${GITHUB_BASE_REF}" HEAD)',
+            'base="origin/${GITHUB_BASE_REF}"',
+            "PR diff is measured from the merge-base with the base branch",
+        ),
+        (
+            "fetch-depth: 0",
+            "fetch-depth: 1",
+            "PR diff is measured from the merge-base with the base branch",
+        ),
     ],
 )
 def test_a_weakened_workflow_is_rejected(tmp_path, original, broken, expected):

@@ -3,13 +3,10 @@
 Run: python3 .github/scripts/validate-opencode-review.py
 
 Guards the design decisions of the OpenCode review workflow:
-- direct `opencode run` (verified against the installed CLI: there is no
-  --standalone flag), no third-party wrapper
-- static model chain in REVIEW_MODELS: OpenCode free models that resolve
-  on the Zen endpoint, 12 minutes per attempt
-- the job always runs (free OpenCode models need no secret); the OpenCode Go
-  primary runs only when OPENCODE_GO_API_KEY is set (secret gating via step
-  outputs) and its absence is logged by secret name, never faked
+- direct `opencode run` (no --standalone flag), no third-party wrapper
+- static model chain in REVIEW_MODELS: OpenCode free models on the Zen endpoint
+- the job always runs; the OpenCode Go primary runs only when
+  OPENCODE_GO_API_KEY is set and its absence is logged, never faked
 - the primary model is never beaten by a reserve
 - one review race, or parallel primary chunks on large diffs, no second pass
 - both keys masked in logs and scrubbed from review.md before the comment
@@ -183,7 +180,7 @@ def main() -> int:
     )
     check(
         "the primary model gets a bounded head start",
-        "REVIEW_PRIMARY_MODEL: opencode-go/deepseek-v4.1-flash" in text
+        "REVIEW_PRIMARY_MODEL: opencode-go/subq-savant-1.4-free" in text
         and 'head_start="${REVIEW_HEAD_START_SECONDS:-480}"' in race
         and 'first_timeout="${REVIEW_FIRST_TIMEOUT:-20m}"' in race,
     )
@@ -192,12 +189,19 @@ def main() -> int:
         'model_options = {"opencode-go": {"reasoningEffort": "high"}}' in text,
         "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
     )
+    race_section = text.split("Run OpenCode review (parallel race)", 1)[1]
     check("large diffs review in parallel chunks, never a partial verdict",
-          '[ "$diff_bytes" -gt 60000 ]' in text.split("Run OpenCode review (parallel race)", 1)[1]
-          and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in text.split("Run OpenCode review (parallel race)", 1)[1]
-          and "--target-bytes 50000 --max-chunks 10" in chunked
+          all(token in race_section for token in (
+              '[ "$diff_bytes" -gt 120000 ]', '[ "$diff_files" -gt 40 ]',
+              '[ "$diff_lines" -gt 1500 ]', '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"'))
+          and "--target-bytes 25000 --max-chunks 6" in chunked and "limit=30m" in chunked and "limit=12m" not in chunked and "at most $budget tool calls" in chunked and "Retry: the previous attempt produced no Verdict line" in chunked
           and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
+    check("test diffs are summarized before the model diff is measured or reviewed",
+          "python3 .github/scripts/review-model-diff.py pr.diff > pr.diff.model" in text
+          and text.index("review-model-diff.py pr.diff") < text.index("MAX_BYTES=200000")
+          and text.index("review-model-diff.py pr.diff") < text.index("diff_bytes=$(wc -c < pr.diff)"),
+          "production diff stays full; test hunks are summarized for the strong model")
     check(
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
@@ -401,6 +405,9 @@ def main() -> int:
     check("removes .env* before review", "-name '.env*'" in text)
 
     check("PR diff built locally, not via gh pr diff", "gh pr diff" not in text)
+    checkout_step = text.split("Checkout PR head", 1)[1].split("\n      - name:", 1)[0]
+    collect_step = text.split("Collect PR diff", 1)[1].split("\n      - name:", 1)[0]
+    check("PR diff is measured from the merge-base with the base branch", "fetch-depth: 0" in checkout_step and 'base=$(git merge-base "origin/${GITHUB_BASE_REF}" HEAD)' in collect_step and 'base="origin/${GITHUB_BASE_REF}"' not in collect_step, "a two-dot diff against the moving base tip reviews main in reverse")
     check(
         "mechanical checks and heuristics scan the full diff",
         "--diff full.diff --files pr-files.txt" in text
@@ -481,7 +488,6 @@ def main() -> int:
         re.search(r"^  edit:\s*deny\s*$", agent_text, re.M) is not None
         and re.search(r"^  bash:\s*deny\s*$", agent_text, re.M) is not None,
     )
-
     print()
     if FAILURES:
         print(f"{len(FAILURES)} check(s) failed.")

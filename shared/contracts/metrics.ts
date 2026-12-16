@@ -55,21 +55,21 @@ export interface MetricsQuery {
   postId: string | null;
 }
 
-type MetricsParseResult = { ok: true; query: MetricsQuery } | { ok: false; error: string };
+type MetricsParseResult = { ok: true; query: MetricsQuery } | { ok: false; error: string; field: string };
 
-function readOptional(params: URLSearchParams, key: string): string | null | { error: string } {
+function readOptional(params: URLSearchParams, key: string): string | null | { error: string; field: string } {
   const all = params.getAll(key);
   if (all.length === 0) return null;
-  if (all.length > 1) return { error: `Duplicate ${key} parameter.` };
+  if (all.length > 1) return { error: `Duplicate ${key} parameter.`, field: key };
   const value = all[0];
-  if (value === '') return { error: `Empty ${key} parameter.` };
-  if (value.length > METRICS_FILTER_MAX_LENGTH) return { error: `${key} is too long.` };
+  if (value === '') return { error: `Empty ${key} parameter.`, field: key };
+  if (value.length > METRICS_FILTER_MAX_LENGTH) return { error: `${key} is too long.`, field: key };
   return value;
 }
 
 export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
   for (const key of params.keys()) {
-    if (!KNOWN_PARAMS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.` };
+    if (!KNOWN_PARAMS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.`, field: key };
   }
   const window = readOptional(params, 'window');
   const persona = readOptional(params, 'persona');
@@ -77,17 +77,17 @@ export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
   const provider = readOptional(params, 'provider');
   const post = readOptional(params, 'post');
   for (const value of [window, persona, account, provider, post]) {
-    if (typeof value === 'object' && value !== null) return { ok: false, error: value.error };
+    if (typeof value === 'object' && value !== null) return { ok: false, error: value.error, field: value.field };
   }
-  if (!isReadableMetricsWindow(window)) return { ok: false, error: 'window must be 3d, 7d or 28d.' };
+  if (!isReadableMetricsWindow(window)) return { ok: false, error: 'window must be 3d, 7d or 28d.', field: 'window' };
   if (typeof persona === 'string' && persona !== METRICS_NONE && !UUID.test(persona)) {
-    return { ok: false, error: `persona must be a uuid or ${METRICS_NONE}.` };
+    return { ok: false, error: `persona must be a uuid or ${METRICS_NONE}.`, field: 'persona' };
   }
   if (typeof provider === 'string' && !isSocialProvider(provider)) {
-    return { ok: false, error: 'Unknown provider.' };
+    return { ok: false, error: 'Unknown provider.', field: 'provider' };
   }
   if (typeof post === 'string' && !UUID.test(post)) {
-    return { ok: false, error: 'post must be a uuid.' };
+    return { ok: false, error: 'post must be a uuid.', field: 'post' };
   }
   return {
     ok: true,
@@ -107,11 +107,11 @@ export interface Last24hQuery {
   provider: SocialProvider | null;
 }
 
-type Last24hParseResult = { ok: true; query: Last24hQuery } | { ok: false; error: string };
+type Last24hParseResult = { ok: true; query: Last24hQuery } | { ok: false; error: string; field: string };
 
 export function parseLast24hQuery(params: URLSearchParams): Last24hParseResult {
   for (const key of params.keys()) {
-    if (!LAST_24H_FILTERS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.` };
+    if (!LAST_24H_FILTERS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.`, field: key };
   }
   const withWindow = new URLSearchParams(params);
   withWindow.set('window', '3d');
@@ -138,17 +138,88 @@ export function metricsSearchParams(query: MetricsQuery): URLSearchParams {
   return params;
 }
 
+const FAILURE_PERIODS = ['7d', '28d'] as const;
+export type FailurePeriod = (typeof FAILURE_PERIODS)[number];
+
+function isFailurePeriod(value: unknown): value is FailurePeriod {
+  return typeof value === 'string' && (FAILURE_PERIODS as readonly string[]).includes(value);
+}
+
+const FAILURE_CATEGORIES = ['auth', 'rate_limit', 'provider', 'validation', 'other'] as const;
+export type FailureCategory = (typeof FAILURE_CATEGORIES)[number];
+
+export function isFailureCategory(value: unknown): value is FailureCategory {
+  return typeof value === 'string' && (FAILURE_CATEGORIES as readonly string[]).includes(value);
+}
+
+export interface PublishFailuresQuery {
+  period: FailurePeriod;
+  personaId: string | null;
+  accountId: string | null;
+  provider: SocialProvider | null;
+}
+
+type PublishFailuresParseResult =
+  | { ok: true; query: PublishFailuresQuery }
+  | { ok: false; error: string; field: string };
+
+const PUBLISH_FAILURES_PARAMS = new Set(['period', 'persona', 'account', 'provider']);
+
+export function parsePublishFailuresQuery(params: URLSearchParams): PublishFailuresParseResult {
+  for (const key of params.keys()) {
+    if (!PUBLISH_FAILURES_PARAMS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.`, field: key };
+  }
+  const period = readOptional(params, 'period');
+  const persona = readOptional(params, 'persona');
+  const account = readOptional(params, 'account');
+  const provider = readOptional(params, 'provider');
+  for (const value of [period, persona, account, provider]) {
+    if (typeof value === 'object' && value !== null) return { ok: false, error: value.error, field: value.field };
+  }
+  if (period !== null && !isFailurePeriod(period)) return { ok: false, error: 'period must be 7d or 28d.', field: 'period' };
+  if (typeof persona === 'string' && persona !== METRICS_NONE && !UUID.test(persona)) {
+    return { ok: false, error: `persona must be a uuid or ${METRICS_NONE}.`, field: 'persona' };
+  }
+  if (typeof provider === 'string' && !isSocialProvider(provider)) {
+    return { ok: false, error: 'Unknown provider.', field: 'provider' };
+  }
+  return {
+    ok: true,
+    query: {
+      period: period ?? '28d',
+      personaId: typeof persona === 'string' ? (persona === METRICS_NONE ? persona : persona.toLowerCase()) : null,
+      accountId: typeof account === 'string' ? account : null,
+      provider: typeof provider === 'string' && isSocialProvider(provider) ? provider : null,
+    },
+  };
+}
+
+export function publishFailuresSearchParams(query: PublishFailuresQuery): URLSearchParams {
+  const params = new URLSearchParams({ period: query.period });
+  if (query.personaId !== null) params.set('persona', query.personaId);
+  if (query.accountId !== null) params.set('account', query.accountId);
+  if (query.provider !== null) params.set('provider', query.provider);
+  return params;
+}
+
 export function parseRetentionCurveQuery(
   params: URLSearchParams,
-): { account: string; video: string } | { error: string } {
+): { account: string; video: string } | { error: string; field: string } {
   for (const key of params.keys()) {
-    if (key !== 'account' && key !== 'video') return { error: `Unknown parameter: ${key}.` };
+    if (key !== 'account' && key !== 'video') return { error: `Unknown parameter: ${key}.`, field: key };
   }
   const account = params.getAll('account');
   const video = params.getAll('video');
-  if (account.length !== 1 || video.length !== 1) return { error: 'account and video are each required once.' };
-  if (account[0] === '' || account[0].length > METRICS_FILTER_MAX_LENGTH) return { error: 'Invalid account.' };
-  if (!YOUTUBE_VIDEO_ID.test(video[0])) return { error: 'Invalid video.' };
+  if (account.length !== 1 || video.length !== 1) {
+    return {
+      error: 'account and video are each required once.',
+      field: account.length !== 1 ? 'account' : 'video',
+    };
+  }
+  if (account[0] === '' || account[0].length > METRICS_FILTER_MAX_LENGTH) {
+    return { error: 'Invalid account.', field: 'account' };
+  }
+  if (!YOUTUBE_VIDEO_ID.test(video[0])) return { error: 'Invalid video.', field: 'video' };
   return { account: account[0], video: video[0] };
 }
 
@@ -161,6 +232,13 @@ const MetricsQueryParamsSchema = z.strictObject({
 });
 
 const Last24hQueryParamsSchema = z.strictObject({
+  persona: z.string().optional(),
+  account: z.string().optional(),
+  provider: z.string().optional(),
+});
+
+const PublishFailuresQueryParamsSchema = z.strictObject({
+  period: z.string().optional(),
   persona: z.string().optional(),
   account: z.string().optional(),
   provider: z.string().optional(),
@@ -296,6 +374,23 @@ export const RetentionCurveResponseSchema = z.object({
 });
 export type RetentionCurveResponse = z.infer<typeof RetentionCurveResponseSchema>;
 
+const PublishFailureBarSchema = z.object({
+  provider: z.enum(SOCIAL_PROVIDERS).nullable(),
+  category: z.enum(FAILURE_CATEGORIES),
+  count: z.number().int().nonnegative(),
+  cumulativePct: z.number().nonnegative(),
+});
+export type PublishFailureBar = z.infer<typeof PublishFailureBarSchema>;
+
+export const PublishFailuresResponseSchema = z.object({
+  success: z.literal(true),
+  period: z.enum(FAILURE_PERIODS),
+  bars: z.array(PublishFailureBarSchema),
+  total: z.number().int().nonnegative(),
+  truncated: z.boolean(),
+});
+export type PublishFailuresResponse = z.infer<typeof PublishFailuresResponseSchema>;
+
 export const listMetrics = defineEndpoint({
   method: 'GET',
   path: '/api/metrics',
@@ -315,4 +410,11 @@ export const getLast24hMetrics = defineEndpoint({
   path: '/api/metrics/last-24h',
   query: Last24hQueryParamsSchema,
   response: Last24hResponseSchema,
+});
+
+export const getPublishFailures = defineEndpoint({
+  method: 'GET',
+  path: '/api/metrics/publish-failures',
+  query: PublishFailuresQueryParamsSchema,
+  response: PublishFailuresResponseSchema,
 });

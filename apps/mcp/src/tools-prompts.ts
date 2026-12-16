@@ -3,7 +3,7 @@ import type { PostEngineerClient } from './client.js';
 import { UnknownPromptSlugError, getPrompt, listPrompts } from './client-prompts.js';
 import { SlugField } from './tools-prompt-library.js';
 import { getErrorMessage } from './errors.js';
-import { PROMPT_RUN_TOPIC_MAX_LENGTH, PROMPT_SEARCH_MAX_LENGTH, PROMPT_SOURCES } from './contracts/prompts.js';
+import { PROMPT_KINDS, PROMPT_RUN_TOPIC_MAX_LENGTH, PROMPT_SEARCH_MAX_LENGTH, PROMPT_SOURCES } from './contracts/prompts.js';
 import { movedTo, registerActionTool, actionDescription } from './action-tool.js';
 import { createRefResolvers } from './refs.js';
 import { jsonText, type McpToolResponse } from './tools-call.js';
@@ -32,11 +32,15 @@ export { type McpTransportKind } from './recipe-session.js';
 export { SERVER_INSTRUCTIONS } from './server-instructions.js';
 
 const ListPromptsDescription =
-  'List the available prompts (slug, title, source): your own and other users\' public ones. Call this BEFORE writing copy when the user\'s request describes a topic rather than ready text. Then call prompts (action: get) with the matching slug to load the full workflow for that prompt.';
+  'List the available prompts (slug, title, source, kind): your own and other users\' public ones. Filter with kind (script, video, image or general); for a step, list the requested kind and also kind general plus community prompts. Call this BEFORE writing copy when the user\'s request describes a topic rather than ready text. Then call prompts (action: get) with the matching slug to load the full workflow for that prompt.';
 
 export const ListPromptsShape = {
   query: z.string().max(PROMPT_SEARCH_MAX_LENGTH).optional().describe('Words to find in slug or title.'),
   source: z.enum(PROMPT_SOURCES).optional().describe('Only own or community prompts.'),
+  kind: z
+    .enum(PROMPT_KINDS)
+    .optional()
+    .describe('Only prompts of this kind: script, video, image or general.'),
 };
 
 const ListPromptsSchema = z.object(ListPromptsShape);
@@ -50,7 +54,10 @@ async function fetchPromptList(client: PostEngineerClient, args: unknown): Promi
   const parsed = ListPromptsSchema.safeParse(args);
   if (!parsed.success) {
     return {
-      response: errorResponse('listing prompts', 'query must be at most 100 characters and source one of own, community.'),
+      response: errorResponse(
+        'listing prompts',
+        'query must be at most 100 characters, source one of own, community, and kind one of script, video, image, general.',
+      ),
       listedAny: false,
     };
   }
@@ -222,7 +229,7 @@ const PROMPTS_READ_DESCRIPTION =
   'Unverified community prompts are refused on get. To create, change, delete or restore your own prompts, or to link personas to a prompt, use prompts_write.';
 
 const PROMPTS_WRITE_DESCRIPTION =
-  'Create and change your own prompts. A prompt slug cannot change after creation. Prompts are private by default and only the owner can change one. ' +
+  'Create and change your own prompts. A prompt slug cannot change after creation. Prompts are private by default and only the owner can change one. kind is required on create (script, video, image or general) and optional on update. ' +
   'Set visibility public so anyone can read a prompt, private to keep it to this account. ' +
   'create, update and delete: your own prompts. ' +
   'restore: makes an old version the current text by writing it as a new version; pass the currentVersion from prompts (action: versions) as expectedCurrentVersion, and the restore is refused if the prompt changed since. Experiment results count the new version separately from the old one, even with the same text. ' +

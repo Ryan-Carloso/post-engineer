@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ScheduledSlot } from '@/lib/api';
 
 vi.mock('@/lib/i18n/provider', () => ({
@@ -8,10 +9,6 @@ vi.mock('@/lib/i18n/provider', () => ({
     locale: 'en',
     t: (key: string) => key,
   }),
-}));
-
-vi.mock('../../reschedule-editor', () => ({
-  RescheduleEditor: ({ slotId }: { slotId: string }) => <div data-testid="reschedule-editor">{slotId}</div>,
 }));
 
 vi.mock('next/image', () => ({
@@ -65,17 +62,22 @@ function slot(partial: Partial<ScheduledSlot> = {}): ScheduledSlot {
 
 function renderCard(partial: Partial<ScheduledSlot> = {}, expired = false) {
   const onDecide = vi.fn();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   render(
-    <ReviewCard
-      slot={slot(partial)}
-      schedule={SCHEDULE}
-      personaName="Viva Leve"
-      accounts={[
-        { id: 'ch1', provider: 'youtube', label: 'E2E Channel' },
-      ]}
-      expired={expired}
-      onDecide={onDecide}
-    />,
+    <QueryClientProvider client={client}>
+      <ReviewCard
+        slot={slot(partial)}
+        schedule={SCHEDULE}
+        personaName="Viva Leve"
+        accounts={[
+          { id: 'ch1', provider: 'youtube', label: 'E2E Channel' },
+        ]}
+        expired={expired}
+        onDecide={onDecide}
+      />
+    </QueryClientProvider>,
   );
   return onDecide;
 }
@@ -130,14 +132,18 @@ describe('ReviewCard', () => {
 
     cleanup();
     render(
-      <ReviewCard
-        slot={slot()}
-        schedule={{ ...SCHEDULE, publishMode: 'asap' }}
-        personaName="Viva Leve"
-        accounts={[]}
-        expired={false}
-        onDecide={vi.fn()}
-      />,
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}
+      >
+        <ReviewCard
+          slot={slot()}
+          schedule={{ ...SCHEDULE, publishMode: 'asap' }}
+          personaName="Viva Leve"
+          accounts={[]}
+          expired={false}
+          onDecide={vi.fn()}
+        />
+      </QueryClientProvider>,
     );
     expect(screen.getByText('posts.reviewAsapBadge')).toBeInTheDocument();
   });
@@ -182,7 +188,64 @@ describe('ReviewCard', () => {
     expect(screen.getByTestId('review-expired')).toHaveTextContent('posts.approvalExpired');
     fireEvent.click(screen.getByTestId('review-reschedule'));
 
-    expect(screen.getByTestId('reschedule-editor')).toHaveTextContent('slot-1');
+    expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
+  });
+
+  it('opens the expired reschedule editor without a save error', () => {
+    renderCard({ slotAt: EXPIRED_AT }, true);
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+
+    expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
+  });
+
+  it('closes the expired reschedule editor on save and reopens it clean', async () => {
+    vi.useRealTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: true, slotAt: EXPIRED_AT }),
+      })),
+    );
+    renderCard({ slotAt: EXPIRED_AT }, true);
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
+
+    expect(screen.queryByLabelText('posts.reschedule')).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-reschedule')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('closes the expired reschedule editor on cancel and reopens it clean', () => {
+    renderCard({ slotAt: EXPIRED_AT }, true);
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'posts.cancel' }));
+
+    expect(screen.queryByLabelText('posts.reschedule')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
+  });
+
+  it('reopens the expired editor with the save error when the save fails after closing', async () => {
+    vi.useRealTimers();
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new Error('network down');
+    }));
+    renderCard({ slotAt: EXPIRED_AT }, true);
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
+
+    expect(screen.queryByLabelText('posts.reschedule')).not.toBeInTheDocument();
+    expect(await screen.findByText('posts.rescheduleError')).toBeInTheDocument();
+    expect(screen.getByLabelText('posts.reschedule')).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('does not show the expired block for an immediate post', () => {

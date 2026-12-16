@@ -7,6 +7,8 @@ import {
   ListPromptsResponseSchema,
   PromptPersonasResponseSchema,
   RestorePromptVersionResponseSchema,
+  legacyPromptKind,
+  type PromptKind,
   type PromptVisibility,
 } from '@/lib/contracts/prompts';
 import type { TranslationKey } from '@/lib/i18n';
@@ -23,12 +25,33 @@ export type PromptCall<Body> = { success: true; body: Body } | PromptCallFailure
 export interface PromptDraft {
   title: string;
   prompt: string;
+  kind: PromptKind;
   visibility: PromptVisibility;
 }
 
 export type PromptChanges = Partial<PromptDraft>;
 
 const NETWORK_FAILURE: PromptCallFailure = { success: false, status: 0, code: null };
+
+function normalizeKindEntry(entry: unknown): void {
+  if (typeof entry === 'object' && entry !== null) {
+    const target = entry as Record<string, unknown>;
+    target.kind = legacyPromptKind(target.kind);
+  }
+}
+
+function normalizeKinds(body: unknown): void {
+  if (typeof body !== 'object' || body === null) return;
+  const record = body as Record<string, unknown>;
+  for (const key of ['prompts', 'versions'] as const) {
+    const entries = record[key];
+    if (Array.isArray(entries)) {
+      for (const entry of entries) normalizeKindEntry(entry);
+    }
+  }
+  normalizeKindEntry(record.prompt);
+  normalizeKindEntry(record.version);
+}
 
 function codeOf(body: unknown): string | null {
   if (typeof body !== 'object' || body === null || !('code' in body)) return null;
@@ -53,6 +76,7 @@ async function call<Schema extends z.ZodType>(
   notifyIfSessionExpired(response);
   const parsed: unknown = await response.json().catch(() => null);
   if (!response.ok) return { success: false, status: response.status, code: codeOf(parsed) };
+  normalizeKinds(parsed);
   const checked = schema.safeParse(parsed);
   if (!checked.success) return { success: false, status: response.status, code: null };
   return { success: true, body: checked.data };
@@ -60,8 +84,10 @@ async function call<Schema extends z.ZodType>(
 
 const promptPath = (slug: string): string => `/api/prompts/${encodeURIComponent(slug)}`;
 
-export const fetchPrompts = (): Promise<PromptCall<z.output<typeof ListPromptsResponseSchema>>> =>
-  call('/api/prompts', ListPromptsResponseSchema);
+export const fetchPrompts = (
+  kind?: PromptKind,
+): Promise<PromptCall<z.output<typeof ListPromptsResponseSchema>>> =>
+  call(kind === undefined ? '/api/prompts' : `/api/prompts?kind=${encodeURIComponent(kind)}`, ListPromptsResponseSchema);
 
 export const fetchPrompt = (slug: string): Promise<PromptCall<z.output<typeof GetPromptResponseSchema>>> =>
   call(promptPath(slug), GetPromptResponseSchema);

@@ -67,7 +67,7 @@ function mockSupabase(overrides: {
   uploadError?: { message: string } | null;
   insertError?: { message: string } | null;
   socialAccounts?: Array<{ provider: string; provider_account_id: string }>;
-  bindingError?: { message: string } | null;
+  bindingError?: { message: string; code?: string } | null;
   existingPersonas?: number;
   countError?: { message: string } | null;
 } = {}) {
@@ -139,8 +139,21 @@ function mockSupabase(overrides: {
     }),
   };
 
+  const chainable = () => {
+    const builder: Record<string, unknown> = {
+      select: vi.fn(() => builder),
+      delete: vi.fn(() => builder),
+      in: vi.fn(() => builder),
+      eq: vi.fn(() => builder),
+      then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
+    };
+    return builder;
+  };
+
   const defaultFrom = {
     insert: personasFrom.insert,
+    select: vi.fn(() => chainable()),
+    delete: vi.fn(() => chainable()),
   };
 
   const client = {
@@ -150,11 +163,13 @@ function mockSupabase(overrides: {
         error: null,
       })),
     },
+    rpc: vi.fn(async () => ({ data: null, error: null })),
     storage: { from: vi.fn(() => storageFrom) },
     from: vi.fn((table: string) => {
       if (table === 'personas') return personasFrom;
       if (table === 'social_accounts') return socialAccountsFrom;
       if (table === 'persona_default_accounts') return bindingFrom;
+      if (table === 'schedules' || table === 'scheduled_posts' || table === 'post_metrics') return defaultFrom;
       return defaultFrom;
     }),
   };

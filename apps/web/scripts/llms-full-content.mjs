@@ -1,5 +1,5 @@
 export const TOOL_DESCRIPTIONS = [
-  ['personas', 'Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node.'],
+  ['personas', 'Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node and the matched template (default, auto or review-first).'],
   ['personas_write', 'Create, update and delete personas (avatar, language, niche) and save a pipeline graph. Writes are previewed first, then confirmed. Personas are given by name or id.'],
   ['persona_media', 'A persona\'s identity card and the image prompts rendered from it, for your own image tool.'],
   ['persona_bible', 'Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona.'],
@@ -13,13 +13,13 @@ export const TOOL_DESCRIPTIONS = [
   ['schedules', 'Your publishing schedules, read-only: the recurring rule of each one, and one post of a schedule by postId.'],
   ['schedules_write', 'Change a post: cancel a schedule (it previews what would be removed and returns the token the confirmed call needs), retitle, delete, retry, replace the media or resync it on the network.'],
   ['posts', 'Your published and scheduled posts, read-only: list them with their status, links and media, or read one in full with its metrics.'],
-  ['insights', 'Post metrics, the last-24-hours metrics and the YouTube retention curve.'],
+  ['insights', 'Post metrics, the last-24-hours metrics, the YouTube retention curve and publish failures by network and category.'],
   ['scripts', 'Video scripts between a prompt and a video, read-only: list them and read one with its sources and scene.'],
   ['scripts_write', 'Save a script draft for a persona with its outfit and sources, review it, take the next approved script to make the video, or give it back.'],
   ['experiments', 'Compare your prompts inside each publishing account: per account, each prompt version with its results.'],
   ['publish_video', 'Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time.'],
-  ['prompts', 'The prompt library, read-only: list and read prompts, read their version history, and see which personas use one.'],
-  ['prompts_write', 'Write your own prompts: create, update, delete and restore versions, and link a prompt to personas. A public prompt never shows who uses it.'],
+  ['prompts', 'The prompt library, read-only: list prompts (optionally filtered by kind: script, video, image or general) and read one by slug, read their version history, and see which personas use one.'],
+  ['prompts_write', 'Write your own prompts: create (with a kind: script, video, image or general), update, delete and restore versions, and link a prompt to personas. A public prompt never shows who uses it.'],
   ['pipeline_posts', 'The persona pipeline queue, read-only: what waits on a pipeline (ready and claimed totals, oldest ready time) without claiming it.'],
   ['pipeline_posts_write', 'Work the persona pipeline: enqueue an item, claim the next one at a node and submit it. A human approval gate is decided by the owner on the site. A missing persona permission returns 403 and nothing moves.'],
 ];

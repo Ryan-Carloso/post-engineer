@@ -42,7 +42,15 @@ describe('decidePublishRetry', () => {
   });
 
   it('does not retry auth failures or permanent content rejections', () => {
-    for (const code of ['token_expired', 'token_missing', 'disconnected', 'email_not_verified', 'publish_unknown']) {
+    for (const code of [
+      'token_expired',
+      'token_missing',
+      'disconnected',
+      'email_not_verified',
+      'publish_unknown',
+      'account_suspended',
+      'insufficient_scopes',
+    ]) {
       expect(decidePublishRetry(code, 1)).toMatchObject({ action: 'fail', requiresUser: true, exhausted: false, code });
     }
     expect(decidePublishRetry('content_rejected', 1)).toEqual({

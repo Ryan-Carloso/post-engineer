@@ -8,7 +8,9 @@ import {
   parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
   type PipelinePayload,
+  type PipelineTemplateSummary,
 } from '@/lib/contracts/persona-pipeline';
+import { PIPELINE_TEMPLATES, matchPipelineTemplate } from '@/lib/contracts/persona-pipeline-templates';
 import type { PipelineCaller, PipelineTarget } from '@/lib/persona-pipeline-request';
 import { firstRow, isRecord, oneItem, sqlFailure, type RpcError } from '@/lib/pipeline-item-view';
 
@@ -62,6 +64,21 @@ function countsByNode(rows: unknown): Record<string, NodeQueueCounts> {
     counts[row.node_id] = entry;
   }
   return counts;
+}
+
+function templateSummary(graph: PersonaPipelineGraph): PipelineTemplateSummary | null {
+  const slug = matchPipelineTemplate(graph);
+  if (slug === null) return null;
+  const template = PIPELINE_TEMPLATES[slug];
+  return {
+    slug: template.slug,
+    name: template.name,
+    roles: template.roles.map((entry) => ({
+      nodeId: entry.nodeId,
+      role: entry.role,
+      suggestedPromptKind: entry.suggestedPromptKind,
+    })),
+  };
 }
 
 interface StoredPipeline {
@@ -157,6 +174,7 @@ export async function readPipeline(
     name: typeof stored?.name === 'string' ? stored.name : target.name ?? 'Pipeline',
     isDefault: typeof stored?.is_default === 'boolean' ? stored.is_default : target.isDefault ?? true,
     version: loaded?.version ?? null,
+    template: templateSummary(graph),
     nodes: graph.nodes,
     edges: graph.edges,
     counts: countsByNode(counts.data),
@@ -193,6 +211,7 @@ export async function savePipeline(
     name: typeof row.name === 'string' ? row.name : target.name ?? 'Pipeline',
     isDefault: typeof row.is_default === 'boolean' ? row.is_default : target.isDefault ?? false,
     version: row.version,
+    template: templateSummary(graph),
     nodes: graph.nodes,
     edges: graph.edges,
   });

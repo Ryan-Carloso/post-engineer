@@ -38,6 +38,10 @@ vi.mock('../components/my-prompts-section', () => ({
   default: () => <div data-testid="my-prompts-section" />,
 }));
 
+vi.mock('../components/role-setup-recipes', () => ({
+  default: () => <div data-testid="role-setup-recipes" />,
+}));
+
 vi.mock('@/components/ui/api-keys-section', () => ({
   default: ({ onKeyCreated }: { onKeyCreated?: () => void }) => (
     <button type="button" data-testid="api-keys-section" onClick={() => onKeyCreated?.()}>

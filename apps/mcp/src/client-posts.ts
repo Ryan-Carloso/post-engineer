@@ -2,10 +2,13 @@ import type { PostEngineerClient } from './client.js';
 import { parseContractResponse } from './contract-response.js';
 import {
   getLast24hMetrics as getLast24hMetricsContract,
+  getPublishFailures as getPublishFailuresContract,
   getRetentionCurve as getRetentionCurveContract,
   last24hSearchParams,
   listMetrics as listMetricsContract,
   metricsSearchParams,
+  publishFailuresSearchParams,
+  type FailurePeriod,
   type MetricsWindow,
 } from './contracts/metrics.js';
 import type { SocialProvider } from './contracts/providers.js';
@@ -71,6 +74,31 @@ export async function getLast24hMetrics(
     'get last 24 hours metrics',
   );
   return parseContractResponse(getLast24hMetricsContract, raw);
+}
+
+export interface PublishFailuresQuery {
+  period?: FailurePeriod;
+  persona?: string;
+  account?: string;
+  provider?: SocialProvider;
+}
+
+export async function getPublishFailures(
+  client: PostEngineerClient,
+  query: PublishFailuresQuery,
+): Promise<ResponseOf<typeof getPublishFailuresContract>> {
+  const params = publishFailuresSearchParams({
+    period: query.period ?? '28d',
+    personaId: query.persona ?? null,
+    accountId: query.account ?? null,
+    provider: query.provider ?? null,
+  });
+  const raw = await client.request(
+    `/api/metrics/publish-failures?${params.toString()}`,
+    { method: 'GET', headers: client.getHeaders() },
+    'get publish failures',
+  );
+  return parseContractResponse(getPublishFailuresContract, raw);
 }
 
 export async function getYouTubeRetentionCurve(

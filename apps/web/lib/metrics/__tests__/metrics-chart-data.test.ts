@@ -5,8 +5,12 @@ import {
   bucketOverTime,
   countWithoutViews,
   dayKeyToDate,
+  heatmapLevel,
   localDayKey,
+  localPublishSlot,
+  medianHeatmapByPublishTime,
   rowMetricValue,
+  scatterViewsEngagement,
   topVideosByViews,
 } from '../metrics-chart-data';
 
@@ -220,5 +224,179 @@ describe('topVideosByViews', () => {
       row({ postId: 'new', views: 5, collectedAt: '2026-10-21T12:00:00Z' }),
     ]);
     expect(top.map((item) => item.postId)).toEqual(['new', 'old']);
+  });
+});
+
+describe('scatterViewsEngagement', () => {
+  it('derives engagement and rate with the same semantics as rowMetricValue', () => {
+    const result = scatterViewsEngagement([
+      row({ postId: 'a', views: 100, likes: 2, comments: null, saves: 4 }),
+      row({ postId: 'b', views: 50, likes: 0, comments: 0, saves: 0 }),
+    ]);
+    expect(result.points).toHaveLength(2);
+    expect(result.points[0]).toMatchObject({ views: 100, engagement: 6, engagementRate: 0.06 });
+    expect(result.points[1]).toMatchObject({ views: 50, engagement: 0, engagementRate: 0 });
+    expect(result.excluded).toBe(0);
+  });
+
+  it('excludes rows with missing or zero views and rows without engagement', () => {
+    const result = scatterViewsEngagement([
+      row({ postId: 'a', views: null, likes: 5, comments: 1, saves: 1 }),
+      row({ postId: 'b', views: 0, likes: 5, comments: 1, saves: 1 }),
+      row({ postId: 'c', views: 10, likes: null, comments: null, saves: null }),
+      row({ postId: 'd', views: 10, likes: 1, comments: 0, saves: 0 }),
+    ]);
+    expect(result.points.map((point) => point.row.postId)).toEqual(['d']);
+    expect(result.excluded).toBe(3);
+  });
+
+  it('computes medians for odd and even point counts', () => {
+    const odd = scatterViewsEngagement([
+      row({ postId: 'a', views: 30, likes: 3, comments: 0, saves: 0 }),
+      row({ postId: 'b', views: 10, likes: 2, comments: 0, saves: 0 }),
+      row({ postId: 'c', views: 20, likes: 1, comments: 0, saves: 0 }),
+    ]);
+    expect(odd.medianViews).toBe(20);
+    expect(odd.medianEngagementRate).toBeCloseTo(0.1);
+
+    const even = scatterViewsEngagement([
+      row({ postId: 'a', views: 10, likes: 1, comments: 0, saves: 0 }),
+      row({ postId: 'b', views: 30, likes: 3, comments: 0, saves: 0 }),
+    ]);
+    expect(even.medianViews).toBe(20);
+    expect(even.medianEngagementRate).toBeCloseTo(0.1);
+  });
+
+  it('groups points by provider in provider order', () => {
+    const result = scatterViewsEngagement([
+      row({ postId: 'a', provider: 'youtube', views: 10, likes: 1, comments: 0, saves: 0 }),
+      row({ postId: 'b', provider: 'instagram', views: 20, likes: 2, comments: 0, saves: 0 }),
+      row({ postId: 'c', provider: 'youtube', views: 30, likes: 3, comments: 0, saves: 0 }),
+    ]);
+    expect(result.byProvider.map((group) => group.provider)).toEqual(['instagram', 'youtube']);
+    expect(result.byProvider[1]?.points.map((point) => point.row.postId)).toEqual(['a', 'c']);
+    expect(result.points).toHaveLength(3);
+  });
+
+  it('reports null medians and no exclusions for empty input', () => {
+    const result = scatterViewsEngagement([]);
+    expect(result.points).toEqual([]);
+    expect(result.byProvider).toEqual([]);
+    expect(result.medianViews).toBeNull();
+    expect(result.medianEngagementRate).toBeNull();
+    expect(result.excluded).toBe(0);
+  });
+});
+
+describe('localPublishSlot', () => {
+  it('buckets weekday and 3h band in the given time zone, not UTC', () => {
+    expect(localPublishSlot('2024-01-01T02:00:00Z', { timeZone: 'UTC' })).toEqual({ weekday: 1, band: 0 });
+    expect(localPublishSlot('2024-01-01T02:00:00Z', { timeZone: 'America/Sao_Paulo' })).toEqual({ weekday: 0, band: 7 });
+    expect(localPublishSlot('2024-01-01T02:00:00Z', { timeZone: 'Europe/Berlin' })).toEqual({ weekday: 1, band: 1 });
+  });
+
+  it('puts boundary hours in the band that starts at that hour', () => {
+    expect(localPublishSlot('2024-01-01T00:00:00Z', { timeZone: 'UTC' })).toEqual({ weekday: 1, band: 0 });
+    expect(localPublishSlot('2024-01-01T02:59:00Z', { timeZone: 'UTC' })).toEqual({ weekday: 1, band: 0 });
+    expect(localPublishSlot('2024-01-01T03:00:00Z', { timeZone: 'UTC' })).toEqual({ weekday: 1, band: 1 });
+    expect(localPublishSlot('2024-01-01T23:59:00Z', { timeZone: 'UTC' })).toEqual({ weekday: 1, band: 7 });
+  });
+
+  it('uses the runtime time zone by default', () => {
+    const iso = '2024-01-01T02:00:00Z';
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(localPublishSlot(iso)).toEqual(localPublishSlot(iso, { timeZone: zone }));
+  });
+
+  it('returns null for a missing or unparseable date', () => {
+    expect(localPublishSlot('')).toBeNull();
+    expect(localPublishSlot('not-a-date')).toBeNull();
+  });
+});
+
+describe('medianHeatmapByPublishTime', () => {
+  function cellAt(result: ReturnType<typeof medianHeatmapByPublishTime>, weekday: number, band: number) {
+    return result.cells.find((cell) => cell.weekday === weekday && cell.band === band);
+  }
+
+  function atHour(hour: number): string {
+    const date = new Date(2024, 0, 1, hour, 0, 0, 0);
+    return date.toISOString();
+  }
+
+  it('takes the median (not the sum) per cell, odd and even counts', () => {
+    const result = medianHeatmapByPublishTime([
+      row({ postId: 'a', publishedAt: atHour(9), views: 30 }),
+      row({ postId: 'b', publishedAt: atHour(10), views: 10 }),
+      row({ postId: 'c', publishedAt: atHour(11), views: 20 }),
+      row({ postId: 'd', publishedAt: atHour(9), views: 100 }),
+    ], 'views');
+    expect(cellAt(result, 1, 3)).toEqual({ weekday: 1, band: 3, median: 25, count: 4 });
+  });
+
+  it('keeps every empty cell empty and out of the min/max medians', () => {
+    const result = medianHeatmapByPublishTime([
+      row({ postId: 'a', publishedAt: atHour(0), views: 40 }),
+      row({ postId: 'b', publishedAt: atHour(21), views: 80 }),
+    ], 'views');
+    expect(result.cells).toHaveLength(56);
+    expect(cellAt(result, 1, 0)).toEqual({ weekday: 1, band: 0, median: 40, count: 1 });
+    expect(cellAt(result, 1, 7)).toEqual({ weekday: 1, band: 7, median: 80, count: 1 });
+    expect(cellAt(result, 3, 4)).toEqual({ weekday: 3, band: 4, median: null, count: 0 });
+    expect(result.minMedian).toBe(40);
+    expect(result.maxMedian).toBe(80);
+  });
+
+  it('counts rows without a valid publish date or metric value', () => {
+    const result = medianHeatmapByPublishTime([
+      row({ postId: 'a', publishedAt: '', views: 9 }),
+      row({ postId: 'b', publishedAt: 'not-a-date', views: 9 }),
+      row({ postId: 'c', publishedAt: atHour(9), views: null }),
+      row({ postId: 'd', publishedAt: atHour(9), views: 5 }),
+    ], 'views');
+    expect(result.withoutPublishDate).toBe(2);
+    expect(result.withoutMetricValue).toBe(1);
+    expect(cellAt(result, 1, 3)).toEqual({ weekday: 1, band: 3, median: 5, count: 1 });
+  });
+
+  it('medians follow the chosen metric', () => {
+    const rows = [
+      row({ postId: 'a', publishedAt: atHour(9), views: 100, likes: 4 }),
+      row({ postId: 'b', publishedAt: atHour(10), views: 300, likes: 8 }),
+    ];
+    expect(cellAt(medianHeatmapByPublishTime(rows, 'views'), 1, 3)?.median).toBe(200);
+    expect(cellAt(medianHeatmapByPublishTime(rows, 'likes'), 1, 3)?.median).toBe(6);
+  });
+
+  it('buckets by the given time zone', () => {
+    const rows = [row({ postId: 'a', publishedAt: '2024-01-01T02:00:00Z', views: 7 })];
+    const saoPaulo = medianHeatmapByPublishTime(rows, 'views', { timeZone: 'America/Sao_Paulo' });
+    expect(cellAt(saoPaulo, 0, 7)).toEqual({ weekday: 0, band: 7, median: 7, count: 1 });
+    expect(cellAt(saoPaulo, 1, 0)?.count).toBe(0);
+  });
+
+  it('reports null bounds and no exclusions for empty input', () => {
+    const result = medianHeatmapByPublishTime([], 'views');
+    expect(result.minMedian).toBeNull();
+    expect(result.maxMedian).toBeNull();
+    expect(result.cells.every((cell) => cell.median === null && cell.count === 0)).toBe(true);
+    expect(result.withoutPublishDate).toBe(0);
+    expect(result.withoutMetricValue).toBe(0);
+  });
+});
+
+describe('heatmapLevel', () => {
+  it('buckets medians from lowest to highest, clamping the maximum', () => {
+    expect(heatmapLevel(0, 0, 100)).toBe(0);
+    expect(heatmapLevel(19, 0, 100)).toBe(0);
+    expect(heatmapLevel(20, 0, 100)).toBe(1);
+    expect(heatmapLevel(99, 0, 100)).toBe(4);
+    expect(heatmapLevel(100, 0, 100)).toBe(4);
+  });
+
+  it('uses the middle bucket when all medians are equal and -1 without a median', () => {
+    expect(heatmapLevel(50, 50, 50)).toBe(2);
+    expect(heatmapLevel(null, 0, 100)).toBe(-1);
+    expect(heatmapLevel(50, null, null)).toBe(-1);
   });
 });

@@ -46,10 +46,10 @@ function entry(version: number, current = false): Record<string, unknown> {
   };
 }
 
-function versionResponse(version: number): Response {
+function versionResponse(version: number, kind = 'general'): Response {
   return Response.json({
     success: true,
-    version: { versionId: ID(version), version, title: 'Coffee', createdAt: NOW, body: BODIES[version], current: false },
+    version: { versionId: ID(version), version, title: 'Coffee', kind, createdAt: NOW, body: BODIES[version], current: false },
   });
 }
 
@@ -60,7 +60,7 @@ function renderHistory(currentVersion = 3): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PromptVersionHistory slug="coffee" currentVersion={currentVersion} currentTitle="Coffee" currentBody={CURRENT_BODY} />
+      <PromptVersionHistory slug="coffee" currentVersion={currentVersion} currentTitle="Coffee" currentBody={CURRENT_BODY} currentKind="general" />
     </QueryClientProvider>,
   );
 }
@@ -101,6 +101,13 @@ describe('PromptVersionHistory compare', () => {
     expect(changes('removed')).toEqual([]);
     expect(screen.getByText('Version 2 → version 3')).toBeInTheDocument();
     expect(urls).toEqual(['/api/prompts/coffee/versions', '/api/prompts/coffee/versions/2']);
+  });
+
+  it('shows the kind difference when the compared versions carry different kinds', async () => {
+    routes['/api/prompts/coffee/versions/2'] = () => versionResponse(2, 'script');
+    renderHistory();
+    fireEvent.click(await screen.findByTestId('prompt-version-compare-open'));
+    expect(await screen.findByTestId('prompt-version-compare-kind')).toHaveTextContent('Kind changed: Script to General');
   });
 
   it('shows the changes a row introduced against the version before it', async () => {

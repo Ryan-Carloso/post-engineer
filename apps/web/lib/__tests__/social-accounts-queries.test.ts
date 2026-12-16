@@ -134,7 +134,7 @@ describe('useSocialAccountsQueryWhenEnabled', () => {
       await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(mockFetch).toHaveBeenCalledTimes(1);
 
-      await vi.advanceTimersByTimeAsync(3_000);
+      await vi.advanceTimersByTimeAsync(15_000);
       expect(mockFetch).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
@@ -162,10 +162,10 @@ describe('useSocialAccountsQuery refreshPending', () => {
     await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockFetch).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(3_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     expect(mockFetch).toHaveBeenCalledTimes(2);
 
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 

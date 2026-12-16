@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import { toSameOriginAssetPath } from '@/lib/image-source';
 import { signMediaReadUrl } from '@/lib/storage/media-store';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { apiErrorResponse } from '@/lib/api-error';
 import {
   emptyPersonaDefaultAccounts,
   getPersonaDefaultAccountsForPersonas,
@@ -41,10 +42,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   if (error) {
     logger.error('[api/persona/list] query failed', error, { code: error.code });
-    return NextResponse.json(
-      { success: false, error: 'Failed to list personas.' },
-      { status: 500 },
-    );
+    return apiErrorResponse(500, 'Failed to list personas.', {
+      route: 'GET /api/persona/list',
+      code: 'INTERNAL_ERROR',
+    });
   }
 
   const records = data === null || data === undefined ? [] : data;
@@ -68,10 +69,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
       bindingsByPersona = await getPersonaDefaultAccountsForPersonas(supabase, personaIds);
     } catch (error) {
       logger.error('[api/persona/list] persona_default_accounts query failed', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to list personas.' },
-        { status: 500 },
-      );
+      return apiErrorResponse(500, 'Failed to list personas.', {
+        route: 'GET /api/persona/list',
+        code: 'INTERNAL_ERROR',
+      });
     }
   }
 

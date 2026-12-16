@@ -75,6 +75,12 @@
       "action": "retention_curve"
     }
   ],
+  "GET /api/metrics/publish-failures": [
+    {
+      "tool": "insights",
+      "action": "publish_failures"
+    }
+  ],
   "GET /api/pinterest/boards": [
     {
       "tool": "accounts",

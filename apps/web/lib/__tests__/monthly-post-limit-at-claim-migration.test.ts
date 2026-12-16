@@ -6,12 +6,12 @@ import { betaMonthlyPostLimit } from '../beta-limits';
 
 function migration141(): string {
   return readFileSync(
-    join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '141_monthly-post-limit-at-claim.sql'),
+    join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '142_monthly-post-limit-at-claim.sql'),
     'utf8',
   );
 }
 
-describe('supabase/migrations/141_monthly-post-limit-at-claim.sql', () => {
+describe('supabase/migrations/142_monthly-post-limit-at-claim.sql', () => {
   it('enforces the app monthly cap constant at both claim entries', () => {
     const sql = migration141();
     const limit = betaMonthlyPostLimit();

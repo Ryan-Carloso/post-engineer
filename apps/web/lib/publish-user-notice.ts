@@ -79,6 +79,18 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
       'Only you can fix it.'
     );
   }
+  if (code === 'account_suspended') {
+    return (
+      `${label} account is suspended, so this post did not publish. ` +
+      'Check the account status with the provider; publishing resumes once the suspension is lifted.'
+    );
+  }
+  if (code === 'insufficient_scopes') {
+    return (
+      `${label} account is missing permissions, so this post did not publish. ` +
+      'Reconnect the account and accept every permission requested.'
+    );
+  }
   return `${label} did not publish.`;
 }
 
@@ -89,7 +101,9 @@ function failureNotice(provider: string, code: string, stored: string, exhausted
 }
 
 function presentedRequiresUser(code: string, stored: unknown): boolean {
+  if (code === 'publish_unknown') return true;
   if (code === 'content_rejected') return true;
+  if (code === 'account_suspended' || code === 'insufficient_scopes') return true;
   if (code === 'access_lapsed_removed' || code === 'access_lapsed_kept') return true;
   return stored === true && isUserActionCode(code);
 }

@@ -7,6 +7,7 @@ import type { ScheduleConfig, ScheduledSlot } from '@/lib/api';
 import type { AccountOption } from '@/lib/account-options';
 import type { ReviewDecision } from '@/lib/approval-review';
 import { useI18n } from '@/lib/i18n/provider';
+import { useRescheduleSlotMutation } from '@/lib/api-slot-reschedule';
 import { Button } from '@/components/ui/button';
 import { ProviderIcon } from '@/components/provider-icon';
 import { cn } from '@/lib/utils';
@@ -100,6 +101,22 @@ export function ReviewCard({
   const [dragging, setDragging] = useState(false);
   const [decisive, setDecisive] = useState<ReviewDecision | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
+  const [rescheduleFailed, setRescheduleFailed] = useState(false);
+  const reschedule = useRescheduleSlotMutation();
+
+  const handleRescheduleSave = (slotAt: string) => {
+    setRescheduleFailed(false);
+    setRescheduling(false);
+    reschedule.mutate(
+      { slotId: slot.id, slotAt },
+      {
+        onError: () => {
+          setRescheduleFailed(true);
+          setRescheduling(true);
+        },
+      },
+    );
+  };
   const startRef = useRef<number | null>(null);
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -226,11 +243,16 @@ export function ReviewCard({
               {schedule !== undefined &&
                 (rescheduling ? (
                   <RescheduleEditor
+                    key={rescheduleFailed ? 'reschedule-error' : 'reschedule-edit'}
                     slotId={slot.id}
                     slotAt={slot.slotAt}
                     timezone={schedule.timezone}
-                    onDone={() => setRescheduling(false)}
-                    onCancel={() => setRescheduling(false)}
+                    onSave={handleRescheduleSave}
+                    onCancel={() => {
+                      setRescheduleFailed(false);
+                      setRescheduling(false);
+                    }}
+                    initialError={rescheduleFailed}
                   />
                 ) : (
                   <Button

@@ -7,5 +7,15 @@ export function personaValidationError(
   route: string,
   options?: Omit<ApiErrorOptions, 'route'>,
 ): NextResponse {
-  return apiErrorResponse(400, error, { route, code: ERROR_CODES.VALIDATION_FAILED, ...options });
+  return apiErrorResponse(400, error, {
+    route,
+    code: options?.code ?? ERROR_CODES.VALIDATION_FAILED,
+    field: options?.field,
+    extra: options?.extra,
+    cause: options?.cause,
+    logMessage: options?.logMessage,
+    metadata: options?.metadata,
+    suppressLog: options?.suppressLog,
+    leaveReportingToWrapper: options?.leaveReportingToWrapper,
+  });
 }

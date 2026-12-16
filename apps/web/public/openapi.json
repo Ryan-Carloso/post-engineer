@@ -1161,6 +1161,15 @@
                   "publishingAccounts": {
                     "type": "string",
                     "description": "Create only: JSON object of account ids per provider."
+                  },
+                  "pipelineTemplate": {
+                    "type": "string",
+                    "enum": [
+                      "default",
+                      "auto",
+                      "review-first"
+                    ],
+                    "description": "Create only: catalog template slug for the saved pipeline written at creation. Optional for older clients; when omitted the legacyPipelineTemplate adapter resolves the default template. New code always sends an explicit choice."
                   }
                 },
                 "required": [
@@ -1268,6 +1277,15 @@
                   "publishingAccounts": {
                     "type": "string",
                     "description": "Create only: JSON object of account ids per provider."
+                  },
+                  "pipelineTemplate": {
+                    "type": "string",
+                    "enum": [
+                      "default",
+                      "auto",
+                      "review-first"
+                    ],
+                    "description": "Create only: catalog template slug for the saved pipeline written at creation. Optional for older clients; when omitted the legacyPipelineTemplate adapter resolves the default template. New code always sends an explicit choice."
                   }
                 }
               }
@@ -2308,6 +2326,162 @@
             "name": "video",
             "in": "query",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/metrics/publish-failures": {
+      "get": {
+        "operationId": "get_insights_publish_failures",
+        "summary": "insights publish failures",
+        "tags": [
+          "metrics"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "period": {
+                      "type": "string",
+                      "enum": [
+                        "7d",
+                        "28d"
+                      ]
+                    },
+                    "bars": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "auth",
+                              "rate_limit",
+                              "provider",
+                              "validation",
+                              "other"
+                            ]
+                          },
+                          "count": {
+                            "type": "number"
+                          },
+                          "cumulativePct": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7d",
+                "28d"
+              ]
+            }
+          },
+          {
+            "name": "persona",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -4707,6 +4881,16 @@
                           "verified": {
                             "type": "boolean",
                             "description": "true when Post Engineer checked the prompt. Only Post Engineer sets it."
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "script",
+                              "video",
+                              "image",
+                              "general"
+                            ],
+                            "description": "Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general."
                           }
                         },
                         "required": [
@@ -4714,7 +4898,8 @@
                           "title",
                           "source",
                           "visibility",
-                          "verified"
+                          "verified",
+                          "kind"
                         ]
                       }
                     }
@@ -4783,6 +4968,21 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "Only prompts of this kind.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "script",
+                "video",
+                "image",
+                "general"
+              ]
+            }
           }
         ]
       },
@@ -4840,6 +5040,16 @@
                           "type": "boolean",
                           "description": "true when Post Engineer checked the prompt. Only Post Engineer sets it."
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "script",
+                            "video",
+                            "image",
+                            "general"
+                          ],
+                          "description": "Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general."
+                        },
                         "prompt": {
                           "type": "string"
                         },
@@ -4864,6 +5074,7 @@
                         "source",
                         "visibility",
                         "verified",
+                        "kind",
                         "prompt",
                         "body",
                         "versionId",
@@ -4962,6 +5173,16 @@
                       "private",
                       "public"
                     ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "script",
+                      "video",
+                      "image",
+                      "general"
+                    ],
+                    "description": "Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general."
                   }
                 },
                 "required": [
@@ -5030,6 +5251,16 @@
                           "type": "boolean",
                           "description": "true when Post Engineer checked the prompt. Only Post Engineer sets it."
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "script",
+                            "video",
+                            "image",
+                            "general"
+                          ],
+                          "description": "Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general."
+                        },
                         "prompt": {
                           "type": "string"
                         },
@@ -5054,6 +5285,7 @@
                         "source",
                         "visibility",
                         "verified",
+                        "kind",
                         "prompt",
                         "body",
                         "versionId",
@@ -5174,6 +5406,16 @@
                           "type": "boolean",
                           "description": "true when Post Engineer checked the prompt. Only Post Engineer sets it."
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "script",
+                            "video",
+                            "image",
+                            "general"
+                          ],
+                          "description": "Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general."
+                        },
                         "prompt": {
                           "type": "string"
                         },
@@ -5198,6 +5440,7 @@
                         "source",
                         "visibility",
                         "verified",
+                        "kind",
                         "prompt",
                         "body",
                         "versionId",
@@ -5296,6 +5539,16 @@
                       "private",
                       "public"
                     ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "script",
+                      "video",
+                      "image",
+                      "general"
+                    ],
+                    "description": "Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general."
                   }
                 },
                 "additionalProperties": false,
@@ -5475,6 +5728,16 @@
                             "minimum": 1,
                             "description": "Length of the full text in characters (code points)."
                           },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "script",
+                              "video",
+                              "image",
+                              "general"
+                            ],
+                            "description": "Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general."
+                          },
                           "current": {
                             "type": "boolean",
                             "description": "true for the version the prompt text is now."
@@ -5488,7 +5751,8 @@
                           "preview",
                           "previewTruncated",
                           "bodyLength",
-                          "current"
+                          "current",
+                          "kind"
                         ]
                       }
                     },
@@ -5637,6 +5901,16 @@
                           "type": "string",
                           "description": "The full text of this version."
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "script",
+                            "video",
+                            "image",
+                            "general"
+                          ],
+                          "description": "Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general."
+                        },
                         "current": {
                           "type": "boolean"
                         }
@@ -5647,7 +5921,8 @@
                         "title",
                         "createdAt",
                         "body",
-                        "current"
+                        "current",
+                        "kind"
                       ]
                     }
                   },
@@ -5788,6 +6063,16 @@
                           "type": "boolean",
                           "description": "true when Post Engineer checked the prompt. Only Post Engineer sets it."
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "script",
+                            "video",
+                            "image",
+                            "general"
+                          ],
+                          "description": "Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general."
+                        },
                         "prompt": {
                           "type": "string"
                         },
@@ -5812,6 +6097,7 @@
                         "source",
                         "visibility",
                         "verified",
+                        "kind",
                         "prompt",
                         "body",
                         "versionId",
@@ -9710,6 +9996,57 @@
                       "type": "integer",
                       "nullable": true
                     },
+                    "template": {
+                      "type": "object",
+                      "nullable": true,
+                      "description": "The catalog template this graph matches (default, auto or review-first), derived by matchPipelineTemplate and never stored; null for a custom graph. roles projects each claimable node role and its suggested prompt kind.",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "enum": [
+                            "default",
+                            "auto",
+                            "review-first"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "nodeId": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string"
+                              },
+                              "suggestedPromptKind": {
+                                "type": "string",
+                                "enum": [
+                                  "script",
+                                  "video",
+                                  "image",
+                                  "general"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "nodeId",
+                              "role",
+                              "suggestedPromptKind"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "name",
+                        "roles"
+                      ]
+                    },
                     "nodes": {
                       "type": "array",
                       "items": {
@@ -9871,6 +10208,57 @@
                     },
                     "version": {
                       "type": "integer"
+                    },
+                    "template": {
+                      "type": "object",
+                      "nullable": true,
+                      "description": "The catalog template this graph matches (default, auto or review-first), derived by matchPipelineTemplate and never stored; null for a custom graph. roles projects each claimable node role and its suggested prompt kind.",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "enum": [
+                            "default",
+                            "auto",
+                            "review-first"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "nodeId": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string"
+                              },
+                              "suggestedPromptKind": {
+                                "type": "string",
+                                "enum": [
+                                  "script",
+                                  "video",
+                                  "image",
+                                  "general"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "nodeId",
+                              "role",
+                              "suggestedPromptKind"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "name",
+                        "roles"
+                      ]
                     },
                     "nodes": {
                       "type": "array",

@@ -228,4 +228,73 @@ describe('api-keys-client — React Query hooks', () => {
     await waitFor(() => expect(second.result.current.isError).toBe(true));
     expect(second.result.current.error).toBeInstanceOf(HttpStatusError);
   });
+
+  function seededClient(): QueryClient {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    client.setQueryData<ApiKeyItem[]>(['user-api-keys'], [apiKeyItem]);
+    return client;
+  }
+
+  function wrapWith(client: QueryClient): (props: { children: ReactNode }) => ReactNode {
+    return function HookProviders({ children }: { children: ReactNode }): ReactNode {
+      return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    };
+  }
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((resolvePromise) => {
+      resolve = resolvePromise;
+    });
+    return { promise, resolve };
+  }
+
+  function cachedKeys(client: QueryClient): ApiKeyItem[] | undefined {
+    return client.getQueryData<ApiKeyItem[]>(['user-api-keys']);
+  }
+
+  it('useCreateApiKeyMutation rolls back the temp key when the create fails', async () => {
+    const pending = deferred<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => pending.promise));
+    const client = seededClient();
+    const { result } = renderHook(() => useCreateApiKeyMutation(), { wrapper: wrapWith(client) });
+
+    result.current.mutate({ name: 'New key' });
+    await waitFor(() => expect(cachedKeys(client)?.length).toBe(2));
+    expect(cachedKeys(client)?.[0]?.name).toBe('New key');
+
+    pending.resolve(response(500));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(cachedKeys(client)).toEqual([apiKeyItem]);
+  });
+
+  it('useUpdateApiKeyMutation rolls back the optimistic rename when the update fails', async () => {
+    const pending = deferred<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => pending.promise));
+    const client = seededClient();
+    const { result } = renderHook(() => useUpdateApiKeyMutation(), { wrapper: wrapWith(client) });
+
+    result.current.mutate({ id: 'k-1', name: 'Renamed' });
+    await waitFor(() => expect(cachedKeys(client)?.[0]?.name).toBe('Renamed'));
+
+    pending.resolve(response(409));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(cachedKeys(client)).toEqual([apiKeyItem]);
+  });
+
+  it('useRevokeApiKeyMutation restores the key when the revoke fails', async () => {
+    const pending = deferred<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => pending.promise));
+    const client = seededClient();
+    const { result } = renderHook(() => useRevokeApiKeyMutation(), { wrapper: wrapWith(client) });
+
+    result.current.mutate('k-1');
+    await waitFor(() => expect(cachedKeys(client)).toEqual([]));
+
+    pending.resolve(response(401));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(cachedKeys(client)).toEqual([apiKeyItem]);
+  });
 });

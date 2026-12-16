@@ -225,6 +225,14 @@ describe('signVideoUploadReadUrl', () => {
     await expect(signVideoUploadReadUrl(KEY, 3600, client)).resolves.toBe('https://legacy.test/signed');
     expect(bucket.createSignedUrl).toHaveBeenCalledWith(KEY, 3600);
   });
+
+  it('reuses a cached read URL for repeated requests with the same client', async () => {
+    stubR2(absent);
+    const { client, bucket } = legacyClient();
+    await expect(signVideoUploadReadUrl(KEY, 3600, client)).resolves.toBe('https://legacy.test/signed');
+    await expect(signVideoUploadReadUrl(KEY, 3600, client)).resolves.toBe('https://legacy.test/signed');
+    expect(bucket.createSignedUrl).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('signStoredObjectReadUrl', () => {

@@ -18,6 +18,8 @@ import { personaCheckViolationResponse } from './check-violation';
 import { personaValidationError } from './validation-error';
 import { savePersonaBinding } from './create-binding';
 import { grantCreatorKey } from './grant-creator-key';
+import { PIPELINE_TEMPLATES } from '@/lib/contracts/persona-pipeline-templates';
+import { rollbackCreatedPersona } from './rollback-created';
 import { takeUploadedPhoto } from './take-photo';
 import { apiErrorResponse, routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
@@ -43,13 +45,21 @@ async function postHandler(request: Request): Promise<NextResponse> {
   try {
     formData = await request.formData();
   } catch {
-    return personaValidationError('Invalid multipart payload.', 'POST /api/persona');
+    return personaValidationError('Invalid multipart payload.', 'POST /api/persona', { field: 'body' });
   }
   const parsed = parsePersonaForm(formData);
   if (!parsed.ok) {
-    return personaValidationError(parsed.error, 'POST /api/persona');
+    return personaValidationError(parsed.error, 'POST /api/persona', { field: parsed.field });
   }
   const body = parsed.value;
+
+  const template = PIPELINE_TEMPLATES[body.values.pipelineTemplate];
+  if (template === undefined) {
+    return personaValidationError(
+      `pipelineTemplate must be one of: ${Object.keys(PIPELINE_TEMPLATES).join(', ')}.`,
+      'POST /api/persona',
+    );
+  }
 
   const personaId = randomUUID();
   let photoPath: string | null = null;
@@ -87,12 +97,51 @@ async function postHandler(request: Request): Promise<NextResponse> {
     photoPath,
   );
   if (!binding.ok) {
-    return routeErrorResponse(binding.status, binding.error, 'POST /api/persona', { code: binding.code });
+    return routeErrorResponse(binding.status, binding.error, 'POST /api/persona', { code: binding.code, cause: binding.cause });
+  }
+
+  const machine = auth.isApiKey === true || auth.isOAuth === true;
+  let pipelineError: { code?: string; message?: string } | null = null;
+  let pipelineCause: unknown = null;
+  try {
+    const result = await createSupabaseServiceClient().rpc('save_persona_pipeline', {
+      p_user_id: user.id,
+      p_persona_id: persona.id,
+      p_slug: 'default',
+      p_name: 'Pipeline',
+      p_is_default: true,
+      p_nodes: template.graph.nodes,
+      p_edges: template.graph.edges,
+      p_machine: machine,
+    });
+    pipelineError = result.error;
+    pipelineCause = result.error;
+  } catch (error) {
+    pipelineError = { message: error instanceof Error ? error.message : 'save_persona_pipeline failed' };
+    pipelineCause = error;
+  }
+  if (pipelineError !== null) {
+    logger.error('[api/persona] pipeline save failed; rolling back creation', pipelineCause, {
+      personaId: persona.id,
+      pipelineTemplate: body.values.pipelineTemplate,
+    });
+    await rollbackCreatedPersona(
+      supabase,
+      { userId: user.id, personaId: persona.id, photoPath },
+      '[api/persona] creation rollback failed after pipeline save',
+    );
+    return routeErrorResponse(500, 'Failed to save the persona pipeline.', 'POST /api/persona', {
+      code: ERROR_CODES.INTERNAL_ERROR,
+      cause: pipelineCause,
+    });
   }
 
   const granted = await grantCreatorKey(supabase, auth, { userId: user.id, personaId: persona.id, photoPath });
-  if (!granted) {
-    return routeErrorResponse(500, 'Failed to give the API key access to the new persona.', 'POST /api/persona');
+  if (!granted.ok) {
+    return routeErrorResponse(500, 'Failed to give the API key access to the new persona.', 'POST /api/persona', {
+      code: ERROR_CODES.INTERNAL_ERROR,
+      cause: granted.cause,
+    });
   }
 
   const response = NextResponse.json({ success: true, personaId: persona.id });
@@ -134,7 +183,12 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   }
 
   const parsedPatch = await parsePatchBody(request);
-  if (!parsedPatch.ok) return personaValidationError(parsedPatch.error, 'PATCH /api/persona', { logMessage: parsedPatch.logMessage });
+  if (!parsedPatch.ok) {
+    return personaValidationError(parsedPatch.error, 'PATCH /api/persona', {
+      logMessage: parsedPatch.logMessage,
+      field: 'body',
+    });
+  }
   const patch = parsedPatch.value;
 
   const { data: persona, error: selectError } = await supabase
@@ -153,7 +207,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
     updates.name = patch.name.trim();
   }
   const patchError = applyPersonaPatchFields(patch, updates, {});
-  if (patchError !== null) return personaValidationError(patchError, 'PATCH /api/persona');
+  if (patchError !== null) return personaValidationError(patchError, 'PATCH /api/persona', { field: 'body' });
 
   if (patch.photoUploadId !== null) {
     const taken = await takeUploadedPhoto('PATCH /api/persona', user.id, personaId, patch.photoUploadId);
@@ -168,7 +222,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   }
 
   if (Object.keys(updates).length === 0) {
-    return personaValidationError('Nothing to update.', 'PATCH /api/persona');
+    return personaValidationError('Nothing to update.', 'PATCH /api/persona', { field: 'body' });
   }
 
   const { error: updateError } = await createSupabaseServiceClient()

@@ -29,6 +29,26 @@ export function metricsOperationSchemas({ success, object, anyObject, str }) {
         asOf: { type: 'string', nullable: true },
       }),
     },
+    'GET /api/metrics/publish-failures': {
+      query: [
+        { name: 'period', required: false, enum: ['7d', '28d'] },
+        ...['persona', 'account', 'provider'].map((name) => ({ name, required: false })),
+      ],
+      response: success({
+        period: { type: 'string', enum: ['7d', '28d'] },
+        bars: {
+          type: 'array',
+          items: object({
+            provider: { type: 'string', nullable: true },
+            category: { type: 'string', enum: ['auth', 'rate_limit', 'provider', 'validation', 'other'] },
+            count: { type: 'number' },
+            cumulativePct: { type: 'number' },
+          }),
+        },
+        total: { type: 'number' },
+        truncated: { type: 'boolean' },
+      }),
+    },
     'GET /api/metrics/retention-curve': {
       extraResponses: {
         403: 'YOUTUBE_ANALYTICS_SCOPE_MISSING or YOUTUBE_RECONNECT_REQUIRED: reconnect YouTube.',

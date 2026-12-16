@@ -207,13 +207,6 @@ function applySlotAtPatch(
     }
   }
   patch.slot_at = slotAt;
-  if (slot.status !== 'failed') return null;
-  patch.status = 'ready';
-  patch.error = null;
-  patch.publish_attempts = 0;
-  patch.media_claimed_at = null;
-  patch.media_expires_at = null;
-  patch.publish_not_before = null;
   return null;
 }
 
@@ -222,6 +215,7 @@ async function updateSlotPatch(
   userId: string,
   patch: SlotUpdatePatch,
   nativeEdit: NativeEditRequest,
+  reviveFailed: boolean,
 ): Promise<NextResponse | null> {
   const serviceClient = createSupabaseServiceClient();
   const planFailure = await validateOwnedSlotPlan(
@@ -233,6 +227,15 @@ async function updateSlotPatch(
     patch.description,
   );
   if (planFailure !== null) return planFailure;
+
+  if (reviveFailed) {
+    patch.status = 'ready';
+    patch.error = null;
+    patch.publish_attempts = 0;
+    patch.media_claimed_at = null;
+    patch.media_expires_at = null;
+    patch.publish_not_before = null;
+  }
 
   const nativeFailure = await syncNativeOnEdit('PATCH /api/schedule/slots', owned.slot.id, userId, nativeEdit);
   if (nativeFailure !== null) return nativeFailure;
@@ -275,12 +278,12 @@ function applyTextPatches(
 ): NextResponse | null {
   const description = parseTextField(rawDescription, 'description', 5000);
   if (description !== undefined && !description.ok) {
-    return apiErrorResponse(400, description.error, { route: 'PATCH /api/schedule/slots' });
+    return apiErrorResponse(400, description.error, { route: 'PATCH /api/schedule/slots', field: 'description' });
   }
   if (description !== undefined) patch.description = description.text;
   const title = parseTextField(rawTitle, 'title', Number.POSITIVE_INFINITY);
   if (title !== undefined && !title.ok) {
-    return apiErrorResponse(400, title.error, { route: 'PATCH /api/schedule/slots' });
+    return apiErrorResponse(400, title.error, { route: 'PATCH /api/schedule/slots', field: 'title' });
   }
   if (title !== undefined) patch.title = title.text;
   return null;
@@ -341,6 +344,7 @@ interface EditPlan {
   patch: SlotUpdatePatch;
   slotAt: string | undefined;
   firstComment: string | null | undefined;
+  reviveFailed: boolean;
 }
 
 async function planEdit(
@@ -371,7 +375,7 @@ async function planEdit(
     const slotAtFailure = applySlotAtPatch(owned.slot, patch, slotAt);
     if (slotAtFailure !== null) return { error: slotAtFailure };
   }
-  return { patch, slotAt, firstComment };
+  return { patch, slotAt, firstComment, reviveFailed: slotAt !== undefined && owned.slot.status === 'failed' };
 }
 
 async function patchHandler(
@@ -381,6 +385,16 @@ async function patchHandler(
   const opened = await openSlotRequest(request, context, RATE_LIMITS.slotWrite, 'PATCH /api/schedule/slots');
   if ('error' in opened) return opened.error;
   const { auth, supabase, slotId: resolvedSlotId } = opened;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiErrorResponse(400, 'Request body must be valid JSON.', {
+      route: 'PATCH /api/schedule/slots',
+      field: 'body',
+    });
+  }
 
   const owned = await loadOwnedSlot(supabase, resolvedSlotId, auth.userId, personaScopeOf(auth));
   if ('error' in owned) return owned.error;
@@ -392,19 +406,11 @@ async function patchHandler(
       metadata: { status: slot.status },
     });
   }
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return apiErrorResponse(400, 'Request body must be valid JSON.', {
-      route: 'PATCH /api/schedule/slots',
-    });
-  }
   const fields = readEditFields(body);
   if (isEmptyEdit(fields)) {
     return apiErrorResponse(400, 'Provide title, description, slotAt, firstComment or thumbnailUploadId to update.', {
       route: 'PATCH /api/schedule/slots',
+      field: 'body',
     });
   }
   if (slot.status === 'awaiting_approval' && editNeedsApprovalFirst(fields)) {
@@ -415,18 +421,24 @@ async function patchHandler(
   }
   const planned = await planEdit(owned, auth.userId, fields);
   if ('error' in planned) return planned.error;
-  const { patch, slotAt, firstComment } = planned;
+  const { patch, slotAt, firstComment, reviveFailed } = planned;
 
   const thumbnailPatch = await parseThumbnailPatch(owned, auth.userId, fields.thumbnailUploadId);
   if (thumbnailPatch !== undefined && 'error' in thumbnailPatch) return thumbnailPatch.error;
   if (thumbnailPatch !== undefined) patch.thumbnail_upload_id = thumbnailPatch.uploadId;
 
-  const updateFailure = await updateSlotPatch(owned, auth.userId, patch, {
-    slotAt,
-    title: patch.title,
-    description: patch.description,
-    ...(thumbnailPatch === undefined ? {} : { thumbnail: thumbnailPatch.thumbnail }),
-  });
+  const updateFailure = await updateSlotPatch(
+    owned,
+    auth.userId,
+    patch,
+    {
+      slotAt,
+      title: patch.title,
+      description: patch.description,
+      ...(thumbnailPatch === undefined ? {} : { thumbnail: thumbnailPatch.thumbnail }),
+    },
+    reviveFailed,
+  );
   if (updateFailure !== null) return updateFailure;
   return NextResponse.json({
     success: true,

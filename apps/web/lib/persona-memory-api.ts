@@ -86,7 +86,8 @@ export type PersonaMemoryChange =
 
 export function useAddPersonaMemoryMutation(personaId: string) {
   const queryClient = useQueryClient();
-  return useMutation<PersonaMemory, Error, NewPersonaMemory>({
+  const queryKey = [PERSONA_MEMORY_QUERY_KEY, personaId] as const;
+  return useMutation<PersonaMemory, Error, NewPersonaMemory, { snapshot: PersonaMemoryList | undefined }>({
     mutationFn: async (memory) =>
       parseMemory(
         await send('/api/persona/memory', {
@@ -95,13 +96,41 @@ export function useAddPersonaMemoryMutation(personaId: string) {
           body: JSON.stringify({ personaId, ...memory }),
         }),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [PERSONA_MEMORY_QUERY_KEY, personaId] }),
+    onMutate: async (memory) => {
+      await queryClient.cancelQueries({ queryKey });
+      const snapshot = queryClient.getQueryData<PersonaMemoryList>(queryKey);
+      if (snapshot !== undefined) {
+        const now = new Date().toISOString();
+        const temp: PersonaMemory = {
+          id: `temp-${crypto.randomUUID()}`,
+          personaId,
+          kind: memory.kind,
+          content: memory.content,
+          source: 'manual',
+          pinned: memory.pinned,
+          createdAt: now,
+          updatedAt: now,
+        };
+        queryClient.setQueryData<PersonaMemoryList>(queryKey, {
+          memories: [temp, ...snapshot.memories],
+          total: snapshot.total + 1,
+        });
+      }
+      return { snapshot };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.snapshot !== undefined) {
+        queryClient.setQueryData(queryKey, context.snapshot);
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
   });
 }
 
 export function useChangePersonaMemoryMutation(personaId: string) {
   const queryClient = useQueryClient();
-  return useMutation<unknown, Error, PersonaMemoryChange>({
+  const queryKey = [PERSONA_MEMORY_QUERY_KEY, personaId] as const;
+  return useMutation<unknown, Error, PersonaMemoryChange, { snapshot: PersonaMemoryList | undefined }>({
     mutationFn: (change) => {
       const url = `/api/persona/memory/${encodeURIComponent(change.id)}`;
       if (change.type === 'delete') return send(url, { method: 'DELETE' });
@@ -111,6 +140,31 @@ export function useChangePersonaMemoryMutation(personaId: string) {
         body: JSON.stringify({ pinned: change.pinned }),
       });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [PERSONA_MEMORY_QUERY_KEY, personaId] }),
+    onMutate: async (change) => {
+      await queryClient.cancelQueries({ queryKey });
+      const snapshot = queryClient.getQueryData<PersonaMemoryList>(queryKey);
+      if (snapshot !== undefined) {
+        if (change.type === 'delete') {
+          queryClient.setQueryData<PersonaMemoryList>(queryKey, {
+            memories: snapshot.memories.filter((memory) => memory.id !== change.id),
+            total: Math.max(0, snapshot.total - 1),
+          });
+        } else {
+          queryClient.setQueryData<PersonaMemoryList>(queryKey, {
+            ...snapshot,
+            memories: snapshot.memories.map((memory) =>
+              memory.id === change.id ? { ...memory, pinned: change.pinned } : memory,
+            ),
+          });
+        }
+      }
+      return { snapshot };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.snapshot !== undefined) {
+        queryClient.setQueryData(queryKey, context.snapshot);
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
   });
 }

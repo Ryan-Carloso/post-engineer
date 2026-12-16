@@ -6,7 +6,16 @@ const SERVER_ONLY = new URL('node_modules/next/dist/compiled/server-only/empty.j
 
 function sourceFile(url) {
   const path = fileURLToPath(url);
-  for (const candidate of [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`]) {
+  const jsBase = path.endsWith('.js') ? path.slice(0, -'.js'.length) : null;
+  const candidates = [
+    path,
+    ...(jsBase === null ? [] : [`${jsBase}.ts`, `${jsBase}.tsx`]),
+    `${path}.ts`,
+    `${path}.tsx`,
+    `${path}/index.ts`,
+    ...(jsBase === null ? [] : [`${jsBase}/index.ts`, `${jsBase}/index.tsx`]),
+  ];
+  for (const candidate of candidates) {
     if (existsSync(candidate) && statSync(candidate).isFile()) return pathToFileURL(candidate).href;
   }
   return null;

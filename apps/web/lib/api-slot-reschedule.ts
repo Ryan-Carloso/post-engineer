@@ -2,6 +2,12 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { parseJsonBody, throwForBadResponse } from './api-response';
+import {
+  applyOptimisticSlotPatch,
+  invalidateSlotQueries,
+  prepareOptimisticSlot,
+  restoreOptimisticSlot,
+} from './optimistic-slots';
 
 export async function rescheduleSlot(slotId: string, slotAt: string): Promise<string> {
   const response = await fetch(`/api/schedule/slots/${encodeURIComponent(slotId)}`, {
@@ -20,9 +26,17 @@ export function useRescheduleSlotMutation() {
   return useMutation({
     mutationFn: ({ slotId, slotAt }: { slotId: string; slotAt: string }) =>
       rescheduleSlot(slotId, slotAt),
-    onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
-      void queryClient.invalidateQueries({ queryKey: ['post-detail', variables.slotId] });
+    onMutate: async ({ slotId, slotAt }) => {
+      const snapshot = await prepareOptimisticSlot(queryClient, slotId);
+      applyOptimisticSlotPatch(queryClient, slotId, { slotAt });
+      return snapshot;
+    },
+    onError: (_error, _variables, snapshot) => {
+      if (snapshot !== undefined) restoreOptimisticSlot(queryClient, snapshot);
+    },
+    onSuccess: (savedSlotAt, variables) => {
+      applyOptimisticSlotPatch(queryClient, variables.slotId, { slotAt: savedSlotAt });
+      invalidateSlotQueries(queryClient, variables.slotId);
     },
   });
 }

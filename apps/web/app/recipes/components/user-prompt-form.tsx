@@ -3,13 +3,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
+import { SelectField } from '@/components/ui/select';
 import { INPUT_CLASS, SECTION_LABEL_CLASS } from '@/lib/ui';
-import { USER_PROMPT_LIMITS } from '@/lib/contracts/prompts';
+import { PROMPT_KINDS, USER_PROMPT_LIMITS, type PromptKind } from '@/lib/contracts/prompts';
+import type { TranslationKey } from '@/lib/i18n';
 import type { PromptDraft } from '@/lib/user-prompts-client';
+
+export type UserPromptFormInitial = Omit<PromptDraft, 'kind'> & { kind: PromptKind | '' };
+
+export const PROMPT_KIND_LABEL_KEYS: Record<PromptKind, TranslationKey> = {
+  script: 'userPrompts.kindScript',
+  video: 'userPrompts.kindVideo',
+  image: 'userPrompts.kindImage',
+  general: 'userPrompts.kindGeneral',
+};
 
 export interface UserPromptFormProps {
   mode: 'new' | 'edit';
-  initial: PromptDraft;
+  initial: UserPromptFormInitial;
   pending: boolean;
   errorMessage: string | null;
   onSubmit: (draft: PromptDraft) => void;
@@ -25,22 +36,22 @@ export default function UserPromptForm({
   onCancel,
 }: UserPromptFormProps): React.ReactElement {
   const { t } = useI18n();
-  const [draft, setDraft] = useState<PromptDraft>(initial);
+  const [draft, setDraft] = useState<UserPromptFormInitial>(initial);
   const firstField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     firstField.current?.focus();
   }, []);
-  const canSubmit = !pending && draft.title.trim().length > 0 && draft.prompt.trim().length > 0;
+  const canSubmit = !pending && draft.title.trim().length > 0 && draft.prompt.trim().length > 0 && draft.kind !== '';
 
   const field =
-    (name: keyof PromptDraft) =>
+    (name: keyof UserPromptFormInitial) =>
       (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
         setDraft((current) => ({ ...current, [name]: event.target.value }));
       };
 
   const submit = (event: React.FormEvent): void => {
     event.preventDefault();
-    if (canSubmit) onSubmit(draft);
+    if (canSubmit && draft.kind !== '') onSubmit({ ...draft, kind: draft.kind });
   };
 
   return (
@@ -72,6 +83,18 @@ export default function UserPromptForm({
           maxLength={USER_PROMPT_LIMITS.prompt}
           rows={10}
           className={`${INPUT_CLASS} font-mono`}
+        />
+      </label>
+      <label className="block">
+        <span className={SECTION_LABEL_CLASS}>{t('userPrompts.kindLabel')}</span>
+        <SelectField
+          value={draft.kind === '' ? null : draft.kind}
+          onValueChange={(value) => setDraft((current) => ({ ...current, kind: value as PromptKind }))}
+          disabled={pending}
+          placeholder={t('userPrompts.kindChoose')}
+          data-testid="user-prompt-kind"
+          aria-label={t('userPrompts.kindLabel')}
+          options={PROMPT_KINDS.map((kind) => ({ value: kind, label: t(PROMPT_KIND_LABEL_KEYS[kind]) }))}
         />
       </label>
       <fieldset className="flex flex-col gap-2" disabled={pending}>

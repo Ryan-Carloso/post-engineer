@@ -8,6 +8,7 @@ import { deleteR2Object, getR2Object, headR2Object, presignR2Put, readR2ObjectSt
 import { signMediaReadUrl } from '@/lib/storage/media-store';
 import { MediaOverLimitError, readToMediaFile } from '@/lib/storage/media-file';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { cachedSignedUrl, effectiveMinRemainingMs } from '@/lib/signed-url-cache';
 import { createLegacyVideoUploadStorage, type LegacyVideoUploadStorage } from '@/lib/videos/legacy-upload-storage';
 import {
   UPLOAD_HEADER_BYTES,
@@ -83,9 +84,17 @@ export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadSt
   };
 }
 
-export async function signVideoUploadReadUrl(path: string, ttlSeconds: number, client: SupabaseClient): Promise<string> {
-  if ((await headR2Object(path)) !== null) return presignR2Get(path, ttlSeconds);
-  return legacyStorage(client).signReadUrl(path, ttlSeconds);
+export async function signVideoUploadReadUrl(
+  path: string,
+  ttlSeconds: number,
+  client: SupabaseClient,
+  minRemainingMs?: number,
+): Promise<string> {
+  const effectiveMinRemaining = effectiveMinRemainingMs(ttlSeconds, minRemainingMs);
+  return cachedSignedUrl(client, `videos:${path}:${ttlSeconds}:${effectiveMinRemaining}`, ttlSeconds, async () => {
+    if ((await headR2Object(path)) !== null) return presignR2Get(path, ttlSeconds);
+    return legacyStorage(client).signReadUrl(path, ttlSeconds);
+  }, effectiveMinRemaining);
 }
 
 export async function signStoredObjectReadUrl(

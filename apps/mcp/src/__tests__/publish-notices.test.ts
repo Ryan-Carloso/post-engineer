@@ -12,7 +12,7 @@ describe('failureSummary', () => {
       { code: 'upload_limit', notice: 'YouTube hit an upload limit.' },
       { notice: 'Rumble did not publish.' },
     ]);
-    expect(text).toBe(' YouTube hit an upload limit. Rumble did not publish.');
+    expect(text).toBe(' YouTube hit an upload limit. [code=upload_limit] Rumble did not publish.');
   });
 
   it('skips a publish_unknown failure that already reached the account notices', () => {
@@ -24,7 +24,7 @@ describe('failureSummary', () => {
   it('quotes a publish_unknown failure that never reached the account notices', () => {
     expect(
       failureSummary([{ code: 'publish_unknown', requiresUser: false, notice: 'YouTube may or may not have published.' }]),
-    ).toBe(' YouTube may or may not have published.');
+    ).toBe(' YouTube may or may not have published. [code=publish_unknown]');
   });
 
   it('returns nothing when every failure was skipped', () => {

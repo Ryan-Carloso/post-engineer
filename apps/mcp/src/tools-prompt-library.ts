@@ -10,6 +10,7 @@ import {
   updateUserPrompt,
 } from './client-prompt-library.js';
 import {
+  PROMPT_KINDS,
   PROMPT_PERSONA_LINK_LIMIT,
   PROMPT_VERSION_LIST_LIMITS,
   PROMPT_VERSION_MAX,
@@ -34,9 +35,12 @@ const VisibilityField = z
   .enum(PROMPT_VISIBILITIES)
   .describe('"private" (default): only this account. "public": anyone can read it.');
 
+const KindField = z.enum(PROMPT_KINDS).describe('Prompt kind: script, video, image or general.');
+
 export const CreatePromptShape = {
   title: TitleField,
   prompt: PromptField,
+  kind: KindField,
   visibility: VisibilityField.optional(),
 };
 
@@ -44,6 +48,7 @@ export const UpdatePromptShape = {
   slug: SlugField,
   title: TitleField.optional(),
   prompt: PromptField.optional(),
+  kind: KindField.optional(),
   visibility: VisibilityField.optional(),
 };
 
@@ -92,15 +97,15 @@ export const LinkPromptPersonasShape = {
     ),
 };
 
-function invalid(action: string, message: string): McpToolResponse {
-  return { content: [{ type: 'text', text: `Error in prompts_write · ${action}: ${message}` }], isError: true };
+function invalid(tool: string, action: string, message: string): McpToolResponse {
+  return { content: [{ type: 'text', text: `Error in ${tool} · ${action}: ${message}` }], isError: true };
 }
 
 export async function handleCreatePrompt(
   client: PostEngineerClient,
   args: z.infer<z.ZodObject<typeof CreatePromptShape>>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => createUserPrompt(client, args), 'creating prompt', 'Prompt created');
+  return handleLibraryCall('prompts_write', 'create', () => createUserPrompt(client, args), 'Prompt created');
 }
 
 export async function handleUpdatePrompt(
@@ -109,16 +114,16 @@ export async function handleUpdatePrompt(
 ): Promise<McpToolResponse> {
   const { slug, ...changes } = args;
   if (Object.keys(changes).length === 0) {
-    return invalid('update', 'send at least one of title, prompt or visibility.');
+    return invalid('prompts_write', 'update', 'send at least one of title, prompt, kind or visibility.');
   }
-  return handleLibraryCall(() => updateUserPrompt(client, slug, changes), 'updating prompt', 'Prompt updated');
+  return handleLibraryCall('prompts_write', 'update', () => updateUserPrompt(client, slug, changes), 'Prompt updated');
 }
 
 export async function handleDeletePrompt(
   client: PostEngineerClient,
   args: z.infer<z.ZodObject<typeof DeletePromptShape>>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => deleteUserPrompt(client, args.slug), 'deleting prompt', 'Prompt deleted');
+  return handleLibraryCall('prompts_write', 'delete', () => deleteUserPrompt(client, args.slug), 'Prompt deleted');
 }
 
 export async function handleListPromptVersions(
@@ -127,9 +132,9 @@ export async function handleListPromptVersions(
 ): Promise<McpToolResponse> {
   const { slug, ...options } = args;
   if (options.version !== undefined && (options.limit !== undefined || options.before !== undefined)) {
-    return invalid('versions', 'version reads one version; limit and before page the list. Send one or the other.');
+    return invalid('prompts', 'versions', 'version reads one version; limit and before page the list. Send one or the other.');
   }
-  return handleLibraryCall(() => listPromptVersions(client, slug, options), 'listing prompt versions');
+  return handleLibraryCall('prompts', 'versions', () => listPromptVersions(client, slug, options));
 }
 
 export async function handleRestorePrompt(
@@ -137,8 +142,9 @@ export async function handleRestorePrompt(
   args: z.infer<z.ZodObject<typeof RestorePromptShape>>,
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'prompts_write',
+    'restore',
     () => restorePromptVersion(client, args.slug, args.version, args.expectedCurrentVersion),
-    'restoring prompt version',
     (result) => (result.restored ? `Prompt restored as version ${result.prompt.version}` : 'Already the current text; nothing changed'),
   );
 }
@@ -147,7 +153,7 @@ export async function handlePromptPersonas(
   client: PostEngineerClient,
   args: z.infer<z.ZodObject<typeof PromptPersonasShape>>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getPromptPersonas(client, args.slug), 'listing prompt personas');
+  return handleLibraryCall('prompts', 'personas', () => getPromptPersonas(client, args.slug));
 }
 
 export async function handleLinkPromptPersonas(
@@ -162,8 +168,9 @@ export async function handleLinkPromptPersonas(
     if (!personaIds.includes(outcome.value.id)) personaIds.push(outcome.value.id);
   }
   return handleLibraryCall(
+    'prompts_write',
+    'link_personas',
     () => setPromptPersonas(client, args.slug, personaIds),
-    'linking prompt personas',
     'Prompt personas updated',
   );
 }

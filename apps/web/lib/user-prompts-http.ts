@@ -13,6 +13,8 @@ import {
   ListPromptsQuerySchema,
   PromptVisibilitySchema,
   USER_PROMPT_SLUG_PATTERN,
+  legacyPromptKind,
+  type PromptKind,
   type PromptSource,
   type PromptVisibility,
 } from '@/lib/contracts/prompts';
@@ -90,6 +92,7 @@ export async function readJsonBody<Schema extends z.ZodType>(
       response: apiErrorResponse(400, 'Request body must be valid JSON.', {
         route,
         code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'body',
       }),
     };
   }
@@ -112,7 +115,11 @@ export async function readPromptSlug(params: Promise<{ slug: string }>, route: s
   try {
     return decodeURIComponent(rawSlug);
   } catch {
-    return apiErrorResponse(400, 'Malformed prompt slug.', { route, code: ERROR_CODES.VALIDATION_FAILED });
+    return apiErrorResponse(400, 'Malformed prompt slug.', {
+      route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'slug',
+    });
   }
 }
 
@@ -184,6 +191,7 @@ export interface PromptSummaryBody {
   title: string;
   source: PromptSource;
   visibility: PromptVisibility;
+  kind: PromptKind;
   verified: boolean;
 }
 
@@ -193,6 +201,7 @@ export function promptSummaryBody(row: UserPromptRow, source: PromptSource): Pro
     title: row.title,
     source,
     visibility: PromptVisibilitySchema.parse(row.visibility),
+    kind: legacyPromptKind(row.kind),
     verified: row.verified,
   };
 }

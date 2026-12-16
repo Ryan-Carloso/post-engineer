@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/lib/api-error';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { isScopedApiKey } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
+import { scrubTextLeaves } from '@/lib/scrub-error-text';
 import { resolveSlotMediaBatch } from '@/lib/post-detail-media';
 
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
@@ -20,6 +22,9 @@ import { postUrlFor } from '@/lib/post-url';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
 const MEDIA_SELECT = 'media_kind, media_ref, media_content_type, media_expires_at';
+const firstQueryError = (results: { error: unknown }[]): unknown => results.find((result) => result.error)?.error ?? null;
+const publishingField = (rows: unknown[] | null): { hasPublishing?: true } => (rows !== null && rows.length > 0 ? { hasPublishing: true } : {});
+const scrubbedError = (error: unknown): unknown => scrubTextLeaves(error);
 const RESULT_SELECT =
   `id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, ${MEDIA_SELECT}`;
 
@@ -100,11 +105,11 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const params = new URL(request.url).searchParams;
   const range = parseStatusRange(params);
   if (range.kind === 'error') {
-    return NextResponse.json({ success: false, error: range.message }, { status: 400 });
+    return apiErrorResponse(400, range.message, { route: 'GET /api/schedule/status', field: 'range' });
   }
   const persona = parseStatusPersonaId(params);
   if (persona.kind === 'error') {
-    return NextResponse.json({ success: false, error: persona.message }, { status: 400 });
+    return apiErrorResponse(400, persona.message, { route: 'GET /api/schedule/status', field: 'personaId' });
   }
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -123,10 +128,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
     persona.kind === 'persona' ? persona.personaId : null,
   );
   if (visible.kind === 'error') {
-    return NextResponse.json(
-      { success: false, error: 'Failed to load schedule status.' },
-      { status: 500 },
-    );
+    return apiErrorResponse(500, 'Failed to load schedule status.', {
+      route: 'GET /api/schedule/status',
+      code: 'INTERNAL_ERROR',
+    });
   }
   const scheduleIds = visible.kind === 'only' ? visible.scheduleIds : null;
   if (scheduleIds !== null && scheduleIds.length === 0) {
@@ -149,10 +154,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
     const { data, error } = await rangeQuery.limit(RANGE_MAX_SLOTS + 1);
     if (error) {
       logger.error('[api/schedule/status] range query failed', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to load schedule status.' },
-        { status: 500 },
-      );
+      return apiErrorResponse(500, 'Failed to load schedule status.', {
+        route: 'GET /api/schedule/status',
+        code: 'INTERNAL_ERROR',
+      });
     }
     const rows = data ?? [];
     const truncated = rows.length > RANGE_MAX_SLOTS;
@@ -169,14 +174,11 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const limit = parseStatusLimit(
     request ? new URL(request.url).searchParams.get('limit') : null,
   );
-  const nowIso = new Date().toISOString();
-
   let upcomingQuery = supabase
     .from('scheduled_posts')
     .select(`id, slot_at, status, title, error, published_at, schedule_id, ${MEDIA_SELECT}`)
     .eq('user_id', userId)
     .in('status', ['ready'])
-    .gte('slot_at', nowIso)
     .order('slot_at', { ascending: true });
   let awaitingQuery = supabase
     .from('scheduled_posts')
@@ -203,6 +205,11 @@ async function getHandler(request: Request): Promise<NextResponse> {
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
     .in('status', ['awaiting_approval']);
+  let publishingAnyQuery = supabase
+    .from('scheduled_posts')
+    .select('id')
+    .eq('user_id', userId)
+    .in('status', ['publishing']);
   if (scheduleIds) {
     upcomingQuery = upcomingQuery.in('schedule_id', scheduleIds);
     awaitingQuery = awaitingQuery.in('schedule_id', scheduleIds);
@@ -210,30 +217,34 @@ async function getHandler(request: Request): Promise<NextResponse> {
     publishingQuery = publishingQuery.in('schedule_id', scheduleIds);
     anyPostQuery = anyPostQuery.in('schedule_id', scheduleIds);
     awaitingCountQuery = awaitingCountQuery.in('schedule_id', scheduleIds);
+    publishingAnyQuery = publishingAnyQuery.in('schedule_id', scheduleIds);
   }
 
-  const [upcoming, awaiting, recent, publishing, anyPost, awaitingCountResult] = await Promise.all([
+  const [upcoming, awaiting, recent, publishing, anyPost, awaitingCountResult, publishingAny] = await Promise.all([
     upcomingQuery.limit(limit),
     awaitingQuery.limit(limit),
     recentQuery.limit(limit),
     publishingQuery.limit(limit),
     anyPostQuery.limit(1),
     awaitingCountQuery,
+    publishingAnyQuery.limit(1),
   ]);
 
-  if (upcoming.error || awaiting.error || recent.error || publishing.error || anyPost.error || awaitingCountResult.error) {
-    logger.error('[api/schedule/status] query failed', upcoming.error ?? awaiting.error ?? recent.error ?? publishing.error ?? anyPost.error ?? awaitingCountResult.error, {
-      upcoming: upcoming.error,
-      awaiting: awaiting.error,
-      recent: recent.error,
-      publishing: publishing.error,
-      anyPost: anyPost.error,
-      awaitingCount: awaitingCountResult.error,
+  const queryError = firstQueryError([upcoming, awaiting, recent, publishing, anyPost, awaitingCountResult, publishingAny]);
+  if (queryError !== null) {
+    logger.error('[api/schedule/status] query failed', scrubbedError(queryError), {
+      upcoming: scrubbedError(upcoming.error),
+      awaiting: scrubbedError(awaiting.error),
+      recent: scrubbedError(recent.error),
+      publishing: scrubbedError(publishing.error),
+      anyPost: scrubbedError(anyPost.error),
+      awaitingCount: scrubbedError(awaitingCountResult.error),
+      publishingAny: scrubbedError(publishingAny.error),
     });
-    return NextResponse.json(
-      { success: false, error: 'Failed to load schedule status.' },
-      { status: 500 },
-    );
+    return apiErrorResponse(500, 'Failed to load schedule status.', {
+      route: 'GET /api/schedule/status',
+      code: 'INTERNAL_ERROR',
+    });
   }
   const awaitingRows = presentPublishRows(awaiting.data ?? []);
   const serviceOf = () =>
@@ -264,6 +275,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     recent: recentEnriched,
     hasAnyPost: (anyPost.data?.length ?? 0) > 0,
     awaitingCount,
+    ...publishingField(publishingAny.data),
   });
 }
 
