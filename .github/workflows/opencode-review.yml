@@ -24,6 +24,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Check for review API keys
         id: check
@@ -207,7 +208,8 @@ jobs:
           find . -path ./.git -prune -o -type f \( -name '.env*' -o -name '*.pem' -o -name '*.key' \) -exec rm -f {} +
           find . -path ./.git -prune -o -type d \( -name secrets -o -name private \) -prune -exec rm -rf {} +
           git fetch --quiet origin "${GITHUB_BASE_REF}"
-          base="origin/${GITHUB_BASE_REF}"
+          base=$(git merge-base "origin/${GITHUB_BASE_REF}" HEAD)
+          echo "review diff base (merge-base with ${GITHUB_BASE_REF}): $base"
           git diff --patch "$base" HEAD > full.diff
           git diff --name-only "$base" HEAD > pr-files.txt
           omit=(

@@ -3,13 +3,10 @@
 Run: python3 .github/scripts/validate-opencode-review.py
 
 Guards the design decisions of the OpenCode review workflow:
-- direct `opencode run` (verified against the installed CLI: there is no
-  --standalone flag), no third-party wrapper
-- static model chain in REVIEW_MODELS: OpenCode free models that resolve
-  on the Zen endpoint, 12 minutes per attempt
-- the job always runs (free OpenCode models need no secret); the OpenCode Go
-  primary runs only when OPENCODE_GO_API_KEY is set (secret gating via step
-  outputs) and its absence is logged by secret name, never faked
+- direct `opencode run` (no --standalone flag), no third-party wrapper
+- static model chain in REVIEW_MODELS: OpenCode free models on the Zen endpoint
+- the job always runs; the OpenCode Go primary runs only when
+  OPENCODE_GO_API_KEY is set and its absence is logged, never faked
 - the primary model is never beaten by a reserve
 - one review race, or parallel primary chunks on large diffs, no second pass
 - both keys masked in logs and scrubbed from review.md before the comment
@@ -408,6 +405,9 @@ def main() -> int:
     check("removes .env* before review", "-name '.env*'" in text)
 
     check("PR diff built locally, not via gh pr diff", "gh pr diff" not in text)
+    checkout_step = text.split("Checkout PR head", 1)[1].split("\n      - name:", 1)[0]
+    collect_step = text.split("Collect PR diff", 1)[1].split("\n      - name:", 1)[0]
+    check("PR diff is measured from the merge-base with the base branch", "fetch-depth: 0" in checkout_step and 'base=$(git merge-base "origin/${GITHUB_BASE_REF}" HEAD)' in collect_step and 'base="origin/${GITHUB_BASE_REF}"' not in collect_step, "a two-dot diff against the moving base tip reviews main in reverse")
     check(
         "mechanical checks and heuristics scan the full diff",
         "--diff full.diff --files pr-files.txt" in text
