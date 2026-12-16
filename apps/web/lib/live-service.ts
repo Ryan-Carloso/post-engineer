@@ -13,6 +13,7 @@ import type {
 } from '@/lib/contracts/live';
 import {
   createFacebookLive,
+  createKickLive,
   createYouTubeLive,
   endFacebookLive,
   endYouTubeLive,
@@ -115,6 +116,7 @@ const PROVIDER_LABEL: Record<LiveProvider, string> = {
   youtube: 'YouTube',
   facebook: 'Facebook',
   rumble: 'Rumble',
+  kick: 'Kick',
 };
 
 export class LiveService {
@@ -232,7 +234,10 @@ export class LiveService {
     );
     const settled: LiveDestinationRow[] = [];
     for (const destination of destinations) {
-      settled.push(await this.prepareDestination(caller.userId, session, destination));
+      const requested = body.destinations.find((item) => item.provider === destination.provider);
+      settled.push(
+        await this.prepareDestination(caller.userId, session, destination, requested?.categoryId),
+      );
     }
     const ready = settled.filter((destination) => hasStoredConnection(destination));
     if (ready.length === 0) {
@@ -263,6 +268,7 @@ export class LiveService {
     userId: string,
     session: LiveSessionRow,
     destination: LiveDestinationRow,
+    categoryId?: number,
   ): Promise<LiveDestinationRow> {
     const store = this.deps.store;
     let created: CreatedProviderLive | null = null;
@@ -273,7 +279,7 @@ export class LiveService {
           `The ${PROVIDER_LABEL[destination.provider]} account is not connected. Connect it first, then create the live again.`,
         );
       }
-      created = await this.createOnProvider(userId, session, destination);
+      created = await this.createOnProvider(userId, session, destination, categoryId);
       const patch = {
         external_id: created.externalId,
         external_stream_id: created.externalStreamId,
@@ -319,6 +325,7 @@ export class LiveService {
     userId: string,
     session: LiveSessionRow,
     destination: LiveDestinationRow,
+    categoryId?: number,
   ): Promise<CreatedProviderLive> {
     if (destination.provider === 'rumble') {
       const encrypted = await this.deps.store.getRumbleConnection(userId, destination.provider_account_id);
@@ -342,7 +349,11 @@ export class LiveService {
       now: this.now(),
       fetchFn: this.deps.fetchFn,
     };
-    return destination.provider === 'youtube' ? createYouTubeLive(input) : createFacebookLive(input);
+    if (destination.provider === 'youtube') return createYouTubeLive(input);
+    if (destination.provider === 'kick') {
+      return createKickLive(categoryId === undefined ? input : { ...input, categoryId });
+    }
+    return createFacebookLive(input);
   }
 
   private async issuePairingCode(
@@ -460,7 +471,7 @@ export class LiveService {
   private async endDestination(userId: string, destination: LiveDestinationRow): Promise<boolean> {
     const store = this.deps.store;
     try {
-      if (destination.provider !== 'rumble') {
+      if (destination.provider !== 'rumble' && destination.provider !== 'kick') {
         if (destination.external_id === null) {
           throw new Error(`The ${PROVIDER_LABEL[destination.provider]} live id is missing, so it cannot be ended here.`);
         }

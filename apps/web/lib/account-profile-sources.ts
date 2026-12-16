@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSocialAccountTokens, type SocialAccountRecord } from './social-accounts';
-import { INSTAGRAM_USERNAME_FALLBACK, YOUTUBE_PLACEHOLDER_ACCOUNT_ID, type SocialProvider } from './providers/registry';
+import { INSTAGRAM_USERNAME_FALLBACK, YOUTUBE_PLACEHOLDER_ACCOUNT_ID, type AccountProvider } from './providers/registry';
 import { InstagramService } from './instagram';
 import { fetchThreadsProfile } from './threads';
 import { fetchFacebookPageProfile } from './facebook';
@@ -10,6 +10,8 @@ import { fetchPinterestUserProfile } from './pinterest';
 import { getValidPinterestAccessToken } from './pinterest-tokens';
 import { fetchFanvueProfile } from './fanvue';
 import { getValidFanvueAccessToken } from './fanvue-tokens';
+import { fetchKickProfile } from './kick';
+import { getValidKickAccessToken } from './kick-tokens';
 import { fetchLinkedInMemberProfile } from './linkedin';
 import { fetchBlueskyPublicProfile } from './bluesky-profile';
 import { createGoogleOAuth2Client } from './youtube';
@@ -196,6 +198,24 @@ const fanvue: ProfileSource = {
   },
 };
 
+const kick: ProfileSource = {
+  pictureKey: 'profilePictureUrl',
+  applies: always,
+  async fetch(supabase, userId, record) {
+    const profile = await fetchKickProfile(
+      await getValidKickAccessToken(supabase, userId, record.providerAccountId),
+    );
+    return {
+      accountName: profile.name,
+      pictureUrl: profile.profilePictureUrl,
+      metadata: {
+        name: profile.name,
+        profilePictureUrl: profile.profilePictureUrl,
+      },
+    };
+  },
+};
+
 const telegram: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: () => false,
@@ -204,7 +224,7 @@ const telegram: ProfileSource = {
   },
 };
 
-export const PROFILE_SOURCES: Record<SocialProvider, ProfileSource> = {
+export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   instagram,
   threads,
   youtube,
@@ -215,5 +235,6 @@ export const PROFILE_SOURCES: Record<SocialProvider, ProfileSource> = {
   '3speak': threespeak,
   rumble,
   fanvue,
+  kick,
   telegram,
 };

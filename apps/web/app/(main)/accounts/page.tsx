@@ -19,6 +19,7 @@ import {
 } from './credential-accounts-sections';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
+import { useKickAccountsQuery } from '@/lib/kick-accounts';
 import { useUploadStore } from '@/lib/store';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
 import { useInstagramOAuth } from '@/lib/oauth/instagram-handler';
@@ -27,6 +28,7 @@ import { useThreadsOAuth } from '@/lib/oauth/threads-handler';
 import { useFacebookOAuth } from '@/lib/oauth/facebook-handler';
 import { usePinterestOAuth } from '@/lib/oauth/pinterest-handler';
 import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
+import { useKickOAuth } from '@/lib/oauth/kick-handler';
 import { useI18n } from '@/lib/i18n/provider';
 import { whatsappUrl } from '@/lib/public-links';
 import { AccountsHeader } from './accounts-header';
@@ -55,6 +57,7 @@ export default function AccountsPage(): React.ReactElement {
             <FacebookAccountsSection />
             <PinterestAccountsSection />
             <FanvueAccountsSection />
+            <KickAccountsSection />
             <ThreespeakAccountsSection />
             <RumbleAccountsSection />
             <TelegramAccountsSection />
@@ -174,6 +177,10 @@ function PinterestAccountsSection(): ReactNode {
 
 function FanvueAccountsSection(): ReactNode {
   return <StoredOAuthAccountsSection provider="fanvue" query={useFanvueAccountsQuery()} oauth={useFanvueOAuth()} />;
+}
+
+function KickAccountsSection(): ReactNode {
+  return <StoredOAuthAccountsSection provider="kick" query={useKickAccountsQuery()} oauth={useKickOAuth()} />;
 }
 
 function LinkedinAccountCard({ name, thumbnail, storedDisplayName, labelOrigin, isOrganization, showDisconnect, onDisconnect, error, onReconnect }: { name: string; thumbnail?: string; storedDisplayName?: string; labelOrigin?: 'stored' | 'provider_id'; isOrganization: boolean; showDisconnect?: boolean; onDisconnect?: () => void; error?: boolean; onReconnect?: () => void }): ReactNode {

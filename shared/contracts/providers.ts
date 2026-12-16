@@ -13,11 +13,31 @@ export const SOCIAL_PROVIDERS = [
 ] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
+export const ACCOUNT_PROVIDERS = [
+  'youtube',
+  'instagram',
+  'bluesky',
+  'linkedin',
+  'threads',
+  'facebook',
+  'pinterest',
+  '3speak',
+  'rumble',
+  'fanvue',
+  'telegram',
+  'kick',
+] as const;
+export type AccountProvider = (typeof ACCOUNT_PROVIDERS)[number];
+
+export function isAccountProvider(value: unknown): value is AccountProvider {
+  return typeof value === 'string' && (ACCOUNT_PROVIDERS as readonly string[]).includes(value);
+}
+
 export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
 
 export const NATIVE_PROVIDERS = ['youtube', 'facebook', 'fanvue'] as const satisfies readonly SocialProvider[];
 
-export const LIVE_PROVIDERS = ['youtube', 'facebook', 'rumble'] as const satisfies readonly SocialProvider[];
+export const LIVE_PROVIDERS = ['youtube', 'facebook', 'rumble', 'kick'] as const satisfies readonly AccountProvider[];
 export type LiveProvider = (typeof LIVE_PROVIDERS)[number];
 export type NativeProvider = (typeof NATIVE_PROVIDERS)[number];
 
@@ -36,8 +56,8 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
 export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram'] as const satisfies readonly SocialProvider[];
 export type DirectConnectProvider = (typeof DIRECT_CONNECT_PROVIDERS)[number];
 
-export type OAuthConnectProvider = Exclude<SocialProvider, DirectConnectProvider>;
-export const OAUTH_CONNECT_PROVIDERS: readonly OAuthConnectProvider[] = SOCIAL_PROVIDERS.filter(
+export type OAuthConnectProvider = Exclude<AccountProvider, DirectConnectProvider>;
+export const OAUTH_CONNECT_PROVIDERS: readonly OAuthConnectProvider[] = ACCOUNT_PROVIDERS.filter(
   (provider): provider is OAuthConnectProvider => !(DIRECT_CONNECT_PROVIDERS as readonly string[]).includes(provider),
 );
 

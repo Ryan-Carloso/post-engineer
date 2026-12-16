@@ -9,6 +9,7 @@ import { isOAuthProvider } from '@/lib/providers/registry';
 const OAUTH_NONCE_COOKIE = 'oauth_state_nonce';
 
 const FANVUE_CODE_VERIFIER_COOKIE = 'fanvue_code_verifier';
+const KICK_CODE_VERIFIER_COOKIE = 'kick_code_verifier';
 
 const OAUTH_NONCE_MAX_AGE = 600;
 
@@ -52,6 +53,33 @@ export function setFanvueCodeVerifierCookie(response: NextResponse, codeVerifier
     sameSite: 'lax',
     path: '/',
     maxAge: OAUTH_NONCE_MAX_AGE,
+  });
+}
+
+export function setKickCodeVerifierCookie(response: NextResponse, codeVerifier: string): void {
+  response.cookies.set({
+    name: KICK_CODE_VERIFIER_COOKIE,
+    value: codeVerifier,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: OAUTH_NONCE_MAX_AGE,
+  });
+}
+
+export function getKickCodeVerifier(request: NextRequest): string | null {
+  const value = request.cookies.get(KICK_CODE_VERIFIER_COOKIE)?.value;
+  return value !== undefined && value !== '' ? value : null;
+}
+
+function clearKickCodeVerifierCookie(response: NextResponse): void {
+  response.cookies.set({
+    name: KICK_CODE_VERIFIER_COOKIE,
+    value: '',
+    httpOnly: true,
+    path: '/',
+    maxAge: 0,
   });
 }
 
@@ -192,6 +220,7 @@ export function oauthPopupResponse(
   });
 
   clearFanvueCodeVerifierCookie(response);
+  clearKickCodeVerifierCookie(response);
 
   return response;
 }

@@ -15,15 +15,20 @@ const LiveDestinationInputSchema = z
   .object({
     provider: LiveProviderSchema,
     accountId: z.string().min(1).max(200),
+    categoryId: z.number().int().positive().optional(),
   })
-  .strict();
+  .strict()
+  .refine((destination) => destination.categoryId === undefined || destination.provider === 'kick', {
+    message: 'categoryId is only supported for kick destinations',
+    path: ['categoryId'],
+  });
 
 export const CreateLiveBodySchema = z
   .object({
     title: z.string().trim().min(1).max(LIVE_TITLE_MAX_CHARS),
     description: z.string().max(LIVE_DESCRIPTION_MAX_CHARS).optional(),
     personaId: z.string().uuid().optional(),
-    destinations: z.array(LiveDestinationInputSchema).min(1).max(3),
+    destinations: z.array(LiveDestinationInputSchema).min(1).max(4),
   })
   .strict()
   .refine(

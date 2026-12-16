@@ -4,11 +4,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 import { encryptTokens, decryptTokens } from '@/lib/token-crypto';
 import { AccountNotFoundError } from '@/lib/errors';
-import type { SocialProvider } from '@/lib/providers/registry';
+import type { AccountProvider } from '@/lib/providers/registry';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { cancelTokenAlarm, hasRefreshableToken, syncTokenAlarm } from '@/lib/dispatch/token-alarm';
 
-export type { SocialProvider };
+export type { AccountProvider };
 
 export interface SocialTokenPayload {
   access_token: string;
@@ -21,7 +21,7 @@ export interface SocialTokenPayload {
 export interface SocialAccountRecord {
   id: string;
   userId: string;
-  provider: SocialProvider;
+  provider: AccountProvider;
   providerAccountId: string;
   accountName: string | null;
   accountMetadata: Record<string, unknown>;
@@ -38,7 +38,7 @@ export const SOCIAL_ACCOUNT_PUBLIC_COLUMNS =
 interface SocialAccountPublicRow {
   id: string;
   user_id: string;
-  provider: SocialProvider;
+  provider: AccountProvider;
   provider_account_id: string;
   account_name: string | null;
   account_metadata: unknown;
@@ -51,7 +51,7 @@ interface SocialAccountPublicRow {
 
 export interface UpsertSocialAccountParams {
   userId: string;
-  provider: SocialProvider;
+  provider: AccountProvider;
   providerAccountId: string;
   accountName?: string | null;
   accountMetadata?: Record<string, unknown>;
@@ -94,7 +94,7 @@ function serviceSocial(): SupabaseClient<Database> {
 async function ownedAccountId(
   supabase: SupabaseClient<Database>,
   userId: string,
-  provider: SocialProvider,
+  provider: AccountProvider,
   providerAccountId: string,
 ): Promise<string | null> {
   const { data, error } = await supabase
@@ -157,7 +157,7 @@ export async function upsertSocialAccount(
 export async function listSocialAccounts(
   supabase: SupabaseClient<Database>,
   userId: string,
-  provider?: SocialProvider,
+  provider?: AccountProvider,
   signal?: AbortSignal,
 ): Promise<SocialAccountRecord[]> {
   let query = supabase
@@ -214,7 +214,7 @@ export async function getEncryptedTokensByIds(
 export async function getSocialAccountTokens(
   supabase: SupabaseClient<Database>,
   userId: string,
-  provider: SocialProvider,
+  provider: AccountProvider,
   providerAccountId: string,
 ): Promise<{ tokens: SocialTokenPayload; account: SocialAccountRecord }> {
   const { data, error } = await supabase
@@ -260,7 +260,7 @@ export async function getSocialAccountTokens(
 export async function touchSocialAccount(
   supabase: SupabaseClient<Database>,
   userId: string,
-  provider: SocialProvider,
+  provider: AccountProvider,
   providerAccountId: string,
 ): Promise<void> {
   const accountId = await ownedAccountId(supabase, userId, provider, providerAccountId);
@@ -279,7 +279,7 @@ export async function touchSocialAccount(
 export async function updateSocialAccountTokens(
   supabase: SupabaseClient<Database>,
   userId: string,
-  provider: SocialProvider,
+  provider: AccountProvider,
   providerAccountId: string,
   tokens: SocialTokenPayload,
 ): Promise<void> {
@@ -313,7 +313,7 @@ export async function updateSocialAccountTokens(
 export async function updateSocialAccountMetadata(
   supabase: SupabaseClient<Database>,
   userId: string,
-  provider: SocialProvider,
+  provider: AccountProvider,
   providerAccountId: string,
   accountMetadata: Record<string, unknown>,
   accountName?: string,
@@ -342,7 +342,7 @@ export async function updateSocialAccountMetadata(
 export async function deleteSocialAccount(
   supabase: SupabaseClient<Database>,
   userId: string,
-  provider: SocialProvider,
+  provider: AccountProvider,
   providerAccountId: string,
 ): Promise<void> {
   const accountId = await ownedAccountId(supabase, userId, provider, providerAccountId);

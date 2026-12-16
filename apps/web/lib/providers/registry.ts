@@ -1,9 +1,9 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
 
-import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
 
-export { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider };
+export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
 
 export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
 export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
@@ -88,6 +88,17 @@ export interface RumbleAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface KickAccountData {
+  provider: 'kick';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface TelegramAccountData {
   provider: 'telegram';
   recordId: string;
@@ -123,6 +134,7 @@ export type PublicAccountItem =
   | ThreespeakAccountData
   | RumbleAccountData
   | FanvueAccountData
+  | KickAccountData
   | TelegramAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
@@ -334,6 +346,21 @@ const fanvueDef: ProviderDef<true> = {
   },
 };
 
+const kickDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    return {
+      provider: 'kick',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      profilePictureUrl: asOptionalString(record.accountMetadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const telegramDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -367,27 +394,28 @@ export const PROVIDER_REGISTRY = {
   '3speak': threespeakDef,
   rumble: rumbleDef,
   fanvue: fanvueDef,
+  kick: kickDef,
   telegram: telegramDef,
-} satisfies Record<SocialProvider, ProviderDef>;
+} satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {
-  [K in SocialProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true
+  [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true
     ? K
     : never;
-}[SocialProvider];
+}[AccountProvider];
 
 export function isOAuthProvider(value: unknown): value is OAuthProvider {
-  return isSocialProvider(value) && PROVIDER_REGISTRY[value].supportsOAuthCallback;
+  return isAccountProvider(value) && PROVIDER_REGISTRY[value].supportsOAuthCallback;
 }
 
 export function toPublicAccount(record: SocialAccountRecord, status: AccountSyncStatus = 'ok'): PublicAccountItem {
-  if (!isSocialProvider(record.provider)) {
+  if (!isAccountProvider(record.provider)) {
     throw new Error(`Unknown social provider: ${String(record.provider)}`);
   }
   return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
 }
 
 export function toPublicAccountSafe(record: SocialAccountRecord, status: AccountSyncStatus = 'ok'): PublicAccountItem | null {
-  if (!isSocialProvider(record.provider)) return null;
+  if (!isAccountProvider(record.provider)) return null;
   return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
 }

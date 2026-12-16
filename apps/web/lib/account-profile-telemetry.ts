@@ -1,7 +1,7 @@
 import { runAfterResponse } from './after-response';
 import { trackApiEvent } from './analytics';
 import { notifyConnectFailed } from './owner-alert-mail';
-import type { SocialProvider } from './providers/registry';
+import type { AccountProvider } from './providers/registry';
 
 export const ACCOUNT_PROFILE_FETCHED_EVENT = 'account_profile_fetched';
 export const ACCOUNT_PROFILE_FETCH_FAILED_EVENT = 'account_profile_fetch_failed';
@@ -23,7 +23,7 @@ export function pictureHost(url: string | null): string | null {
 }
 
 export function reportProfileFetched(
-  provider: SocialProvider,
+  provider: AccountProvider,
   trigger: AccountProfileTrigger,
   fetched: ProfileSnapshot,
   previous?: ProfileSnapshot,
@@ -58,7 +58,7 @@ function errorStatus(error: unknown): number | null {
 }
 
 export async function reportProfileFetchFailed(
-  provider: SocialProvider,
+  provider: AccountProvider,
   trigger: AccountProfileTrigger,
   error: unknown,
   userId?: string,

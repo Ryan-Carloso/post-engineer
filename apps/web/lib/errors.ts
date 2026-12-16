@@ -109,6 +109,13 @@ export class FanvueError extends Error {
   }
 }
 
+export class KickError extends Error {
+  constructor(message: string, public statusCode: number) {
+    super(message);
+    this.name = 'KickError';
+  }
+}
+
 export class TelegramError extends Error {
   readonly code: 'invalid_token' | 'not_member' | 'no_permission' | 'chat_not_found' | 'publish_failed' | 'unknown';
 

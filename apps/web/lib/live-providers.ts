@@ -272,3 +272,35 @@ export async function endFacebookLive(
     accessToken,
   );
 }
+
+export interface CreateKickLiveInput extends CreateProviderLiveInput {
+  categoryId?: number;
+}
+
+export async function createKickLive(input: CreateKickLiveInput): Promise<CreatedProviderLive> {
+  const fetchFn = input.fetchFn ?? fetch;
+  const { fetchKickChannel, updateKickChannel } = await import('@/lib/kick');
+  const channel = await fetchKickChannel(input.accessToken, fetchFn);
+  if (channel.streamUrl === null || channel.streamKey === null) {
+    throw new Error(
+      'KICK_LIVE_CREATE_FAILED: Kick did not return a stream url and key. Reconnect the Kick account and accept the stream key read permission, then create the live again.',
+    );
+  }
+  if (!channel.streamUrl.startsWith('rtmp://') && !channel.streamUrl.startsWith('rtmps://')) {
+    throw new Error('KICK_LIVE_CREATE_FAILED: Kick returned an unusable stream url.');
+  }
+  await updateKickChannel(
+    input.accessToken,
+    input.categoryId === undefined
+      ? { title: input.title }
+      : { title: input.title, categoryId: input.categoryId },
+    fetchFn,
+  );
+  const connection: LiveConnection = { streamUrl: channel.streamUrl, streamKey: channel.streamKey };
+  return {
+    externalId: channel.broadcasterUserId ?? input.accountId,
+    externalStreamId: null,
+    permalink: channel.slug === null ? null : `https://kick.com/${channel.slug}`,
+    connection,
+  };
+}

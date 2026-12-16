@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { usePersonaListQuery, useSocialAccountsQuery } from '@/lib/api';
 import { accountOption, type AccountOption } from '@/lib/account-options';
-import { type SocialProvider } from '@/lib/contracts/providers';
+import { isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
 import { formatFileSize } from '@/lib/ui';
 import { AccountField, type AccountsEmptyReason } from './account-field';
@@ -82,7 +82,7 @@ export function PostComposer() {
   const personasReady = personasQuery.data !== undefined;
   const accountsQuery = useSocialAccountsQuery();
   const accounts = useMemo<AccountOption[]>(
-    () => (accountsQuery.data?.accounts ?? []).map(accountOption),
+    () => (accountsQuery.data?.accounts ?? []).filter((account) => isSocialProvider(account.provider)).map(accountOption),
     [accountsQuery.data],
   );
 
@@ -100,7 +100,9 @@ export function PostComposer() {
 
   const visibleAccounts = useMemo(() => {
     if (boundAccounts === null) return accounts;
-    return accounts.filter((account) => boundAccounts[account.provider].includes(account.id));
+    return accounts.filter(
+      (account) => account.provider !== 'kick' && boundAccounts[account.provider].includes(account.id),
+    );
   }, [accounts, boundAccounts]);
 
   const emptyReason: AccountsEmptyReason =

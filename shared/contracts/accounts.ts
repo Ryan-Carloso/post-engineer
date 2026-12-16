@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
-import { OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS } from './providers.js';
+import { ACCOUNT_PROVIDERS, OAUTH_CONNECT_PROVIDERS } from './providers.js';
 
 const ACCOUNT_SYNC_STATUSES = ['ok', 'error'] as const;
 
@@ -114,6 +114,15 @@ const FanvueAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const KickAccountSchema = z.object({
+  provider: z.literal('kick'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  profilePictureUrl: z.string().optional(),
+  ...accountTimestamps,
+});
+
 const TelegramAccountSchema = z.object({
   provider: z.literal('telegram'),
   recordId: z.string(),
@@ -136,6 +145,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   ThreespeakAccountSchema,
   RumbleAccountSchema,
   FanvueAccountSchema,
+  KickAccountSchema,
   TelegramAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
@@ -202,7 +212,7 @@ export function parseDisconnectAccountQuery(params: URLSearchParams): {
   if (!provider || !providerAccountId) {
     return { ok: false, error: 'provider and providerAccountId are required.', code: 'INVALID_PARAMS' };
   }
-  if (!SOCIAL_PROVIDERS.includes(provider as (typeof SOCIAL_PROVIDERS)[number])) {
+  if (!ACCOUNT_PROVIDERS.includes(provider as (typeof ACCOUNT_PROVIDERS)[number])) {
     return { ok: false, error: 'Unknown provider.', code: 'INVALID_PROVIDER' };
   }
   return { ok: true, query: { provider, providerAccountId } };

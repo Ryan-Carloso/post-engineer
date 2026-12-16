@@ -15,7 +15,7 @@ const NOW = new Date('2026-12-16T12:00:00.000Z');
 class FakeStore implements LiveStore {
   sessions: LiveSessionRow[] = [];
   destinations: LiveDestinationRow[] = [];
-  accounts = new Set<string>(['youtube:channel-1', 'facebook:page-1', 'rumble:rumble-1']);
+  accounts = new Set<string>(['youtube:channel-1', 'facebook:page-1', 'rumble:rumble-1', 'kick:12345']);
   personas = new Set<string>([PERSONA]);
   bindings = new Set<string>();
   rumbleConnection: string | null | undefined = null;
@@ -167,6 +167,20 @@ function providerFetch(failFacebook = false) {
         permalink_url: '/page/videos/fb-live-1',
       });
     }
+    if (new URL(url).hostname === 'api.kick.com') {
+      if (init.method === 'PATCH') return new Response(null, { status: 204 });
+      return jsonResponse({
+        data: [
+          {
+            broadcaster_user_id: 12345,
+            slug: 'streamer',
+            stream_title: 'Old',
+            category: { id: 15, name: 'Just Chatting', thumbnail: '' },
+            stream: { url: 'rtmps://ingest.kick.example/app', key: 'kick-key', is_live: false, viewer_count: 0 },
+          },
+        ],
+      });
+    }
     return jsonResponse({ success: true });
   });
 }
@@ -248,6 +262,83 @@ describe('LiveService.create', () => {
       destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
     });
     expect(again.ok).toBe(true);
+  });
+
+  it('creates a kick destination, pushes title and category, and never returns the key', async () => {
+    const store = new FakeStore();
+    const fetchFn = providerFetch();
+    const service = makeService(store, fetchFn);
+    const outcome = await service.create(caller, {
+      title: 'Kick live',
+      destinations: [{ provider: 'kick', accountId: '12345', categoryId: 15 }],
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.value.session.destinations).toEqual([
+      {
+        provider: 'kick',
+        accountId: '12345',
+        status: 'ready',
+        permalink: 'https://kick.com/streamer',
+        error: null,
+      },
+    ]);
+    expect(JSON.stringify(outcome.value)).not.toContain('kick-key');
+    const patch = fetchFn.mock.calls.find(([, init]) => (init as RequestInit).method === 'PATCH');
+    expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toEqual({
+      stream_title: 'Kick live',
+      category_id: 15,
+    });
+    const exchange = await service.exchange(outcome.value.pairingCode ?? '');
+    expect(exchange.ok).toBe(true);
+    if (!exchange.ok) return;
+    expect(exchange.value.connections).toEqual([
+      { provider: 'kick', streamUrl: 'rtmps://ingest.kick.example/app', streamKey: 'kick-key' },
+    ]);
+    const callsBeforeEnd = fetchFn.mock.calls.length;
+    const ended = await service.end(caller, outcome.value.session.id);
+    expect(ended.ok).toBe(true);
+    if (!ended.ok) return;
+    expect(ended.value.session.status).toBe('ended');
+    expect(fetchFn.mock.calls.length).toBe(callsBeforeEnd);
+  });
+
+  it('keeps youtube ready when kick has no stream key scope', async () => {
+    const store = new FakeStore();
+    const base = providerFetch();
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      if (new URL(url).hostname === 'api.kick.com') {
+        return jsonResponse({
+          data: [
+            {
+              broadcaster_user_id: 12345,
+              slug: 'streamer',
+              stream_title: '',
+              category: { id: 0, name: '', thumbnail: '' },
+              stream: { url: 'rtmps://ingest.kick.example/app', is_live: false, viewer_count: 0 },
+            },
+          ],
+        });
+      }
+      return base(url, init);
+    });
+    const service = makeService(store, fetchFn as never);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [
+        { provider: 'youtube', accountId: 'channel-1' },
+        { provider: 'kick', accountId: '12345' },
+      ],
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const byProvider = new Map(
+      outcome.value.session.destinations.map((destination) => [destination.provider, destination]),
+    );
+    expect(byProvider.get('youtube')?.status).toBe('ready');
+    expect(byProvider.get('kick')?.status).toBe('failed');
+    expect(byProvider.get('kick')?.error).toContain('stream key read permission');
+    expect(outcome.value.pairingCode).toBeDefined();
   });
 
   it('rejects a second active live for the same user', async () => {

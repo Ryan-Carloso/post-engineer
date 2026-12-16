@@ -10,6 +10,7 @@ import { threadsStrings } from './threads-i18n';
 import { facebookStrings } from './facebook-i18n';
 import { pinterestStrings } from './pinterest-i18n';
 import { fanvueStrings } from './fanvue-i18n';
+import { kickStrings } from './kick-i18n';
 import { rumbleStrings } from './rumble-i18n';
 import { telegramStrings } from './telegram-i18n';
 import { promptsStrings } from './nav-prompts-i18n';
@@ -43,7 +44,7 @@ export const ptDictionary = {
   metrics: { ...metricsStrings.pt.metrics, ...metricsCoverageStrings.pt.metrics, ...metricsFiltersStrings.pt.metrics, ...metricsChartsStrings.pt.metrics },
   experiments: experimentsStrings.pt.experiments,
   postPrompt: experimentsStrings.pt.postPrompt,
-  accounts: { ...basePtDictionary.accounts, ...threadsStrings.pt.accounts, ...facebookStrings.pt.accounts, ...pinterestStrings.pt.accounts, ...fanvueStrings.pt.accounts, ...rumbleStrings.pt.accounts, ...telegramStrings.pt.accounts },
+  accounts: { ...basePtDictionary.accounts, ...threadsStrings.pt.accounts, ...facebookStrings.pt.accounts, ...pinterestStrings.pt.accounts, ...fanvueStrings.pt.accounts, ...kickStrings.pt.accounts, ...rumbleStrings.pt.accounts, ...telegramStrings.pt.accounts },
   posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts, ...approvalReviewStrings.pt.posts, ...pipelineStrings.pt.posts, ...pipelineGateStrings.pt.posts },
   composer: postComposerStrings.pt.composer,
   personas: { ...basePtDictionary.personas, ...personaLayoutHintStrings.pt.personas, ...personaBoundAccountsStrings.pt.personas },
@@ -70,7 +71,7 @@ export const enDictionary = {
   metrics: { ...metricsStrings.en.metrics, ...metricsCoverageStrings.en.metrics, ...metricsFiltersStrings.en.metrics, ...metricsChartsStrings.en.metrics },
   experiments: experimentsStrings.en.experiments,
   postPrompt: experimentsStrings.en.postPrompt,
-  accounts: { ...baseEnDictionary.accounts, ...threadsStrings.en.accounts, ...facebookStrings.en.accounts, ...pinterestStrings.en.accounts, ...fanvueStrings.en.accounts, ...rumbleStrings.en.accounts, ...telegramStrings.en.accounts },
+  accounts: { ...baseEnDictionary.accounts, ...threadsStrings.en.accounts, ...facebookStrings.en.accounts, ...pinterestStrings.en.accounts, ...fanvueStrings.en.accounts, ...kickStrings.en.accounts, ...rumbleStrings.en.accounts, ...telegramStrings.en.accounts },
   posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts, ...approvalReviewStrings.en.posts, ...pipelineStrings.en.posts, ...pipelineGateStrings.en.posts },
   composer: postComposerStrings.en.composer,
   personas: { ...baseEnDictionary.personas, ...personaLayoutHintStrings.en.personas, ...personaBoundAccountsStrings.en.personas },
@@ -95,7 +96,7 @@ type ExperimentsKeys = typeof experimentsStrings.en;
 type MetricsCoverageKeys = typeof metricsCoverageStrings.en;
 type MetricsFiltersKeys = typeof metricsFiltersStrings.en;
 type MetricsChartsKeys = typeof metricsChartsStrings.en;
-type ThreadsKeys = typeof threadsStrings.en & typeof facebookStrings.en & typeof pinterestStrings.en & typeof fanvueStrings.en & typeof rumbleStrings.en & typeof telegramStrings.en;
+type ThreadsKeys = typeof threadsStrings.en & typeof facebookStrings.en & typeof pinterestStrings.en & typeof fanvueStrings.en & typeof kickStrings.en & typeof rumbleStrings.en & typeof telegramStrings.en;
 type PromptsKeys = typeof promptsStrings.en;
 type PersonaLayoutHintKeys = typeof personaLayoutHintStrings.en;
 type PersonaBoundAccountsKeys = typeof personaBoundAccountsStrings.en;
