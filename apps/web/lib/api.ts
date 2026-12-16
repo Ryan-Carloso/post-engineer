@@ -295,7 +295,7 @@ export { fetchScheduleStatus, mapSlot } from './schedule-status';
 export type { ScheduledSlot, SlotRow } from './schedule-status';
 
 export function useScheduleStatusQuery(limit?: number) {
-  return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; awaitingCount?: number }>({
+  return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; awaitingCount?: number; hasPublishing?: boolean }>({
     queryKey: ['schedule-status', limit ?? 'default'],
     queryFn: () => fetchScheduleStatus(limit),
     refetchOnWindowFocus: true,

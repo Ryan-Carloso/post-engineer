@@ -47,6 +47,7 @@ describe('scheduleStatusPollInterval and scheduleRangePollInterval', () => {
   it('reads upcoming slots and range slots respectively', () => {
     const active = [{ status: 'publishing', slotAt: iso(0) }];
     expect(scheduleStatusPollInterval({ upcoming: active }, NOW)).toBe(ACTIVE_POLL_INTERVAL_MS);
+    expect(scheduleStatusPollInterval({ upcoming: [], hasPublishing: true }, NOW)).toBe(ACTIVE_POLL_INTERVAL_MS);
     expect(scheduleRangePollInterval({ slots: active }, NOW)).toBe(ACTIVE_POLL_INTERVAL_MS);
     expect(scheduleRangePollInterval({ slots: [] }, NOW)).toBe(false);
   });

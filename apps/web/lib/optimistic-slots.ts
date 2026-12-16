@@ -7,6 +7,7 @@ interface ScheduleStatusCache {
   recent: ScheduledSlot[];
   hasAnyPost: boolean;
   awaitingCount?: number;
+  hasPublishing?: boolean;
 }
 
 export interface SlotPatch {

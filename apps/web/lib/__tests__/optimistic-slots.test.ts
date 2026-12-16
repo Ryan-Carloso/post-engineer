@@ -39,14 +39,12 @@ describe('optimistic slot caches', () => {
   it('patches status, range and post detail immediately and restores the snapshot', async () => {
     const client = seededClient();
     const snapshot = await prepareOptimisticSlot(client, 'slot-1');
-
     applyOptimisticSlotPatch(client, 'slot-1', {
       title: 'New title',
       description: 'New description',
       status: 'ready',
       slotAt: '2030-06-02T10:00:00.000Z',
     });
-
     const status = client.getQueryData(['schedule-status', 'default']) as {
       upcoming: Array<typeof SLOT>;
       recent: Array<typeof SLOT>;
@@ -60,12 +58,10 @@ describe('optimistic slot caches', () => {
     });
     expect(status.awaitingCount).toBe(0);
     expect(status.recent[0]?.id).toBe('slot-2');
-
     const range = client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as {
       slots: Array<typeof SLOT>;
     };
     expect(range.slots[0]).toMatchObject({ title: 'New title', status: 'ready' });
-
     const detail = client.getQueryData(['post-detail', 'slot-1']) as {
       slot: typeof SLOT;
     };
@@ -75,7 +71,6 @@ describe('optimistic slot caches', () => {
       status: 'ready',
       slotAt: '2030-06-02T10:00:00.000Z',
     });
-
     restoreOptimisticSlot(client, snapshot);
     expect((client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<typeof SLOT> }).upcoming[0]).toEqual(SLOT);
     expect((client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: Array<typeof SLOT> }).slots[0]).toEqual(SLOT);
@@ -93,14 +88,12 @@ describe('optimistic slot caches', () => {
     expect(statusAfterCancel.awaitingCount).toBe(0);
     expect((cancelled.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: unknown[] }).slots).toEqual([]);
     expect((cancelled.getQueryData(['post-detail', 'slot-1']) as { slot: { status: string } }).slot.status).toBe('cancelled');
-
     const deleting = seededClient();
     const originalDetail = deleting.getQueryData(['post-detail', 'slot-1']);
     applyOptimisticSlotPatch(deleting, 'slot-1', {}, { remove: true, removeDetail: false });
     expect((deleting.getQueryData(['schedule-status', 'default']) as { upcoming: unknown[] }).upcoming).toEqual([]);
     expect((deleting.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: unknown[] }).slots).toEqual([]);
     expect(deleting.getQueryData(['post-detail', 'slot-1'])).toBe(originalDetail);
-
     const deleted = seededClient();
     applyOptimisticSlotPatch(deleted, 'slot-1', {}, { remove: true });
     expect(deleted.getQueryData(['post-detail', 'slot-1'])).toBeNull();

@@ -54,10 +54,12 @@ function schedulePollInterval(
 }
 
 export function scheduleStatusPollInterval(
-  data: { upcoming?: readonly PollableSlot[]; recent?: readonly PollableSlot[] } | undefined,
+  data: { upcoming?: readonly PollableSlot[]; recent?: readonly PollableSlot[]; hasPublishing?: boolean } | undefined,
   now = Date.now(),
 ): PollInterval {
-  return schedulePollInterval(data?.upcoming, now);
+  const interval = schedulePollInterval(data?.upcoming, now);
+  if (data?.hasPublishing !== true) return interval;
+  return interval === false ? ACTIVE_POLL_INTERVAL_MS : Math.min(interval, ACTIVE_POLL_INTERVAL_MS);
 }
 
 export function scheduleRangePollInterval(

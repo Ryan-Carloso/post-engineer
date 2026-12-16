@@ -20,6 +20,8 @@ import { postUrlFor } from '@/lib/post-url';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
 const MEDIA_SELECT = 'media_kind, media_ref, media_content_type, media_expires_at';
+const firstQueryError = (results: { error: unknown }[]): unknown => results.find((result) => result.error)?.error ?? null;
+const publishingField = (result: { data: unknown[] | null }): { hasPublishing?: true } => ((result.data ?? []).length > 0 ? { hasPublishing: true } : {});
 const RESULT_SELECT =
   `id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, ${MEDIA_SELECT}`;
 
@@ -200,6 +202,11 @@ async function getHandler(request: Request): Promise<NextResponse> {
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
     .in('status', ['awaiting_approval']);
+  let publishingAnyQuery = supabase
+    .from('scheduled_posts')
+    .select('id')
+    .eq('user_id', userId)
+    .in('status', ['publishing']);
   if (scheduleIds) {
     upcomingQuery = upcomingQuery.in('schedule_id', scheduleIds);
     awaitingQuery = awaitingQuery.in('schedule_id', scheduleIds);
@@ -207,25 +214,29 @@ async function getHandler(request: Request): Promise<NextResponse> {
     publishingQuery = publishingQuery.in('schedule_id', scheduleIds);
     anyPostQuery = anyPostQuery.in('schedule_id', scheduleIds);
     awaitingCountQuery = awaitingCountQuery.in('schedule_id', scheduleIds);
+    publishingAnyQuery = publishingAnyQuery.in('schedule_id', scheduleIds);
   }
 
-  const [upcoming, awaiting, recent, publishing, anyPost, awaitingCountResult] = await Promise.all([
+  const [upcoming, awaiting, recent, publishing, anyPost, awaitingCountResult, publishingAny] = await Promise.all([
     upcomingQuery.limit(limit),
     awaitingQuery.limit(limit),
     recentQuery.limit(limit),
     publishingQuery.limit(limit),
     anyPostQuery.limit(1),
     awaitingCountQuery,
+    publishingAnyQuery.limit(1),
   ]);
 
-  if (upcoming.error || awaiting.error || recent.error || publishing.error || anyPost.error || awaitingCountResult.error) {
-    logger.error('[api/schedule/status] query failed', upcoming.error ?? awaiting.error ?? recent.error ?? publishing.error ?? anyPost.error ?? awaitingCountResult.error, {
+  const queryError = firstQueryError([upcoming, awaiting, recent, publishing, anyPost, awaitingCountResult, publishingAny]);
+  if (queryError !== null) {
+    logger.error('[api/schedule/status] query failed', queryError, {
       upcoming: upcoming.error,
       awaiting: awaiting.error,
       recent: recent.error,
       publishing: publishing.error,
       anyPost: anyPost.error,
       awaitingCount: awaitingCountResult.error,
+      publishingAny: publishingAny.error,
     });
     return NextResponse.json(
       { success: false, error: 'Failed to load schedule status.' },
@@ -261,6 +272,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     recent: recentEnriched,
     hasAnyPost: (anyPost.data?.length ?? 0) > 0,
     awaitingCount,
+    ...publishingField(publishingAny),
   });
 }
 
