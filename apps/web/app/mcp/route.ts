@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createPostEngineerMcpServerWithCatalog, PostEngineerClient, handleMcpWebRequest } from 'post-engineer-mcp';
-import { getIssuer, getMcpResource } from '@/lib/oauth/config';
+import { getIssuer, getMcpResource, MCP_TOOL_SCOPE } from '@/lib/oauth/config';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyAccessToken, type AccessTokenClaims, type OAuthKeyMaterial } from '@/lib/oauth/tokens';
 import { logger } from '@/lib/logger';
@@ -8,8 +8,6 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const MCP_TOOL_SCOPE = 'mcp:tools';
 
 function headerSafe(value: string): string {
   return value.replace(/["\r\n]/g, '');

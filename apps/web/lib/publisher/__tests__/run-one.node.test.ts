@@ -159,7 +159,7 @@ describe('answerFiredSlot', () => {
     expect(h.syncDispatch).not.toHaveBeenCalled();
   });
 
-  it.each(['stale', 'not_due'] as const)('re-syncs a %s fire and answers 200', async (outcome) => {
+  it.each(['stale', 'not_due', 'monthly_limit_reached'] as const)('re-syncs a %s fire and answers 200', async (outcome) => {
     const h = harness({ outcome });
     expect(await answerFiredSlot(h.deps, SLOT_ID, 3)).toEqual({ status: 200, outcome });
     expect(h.syncDispatch).toHaveBeenCalledTimes(1);

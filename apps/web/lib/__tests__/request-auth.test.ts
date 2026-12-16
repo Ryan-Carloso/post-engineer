@@ -233,6 +233,55 @@ describe('requireSupabaseSession with OAuth access tokens', () => {
     expect(noteMcpToolCaller).toHaveBeenCalledWith(request, 'user-oauth-789', 'oauth');
   });
 
+  it('rejects an OAuth access token without the mcp:tools scope on web API routes', async () => {
+    const { getOAuthKeys } = await import('../oauth/keys');
+    const { mintAccessToken } = await import('../oauth/tokens');
+    const keys = await getOAuthKeys();
+    const token = await mintAccessToken(keys, {
+      sub: 'user-oauth-789',
+      clientId: 'mcp_client_abc',
+      scope: 'offline_access',
+      resource: getMcpResource(),
+    });
+    const mockServerClient = {
+      auth: {
+        getClaims: vi.fn().mockResolvedValue({ data: null, error: null }),
+        getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
+      },
+    };
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(mockServerClient as unknown as SupabaseClient);
+    noteMcpToolCaller.mockClear();
+
+    const request = new Request('http://localhost:3434/api/persona', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const result = await requireSupabaseSession(request);
+    expect(result.auth).toBeNull();
+    expect(result.error?.status).toBe(401);
+    expect(noteMcpToolCaller).not.toHaveBeenCalled();
+  });
+
+  it('authenticates an OAuth access token carrying mcp:tools alongside offline_access', async () => {
+    const { getOAuthKeys } = await import('../oauth/keys');
+    const { mintAccessToken } = await import('../oauth/tokens');
+    const keys = await getOAuthKeys();
+    const token = await mintAccessToken(keys, {
+      sub: 'user-oauth-789',
+      clientId: 'mcp_client_abc',
+      scope: 'offline_access mcp:tools',
+      resource: getMcpResource(),
+    });
+
+    const request = new Request('http://localhost:3434/api/persona/list', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const result = await requireSupabaseSession(request);
+    expect(result.error).toBeNull();
+    expect(result.auth?.userId).toBe('user-oauth-789');
+    expect(result.auth?.isOAuth).toBe(true);
+  });
+
   it('verifies the cookie session from the JWT claims and never fetches the user record', async () => {
     const getUser = vi.fn();
     const getClaims = vi.fn().mockResolvedValue({ data: { claims: { sub: 'user-cookie-456' } }, error: null });

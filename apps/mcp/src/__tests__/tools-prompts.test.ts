@@ -371,11 +371,13 @@ describe('prompts from users', () => {
     });
   }
 
-  it('puts the unverified-content notice in front of a community prompt and asks for its recipe and version', async () => {
+  it('refuses an unverified community prompt without delivering its body', async () => {
     fetchMock.mockResolvedValueOnce(userPrompt('community'));
     const result = await handleGetPrompt(client(), { slug: 'their-prompt' });
-    expect(textOf(result).startsWith(`${COMMUNITY_PROMPT_NOTICE}\n\nFollow these steps.\n\n`)).toBe(true);
-    expect(textOf(result)).toContain(`pass promptVersionId: "${VERSION_ID}"`);
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('not verified');
+    expect(textOf(result)).not.toContain('Follow these steps.');
+    expect(textOf(result)).not.toContain(VERSION_ID);
   });
 
   it('serves a verified community prompt without the unverified-content notice', async () => {

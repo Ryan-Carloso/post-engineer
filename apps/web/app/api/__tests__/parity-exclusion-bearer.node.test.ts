@@ -96,7 +96,7 @@ describe('parity exclusions: bearer callers', () => {
     resolveApiKey.mockReset();
     resolveApiKey.mockResolvedValue({ userId: 'user-1', keyId: 'key-1', personaIds: null });
     verifyAccessToken.mockReset();
-    verifyAccessToken.mockResolvedValue({ sub: 'user-1' });
+    verifyAccessToken.mockResolvedValue({ sub: 'user-1', clientId: 'parity-client', scope: 'mcp:tools' });
     vi.stubEnv('MONEYPRINT_API_URL', 'http://engine.test');
     vi.stubEnv('MONEYPRINT_API_SECRET', 'engine-secret');
   });

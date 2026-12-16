@@ -17,7 +17,7 @@ function quotedStrings(list: string): string[] {
 
 const MCP_AUTH = () => readSource('apps', 'mcp', 'src', 'http-auth.ts');
 const MCP_RATE_LIMIT = () => readSource('apps', 'mcp', 'src', 'http-rate-limit.ts');
-const WEB_MCP_ROUTE = () => readSource('apps', 'web', 'app', 'mcp', 'route.ts');
+const WEB_OAUTH_CONFIG = () => readSource('apps', 'web', 'lib', 'oauth', 'config.ts');
 const WEB_DISCOVERY_ROUTE = () =>
   readSource('apps', 'web', 'app', '.well-known', 'oauth-protected-resource', 'route.ts');
 
@@ -38,7 +38,7 @@ describe('hosted /mcp literals stay in lockstep with the MCP package', () => {
 
   it('pins the required OAuth scope to the one the MCP verifier enforces', () => {
     const mcpScope = /scope\.split\(' '\)\.includes\('([^']+)'\)/.exec(MCP_AUTH());
-    const webScope = /MCP_TOOL_SCOPE = '([^']+)'/.exec(WEB_MCP_ROUTE());
+    const webScope = /MCP_TOOL_SCOPE = '([^']+)'/.exec(WEB_OAUTH_CONFIG());
     expect(mcpScope?.[1]).toBeDefined();
     expect(webScope?.[1]).toBeDefined();
     expect(webScope?.[1]).toBe(mcpScope?.[1]);

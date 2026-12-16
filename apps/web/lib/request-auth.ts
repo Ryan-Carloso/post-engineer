@@ -6,7 +6,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { resolveApiKey, validateApiKeyFormat } from '@/lib/api-keys';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyAccessToken } from '@/lib/oauth/tokens';
-import { getMcpResource } from '@/lib/oauth/config';
+import { getMcpResource, MCP_TOOL_SCOPE } from '@/lib/oauth/config';
 import { noteMcpToolCaller } from '@/lib/mcp-tool-telemetry';
 import { onUserActivity } from '@/lib/dispatch/user-activity';
 
@@ -126,6 +126,7 @@ async function resolveOAuthAccessToken(
   try {
     const keys = await getOAuthKeys();
     const claims = await verifyAccessToken(keys, candidateKey, { resource: getMcpResource() });
+    if (!claims.scope.split(' ').includes(MCP_TOOL_SCOPE)) return null;
     return { userId: claims.sub, accessToken: candidateKey, isOAuth: true };
   } catch {
     return null;
