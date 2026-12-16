@@ -373,7 +373,7 @@ describe('LiveService.setRumbleKey', () => {
       streamUrl: 'rtmp://live.rumble.com/live',
       streamKey: 'rumble-secret',
     });
-    expect(missing).toMatchObject({ ok: false, status: 404 });
+    expect(missing).toMatchObject({ ok: false, status: 404, code: 'LIVE_ACCOUNT_NOT_FOUND' });
   });
 });
 
@@ -901,6 +901,47 @@ describe('LiveService failed-session cleanup', () => {
     const urls = fetchFn.mock.calls.map((call) => String(call[0]));
     expect(urls.some((url) => url.includes('broadcastStatus=complete'))).toBe(true);
     expect(store.destinations[0]?.encrypted_connection).toBeNull();
+  });
+});
+
+describe('LiveService create cleanup end failure', () => {
+  it('keeps the destination ready and retryable when cleanup cannot end the provider live', async () => {
+    const store = new FakeStore();
+    const original = store.updateDestination.bind(store);
+    let failOnce = true;
+    store.updateDestination = async (id, userId, patch) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error('write failed');
+      }
+      return original(id, userId, patch);
+    };
+    const base = providerFetch();
+    let failEnd = true;
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      if (failEnd && url.includes('/liveBroadcasts/transition')) {
+        return jsonResponse({ error: { message: 'quota' } }, 500);
+      }
+      return base(url, init);
+    });
+    const service = makeService(store, fetchFn as never);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.value.session.destinations[0]?.status).toBe('ready');
+    expect(outcome.value.session.destinations[0]?.error).toContain('write failed');
+    expect(store.destinations[0]?.status).toBe('ready');
+    expect(store.destinations[0]?.external_id).toBe('broadcast-1');
+    expect(store.destinations[0]?.encrypted_connection).toBeNull();
+    failEnd = false;
+    const ended = await service.end(caller, outcome.value.session.id);
+    expect(ended.ok).toBe(true);
+    if (!ended.ok) return;
+    expect(ended.value.session.status).toBe('ended');
+    expect(store.destinations[0]?.status).toBe('ended');
   });
 });
 

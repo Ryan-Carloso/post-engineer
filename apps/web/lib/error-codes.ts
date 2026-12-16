@@ -57,6 +57,7 @@ export const ERROR_CODES = {
   LIVE_PAIRING_INVALID: 'LIVE_PAIRING_INVALID',
   LIVE_SESSION_ENDED: 'LIVE_SESSION_ENDED',
   LIVE_DESTINATION_NOT_READY: 'LIVE_DESTINATION_NOT_READY',
+  LIVE_ACCOUNT_NOT_FOUND: 'LIVE_ACCOUNT_NOT_FOUND',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -127,6 +128,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   LIVE_PAIRING_INVALID: 'Pairing code is invalid or expired.',
   LIVE_SESSION_ENDED: 'This live session has ended. Create a new live.',
   LIVE_DESTINATION_NOT_READY: 'No destination is ready to stream to. Create a new live.',
+  LIVE_ACCOUNT_NOT_FOUND: 'Account not found. Connect the account first.',
 };
 
 export function errorMessage(code: ErrorCode): string {

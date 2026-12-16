@@ -37,6 +37,7 @@ type LiveFailureCode =
   | 'LIVE_PAIRING_INVALID'
   | 'LIVE_SESSION_ENDED'
   | 'LIVE_DESTINATION_NOT_READY'
+  | 'LIVE_ACCOUNT_NOT_FOUND'
   | 'PERSONA_SCOPE_DENIED'
   | 'INTERNAL_ERROR';
 
@@ -276,25 +277,33 @@ export class LiveService {
         permalink: created.permalink,
         error: null,
       };
-      try {
-        await store.updateDestination(destination.id, userId, patch);
-      } catch (persistError) {
-        await this.endDestination(userId, { ...destination, ...patch }).catch(() => null);
-        created = null;
-        throw persistError;
-      }
+      await store.updateDestination(destination.id, userId, patch);
       return { ...destination, ...patch };
     } catch (error) {
+      const message = liveErrorMessage(error);
       if (created !== null) {
-        await this.endDestination(userId, {
+        const retryable = {
           ...destination,
           external_id: created.externalId,
           external_stream_id: created.externalStreamId,
           status: 'ready' as const,
           encrypted_connection: null,
-        }).catch(() => null);
+          error: message,
+        };
+        const ended = await this.endDestination(userId, retryable).catch(() => false);
+        if (!ended) {
+          await store
+            .updateDestination(destination.id, userId, {
+              external_id: retryable.external_id,
+              external_stream_id: retryable.external_stream_id,
+              status: 'ready',
+              encrypted_connection: null,
+              error: message,
+            })
+            .catch(() => null);
+          return retryable;
+        }
       }
-      const message = liveErrorMessage(error);
       const patch = { status: 'failed' as const, error: message, encrypted_connection: null };
       await store.updateDestination(destination.id, userId, patch);
       return { ...destination, ...patch };
@@ -477,7 +486,7 @@ export class LiveService {
     const encrypted = this.encrypt({ streamUrl: body.streamUrl, streamKey: body.streamKey });
     const saved = await this.deps.store.setRumbleConnection(caller.userId, body.accountId, encrypted);
     if (!saved) {
-      return failure(404, 'Rumble account not found. Connect the Rumble account first, then save its static stream key.', 'LIVE_SESSION_NOT_FOUND');
+      return failure(404, 'Rumble account not found. Connect the Rumble account first, then save its static stream key.', 'LIVE_ACCOUNT_NOT_FOUND');
     }
     const accountId = body.accountId;
     return { ok: true, value: { success: true, accountId, configured: true } };
