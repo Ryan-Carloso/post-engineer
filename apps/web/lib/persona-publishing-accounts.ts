@@ -215,9 +215,11 @@ export async function listAccountBoundPersonaIds(
     throw new Error(`Failed to list account persona bindings: ${error.message}`);
   }
   const boundIds = new Set<string>();
-  for (const row of data ?? []) {
-    const personaId = (row as { persona_id: unknown }).persona_id;
-    if (typeof personaId === 'string' && personaId !== '') boundIds.add(personaId);
+  if (data !== null) {
+    for (const row of data) {
+      const personaId = (row as { persona_id: unknown }).persona_id;
+      if (typeof personaId === 'string' && personaId !== '') boundIds.add(personaId);
+    }
   }
   if (boundIds.size === 0) return [];
   const { data: owned, error: ownedError } = await supabase
@@ -229,9 +231,11 @@ export async function listAccountBoundPersonaIds(
     throw new Error(`Failed to list account persona bindings: ${ownedError.message}`);
   }
   const ownedIds: string[] = [];
-  for (const row of owned ?? []) {
-    const personaId = (row as { id: unknown }).id;
-    if (typeof personaId === 'string' && personaId !== '') ownedIds.push(personaId);
+  if (owned !== null) {
+    for (const row of owned) {
+      const personaId = (row as { id: unknown }).id;
+      if (typeof personaId === 'string' && personaId !== '') ownedIds.push(personaId);
+    }
   }
   return ownedIds;
 }
