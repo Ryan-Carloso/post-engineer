@@ -13,7 +13,7 @@ export const TOOL_DESCRIPTIONS = [
   ['schedules', 'Your publishing schedules, read-only: the recurring rule of each one, and one post of a schedule by postId.'],
   ['schedules_write', 'Change a post: cancel a schedule (it previews what would be removed and returns the token the confirmed call needs), retitle, delete, retry, replace the media or resync it on the network.'],
   ['posts', 'Your published and scheduled posts, read-only: list them with their status, links and media, or read one in full with its metrics.'],
-  ['insights', 'Post metrics, the last-24-hours metrics and the YouTube retention curve.'],
+  ['insights', 'Post metrics, the last-24-hours metrics, the YouTube retention curve and publish failures by network and category.'],
   ['scripts', 'Video scripts between a prompt and a video, read-only: list them and read one with its sources and scene.'],
   ['scripts_write', 'Save a script draft for a persona with its outfit and sources, review it, take the next approved script to make the video, or give it back.'],
   ['experiments', 'Compare your prompts inside each publishing account: per account, each prompt version with its results.'],
