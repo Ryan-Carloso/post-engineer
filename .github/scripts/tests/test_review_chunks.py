@@ -166,14 +166,14 @@ def test_merge_keeps_distinct_findings_with_same_title():
     assert merged.count("### MAJOR: missing test") == 2
 
 
-def test_chunked_script_uses_20m_limit_smaller_chunks_and_budget_prompt(tmp_path):
+def test_chunked_script_uses_30m_limit_smaller_chunks_and_hard_budget_prompt(tmp_path):
     import os
     import shutil
     import subprocess
 
     root = Path(__file__).resolve().parents[3]
     script_text = (root / ".github/scripts/review-chunked.sh").read_text()
-    assert "limit=20m" in script_text
+    assert "limit=30m" in script_text
     assert "limit=12m" not in script_text
     assert "--target-bytes 25000 --max-chunks 6" in script_text
 
@@ -204,8 +204,8 @@ def test_chunked_script_uses_20m_limit_smaller_chunks_and_budget_prompt(tmp_path
     assert result.returncode == 0
     assert (work / "review.md").read_text().rstrip().endswith("Verdict: APPROVE")
     captured = capture.read_text()
-    assert "Budget:" in captured
-    assert "always end with the Verdict line" in captured
+    assert "Hard budget for this chunk: at most 8 tool calls" in captured
+    assert "always ending with the Verdict line" in captured
 
 
 def test_merge_conflicting_verdicts_request_changes_wins():

@@ -11,7 +11,7 @@ work_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 
 count=$(python3 .github/scripts/review-chunks.py split "$diff_file" \
   --target-bytes 25000 --max-chunks 6 --prefix chunk)
-limit=20m
+limit=30m
 echo "Large diff: reviewing $count chunks in parallel with $model (timeout $limit each)."
 
 pids=()
@@ -25,10 +25,12 @@ for i in $(seq 0 $((count - 1))); do
     echo "finding format and end with exactly one Verdict line."
     echo "The attached context lists every changed file in the PR; use it"
     echo "to spot cross-file contract breaks involving your chunk."
-    echo "Budget: prefer the attached chunk diff and context; open a changed"
-    echo "file in full only when a hunk cannot be judged without it, and"
-    echo "always end with the Verdict line rather than exploring until the"
-    echo "timeout kills the chunk (a timed-out chunk fails the whole review)."
+    echo "Hard budget for this chunk: at most 8 tool calls in total. Review"
+    echo "from the attached chunk diff first; open a full file only to quote"
+    echo "a finding verbatim or to check one named contract. When the budget"
+    echo "is spent, stop exploring and write the review from what you have,"
+    echo "always ending with the Verdict line. A chunk that times out with"
+    echo "no Verdict line fails the whole review."
   } > "chunk-$i-prompt.md"
   (
     set +e
