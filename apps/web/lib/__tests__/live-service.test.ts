@@ -211,7 +211,8 @@ describe('LiveService.create', () => {
     for (const destination of store.destinations) {
       expect(destination.encrypted_connection).toMatch(/^enc:/);
     }
-    expect(store.sessions[0]?.pairing_code_hash).not.toContain(outcome.value.pairingCode as string);
+    expect(store.sessions[0]?.pairing_code_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(store.sessions[0]?.pairing_code_hash).not.toBe(outcome.value.pairingCode);
   });
 
   it('keeps other destinations ready when one provider fails, with a scrubbed actionable error', async () => {
@@ -538,7 +539,7 @@ describe('LiveService get, mint and exchange failures', () => {
       ok: false,
       status: 409,
       message: 'No destination is ready to stream to. Create a new live.',
-      code: 'LIVE_SESSION_ENDED',
+      code: 'LIVE_DESTINATION_NOT_READY',
     });
     const session = store.sessions[0];
     if (session) session.status = 'ended';
@@ -580,7 +581,7 @@ describe('LiveService get, mint and exchange failures', () => {
       ok: false,
       status: 409,
       message: 'No destination is ready to stream to. Create a new live.',
-      code: 'LIVE_SESSION_ENDED',
+      code: 'LIVE_DESTINATION_NOT_READY',
     });
     expect(store.sessions[0]?.status).toBe('created');
   });
@@ -813,5 +814,92 @@ describe('LiveService.create partial-failure cleanup', () => {
     await expect(
       service.create(caller, { title: 'Live', destinations: [{ provider: 'youtube', accountId: 'channel-1' }] }),
     ).rejects.toThrow('connection reset');
+  });
+});
+
+describe('LiveService failed-session cleanup', () => {
+  it('ends ready destinations and wipes connections when ending a failed session', async () => {
+    const store = new FakeStore();
+    const fetchFn = providerFetch();
+    const service = makeService(store, fetchFn);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [
+        { provider: 'youtube', accountId: 'channel-1' },
+        { provider: 'facebook', accountId: 'page-1' },
+      ],
+    });
+    if (!outcome.ok) throw new Error('create failed');
+    const session = store.sessions[0];
+    if (session) session.status = 'failed';
+    const ended = await service.end(caller, outcome.value.session.id);
+    expect(ended.ok).toBe(true);
+    if (!ended.ok) return;
+    expect(ended.value.session.status).toBe('ended');
+    expect(ended.value.session.destinations.every((destination) => destination.status === 'ended')).toBe(true);
+    for (const destination of store.destinations) {
+      expect(destination.encrypted_connection).toBeNull();
+    }
+    const urls = fetchFn.mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.includes('broadcastStatus=complete'))).toBe(true);
+    expect(urls.some((url) => url.includes('/fb-live-1'))).toBe(true);
+  });
+
+  it('keeps a failed session retryable when a provider end fails', async () => {
+    const store = new FakeStore();
+    const base = providerFetch();
+    let failEnd = true;
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      if (failEnd && url.includes('/liveBroadcasts/transition')) {
+        return jsonResponse({ error: { message: 'quota' } }, 500);
+      }
+      return base(url, init);
+    });
+    const service = makeService(store, fetchFn as never);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    if (!outcome.ok) throw new Error('create failed');
+    const session = store.sessions[0];
+    if (session) session.status = 'failed';
+    const first = await service.end(caller, outcome.value.session.id);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.value.session.status).toBe('failed');
+    expect(first.value.session.destinations[0]?.status).toBe('ready');
+    failEnd = false;
+    const second = await service.end(caller, outcome.value.session.id);
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.value.session.status).toBe('ended');
+    expect(store.destinations[0]?.encrypted_connection).toBeNull();
+  });
+
+  it('ends the provider live when persisting the ready destination fails', async () => {
+    const store = new FakeStore();
+    const original = store.updateDestination.bind(store);
+    let failOnce = true;
+    store.updateDestination = async (id, userId, patch) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error('write failed');
+      }
+      return original(id, userId, patch);
+    };
+    const fetchFn = providerFetch();
+    const service = makeService(store, fetchFn);
+    const outcome = await service.create(caller, {
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.value.session.status).toBe('failed');
+    expect(outcome.value.session.destinations[0]?.status).toBe('failed');
+    expect(outcome.value.session.destinations[0]?.error).toContain('write failed');
+    const urls = fetchFn.mock.calls.map((call) => String(call[0]));
+    expect(urls.some((url) => url.includes('broadcastStatus=complete'))).toBe(true);
+    expect(store.destinations[0]?.encrypted_connection).toBeNull();
   });
 });

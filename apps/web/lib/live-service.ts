@@ -36,6 +36,7 @@ type LiveFailureCode =
   | 'LIVE_ALREADY_ACTIVE'
   | 'LIVE_PAIRING_INVALID'
   | 'LIVE_SESSION_ENDED'
+  | 'LIVE_DESTINATION_NOT_READY'
   | 'PERSONA_SCOPE_DENIED'
   | 'INTERNAL_ERROR';
 
@@ -263,7 +264,12 @@ export class LiveService {
         permalink: created.permalink,
         error: null,
       };
-      await store.updateDestination(destination.id, userId, patch);
+      try {
+        await store.updateDestination(destination.id, userId, patch);
+      } catch (persistError) {
+        await this.endDestination(userId, { ...destination, ...patch }).catch(() => null);
+        throw persistError;
+      }
       return { ...destination, ...patch };
     } catch (error) {
       const message = liveErrorMessage(error);
@@ -334,7 +340,7 @@ export class LiveService {
       return failure(409, 'This live session has ended. Create a new live to get a pairing code.', 'LIVE_SESSION_ENDED');
     }
     if (!found.destinations.some((destination) => destination.status === 'ready')) {
-      return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_SESSION_ENDED');
+      return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_DESTINATION_NOT_READY');
     }
     const pairing = await this.issuePairingCode(caller.userId, id);
     return {
@@ -369,7 +375,7 @@ export class LiveService {
         return { provider, streamUrl, streamKey };
       });
     if (connections.length === 0) {
-      return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_SESSION_ENDED');
+      return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_DESTINATION_NOT_READY');
     }
     if (found.session.status === 'created') {
       await store.updateSession(found.session.id, found.session.user_id, {
@@ -388,7 +394,7 @@ export class LiveService {
     if (found === null || !scopeAllowsSession(caller, found.session)) {
       return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
-    if (found.session.status === 'ended' || found.session.status === 'failed') {
+    if (found.session.status === 'ended') {
       return { ok: true, value: { success: true, session: sessionView(found) } };
     }
     let allEnded = true;
