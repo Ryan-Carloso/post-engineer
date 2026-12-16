@@ -300,7 +300,7 @@ describe('LiveService.create', () => {
     expect(ended.ok).toBe(true);
     if (!ended.ok) return;
     expect(ended.value.session.status).toBe('ended');
-    expect(fetchFn.mock.calls.length).toBe(callsBeforeEnd);
+    expect(fetchFn.mock.calls).toHaveLength(callsBeforeEnd);
   });
 
   it('keeps youtube ready when kick has no stream key scope', async () => {

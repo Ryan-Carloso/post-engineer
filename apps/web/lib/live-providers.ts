@@ -3,6 +3,7 @@ import 'server-only';
 import { withCallSignal } from '@/lib/call-signal';
 import { FACEBOOK_API_VERSION } from '@/lib/facebook';
 import { isJsonRecord, readJsonRecord, readJsonString, type JsonRecord } from '@/lib/json-record';
+import type { LiveProvider } from '@/lib/contracts/live';
 import { scrubLiveSecrets } from '@/lib/live-scrub';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -303,4 +304,21 @@ export async function createKickLive(input: CreateKickLiveInput): Promise<Create
     permalink: channel.slug === null ? null : `https://kick.com/${channel.slug}`,
     connection,
   };
+}
+
+export const LIVE_PROVIDER_LABEL: Record<LiveProvider, string> = {
+  youtube: 'YouTube',
+  facebook: 'Facebook',
+  rumble: 'Rumble',
+  kick: 'Kick',
+};
+
+export async function createOAuthProviderLive(
+  provider: Exclude<LiveProvider, 'rumble'>,
+  input: CreateProviderLiveInput,
+  categoryId?: number,
+): Promise<CreatedProviderLive> {
+  if (provider === 'youtube') return createYouTubeLive(input);
+  if (provider === 'kick') return createKickLive(categoryId === undefined ? input : { ...input, categoryId });
+  return createFacebookLive(input);
 }

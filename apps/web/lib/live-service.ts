@@ -12,9 +12,8 @@ import type {
   SetRumbleLiveKeyResponse,
 } from '@/lib/contracts/live';
 import {
-  createFacebookLive,
-  createKickLive,
-  createYouTubeLive,
+  LIVE_PROVIDER_LABEL,
+  createOAuthProviderLive,
   endFacebookLive,
   endYouTubeLive,
   type CreatedProviderLive,
@@ -112,13 +111,6 @@ function scopeAllowsSession(caller: LiveCaller, session: LiveSessionRow): boolea
   return session.persona_id !== null && caller.scopedPersonaIds.includes(session.persona_id);
 }
 
-const PROVIDER_LABEL: Record<LiveProvider, string> = {
-  youtube: 'YouTube',
-  facebook: 'Facebook',
-  rumble: 'Rumble',
-  kick: 'Kick',
-};
-
 export class LiveService {
   private readonly deps: LiveServiceDeps;
 
@@ -157,7 +149,7 @@ export class LiveService {
         if (!bound) {
           return failure(
             403,
-            `The ${PROVIDER_LABEL[destination.provider]} account is not bound to this persona.`,
+            `The ${LIVE_PROVIDER_LABEL[destination.provider]} account is not bound to this persona.`,
             'PERSONA_SCOPE_DENIED',
           );
         }
@@ -276,7 +268,7 @@ export class LiveService {
       const exists = await store.accountExists(userId, destination.provider, destination.provider_account_id);
       if (!exists) {
         throw new Error(
-          `The ${PROVIDER_LABEL[destination.provider]} account is not connected. Connect it first, then create the live again.`,
+          `The ${LIVE_PROVIDER_LABEL[destination.provider]} account is not connected. Connect it first, then create the live again.`,
         );
       }
       created = await this.createOnProvider(userId, session, destination, categoryId);
@@ -349,11 +341,7 @@ export class LiveService {
       now: this.now(),
       fetchFn: this.deps.fetchFn,
     };
-    if (destination.provider === 'youtube') return createYouTubeLive(input);
-    if (destination.provider === 'kick') {
-      return createKickLive(categoryId === undefined ? input : { ...input, categoryId });
-    }
-    return createFacebookLive(input);
+    return createOAuthProviderLive(destination.provider, input, categoryId);
   }
 
   private async issuePairingCode(
@@ -473,7 +461,7 @@ export class LiveService {
     try {
       if (destination.provider !== 'rumble' && destination.provider !== 'kick') {
         if (destination.external_id === null) {
-          throw new Error(`The ${PROVIDER_LABEL[destination.provider]} live id is missing, so it cannot be ended here.`);
+          throw new Error(`The ${LIVE_PROVIDER_LABEL[destination.provider]} live id is missing, so it cannot be ended here.`);
         }
         const accessToken = await this.deps.accessToken(userId, destination.provider, destination.provider_account_id);
         if (destination.provider === 'youtube') {

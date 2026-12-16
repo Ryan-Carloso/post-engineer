@@ -7,6 +7,7 @@
   {"file":"apps/web/app/auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Supabase sign-in redirect exchanging a single-use code; throttling it would fail logins with no retry path."},
   {"file":"apps/web/app/api/facebook-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
   {"file":"apps/web/app/api/fanvue-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
+  {"file":"apps/web/app/api/kick-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
   {"file":"apps/web/app/api/google-oauth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
   {"file":"apps/web/app/api/instagram-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
   {"file":"apps/web/app/api/linkedin-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
