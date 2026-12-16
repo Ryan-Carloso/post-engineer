@@ -39,6 +39,7 @@ type LiveFailureCode =
   | 'LIVE_DESTINATION_NOT_READY'
   | 'LIVE_ACCOUNT_NOT_FOUND'
   | 'PERSONA_SCOPE_DENIED'
+  | 'PERSONA_NOT_FOUND'
   | 'INTERNAL_ERROR';
 
 export type LiveOutcome<T> =
@@ -157,7 +158,7 @@ export class LiveService {
       }
     }
     if (personaId !== null && !(await store.personaExists(caller.userId, personaId))) {
-      return failure(404, 'Persona not found.', 'LIVE_SESSION_NOT_FOUND');
+      return failure(404, 'Persona not found.', 'PERSONA_NOT_FOUND');
     }
     return null;
   }
@@ -370,7 +371,11 @@ export class LiveService {
     if (found.session.status !== 'created' && found.session.status !== 'live') {
       return failure(409, 'This live session has ended. Create a new live to get a pairing code.', 'LIVE_SESSION_ENDED');
     }
-    if (!found.destinations.some((destination) => destination.status === 'ready')) {
+    if (
+      !found.destinations.some(
+        (destination) => destination.status === 'ready' && destination.encrypted_connection !== null,
+      )
+    ) {
       return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_DESTINATION_NOT_READY');
     }
     const pairing = await this.issuePairingCode(caller.userId, id);

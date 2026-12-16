@@ -17,13 +17,13 @@ async function putHandler(request: Request): Promise<NextResponse> {
   if (auth.isApiKey === true) {
     return apiErrorResponse(403, 'Save the Rumble static stream key on the site, not through an API key.', {
       route: ROUTE,
-      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
+      code: ERROR_CODES.BROWSER_SESSION_REQUIRED,
     });
   }
   if (auth.isOAuth === true) {
     return apiErrorResponse(403, 'Save the Rumble static stream key on the site, not through an OAuth app.', {
       route: ROUTE,
-      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
+      code: ERROR_CODES.BROWSER_SESSION_REQUIRED,
     });
   }
   const body = await readLiveBody(request, ROUTE, SetRumbleLiveKeyBodySchema);

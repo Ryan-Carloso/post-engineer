@@ -203,6 +203,7 @@ describe('live routes', () => {
       }),
     );
     expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: 'BROWSER_SESSION_REQUIRED' });
     expect(service.setRumbleKey).toHaveBeenCalledTimes(1);
   });
 

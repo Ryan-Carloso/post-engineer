@@ -386,7 +386,7 @@ describe('LiveService.create failures', () => {
       personaId: '99999999-8888-4777-8666-555555555555',
       destinations: [{ provider: 'youtube', accountId: 'channel-1' }],
     });
-    expect(outcome).toEqual({ ok: false, status: 404, message: 'Persona not found.', code: 'LIVE_SESSION_NOT_FOUND' });
+    expect(outcome).toEqual({ ok: false, status: 404, message: 'Persona not found.', code: 'PERSONA_NOT_FOUND' });
     expect(store.sessions).toHaveLength(0);
   });
 
@@ -936,6 +936,8 @@ describe('LiveService create cleanup end failure', () => {
     expect(store.destinations[0]?.status).toBe('ready');
     expect(store.destinations[0]?.external_id).toBe('broadcast-1');
     expect(store.destinations[0]?.encrypted_connection).toBeNull();
+    const mint = await service.mintPairing(caller, outcome.value.session.id);
+    expect(mint).toMatchObject({ ok: false, status: 409, code: 'LIVE_DESTINATION_NOT_READY' });
     failEnd = false;
     const ended = await service.end(caller, outcome.value.session.id);
     expect(ended.ok).toBe(true);
