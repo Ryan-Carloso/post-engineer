@@ -119,6 +119,7 @@ GET    /api/posts/{id}                                        get post
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
 GET    /api/metrics/retention-curve                           get YouTube retention curve
+GET    /api/metrics/publish-failures                          get publish failures by network and category
 GET    /api/scripts                                           list video scripts
 POST   /api/scripts                                           create a draft video script
 GET    /api/scripts/{id}                                      read a video script with its image prompt

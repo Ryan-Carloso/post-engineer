@@ -30,7 +30,7 @@ export function MetricsRow({ row, title, subtitle, formatNumber, formatDate, id,
     row.saves === null ? null : t('metrics.savesValue', { count: formatNumber(row.saves) }),
   ].filter((value): value is string => value !== null);
   return (
-    <li id={id} className="flex flex-col gap-2 py-3">
+    <li id={id} tabIndex={-1} className="flex flex-col gap-2 py-3">
       <div className="flex items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface">
           <ProviderIcon provider={row.provider} />

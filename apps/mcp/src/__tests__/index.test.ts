@@ -42,7 +42,7 @@ const ACTIONS: Record<string, string[]> = {
   schedules: ['list', 'get_slot'],
   schedules_write: ['cancel', 'update_slot_title', 'delete_slot', 'retry_slot', 'retry_dispatch', 'replace_media', 'resync_native'],
   posts: ['list', 'get'],
-  insights: ['post_metrics', 'last_day', 'retention_curve'],
+  insights: ['post_metrics', 'last_day', 'retention_curve', 'publish_failures'],
   scripts: ['list', 'get'],
   scripts_write: ['create', 'review', 'next', 'release'],
   experiments: ['results'],

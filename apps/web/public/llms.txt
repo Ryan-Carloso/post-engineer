@@ -67,7 +67,7 @@
   `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native`).
   A cancel is previewed first and only cancels with the token the preview returned.
 - Posts and measurement: `posts` (`list`, `get`), each post carrying its id, publish time and upload id;
-  `insights` (`post_metrics`, `last_day`, `retention_curve`), `experiments` (`results`).
+  `insights` (`post_metrics`, `last_day`, `retention_curve`, `publish_failures`), `experiments` (`results`).
 - Prompt library: `prompts` (`list`, `get`, `versions`, `personas`), `prompts_write` (`create`, `update`,
   `delete`, `restore`, `link_personas`).
 - Scripts: `scripts` (`list`, `get`), `scripts_write` (`create`, `review`, `next`, `release`). A prompt

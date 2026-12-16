@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { readBody } from '@/lib/contracts-server';
 import { createUserPrompt, getPrompt, listPrompts } from '@/lib/contracts/prompts';
 import { getPost } from '@/lib/contracts/posts';
-import { getRetentionCurve, listMetrics } from '@/lib/contracts/metrics';
+import { getPublishFailures, getRetentionCurve, listMetrics } from '@/lib/contracts/metrics';
 import { connectBlueskyAccount, getOAuthConnectUrl, getPersonaPublishingAccounts, listSocialAccounts } from '@/lib/contracts/accounts';
 import { cancelSchedule, deleteSlot, getSlot, listPosts, listSchedules, updateSlotTitle } from '@/lib/contracts/schedule';
 import { createPersona, deletePersona, getPersonaDeletePreview, listPersonas, updatePersona } from '@/lib/contracts/personas';
@@ -16,6 +16,7 @@ type GetPromptResponse = ResponseOf<typeof getPrompt>;
 type GetPostResponse = ResponseOf<typeof getPost>;
 type MetricsResponse = ResponseOf<typeof listMetrics>;
 type RetentionCurveResponse = ResponseOf<typeof getRetentionCurve>;
+type PublishFailuresResponse = ResponseOf<typeof getPublishFailures>;
 type QueuedPublishResponse = ResponseOf<typeof publishUploadedVideo>;
 type ListAccountsResponse = ResponseOf<typeof listSocialAccounts>;
 type ConnectUrlResponse = ResponseOf<typeof getOAuthConnectUrl>;
@@ -158,6 +159,15 @@ describe('contracts typecheck', () => {
       endDate: '2026-11-14',
       provisional: false,
     };
+    const failures: PublishFailuresResponse = {
+      success: true,
+      period: '28d',
+      bars: [{ provider: 'youtube', category: 'auth', count: 2, cumulativePct: 66.7 }],
+      total: 3,
+      truncated: false,
+    };
+    expect(failures.bars[0]?.provider).toBe('youtube');
+    expectTypeOf(failures.bars[0]).exclude<undefined>().not.toHaveProperty('provider_id');
     expect(curve.points[0]?.ratio).toBe(0.01);
     expectTypeOf(curve.points[0]).exclude<undefined>().not.toHaveProperty('watchRatio');
     expectTypeOf(curve.drop).exclude<null>().toHaveProperty('atSeconds');
