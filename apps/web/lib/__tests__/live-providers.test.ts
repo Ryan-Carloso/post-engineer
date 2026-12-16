@@ -332,7 +332,7 @@ describe('liveErrorMessage', () => {
     );
     expect(cleaned).not.toContain('abc123');
     expect(cleaned).not.toContain('rtmps://');
-    expect(cleaned.length).toBe(500);
+    expect(cleaned).toHaveLength(500);
   });
 
   it('answers a generic message for non-error throws', () => {

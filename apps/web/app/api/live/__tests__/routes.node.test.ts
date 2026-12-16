@@ -34,6 +34,7 @@ import { POST as exchangePairing } from '../pairing/exchange/route';
 import { PUT as setRumbleKey } from '../rumble-key/route';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
+import { assertAccessActive } from '@/lib/access';
 
 const SESSION_ID = '22222222-2222-4222-8222-222222222222';
 const PERSONA_ID = '11111111-2222-4333-8444-555555555555';
@@ -215,5 +216,106 @@ describe('live routes', () => {
     );
     expect(response.status).toBe(429);
     expect(service.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('live route guards', () => {
+  const context = { params: Promise.resolve({ id: SESSION_ID }) };
+  const createBody = { title: 'Live', destinations: [{ provider: 'youtube', accountId: 'channel-1' }] };
+  const rumbleBody = { accountId: 'rumble-1', streamUrl: 'rtmp://live.rumble.com/live', streamKey: 'rumble-secret' };
+
+  function putRumble(): Request {
+    return new Request('https://post-engineer.test/api/live/rumble-key', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rumbleBody),
+    });
+  }
+
+  it('answers 401 on every signed-in route without a session', async () => {
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: null,
+      error: NextResponse.json({ success: false }, { status: 401 }),
+    } as never);
+    const responses = [
+      await createLive(post('https://post-engineer.test/api/live', createBody)),
+      await getLive(new Request(`https://post-engineer.test/api/live/${SESSION_ID}`), context),
+      await endLive(post(`https://post-engineer.test/api/live/${SESSION_ID}/end`, {}), context),
+      await mintPairing(post(`https://post-engineer.test/api/live/${SESSION_ID}/pairing`, {}), context),
+      await setRumbleKey(putRumble()),
+    ];
+    expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401, 401]);
+    expect(service.create).not.toHaveBeenCalled();
+    expect(service.get).not.toHaveBeenCalled();
+    expect(service.end).not.toHaveBeenCalled();
+    expect(service.mintPairing).not.toHaveBeenCalled();
+    expect(service.setRumbleKey).not.toHaveBeenCalled();
+  });
+
+  it('returns the rate-limit response on every route', async () => {
+    vi.mocked(applyRateLimit).mockResolvedValue(NextResponse.json({ success: false }, { status: 429 }));
+    const responses = [
+      await getLive(new Request(`https://post-engineer.test/api/live/${SESSION_ID}`), context),
+      await endLive(post(`https://post-engineer.test/api/live/${SESSION_ID}/end`, {}), context),
+      await mintPairing(post(`https://post-engineer.test/api/live/${SESSION_ID}/pairing`, {}), context),
+      await exchangePairing(post('https://post-engineer.test/api/live/pairing/exchange', { pairingCode: 'pe-live-test-code-123456' })),
+      await setRumbleKey(putRumble()),
+    ];
+    expect(responses.map((response) => response.status)).toEqual([429, 429, 429, 429, 429]);
+    expect(service.get).not.toHaveBeenCalled();
+    expect(service.exchange).not.toHaveBeenCalled();
+    expect(service.setRumbleKey).not.toHaveBeenCalled();
+  });
+
+  it('refuses creation when account access is blocked', async () => {
+    vi.mocked(assertAccessActive).mockResolvedValueOnce(
+      NextResponse.json({ success: false }, { status: 403 }) as never,
+    );
+    const response = await createLive(post('https://post-engineer.test/api/live', createBody));
+    expect(response.status).toBe(403);
+    expect(assertAccessActive).toHaveBeenCalledWith('user-1', { route: 'POST /api/live' });
+    expect(service.create).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for malformed ids on end and pairing mint', async () => {
+    const bad = { params: Promise.resolve({ id: 'nope' }) };
+    expect((await endLive(post('https://post-engineer.test/api/live/nope/end', {}), bad)).status).toBe(404);
+    expect((await mintPairing(post('https://post-engineer.test/api/live/nope/pairing', {}), bad)).status).toBe(404);
+    expect(service.end).not.toHaveBeenCalled();
+    expect(service.mintPairing).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid exchange and rumble-key bodies before the service runs', async () => {
+    const exchange = await exchangePairing(post('https://post-engineer.test/api/live/pairing/exchange', {}));
+    expect(exchange.status).toBe(400);
+    const rumble = await setRumbleKey(
+      new Request('https://post-engineer.test/api/live/rumble-key', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountId: 'rumble-1' }),
+      }),
+    );
+    expect(rumble.status).toBe(400);
+    expect(service.exchange).not.toHaveBeenCalled();
+    expect(service.setRumbleKey).not.toHaveBeenCalled();
+  });
+
+  it('refuses the rumble key save for OAuth callers', async () => {
+    signedIn({ isOAuth: true });
+    const response = await setRumbleKey(putRumble());
+    expect(response.status).toBe(403);
+    expect(service.setRumbleKey).not.toHaveBeenCalled();
+  });
+
+  it('passes service failures through with their status and code', async () => {
+    service.get.mockResolvedValue({
+      ok: false,
+      status: 404,
+      message: 'Live session not found.',
+      code: 'LIVE_SESSION_NOT_FOUND',
+    });
+    const response = await getLive(new Request(`https://post-engineer.test/api/live/${SESSION_ID}`), context);
+    expect(response.status).toBe(404);
+    expect(JSON.stringify(await response.json())).toContain('LIVE_SESSION_NOT_FOUND');
   });
 });
