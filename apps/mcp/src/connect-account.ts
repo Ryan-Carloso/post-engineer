@@ -77,7 +77,7 @@ export async function handleConnectAccount(
       content: [
         {
           type: 'text',
-          text: `Error getting OAuth connect URL for ${args.provider}: ${getErrorMessage(error)}. Retry accounts (action: connect, provider: ${args.provider}), or connect at post-engineer.com/accounts.`,
+          text: `Error in accounts_write · connect: ${getErrorMessage(error)}. Retry accounts (action: connect, provider: ${args.provider}), or connect at post-engineer.com/accounts.`,
         },
       ],
       isError: true,

@@ -68,10 +68,10 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
     {
       queue: async (args) =>
         withPersona(client, args, (resolved) =>
-          handleLibraryCall(async () => {
+          handleLibraryCall('pipeline_posts', 'queue', async () => {
             const read = await readPersonaPipeline(client, resolved.personaId, { pipeline: resolved.pipeline });
             return { pipeline: read.pipeline, queue: read.queue, counts: read.counts };
-          }, 'reading the pipeline queue'),
+          }),
         ),
     },
     { movedActions: movedTo('pipeline_posts_write', PIPELINE_WRITE_SPECS) },
@@ -92,19 +92,17 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
           return { content: [{ type: 'text', text: 'enqueue takes item or text, not both.' }], isError: true };
         }
         return withPersona(client, args, (resolved) =>
-          handleLibraryCall(
-            () =>
-              enqueuePersonaPipelineItem(client, resolved.personaId, {
-                pipeline: resolved.pipeline,
-                item: resolved.item ?? (args.text === undefined ? undefined : { text: args.text }),
-              }),
-            'enqueueing pipeline item',
+          handleLibraryCall('pipeline_posts_write', 'enqueue', () =>
+            enqueuePersonaPipelineItem(client, resolved.personaId, {
+              pipeline: resolved.pipeline,
+              item: resolved.item ?? (args.text === undefined ? undefined : { text: args.text }),
+            }),
           ),
         );
       },
       claim: async (args) =>
         withPersona(client, args, (resolved) =>
-          handleLibraryCall(() => claimPersonaPipelineItem(client, resolved.personaId, resolved.nodeId, resolved.pipeline), 'claiming pipeline item'),
+          handleLibraryCall('pipeline_posts_write', 'claim', () => claimPersonaPipelineItem(client, resolved.personaId, resolved.nodeId, resolved.pipeline)),
         ),
       submit: async (args) => {
         if (args.items !== undefined && args.text !== undefined) {
@@ -114,7 +112,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
         if (items === undefined) {
           return { content: [{ type: 'text', text: 'submit needs items: 1-10 payloads of text, links or media.' }], isError: true };
         }
-        return handleLibraryCall(() => submitPersonaPipelineItem(client, args.itemId, args.claimToken, items), 'submitting pipeline item');
+        return handleLibraryCall('pipeline_posts_write', 'submit', () => submitPersonaPipelineItem(client, args.itemId, args.claimToken, items));
       },
     },
     { movedActions: movedTo('pipeline_posts', PIPELINE_READ_SPECS) },

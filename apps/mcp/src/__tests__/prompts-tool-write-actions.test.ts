@@ -481,7 +481,7 @@ describe('prompts write actions', () => {
       const { call } = setup({ 'GET /api/prompts/my-prompt/personas': { success: false, code: 'PROMPT_NOT_FOUND' } });
       const result = await call({ action: 'personas', slug: 'my-prompt' });
       expect(result.isError).toBe(true);
-      expect(result.text.startsWith('Error listing prompt personas:')).toBe(true);
+      expect(result.text.startsWith('Error in prompts · personas:')).toBe(true);
     });
   });
 });

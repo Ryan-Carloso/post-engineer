@@ -20,7 +20,9 @@ export async function handleUpdatePersona(
   args: z.infer<typeof UpdatePersonaSchema>,
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'personas_write',
+    'update',
     async () => client.updatePersona(UpdatePersonaSchema.parse(args)),
-    'updating persona', 'Persona updated successfully',
+    'Persona updated successfully',
   );
 }
