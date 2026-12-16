@@ -14,6 +14,7 @@ function jsonResponse(status: number, body: unknown): Response {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('fetchScheduleRange', () => {
@@ -62,6 +63,8 @@ describe('RANGE_MAX_SLOTS sync', () => {
 
 describe('scheduleRangeQueryOptions', () => {
   it('keys a month by its range and keeps the previous month visible while the next loads', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2025-01-01T00:00:00.000Z'));
     const options = scheduleRangeQueryOptions('2030-06', 'from-iso', 'to-iso');
     expect(options.queryKey).toEqual(['schedule-range', '2030-06', 'from-iso', 'to-iso']);
     expect(options.placeholderData).toBe(keepPreviousData);

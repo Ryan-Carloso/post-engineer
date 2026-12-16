@@ -17,6 +17,10 @@ function cacheFor(owner: object): Map<string, CacheEntry> {
   return created;
 }
 
+export function effectiveMinRemainingMs(ttlSeconds: number, minRemainingMs?: number): number {
+  return minRemainingMs ?? Math.max(0, ttlSeconds * 1000 - CACHE_SAFETY_MARGIN_MS);
+}
+
 export async function cachedSignedUrl(
   owner: object,
   key: string,
@@ -26,7 +30,7 @@ export async function cachedSignedUrl(
 ): Promise<string> {
   const ttlMs = ttlSeconds * 1000;
   if (ttlMs <= CACHE_SAFETY_MARGIN_MS) return sign();
-  const requiredRemaining = minRemainingMs ?? Math.max(0, ttlMs - CACHE_SAFETY_MARGIN_MS);
+  const requiredRemaining = effectiveMinRemainingMs(ttlSeconds, minRemainingMs);
 
   const cache = cacheFor(owner);
   const now = Date.now();

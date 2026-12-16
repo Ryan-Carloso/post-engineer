@@ -108,10 +108,12 @@ function patchStatusCache(
   const upcoming = patchList(current.upcoming);
   const recent = patchList(current.recent);
   if (!changed) return current;
+  const listedPublishing = upcoming.some((slot) => slot.status === 'publishing') || recent.some((slot) => slot.status === 'publishing');
   return {
     ...current,
     upcoming,
     recent,
+    hasPublishing: current.hasPublishing === true || listedPublishing ? true : current.hasPublishing,
     awaitingCount: current.awaitingCount === undefined
       ? undefined
       : Math.max(0, current.awaitingCount + awaitingDelta),

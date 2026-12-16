@@ -99,6 +99,19 @@ describe('optimistic slot caches', () => {
     expect(deleted.getQueryData(['post-detail', 'slot-1'])).toBeNull();
   });
 
+  it('raises hasPublishing for a listed publishing slot and keeps the server signal otherwise', () => {
+    const raising = seededClient();
+    const raisingData = raising.getQueryData(['schedule-status', 'default']) as Record<string, unknown>;
+    raising.setQueryData(['schedule-status', 'default'], { ...raisingData, hasPublishing: false });
+    applyOptimisticSlotPatch(raising, 'slot-1', { status: 'publishing' });
+    expect((raising.getQueryData(['schedule-status', 'default']) as { hasPublishing?: boolean }).hasPublishing).toBe(true);
+    const keeping = seededClient();
+    const keepingData = keeping.getQueryData(['schedule-status', 'default']) as Record<string, unknown>;
+    keeping.setQueryData(['schedule-status', 'default'], { ...keepingData, hasPublishing: true });
+    applyOptimisticSlotPatch(keeping, 'slot-1', { title: 'Still publishing elsewhere' });
+    expect((keeping.getQueryData(['schedule-status', 'default']) as { hasPublishing?: boolean }).hasPublishing).toBe(true);
+  });
+
   it('leaves caches untouched when the slot is absent', () => {
     const client = seededClient();
     const before = client.getQueryData(['schedule-status', 'default']);

@@ -615,7 +615,7 @@ describe('api', () => {
     expect(idleResult.current.fetchStatus).toBe('idle');
   });
 
-  it('useScheduleStatusQuery wakes up before a slot enters the due-soon window', async () => {
+  it('useScheduleStatusQuery wakes up at the due-soon window boundary', async () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date('2030-06-01T12:00:00.000Z'));

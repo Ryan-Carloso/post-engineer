@@ -6,7 +6,7 @@ import { isStorageObjectMissing } from '@/lib/storage/legacy-errors';
 import { presignR2Get } from '@/lib/storage/r2';
 import { deleteR2Object, getR2Object, headR2Object, putR2Object } from '@/lib/storage/r2-objects';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { cachedSignedUrl } from '@/lib/signed-url-cache';
+import { cachedSignedUrl, effectiveMinRemainingMs } from '@/lib/signed-url-cache';
 
 export type MediaArea = 'personas' | 'uploads';
 
@@ -64,10 +64,11 @@ export async function signMediaReadUrl(
 ): Promise<string> {
   const key = mediaKey(area, path);
   const owner = client ?? DEFAULT_SERVICE_CLIENT_OWNER;
-  return cachedSignedUrl(owner, `media:${area}:${key}:${ttlSeconds}:${options.minRemainingMs ?? 'default'}`, ttlSeconds, async () => {
+  const minRemainingMs = effectiveMinRemainingMs(ttlSeconds, options.minRemainingMs);
+  return cachedSignedUrl(owner, `media:${area}:${key}:${ttlSeconds}:${minRemainingMs}`, ttlSeconds, async () => {
     if ((await headR2Object(key)) !== null) return presignR2Get(key, ttlSeconds);
     const { data, error } = await legacyClient(client).storage.from(area).createSignedUrl(path, ttlSeconds);
     if (error !== null || data === null || !data.signedUrl) throw new Error(error?.message ?? 'no url');
     return data.signedUrl;
-  }, options.minRemainingMs);
+  }, minRemainingMs);
 }
