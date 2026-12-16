@@ -329,7 +329,7 @@ describe('POST /api/scripts/[id]/review', () => {
     expect(fake.rpcCalls).toHaveLength(0);
   });
 
-  it('lets an API key in approval mode reject', async () => {
+  it('lets an owner-gated pipeline reject', async () => {
     signIn({ isApiKey: true, personaIds: null });
     const fake = useSupabase({
       results: { video_scripts: [{ data: row(), error: null }] },

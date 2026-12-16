@@ -9,6 +9,7 @@ import PromptsHero from './components/prompts-hero';
 import HubStep from './components/hub-step';
 import SignInCta from './components/sign-in-cta';
 import MyPromptsSection from './components/my-prompts-section';
+import RoleSetupRecipes from './components/role-setup-recipes';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { RecipesSkeleton } from './recipes-skeleton';
 
@@ -83,6 +84,15 @@ export default function RecipesPage() {
           >
             <MyPromptsSection />
           </HubStep>
+        ) : null}
+        {signedIn ? (
+          <section className="flex flex-col gap-4">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-ink">{t('personaPipeline.setupRecipeTitle')}</h2>
+              <p className="mt-1 text-sm leading-relaxed text-ink-soft">{t('personaPipeline.setupRecipeSubtitle')}</p>
+            </div>
+            <RoleSetupRecipes />
+          </section>
         ) : null}
       </div>
     </BoneyardSkeleton>

@@ -67,7 +67,7 @@ describe('prompt optimistic builders', () => {
     const { useCreatePromptMutation } = await import('@/lib/use-user-prompts');
     const { result } = renderHook(() => useCreatePromptMutation(), { wrapper: wrapper(client) });
 
-    result.current.mutate({ title: 'New', prompt: 'x', visibility: 'public' });
+    result.current.mutate({ title: 'New', prompt: 'x', kind: 'general', visibility: 'public' });
     await waitFor(() => expect(cachedPrompts(client)).toHaveLength(2));
     const temp = cachedPrompts(client)[0];
     expect(temp?.slug).toMatch(/^temp-/);
@@ -87,7 +87,7 @@ describe('prompt optimistic builders', () => {
     const { useCreatePromptMutation } = await import('@/lib/use-user-prompts');
     const { result } = renderHook(() => useCreatePromptMutation(), { wrapper: wrapper(client) });
 
-    result.current.mutate({ title: 'New', prompt: 'x', visibility: 'private' });
+    result.current.mutate({ title: 'New', prompt: 'x', kind: 'general', visibility: 'private' });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(client.getQueryData(['user-prompts'])).toEqual(seeded);
   });
@@ -107,7 +107,7 @@ describe('prompt optimistic builders', () => {
     const { useCreatePromptMutation } = await import('@/lib/use-user-prompts');
     const { result } = renderHook(() => useCreatePromptMutation(), { wrapper: wrapper(client) });
 
-    result.current.mutate({ title: 'New', prompt: 'x', visibility: 'private' });
+    result.current.mutate({ title: 'New', prompt: 'x', kind: 'general', visibility: 'private' });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(client.getQueryData(['user-prompts'])).toEqual(seeded);
     expect(cancel).toHaveBeenCalledWith({ queryKey: ['user-prompts'] });
@@ -122,7 +122,7 @@ describe('prompt optimistic builders', () => {
     const { useCreatePromptMutation } = await import('@/lib/use-user-prompts');
     const { result } = renderHook(() => useCreatePromptMutation(), { wrapper: wrapper(client) });
 
-    result.current.mutate({ title: 'New', prompt: 'x', visibility: 'private' });
+    result.current.mutate({ title: 'New', prompt: 'x', kind: 'general', visibility: 'private' });
     await waitFor(() => expect(result.current.isPending).toBe(true));
     expect(client.getQueryData(['user-prompts'])).toEqual(failed);
 

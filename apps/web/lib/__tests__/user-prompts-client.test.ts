@@ -37,12 +37,24 @@ afterEach(() => {
 describe('prompt client', () => {
   it('returns the parsed body of a successful call', async () => {
     stubFetch(Response.json({ success: true, prompt: DETAIL }));
-    expect(await fetchPrompt('my-prompt')).toEqual({ success: true, body: { success: true, prompt: DETAIL } });
+    expect(await fetchPrompt('my-prompt')).toEqual({
+      success: true,
+      body: { success: true, prompt: { ...DETAIL, kind: 'general' } },
+    });
+  });
+
+  it('normalizes a legacy list without kind to general and sends the kind filter', async () => {
+    const fetchMock = stubFetch(
+      Response.json({ success: true, prompts: [{ slug: 'x', title: 'X', source: 'own', visibility: 'private', verified: false }] }),
+    );
+    const result = await fetchPrompts('script');
+    expect(result.success && result.body.prompts[0]?.kind).toBe('general');
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/prompts?kind=script');
   });
 
   it('returns a failure with the status and the server code instead of throwing on HTTP errors', async () => {
     stubFetch(Response.json({ success: false, error: 'raw english text', code: 'PROMPT_SLUG_TAKEN' }, { status: 409 }));
-    const result = await createPrompt({ title: 't', prompt: 'p', visibility: 'private' });
+    const result = await createPrompt({ title: 't', prompt: 'p', kind: 'general', visibility: 'private' });
     expect(result).toEqual({ success: false, status: 409, code: 'PROMPT_SLUG_TAKEN' });
     expect(JSON.stringify(result)).not.toContain('raw english text');
   });
@@ -70,12 +82,12 @@ describe('prompt client', () => {
 
   it('sends each call with its method, encoded path and JSON body', async () => {
     const fetchMock = stubFetch(Response.json({ success: true, prompt: DETAIL }));
-    await createPrompt({ title: 'T', prompt: 'P', visibility: 'public' });
+    await createPrompt({ title: 'T', prompt: 'P', kind: 'script', visibility: 'public' });
     await updatePrompt('my-prompt', { title: 'New' });
     await updatePrompt('my prompt/x', { visibility: 'private' });
     const calls = fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method, init?.body]);
     expect(calls).toEqual([
-      ['/api/prompts', 'POST', JSON.stringify({ title: 'T', prompt: 'P', visibility: 'public' })],
+      ['/api/prompts', 'POST', JSON.stringify({ title: 'T', prompt: 'P', kind: 'script', visibility: 'public' })],
       ['/api/prompts/my-prompt', 'PATCH', JSON.stringify({ title: 'New' })],
       ['/api/prompts/my%20prompt%2Fx', 'PATCH', JSON.stringify({ visibility: 'private' })],
     ]);
@@ -121,7 +133,10 @@ const VERSION_DETAIL = { success: true, version: { versionId: VERSION_ID, versio
 describe('prompt version client', () => {
   it('lists the versions of an encoded slug, with the cursor as before', async () => {
     const fetchMock = stubFetch(Response.json(PAGE));
-    expect(await fetchPromptVersions('my-prompt')).toEqual({ success: true, body: PAGE });
+    expect(await fetchPromptVersions('my-prompt')).toEqual({
+      success: true,
+      body: { ...PAGE, versions: [{ ...PAGE.versions[0], kind: 'general' }] },
+    });
     await fetchPromptVersions('my prompt/x', { before: 6 });
     expect(fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method ?? 'GET'])).toEqual([
       ['/api/prompts/my-prompt/versions', 'GET'],
@@ -131,14 +146,20 @@ describe('prompt version client', () => {
 
   it('reads one version', async () => {
     const fetchMock = stubFetch(Response.json(VERSION_DETAIL));
-    expect(await fetchPromptVersion('my-prompt', 2)).toEqual({ success: true, body: VERSION_DETAIL });
+    expect(await fetchPromptVersion('my-prompt', 2)).toEqual({
+      success: true,
+      body: { success: true, version: { ...VERSION_DETAIL.version, kind: 'general' } },
+    });
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/prompts/my-prompt/versions/2');
   });
 
   it('posts the restore with expectedCurrentVersion', async () => {
     const restored = { success: true, restored: true, prompt: { ...DETAIL, version: 3 } };
     const fetchMock = stubFetch(Response.json(restored));
-    expect(await restorePromptVersion('my-prompt', 1, 2)).toEqual({ success: true, body: restored });
+    expect(await restorePromptVersion('my-prompt', 1, 2)).toEqual({
+      success: true,
+      body: { ...restored, prompt: { ...restored.prompt, kind: 'general' } },
+    });
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect([String(url), init?.method, init?.body]).toEqual([
       '/api/prompts/my-prompt/versions/1/restore',

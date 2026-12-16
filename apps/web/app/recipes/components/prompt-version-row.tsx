@@ -6,7 +6,20 @@ import { formatVersionDate } from '@/lib/relative-time';
 import { SpinnerIcon } from '@/lib/ui';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
+import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
 import type { PromptVersionSummary } from '@/lib/user-prompts-types';
+import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
+
+function sameAsCurrentVersion(
+  entry: PromptVersionSummary,
+  fullBody: string | undefined,
+  currentBody: string,
+  entryKind: PromptKind,
+  currentKind: PromptKind,
+): boolean {
+  const sameBody = entry.previewTruncated ? fullBody === currentBody : entry.preview === currentBody;
+  return sameBody && entryKind === currentKind;
+}
 
 const ACTION_CLASS =
   'rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-50';
@@ -16,6 +29,7 @@ export interface PromptVersionRowProps {
   entry: PromptVersionSummary;
   currentTitle: string;
   currentBody: string;
+  currentKind: PromptKind;
   expanded: boolean;
   disabled: boolean;
   onToggle: () => void;
@@ -28,6 +42,7 @@ export default function PromptVersionRow({
   entry,
   currentTitle,
   currentBody,
+  currentKind,
   expanded,
   disabled,
   onToggle,
@@ -36,8 +51,8 @@ export default function PromptVersionRow({
 }: PromptVersionRowProps): React.ReactElement {
   const { t, locale } = useI18n();
   const full = useQuery({ ...promptVersionQueryOptions(slug, entry.version), enabled: expanded });
-  const sameAsCurrent = entry.previewTruncated ? full.data?.version.body === currentBody : entry.preview === currentBody;
-  const canRestore = !entry.current && !sameAsCurrent;
+  const entryKind = legacyPromptKind(entry.kind);
+  const canRestore = !entry.current && !sameAsCurrentVersion(entry, full.data?.version.body, currentBody, entryKind, currentKind);
 
   let fullText: React.ReactNode = null;
   if (expanded) {
@@ -76,6 +91,9 @@ export default function PromptVersionRow({
             </span>
           ) : null}
           <span className="text-xs text-muted-text">{formatVersionDate(entry.createdAt, locale)}</span>
+          <span className="text-xs text-muted-text" data-testid={`prompt-version-kind-${entry.version}`}>
+            {t('userPrompts.kindLabel')}: {t(PROMPT_KIND_LABEL_KEYS[entryKind])}
+          </span>
         </div>
         <div className="flex gap-2">
           <button

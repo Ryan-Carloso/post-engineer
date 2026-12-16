@@ -96,9 +96,36 @@ def test_oidc_jobs_never_check_out_or_run_the_tree(workflow):
             assert "npm@latest" not in block, name
 
 
+def test_probe_job_gates_publish_on_production_capabilities(workflow):
+    probe = workflow["jobs"]["probe"]
+    assert probe["needs"] == "build"
+    assert probe["permissions"] == {"contents": "read"}
+    for fragment in MAIN_GUARD:
+        assert fragment in probe["if"]
+    assert "needs.build.outputs.exists == 'false'" in probe["if"]
+    checkout = next(s for s in probe["steps"] if s.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["ref"] == "refs/heads/main"
+    run = "\n".join(_run_blocks(probe))
+    assert "https://post-engineer.com/openapi.json" in run
+    assert '\\"template\\"' in run
+    assert '\\"kind\\"' in run
+    assert "JSON.stringify(spec)" not in run, (
+        "the kind check must stay scoped to the prompts paths and prompt schemas, "
+        "never a substring scan of the whole spec"
+    )
+    assert "components" in run and "prompt" in run
+
+
 def test_publish_ships_the_tarball_built_without_the_token(workflow):
     publish = workflow["jobs"]["publish"]
-    assert publish["needs"] == "build"
+    assert publish["needs"] == "probe"
+    assert publish["environment"] == "mcp-release"
+    assert "needs.probe.outputs.exists == 'false'" in publish["if"]
+    assert "needs.build" not in publish["if"]
+    assert publish["env"]["VERSION"] == "${{ needs.probe.outputs.version }}"
+    probe = workflow["jobs"]["probe"]
+    assert probe["outputs"]["exists"] == "${{ needs.build.outputs.exists }}"
+    assert probe["outputs"]["version"] == "${{ needs.build.outputs.version }}"
     assert publish["permissions"] == {"contents": "read", "id-token": "write"}
     run = "\n".join(_run_blocks(publish))
     assert 'npm publish "$TARBALL" --provenance --access public' in run

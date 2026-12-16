@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 vi.mock('@/lib/i18n/provider', async () => {
   const { dictionaries } = await import('@/lib/i18n');
@@ -26,6 +27,7 @@ interface StoredPrompt {
   slug: string;
   title: string;
   prompt: string;
+  kind: string;
   source: 'own' | 'community';
   visibility: 'private' | 'public';
   verified: boolean;
@@ -39,7 +41,7 @@ let nextFailure: { status: number; body: unknown } | null;
 let failDetail: boolean;
 
 function own(slug: string, visibility: StoredPrompt['visibility'], extra: Partial<StoredPrompt> = {}): StoredPrompt {
-  return { slug, title: `Title ${slug}`, prompt: `Text of ${slug}`, source: 'own', visibility, verified: false, versionId: '44444444-4444-4444-8444-444444444444', version: 1, ...extra };
+  return { slug, title: `Title ${slug}`, prompt: `Text of ${slug}`, kind: 'general', source: 'own', visibility, verified: false, versionId: '44444444-4444-4444-8444-444444444444', version: 1, ...extra };
 }
 
 function summary(entry: StoredPrompt): Record<string, unknown> {
@@ -49,6 +51,32 @@ function summary(entry: StoredPrompt): Record<string, unknown> {
 
 function detail(entry: StoredPrompt): Record<string, unknown> {
   return { ...entry, body: entry.prompt };
+}
+
+function listResponse(url: string): Response | null {
+  if (url.startsWith('/api/prompts?')) {
+    const kind = new URL(url, 'https://test').searchParams.get('kind');
+    const prompts = kind === null ? stored : stored.filter((entry) => entry.kind === kind);
+    return Response.json({ success: true, prompts: prompts.map(summary) });
+  }
+  if (url === '/api/prompts') return Response.json({ success: true, prompts: stored.map(summary) });
+  return null;
+}
+
+function createResponse(body: unknown): Response {
+  const draft = body as { title: string; prompt: string; kind: string; visibility: StoredPrompt['visibility'] };
+  const base = draft.title.normalize('NFKD').replace(/[\u0300-\u036f]/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'prompt';
+  let slug = base;
+  let attempt = 2;
+  const taken = (candidate: string): boolean =>
+    stored.some((entry) => (entry.slug === candidate && entry.source === 'own') || (draft.visibility === 'public' && entry.slug === candidate && entry.visibility === 'public'));
+  while (taken(slug)) {
+    slug = `${base}-${attempt}`;
+    attempt += 1;
+  }
+  const created = own(slug, draft.visibility, { title: draft.title, prompt: draft.prompt, kind: draft.kind });
+  stored.push(created);
+  return Response.json({ success: true, prompt: detail(created) }, { status: 201 });
 }
 
 async function handle(url: string, init: RequestInit | undefined): Promise<Response> {
@@ -61,22 +89,11 @@ async function handle(url: string, init: RequestInit | undefined): Promise<Respo
     return Response.json(failure.body, { status: failure.status });
   }
   if (failDetail && method === 'GET' && url !== '/api/prompts') return Response.json({ success: false }, { status: 500 });
-  if (url === '/api/prompts' && method === 'GET') return Response.json({ success: true, prompts: stored.map(summary) });
-  if (url === '/api/prompts' && method === 'POST') {
-    const draft = body as { title: string; prompt: string; visibility: StoredPrompt['visibility'] };
-    const base = draft.title.normalize('NFKD').replace(/[\u0300-\u036f]/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'prompt';
-    let slug = base;
-    let attempt = 2;
-    const taken = (candidate: string): boolean =>
-      stored.some((entry) => (entry.slug === candidate && entry.source === 'own') || (draft.visibility === 'public' && entry.slug === candidate && entry.visibility === 'public'));
-    while (taken(slug)) {
-      slug = `${base}-${attempt}`;
-      attempt += 1;
-    }
-    const created = own(slug, draft.visibility, { title: draft.title, prompt: draft.prompt });
-    stored.push(created);
-    return Response.json({ success: true, prompt: detail(created) }, { status: 201 });
+  if (method === 'GET') {
+    const listed = listResponse(url);
+    if (listed !== null) return listed;
   }
+  if (url === '/api/prompts' && method === 'POST') return createResponse(body);
   const match = /^\/api\/prompts\/([^/]+)$/.exec(url);
   const entry = match === null ? undefined : stored.find((candidate) => candidate.slug === decodeURIComponent(match[1]));
   if (match === null || entry === undefined) return Response.json({ success: false, code: 'PROMPT_NOT_FOUND' }, { status: 404 });
@@ -123,6 +140,12 @@ function fill(label: string, value: string): void {
   fireEvent.change(screen.getByLabelText(new RegExp(label, 'i')), { target: { value } });
 }
 
+async function fillKind(kind: string): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(screen.getByTestId('user-prompt-kind'));
+  await user.click(await screen.findByRole('option', { name: kind.charAt(0).toUpperCase() + kind.slice(1) }));
+}
+
 describe('MyPromptsSection', () => {
 
   it('lists the own prompts with their visibility badge', async () => {
@@ -138,13 +161,16 @@ describe('MyPromptsSection', () => {
     fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
     fill('Title', 'My prompt');
     fill('Prompt text', 'Write three beats.');
+    await fillKind('script');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByTestId('user-prompt-my-prompt')).toBeInTheDocument();
     expect(screen.queryByTestId('user-prompt-form')).not.toBeInTheDocument();
     expect(screen.getByTestId('user-prompt-visibility-my-prompt')).toHaveTextContent('Private');
+    expect(screen.getByTestId('user-prompt-kind-my-prompt')).toHaveTextContent('Kind: Script');
     expect(requests.find((request) => request.method === 'POST')?.body).toEqual({
       title: 'My prompt',
       prompt: 'Write three beats.',
+      kind: 'script',
       visibility: 'private',
     });
   });
@@ -156,6 +182,7 @@ describe('MyPromptsSection', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     fill('Title', 'Open one');
     fill('Prompt text', 'Anyone may read this.');
+    await fillKind('general');
     fireEvent.click(screen.getByLabelText(/Public: anyone can read and copy it/));
     expect(screen.getByRole('note')).toHaveTextContent('Do not put secrets in it');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -163,16 +190,31 @@ describe('MyPromptsSection', () => {
     expect(requests.find((request) => request.method === 'POST')?.body).toMatchObject({ visibility: 'public' });
   });
 
-  it('keeps Save disabled until the title and text are filled', async () => {
+  it('keeps Save disabled until the title, text and kind are filled', async () => {
     renderSection();
     await screen.findByText('You have no prompts yet.');
     fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
+    expect(screen.getByTestId('user-prompt-kind')).toHaveTextContent('Choose kind');
     fill('Title', 'T');
     expect(save).toBeDisabled();
     fill('Prompt text', 'P');
+    expect(save).toBeDisabled();
+    await fillKind('image');
     expect(save).toBeEnabled();
+  });
+
+  it('filters the list by kind through the API query parameter', async () => {
+    stored = [own('scripty', 'private', { kind: 'script' }), own('vid', 'private', { kind: 'video' })];
+    renderSection();
+    expect(await screen.findByTestId('user-prompt-scripty')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('user-prompts-kind-filter'));
+    await user.click(await screen.findByRole('option', { name: 'Video' }));
+    expect(await screen.findByTestId('user-prompt-vid')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('user-prompt-scripty')).not.toBeInTheDocument());
+    expect(requests.some((request) => request.path === '/api/prompts?kind=video')).toBe(true);
   });
 
   it('shows a localized message, never the raw server error, and keeps the form open when the slug is taken', async () => {
@@ -181,6 +223,7 @@ describe('MyPromptsSection', () => {
     fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
     fill('Title', 'T');
     fill('Prompt text', 'P');
+    await fillKind('general');
     nextFailure = { status: 409, body: { success: false, error: 'duplicate key value violates', code: 'PROMPT_SLUG_TAKEN' } };
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Another public prompt already uses this prompt address.');

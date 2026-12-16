@@ -89,6 +89,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   live_sessions_status_check: LIVE_SESSION_STATUSES,
   live_destinations_status_check: LIVE_DESTINATION_STATUSES,
   live_destinations_provider_check: LIVE_PROVIDERS,
+  user_prompts_kind_check: ['script', 'video', 'image', 'general'],
+  prompt_versions_kind_check: ['script', 'video', 'image', 'general'],
 };
 
 describe('database enum checks match the code', () => {

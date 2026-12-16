@@ -27,9 +27,13 @@ até 200 posts por mês. Esgotadas as vagas, peça uma no Discord.
 
 - **Personas** — agrupe as contas de publicação de uma marca ou personagem, com um cartão de identidade opcional que gera prompts de imagem para a sua ferramenta de imagem.
 - **Bíblia da persona** — quem a persona é (resumo, tom, valores, bordões, o que evitar, pilares de conteúdo), editável no painel e por agentes pela tool MCP `persona_bible`, para todo roteiro soar como o mesmo personagem.
-- **Pipelines de vídeo** — um grafo por persona com papéis de bot (ideias, roteiro, gerar, editar, agendar), fila por nó, aprovação humana com rejeição comentada e limite de voltas. O Post Engineer orquestra as etapas; os bots fazem a mídia.
-- **Modo de aprovação** — o que um agente prepara espera por um humano antes de publicar.
+- **Pipelines de vídeo** — um grafo por persona com papéis de bot (ideias, roteiro, gerar, editar, agendar), fila por nó, gate de aprovação humana com rejeição comentada quando o modelo tem um, e limite de voltas. O Post Engineer orquestra as etapas; os bots fazem a mídia.
+- **Gates do pipeline** — uma etapa de aprovação humana antes do agendamento retém a publicação até o dono decidir no site; não há modo de aprovação na chave de API.
 - **Métricas e experimentos** — views e engajamento por post, retenção do YouTube e comparação de prompts por conta.
+
+**Pipelines** — toda persona nasce com um pipeline: escolha um modelo pronto (`default`, `auto` ou `review-first`), um papel de bot por etapa com sua própria fila (ideador, gerador, editor, publicador), e conecte um agente a uma etapa com a receita de configuração de `/recipes`. Um gate humano, quando o modelo tem um, retém a publicação antes do agendamento até o dono aprovar no site; edite o grafo a qualquer hora no kit da persona.
+
+Trabalhe uma etapa com `pipeline_posts_write` (`claim`, depois `submit` com o claim token); itens chegam à etapa inicial com `pipeline_posts_write (action: enqueue)`, e `pipeline_posts (action: queue)` mostra o que espera sem reivindicar.
 
 > **Instagram, Threads e Facebook:** a Meta ainda não aprovou este site para produção, então essas redes não são self-serve. Para ter acesso, chame a gente no [WhatsApp](https://wa.me/351962248268) que habilitamos manualmente. Elas continuam aparecendo na página de contas conectadas, marcadas com essa restrição.
 - **Agendamento e publicação** — agende posts em todas as redes conectadas

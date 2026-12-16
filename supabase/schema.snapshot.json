@@ -530,6 +530,12 @@
                     "type": "boolean",
                     "default": "false",
                     "notNull": true
+                },
+                {
+                    "name": "kind",
+                    "type": "text",
+                    "default": "'general'::text",
+                    "notNull": true
                 }
             ],
             "policies": {
@@ -537,6 +543,7 @@
             "constraints": {
                 "user_prompts_pkey": "PRIMARY KEY (id)",
                 "user_prompts_body_check": "CHECK (((char_length(body) >= 1) AND (char_length(body) <= 20000)))",
+                "user_prompts_kind_check": "CHECK ((kind = ANY (ARRAY['script'::text, 'video'::text, 'image'::text, 'general'::text])))",
                 "user_prompts_slug_check": "CHECK ((slug ~ '^[a-z0-9][a-z0-9-]{0,63}$'::text))",
                 "user_prompts_title_check": "CHECK (((char_length(title) >= 1) AND (char_length(title) <= 120)))",
                 "user_prompts_visibility_check": "CHECK ((visibility = ANY (ARRAY['private'::text, 'public'::text])))",
@@ -1151,6 +1158,12 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "kind",
+                    "type": "text",
+                    "default": "'general'::text",
+                    "notNull": true
                 }
             ],
             "policies": {
@@ -1158,6 +1171,7 @@
             "constraints": {
                 "prompt_versions_pkey": "PRIMARY KEY (id)",
                 "prompt_versions_body_check": "CHECK ((char_length(body) >= 1))",
+                "prompt_versions_kind_check": "CHECK ((kind = ANY (ARRAY['script'::text, 'video'::text, 'image'::text, 'general'::text])))",
                 "prompt_versions_slug_check": "CHECK ((slug ~ '^[a-z0-9][a-z0-9-]{0,63}$'::text))",
                 "prompt_versions_title_check": "CHECK (((char_length(title) >= 1) AND (char_length(title) <= 120)))",
                 "prompt_versions_source_check": "CHECK ((source = ANY (ARRAY['official'::text, 'user'::text])))",

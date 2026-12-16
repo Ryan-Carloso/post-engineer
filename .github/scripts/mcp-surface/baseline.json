@@ -1,10 +1,7 @@
 {
   "purpose": "Bytes each tool costs in tools/list. Only ever goes down: raising an entry is a deliberate change reviewed with the reason in the pull request.",
   "toolCount": 25,
-  "totalBytes": 66863,
-  "verbNamedWriteTools": [
-    "publish_video"
-  ],
+  "totalBytes": 67693,
   "tools": {
     "accounts": 1382,
     "accounts_write": 2982,
@@ -18,12 +15,12 @@
     "persona_memory": 1773,
     "persona_memory_write": 2099,
     "personas": 1395,
-    "personas_write": 6519,
+    "personas_write": 6842,
     "pipeline_posts": 902,
     "pipeline_posts_write": 5187,
     "posts": 2036,
-    "prompts": 3034,
-    "prompts_write": 2580,
+    "prompts": 3254,
+    "prompts_write": 2802,
     "publish_video": 9973,
     "schedules": 1260,
     "schedules_write": 3321,

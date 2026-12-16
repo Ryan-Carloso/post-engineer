@@ -12,7 +12,6 @@ interface PipelineCanvasProps {
   nodes: PipelineFlowNode[];
   edges: Edge[];
   disabled: boolean;
-  rejectLabel: string;
   zoomInLabel: string;
   zoomOutLabel: string;
   fitKey?: number;
@@ -27,7 +26,6 @@ interface PipelineCanvasProps {
 }
 
 const FORWARD_STROKE = '#3f6fb5';
-const REJECT_STROKE = '#f87171';
 const LABEL_FILL = '#cbd6e6';
 const LABEL_BG = '#0b1322';
 const FIT_PADDING = { top: 80, left: 28, right: 28, bottom: 48 };
@@ -48,7 +46,6 @@ export function PipelineCanvas({
   nodes,
   edges,
   disabled,
-  rejectLabel,
   zoomInLabel,
   zoomOutLabel,
   fitKey = 0,
@@ -72,35 +69,24 @@ export function PipelineCanvas({
     const frame = requestAnimationFrame(() => void flow.current?.fitView({ duration: 200, padding }));
     return () => cancelAnimationFrame(frame);
   }, [fitKey, configOpen]);
-  const styled: Edge[] = edges.map((edge) => {
-    const selected = edge.id === selectedEdgeId;
-    const width = selected ? 2.5 : 1.75;
-    if (edge.data?.kind === 'reject') {
+  const styled: Edge[] = edges
+    .filter((edge) => edge.data?.kind !== 'reject')
+    .map((edge) => {
+      const selected = edge.id === selectedEdgeId;
+      const width = selected ? 2.5 : 1.75;
+      const label = edgeLabel(edge);
       return {
         ...edge,
         type: 'pipeline',
         selected,
-        label: rejectLabel,
-        style: { stroke: REJECT_STROKE, strokeDasharray: '6 4', strokeWidth: width },
-        labelStyle: { fill: REJECT_STROKE, fontSize: 11, fontWeight: 600 },
-        labelBgStyle: { fill: LABEL_BG, stroke: '#5b2a2a', strokeWidth: 1 },
-        labelBgPadding: [6, 4] as [number, number],
+        label: label.text,
+        style: { stroke: label.stroke, strokeWidth: width, opacity: 0.95 },
+        labelStyle: { fill: LABEL_FILL, fontSize: 10.5, fontWeight: 600 },
+        labelBgStyle: { fill: LABEL_BG, stroke: '#26324a', strokeWidth: 1 },
+        labelBgPadding: [8, 4] as [number, number],
         labelBgBorderRadius: 999,
       };
-    }
-    const label = edgeLabel(edge);
-    return {
-      ...edge,
-      type: 'pipeline',
-      selected,
-      label: label.text,
-      style: { stroke: label.stroke, strokeWidth: width, opacity: 0.95 },
-      labelStyle: { fill: LABEL_FILL, fontSize: 10.5, fontWeight: 600 },
-      labelBgStyle: { fill: LABEL_BG, stroke: '#26324a', strokeWidth: 1 },
-      labelBgPadding: [8, 4] as [number, number],
-      labelBgBorderRadius: 999,
-    };
-  });
+    });
   return (
     <div className="relative size-full" data-testid="pipeline-canvas">
       {toolbar ? <div className="absolute top-3 left-3 z-10">{toolbar}</div> : null}

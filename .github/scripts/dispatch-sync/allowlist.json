@@ -22,5 +22,11 @@
     "sink": "slot-update",
     "kind": "synced-by-caller",
     "reason": "updateSlot is the publisher's outcome write: the interval tick needs no alarm and the fired path re-syncs the slot in lib/publisher/run-one.ts after publishSlot returns"
+  },
+  {
+    "file": "apps/web/app/api/persona/rollback-created.ts",
+    "sink": "slot-delete",
+    "kind": "no-alarm-needed",
+    "reason": "rollbackCreatedPersona deletes the new persona's scheduled_posts only while deleting its schedules and the persona itself after a failed creation step; a wake-up alarm firing for a deleted slot finds no slot and needs no alarm"
   }
 ]

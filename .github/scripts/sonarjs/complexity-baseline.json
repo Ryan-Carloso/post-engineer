@@ -24,7 +24,7 @@
   "apps/web/app/oauth/token/route.ts": 27,
   "apps/web/app/recipes/components/my-prompts-section.tsx": 20,
   "apps/web/app/recipes/components/prompt-version-history.tsx": 23,
-  "apps/web/app/recipes/components/prompt-version-row.tsx": 18,
+  "apps/web/app/recipes/components/prompt-version-row.tsx": 17,
   "apps/web/app/recipes/components/user-prompt-detail.tsx": 21,
   "apps/web/lib/__tests__/definer-function-grants.node.test.ts": 18,
   "apps/web/lib/__tests__/support/fake-user-prompts-db.ts": 29,

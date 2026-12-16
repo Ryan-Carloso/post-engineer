@@ -98,9 +98,9 @@ describe('listUserPromptVersions', () => {
     const { db, promptId } = await seedHistory(['a', 'b', 'c']);
     db.queries.length = 0;
     await listUserPromptVersions(db.client, promptId, { limit: 2, before: 3 });
-    const query = db.queries.find((entry) => entry.includes('select id, version, title, body, created_at'));
+    const query = db.queries.find((entry) => entry.includes('select id, version, title, body, kind, created_at'));
     expect(query).toBe(
-      `prompt_versions select id, version, title, body, created_at eq prompt_id=${promptId} lt version=3 order version desc limit 3`,
+      `prompt_versions select id, version, title, body, kind, created_at eq prompt_id=${promptId} lt version=3 order version desc limit 3`,
     );
   });
 
@@ -197,6 +197,40 @@ describe('restoreUserPromptVersion', () => {
     expect(outcome.kind).toBe('unchanged');
     expect(db.versions).toHaveLength(3);
     expect(db.queries.some((entry) => entry.startsWith('update'))).toBe(false);
+  });
+
+  it('restores body and kind when only the kind differs from the current version', async () => {
+    const { db } = await seedHistory(['one']);
+    await updateOwnUserPrompt(db.client, ALICE, 'mine', { kind: 'video' });
+    const outcome = await restoreUserPromptVersion(db.client, ALICE, 'mine', 1, 2);
+    expect(outcome.kind).toBe('restored');
+    expect(db.rows[0]).toMatchObject({ body: 'one', kind: 'general' });
+    expect(db.versions.map((entry) => [entry.version, entry.body, entry.kind])).toEqual([
+      [1, 'one', 'general'],
+      [2, 'one', 'video'],
+      [3, 'one', 'general'],
+    ]);
+  });
+
+  it('restores a legacy version without kind as general', async () => {
+    const { db, promptId } = await seedHistory(['one']);
+    await updateOwnUserPrompt(db.client, ALICE, 'mine', { kind: 'script' });
+    (db.versions[0] as { kind?: string }).kind = undefined;
+    const outcome = await restoreUserPromptVersion(db.client, ALICE, 'mine', 1, 2);
+    expect(outcome.kind).toBe('restored');
+    expect(db.rows[0].kind).toBe('general');
+    const detail = await getUserPromptVersion(db.client, promptId, 1);
+    expect(detail).toMatchObject({ kind: 'general' });
+  });
+
+  it('carries kind on version list entries', async () => {
+    const { db, promptId } = await seedHistory(['one']);
+    await updateOwnUserPrompt(db.client, ALICE, 'mine', { kind: 'image' });
+    const page = await listUserPromptVersions(db.client, promptId, { limit: 20 });
+    expect(page.versions.map((entry) => [entry.version, entry.kind])).toEqual([
+      [2, 'image'],
+      [1, 'general'],
+    ]);
   });
 
   it('re-checks updated_at inside the update and answers conflict after a concurrent write', async () => {

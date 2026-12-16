@@ -57,6 +57,20 @@ select pg_temp.expect_value(
     where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'$$,
   '1:Versioned:First body,2:Renamed:Second body', 'a new body records the next version and keeps the old one');
 
+select pg_temp.expect_value(
+  $$select string_agg(version::text || ':' || kind, ',' order by version) from public.prompt_versions
+    where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'$$,
+  '1:general,2:general', 'versions recorded before any kind choice carry general (141)');
+
+update public.user_prompts set kind = 'video' where id = 'dddddddd-dddd-dddd-dddd-dddddddddd01';
+select pg_temp.expect_value(
+  $$select version::text || ':' || kind || ':' || body from public.prompt_versions
+    where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01' order by version desc limit 1$$,
+  '3:video:Second body', 'a kind-only update records a version with the new kind and the same body (141)');
+
+select pg_temp.expect_state(
+  $$update public.prompt_versions set kind = 'image' where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'$$,
+  '55000', 'a version kind cannot change (141)');
 select pg_temp.expect_state(
   $$update public.prompt_versions set body = 'tampered' where prompt_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'$$,
   '55000', 'a version body cannot change');
@@ -69,7 +83,7 @@ delete from public.user_prompts where id = 'dddddddd-dddd-dddd-dddd-dddddddddd01
 select pg_temp.expect_value(
   $$select count(*)::text from public.prompt_versions
     where slug = 'versioned' and owner_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and prompt_id is null$$,
-  '2', 'deleting a prompt keeps its versions, unlinked');
+  '3', 'deleting a prompt keeps its versions, unlinked');
 
 select pg_temp.expect_value(
   $$select (to_regprocedure('public.ensure_official_prompt_version(text, text, text)') is null)::text$$,
