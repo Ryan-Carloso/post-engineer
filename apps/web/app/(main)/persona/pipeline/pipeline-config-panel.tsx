@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { Switch } from '@/components/ui/switch';
+import { useCopyText } from '@/lib/use-copy-text';
 import type { PersonaPipelineGraph, PipelineNode } from '@/lib/contracts/persona-pipeline';
 import { useI18n } from '@/lib/i18n/provider';
 import { buildMcpInstallSnippet } from '@/lib/mcp-install-prompt';
@@ -42,7 +42,7 @@ function NodeRecipeSection({
   disabled: boolean;
 }) {
   const { t, locale } = useI18n();
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyText();
   const stepRecipe = personaId === undefined ? null : buildSetupRecipe({
     personaId,
     personaName: personaName === undefined ? personaId : personaName,
@@ -52,9 +52,6 @@ function NodeRecipeSection({
     mcpInstallSnippet: buildMcpInstallSnippet(locale),
     locale,
   });
-  useEffect(() => {
-    setCopied(false);
-  }, [stepRecipe, selected.id]);
   if (selected.type === 'human_approval') {
     return (
       <p data-testid="pipeline-gate-note" className="text-[11px] leading-4 text-[#a8b6dc]">
@@ -75,10 +72,7 @@ function NodeRecipeSection({
         type="button"
         data-testid="pipeline-copy-recipe"
         disabled={disabled}
-        onClick={() => {
-          if (typeof navigator.clipboard?.writeText !== 'function') return;
-          void navigator.clipboard.writeText(stepRecipe).then(() => setCopied(true)).catch(() => setCopied(false));
-        }}
+        onClick={() => copy(stepRecipe)}
         className="text-[11px] font-medium text-[#8cb4ff] disabled:opacity-60"
       >
         {copied ? t('personaPipeline.setupRecipeCopied') : t('personaPipeline.setupRecipeCopy')}
@@ -153,6 +147,7 @@ export function PipelineConfigPanel({ personaId, personaName, pipelineSlug, temp
           </label>
           <p className="text-[11px] leading-4 text-[#7c89ad]">{t('personaPipeline.claimLeaseHint')}</p>
           <NodeRecipeSection
+            key={selected.id}
             selected={selected}
             personaId={personaId}
             personaName={personaName}
