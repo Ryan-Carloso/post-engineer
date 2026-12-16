@@ -241,6 +241,35 @@ function describeIssues(issues: readonly z.core.$ZodIssue[], action: string, spe
   return `${parts.join('; ')}. ${fieldsLine(action, spec)}`;
 }
 
+function absorbField(
+  fields: Record<string, unknown>,
+  seenCanonical: Map<string, { key: string; value: unknown }>,
+  key: string,
+  value: unknown,
+  spec: ActionShape,
+  groups: readonly (readonly string[])[],
+  rest: Record<string, unknown>,
+): string | null {
+  const canonical = synonymOf(key, spec, groups);
+  const resolved = canonical ?? key;
+  const previous = seenCanonical.get(resolved);
+  const conflict = previous === undefined ? null : synonymConflict(previous, key, value);
+  if (previous === undefined) seenCanonical.set(resolved, { key, value });
+  if (canonical === undefined) fields[key] = value;
+  else if (!(canonical in rest)) fields[canonical] = value;
+  return conflict;
+}
+
+function synonymConflict(
+  previous: { key: string; value: unknown },
+  key: string,
+  value: unknown,
+): string | null {
+  if (previous.key === key || previous.value === value) return null;
+  if (JSON.stringify(previous.value) === JSON.stringify(value)) return null;
+  return `"${previous.key}" and "${key}" name the same field but carry different values`;
+}
+
 export function byAction<TSpecs extends ActionSpecs>(
   handlers: ActionHandlers<TSpecs>,
   allSpecs: TSpecs,
@@ -290,20 +319,8 @@ export function byAction<TSpecs extends ActionSpecs>(
     const conflicts: string[] = [];
     const seenCanonical = new Map<string, { key: string; value: unknown }>();
     for (const [key, value] of Object.entries(rest)) {
-      const canonical = synonymOf(key, spec, groups);
-      const resolved = canonical ?? key;
-      const previous = seenCanonical.get(resolved);
-      if (
-        previous !== undefined &&
-        previous.key !== key &&
-        previous.value !== value &&
-        JSON.stringify(previous.value) !== JSON.stringify(value)
-      ) {
-        conflicts.push(`"${previous.key}" and "${key}" name the same field but carry different values`);
-      }
-      if (previous === undefined) seenCanonical.set(resolved, { key, value });
-      if (canonical === undefined) fields[key] = value;
-      else if (!(canonical in rest)) fields[canonical] = value;
+      const conflict = absorbField(fields, seenCanonical, key, value, spec, groups, rest);
+      if (conflict !== null) conflicts.push(conflict);
     }
     if (conflicts.length > 0) {
       return errorResponse(`Error in ${tool} · ${action}: ${conflicts[0]}. Send only one of them.`);

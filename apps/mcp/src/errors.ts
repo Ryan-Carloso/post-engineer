@@ -95,6 +95,12 @@ function listedErrorMessages(value: unknown): string[] {
   });
 }
 
+function listedErrorDetail(errors: unknown, hasTopLevelError: boolean): string | null {
+  const listed = listedErrorMessages(errors);
+  if (listed.length > 1 || (listed.length === 1 && !hasTopLevelError)) return listed.join(' ');
+  return null;
+}
+
 export function readApiFailure(errorText: string): {
   detail: string;
   code: string | null;
@@ -117,9 +123,9 @@ export function readApiFailure(errorText: string): {
         detail = truncateDetail(topLevelError);
         hasTopLevelError = true;
       }
-      const listed = listedErrorMessages(record.errors);
-      if (listed.length > 1 || (listed.length === 1 && !hasTopLevelError)) {
-        detail = truncateDetail(listed.join(' '));
+      const listedText = listedErrorDetail(record.errors, hasTopLevelError);
+      if (listedText !== null) {
+        detail = truncateDetail(listedText);
       }
       if (typeof record.code === 'string') code = record.code;
       if (typeof record.field === 'string') field = record.field;

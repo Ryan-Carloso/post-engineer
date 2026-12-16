@@ -14,6 +14,15 @@ export interface LibraryImageOptions {
   maxImages?: number;
 }
 
+function apiErrorSuffix(error: unknown): string {
+  if (!(error instanceof ApiError)) return '';
+  const parts = [`status=${error.status}`];
+  if (error.code !== null) parts.push(`code=${error.code}`);
+  if (error.field !== null) parts.push(`field=${error.field}`);
+  if (error.retryAfterSeconds !== null) parts.push(`retryAfterSeconds=${error.retryAfterSeconds}`);
+  return ` [${parts.join(' ')}]`;
+}
+
 export async function handleLibraryCall<Result>(
   clientCall: () => Promise<Result>,
   errorVerb: string,
@@ -34,20 +43,11 @@ export async function handleLibraryCall<Result>(
     }
     return { content };
   } catch (error) {
-    const suffix =
-      error instanceof ApiError
-        ? [
-            `status=${error.status}`,
-            ...(error.code !== null ? [`code=${error.code}`] : []),
-            ...(error.field !== null ? [`field=${error.field}`] : []),
-            ...(error.retryAfterSeconds !== null ? [`retryAfterSeconds=${error.retryAfterSeconds}`] : []),
-          ].join(' ')
-        : '';
     return {
       content: [
         {
           type: 'text',
-          text: `Error ${errorVerb}: ${sanitizeEngineError(getErrorMessage(error))}${suffix === '' ? '' : ` [${suffix}]`}`,
+          text: `Error ${errorVerb}: ${sanitizeEngineError(getErrorMessage(error))}${apiErrorSuffix(error)}`,
         },
       ],
       isError: true,
