@@ -168,6 +168,13 @@ export async function getSlotPost(
   if (!inPersonaScope(personaScope, scheduleRow.persona_id)) return null;
 
   const promptVersionId = row.prompt_version_id ?? null;
+  let thumbnailPromise: Promise<string | null> = Promise.resolve(null);
+  if ((scheduleRow.providers ?? []).includes('youtube')) {
+    const thumbnailClient = row.thumbnail_upload_id === null || row.thumbnail_upload_id === undefined
+      ? supabase
+      : createSupabaseServiceClient();
+    thumbnailPromise = resolveCustomThumbnailUrl(thumbnailClient, row.id, userId, row);
+  }
   const [personaRow, prompt, script, metrics, liveMetrics, customThumbnailUrl, media, nativeAccounts] = await Promise.all([
     scheduleRow.persona_id === null
       ? Promise.resolve(null)
@@ -180,9 +187,7 @@ export async function getSlotPost(
       ? readPostMetrics(supabase, row.id, userId, personaScope, scheduleRow.persona_id, row.published_at)
       : Promise.resolve<PostMetricsWindow[]>([]),
     readSlotLiveMetrics(userId, row, scheduleRow.persona_id),
-    (scheduleRow.providers ?? []).includes('youtube')
-      ? resolveCustomThumbnailUrl(supabase, row.id, userId, row)
-      : Promise.resolve(null),
+    thumbnailPromise,
     row.media_kind === 'upload' || row.media_kind === 'image'
       ? resolveSlotMedia(createSupabaseServiceClient(), row.id, userId, row)
       : Promise.resolve(null),
