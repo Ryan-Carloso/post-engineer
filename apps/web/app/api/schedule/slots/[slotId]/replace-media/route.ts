@@ -30,7 +30,7 @@ async function readUploadId(request: Request): Promise<string | NextResponse> {
   try {
     body = await request.json();
   } catch {
-    return apiErrorResponse(400, 'Request body must be valid JSON.', { route: ROUTE });
+    return apiErrorResponse(400, 'Request body must be valid JSON.', { route: ROUTE, field: 'body' });
   }
   const uploadId = (body as { uploadId?: unknown } | null)?.uploadId;
   if (typeof uploadId !== 'string' || !UUID_PATTERN.test(uploadId)) {

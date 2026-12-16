@@ -55,21 +55,21 @@ export interface MetricsQuery {
   postId: string | null;
 }
 
-type MetricsParseResult = { ok: true; query: MetricsQuery } | { ok: false; error: string };
+type MetricsParseResult = { ok: true; query: MetricsQuery } | { ok: false; error: string; field: string };
 
-function readOptional(params: URLSearchParams, key: string): string | null | { error: string } {
+function readOptional(params: URLSearchParams, key: string): string | null | { error: string; field: string } {
   const all = params.getAll(key);
   if (all.length === 0) return null;
-  if (all.length > 1) return { error: `Duplicate ${key} parameter.` };
+  if (all.length > 1) return { error: `Duplicate ${key} parameter.`, field: key };
   const value = all[0];
-  if (value === '') return { error: `Empty ${key} parameter.` };
-  if (value.length > METRICS_FILTER_MAX_LENGTH) return { error: `${key} is too long.` };
+  if (value === '') return { error: `Empty ${key} parameter.`, field: key };
+  if (value.length > METRICS_FILTER_MAX_LENGTH) return { error: `${key} is too long.`, field: key };
   return value;
 }
 
 export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
   for (const key of params.keys()) {
-    if (!KNOWN_PARAMS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.` };
+    if (!KNOWN_PARAMS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.`, field: key };
   }
   const window = readOptional(params, 'window');
   const persona = readOptional(params, 'persona');
@@ -77,17 +77,17 @@ export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
   const provider = readOptional(params, 'provider');
   const post = readOptional(params, 'post');
   for (const value of [window, persona, account, provider, post]) {
-    if (typeof value === 'object' && value !== null) return { ok: false, error: value.error };
+    if (typeof value === 'object' && value !== null) return { ok: false, error: value.error, field: value.field };
   }
-  if (!isReadableMetricsWindow(window)) return { ok: false, error: 'window must be 3d, 7d or 28d.' };
+  if (!isReadableMetricsWindow(window)) return { ok: false, error: 'window must be 3d, 7d or 28d.', field: 'window' };
   if (typeof persona === 'string' && persona !== METRICS_NONE && !UUID.test(persona)) {
-    return { ok: false, error: `persona must be a uuid or ${METRICS_NONE}.` };
+    return { ok: false, error: `persona must be a uuid or ${METRICS_NONE}.`, field: 'persona' };
   }
   if (typeof provider === 'string' && !isSocialProvider(provider)) {
-    return { ok: false, error: 'Unknown provider.' };
+    return { ok: false, error: 'Unknown provider.', field: 'provider' };
   }
   if (typeof post === 'string' && !UUID.test(post)) {
-    return { ok: false, error: 'post must be a uuid.' };
+    return { ok: false, error: 'post must be a uuid.', field: 'post' };
   }
   return {
     ok: true,
@@ -107,11 +107,11 @@ export interface Last24hQuery {
   provider: SocialProvider | null;
 }
 
-type Last24hParseResult = { ok: true; query: Last24hQuery } | { ok: false; error: string };
+type Last24hParseResult = { ok: true; query: Last24hQuery } | { ok: false; error: string; field: string };
 
 export function parseLast24hQuery(params: URLSearchParams): Last24hParseResult {
   for (const key of params.keys()) {
-    if (!LAST_24H_FILTERS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.` };
+    if (!LAST_24H_FILTERS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.`, field: key };
   }
   const withWindow = new URLSearchParams(params);
   withWindow.set('window', '3d');
@@ -204,15 +204,22 @@ export function publishFailuresSearchParams(query: PublishFailuresQuery): URLSea
 
 export function parseRetentionCurveQuery(
   params: URLSearchParams,
-): { account: string; video: string } | { error: string } {
+): { account: string; video: string } | { error: string; field: string } {
   for (const key of params.keys()) {
-    if (key !== 'account' && key !== 'video') return { error: `Unknown parameter: ${key}.` };
+    if (key !== 'account' && key !== 'video') return { error: `Unknown parameter: ${key}.`, field: key };
   }
   const account = params.getAll('account');
   const video = params.getAll('video');
-  if (account.length !== 1 || video.length !== 1) return { error: 'account and video are each required once.' };
-  if (account[0] === '' || account[0].length > METRICS_FILTER_MAX_LENGTH) return { error: 'Invalid account.' };
-  if (!YOUTUBE_VIDEO_ID.test(video[0])) return { error: 'Invalid video.' };
+  if (account.length !== 1 || video.length !== 1) {
+    return {
+      error: 'account and video are each required once.',
+      field: account.length !== 1 ? 'account' : 'video',
+    };
+  }
+  if (account[0] === '' || account[0].length > METRICS_FILTER_MAX_LENGTH) {
+    return { error: 'Invalid account.', field: 'account' };
+  }
+  if (!YOUTUBE_VIDEO_ID.test(video[0])) return { error: 'Invalid video.', field: 'video' };
   return { account: account[0], video: video[0] };
 }
 

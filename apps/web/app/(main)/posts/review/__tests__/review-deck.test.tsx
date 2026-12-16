@@ -31,8 +31,17 @@ vi.mock('@/lib/api-approval', () => ({
   useRejectSlotMutation: () => ({ mutate: rejectMutate, isPending: false, isError: false }),
 }));
 
+const notifyMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/error-toast', () => ({
+  useErrorToast: () => ({ notify: notifyMock }),
+}));
+
 vi.mock('../../reschedule-editor', () => ({
   RescheduleEditor: ({ slotId }: { slotId: string }) => <div data-testid="reschedule-editor">{slotId}</div>,
+}));
+
+vi.mock('@/lib/api-slot-reschedule', () => ({
+  useRescheduleSlotMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
 
 vi.mock('next/image', () => ({
@@ -105,6 +114,7 @@ describe('ReviewDeck', () => {
     vi.clearAllMocks();
     approveMutate.mockReset();
     rejectMutate.mockReset();
+    notifyMock.mockReset();
     queueState.slots = [];
     queueState.count = 0;
     queueState.isLoading = false;
@@ -303,6 +313,22 @@ describe('ReviewDeck', () => {
     expect(screen.getByTestId('review-card')).toHaveAttribute('data-slot-id', 'slot-a');
     expect(screen.getByTestId('review-error').textContent).toBe('posts.reviewMediaGone');
     expect(screen.queryByText(RAW)).not.toBeInTheDocument();
+  });
+
+  it('notifies the error toast when a staged decision commit fails', () => {
+    queueState.slots = [slot({ id: 'slot-a' }), slot({ id: 'slot-b' })];
+    queueState.count = 2;
+    const failure = new HttpStatusError('approve blew up', 409, 'SLOT_CONFLICT');
+    failMutation(approveMutate, failure);
+    renderDeck();
+
+    fireEvent.click(screen.getByTestId('review-approve'));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(notifyMock).toHaveBeenCalledTimes(1);
+    expect(notifyMock).toHaveBeenCalledWith(failure);
   });
 
   it('shows the expired copy when the active card approve failed with SLOT_EXPIRED', () => {

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
+import { useRescheduleSlotMutation } from '@/lib/api-slot-reschedule';
 import type { SlotDetailPayload } from '@/lib/api';
 import { RescheduleEditor } from '../reschedule-editor';
 
@@ -15,7 +16,23 @@ export const RescheduleSection = ({
   publishMode: SlotDetailPayload['schedule']['publishMode'];
 }) => {
   const { t } = useI18n();
+  const reschedule = useRescheduleSlotMutation();
   const [editing, setEditing] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  const handleSave = (slotAt: string) => {
+    setSaveFailed(false);
+    setEditing(false);
+    reschedule.mutate(
+      { slotId: slot.id, slotAt },
+      {
+        onError: () => {
+          setSaveFailed(true);
+          setEditing(true);
+        },
+      },
+    );
+  };
 
   const failed = slot.status === 'failed';
   const mediaGone = failed && slot.retry === 'media_expired';
@@ -33,11 +50,16 @@ export const RescheduleSection = ({
       {failed && !editing && <p className="mt-2 text-xs text-muted-foreground">{t('posts.rescheduleFailedHint')}</p>}
       {editing ? (
         <RescheduleEditor
+          key={saveFailed ? 'reschedule-error' : 'reschedule-edit'}
           slotId={slot.id}
           slotAt={slot.slotAt}
           timezone={timezone}
-          onDone={() => setEditing(false)}
-          onCancel={() => setEditing(false)}
+          onSave={handleSave}
+          onCancel={() => {
+            setSaveFailed(false);
+            setEditing(false);
+          }}
+          initialError={saveFailed}
         />
       ) : (
         <button

@@ -139,8 +139,8 @@ export function createVideoMetadata(options: YouTubeUploadOptions): YouTubeVideo
   return {
     snippet: {
       title: options.title,
-      description: options.description || '',
-      tags: options.tags || [],
+      ...(options.description !== undefined ? { description: options.description } : {}),
+      ...(options.tags !== undefined ? { tags: options.tags } : {}),
       categoryId: options.categoryId || '22'
     },
     status: {

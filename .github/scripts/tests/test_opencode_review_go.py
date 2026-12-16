@@ -64,15 +64,15 @@ def test_go_provider_reads_its_key_from_env(tmp_path):
     providers = configure(
         tmp_path,
         REVIEW_MODELS="opencode/c",
-        REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash",
+        REVIEW_PRIMARY_MODEL="opencode-go/subq-savant-1.4-free",
         OPENCODE_GO_API_KEY=GO_KEY,
     )
     assert providers["opencode-go"]["options"] == {
         "baseURL": "https://opencode.ai/zen/go/v1",
         "apiKey": "{env:OPENCODE_GO_API_KEY}",
     }
-    assert providers["opencode-go"]["models"]["deepseek-v4.1-flash"] == {
-        "name": "deepseek-v4.1-flash",
+    assert providers["opencode-go"]["models"]["subq-savant-1.4-free"] == {
+        "name": "subq-savant-1.4-free",
         "options": {"reasoningEffort": "high"},
     }
 
@@ -80,8 +80,8 @@ def test_go_provider_reads_its_key_from_env(tmp_path):
 def test_go_provider_is_left_out_without_its_key(tmp_path):
     providers = configure(
         tmp_path,
-        REVIEW_MODELS="opencode-go/deepseek-v4.1-flash,openrouter/a/b",
-        REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash",
+        REVIEW_MODELS="opencode-go/subq-savant-1.4-free,openrouter/a/b",
+        REVIEW_PRIMARY_MODEL="opencode-go/subq-savant-1.4-free",
         OPENROUTER_API_KEY="x",
     )
     assert list(providers) == ["openrouter"]
@@ -90,8 +90,8 @@ def test_go_provider_is_left_out_without_its_key(tmp_path):
 def test_other_providers_keep_their_own_key_next_to_go(tmp_path):
     providers = configure(
         tmp_path,
-        REVIEW_MODELS="opencode-go/deepseek-v4.1-flash,openrouter/a/b,opencode/c",
-        REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash",
+        REVIEW_MODELS="opencode-go/subq-savant-1.4-free,openrouter/a/b,opencode/c",
+        REVIEW_PRIMARY_MODEL="opencode-go/subq-savant-1.4-free",
         OPENCODE_GO_API_KEY=GO_KEY,
         OPENROUTER_API_KEY="x",
         OPENCODE_ZEN_API_KEY="y",
@@ -160,7 +160,7 @@ def test_go_secret_is_masked_when_configured():
 
 def test_the_go_model_goes_first_and_is_not_part_of_the_fallback_race():
     env = workflow()["env"]
-    assert env["REVIEW_PRIMARY_MODEL"] == "opencode-go/deepseek-v4.1-flash"
+    assert env["REVIEW_PRIMARY_MODEL"] == "opencode-go/subq-savant-1.4-free"
     assert "opencode-go/" not in env["REVIEW_MODELS"]
 
 
@@ -172,18 +172,18 @@ def race_head_start_block() -> str:
 def test_go_model_gets_head_start_when_key_is_set():
     result = subprocess.run(
         ["bash", "-c", f'set -euo pipefail\n{race_head_start_block()}\necho "first=${{REVIEW_FIRST_MODEL:-}}"'],
-        env=clean_env(REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash", OPENCODE_GO_API_KEY=GO_KEY),
+        env=clean_env(REVIEW_PRIMARY_MODEL="opencode-go/subq-savant-1.4-free", OPENCODE_GO_API_KEY=GO_KEY),
         capture_output=True,
         text=True,
         check=True,
     )
-    assert result.stdout.splitlines()[-1] == "first=opencode-go/deepseek-v4.1-flash"
+    assert result.stdout.splitlines()[-1] == "first=opencode-go/subq-savant-1.4-free"
 
 
 def test_no_head_start_and_no_go_claim_when_key_is_missing():
     result = subprocess.run(
         ["bash", "-c", f'set -euo pipefail\n{race_head_start_block()}\necho "first=${{REVIEW_FIRST_MODEL:-}}"'],
-        env=clean_env(REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash"),
+        env=clean_env(REVIEW_PRIMARY_MODEL="opencode-go/subq-savant-1.4-free"),
         capture_output=True,
         text=True,
         check=True,

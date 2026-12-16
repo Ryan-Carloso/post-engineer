@@ -1,6 +1,7 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/provider';
+import { Button } from '@/components/ui/button';
 import { AlertIcon, ChartIcon, SpinnerIcon } from '@/lib/ui';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/providers/registry';
@@ -59,7 +60,7 @@ export function TruncatedCaption({ truncated, limit }: { truncated: boolean; lim
   return <p className="mt-1 text-xs text-muted-text">{t('metrics.chartsTruncated', { limit })}</p>;
 }
 
-export function ChartState({ isLoading, isError, isEmpty, children }: { isLoading: boolean; isError: boolean; isEmpty: boolean; children: React.ReactNode }): React.ReactElement {
+export function ChartState({ isLoading, isError, isEmpty, onRetry, children }: { isLoading: boolean; isError: boolean; isEmpty: boolean; onRetry?: () => void; children: React.ReactNode }): React.ReactElement {
   const { t } = useI18n();
   if (isLoading) {
     return (
@@ -74,6 +75,11 @@ export function ChartState({ isLoading, isError, isEmpty, children }: { isLoadin
       <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-line bg-surface px-6 py-12 text-center">
         <span className="flex size-11 items-center justify-center rounded-full bg-destructive-soft text-destructive [&>svg]:size-5"><AlertIcon /></span>
         <p className="max-w-md text-sm text-ink-soft">{t('metrics.loadError')}</p>
+        {onRetry !== undefined && (
+          <Button type="button" size="sm" variant="outline" data-testid="metrics-charts-retry" onClick={onRetry}>
+            {t('metrics.retry')}
+          </Button>
+        )}
       </div>
     );
   }

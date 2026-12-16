@@ -269,6 +269,7 @@ const BASE_PROPS = {
   rowTitle: (item: MetricsRowView): string => item.externalId,
   onSelectRow: vi.fn(),
   publishFailures: EMPTY_PUBLISH_FAILURES,
+  onRetry: vi.fn(),
 };
 
 function renderCharts(rows: MetricsRowView[], props: Partial<typeof BASE_PROPS> = {}): void {
@@ -312,6 +313,15 @@ describe('MetricsCharts', () => {
       publishFailures: { ...EMPTY_PUBLISH_FAILURES, isError: true },
     });
     expect(screen.getAllByText('metrics.loadError')).toHaveLength(6);
+  });
+
+  it('offers retry on the chart error states and calls onRetry', () => {
+    const onRetry = vi.fn();
+    renderCharts([row()], { isError: true, onRetry });
+    const retryButtons = screen.getAllByTestId('metrics-charts-retry');
+    expect(retryButtons).toHaveLength(3);
+    fireEvent.click(retryButtons[0]);
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('shows the empty state when nothing is plottable', () => {

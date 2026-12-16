@@ -40,14 +40,25 @@ function internalError(route: string, message: string): NextResponse {
   return apiErrorResponse(500, message, { route, code: ERROR_CODES.INTERNAL_ERROR });
 }
 
-async function resolveOwnedMemory(request: Request, context: RouteContext, route: string): Promise<OwnedMemory | NextResponse> {
+async function resolveMemoryAuth(
+  request: Request,
+  context: RouteContext,
+  route: string,
+): Promise<{ auth: PersonaRouteAuth; id: string } | NextResponse> {
   const auth = await personaRouteSession(request, route);
   if (auth instanceof NextResponse) return auth;
   const limited = await applyRateLimit(request, RATE_LIMITS.personaWrite, auth.userId);
   if (limited) return limited;
   const { id } = await context.params;
   if (!isUuid(id)) return personaValidationError(route, 'id must be a UUID.', 'id');
+  return { auth, id };
+}
 
+async function lookupOwnedMemory(
+  auth: PersonaRouteAuth,
+  id: string,
+  route: string,
+): Promise<OwnedMemory | NextResponse> {
   const supabase = createSupabaseServiceClient();
   const { data, error } = await supabase
     .from('persona_memories')
@@ -66,12 +77,14 @@ async function resolveOwnedMemory(request: Request, context: RouteContext, route
 }
 
 async function patchHandler(request: Request, context: RouteContext): Promise<NextResponse> {
-  const owned = await resolveOwnedMemory(request, context, PATCH_ROUTE);
-  if (owned instanceof NextResponse) return owned;
+  const resolved = await resolveMemoryAuth(request, context, PATCH_ROUTE);
+  if (resolved instanceof NextResponse) return resolved;
   const raw = await readJsonObject(request, PATCH_ROUTE);
   if (raw instanceof NextResponse) return raw;
   const body = UpdatePersonaMemoryBodySchema.safeParse(raw);
   if (!body.success) return personaValidationError(PATCH_ROUTE, firstIssue(body.error, ''), 'body');
+  const owned = await lookupOwnedMemory(resolved.auth, resolved.id, PATCH_ROUTE);
+  if (owned instanceof NextResponse) return owned;
 
   const { data, error } = await owned.supabase
     .from('persona_memories')
@@ -90,7 +103,9 @@ async function patchHandler(request: Request, context: RouteContext): Promise<Ne
 }
 
 async function deleteHandler(request: Request, context: RouteContext): Promise<NextResponse> {
-  const owned = await resolveOwnedMemory(request, context, DELETE_ROUTE);
+  const resolved = await resolveMemoryAuth(request, context, DELETE_ROUTE);
+  if (resolved instanceof NextResponse) return resolved;
+  const owned = await lookupOwnedMemory(resolved.auth, resolved.id, DELETE_ROUTE);
   if (owned instanceof NextResponse) return owned;
   const { data, error } = await owned.supabase
     .from('persona_memories')

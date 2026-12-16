@@ -166,8 +166,20 @@ describe('a key the tool does not take is never dropped', () => {
     assert.match(violations[0].message, /without naming it/);
   });
 
-  it('accepts an error that names the key', () => {
-    assert.deepEqual(probeViolations([{ tool: 'personas', action: 'list', isError: true, text: '"unknown" is not a field of this tool' }], 'unknown'), []);
+  it('accepts an error that names the key under the tool and action prefix', () => {
+    assert.deepEqual(
+      probeViolations([{ tool: 'personas', action: 'list', isError: true, text: 'Error in personas · list: "unknown" is not a field of this tool' }], 'unknown'),
+      [],
+    );
+  });
+
+  it('refuses an error that names the key without the tool and action prefix', () => {
+    const violations = probeViolations(
+      [{ tool: 'personas', action: 'list', isError: true, text: '"unknown" is not a field of this tool' }],
+      'unknown',
+    );
+    assert.equal(violations.length, 1);
+    assert.match(violations[0].message, /does not start with "Error in personas · list:"/);
   });
 
   it('names the action a probe came from, so one silent action is findable among many', () => {

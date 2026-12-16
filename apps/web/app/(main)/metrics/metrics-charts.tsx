@@ -87,9 +87,10 @@ interface MetricsChartsProps {
   rowTitle: (row: MetricsRowView) => string;
   onSelectRow: (row: MetricsRowView) => void;
   publishFailures?: PublishFailuresCardData;
+  onRetry?: () => void;
 }
 
-export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabel, rowTitle, onSelectRow, publishFailures }: MetricsChartsProps): React.ReactElement {
+export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabel, rowTitle, onSelectRow, publishFailures, onRetry }: MetricsChartsProps): React.ReactElement {
   const { t, locale } = useI18n();
   const [metric, setMetric] = useState<ChartMetric>('views');
   const [breakdownGroup, setBreakdownGroup] = useState<BreakdownGroup>('provider');
@@ -145,7 +146,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
             </TabsList>
           </Tabs>
         </div>
-        <ChartState isLoading={isLoading} isError={isError} isEmpty={overTime.points.length === 0}>
+        <ChartState isLoading={isLoading} isError={isError} isEmpty={overTime.points.length === 0} onRetry={onRetry}>
           <ChartContainer config={overTimeConfig} className="aspect-auto h-52 w-full">
             <AreaChart data={overTime.points} margin={{ left: 0, right: 12, top: 8, bottom: 0 }}>
               <CartesianGrid vertical={false} />
@@ -179,7 +180,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
             </TabsList>
           </Tabs>
         </div>
-        <ChartState isLoading={isLoading} isError={isError} isEmpty={breakdown.length === 0}>
+        <ChartState isLoading={isLoading} isError={isError} isEmpty={breakdown.length === 0} onRetry={onRetry}>
           <ChartContainer config={breakdownConfig} className="aspect-auto h-64 w-full">
             <BarChart
               data={breakdown.map((item) => ({ label: breakdownLabel(item.key), value: item.value }))}
@@ -212,7 +213,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
 
       <section className={CARD_CLASS} aria-label={t('metrics.chartsTopTitle')}>
         <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">{t('metrics.chartsTopTitle')}</h2>
-        <ChartState isLoading={isLoading} isError={isError} isEmpty={topData.length === 0}>
+        <ChartState isLoading={isLoading} isError={isError} isEmpty={topData.length === 0} onRetry={onRetry}>
           <ChartContainer config={topConfig} className="aspect-auto h-72 w-full">
             <BarChart
               data={topData}

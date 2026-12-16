@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { withToolCall } from './analytics.js';
+import { getErrorMessage, sanitizeEngineError } from './errors.js';
 import type { McpToolResponse } from './tools-call.js';
 
 export type ActionShape = Record<string, z.ZodType>;
@@ -240,6 +241,35 @@ function describeIssues(issues: readonly z.core.$ZodIssue[], action: string, spe
   return `${parts.join('; ')}. ${fieldsLine(action, spec)}`;
 }
 
+function absorbField(
+  fields: Record<string, unknown>,
+  seenCanonical: Map<string, { key: string; value: unknown }>,
+  key: string,
+  value: unknown,
+  spec: ActionShape,
+  groups: readonly (readonly string[])[],
+  rest: Record<string, unknown>,
+): string | null {
+  const canonical = synonymOf(key, spec, groups);
+  const resolved = canonical ?? key;
+  const previous = seenCanonical.get(resolved);
+  const conflict = previous === undefined ? null : synonymConflict(previous, key, value);
+  if (previous === undefined) seenCanonical.set(resolved, { key, value });
+  if (canonical === undefined) fields[key] = value;
+  else if (!(canonical in rest)) fields[canonical] = value;
+  return conflict;
+}
+
+function synonymConflict(
+  previous: { key: string; value: unknown },
+  key: string,
+  value: unknown,
+): string | null {
+  if (previous.key === key || previous.value === value) return null;
+  if (JSON.stringify(previous.value) === JSON.stringify(value)) return null;
+  return `"${previous.key}" and "${key}" name the same field but carry different values`;
+}
+
 export function byAction<TSpecs extends ActionSpecs>(
   handlers: ActionHandlers<TSpecs>,
   allSpecs: TSpecs,
@@ -286,16 +316,26 @@ export function byAction<TSpecs extends ActionSpecs>(
     }
     const spec = specs[action];
     const fields: Record<string, unknown> = {};
+    const conflicts: string[] = [];
+    const seenCanonical = new Map<string, { key: string; value: unknown }>();
     for (const [key, value] of Object.entries(rest)) {
-      const canonical = synonymOf(key, spec, groups);
-      if (canonical === undefined) fields[key] = value;
-      else if (!(canonical in rest)) fields[canonical] = value;
+      const conflict = absorbField(fields, seenCanonical, key, value, spec, groups, rest);
+      if (conflict !== null) conflicts.push(conflict);
+    }
+    if (conflicts.length > 0) {
+      return errorResponse(`Error in ${tool} · ${action}: ${conflicts[0]}. Send only one of them.`);
     }
     const parsed = schema.safeParse(fields);
     if (!parsed.success) {
       return errorResponse(`Error in ${tool} · ${action}: ${describeIssues(parsed.error.issues, action, spec, ownersOf)}`);
     }
-    return withToolCall(tool, action, () => handler(parsed.data as never));
+    try {
+      return await withToolCall(tool, action, () => handler(parsed.data as never));
+    } catch (error) {
+      return errorResponse(
+        `Error in ${tool} · ${action}: ${sanitizeEngineError(getErrorMessage(error))}`,
+      );
+    }
   };
 }
 

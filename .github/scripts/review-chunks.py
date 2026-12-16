@@ -9,11 +9,11 @@ from pathlib import Path
 VERDICT = re.compile(r"^Verdict: (APPROVE|REQUEST_CHANGES)\s*$", re.M)
 
 
-def chunk_count(changed_lines: int, files: int, diff_bytes: int, target_bytes: int = 50000) -> int:
+def chunk_count(changed_lines: int, files: int, diff_bytes: int, target_bytes: int = 25000) -> int:
     return max(
         1,
         min(
-            10,
+            6,
             max(
                 math.ceil(changed_lines / 600),
                 math.ceil(files / 15),
@@ -118,7 +118,7 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     split = sub.add_parser("split")
     split.add_argument("diff")
-    split.add_argument("--target-bytes", type=int, default=50000)
+    split.add_argument("--target-bytes", type=int, default=25000)
     split.add_argument("--max-chunks", type=int, default=4)
     split.add_argument("--prefix", default="chunk")
     merge = sub.add_parser("merge")

@@ -2,14 +2,13 @@ import type { z } from 'zod';
 
 import type { PostEngineerClient } from './client.js';
 import { completeVideoUpload, createVideoUpload, publishUploadedVideo } from './client-publish-uploaded.js';
-import { ApiError, getErrorMessage } from './errors.js';
+import { apiErrorBody, ApiError, getErrorMessage } from './errors.js';
 import {
   CompleteVideoUploadSchema,
   CreateVideoUploadSchema,
   PublishUploadedVideoSchema,
 } from './publish-uploaded-shape.js';
 import { queuedPublishText } from './queued-publish.js';
-import { sanitizeEngineError } from './tools.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 export async function handleCreateVideoUpload(
@@ -17,8 +16,9 @@ export async function handleCreateVideoUpload(
   args: z.infer<typeof CreateVideoUploadSchema>,
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'publish_video',
+    'create_upload',
     async () => createVideoUpload(client, CreateVideoUploadSchema.parse(args)),
-    'creating video upload',
     'Signed video upload created. PUT the video bytes to signedUrl with the header Content-Type set to the declared contentType before it expires, then call publish_video (action: complete_upload)',
   );
 }
@@ -28,8 +28,9 @@ export async function handleCompleteVideoUpload(
   args: z.infer<typeof CompleteVideoUploadSchema>,
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'publish_video',
+    'complete_upload',
     async () => completeVideoUpload(client, CompleteVideoUploadSchema.parse(args).uploadId),
-    'completing video upload',
     'Video upload verified and ready to publish',
   );
 }
@@ -42,7 +43,7 @@ export async function handlePublishUploadedVideo(
     const checked = PublishUploadedVideoSchema.safeParse(args);
     if (!checked.success) {
       const problems = checked.error.issues.map((issue) => `${issue.path.map(String).join('.') || '(input)'}: ${issue.message}`).join('; ');
-      return { content: [{ type: 'text', text: `Error publishing uploaded video: ${problems}` }], isError: true };
+      return { content: [{ type: 'text', text: `Error in publish_video · publish_upload: ${problems}` }], isError: true };
     }
     const result = await publishUploadedVideo(client, checked.data);
     return { content: [{ type: 'text', text: queuedPublishText(result) }] };
@@ -52,18 +53,14 @@ export async function handlePublishUploadedVideo(
         content: [
           {
             type: 'text',
-            text: `Error publishing uploaded video: ${JSON.stringify({
-              code: error.code,
-              message: sanitizeEngineError(getErrorMessage(error)),
-              field: error.field,
-            })}`,
+            text: `Error in publish_video · publish_upload: ${JSON.stringify(apiErrorBody(error, 'publish_video', 'publish_upload'))}`,
           },
         ],
         isError: true,
       };
     }
     return {
-      content: [{ type: 'text', text: `Error publishing uploaded video: ${getErrorMessage(error)}` }],
+      content: [{ type: 'text', text: `Error in publish_video · publish_upload: ${getErrorMessage(error)}` }],
       isError: true,
     };
   }

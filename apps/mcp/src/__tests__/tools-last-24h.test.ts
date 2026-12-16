@@ -121,8 +121,16 @@ describe('last_24h tool schema agrees with the shared contract', () => {
   });
 
   it('the contract rejects a window and an angle that the tool does not offer', () => {
-    expect(parseLast24hQuery(new URLSearchParams({ window: '24h' }))).toEqual({ ok: false, error: 'Unknown parameter: window.' });
-    expect(parseLast24hQuery(new URLSearchParams({ angle: 'x' }))).toEqual({ ok: false, error: 'Unknown parameter: angle.' });
+    expect(parseLast24hQuery(new URLSearchParams({ window: '24h' }))).toEqual({
+      ok: false,
+      error: 'Unknown parameter: window.',
+      field: 'window',
+    });
+    expect(parseLast24hQuery(new URLSearchParams({ angle: 'x' }))).toEqual({
+      ok: false,
+      error: 'Unknown parameter: angle.',
+      field: 'angle',
+    });
     expect(GetLast24hMetricsSchema.shape).not.toHaveProperty('window');
     expect(GetLast24hMetricsSchema.shape).not.toHaveProperty('angle');
   });
@@ -150,6 +158,6 @@ describe('handleGetLast24hMetrics', () => {
     const request = vi.fn().mockRejectedValue(new Error('Failed to load metrics.'));
     const result = await handleGetLast24hMetrics(fakeClient(request), {});
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe('Error getting the last YouTube day metrics: Failed to load metrics.');
+    expect(textOf(result)).toBe('Error in insights · last_day: Failed to load metrics.');
   });
 });

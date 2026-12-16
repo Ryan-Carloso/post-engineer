@@ -14,16 +14,28 @@ const ITEM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 async function readBody(request: Request): Promise<Record<string, unknown> | NextResponse> {
   const text = await request.text();
   if (new TextEncoder().encode(text).length > PIPELINE_GRAPH_MAX_BYTES) {
-    return apiErrorResponse(413, 'body is too large.', { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED });
+    return apiErrorResponse(413, 'body is too large.', {
+      route: ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'body',
+    });
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return apiErrorResponse(400, 'body must be valid JSON.', { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED });
+    return apiErrorResponse(400, 'body must be valid JSON.', {
+      route: ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'body',
+    });
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return apiErrorResponse(400, 'body must be a JSON object.', { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED });
+    return apiErrorResponse(400, 'body must be a JSON object.', {
+      route: ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'body',
+    });
   }
   const body = parsed as Record<string, unknown>;
   const extra = Object.keys(body).find((key) => !['itemId', 'nodeId', 'decision', 'comment'].includes(key));

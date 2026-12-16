@@ -158,11 +158,11 @@ describe('createVideoMetadata', () => {
     expect(createVideoMetadata({ title: 'T' }).status.containsSyntheticMedia).toBe(false);
   });
 
-  it('applies defaults for optional fields', () => {
+  it('omits absent optional fields and defaults the category and privacy', () => {
     const result = createVideoMetadata({ title: 'T' });
 
-    expect(result.snippet.description).toBe('');
-    expect(result.snippet.tags).toEqual([]);
+    expect(result.snippet.description).toBeUndefined();
+    expect(result.snippet.tags).toBeUndefined();
     expect(result.snippet.categoryId).toBe('22');
     expect(result.status.privacyStatus).toBe('public');
   });

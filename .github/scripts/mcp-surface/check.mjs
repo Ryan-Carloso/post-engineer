@@ -252,6 +252,16 @@ export function probeViolations(probes, unknownKey) {
     }
     if (!probe.text.includes(unknownKey)) {
       violations.push({ tool: probeLabel(probe), message: `refused "${unknownKey}" without naming it: the caller cannot tell which field was wrong` });
+      continue;
+    }
+    if (probe.tool !== null && probe.tool !== undefined && probe.action !== undefined) {
+      const prefix = `Error in ${probe.tool} · ${probe.action}:`;
+      if (!probe.text.startsWith(prefix)) {
+        violations.push({
+          tool: probeLabel(probe),
+          message: `error does not start with "${prefix}": the caller cannot tell which tool and action failed`,
+        });
+      }
     }
   }
   return violations;

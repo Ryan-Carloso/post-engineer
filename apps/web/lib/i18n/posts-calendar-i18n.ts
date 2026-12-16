@@ -68,6 +68,8 @@ export const postsCalendarStrings = {
       failureContentRejected:
         '{provider} recusou esta publicação. O conteúdo ou a mídia precisa de um ajuste. Só você pode corrigir.',
       failureRejected: '{provider} não publicou. O motivo exato não foi reconhecido.',
+      failureSuspended: 'A conta do {provider} está suspensa. A publicação volta quando a suspensão cair — reconectar não resolve.',
+      failureScopes: 'A conta do {provider} precisa de mais permissões. Reconecte e aceite todas as permissões pedidas.',
       failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
       failureUnknown: '{provider} não publicou. Não foi possível confirmar o motivo.',
       failureAccessLapsedRemoved:
@@ -172,6 +174,8 @@ export const postsCalendarStrings = {
       failureContentRejected:
         '{provider} rejected this post. The content or the media needs a change before it can be published. Only you can fix it.',
       failureRejected: '{provider} did not publish. The exact reason was not recognized.',
+      failureSuspended: 'The {provider} account is suspended. Publishing resumes when the suspension is lifted — reconnecting will not fix it.',
+      failureScopes: 'The {provider} account needs more permissions. Reconnect and accept every permission requested.',
       failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',
       failureUnknown: '{provider} did not publish. The exact reason could not be confirmed.',
       failureAccessLapsedRemoved:

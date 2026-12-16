@@ -14,6 +14,7 @@ vi.mock('@/lib/logger', () => ({
 
 import { POST } from '../route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { logger } from '@/lib/logger';
 
 describe('POST /api/logout — auth required', () => {
   beforeEach(() => {
@@ -25,10 +26,18 @@ describe('POST /api/logout — auth required', () => {
       auth: { signOut: vi.fn(async () => ({ error: null })), getUser: vi.fn(async () => ({ data: { user: null }, error: null })) },
     };
     vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const response = await POST();
 
     expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ success: false, error: 'Authentication required.' });
+    expect(warn).toHaveBeenCalledWith(
+      '%s',
+      expect.stringContaining('[POST /api/logout] 401 Authentication required.'),
+      expect.objectContaining({ route: 'POST /api/logout' }),
+    );
+    warn.mockRestore();
   });
 
   it('returns 200 with a valid session', async () => {
@@ -63,7 +72,13 @@ describe('POST /api/logout — auth required', () => {
     const body = (await response.json()) as Record<string, unknown>;
     expect(body.success).toBe(false);
     expect(body.error).toBe('Failed to sign out.');
+    expect(body.code).toBe('INTERNAL_ERROR');
     expect(JSON.stringify(body)).not.toContain('internal supabase failure detail');
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('[POST /api/logout] 500 Failed to sign out.'),
+      undefined,
+      expect.objectContaining({ route: 'POST /api/logout', code: 'INTERNAL_ERROR' }),
+    );
   });
 
   it('returns a generic 500 on unexpected errors (no internal details leaked)', async () => {
@@ -75,6 +90,12 @@ describe('POST /api/logout — auth required', () => {
     const body = (await response.json()) as Record<string, unknown>;
     expect(body.success).toBe(false);
     expect(body.error).toBe('An unexpected error occurred.');
+    expect(body.code).toBe('INTERNAL_ERROR');
     expect(JSON.stringify(body)).not.toContain('db connection string exploded');
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('[POST /api/logout] 500 An unexpected error occurred.'),
+      undefined,
+      expect.objectContaining({ route: 'POST /api/logout', code: 'INTERNAL_ERROR' }),
+    );
   });
 });

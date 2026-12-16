@@ -71,9 +71,17 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
   if (personasQuery.isPending) return <PersonaPageSkeleton />;
   if (!editingPersona) {
     return (
-      <p role="alert" data-testid="persona-kit-not-found" className="py-16 text-center text-sm text-muted-text">
-        {t('personaKit.notFound')}
-      </p>
+      <div className="py-16 text-center">
+        <p role="alert" data-testid="persona-kit-not-found" className="text-sm text-muted-text">
+          {t('personaKit.notFound')}
+        </p>
+        <Link
+          href="/personas"
+          className="mt-4 inline-flex rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent"
+        >
+          {t('personaKit.back')}
+        </Link>
+      </div>
     );
   }
 
