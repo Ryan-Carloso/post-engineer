@@ -9,6 +9,7 @@ import {
   resolveOAuthRedirectUri,
   setFanvueCodeVerifierCookie,
 } from '@/lib/oauth-utils';
+import { OAUTH_POPUP_RESULT_STORAGE_KEY } from '@/lib/oauth/popup';
 
 describe('OAuth redirect resolution', () => {
   const originalLocal = process.env.TEST_REDIRECT_LOCAL;
@@ -108,6 +109,30 @@ describe('oauthPopupResponse (XSS hardening)', () => {
     expect(response.headers.get('content-type')).toContain('text/html');
     const setCookie = response.headers.get('set-cookie') ?? '';
     expect(setCookie).toContain('oauth_state_nonce');
+  });
+
+  it('mirrors the payload through localStorage so the opener hears the result when window.opener is severed', async () => {
+    const response = oauthPopupResponse('facebook-oauth-success', {
+      account: { pages: [{ providerAccountId: '1477674102102447', accountName: "Check The Fill'ins" }] },
+    });
+    const html = await response.text();
+    expect(html).toContain('window.opener.postMessage(payload, window.location.origin)');
+    expect(html).toContain(`window.localStorage.setItem('${OAUTH_POPUP_RESULT_STORAGE_KEY}', JSON.stringify({ at: Date.now(), flowId: flowId, payload: payload }))`);
+  });
+
+  it('stamps the mirrored result with the SHA-256 flow id of the callback state', async () => {
+    const response = oauthPopupResponse('facebook-oauth-success', {});
+    const html = await response.text();
+
+    expect(html).toContain("new URLSearchParams(window.location.search).get('state')");
+    expect(html).toContain("window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(state))");
+    expect(html).toContain('flowId: flowId');
+  });
+
+  it('keeps the storage mirror key in sync with the opener listener', async () => {
+    const response = oauthPopupResponse('facebook-oauth-success', {});
+    const html = await response.text();
+    expect(html).toContain(`'${OAUTH_POPUP_RESULT_STORAGE_KEY}'`);
   });
 });
 

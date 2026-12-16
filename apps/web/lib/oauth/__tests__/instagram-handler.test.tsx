@@ -27,6 +27,7 @@ vi.mock('@/lib/oauth/popup', () => ({
   },
   openOAuthPopup: (...args: unknown[]) => mockOpenOAuthPopup(...args),
   waitForOAuthPopup: (...args: unknown[]) => mockWaitForOAuthPopup(...args),
+  oauthPopupFlowIdFromUrl: async () => 'flow-1',
   toOAuthErrorMessage: (...args: unknown[]) => mockToOAuthErrorMessage(...args),
 }));
 
@@ -75,6 +76,7 @@ describe('useInstagramOAuth', () => {
       expect.anything(),
       expect.objectContaining({
         successType: 'instagram-oauth-success',
+        flowId: 'flow-1',
         errorType: 'instagram-oauth-error',
       }),
     );

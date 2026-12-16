@@ -28,6 +28,7 @@ vi.mock('@/lib/oauth/popup', () => ({
   },
   openOAuthPopup: (...args: unknown[]) => mockOpenOAuthPopup(...args),
   waitForOAuthPopup: (...args: unknown[]) => mockWaitForOAuthPopup(...args),
+  oauthPopupFlowIdFromUrl: async () => 'flow-1',
   toOAuthErrorMessage: (...args: unknown[]) => mockToOAuthErrorMessage(...args),
 }));
 
@@ -72,7 +73,10 @@ describe('useYouTubeOAuth', () => {
       'https://accounts.google.com/o/oauth2/auth',
       'YouTube OAuth',
     );
-    expect(mockWaitForOAuthPopup).toHaveBeenCalled();
+    expect(mockWaitForOAuthPopup).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ flowId: 'flow-1' }),
+    );
     expect(mockRefresh).toHaveBeenCalledTimes(1);
     expect(mockRefresh).toHaveBeenCalledWith({ queryKey: ['social-accounts'] });
     expect(result.current.isLoading).toBe(false);
