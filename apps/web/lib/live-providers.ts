@@ -2,6 +2,7 @@ import 'server-only';
 
 import { withCallSignal } from '@/lib/call-signal';
 import { FACEBOOK_API_VERSION } from '@/lib/facebook';
+import { isJsonRecord, readJsonRecord, readJsonString, type JsonRecord } from '@/lib/json-record';
 import { scrubLiveSecrets } from '@/lib/live-scrub';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -22,25 +23,9 @@ export interface CreatedProviderLive {
 
 export type LiveFetch = typeof fetch;
 
-type JsonRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readString(body: JsonRecord, key: string): string | null {
-  const value = body[key];
-  return typeof value === 'string' && value !== '' ? value : null;
-}
-
-function readRecord(body: JsonRecord, key: string): JsonRecord | null {
-  const value = body[key];
-  return isRecord(value) ? value : null;
-}
-
 function providerErrorMessage(body: JsonRecord | null, status: number, secret: string): string {
-  const error = body === null ? null : readRecord(body, 'error');
-  const message = error === null ? null : readString(error, 'message');
+  const error = body === null ? null : readJsonRecord(body, 'error');
+  const message = error === null ? null : readJsonString(error, 'message');
   return scrubLiveSecrets(message === null ? `status ${status}` : message, [secret]);
 }
 
@@ -54,7 +39,7 @@ async function providerFetch(
   const signal = withCallSignal(undefined, REQUEST_TIMEOUT_MS);
   const response = await fetchFn(url, { ...init, signal });
   const parsed: unknown = await response.json().catch(() => null);
-  const body = isRecord(parsed) ? parsed : null;
+  const body = isJsonRecord(parsed) ? parsed : null;
   if (!response.ok) {
     throw new Error(`${code}: ${providerErrorMessage(body, response.status, secret)}`);
   }
@@ -117,7 +102,7 @@ export async function createYouTubeLive(input: CreateProviderLiveInput): Promise
     }),
     input.accessToken,
   );
-  const broadcastId = readString(broadcast, 'id');
+  const broadcastId = readJsonString(broadcast, 'id');
   if (broadcastId === null) throw new Error('YOUTUBE_LIVE_CREATE_FAILED: missing broadcast id');
   try {
     const stream = await providerFetch(
@@ -135,14 +120,14 @@ export async function createYouTubeLive(input: CreateProviderLiveInput): Promise
       }),
       input.accessToken,
     );
-    const streamId = readString(stream, 'id');
-    const cdn = readRecord(stream, 'cdn');
-    const ingestion = cdn === null ? null : readRecord(cdn, 'ingestionInfo');
+    const streamId = readJsonString(stream, 'id');
+    const cdn = readJsonRecord(stream, 'cdn');
+    const ingestion = cdn === null ? null : readJsonRecord(cdn, 'ingestionInfo');
     const streamUrl =
       ingestion === null
         ? null
-        : readString(ingestion, 'rtmpsIngestionAddress') ?? readString(ingestion, 'ingestionAddress');
-    const streamKey = ingestion === null ? null : readString(ingestion, 'streamName');
+        : readJsonString(ingestion, 'rtmpsIngestionAddress') ?? readJsonString(ingestion, 'ingestionAddress');
+    const streamKey = ingestion === null ? null : readJsonString(ingestion, 'streamName');
     if (streamId === null || streamUrl === null || streamKey === null) {
       throw new Error('YOUTUBE_LIVE_CREATE_FAILED: missing stream ingestion info');
     }
@@ -228,8 +213,8 @@ export async function createFacebookLive(input: CreateProviderLiveInput): Promis
     }),
     input.accessToken,
   );
-  const liveId = readString(created, 'id');
-  const secureStreamUrl = readString(created, 'secure_stream_url');
+  const liveId = readJsonString(created, 'id');
+  const secureStreamUrl = readJsonString(created, 'secure_stream_url');
   if (liveId === null || secureStreamUrl === null) {
     throw new Error('FACEBOOK_LIVE_CREATE_FAILED: missing live id or stream url');
   }
@@ -237,7 +222,7 @@ export async function createFacebookLive(input: CreateProviderLiveInput): Promis
   if (connection === null) {
     throw new Error('FACEBOOK_LIVE_CREATE_FAILED: unusable stream url');
   }
-  const rawPermalink = readString(created, 'permalink_url');
+  const rawPermalink = readJsonString(created, 'permalink_url');
   let permalink: string | null = null;
   if (rawPermalink !== null) {
     if (rawPermalink.startsWith('https://')) {

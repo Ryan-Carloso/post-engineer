@@ -9,6 +9,7 @@ import type {
   LiveSessionView,
   PairingCodeResponse,
   SetRumbleLiveKeyBody,
+  SetRumbleLiveKeyResponse,
 } from '@/lib/contracts/live';
 import {
   createFacebookLive,
@@ -23,16 +24,24 @@ import { liveErrorMessage } from '@/lib/live-scrub';
 import type { LiveDestinationRow, LiveSessionRow, LiveSessionWithDestinations, LiveStore } from '@/lib/live-store';
 import { decryptJson, encryptJson } from '@/lib/token-crypto';
 
-export const PAIRING_CODE_TTL_MS = 15 * 60_000;
+const PAIRING_CODE_TTL_MS = 15 * 60_000;
 
 export interface LiveCaller {
   userId: string;
   scopedPersonaIds: string[] | null;
 }
 
+type LiveFailureCode =
+  | 'LIVE_SESSION_NOT_FOUND'
+  | 'LIVE_ALREADY_ACTIVE'
+  | 'LIVE_PAIRING_INVALID'
+  | 'LIVE_SESSION_ENDED'
+  | 'PERSONA_SCOPE_DENIED'
+  | 'INTERNAL_ERROR';
+
 export type LiveOutcome<T> =
   | { ok: true; value: T }
-  | { ok: false; status: number; message: string };
+  | { ok: false; status: number; message: string; code: LiveFailureCode };
 
 export interface LiveServiceDeps {
   store: LiveStore;
@@ -43,8 +52,8 @@ export interface LiveServiceDeps {
   decryptConnection?: (encrypted: string) => LiveConnection;
 }
 
-function failure<T>(status: number, message: string): LiveOutcome<T> {
-  return { ok: false, status, message };
+function failure<T>(status: number, message: string, code: LiveFailureCode): LiveOutcome<T> {
+  return { ok: false, status, message, code };
 }
 
 function sessionView(found: LiveSessionWithDestinations): LiveSessionView {
@@ -132,7 +141,7 @@ export class LiveService {
     const store = this.deps.store;
     if (caller.scopedPersonaIds !== null) {
       if (personaId === null || !caller.scopedPersonaIds.includes(personaId)) {
-        return failure(403, 'This API key cannot access this persona.');
+        return failure(403, 'This API key cannot access this persona.', 'PERSONA_SCOPE_DENIED');
       }
       for (const destination of body.destinations) {
         const bound = await store.accountBoundToPersona(personaId, destination.provider, destination.accountId);
@@ -140,12 +149,13 @@ export class LiveService {
           return failure(
             403,
             `The ${PROVIDER_LABEL[destination.provider]} account is not bound to this persona.`,
+            'PERSONA_SCOPE_DENIED',
           );
         }
       }
     }
     if (personaId !== null && !(await store.personaExists(caller.userId, personaId))) {
-      return failure(404, 'Persona not found.');
+      return failure(404, 'Persona not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     return null;
   }
@@ -157,7 +167,7 @@ export class LiveService {
     if (scopeFailure !== null) return scopeFailure;
     const active = await store.findActiveSession(caller.userId);
     if (active !== null) {
-      return failure(409, 'A live session is already active. End it before creating another.');
+      return failure(409, 'A live session is already active. End it before creating another.', 'LIVE_ALREADY_ACTIVE');
     }
     let session: LiveSessionRow;
     try {
@@ -170,7 +180,7 @@ export class LiveService {
       });
     } catch (error) {
       if (error instanceof Error && error.message.includes('live_sessions_one_active_per_user_idx')) {
-        return failure(409, 'A live session is already active. End it before creating another.');
+        return failure(409, 'A live session is already active. End it before creating another.', 'LIVE_ALREADY_ACTIVE');
       }
       throw error;
     }
@@ -191,12 +201,12 @@ export class LiveService {
     if (ready.length === 0) {
       await store.updateSession(session.id, caller.userId, { status: 'failed', ended_at: this.now().toISOString() });
       const found = await store.getSession(caller.userId, session.id);
-      if (found === null) return failure(500, 'Failed to load the live session.');
+      if (found === null) return failure(500, 'Failed to load the live session.', 'INTERNAL_ERROR');
       return { ok: true, value: { success: true, session: sessionView(found) } };
     }
     const pairing = await this.issuePairingCode(caller.userId, session.id);
     const found = await store.getSession(caller.userId, session.id);
-    if (found === null) return failure(500, 'Failed to load the live session.');
+    if (found === null) return failure(500, 'Failed to load the live session.', 'INTERNAL_ERROR');
     return {
       ok: true,
       value: {
@@ -287,7 +297,7 @@ export class LiveService {
   async get(caller: LiveCaller, id: string): Promise<LiveOutcome<LiveSessionResponse>> {
     const found = await this.deps.store.getSession(caller.userId, id);
     if (found === null || !scopeAllowsSession(caller, found.session)) {
-      return failure(404, 'Live session not found.');
+      return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     return { ok: true, value: { success: true, session: sessionView(found) } };
   }
@@ -295,13 +305,13 @@ export class LiveService {
   async mintPairing(caller: LiveCaller, id: string): Promise<LiveOutcome<PairingCodeResponse>> {
     const found = await this.deps.store.getSession(caller.userId, id);
     if (found === null || !scopeAllowsSession(caller, found.session)) {
-      return failure(404, 'Live session not found.');
+      return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     if (found.session.status !== 'created' && found.session.status !== 'live') {
-      return failure(409, 'This live session has ended. Create a new live to get a pairing code.');
+      return failure(409, 'This live session has ended. Create a new live to get a pairing code.', 'LIVE_SESSION_ENDED');
     }
     if (!found.destinations.some((destination) => destination.status === 'ready')) {
-      return failure(409, 'No destination is ready to stream to. Create a new live.');
+      return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_SESSION_ENDED');
     }
     const pairing = await this.issuePairingCode(caller.userId, id);
     return {
@@ -319,12 +329,12 @@ export class LiveService {
     const store = this.deps.store;
     const hash = hashPairingCode(pairingCode);
     const found = await store.getSessionByPairingHash(hash);
-    if (found === null) return failure(401, 'Pairing code is invalid or expired.');
+    if (found === null) return failure(401, 'Pairing code is invalid or expired.', 'LIVE_PAIRING_INVALID');
     const nowIso = this.now().toISOString();
     const claimed = await store.claimPairing(found.session.id, hash, nowIso);
-    if (!claimed) return failure(401, 'Pairing code is invalid or expired.');
+    if (!claimed) return failure(401, 'Pairing code is invalid or expired.', 'LIVE_PAIRING_INVALID');
     if (found.session.status !== 'created' && found.session.status !== 'live') {
-      return failure(409, 'This live session has ended. Create a new live.');
+      return failure(409, 'This live session has ended. Create a new live.', 'LIVE_SESSION_ENDED');
     }
     const connections = found.destinations
       .filter((destination) => destination.status === 'ready' && destination.encrypted_connection !== null)
@@ -336,7 +346,7 @@ export class LiveService {
         return { provider, streamUrl, streamKey };
       });
     if (connections.length === 0) {
-      return failure(409, 'No destination is ready to stream to. Create a new live.');
+      return failure(409, 'No destination is ready to stream to. Create a new live.', 'LIVE_SESSION_ENDED');
     }
     if (found.session.status === 'created') {
       await store.updateSession(found.session.id, found.session.user_id, {
@@ -353,7 +363,7 @@ export class LiveService {
     const store = this.deps.store;
     const found = await store.getSession(caller.userId, id);
     if (found === null || !scopeAllowsSession(caller, found.session)) {
-      return failure(404, 'Live session not found.');
+      return failure(404, 'Live session not found.', 'LIVE_SESSION_NOT_FOUND');
     }
     if (found.session.status === 'ended' || found.session.status === 'failed') {
       return { ok: true, value: { success: true, session: sessionView(found) } };
@@ -374,7 +384,7 @@ export class LiveService {
       });
     }
     const reloaded = await store.getSession(caller.userId, id);
-    if (reloaded === null) return failure(500, 'Failed to load the live session.');
+    if (reloaded === null) return failure(500, 'Failed to load the live session.', 'INTERNAL_ERROR');
     return { ok: true, value: { success: true, session: sessionView(reloaded) } };
   }
 
@@ -408,11 +418,11 @@ export class LiveService {
   async setRumbleKey(
     caller: LiveCaller,
     body: SetRumbleLiveKeyBody,
-  ): Promise<LiveOutcome<{ success: true; accountId: string; configured: true }>> {
+  ): Promise<LiveOutcome<SetRumbleLiveKeyResponse>> {
     const encrypted = this.encrypt({ streamUrl: body.streamUrl, streamKey: body.streamKey });
     const saved = await this.deps.store.setRumbleConnection(caller.userId, body.accountId, encrypted);
     if (!saved) {
-      return failure(404, 'Rumble account not found. Connect the Rumble account first, then save its static stream key.');
+      return failure(404, 'Rumble account not found. Connect the Rumble account first, then save its static stream key.', 'LIVE_SESSION_NOT_FOUND');
     }
     const accountId = body.accountId;
     return { ok: true, value: { success: true, accountId, configured: true } };

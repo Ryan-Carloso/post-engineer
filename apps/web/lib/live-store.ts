@@ -42,14 +42,14 @@ export interface LiveSessionWithDestinations {
   destinations: LiveDestinationRow[];
 }
 
-export type LiveSessionPatch = Partial<
+type LiveSessionPatch = Partial<
   Pick<
     LiveSessionRow,
     'status' | 'pairing_code_hash' | 'pairing_expires_at' | 'pairing_used_at' | 'started_at' | 'ended_at'
   >
 >;
 
-export type LiveDestinationPatch = Partial<
+type LiveDestinationPatch = Partial<
   Pick<
     LiveDestinationRow,
     'external_id' | 'external_stream_id' | 'status' | 'encrypted_connection' | 'permalink' | 'error' | 'ended_at'
@@ -103,7 +103,8 @@ export function createLiveStore(supabase: SupabaseClient<Database>): LiveStore {
       .eq('session_id', sessionId)
       .order('created_at', { ascending: true });
     if (error) throw fail('load live destinations', error.message);
-    return (data ?? []) as LiveDestinationRow[];
+    if (data === null) throw fail('load live destinations', 'no rows returned');
+    return data as LiveDestinationRow[];
   }
 
   return {
@@ -132,7 +133,8 @@ export function createLiveStore(supabase: SupabaseClient<Database>): LiveStore {
         .insert(rows)
         .select(DESTINATION_COLUMNS);
       if (error) throw fail('create the live destinations', error.message);
-      return (data ?? []) as LiveDestinationRow[];
+      if (data === null) throw fail('create the live destinations', 'no rows returned');
+      return data as LiveDestinationRow[];
     },
     async updateSession(id, userId, patch) {
       const { error } = await supabase
@@ -183,7 +185,8 @@ export function createLiveStore(supabase: SupabaseClient<Database>): LiveStore {
         .gt('pairing_expires_at', nowIso)
         .select('id');
       if (error) throw fail('claim the pairing code', error.message);
-      return (data ?? []).length === 1;
+      if (data === null) throw fail('claim the pairing code', 'no rows returned');
+      return data.length === 1;
     },
     async accountExists(userId, provider, accountId) {
       const { data, error } = await supabase
@@ -238,7 +241,8 @@ export function createLiveStore(supabase: SupabaseClient<Database>): LiveStore {
         .eq('provider_account_id', accountId)
         .select('id');
       if (error) throw fail('save the Rumble live connection', error.message);
-      return (data ?? []).length === 1;
+      if (data === null) throw fail('save the Rumble live connection', 'no rows returned');
+      return data.length === 1;
     },
   };
 }

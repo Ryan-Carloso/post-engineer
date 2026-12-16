@@ -1,20 +1,19 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 
-export const LIVE_PROVIDERS = ['youtube', 'facebook', 'rumble'] as const;
-export const LiveProviderSchema = z.enum(LIVE_PROVIDERS);
+const LIVE_PROVIDERS = ['youtube', 'facebook', 'rumble'] as const;
+const LiveProviderSchema = z.enum(LIVE_PROVIDERS);
 export type LiveProvider = z.infer<typeof LiveProviderSchema>;
 
-export const LIVE_TITLE_MAX_CHARS = 100;
-export const LIVE_DESCRIPTION_MAX_CHARS = 5000;
+const LIVE_TITLE_MAX_CHARS = 100;
+const LIVE_DESCRIPTION_MAX_CHARS = 5000;
 
-export const LiveDestinationInputSchema = z
+const LiveDestinationInputSchema = z
   .object({
     provider: LiveProviderSchema,
     accountId: z.string().min(1).max(200),
   })
   .strict();
-export type LiveDestinationInput = z.infer<typeof LiveDestinationInputSchema>;
 
 export const CreateLiveBodySchema = z
   .object({
@@ -30,10 +29,10 @@ export const CreateLiveBodySchema = z
   );
 export type CreateLiveBody = z.infer<typeof CreateLiveBodySchema>;
 
-export const LiveDestinationStatusSchema = z.enum(['pending', 'ready', 'failed', 'ended']);
+const LiveDestinationStatusSchema = z.enum(['pending', 'ready', 'failed', 'ended']);
 export type LiveDestinationStatus = z.infer<typeof LiveDestinationStatusSchema>;
 
-export const LiveSessionStatusSchema = z.enum(['created', 'live', 'ended', 'failed']);
+const LiveSessionStatusSchema = z.enum(['created', 'live', 'ended', 'failed']);
 export type LiveSessionStatus = z.infer<typeof LiveSessionStatusSchema>;
 
 const LiveDestinationViewSchema = z.object({
@@ -43,7 +42,6 @@ const LiveDestinationViewSchema = z.object({
   permalink: z.string().nullable(),
   error: z.string().nullable(),
 });
-export type LiveDestinationView = z.infer<typeof LiveDestinationViewSchema>;
 
 const LiveSessionViewSchema = z.object({
   id: z.string().uuid(),
@@ -66,7 +64,7 @@ const LiveSessionResponseSchema = z.object({
 });
 export type LiveSessionResponse = z.infer<typeof LiveSessionResponseSchema>;
 
-export const PairingCodeResponseSchema = z.object({
+const PairingCodeResponseSchema = z.object({
   success: z.literal(true),
   sessionId: z.string().uuid(),
   pairingCode: z.string(),
@@ -79,9 +77,8 @@ export const ExchangePairingBodySchema = z
     pairingCode: z.string().min(16).max(200),
   })
   .strict();
-export type ExchangePairingBody = z.infer<typeof ExchangePairingBodySchema>;
 
-export const ExchangePairingResponseSchema = z.object({
+const ExchangePairingResponseSchema = z.object({
   success: z.literal(true),
   sessionId: z.string().uuid(),
   title: z.string(),
@@ -110,7 +107,7 @@ export const SetRumbleLiveKeyBodySchema = z
   .strict();
 export type SetRumbleLiveKeyBody = z.infer<typeof SetRumbleLiveKeyBodySchema>;
 
-export const SetRumbleLiveKeyResponseSchema = z.object({
+const SetRumbleLiveKeyResponseSchema = z.object({
   success: z.literal(true),
   accountId: z.string(),
   configured: z.literal(true),

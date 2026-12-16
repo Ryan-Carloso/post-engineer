@@ -113,7 +113,7 @@ describe('createYouTubeLive', () => {
   });
 
   it('ends the broadcast with a complete transition', async () => {
-    const fetchFn = vi.fn(async () => jsonResponse({ id: 'broadcast-1', status: { lifeCycleStatus: 'complete' } }));
+    const fetchFn = vi.fn(async (_url: string) => jsonResponse({ id: 'broadcast-1', status: { lifeCycleStatus: 'complete' } }));
     await endYouTubeLive('token-1', 'broadcast-1', fetchFn as never);
     expect(fetchFn.mock.calls[0]?.[0]).toContain('/liveBroadcasts/transition?id=broadcast-1&broadcastStatus=complete');
   });

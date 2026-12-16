@@ -260,6 +260,7 @@ describe('LiveService.create', () => {
       ok: false,
       status: 409,
       message: 'A live session is already active. End it before creating another.',
+      code: 'LIVE_ALREADY_ACTIVE',
     });
   });
 
@@ -312,7 +313,7 @@ describe('LiveService pairing exchange and end', () => {
     expect(store.sessions[0]?.status).toBe('live');
     expect(store.sessions[0]?.started_at).toBe(NOW.toISOString());
     const replay = await service.exchange(pairingCode);
-    expect(replay).toEqual({ ok: false, status: 401, message: 'Pairing code is invalid or expired.' });
+    expect(replay).toEqual({ ok: false, status: 401, message: 'Pairing code is invalid or expired.', code: 'LIVE_PAIRING_INVALID' });
     const minted = await service.mintPairing(caller, sessionId);
     expect(minted.ok).toBe(true);
     if (!minted.ok) return;
