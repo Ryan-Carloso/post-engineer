@@ -65,21 +65,21 @@ export async function handleCreateLive(
   client: PostEngineerClient,
   args: z.infer<typeof CreateLiveSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => createLive(client, args), 'creating the live session', 'Live session created');
+  return handleLibraryCall('live_write', 'create', () => createLive(client, args), 'Live session created');
 }
 
 export async function handleGetLive(
   client: PostEngineerClient,
   args: z.infer<typeof GetLiveSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getLive(client, args.id), 'getting the live session');
+  return handleLibraryCall('live', 'get', () => getLive(client, args.id));
 }
 
 export async function handleEndLive(
   client: PostEngineerClient,
   args: z.infer<typeof EndLiveSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => endLive(client, args.id), 'ending the live session', 'Live session ended');
+  return handleLibraryCall('live_write', 'end', () => endLive(client, args.id), 'Live session ended');
 }
 
 export async function handlePairingCodeLive(
@@ -87,8 +87,9 @@ export async function handlePairingCodeLive(
   args: z.infer<typeof PairingCodeLiveSchema>,
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'live_write',
+    'pairing_code',
     () => mintLivePairingCode(client, args.id),
-    'minting a live pairing code',
     'Pairing code minted',
   );
 }
