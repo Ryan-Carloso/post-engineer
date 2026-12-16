@@ -119,4 +119,26 @@ describe('RescheduleEditor', () => {
     renderEditor('UTC', { initialError: true });
     expect(screen.getByText('posts.rescheduleError')).toBeInTheDocument();
   });
+
+  it('does not show the save error on a fresh editor', () => {
+    renderEditor();
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
+  });
+
+  it('clears a reopened save error when saving again', () => {
+    mutateMock.mockImplementation(() => undefined);
+    renderEditor('UTC', { initialError: true });
+    expect(screen.getByText('posts.rescheduleError')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
+    expect(screen.queryByText('posts.rescheduleError')).not.toBeInTheDocument();
+  });
+
+  it('shows the save error when the mutation fails, even without onFailed', () => {
+    mutateMock.mockImplementation((_variables: unknown, options?: { onError?: (error: Error) => void }) => {
+      options?.onError?.(new Error('boom'));
+    });
+    renderEditor();
+    fireEvent.click(screen.getByRole('button', { name: 'posts.save' }));
+    expect(screen.getByText('posts.rescheduleError')).toBeInTheDocument();
+  });
 });

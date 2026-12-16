@@ -973,9 +973,10 @@ describe('PostDetailPage', () => {
   it('shows a not-found state with a way back when the post is not found', () => {
     mockQueries({ slot: null });
     vi.mocked(useParams).mockReturnValue({ id: 'unknown-id' });
-    render(<DetailPage />);
+    const { container } = render(<DetailPage />);
 
     expect(screen.getByText('posts.notFound')).toBeInTheDocument();
+    expect(container.querySelector('p.font-mono')).toBeNull();
     expect(screen.getByRole('link', { name: 'posts.back' })).toHaveAttribute('href', '/posts');
   });
 

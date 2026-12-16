@@ -11,7 +11,32 @@ vi.mock('@/lib/i18n/provider', () => ({
 }));
 
 vi.mock('../../reschedule-editor', () => ({
-  RescheduleEditor: ({ slotId }: { slotId: string }) => <div data-testid="reschedule-editor">{slotId}</div>,
+  RescheduleEditor: ({
+    slotId,
+    onDone,
+    onCancel,
+    onFailed,
+    initialError = false,
+  }: {
+    slotId: string;
+    onDone: () => void;
+    onCancel: () => void;
+    onFailed?: () => void;
+    initialError?: boolean;
+  }) => (
+    <div data-testid="reschedule-editor" data-initial-error={String(initialError)}>
+      {slotId}
+      <button type="button" data-testid="editor-done" onClick={onDone}>
+        done
+      </button>
+      <button type="button" data-testid="editor-cancel" onClick={onCancel}>
+        cancel
+      </button>
+      <button type="button" data-testid="editor-failed" onClick={() => onFailed?.()}>
+        failed
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('next/image', () => ({
@@ -183,6 +208,44 @@ describe('ReviewCard', () => {
     fireEvent.click(screen.getByTestId('review-reschedule'));
 
     expect(screen.getByTestId('reschedule-editor')).toHaveTextContent('slot-1');
+  });
+
+  it('opens the expired reschedule editor without a save error', () => {
+    renderCard({ slotAt: EXPIRED_AT }, true);
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+
+    expect(screen.getByTestId('reschedule-editor')).toHaveAttribute('data-initial-error', 'false');
+  });
+
+  it('closes the expired reschedule editor on done and reopens it clean', () => {
+    renderCard({ slotAt: EXPIRED_AT }, true);
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    fireEvent.click(screen.getByTestId('editor-done'));
+
+    expect(screen.queryByTestId('reschedule-editor')).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-reschedule')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    expect(screen.getByTestId('reschedule-editor')).toHaveAttribute('data-initial-error', 'false');
+  });
+
+  it('closes the expired reschedule editor on cancel and reopens it clean', () => {
+    renderCard({ slotAt: EXPIRED_AT }, true);
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    fireEvent.click(screen.getByTestId('editor-cancel'));
+
+    expect(screen.queryByTestId('reschedule-editor')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    expect(screen.getByTestId('reschedule-editor')).toHaveAttribute('data-initial-error', 'false');
+  });
+
+  it('keeps the expired editor open with the save error after a failed save', () => {
+    renderCard({ slotAt: EXPIRED_AT }, true);
+    fireEvent.click(screen.getByTestId('review-reschedule'));
+    fireEvent.click(screen.getByTestId('editor-failed'));
+
+    expect(screen.getByTestId('reschedule-editor')).toHaveAttribute('data-initial-error', 'true');
   });
 
   it('does not show the expired block for an immediate post', () => {
