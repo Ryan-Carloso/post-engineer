@@ -27,7 +27,7 @@ export const SlugField = z
   .regex(USER_PROMPT_SLUG_PATTERN, 'A prompt slug is lowercase letters, digits and hyphens, up to 64 characters. prompts (action: list) shows the valid ones.')
   .describe('Prompt slug: lowercase letters, digits, hyphens.');
 
-const TitleField = z.string().min(1).max(USER_PROMPT_LIMITS.title).describe('A short title. The prompt slug is derived from it.');
+const TitleField = z.string().min(1).max(USER_PROMPT_LIMITS.title).describe('Short title; slug derives from it.');
 
 const PromptField = z.string().min(1).max(USER_PROMPT_LIMITS.prompt).describe('The prompt text.');
 
@@ -35,7 +35,7 @@ const VisibilityField = z
   .enum(PROMPT_VISIBILITIES)
   .describe('"private" (default): only this account. "public": anyone can read it.');
 
-const KindField = z.enum(PROMPT_KINDS).describe('Prompt kind: script, video, image or general.');
+const KindField = z.enum(PROMPT_KINDS).describe('Prompt kind.');
 
 export const CreatePromptShape = {
   title: TitleField,
@@ -74,12 +74,12 @@ export const VersionsPromptShape = {
     .min(2)
     .max(PROMPT_VERSION_MAX)
     .optional()
-    .describe('List versions older than this one. Pass the nextCursor of the previous page.'),
+    .describe('Older versions; pass nextCursor.'),
 };
 
 export const RestorePromptShape = {
   slug: SlugField,
-  version: VersionField.describe('The version whose text becomes the current text.'),
+  version: VersionField.describe('Version to restore as current.'),
   expectedCurrentVersion: VersionField.describe(
     'The currentVersion you saw in versions. The restore is refused when the prompt changed since.',
   ),

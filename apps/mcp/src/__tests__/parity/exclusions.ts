@@ -24,6 +24,7 @@ export const ExclusionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ops-public') }).strict(),
   z.object({ kind: z.literal('returned-url'), endpoint: z.string().min(1) }).strict(),
   z.object({ kind: z.literal('event-stream'), polledBy: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal('pairing-code') }).strict(),
 ]);
 
 export type Exclusion = z.infer<typeof ExclusionSchema>;
@@ -166,6 +167,13 @@ export function verifyExclusion(key: string, exclusion: Exclusion, ctx: VerifyCo
       need(noSession(h), 'ops-public handler must be unauthenticated');
       need(noBearer(route, h), 'ops-public handler must not handle bearer credentials');
       need(importedBearerRisk(route, h, ctx).length === 0, `ops-public handler must not reach imported bearer handling (found ${importedBearerRisk(route, h, ctx).join(', ')})`);
+      break;
+    case 'pairing-code':
+      need(noSession(h), 'pairing-code handler must not consult the session');
+      need(noBearer(route, h), 'pairing-code handler must not handle bearer credentials');
+      need(importedBearerRisk(route, h, ctx).length === 0, `pairing-code handler must not reach imported bearer credentials (found ${importedBearerRisk(route, h, ctx).join(', ')})`);
+      need(h.calls.has('applyRateLimit'), 'pairing-code handler must rate limit code guesses with applyRateLimit');
+      need(h.calls.has('exchange'), 'pairing-code handler must exchange the code through the live service');
       break;
     case 'returned-url': {
       const mapping = mappedAndCalled(ctx, exclusion.endpoint);

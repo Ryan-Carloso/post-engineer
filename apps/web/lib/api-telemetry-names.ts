@@ -99,6 +99,12 @@ table['POST /api/schedule/slots/[slotId]/dispatch'] = 'schedule_slot_dispatch_re
 table['PUT /api/persona/publishing-accounts'] = 'persona_publishing_accounts_updated';
 table['PUT /api/prompts/[slug]/personas'] = 'prompt_personas_updated';
 table['PUT /api/tool-config'] = 'tool_config_saved';
+table['POST /api/live'] = 'live_session_created';
+table['GET /api/live/[id]'] = 'live_session_fetched';
+table['POST /api/live/[id]/end'] = 'live_session_ended';
+table['POST /api/live/[id]/pairing'] = 'live_pairing_code_minted';
+table['POST /api/live/pairing/exchange'] = 'live_pairing_exchanged';
+table['PUT /api/live/rumble-key'] = 'live_rumble_key_saved';
 
 export const API_TELEMETRY_NAMES: Record<string, string> = table;
 

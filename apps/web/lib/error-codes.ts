@@ -52,6 +52,13 @@ export const ERROR_CODES = {
   PIPELINE_ITEM_CONFLICT: 'PIPELINE_ITEM_CONFLICT',
   PIPELINE_NOT_FOUND: 'PIPELINE_NOT_FOUND',
   PIPELINE_GATE_OWNER_ONLY: 'PIPELINE_GATE_OWNER_ONLY',
+  LIVE_SESSION_NOT_FOUND: 'LIVE_SESSION_NOT_FOUND',
+  LIVE_ALREADY_ACTIVE: 'LIVE_ALREADY_ACTIVE',
+  LIVE_PAIRING_INVALID: 'LIVE_PAIRING_INVALID',
+  LIVE_SESSION_ENDED: 'LIVE_SESSION_ENDED',
+  LIVE_DESTINATION_NOT_READY: 'LIVE_DESTINATION_NOT_READY',
+  LIVE_ACCOUNT_NOT_FOUND: 'LIVE_ACCOUNT_NOT_FOUND',
+  BROWSER_SESSION_REQUIRED: 'BROWSER_SESSION_REQUIRED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -117,6 +124,13 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PIPELINE_ITEM_CONFLICT: 'The pipeline item is no longer claimed.',
   PIPELINE_NOT_FOUND: 'Unknown pipeline.',
   PIPELINE_GATE_OWNER_ONLY: 'Only the owner decides a gate: approve it on the site.',
+  LIVE_SESSION_NOT_FOUND: 'Unknown live session.',
+  LIVE_ALREADY_ACTIVE: 'A live session is already active. End it before creating another.',
+  LIVE_PAIRING_INVALID: 'Pairing code is invalid or expired.',
+  LIVE_SESSION_ENDED: 'This live session has ended. Create a new live.',
+  LIVE_DESTINATION_NOT_READY: 'No destination is ready to stream to. Create a new live.',
+  LIVE_ACCOUNT_NOT_FOUND: 'Account not found. Connect the account first.',
+  BROWSER_SESSION_REQUIRED: 'This action needs a signed-in browser session.',
 };
 
 export function errorMessage(code: ErrorCode): string {

@@ -16,6 +16,9 @@ export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
 
 export const NATIVE_PROVIDERS = ['youtube', 'facebook', 'fanvue'] as const satisfies readonly SocialProvider[];
+
+export const LIVE_PROVIDERS = ['youtube', 'facebook', 'rumble'] as const satisfies readonly SocialProvider[];
+export type LiveProvider = (typeof LIVE_PROVIDERS)[number];
 export type NativeProvider = (typeof NATIVE_PROVIDERS)[number];
 
 export function isNativeProvider(value: unknown): value is NativeProvider {

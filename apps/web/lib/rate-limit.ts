@@ -57,6 +57,12 @@ export const RATE_LIMITS = {
   scriptRead: { name: 'script-read', limit: 120, windowMs: 60_000 },
   pipelineList: { name: 'pipeline-list', limit: 120, windowMs: 60_000 },
   pipelineWrite: { name: 'pipeline-write', limit: 60, windowMs: 60_000 },
+  liveCreate: { name: 'live-create', limit: 10, windowMs: 60_000 },
+  liveRead: { name: 'live-read', limit: 60, windowMs: 60_000 },
+  liveEnd: { name: 'live-end', limit: 30, windowMs: 60_000 },
+  livePairingMint: { name: 'live-pairing-mint', limit: 10, windowMs: 60_000 },
+  livePairingExchange: { name: 'live-pairing-exchange', limit: 10, windowMs: 60_000 },
+  liveRumbleKey: { name: 'live-rumble-key', limit: 10, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitProfile>;
 
 export interface CallerRateLimitProfiles {

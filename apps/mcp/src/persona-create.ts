@@ -8,9 +8,9 @@ import { PipelineTemplateSlugSchema } from './contracts/persona-pipeline-templat
 export const CreatePersonaShape = {
   name: z.string().min(1, 'Name is required').describe('Name of the persona'),
   ...PersonaAvatarFields,
-  aiLabel: z.boolean().optional().describe('Mark this persona\'s videos as AI-generated when publishing (YouTube, Instagram, Threads, Facebook, Pinterest).'),
-  identityCard: IdentityCardField.nullable().optional().describe('create: null or leaving it out stores no card. update: null removes the card, and leaving it out keeps it.'),
-  pipelineTemplate: PipelineTemplateSlugSchema.optional().describe('Pipeline template saved as v1 at creation: default, auto, or review-first. Omitted uses default.'),
+  aiLabel: z.boolean().optional().describe('Label this persona\'s videos AI-generated when publishing.'),
+  identityCard: IdentityCardField.nullable().optional().describe('create: null/omitted = no card. update: null removes, omitted keeps.'),
+  pipelineTemplate: PipelineTemplateSlugSchema.optional().describe('Pipeline template as v1: default, auto, review-first. Omitted: default.'),
   accounts: createPersonaAccountsField,
 };
 
