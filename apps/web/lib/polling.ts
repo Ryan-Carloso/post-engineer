@@ -22,10 +22,6 @@ function slotHasSignedMedia(slot: MediaCarrier): boolean {
     || (slot.media !== null && slot.media !== undefined && typeof slot.media.url === 'string' && slot.media.url.length > 0);
 }
 
-function slotsHaveSignedMedia(slots: readonly MediaCarrier[] | undefined): boolean {
-  return slots?.some(slotHasSignedMedia) === true;
-}
-
 function capForMediaRefresh(interval: PollInterval, hasMedia: boolean): PollInterval {
   if (!hasMedia) return interval;
   return interval === false ? MEDIA_URL_REFRESH_INTERVAL_MS : Math.min(interval, MEDIA_URL_REFRESH_INTERVAL_MS);
@@ -61,8 +57,7 @@ export function scheduleStatusPollInterval(
   data: { upcoming?: readonly PollableSlot[]; recent?: readonly PollableSlot[] } | undefined,
   now = Date.now(),
 ): PollInterval {
-  const upcoming = schedulePollInterval(data?.upcoming, now);
-  return capForMediaRefresh(upcoming, slotsHaveSignedMedia(data?.recent));
+  return schedulePollInterval(data?.upcoming, now);
 }
 
 export function scheduleRangePollInterval(

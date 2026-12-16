@@ -17,7 +17,7 @@ def test_transform_keeps_production_hunks_and_summarizes_test_files():
         + block("apps/web/lib/api.ts", "+const production = true\n")
         + block(
             "apps/web/lib/__tests__/api.test.ts",
-            "+it('covers the cache', () => {})\n+expect(true).toBe(true)\n-oldAssertion()\n",
+            "+it('covers the cache', () => {})\n+it(\"handles \\\"quoted\\\" names\", () => {})\n+expect(true).toBe(true)\n-oldAssertion()\n",
         )
         + block("tests/test_review.py", "+def test_summary():\n+    assert True\n")
     )
@@ -25,8 +25,9 @@ def test_transform_keeps_production_hunks_and_summarizes_test_files():
     assert "const production = true" in result
     assert "oldAssertion" not in result
     assert "covers the cache" in result
+    assert 'handles \\"quoted\\" names' in result
     assert "test_summary" in result
-    assert "`apps/web/lib/__tests__/api.test.ts` (+2/-1 lines)" in result
+    assert "`apps/web/lib/__tests__/api.test.ts` (+3/-1 lines)" in result
     assert result.startswith("# omitted header")
     assert result.index("apps/web/lib/api.ts") < result.index(model_diff.HEADER)
 

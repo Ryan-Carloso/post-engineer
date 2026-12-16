@@ -1,5 +1,5 @@
 const CACHE_SAFETY_MARGIN_MS = 5 * 60_000;
-const MAX_ENTRIES_PER_CLIENT = 2_000;
+const MAX_ENTRIES_PER_CLIENT = 10_000;
 
 interface CacheEntry {
   promise: Promise<string>;

@@ -58,7 +58,7 @@ describe('scheduleStatusPollInterval and scheduleRangePollInterval', () => {
     expect(scheduleStatusPollInterval({
       upcoming: [],
       recent: [{ status: 'published', slotAt: iso(-60_000), media: { url: 'https://signed.test/thumb.jpg' } }],
-    }, NOW)).toBe(MEDIA_URL_REFRESH_INTERVAL_MS);
+    }, NOW)).toBe(false);
   });
 });
 

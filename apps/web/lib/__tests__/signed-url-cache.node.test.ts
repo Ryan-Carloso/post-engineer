@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cachedSignedUrl } from '../signed-url-cache';
 
-const CACHE_CAP = 2_000;
+const CACHE_CAP = 10_000;
 
 describe('cachedSignedUrl', () => {
   it('defaults to requiring nearly the full TTL remaining', async () => {
