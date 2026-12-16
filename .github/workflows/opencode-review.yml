@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REVIEW_PRIMARY_MODEL: opencode-go/deepseek-v4.1-flash
+  REVIEW_PRIMARY_MODEL: opencode-go/subq-savant-1.4-free
   REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/deepseek-v4.1-flash-free,opencode/flint-v1.1-free,opencode/nemotron-3.5-lightning-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
 
 jobs:
