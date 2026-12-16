@@ -605,6 +605,59 @@ describe('decide', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('refuses a body that is not valid JSON', async () => {
+    setup();
+    const response = await decide(
+      new Request('http://localhost/api/pipeline/decide', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{oops',
+      }),
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: 'body must be valid JSON.',
+      field: 'body',
+      code: 'VALIDATION_FAILED',
+    });
+  });
+
+  it('refuses a body that is not a JSON object', async () => {
+    setup();
+    for (const body of ['null', '"text"', '42', '[]']) {
+      const response = await decide(
+        new Request('http://localhost/api/pipeline/decide', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body,
+        }),
+      );
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: 'body must be a JSON object.',
+        field: 'body',
+        code: 'VALIDATION_FAILED',
+      });
+    }
+  });
+
+  it('refuses a body over the size limit before parsing it', async () => {
+    setup();
+    const response = await decide(
+      new Request('http://localhost/api/pipeline/decide', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: 'x'.repeat(PIPELINE_GRAPH_MAX_BYTES + 1),
+      }),
+    );
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toMatchObject({
+      error: 'body is too large.',
+      field: 'body',
+      code: 'VALIDATION_FAILED',
+    });
+  });
+
   it('approves with the decision and no comment', async () => {
     const { rpc } = setup({
       item: { data: { persona_id: PERSONA_ID }, error: null },

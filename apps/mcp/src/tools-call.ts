@@ -24,8 +24,9 @@ function apiErrorSuffix(error: unknown): string {
 }
 
 export async function handleLibraryCall<Result>(
+  tool: string,
+  action: string,
   clientCall: () => Promise<Result>,
-  errorVerb: string,
   successPrefix?: string | ((result: Result) => string),
   images?: (result: Result) => readonly ImageSource[],
   imageOptions?: LibraryImageOptions,
@@ -47,7 +48,7 @@ export async function handleLibraryCall<Result>(
       content: [
         {
           type: 'text',
-          text: `Error ${errorVerb}: ${sanitizeEngineError(getErrorMessage(error))}${apiErrorSuffix(error)}`,
+          text: `Error in ${tool} · ${action}: ${sanitizeEngineError(getErrorMessage(error))}${apiErrorSuffix(error)}`,
         },
       ],
       isError: true,

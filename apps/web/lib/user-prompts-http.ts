@@ -92,6 +92,7 @@ export async function readJsonBody<Schema extends z.ZodType>(
       response: apiErrorResponse(400, 'Request body must be valid JSON.', {
         route,
         code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'body',
       }),
     };
   }
@@ -114,7 +115,11 @@ export async function readPromptSlug(params: Promise<{ slug: string }>, route: s
   try {
     return decodeURIComponent(rawSlug);
   } catch {
-    return apiErrorResponse(400, 'Malformed prompt slug.', { route, code: ERROR_CODES.VALIDATION_FAILED });
+    return apiErrorResponse(400, 'Malformed prompt slug.', {
+      route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'slug',
+    });
   }
 }
 

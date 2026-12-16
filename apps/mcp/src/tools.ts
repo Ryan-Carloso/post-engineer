@@ -72,9 +72,10 @@ export async function handleCreatePersona(
   args: z.infer<typeof CreatePersonaSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'personas_write',
+    'create',
     async () => client.createPersona(CreatePersonaSchema.parse(args)),
-    'creating persona',
-    'Persona created successfully'
+    'Persona created successfully',
   );
 }
 
@@ -82,8 +83,9 @@ export async function handleListPersonas(
   client: PostEngineerClient
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'personas',
+    'list',
     () => client.listPersonas(),
-    'listing personas',
     undefined,
     (listing) => personaImageSources(listing.personas),
     { baseUrl: client.baseUrl, maxImages: 10 },
@@ -95,6 +97,8 @@ export async function handleListSocialAccounts(
   options: { provider?: PublicAccountItem['provider'] } = {},
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'accounts',
+    'list',
     async () => {
       const listing = await client.listSocialAccounts();
       const fresh = listing.refreshPending
@@ -112,7 +116,6 @@ export async function handleListSocialAccounts(
         })),
       };
     },
-    'listing social accounts',
     undefined,
     (listing) => accountImageSources(listing.accounts),
     { baseUrl: client.baseUrl, maxImages: 20 },
@@ -126,10 +129,10 @@ export async function handleListSchedules(
   const parsed = ListSchedulesSchema.safeParse(args);
   if (!parsed.success) {
     const message = parsed.error.issues.map((issue) => issue.message).join('; ');
-    return { content: [{ type: 'text', text: `Error listing schedules: ${message}` }], isError: true };
+    return { content: [{ type: 'text', text: `Error in schedules · list: ${message}` }], isError: true };
   }
   const wanted = parsed.data.persona;
-  return handleLibraryCall(async () => {
+  return handleLibraryCall('schedules', 'list', async () => {
     let personasError: unknown = null;
     const personas =
       typeof client.listPersonas === 'function'
@@ -154,7 +157,7 @@ export async function handleListSchedules(
     if (match === undefined) {
       if (personasError !== null) {
         throw new Error(
-          `Error listing personas to resolve "${wanted}": ${getErrorMessage(personasError)}. Call personas (action: list) directly and pass the persona id.`,
+          `listing personas to resolve "${wanted}" failed: ${getErrorMessage(personasError)}. Call personas (action: list) directly and pass the persona id.`,
         );
       }
       throw new Error(
@@ -163,7 +166,7 @@ export async function handleListSchedules(
     }
     const kept = (listing.schedules ?? []).filter((schedule) => schedule.personaId === match[0]);
     return { ...listing, schedules: kept, persona: match[1], personaId: match[0], schedulesTotal: kept.length };
-  }, 'listing schedules');
+  });
 }
 
 export { handleCancelSchedule } from './schedule-cancel.js';
@@ -190,7 +193,7 @@ export async function handleGetSlot(
         content: [
           {
             type: 'text',
-            text: `Error getting post: ${JSON.stringify(apiErrorBody(error, 'schedules', 'get_slot'))}`,
+            text: `Error in schedules · get_slot: ${JSON.stringify(apiErrorBody(error, 'schedules', 'get_slot'))}`,
           },
         ],
         isError: true,
@@ -200,7 +203,7 @@ export async function handleGetSlot(
       content: [
         {
           type: 'text',
-          text: `Error getting post: ${getErrorMessage(error)}`,
+          text: `Error in schedules · get_slot: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,
@@ -215,7 +218,7 @@ export async function handleUpdateSlotTitle(
   const parsed = UpdateSlotTitleSchema.safeParse(args);
   if (!parsed.success) {
     return {
-      content: [{ type: 'text', text: `Error updating post: ${parsed.error.issues.map((issue) => issue.message).join('; ')}` }],
+      content: [{ type: 'text', text: `Error in schedules_write · update_slot_title: ${parsed.error.issues.map((issue) => issue.message).join('; ')}` }],
       isError: true,
     };
   }
@@ -249,7 +252,7 @@ export async function handleUpdateSlotTitle(
         content: [
           {
             type: 'text',
-            text: `Error updating post: ${JSON.stringify(apiErrorBody(error, 'schedules_write', 'update_slot_title'))}`,
+            text: `Error in schedules_write · update_slot_title: ${JSON.stringify(apiErrorBody(error, 'schedules_write', 'update_slot_title'))}`,
           },
         ],
         isError: true,
@@ -259,7 +262,7 @@ export async function handleUpdateSlotTitle(
       content: [
         {
           type: 'text',
-          text: `Error updating post: ${getErrorMessage(error)}`,
+          text: `Error in schedules_write · update_slot_title: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,
@@ -272,9 +275,10 @@ export async function handleDeleteSlot(
   args: z.infer<typeof DeleteSlotSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'schedules_write',
+    'delete_slot',
     () => client.deleteSlot(args.postId),
-    'deleting post',
-    `Post ${args.postId} deleted`
+    `Post ${args.postId} deleted`,
   );
 }
 
@@ -283,9 +287,10 @@ export async function handleRetrySlot(
   args: z.infer<typeof RetrySlotSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'schedules_write',
+    'retry_slot',
     () => client.retrySlot(args.postId),
-    'retrying post',
-    `Post ${args.postId} queued for a retry: the accounts that failed publish again shortly`
+    `Post ${args.postId} queued for a retry: the accounts that failed publish again shortly`,
   );
 }
 
@@ -294,9 +299,10 @@ export async function handleRetrySlotDispatch(
   args: z.infer<typeof RetrySlotDispatchSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'schedules_write',
+    'retry_dispatch',
     () => client.retrySlotDispatch(args.postId),
-    'setting the wake-up',
-    `Post ${args.postId} is scheduled again: its wake-up is set`
+    `Post ${args.postId} is scheduled again: its wake-up is set`,
   );
 }
 
@@ -305,9 +311,10 @@ export async function handleReplaceSlotMedia(
   args: z.infer<typeof ReplaceSlotMediaSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'schedules_write',
+    'replace_media',
     () => client.replaceSlotMedia(args.postId, args.uploadId),
-    'replacing post media',
-    `Post ${args.postId} now uses the new upload and is queued again as ready`
+    `Post ${args.postId} now uses the new upload and is queued again as ready`,
   );
 }
 
@@ -316,9 +323,10 @@ export async function handleResyncNativeSlot(
   args: z.infer<typeof ResyncNativeSlotSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'schedules_write',
+    'resync_native',
     () => client.resyncNativeSlot(args.postId, args.provider, args.accountId),
-    'rescheduling the post on the network',
-    `Post ${args.postId}: the ${args.provider} item was removed and the post uploads again with the current title, text and time`
+    `Post ${args.postId}: the ${args.provider} item was removed and the post uploads again with the current title, text and time`,
   );
 }
 
@@ -342,7 +350,7 @@ export async function handleDeletePersona(
         content: [
           {
             type: 'text',
-            text: `Error deleting persona: ${JSON.stringify(apiErrorBody(error, 'personas_write', 'delete'))}`,
+            text: `Error in personas_write · delete: ${JSON.stringify(apiErrorBody(error, 'personas_write', 'delete'))}`,
           },
         ],
         isError: true,
@@ -352,7 +360,7 @@ export async function handleDeletePersona(
       content: [
         {
           type: 'text',
-          text: `Error deleting persona: ${getErrorMessage(error)}`,
+          text: `Error in personas_write · delete: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,
@@ -380,7 +388,7 @@ export async function handleDisconnectAccount(
         content: [
           {
             type: 'text',
-            text: `Error disconnecting account: ${JSON.stringify(apiErrorBody(error, 'accounts_write', 'disconnect'))}`,
+            text: `Error in accounts_write · disconnect: ${JSON.stringify(apiErrorBody(error, 'accounts_write', 'disconnect'))}`,
           },
         ],
         isError: true,
@@ -390,7 +398,7 @@ export async function handleDisconnectAccount(
       content: [
         {
           type: 'text',
-          text: `Error disconnecting account: ${getErrorMessage(error)}`,
+          text: `Error in accounts_write · disconnect: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,
@@ -407,7 +415,7 @@ export async function handlePublishVideoDirect(
   const parsed = PublishVideoDirectSchema.safeParse(args);
   if (!parsed.success) {
     return {
-      content: [{ type: 'text', text: 'Error publishing video: ' + parsed.error.issues.map((issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`).join('; ') }],
+      content: [{ type: 'text', text: 'Error in publish_video · from_file: ' + parsed.error.issues.map((issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`).join('; ') }],
       isError: true,
     };
   }
@@ -430,7 +438,7 @@ export async function handlePublishVideoDirect(
         content: [
           {
             type: 'text',
-            text: `Error publishing video: ${JSON.stringify(apiErrorBody(error, 'publish_video', 'from_file'))}`,
+            text: `Error in publish_video · from_file: ${JSON.stringify(apiErrorBody(error, 'publish_video', 'from_file'))}`,
           },
         ],
         isError: true,
@@ -440,7 +448,7 @@ export async function handlePublishVideoDirect(
       content: [
         {
           type: 'text',
-          text: `Error publishing video: ${getErrorMessage(error)}`,
+          text: `Error in publish_video · from_file: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,

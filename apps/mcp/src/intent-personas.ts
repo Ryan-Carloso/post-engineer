@@ -59,6 +59,8 @@ function personasOptions(remote: boolean): ActionOptions<typeof PERSONAS_WRITE_S
 
 async function getPersona(client: PostEngineerClient, args: { personaId: string }): Promise<McpToolResponse> {
   return handleLibraryCall(
+    'personas',
+    'get',
     async () => {
       const [listing, publishing] = await Promise.all([
         client.listPersonas(),
@@ -71,7 +73,6 @@ async function getPersona(client: PostEngineerClient, args: { personaId: string 
       if (persona === undefined) throw new Error(`No persona with id ${args.personaId}. Call personas with action "list" to see them.`);
       return { persona, boundAccounts: publishing?.defaults ?? null };
     },
-    'getting persona',
     undefined,
     (result) => {
       const source = personaImageSource(result.persona);
@@ -96,8 +97,9 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
       list: withRecipeNudge(session, 'personas_list', async () => handleListPersonas(client)),
       get: (args) => withPersona(client, args, (resolved) => getPersona(client, resolved)),
       get_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(
+        'personas',
+        'get_pipeline',
         () => readPersonaPipeline(client, resolved.personaId, { pipeline: resolved.pipeline }),
-        'reading persona pipeline',
       )),
     },
     { movedActions: movedTo('personas_write', PERSONAS_WRITE_SPECS) },
@@ -117,13 +119,14 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
       update: (args) => withPersona(client, args, (resolved) => handleUpdatePersona(client, remote ? UpdatePersonaRemoteSchema.parse(resolved) : resolved)),
       delete: (args) => withPersona(client, args, (resolved) => handlePersonaDelete(client, resolved)),
       set_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(
+        'personas_write',
+        'set_pipeline',
         () => writePersonaPipeline(
           client,
           resolved.personaId,
           { nodes: resolved.nodes, edges: resolved.edges },
           { pipeline: resolved.pipeline, name: resolved.name, isDefault: resolved.isDefault },
         ),
-        'saving persona pipeline',
       )),
     },
     { ...options, movedActions: movedTo('personas', PERSONAS_READ_SPECS) },

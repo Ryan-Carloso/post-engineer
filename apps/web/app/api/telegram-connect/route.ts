@@ -21,15 +21,15 @@ type ExpectedKind = 'channel' | 'group';
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; botToken: string; chatId: string; expected: ExpectedKind }
-  | { ok: false; error: string }
+  | { ok: false; error: string; field: string }
 > {
   const read = await readConnectFields(request, ['botToken', 'chatId', 'chatType']);
   if (!read.ok) return read;
   const { botToken, chatId, chatType } = read.fields;
-  if (!isFilled(botToken)) return { ok: false, error: 'Telegram bot token is required.' };
-  if (!isFilled(chatId)) return { ok: false, error: 'Telegram chat ID or @username is required.' };
+  if (!isFilled(botToken)) return { ok: false, error: 'Telegram bot token is required.', field: 'botToken' };
+  if (!isFilled(chatId)) return { ok: false, error: 'Telegram chat ID or @username is required.', field: 'chatId' };
   if (chatType !== 'channel' && chatType !== 'group') {
-    return { ok: false, error: 'chatType must be channel or group.' };
+    return { ok: false, error: 'chatType must be channel or group.', field: 'chatType' };
   }
   return { ok: true, botToken: botToken.trim(), chatId: chatId.trim(), expected: chatType };
 }
@@ -49,7 +49,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const credentials = await readCredentials(request);
   if (!credentials.ok) {
-    return routeErrorResponse(400, credentials.error, 'POST /api/telegram-connect');
+    return routeErrorResponse(400, credentials.error, 'POST /api/telegram-connect', { field: credentials.field });
   }
   const { botToken, chatId, expected } = credentials;
 
@@ -58,6 +58,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       400,
       'Telegram bot token must be the token @BotFather issued (for example 123456789:AA...).',
       'POST /api/telegram-connect',
+      { field: 'botToken' },
     );
   }
 
@@ -73,7 +74,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
         400,
         formatErrorMessage(ERROR_CODES.TELEGRAM_CHAT_KIND_MISMATCH, { actual, expected }),
         'POST /api/telegram-connect',
-        { code: ERROR_CODES.TELEGRAM_CHAT_KIND_MISMATCH },
+        { code: ERROR_CODES.TELEGRAM_CHAT_KIND_MISMATCH, field: 'chatId' },
       );
     }
     await assertBotCanPost(botToken, chat, bot.botId);

@@ -32,13 +32,15 @@ async function readBlueskyProfileMetadata(did: string): Promise<Record<string, u
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; handle: string; appPassword: string }
-  | { ok: false; error: string }
+  | { ok: false; error: string; field: string }
 > {
   const read = await readConnectFields(request, ['handle', 'appPassword']);
   if (!read.ok) return read;
   const { handle, appPassword } = read.fields;
-  if (!isFilled(handle)) return { ok: false, error: 'Bluesky handle is required.' };
-  if (!isFilled(appPassword)) return { ok: false, error: 'Bluesky app password is required.' };
+  if (!isFilled(handle)) return { ok: false, error: 'Bluesky handle is required.', field: 'handle' };
+  if (!isFilled(appPassword)) {
+    return { ok: false, error: 'Bluesky app password is required.', field: 'appPassword' };
+  }
   return { ok: true, handle: handle.trim(), appPassword };
 }
 
@@ -53,7 +55,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const credentials = await readCredentials(request);
   if (!credentials.ok) {
-    return routeErrorResponse(400, credentials.error, 'POST /api/bluesky-connect');
+    return routeErrorResponse(400, credentials.error, 'POST /api/bluesky-connect', { field: credentials.field });
   }
   const { handle, appPassword } = credentials;
 

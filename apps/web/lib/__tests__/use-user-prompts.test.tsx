@@ -168,3 +168,77 @@ describe('promptVersionQueryOptions', () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/prompts/my-prompt/versions/2');
   });
 });
+
+describe('prompt create/update optimistic rollback', () => {
+  const SEEDED = {
+    success: true,
+    body: {
+      prompts: [
+        { slug: 'my-prompt', title: 'Old title', source: 'own', visibility: 'private', verified: false },
+      ],
+    },
+  };
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+      resolve = resolvePromise;
+      reject = rejectPromise;
+    });
+    return { promise, resolve, reject };
+  }
+
+  function cachedPrompts(client: QueryClient): { slug: string; title: string }[] {
+    const data = client.getQueryData<typeof SEEDED>(USER_PROMPTS_KEY);
+    return data?.body.prompts ?? [];
+  }
+
+  it('useCreatePromptMutation removes the temp prompt when the create fails', async () => {
+    const pending = deferred<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => pending.promise));
+    const { client, wrapper } = setup();
+    client.setQueryData(USER_PROMPTS_KEY, SEEDED);
+    const { result } = renderHook(() => useCreatePromptMutation(), { wrapper });
+
+    let outcomePromise!: ReturnType<typeof result.current.mutateAsync>;
+    act(() => {
+      outcomePromise = result.current.mutateAsync({ title: 'New prompt', prompt: 'P', kind: 'general', visibility: 'private' });
+    });
+    await vi.waitFor(() => {
+      expect(cachedPrompts(client).some((prompt) => prompt.slug.startsWith('temp-'))).toBe(true);
+    });
+
+    pending.resolve(Response.json({ success: false, code: 'PROMPT_CREATE_FAILED' }, { status: 409 }));
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await outcomePromise;
+    });
+    expect(outcome).toEqual({ success: false, status: 409, code: 'PROMPT_CREATE_FAILED' });
+    expect(client.getQueryData(USER_PROMPTS_KEY)).toEqual(SEEDED);
+  });
+
+  it('useUpdatePromptMutation restores the title when the update fails offline', async () => {
+    const pending = deferred<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => pending.promise));
+    const { client, wrapper } = setup();
+    client.setQueryData(USER_PROMPTS_KEY, SEEDED);
+    const { result } = renderHook(() => useUpdatePromptMutation(), { wrapper });
+
+    let outcomePromise!: ReturnType<typeof result.current.mutateAsync>;
+    act(() => {
+      outcomePromise = result.current.mutateAsync({ slug: 'my-prompt', changes: { title: 'New title' } });
+    });
+    await vi.waitFor(() => {
+      expect(cachedPrompts(client)[0]?.title).toBe('New title');
+    });
+
+    pending.reject(new Error('offline'));
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await outcomePromise;
+    });
+    expect(outcome).toEqual({ success: false, status: 0, code: null });
+    expect(client.getQueryData(USER_PROMPTS_KEY)).toEqual(SEEDED);
+  });
+});

@@ -45,11 +45,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
   try {
     formData = await request.formData();
   } catch {
-    return personaValidationError('Invalid multipart payload.', 'POST /api/persona');
+    return personaValidationError('Invalid multipart payload.', 'POST /api/persona', { field: 'body' });
   }
   const parsed = parsePersonaForm(formData);
   if (!parsed.ok) {
-    return personaValidationError(parsed.error, 'POST /api/persona');
+    return personaValidationError(parsed.error, 'POST /api/persona', { field: parsed.field });
   }
   const body = parsed.value;
 
@@ -183,7 +183,12 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   }
 
   const parsedPatch = await parsePatchBody(request);
-  if (!parsedPatch.ok) return personaValidationError(parsedPatch.error, 'PATCH /api/persona', { logMessage: parsedPatch.logMessage });
+  if (!parsedPatch.ok) {
+    return personaValidationError(parsedPatch.error, 'PATCH /api/persona', {
+      logMessage: parsedPatch.logMessage,
+      field: 'body',
+    });
+  }
   const patch = parsedPatch.value;
 
   const { data: persona, error: selectError } = await supabase
@@ -202,7 +207,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
     updates.name = patch.name.trim();
   }
   const patchError = applyPersonaPatchFields(patch, updates, {});
-  if (patchError !== null) return personaValidationError(patchError, 'PATCH /api/persona');
+  if (patchError !== null) return personaValidationError(patchError, 'PATCH /api/persona', { field: 'body' });
 
   if (patch.photoUploadId !== null) {
     const taken = await takeUploadedPhoto('PATCH /api/persona', user.id, personaId, patch.photoUploadId);
@@ -217,7 +222,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   }
 
   if (Object.keys(updates).length === 0) {
-    return personaValidationError('Nothing to update.', 'PATCH /api/persona');
+    return personaValidationError('Nothing to update.', 'PATCH /api/persona', { field: 'body' });
   }
 
   const { error: updateError } = await createSupabaseServiceClient()

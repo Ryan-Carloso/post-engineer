@@ -387,15 +387,15 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   });
   if (started.length === 0) return;
 
+  const plan = await planOrFail(round, provider, started);
+  if (plan === null) return;
+
   await round.persistOutcomes(slot.outcomes, {
     status: 'publishing',
     publish_attempts: maxAttemptsOf(slot.outcomes),
     publish_not_before: leaseIso(clock(), round.leaseSeconds),
   });
   await round.syncAlarm?.();
-
-  const plan = await planOrFail(round, provider, started);
-  if (plan === null) return;
 
   const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media);
   const schedule = provider === 'youtube'

@@ -40,7 +40,7 @@ export async function handleListPinterestBoards(
         content: [
           {
             type: 'text',
-            text: `Error listing Pinterest boards: ${JSON.stringify(apiErrorBody(error, 'accounts', 'list_boards'))}`,
+            text: `Error in accounts · list_boards: ${JSON.stringify(apiErrorBody(error, 'accounts', 'list_boards'))}`,
           },
         ],
         isError: true,
@@ -50,7 +50,7 @@ export async function handleListPinterestBoards(
       content: [
         {
           type: 'text',
-          text: `Error listing Pinterest boards: ${getErrorMessage(error)}`,
+          text: `Error in accounts · list_boards: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,

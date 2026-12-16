@@ -135,8 +135,22 @@ test('selectSources keeps production sources and skips tests and generated types
       'apps/web/cypress/e2e/a.cy.ts',
       'apps/mcp/src/index.ts',
     ]),
-    ['apps/web/app/api/a/route.ts', 'apps/web/lib/pipeline-posts.ts'],
+    [
+      'apps/web/app/api/a/route.ts',
+      'apps/web/lib/pipeline-posts.ts',
+      'apps/mcp/src/index.ts',
+    ],
   );
+});
+
+test('the ratchet fails when a single pattern drops below its per-pattern baseline', () => {
+  const violations = findViolations(
+    { nullishEmptySingle: 0, total: 0 },
+    { nullishEmptySingle: 1, total: 1 },
+  );
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /pattern nullishEmptySingle count 0 is below baseline 1/);
+  assert.match(violations[0].message, /lower "nullishEmptySingle"/);
 });
 
 test('the repository count matches the baseline', () => {
