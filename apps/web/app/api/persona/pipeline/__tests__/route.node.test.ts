@@ -381,6 +381,8 @@ describe('persona pipeline routes', () => {
     const graph = defaultPersonaPipelineGraph();
     const approval = graph.nodes.find((node) => node.id === 'approve-cut');
     if (approval === undefined) throw new Error('missing approval');
+    approval.config.rejectTargetId = 'edit';
+    graph.edges.push({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
     delete approval.config.maxLoops;
     const { rpc } = setup({
       rpc: () => ({ data: [{ version: 4 }], error: null }),
