@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 
 import { listVideoScripts, reviewVideoScript, type VideoScript } from '@/lib/contracts/video-scripts';
 import { HttpStatusError } from '@/lib/errors';
@@ -67,15 +67,41 @@ export function useDraftScriptsQuery(personaId?: string) {
   });
 }
 
+type DraftScriptsSnapshot = Array<readonly [QueryKey, DraftScripts | undefined]>;
+
+function restoreDraftScripts(queryClient: QueryClient, snapshot: DraftScriptsSnapshot | undefined): void {
+  if (snapshot === undefined) return;
+  for (const [key, data] of snapshot) {
+    queryClient.setQueryData(key, data);
+  }
+}
+
 export function useReviewScriptMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, decision, note }: { id: string; decision: ScriptDecision; note: string | null }) =>
       reviewScript(id, decision, note),
-    onSuccess: (result) => {
+    onMutate: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey: DRAFT_SCRIPTS_QUERY_KEY });
+      const snapshot = queryClient.getQueriesData<DraftScripts>({ queryKey: DRAFT_SCRIPTS_QUERY_KEY });
+      for (const [key, data] of snapshot) {
+        if (data === undefined) continue;
+        queryClient.setQueryData<DraftScripts>(key, {
+          ...data,
+          scripts: data.scripts.filter((script) => script.id !== id),
+        });
+      }
+      return { snapshot };
+    },
+    onError: (_error, _variables, context) => {
+      restoreDraftScripts(queryClient, context?.snapshot);
+    },
+    onSuccess: (result, _variables, context) => {
       if (result.success || result.code === 'SCRIPT_STATE_CONFLICT') {
         void queryClient.invalidateQueries({ queryKey: DRAFT_SCRIPTS_QUERY_KEY });
+        return;
       }
+      restoreDraftScripts(queryClient, context?.snapshot);
     },
   });
 }

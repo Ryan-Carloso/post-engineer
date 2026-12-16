@@ -136,21 +136,23 @@ describe('metrics dashboard', () => {
     cy.visit(RESULTS_PATH);
     openFirstDay();
 
-    cy.get('.recharts-wrapper').should('have.length', 3);
+    cy.get('.recharts-wrapper').should('have.length', 4);
     cy.contains('Ao longo do tempo').scrollIntoView().should('be.visible');
     cy.contains('Distribuição de views').scrollIntoView().should('be.visible');
     cy.contains('Vídeos mais vistos').scrollIntoView().should('be.visible');
+    cy.contains('Views × taxa de engajamento').scrollIntoView().should('be.visible');
+    cy.contains('Mediana por dia da semana e horário de publicação').scrollIntoView().should('be.visible');
     cy.contains('Os gráficos cobrem só as').scrollIntoView().should('be.visible');
     cy.contains('1 vídeo sem dados de views').scrollIntoView().should('be.visible');
-    cy.get('.recharts-wrapper').should('have.length', 3);
-    cy.get('.recharts-wrapper').last().find('.recharts-bar-rectangle').first().click();
+    cy.get('.recharts-wrapper').should('have.length', 4);
+    cy.get('.recharts-wrapper').eq(2).find('.recharts-bar-rectangle').first().click();
     cy.contains('p', '1.200').scrollIntoView().should('be.visible');
     cy.contains('button', 'Lista').should('have.attr', 'data-state', 'active');
     cy.window().then((win) => {
       expect(win.localStorage.getItem('metrics-view-mode')).to.not.equal('list');
     });
     cy.contains('button', 'Gráficos').click();
-    cy.get('.recharts-wrapper').should('have.length', 3);
+    cy.get('.recharts-wrapper').should('have.length', 4);
   });
 
   it('shows YouTube retention on a row and the reconnect prompt for an old token', () => {
@@ -264,7 +266,7 @@ describe('metrics dashboard', () => {
     cy.then(() => {
       fail = false;
     });
-    cy.contains('button', 'Tentar de novo').click();
+    cy.get('[data-testid="metrics-retry"]').should('be.visible').click();
     cy.wait('@getMetricsFlaky');
     cy.contains('Medições').scrollIntoView().should('be.visible');
     cy.contains('p', '1.200').scrollIntoView().should('be.visible');
@@ -384,7 +386,7 @@ describe('last YouTube day', () => {
     cy.then(() => {
       fail = false;
     });
-    cy.contains('button', 'Tentar de novo').click();
+    cy.get('[data-testid="last-24h-retry"]').should('be.visible').click();
     cy.wait('@getLast24hFlaky');
     cy.contains('[data-testid="persona-metrics"] p', '42').scrollIntoView().should('be.visible');
   });

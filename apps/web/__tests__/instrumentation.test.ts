@@ -98,6 +98,7 @@ describe('register() scheduler startup', () => {
     schedulerJobsMock.isSchedulerEnabled.mockReset().mockReturnValue(false);
     schedulerJobsMock.startInternalScheduler.mockReset().mockReturnValue(null);
     for (const name of REQUIRED_SERVER_ENV) vi.stubEnv(name, 'test-env-value');
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 1).toString('base64'));
   });
 
   afterEach(() => {

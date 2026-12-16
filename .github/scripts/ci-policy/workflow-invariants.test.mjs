@@ -78,6 +78,7 @@ describe('workflow hygiene', () => {
     assert.deepEqual(
       workflows.map((workflow) => workflow.file).sort(),
       [
+        'api-error-quality.yml',
         'api-naming.yml',
         'ci-health.yml',
         'ci.yml',

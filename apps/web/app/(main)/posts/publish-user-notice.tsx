@@ -24,10 +24,12 @@ export function PublishAccountNotices({
 }
 
 function noticeText(
-  t: (key: 'posts.userNoticeEmail' | 'posts.userNoticeReconnect' | 'posts.userNoticeUnknown', vars: { provider: string }) => string,
+  t: (key: 'posts.userNoticeEmail' | 'posts.userNoticeReconnect' | 'posts.userNoticeUnknown' | 'posts.failureSuspended' | 'posts.failureScopes', vars: { provider: string }) => string,
   notice: PublishUserNotice,
 ): string {
   const provider = providerLabel(notice.provider);
+  if (notice.code === 'account_suspended') return t('posts.failureSuspended', { provider });
+  if (notice.code === 'insufficient_scopes') return t('posts.failureScopes', { provider });
   if (notice.code === 'email_not_verified') return t('posts.userNoticeEmail', { provider });
   if (notice.code === 'token_expired' || notice.code === 'token_missing' || notice.code === 'disconnected') {
     return t('posts.userNoticeReconnect', { provider });

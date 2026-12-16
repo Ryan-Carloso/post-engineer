@@ -32,7 +32,7 @@ function candidates(kind: string, ref: string, entries: Array<{ id: string; name
     message: `More than one ${kind} matches "${ref}". Nothing was done. Call again with the id of the one you mean.`,
     candidates: entries.map((entry) => ({ id: entry.id, name: entry.name, summary: entry.summary })),
   };
-  return { kind: 'response', response: { content: [{ type: 'text', text: jsonText(body) }] } };
+  return { kind: 'response', response: { content: [{ type: 'text', text: jsonText(body) }], isError: true } };
 }
 
 function normalize(value: string): string {

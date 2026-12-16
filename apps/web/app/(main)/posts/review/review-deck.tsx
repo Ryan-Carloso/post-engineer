@@ -90,7 +90,22 @@ export function ReviewDeck({ joins }: { joins: PostJoins }) {
           icon={Inbox}
           title={t('posts.loadError')}
           description={t('posts.subtitleLoadError')}
-          action={<BackToPosts label={t('posts.reviewBackAction')} />}
+          action={
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                size="sm"
+                data-testid="review-retry"
+                onClick={() => {
+                  review.refetch();
+                  joins.refetch();
+                }}
+              >
+                {t('posts.detailRetry')}
+              </Button>
+              <BackToPosts label={t('posts.reviewBackAction')} />
+            </div>
+          }
         />
       ) : review.total === 0 ? (
         <EmptyState

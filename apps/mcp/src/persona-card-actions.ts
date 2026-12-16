@@ -30,15 +30,14 @@ export const RenderPromptShape = {
 };
 
 export async function handleGetPersonaCard(client: PostEngineerClient, args: { personaId: string }): Promise<McpToolResponse> {
-  return handleLibraryCall(async () => getPersonaIdentityCard(client, args.personaId), 'getting persona identity card');
+  return handleLibraryCall('persona_media', 'get_card', async () => getPersonaIdentityCard(client, args.personaId));
 }
 
 export async function handleRenderPersonaPrompt(
   client: PostEngineerClient,
   args: { personaId: string; scene: z.infer<typeof SceneSchema> },
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(
-    async () => renderPersonaIdentityPrompt(client, args.personaId, SceneSchema.parse(args.scene)),
-    'rendering persona identity prompt',
+  return handleLibraryCall('persona_media', 'render_prompt', async () =>
+    renderPersonaIdentityPrompt(client, args.personaId, SceneSchema.parse(args.scene)),
   );
 }

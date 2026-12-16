@@ -77,9 +77,28 @@ export function usePipelineGateDecision() {
       });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error('gate decision failed');
+      if (typeof body === 'object' && body !== null && 'success' in body && body.success === false) {
+        throw new Error('gate decision failed');
+      }
       return body;
     },
-    onSuccess: () => {
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ['pipeline-gate'] });
+      const snapshot = queryClient.getQueryData<PipelineGateItem[]>(['pipeline-gate']);
+      if (snapshot !== undefined) {
+        queryClient.setQueryData<PipelineGateItem[]>(
+          ['pipeline-gate'],
+          snapshot.filter((item) => item.id !== input.itemId),
+        );
+      }
+      return { snapshot };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.snapshot !== undefined) {
+        queryClient.setQueryData(['pipeline-gate'], context.snapshot);
+      }
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['pipeline-gate'] });
     },
   });

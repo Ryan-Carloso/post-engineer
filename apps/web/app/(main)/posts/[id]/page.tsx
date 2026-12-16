@@ -5,8 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
-import Image from 'next/image';
-import { ArrowLeft, Check, Play } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import {
   usePostDetailQuery,
   useDeleteSlotMutation,
@@ -16,10 +15,14 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
-import { SlotImagePreview } from './slot-image-preview';
-import { PublishedEmbed } from './published-embed';
-import { MediaUnavailable } from './media-unavailable';
-import { YoutubeThumbnail } from './youtube-thumbnail';
+import {
+  EMPTY_DAILY_METRICS,
+  EMPTY_LIVE,
+  EMPTY_NATIVE_ACCOUNTS,
+  EMPTY_PROVIDERS,
+  slotMediaNode,
+} from './post-slot-media';
+import { deleteSlotErrorCopy } from '@/lib/delete-slot-error';
 import { ScriptSection } from './script-section';
 import { PostMetricsSection } from './post-metrics-section';
 import { PostEditor } from './post-editor';
@@ -33,12 +36,12 @@ import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
 import { Button } from '@/components/ui/button';
 import { useAccessQuery } from '@/lib/access-query';
+import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { PostFailureNotice } from './post-failure-notice';
 import { FirstCommentSection } from './first-comment-section';
 import { ApprovalSection } from './approval-section';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { DescriptionSection } from './description-section';
-import { resolvePublishEmbed, youtubeThumbnailUrl } from '@/lib/publish-embed';
 import { DetailSkeleton } from './detail-skeleton';
 import { NativeAccountsSection } from './native-accounts-section';
 import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
@@ -86,7 +89,15 @@ export default function PostDetailPage() {
     ? (postQuery.error instanceof Error ? postQuery.error.message : null)
     : null;
   if (loadError) {
-    return <DetailNotFound message={t('posts.detailLoadError')} />;
+    return (
+      <DetailNotFound
+        message={t('posts.detailLoadError')}
+        detail={scrubSecretValues(loadError)}
+        onRetry={() => {
+          void postQuery.refetch();
+        }}
+      />
+    );
   }
   if (!post) return <DetailNotFound />;
 
@@ -202,40 +213,6 @@ const PublishedSuccess = () => (
   </span>
 );
 
-export const MediaFacade = ({ src, posterUrl }: { src: string; posterUrl: string | null }) => {
-  const { t } = useI18n();
-  const [playing, setPlaying] = useState(false);
-  if (posterUrl === null || playing) {
-    return (
-      <div className="mt-4 overflow-hidden rounded-2xl bg-black">
-        <video src={src} controls autoPlay={playing} className="mx-auto h-auto max-h-[70vh] w-full" />
-      </div>
-    );
-  }
-  return (
-    <div className="relative mt-4 overflow-hidden rounded-2xl bg-black">
-      <Image
-        src={posterUrl}
-        alt={t('posts.youtubeThumbnailTitle')}
-        width={1280}
-        height={720}
-        unoptimized
-        className="aspect-video w-full object-cover opacity-90"
-      />
-      <button
-        type="button"
-        aria-label={t('posts.playVideo')}
-        onClick={() => setPlaying(true)}
-        className="absolute inset-0 flex items-center justify-center"
-      >
-        <span className="flex size-16 items-center justify-center rounded-full bg-black/65 text-white">
-          <Play className="size-7 fill-current" aria-hidden />
-        </span>
-      </button>
-    </div>
-  );
-};
-
 export const PostIdSection = ({ postId }: { postId: string }) => {
   const { t } = useI18n();
   const { copied, copy } = useCopyText();
@@ -261,27 +238,6 @@ export const PostIdSection = ({ postId }: { postId: string }) => {
 };
 
 
-function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLink[]): React.JSX.Element {
-  const posterUrl = slot.customThumbnailUrl ?? youtubeThumbnailUrl(publishLinks);
-  const published = slot.status === 'published';
-  if (!published && slot.media !== null && slot.media !== undefined) {
-    if (slot.media.url === null) return <MediaUnavailable posterUrl={slot.customThumbnailUrl} />;
-    if (slot.media.kind === 'image') return <SlotImagePreview src={slot.media.url} />;
-    return <MediaFacade src={slot.media.url} posterUrl={posterUrl} />;
-  }
-  if (resolvePublishEmbed(publishLinks) !== null) {
-    return <PublishedEmbed links={publishLinks} thumbnailUrl={slot.customThumbnailUrl} />;
-  }
-  if (slot.customThumbnailUrl !== null) {
-    return <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl} links={publishLinks} />;
-  }
-  return <PublishedEmbed links={publishLinks} thumbnailUrl={slot.customThumbnailUrl} />;
-}
-
-const EMPTY_DAILY_METRICS: SlotDetailPayload['dailyMetrics'] = [];
-const EMPTY_LIVE: SlotDetailPayload['live'] = [];
-const EMPTY_PROVIDERS: readonly string[] = [];
-const EMPTY_NATIVE_ACCOUNTS: SlotDetailPayload['nativeAccounts'] = [];
 
 export const SlotDetail = ({
   slot,
@@ -340,7 +296,9 @@ export const SlotDetail = ({
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
   const canDelete =
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired' || slot.status === 'awaiting_approval';
-  const mutationError = deleteSlot.isError ? deleteSlot.error?.message : null;
+  const mutationErrorCopy = deleteSlot.isError ? deleteSlotErrorCopy(deleteSlot.error, t) : null;
+  const mutationError = mutationErrorCopy?.headline ?? null;
+  const mutationErrorDetail = mutationErrorCopy?.detail ?? null;
 
   const handleDelete = (): void => {
     if (!armed) {
@@ -461,6 +419,7 @@ export const SlotDetail = ({
       {mutationError && (
         <p className="mt-6 rounded-xl bg-destructive-soft p-3 text-sm text-destructive" role="alert">
           {mutationError}
+          {mutationErrorDetail && <span className="mt-1 block">{mutationErrorDetail}</span>}
         </p>
       )}
 
@@ -484,14 +443,34 @@ export const SlotDetail = ({
   );
 };
 
-const DetailNotFound = ({ message }: { message?: string }) => {
+const DetailNotFound = ({
+  message,
+  detail,
+  onRetry,
+}: {
+  message?: string;
+  detail?: string;
+  onRetry?: () => void;
+}) => {
   const { t } = useI18n();
   return (
     <div className="mx-auto max-w-3xl py-16 text-center">
       <p className="text-sm font-semibold text-primary">{message ?? t('posts.notFound')}</p>
-      <Button asChild size="sm" className="mt-4">
-        <Link href="/posts">{t('posts.back')}</Link>
-      </Button>
+      {detail !== undefined && detail !== '' && (
+        <p className="mx-auto mt-3 max-w-xl font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+          {detail}
+        </p>
+      )}
+      <div className="mt-4 flex items-center justify-center gap-3">
+        <Button asChild size="sm">
+          <Link href="/posts">{t('posts.back')}</Link>
+        </Button>
+        {onRetry !== undefined && (
+          <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+            {t('posts.detailRetry')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 };

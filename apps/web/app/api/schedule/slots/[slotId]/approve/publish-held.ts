@@ -38,7 +38,7 @@ import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resol
 import { readMedia } from '@/lib/storage/media-store';
 import type { HeldPublishExistingRequest } from '@/app/api/media/publish-existing/schema';
 import type { Provider } from '@/app/api/media/publish-existing/providers-validation';
-import { PublishPlanError } from '@/lib/publisher/plan';
+import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateStoredPublishSlot } from '@/lib/publisher/required-fields';
 
 const HELD_PUBLISH_LEASE_MS = 30 * 60 * 1000;
@@ -183,7 +183,11 @@ async function resolveHeldThumbnail(
 
 function mediaErrorResponse(error: unknown, route: string): NextResponse {
   if (error instanceof PublishPlanError) {
-    return apiErrorResponse(409, error.message, { route, code: ERROR_CODES.VALIDATION_FAILED });
+    return apiErrorResponse(409, error.message, {
+      route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: fieldForPlanError(error.message),
+    });
   }
   if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
     return apiErrorResponse(error.status, error.message, { route, code: error.code });
@@ -210,7 +214,11 @@ async function validateHeldPlan(
     return null;
   } catch (error) {
     if (error instanceof PublishPlanError) {
-      return apiErrorResponse(409, error.message, { route, code: ERROR_CODES.VALIDATION_FAILED });
+      return apiErrorResponse(409, error.message, {
+        route,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: fieldForPlanError(error.message),
+      });
     }
     logger.error('[api/schedule/slots] held publish plan validation failed', error, { slotId: slot.id, userId });
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {

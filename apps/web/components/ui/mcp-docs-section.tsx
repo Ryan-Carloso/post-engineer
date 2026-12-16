@@ -43,7 +43,7 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'schedules', actions: ['list', 'get_slot'], descKey: 'apiKeys.toolDescSchedules', Icon: CalendarIcon },
   { id: 'schedules_write', actions: ['cancel', 'update_slot_title', 'delete_slot', 'retry_slot', 'retry_dispatch', 'replace_media', 'resync_native'], descKey: 'apiKeys.toolDescSchedulesWrite', Icon: CalendarIcon },
   { id: 'posts', actions: ['list', 'get'], descKey: 'apiKeys.toolDescPosts', Icon: ExternalLinkIcon },
-  { id: 'insights', actions: ['post_metrics', 'last_day', 'retention_curve'], descKey: 'apiKeys.toolDescInsights', Icon: HistoryIcon },
+  { id: 'insights', actions: ['post_metrics', 'last_day', 'retention_curve', 'publish_failures'], descKey: 'apiKeys.toolDescInsights', Icon: HistoryIcon },
   { id: 'scripts', actions: ['list', 'get'], descKey: 'apiKeys.toolDescScripts', Icon: ComposeIcon },
   { id: 'scripts_write', actions: ['create', 'review', 'next', 'release'], descKey: 'apiKeys.toolDescScriptsWrite', Icon: ComposeIcon },
   { id: 'experiments', actions: ['results'], descKey: 'apiKeys.toolDescExperiments', Icon: ComposeIcon },

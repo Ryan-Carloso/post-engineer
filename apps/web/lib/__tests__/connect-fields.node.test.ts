@@ -11,9 +11,21 @@ describe('readConnectFields', () => {
   });
 
   it('rejects malformed JSON and a JSON body that is not an object', async () => {
-    await expect(readConnectFields(jsonRequest('{'), ['handle'])).resolves.toEqual({ ok: false, error: 'Invalid JSON payload.' });
-    await expect(readConnectFields(jsonRequest('null'), ['handle'])).resolves.toEqual({ ok: false, error: 'Invalid JSON payload.' });
-    await expect(readConnectFields(jsonRequest('["a"]'), ['handle'])).resolves.toEqual({ ok: false, error: 'Invalid JSON payload.' });
+    await expect(readConnectFields(jsonRequest('{'), ['handle'])).resolves.toEqual({
+      ok: false,
+      error: 'Invalid JSON payload.',
+      field: 'body',
+    });
+    await expect(readConnectFields(jsonRequest('null'), ['handle'])).resolves.toEqual({
+      ok: false,
+      error: 'Invalid JSON payload.',
+      field: 'body',
+    });
+    await expect(readConnectFields(jsonRequest('["a"]'), ['handle'])).resolves.toEqual({
+      ok: false,
+      error: 'Invalid JSON payload.',
+      field: 'body',
+    });
   });
 
   it('reads only the named multipart fields, missing ones as null', async () => {
@@ -26,7 +38,11 @@ describe('readConnectFields', () => {
 
   it('rejects a body that is neither JSON nor multipart', async () => {
     const request = new Request('https://post-engineer.test/api/x', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'x' });
-    await expect(readConnectFields(request, ['handle'])).resolves.toEqual({ ok: false, error: 'Invalid multipart payload.' });
+    await expect(readConnectFields(request, ['handle'])).resolves.toEqual({
+      ok: false,
+      error: 'Invalid multipart payload.',
+      field: 'body',
+    });
   });
 });
 

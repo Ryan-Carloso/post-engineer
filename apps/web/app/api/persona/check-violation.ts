@@ -37,5 +37,5 @@ export function personaCheckViolationResponse(
   const name = constraintName(error.message);
   const mapped = name === null ? undefined : constraintMessage(name);
   const cause = name === null ? { code: CHECK_VIOLATION } : { code: CHECK_VIOLATION, constraint: name };
-  return personaValidationError(mapped ?? GENERIC_CHECK_MESSAGE, route, { cause });
+  return personaValidationError(mapped ?? GENERIC_CHECK_MESSAGE, route, { cause, field: 'body' });
 }

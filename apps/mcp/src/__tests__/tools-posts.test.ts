@@ -217,7 +217,7 @@ describe('get_post / get_post_metrics handlers', () => {
     const request = vi.fn().mockRejectedValue(new Error('Post not found.'));
     const result = await handleGetPost(fakeClient(request), { postId: 'missing' });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe('Error getting post: Post not found.');
+    expect(textOf(result)).toBe('Error in posts · get: Post not found.');
   });
 
   it('handleGetPostMetrics returns rows and truncated', async () => {
@@ -236,7 +236,7 @@ describe('get_post / get_post_metrics handlers', () => {
     const request = vi.fn().mockRejectedValue(new Error('window must be 3d, 7d or 28d.'));
     const result = await handleGetPostMetrics(fakeClient(request), { window: '3d' });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe('Error getting post metrics: window must be 3d, 7d or 28d.');
+    expect(textOf(result)).toBe('Error in insights · post_metrics: window must be 3d, 7d or 28d.');
   });
 });
 
@@ -283,7 +283,7 @@ describe('get_youtube_retention_curve', () => {
     expect(textOf(ok)).toContain('"phase":"middle"');
     const failed = await handleGetYouTubeRetentionCurve(fakeClient(vi.fn().mockRejectedValue(new Error('403 YOUTUBE_ANALYTICS_SCOPE_MISSING'))), { account: 'UC1', video: 'v1' });
     expect(failed.isError).toBe(true);
-    expect(textOf(failed)).toContain('getting YouTube retention curve');
+    expect(textOf(failed)).toContain('Error in insights · retention_curve:');
   });
 });
 
@@ -328,6 +328,31 @@ describe('registered posts and insights tools', () => {
       { method: 'GET', headers: HEADERS },
       'get YouTube retention curve',
     );
+  });
+
+  it('publish_failures calls GET /api/metrics/publish-failures through the server', async () => {
+    const request = vi.fn().mockResolvedValue({
+      success: true,
+      period: '7d',
+      bars: [{ provider: 'youtube', category: 'auth', count: 2, cumulativePct: 1 }],
+      total: 2,
+      truncated: false,
+    });
+    const result = await callTool('insights', { action: 'publish_failures', period: '7d', provider: 'youtube' }, request);
+    expect(result.isError, JSON.stringify(result.content)).toBeFalsy();
+    expect(request).toHaveBeenCalledWith(
+      '/api/metrics/publish-failures?period=7d&provider=youtube',
+      { method: 'GET', headers: HEADERS },
+      'get publish failures',
+    );
+  });
+
+  it('publish_failures rejects a field of another action before any request', async () => {
+    const request = vi.fn();
+    const result = await callTool('insights', { action: 'publish_failures', period: '7d', window: '7d' }, request);
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('"window" is not a field of publish_failures; it belongs to post_metrics');
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('get_youtube_retention_curve rejects a malformed video id before any request', async () => {

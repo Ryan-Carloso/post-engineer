@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 import { keepPreviousData } from '@tanstack/react-query';
-import { fetchScheduleRange, RANGE_MAX_SLOTS, scheduleRangeQueryOptions } from '../schedule-range';
+import { fetchScheduleRange, RANGE_MAX_SLOTS, scheduleRangeQueryOptions, type ScheduleRange } from '../schedule-range';
+import { MAX_TIMER_DELAY_MS } from '../polling';
 
 vi.mock('@/lib/supabase/client', () => ({ createSupabaseClient: () => ({ auth: { getSession: vi.fn() } }) }));
 
@@ -13,6 +14,7 @@ function jsonResponse(status: number, body: unknown): Response {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('fetchScheduleRange', () => {
@@ -61,10 +63,29 @@ describe('RANGE_MAX_SLOTS sync', () => {
 
 describe('scheduleRangeQueryOptions', () => {
   it('keys a month by its range and keeps the previous month visible while the next loads', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2025-01-01T00:00:00.000Z'));
     const options = scheduleRangeQueryOptions('2030-06', 'from-iso', 'to-iso');
     expect(options.queryKey).toEqual(['schedule-range', '2030-06', 'from-iso', 'to-iso']);
     expect(options.placeholderData).toBe(keepPreviousData);
     expect(options.staleTime).toBe(30_000);
-    expect(options.refetchInterval).toBe(60_000);
+    const refetchInterval = options.refetchInterval as (query: { state: { data: ScheduleRange | undefined } }) => number | false;
+    expect(refetchInterval({ state: { data: { slots: [], truncated: false } } })).toBe(false);
+    expect(refetchInterval({
+      state: {
+        data: {
+          slots: [
+            {
+              id: 'a',
+              scheduleId: 's1',
+              slotAt: '2030-06-05T12:00:00Z',
+              status: 'ready',
+              title: 'T',
+            },
+          ],
+          truncated: false,
+        },
+      },
+    })).toBe(MAX_TIMER_DELAY_MS);
   });
 });

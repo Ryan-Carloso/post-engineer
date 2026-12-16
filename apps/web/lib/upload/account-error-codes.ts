@@ -3,6 +3,8 @@ export const USER_ACCOUNT_ERROR_CODES = [
   'token_expired',
   'token_missing',
   'disconnected',
+  'account_suspended',
+  'insufficient_scopes',
 ] as const;
 
 export type UserAccountErrorCode = (typeof USER_ACCOUNT_ERROR_CODES)[number];

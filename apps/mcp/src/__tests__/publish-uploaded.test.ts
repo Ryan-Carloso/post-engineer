@@ -309,7 +309,7 @@ describe('publish_uploaded_video tool handler', () => {
     });
     const plainText = plainResponse.content[0];
     expect(plainResponse.isError).toBe(true);
-    expect(plainText?.type === 'text' && plainText.text).toBe('Error publishing uploaded video: upload expired');
+    expect(plainText?.type === 'text' && plainText.text).toBe('Error in publish_video · publish_upload: upload expired');
 
     const generic = vi.fn(async () => {
       throw new Error('network down');
@@ -323,7 +323,7 @@ describe('publish_uploaded_video tool handler', () => {
       caption: 'hi',
     });
     const genericText = genericResponse.content[0];
-    expect(genericText?.type === 'text' && genericText.text).toBe('Error publishing uploaded video: network down');
+    expect(genericText?.type === 'text' && genericText.text).toBe('Error in publish_video · publish_upload: network down');
   });
 });
 

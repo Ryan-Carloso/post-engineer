@@ -90,6 +90,7 @@ export interface CreatePersonaResult {
   success: boolean;
   personaId?: string;
   error?: string;
+  code?: string;
 }
 
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';

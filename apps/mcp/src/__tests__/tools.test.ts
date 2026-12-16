@@ -296,7 +296,7 @@ describe('MCP Tool Handlers', () => {
     const response = await handleListPosts(mockClient, { limit: 20 });
 
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toContain('Error listing posts: boom');
+    expect(textOf(response)).toContain('Error in posts · list: boom');
   });
 
   it('ListPostsSchema requires from and to together and validates the timestamps', () => {
@@ -441,6 +441,7 @@ describe('MCP Tool Handlers', () => {
     const response = await handleConnectAccount(mockClient, { provider: 'instagram' });
 
     expect(response.isError).toBe(true);
+    expect(textOf(response)).toMatch(/^Error in accounts_write · connect: .*non-https auth_url/);
     expect(textOf(response)).not.toContain('javascript:');
   });
 
@@ -519,7 +520,7 @@ describe('schema bounds', () => {
     const response = await handleConnectAccount(client, { provider: 'youtube' });
 
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toMatch(/auth_url/i);
+    expect(textOf(response)).toMatch(/^Error in accounts_write · connect: .*did not return an auth_url/);
   });
 });
 
@@ -554,7 +555,7 @@ describe('handleLibraryCall message contracts', () => {
     vi.mocked(mockClient.cancelSchedule).mockReset();
   });
 
-  it('handleCreatePersona prefixes failures with "Error creating persona:"', async () => {
+  it('handleCreatePersona prefixes failures with "Error in personas_write · create:"', async () => {
     vi.mocked(mockClient.createPersona).mockRejectedValue(new Error('boom'));
     const response = await handleCreatePersona(
       mockClient,
@@ -564,15 +565,15 @@ describe('handleLibraryCall message contracts', () => {
       })
     );
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toContain('Error creating persona: boom');
+    expect(textOf(response)).toContain('Error in personas_write · create: boom');
   });
 
-  it('handleCancelSchedule prefixes failures with "Error cancelling schedule:"', async () => {
+  it('handleCancelSchedule prefixes failures with "Error in schedules_write · cancel:"', async () => {
     vi.mocked(mockClient.getCancelSchedulePreview).mockResolvedValue({ ...CANCEL_PREVIEW, schedule: { ...CANCEL_PREVIEW.schedule, id: 's-1' } });
     vi.mocked(mockClient.cancelSchedule).mockRejectedValue(new Error('gone'));
     const response = await handleCancelSchedule(mockClient, { scheduleId: 's-1', confirmToken: cancelToken('s-1', { ...CANCEL_PREVIEW, schedule: { ...CANCEL_PREVIEW.schedule, id: 's-1' } }) });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toContain('Error cancelling schedule: gone');
+    expect(textOf(response)).toContain('Error in schedules_write · cancel: gone');
   });
 
 });
@@ -1004,7 +1005,7 @@ describe('new tool error paths and narrowing fallbacks', () => {
 
     const response = await handleGetSlot(mockClient, { postId: 'slot-1' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toBe('Error getting post: network down');
+    expect(textOf(response)).toBe('Error in schedules · get_slot: network down');
   });
 
   it('handleGetSlot surfaces a malformed detail as an error instead of falling back to arg values', async () => {
@@ -1016,7 +1017,7 @@ describe('new tool error paths and narrowing fallbacks', () => {
 
     const response = await handleGetSlot(mockClient, { postId: 'slot-1' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toBe('Error getting post: Malformed response from GET /api/schedule/slots/:slotId.');
+    expect(textOf(response)).toBe('Error in schedules · get_slot: Malformed response from GET /api/schedule/slots/:slotId.');
   });
 
   it('handleGetSlot surfaces wrong-typed detail fields as a malformed error instead of coercing them', async () => {
@@ -1031,7 +1032,7 @@ describe('new tool error paths and narrowing fallbacks', () => {
     const response = await handleGetSlot(mockClient, { postId: 'slot-1' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toBe(
-      'Error getting post: Malformed response from GET /api/schedule/slots/:slotId at slot.progress.',
+      'Error in schedules · get_slot: Malformed response from GET /api/schedule/slots/:slotId at slot.progress.',
     );
   });
 
@@ -1053,7 +1054,7 @@ describe('new tool error paths and narrowing fallbacks', () => {
 
     const response = await handleUpdateSlotTitle(mockClient, { postId: 'slot-1', title: 'New' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toBe('Error updating post: network down');
+    expect(textOf(response)).toBe('Error in schedules_write · update_slot_title: network down');
   });
 
   it('handleUpdateSlotTitle falls back to the requested title when the response has none', async () => {
@@ -1071,7 +1072,7 @@ describe('new tool error paths and narrowing fallbacks', () => {
 
     const response = await handleDeletePersona(mockClient, { personaId: 'persona-1' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toBe('Error deleting persona: network down');
+    expect(textOf(response)).toBe('Error in personas_write · delete: network down');
   });
 
   it('handleDisconnectAccount surfaces a plain failure without the structured contract', async () => {
@@ -1083,7 +1084,7 @@ describe('new tool error paths and narrowing fallbacks', () => {
       providerAccountId: 'chan-1',
     });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toBe('Error disconnecting account: network down');
+    expect(textOf(response)).toBe('Error in accounts_write · disconnect: network down');
   });
 });
 

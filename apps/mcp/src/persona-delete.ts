@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { PostEngineerClient } from './client.js';
-import { ApiError, getErrorMessage } from './errors.js';
-import { handleDeletePersona, handleLibraryCall, sanitizeEngineError } from './tools.js';
+import { apiErrorBody, ApiError } from './errors.js';
+import { handleDeletePersona, handleLibraryCall } from './tools.js';
 import type { ResponseOf } from './contracts/endpoint.js';
 import { getPersonaDeletePreview as getPersonaDeletePreviewContract } from './contracts/personas.js';
 import type { McpToolResponse } from './tools-call.js';
@@ -32,10 +32,10 @@ export async function handlePersonaDelete(
     preview = await client.getPersonaDeletePreview(args.personaId);
   } catch (error) {
     if (error instanceof ApiError && error.code !== null) {
-      const body = JSON.stringify({ code: error.code, message: sanitizeEngineError(getErrorMessage(error)), field: error.field });
-      return { content: [{ type: 'text', text: `Error previewing the persona deletion: ${body}` }], isError: true };
+      const body = JSON.stringify(apiErrorBody(error, 'personas_write', 'delete'));
+      return { content: [{ type: 'text', text: `Error in personas_write · delete: ${body}` }], isError: true };
     }
-    return handleLibraryCall(async () => { throw error; }, 'previewing the persona deletion');
+    return handleLibraryCall('personas_write', 'delete', async () => { throw error; });
   }
   const token = digest(args.personaId, preview);
   if (args.confirmToken === undefined) {

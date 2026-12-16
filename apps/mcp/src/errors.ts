@@ -3,6 +3,14 @@ export function getErrorMessage(error: unknown): string {
   return String(error);
 }
 
+export function sanitizeEngineError(error: string): string {
+  return error
+    .replace(/\bBearer\s+[^\s]+/gi, 'Bearer [redacted]')
+    .replace(/(https?:\/\/)[^\s/@]+@/gi, '$1[redacted]@')
+    .replace(/([?&](?:api[_-]?key|access[_-]?token|token)=)[^\s&]+/gi, '$1[redacted]')
+    .replace(/\bsk-[A-Za-z0-9_-]{20,}/g, '[redacted]');
+}
+
 export class ApiError extends Error {
   readonly code: string | null;
   readonly field: string | null;
@@ -59,6 +67,11 @@ export class VideoTooLargeError extends Error {
 
 const MAX_ERROR_BODY_CHARS = 200;
 
+function truncateDetail(text: string): string {
+  if (text.length <= MAX_ERROR_BODY_CHARS) return text;
+  return `${text.slice(0, MAX_ERROR_BODY_CHARS)}…(+${text.length - MAX_ERROR_BODY_CHARS} chars)`;
+}
+
 const BETA_ACCESS_REQUIRED_CODE = 'BETA_ACCESS_REQUIRED';
 
 const ACCESS_BLOCKED_MESSAGES: Record<string, { base: string; callToAction: string }> = {
@@ -82,6 +95,12 @@ function listedErrorMessages(value: unknown): string[] {
   });
 }
 
+function listedErrorDetail(errors: unknown, hasTopLevelError: boolean): string | null {
+  const listed = listedErrorMessages(errors);
+  if (listed.length > 1 || (listed.length === 1 && !hasTopLevelError)) return listed.join(' ');
+  return null;
+}
+
 export function readApiFailure(errorText: string): {
   detail: string;
   code: string | null;
@@ -93,16 +112,21 @@ export function readApiFailure(errorText: string): {
   let field: string | null = null;
   let delivered = false;
   let postUrl: string | null = null;
-  let detail = errorText.slice(0, MAX_ERROR_BODY_CHARS);
+  let detail = truncateDetail(errorText);
   try {
     const parsed: unknown = JSON.parse(errorText);
     if (typeof parsed === 'object' && parsed !== null) {
       const record = parsed as Record<string, unknown>;
-      if (typeof record.error === 'string' && record.error.length > 0) {
-        detail = record.error.slice(0, MAX_ERROR_BODY_CHARS);
+      const topLevelError: unknown = record.error;
+      let hasTopLevelError = false;
+      if (typeof topLevelError === 'string' && topLevelError.length > 0) {
+        detail = truncateDetail(topLevelError);
+        hasTopLevelError = true;
       }
-      const listed = listedErrorMessages(record.errors);
-      if (listed.length > 1) detail = listed.join(' ').slice(0, MAX_ERROR_BODY_CHARS);
+      const listedText = listedErrorDetail(record.errors, hasTopLevelError);
+      if (listedText !== null) {
+        detail = truncateDetail(listedText);
+      }
       if (typeof record.code === 'string') code = record.code;
       if (typeof record.field === 'string') field = record.field;
       if (record.delivered === true) delivered = true;
@@ -121,11 +145,35 @@ export function parseRetryAfterSeconds(header: string | null): number | null {
   return Number(header.trim());
 }
 
+export function apiErrorBody(
+  error: ApiError,
+  tool: string,
+  action: string,
+): Record<string, unknown> {
+  return {
+    tool,
+    action,
+    code: error.code,
+    field: error.field,
+    status: error.status,
+    retryAfterSeconds: error.retryAfterSeconds,
+    delivered: error.delivered,
+    ...(error.postUrl !== null ? { postUrl: error.postUrl } : {}),
+    message: sanitizeEngineError(error.message),
+  };
+}
+
 export async function apiErrorFromResponse(response: Response, action: string): Promise<ApiError> {
   const failure = readApiFailure(await response.text());
+  const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get('retry-after'));
+  const codePart = failure.code !== null ? ` [code=${failure.code}]` : '';
+  const fieldPart = failure.field !== null ? ` field=${failure.field}` : '';
+  const retryPart = retryAfterSeconds !== null ? ` retry after ${retryAfterSeconds}s` : '';
   return new ApiError(
-    `Failed to ${action}: ${response.status} ${failure.detail}`,
+    sanitizeEngineError(
+      `Failed to ${action}: ${response.status}${codePart}${fieldPart}${retryPart} ${failure.detail}`,
+    ),
     failure.code, failure.field, response.status, failure.delivered, failure.postUrl,
-    parseRetryAfterSeconds(response.headers.get('retry-after')),
+    retryAfterSeconds,
   );
 }
