@@ -200,6 +200,17 @@ export async function getPersonaDefaultAccountsForPersonas(
   return byPersona;
 }
 
+function stringFieldValues(rows: { [field: string]: unknown }[] | null, field: string): string[] {
+  const values: string[] = [];
+  if (rows !== null) {
+    for (const row of rows) {
+      const value = row[field];
+      if (typeof value === 'string' && value !== '') values.push(value);
+    }
+  }
+  return values;
+}
+
 export async function listAccountBoundPersonaIds(
   supabase: SupabaseClient,
   userId: string,
@@ -214,30 +225,17 @@ export async function listAccountBoundPersonaIds(
   if (error) {
     throw new Error(`Failed to list account persona bindings: ${error.message}`);
   }
-  const boundIds = new Set<string>();
-  if (data !== null) {
-    for (const row of data) {
-      const personaId = (row as { persona_id: unknown }).persona_id;
-      if (typeof personaId === 'string' && personaId !== '') boundIds.add(personaId);
-    }
-  }
-  if (boundIds.size === 0) return [];
+  const boundIds = [...new Set(stringFieldValues(data, 'persona_id'))];
+  if (boundIds.length === 0) return [];
   const { data: owned, error: ownedError } = await supabase
     .from('personas')
     .select('id')
     .eq('user_id', userId)
-    .in('id', [...boundIds]);
+    .in('id', boundIds);
   if (ownedError) {
     throw new Error(`Failed to list account persona bindings: ${ownedError.message}`);
   }
-  const ownedIds: string[] = [];
-  if (owned !== null) {
-    for (const row of owned) {
-      const personaId = (row as { id: unknown }).id;
-      if (typeof personaId === 'string' && personaId !== '') ownedIds.push(personaId);
-    }
-  }
-  return ownedIds;
+  return stringFieldValues(owned, 'id');
 }
 
 export interface SetPersonaDefaultAccountsParams {
