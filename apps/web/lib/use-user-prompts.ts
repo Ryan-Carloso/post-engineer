@@ -106,6 +106,7 @@ export const useCreatePromptMutation = () =>
           {
             slug: `temp-${crypto.randomUUID()}`,
             title: draft.title,
+            kind: draft.kind,
             source: 'own',
             visibility: draft.visibility,
             verified: false,
@@ -128,6 +129,7 @@ export const useUpdatePromptMutation = () =>
             ? {
               ...prompt,
               ...(input.changes.title !== undefined ? { title: input.changes.title } : {}),
+              ...(input.changes.kind !== undefined ? { kind: input.changes.kind } : {}),
               ...(input.changes.visibility !== undefined ? { visibility: input.changes.visibility } : {}),
             }
             : prompt,

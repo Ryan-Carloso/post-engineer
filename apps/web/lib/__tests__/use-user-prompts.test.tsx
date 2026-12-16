@@ -15,7 +15,9 @@ import {
   userPromptDetailKey,
   userPromptVersionKey,
   userPromptVersionsKey,
+  useCreatePromptMutation,
   useRestorePromptVersionMutation,
+  useUpdatePromptMutation,
 } from '@/lib/use-user-prompts';
 
 const PROMPT = {
@@ -49,6 +51,45 @@ describe('user prompt query keys', () => {
     expect(userPromptDetailKey('a')).toEqual([...USER_PROMPTS_KEY, 'detail', 'a']);
     expect(userPromptVersionsKey('a')).toEqual([...USER_PROMPTS_KEY, 'versions', 'a']);
     expect(userPromptVersionKey('a', 2)).toEqual([...USER_PROMPTS_KEY, 'versions', 'a', 2]);
+  });
+});
+
+describe('optimistic prompt rows', () => {
+  const LISTING = {
+    success: true,
+    body: {
+      prompts: [
+        { slug: 'a', title: 'A', kind: 'general', source: 'own', visibility: 'private', verified: false },
+      ],
+    },
+  };
+
+  function cachedPrompts(client: QueryClient): Array<Record<string, unknown>> {
+    const cached = client.getQueryData<{ body: { prompts: Array<Record<string, unknown>> } }>(USER_PROMPTS_KEY);
+    if (cached === undefined) throw new Error('expected the optimistic listing in cache');
+    return cached.body.prompts;
+  }
+
+  it('stamps the draft kind on the optimistic create row', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, prompt: PROMPT })));
+    const { client, wrapper } = setup();
+    client.setQueryData(USER_PROMPTS_KEY, structuredClone(LISTING));
+    const { result } = renderHook(() => useCreatePromptMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ title: 'New', prompt: 'P', kind: 'video', visibility: 'private' });
+    });
+    expect(cachedPrompts(client)[0]).toMatchObject({ title: 'New', kind: 'video' });
+  });
+
+  it('stamps the changed kind on the optimistic update row', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, prompt: PROMPT })));
+    const { client, wrapper } = setup();
+    client.setQueryData(USER_PROMPTS_KEY, structuredClone(LISTING));
+    const { result } = renderHook(() => useUpdatePromptMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ slug: 'a', changes: { kind: 'script' } });
+    });
+    expect(cachedPrompts(client)[0]).toMatchObject({ slug: 'a', kind: 'script' });
   });
 });
 

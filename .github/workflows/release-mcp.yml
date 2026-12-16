@@ -213,9 +213,12 @@ jobs:
             if (!pipelineText.includes('\"template\"')) fail('production pipeline schema has no template field');
             const promptsText = JSON.stringify(spec.paths['/api/prompts'] || {});
             if (!promptsText.includes('\"kind\"')) fail('production prompt schema has no kind field');
-            const allText = JSON.stringify(spec);
+            const promptSchemas = Object.entries(spec.components?.schemas || {})
+              .filter(([name]) => name.toLowerCase().includes('prompt'))
+              .map(([, schema]) => JSON.stringify(schema)).join('');
+            const kindText = promptsText + promptSchemas;
             for (const kind of ['script', 'video', 'image', 'general']) {
-              if (!allText.includes('\"' + kind + '\"')) fail('production openapi.json is missing prompt kind ' + kind);
+              if (!kindText.includes('\"' + kind + '\"')) fail('production openapi.json is missing prompt kind ' + kind);
             }
             console.log('production openapi.json carries prompt kind and pipeline template');
           " "$RUNNER_TEMP/openapi.json"

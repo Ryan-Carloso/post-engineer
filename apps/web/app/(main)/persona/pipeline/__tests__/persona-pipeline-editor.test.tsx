@@ -392,6 +392,26 @@ describe('PersonaPipelineEditor', () => {
     expect(screen.getByTestId('pipeline-version')).toHaveTextContent('v1');
   });
 
+  it('one-click template save keeps the loaded name and default flag', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+          bodies.push(body);
+          return Response.json({ success: true, pipeline: body.pipeline, name: body.name, isDefault: body.isDefault, version: 1, nodes: body.nodes, edges: body.edges });
+        }
+        return Response.json({ success: true, pipeline: 'my-flow', name: 'My flow', isDefault: false, version: null, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
+      }),
+    );
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('pipeline-save-template'));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ pipeline: 'default', name: 'My flow', isDefault: false });
+  });
+
   it('normal save always sends the loaded pipeline, name and isDefault', async () => {
     const graph = defaultPersonaPipelineGraph();
     const bodies: Array<Record<string, unknown>> = [];

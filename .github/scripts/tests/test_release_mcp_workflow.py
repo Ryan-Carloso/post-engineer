@@ -109,6 +109,11 @@ def test_probe_job_gates_publish_on_production_capabilities(workflow):
     assert "https://post-engineer.com/openapi.json" in run
     assert '\\"template\\"' in run
     assert '\\"kind\\"' in run
+    assert "JSON.stringify(spec)" not in run, (
+        "the kind check must stay scoped to the prompts paths and prompt schemas, "
+        "never a substring scan of the whole spec"
+    )
+    assert "components" in run and "prompt" in run
 
 
 def test_publish_ships_the_tarball_built_without_the_token(workflow):

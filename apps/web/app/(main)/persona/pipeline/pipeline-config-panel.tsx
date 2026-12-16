@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Switch } from '@/components/ui/switch';
 import type { PersonaPipelineGraph, PipelineNode } from '@/lib/contracts/persona-pipeline';
 import { useI18n } from '@/lib/i18n/provider';
@@ -43,15 +43,7 @@ function NodeRecipeSection({
 }) {
   const { t, locale } = useI18n();
   const [copied, setCopied] = useState(false);
-  if (selected.type === 'human_approval') {
-    return (
-      <p data-testid="pipeline-gate-note" className="text-[11px] leading-4 text-[#a8b6dc]">
-        {t('personaPipeline.setupRecipeGateOwnerOnly')}
-      </p>
-    );
-  }
-  if (personaId === undefined) return null;
-  const stepRecipe = buildSetupRecipe({
+  const stepRecipe = personaId === undefined ? null : buildSetupRecipe({
     personaId,
     personaName: personaName === undefined ? personaId : personaName,
     ...resolveStepRecipeContext(selected, templateSlug ?? null),
@@ -60,6 +52,17 @@ function NodeRecipeSection({
     mcpInstallSnippet: buildMcpInstallSnippet(locale),
     locale,
   });
+  useEffect(() => {
+    setCopied(false);
+  }, [stepRecipe, selected.id]);
+  if (selected.type === 'human_approval') {
+    return (
+      <p data-testid="pipeline-gate-note" className="text-[11px] leading-4 text-[#a8b6dc]">
+        {t('personaPipeline.setupRecipeGateOwnerOnly')}
+      </p>
+    );
+  }
+  if (stepRecipe === null) return null;
   return (
     <div className="space-y-2">
       <p className="text-[10px] font-semibold tracking-[0.16em] text-[#7c89ad] uppercase">
@@ -73,7 +76,8 @@ function NodeRecipeSection({
         data-testid="pipeline-copy-recipe"
         disabled={disabled}
         onClick={() => {
-          void navigator.clipboard?.writeText(stepRecipe).then(() => setCopied(true));
+          if (typeof navigator.clipboard?.writeText !== 'function') return;
+          void navigator.clipboard.writeText(stepRecipe).then(() => setCopied(true)).catch(() => setCopied(false));
         }}
         className="text-[11px] font-medium text-[#8cb4ff] disabled:opacity-60"
       >

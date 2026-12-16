@@ -80,6 +80,16 @@ def test_vercel_hook_deploys_the_merge_commit_not_the_branch_tip(workflow):
     )
 
 
+def test_manual_dispatch_deploys_the_checked_out_main_tip(workflow):
+    steps = workflow["jobs"]["migrate"]["steps"]
+    hook = next(step for step in steps if "VERCEL_DEPLOY_HOOK_URL" in step.get("run", ""))
+    assert hook["env"]["EVENT_NAME"] == "${{ github.event_name }}"
+    assert "workflow_dispatch" in hook["run"] and "git rev-parse HEAD" in hook["run"], (
+        "a manual dispatch may start from any ref, but the migrations ran on main, "
+        "so the hook must deploy the checked-out main commit, not the dispatch ref"
+    )
+
+
 def test_schema_drift_check_runs_the_committed_script_with_the_management_api_token(workflow):
     steps = workflow["jobs"]["migrate"]["steps"]
     check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))

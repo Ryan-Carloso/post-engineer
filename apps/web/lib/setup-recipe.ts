@@ -29,10 +29,10 @@ export interface SetupRecipeInput {
   locale: Locale;
 }
 
-type RecipeStrings = Record<string, string>;
+type RecipeStrings = { [Key in keyof (typeof personaPipelineStrings)['en']['personaPipeline']]: string };
 
 function stringsFor(locale: Locale): RecipeStrings {
-  return personaPipelineStrings[locale].personaPipeline as unknown as RecipeStrings;
+  return personaPipelineStrings[locale].personaPipeline;
 }
 
 function fill(template: string, values: Record<string, string>): string {
@@ -43,7 +43,7 @@ function fill(template: string, values: Record<string, string>): string {
   return out;
 }
 
-function localizedInstructions(instructions: string | null, strings: RecipeStrings): string | null {
+function localizedInstructions(instructions: string | null, strings: Record<string, string | undefined>): string | null {
   if (instructions === null) return null;
   const trimmed = instructions.trim();
   if (trimmed === '') return null;

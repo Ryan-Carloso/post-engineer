@@ -18,9 +18,10 @@ import {
   PIPELINE_TEMPLATES,
   PIPELINE_TEMPLATE_SLUGS,
   matchPipelineTemplate,
+  type PipelineTemplateSlug,
 } from '@/lib/contracts/persona-pipeline-templates';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation, type PipelineSaveInput, type PipelineSaveTarget } from '@/lib/persona-pipeline-api';
-import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, updatePipelineNode } from '@/lib/persona-pipeline-edit';
+import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, stripPipelineRejectEdges, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { personaKitHref } from '@/lib/persona-kit';
 import { PipelineCanvas } from './pipeline-canvas';
 import { PipelineConfigPanel } from './pipeline-config-panel';
@@ -39,6 +40,12 @@ const ROLE_KEY: Record<PipelineNodeType, TranslationKey> = {
   edit: 'personaPipeline.roleEditor',
   custom: 'personaPipeline.roleRunner',
   schedule: 'personaPipeline.rolePublisher',
+};
+
+const TEMPLATE_NAME_KEYS: Record<PipelineTemplateSlug, TranslationKey> = {
+  default: 'personaPipeline.templateNameDefault',
+  auto: 'personaPipeline.templateNameAuto',
+  'review-first': 'personaPipeline.templateNameReviewFirst',
 };
 
 const ISSUE_KEY: Record<PipelineGraphIssue, TranslationKey> = {
@@ -160,7 +167,7 @@ function PipelineForm({
 }) {
   const { t } = useI18n();
   const gate = usePipelineGateQuery();
-  const [graph, setGraph] = useState<PersonaPipelineGraph>(initial);
+  const [graph, setGraph] = useState<PersonaPipelineGraph>(() => stripPipelineRejectEdges(initial));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
   const [savedVersion, setSavedVersion] = useState<number | null>(null);
@@ -225,14 +232,15 @@ function PipelineForm({
 
   const saveTemplate = () => {
     if (!parsed.ok) return;
-    saveWith({ pipeline: matchPipelineTemplate(parsed.value) ?? 'default', name: 'Pipeline', isDefault: true });
+    const matched = matchPipelineTemplate(parsed.value);
+    saveWith(matched === null ? target : { ...target, pipeline: matched });
   };
 
   const startFromTemplate = (slug: string) => {
     const entry = (PIPELINE_TEMPLATES as Partial<Record<string, (typeof PIPELINE_TEMPLATES)[keyof typeof PIPELINE_TEMPLATES]>>)[slug];
     if (entry === undefined) return;
     setGraph(JSON.parse(JSON.stringify(entry.graph)) as PersonaPipelineGraph);
-    setTarget({ pipeline: slug, name: 'Pipeline', isDefault: true });
+    setTarget((current) => ({ ...current, pipeline: slug }));
     setSelectedId(null);
     setStatus('idle');
     setFitKey((current) => current + 1);
@@ -280,7 +288,7 @@ function PipelineForm({
             value={templateSlug}
             placeholder={t('personaPipeline.setupRecipeStartFromTemplate')}
             onValueChange={startFromTemplate}
-            options={PIPELINE_TEMPLATE_SLUGS.map((slug) => ({ value: slug, label: PIPELINE_TEMPLATES[slug].name }))}
+            options={PIPELINE_TEMPLATE_SLUGS.map((slug) => ({ value: slug, label: t(TEMPLATE_NAME_KEYS[slug]) }))}
           />
         </div>
       </div>

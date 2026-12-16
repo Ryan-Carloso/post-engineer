@@ -22,7 +22,6 @@ import { SparklesIcon } from '@/lib/ui';
 import { SelectField } from '@/components/ui/select';
 import { usePersonaStore } from '@/lib/store';
 import {
-  PIPELINE_TEMPLATES,
   PIPELINE_TEMPLATE_SLUGS,
   type PipelineTemplateSlug,
 } from '@/lib/contracts/persona-pipeline-templates';
@@ -84,6 +83,12 @@ const TEMPLATE_NAME_KEYS: Record<PipelineTemplateSlug, TranslationKey> = {
   'review-first': 'personaPipeline.templateNameReviewFirst',
 };
 
+const TEMPLATE_DESC_KEYS: Record<PipelineTemplateSlug, TranslationKey> = {
+  default: 'personaPipeline.templateDescDefault',
+  auto: 'personaPipeline.templateDescAuto',
+  'review-first': 'personaPipeline.templateDescReviewFirst',
+};
+
 const PersonaPipelineTemplateField = () => {
   const { t } = useI18n();
   const pipelineTemplate = usePersonaStore((s) => s.pipelineTemplate);
@@ -108,7 +113,7 @@ const PersonaPipelineTemplateField = () => {
           }}
           options={PIPELINE_TEMPLATE_SLUGS.map((slug) => ({
             value: slug,
-            label: `${t(TEMPLATE_NAME_KEYS[slug])} — ${PIPELINE_TEMPLATES[slug].description}`,
+            label: `${t(TEMPLATE_NAME_KEYS[slug])} — ${t(TEMPLATE_DESC_KEYS[slug])}`,
           }))}
         />
       </div>

@@ -167,6 +167,22 @@ export function setPipelineRejectTarget(graph: PersonaPipelineGraph, sourceId: s
   return { nodes, edges };
 }
 
+export function stripPipelineRejectEdges(graph: PersonaPipelineGraph): PersonaPipelineGraph {
+  let changed = false;
+  const edges = graph.edges.filter((edge) => {
+    if (edge.kind !== 'reject') return true;
+    changed = true;
+    return false;
+  });
+  const nodes = graph.nodes.map((node) => {
+    if (node.config.rejectTargetId === undefined) return node;
+    changed = true;
+    const { rejectTargetId: _target, maxLoops: _loops, ...config } = node.config;
+    return { ...node, config };
+  });
+  return changed ? { nodes, edges } : graph;
+}
+
 export function connectPipelineNodes(graph: PersonaPipelineGraph, source: string, target: string): PersonaPipelineGraph {
   if (source === target) return graph;
   if (graph.edges.some((edge) => edge.kind === 'forward' && edge.source === source && edge.target === target)) return graph;
