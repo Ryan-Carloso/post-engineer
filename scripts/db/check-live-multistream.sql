@@ -68,6 +68,16 @@ select pg_temp.expect_state(
     values ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'twitch', 'x')$$,
   '23514', 'an unknown provider is rejected');
 
+select pg_temp.expect_state(
+  $$insert into public.live_destinations (session_id, user_id, provider, provider_account_id, status)
+    values ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'kick', '12345', 'ready')$$,
+  'ok', 'kick is accepted as a live destination');
+
+select pg_temp.expect_state(
+  $$insert into public.social_accounts (user_id, provider, provider_account_id, account_metadata, encrypted_tokens)
+    values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'kick', '12345', '{}', 'encrypted')$$,
+  'ok', 'kick is accepted as a connected account');
+
 select pg_temp.expect_value(
   $$select (has_table_privilege('anon', 'public.live_sessions', 'select')
         or has_table_privilege('authenticated', 'public.live_sessions', 'select')

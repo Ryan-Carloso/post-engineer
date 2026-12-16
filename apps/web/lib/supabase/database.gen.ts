@@ -44,7 +44,7 @@ export interface Database {
         id: string;
         session_id: string;
         user_id: string;
-        provider: 'youtube' | 'facebook' | 'rumble';
+        provider: 'youtube' | 'facebook' | 'rumble' | 'kick';
         provider_account_id: string;
         external_id: string | null;
         external_stream_id: string | null;
@@ -60,7 +60,7 @@ export interface Database {
         id?: string;
         session_id: string;
         user_id: string;
-        provider: 'youtube' | 'facebook' | 'rumble';
+        provider: 'youtube' | 'facebook' | 'rumble' | 'kick';
         provider_account_id: string;
         external_id?: string | null;
         external_stream_id?: string | null;
@@ -76,7 +76,7 @@ export interface Database {
         id?: string;
         session_id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'facebook' | 'rumble';
+        provider?: 'youtube' | 'facebook' | 'rumble' | 'kick';
         provider_account_id?: string;
         external_id?: string | null;
         external_stream_id?: string | null;
@@ -991,7 +991,7 @@ export interface Database {
         Row: {
         id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'kick';
         provider_account_id: string;
         account_name: string | null;
         account_metadata: Json;
@@ -1006,7 +1006,7 @@ export interface Database {
         Insert: {
         id?: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'kick';
         provider_account_id: string;
         account_name?: string | null;
         account_metadata: Json;
@@ -1021,7 +1021,7 @@ export interface Database {
         Update: {
         id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'kick';
         provider_account_id?: string;
         account_name?: string | null;
         account_metadata?: Json;
