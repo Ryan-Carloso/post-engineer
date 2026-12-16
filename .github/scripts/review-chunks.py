@@ -13,7 +13,7 @@ def chunk_count(changed_lines: int, files: int, diff_bytes: int, target_bytes: i
     return max(
         1,
         min(
-            16,
+            6,
             max(
                 math.ceil(changed_lines / 600),
                 math.ceil(files / 15),

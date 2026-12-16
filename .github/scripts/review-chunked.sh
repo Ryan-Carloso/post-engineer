@@ -10,7 +10,7 @@ checklist_file="$6"
 work_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 
 count=$(python3 .github/scripts/review-chunks.py split "$diff_file" \
-  --target-bytes 25000 --max-chunks 16 --prefix chunk)
+  --target-bytes 25000 --max-chunks 6 --prefix chunk)
 limit=20m
 echo "Large diff: reviewing $count chunks in parallel with $model (timeout $limit each)."
 

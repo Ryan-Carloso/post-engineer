@@ -134,7 +134,7 @@ def test_chunk_count_scales_with_diff_size():
     medium = "".join(file_diff(f"f{i}.ts", 40000) for i in range(3))
     assert len(chunks.split_diff(medium, 50000, 10)) == 3
     huge = "".join(file_diff(f"f{i}.ts", 40000) for i in range(20))
-    assert len(chunks.split_diff(huge, 50000, 10)) == 10
+    assert len(chunks.split_diff(huge, 50000, 10)) == 6
 
 
 def test_merge_dedupes_identical_findings():
@@ -148,7 +148,7 @@ def test_chunk_count_bands_by_lines_and_files():
     assert chunks.chunk_count(601, 1, 1000) == 2
     assert chunks.chunk_count(1786, 54, 149718) == 6
     assert chunks.chunk_count(3600, 90, 1000) == 6
-    assert chunks.chunk_count(100000, 500, 1000) == 16
+    assert chunks.chunk_count(100000, 500, 1000) == 6
     assert chunks.chunk_count(0, 0, 100000) == 4
 
 
@@ -175,7 +175,7 @@ def test_chunked_script_uses_20m_limit_smaller_chunks_and_budget_prompt(tmp_path
     script_text = (root / ".github/scripts/review-chunked.sh").read_text()
     assert "limit=20m" in script_text
     assert "limit=12m" not in script_text
-    assert "--target-bytes 25000 --max-chunks 16" in script_text
+    assert "--target-bytes 25000 --max-chunks 6" in script_text
 
     work = tmp_path / "work"
     (work / ".github/scripts").mkdir(parents=True)
