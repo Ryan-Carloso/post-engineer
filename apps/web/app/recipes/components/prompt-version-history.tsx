@@ -15,9 +15,11 @@ import {
   useRestorePromptVersionMutation,
   userPromptVersionsKey,
 } from '@/lib/use-user-prompts';
+import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
 import type { PromptVersionSummary } from '@/lib/user-prompts-types';
 import PromptVersionCompare, { type VersionPair } from './prompt-version-compare';
 import PromptVersionRow from './prompt-version-row';
+import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
 
 interface Notice {
   tone: 'success' | 'info' | 'error';
@@ -31,11 +33,34 @@ const NOTICE_CLASS: Record<Notice['tone'], string> = {
   error: 'bg-destructive-soft text-destructive',
 };
 
+function restoreDialogBody(
+  target: PromptVersionSummary | null,
+  currentVersion: number,
+  currentKind: PromptKind,
+  t: ReturnType<typeof useI18n>['t'],
+): string {
+  const base = t('userPrompts.restoreDialogBody', { next: currentVersion + 1 });
+  if (target === null || legacyPromptKind(target.kind) === currentKind) return base;
+  return `${base} ${t('userPrompts.restoreKindBody', {
+    kind: t(PROMPT_KIND_LABEL_KEYS[legacyPromptKind(target.kind)]),
+  })}`;
+}
+
+async function loadRestorableOutcome(
+  fetchVersion: () => Promise<{ version: { body: string; kind?: string } }>,
+  currentBody: string,
+  currentKind: PromptKind,
+): Promise<'unchanged' | 'restore'> {
+  const result = await fetchVersion();
+  return result.version.body === currentBody && legacyPromptKind(result.version.kind) === currentKind ? 'unchanged' : 'restore';
+}
+
 export interface PromptVersionHistoryProps {
   slug: string;
   currentVersion: number;
   currentTitle: string;
   currentBody: string;
+  currentKind: PromptKind;
 }
 
 export default function PromptVersionHistory({
@@ -43,6 +68,7 @@ export default function PromptVersionHistory({
   currentVersion,
   currentTitle,
   currentBody,
+  currentKind,
 }: PromptVersionHistoryProps): React.ReactElement {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -82,10 +108,13 @@ export default function PromptVersionHistory({
       return;
     }
     setChecking(true);
-    queryClient
-      .fetchQuery(promptVersionQueryOptions(slug, entry.version))
-      .then((result) => {
-        if (result.version.body === currentBody) {
+    loadRestorableOutcome(
+      () => queryClient.fetchQuery(promptVersionQueryOptions(slug, entry.version)),
+      currentBody,
+      currentKind,
+    )
+      .then((outcome) => {
+        if (outcome === 'unchanged') {
           setNotice({ tone: 'info', key: 'userPrompts.restoreUnchanged' });
         } else {
           setTarget(entry);
@@ -158,6 +187,7 @@ export default function PromptVersionHistory({
             slug={slug}
             currentVersion={currentVersion}
             currentBody={currentBody}
+            currentKind={currentKind}
             pair={compare}
             onChange={setCompare}
             onClose={() => setCompare(null)}
@@ -171,6 +201,7 @@ export default function PromptVersionHistory({
               entry={entry}
               currentTitle={currentTitle}
               currentBody={currentBody}
+              currentKind={currentKind}
               expanded={expanded.has(entry.version)}
               disabled={busy}
               onToggle={() => toggle(entry.version)}
@@ -219,7 +250,7 @@ export default function PromptVersionHistory({
         open={target !== null}
         pending={restore.isPending}
         title={t('userPrompts.restoreDialogTitle', { version: target?.version ?? 0 })}
-        body={t('userPrompts.restoreDialogBody', { next: currentVersion + 1 })}
+        body={restoreDialogBody(target, currentVersion, currentKind, t)}
         cancelLabel={t('userPrompts.restoreCancel')}
         confirmLabel={t('userPrompts.restoreConfirm')}
         onClose={() => setTarget(null)}

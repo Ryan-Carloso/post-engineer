@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
+import { SelectField } from '@/components/ui/select';
 import {
-  PIPELINE_DEFAULT_MAX_LOOPS,
   parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
   type PipelineGraphIssue,
@@ -14,8 +14,14 @@ import type { TranslationKey } from '@/lib/i18n';
 import { usePersonasQuery } from '@/lib/api';
 import { usePipelineGateQuery } from '@/lib/pipeline-gate';
 import type { PipelineGateItem } from '@/lib/pipeline-item-view';
-import { usePersonaPipelineQuery, useSavePersonaPipelineMutation } from '@/lib/persona-pipeline-api';
-import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
+import {
+  PIPELINE_TEMPLATES,
+  PIPELINE_TEMPLATE_SLUGS,
+  matchPipelineTemplate,
+  type PipelineTemplateSlug,
+} from '@/lib/contracts/persona-pipeline-templates';
+import { usePersonaPipelineQuery, useSavePersonaPipelineMutation, type PipelineSaveInput, type PipelineSaveTarget } from '@/lib/persona-pipeline-api';
+import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { personaKitHref } from '@/lib/persona-kit';
 import { PipelineCanvas } from './pipeline-canvas';
 import { PipelineConfigPanel } from './pipeline-config-panel';
@@ -34,6 +40,12 @@ const ROLE_KEY: Record<PipelineNodeType, TranslationKey> = {
   edit: 'personaPipeline.roleEditor',
   custom: 'personaPipeline.roleRunner',
   schedule: 'personaPipeline.rolePublisher',
+};
+
+const TEMPLATE_NAME_KEYS: Record<PipelineTemplateSlug, TranslationKey> = {
+  default: 'personaPipeline.templateNameDefault',
+  auto: 'personaPipeline.templateNameAuto',
+  'review-first': 'personaPipeline.templateNameReviewFirst',
 };
 
 const ISSUE_KEY: Record<PipelineGraphIssue, TranslationKey> = {
@@ -68,6 +80,12 @@ function personaOptionsOf(personas: unknown): readonly PipelinePersonaOption[] {
   return options;
 }
 
+function unsavedBannerKey(pickedTemplate: boolean, isUnsaved: boolean): TranslationKey {
+  return pickedTemplate && !isUnsaved
+    ? 'personaPipeline.setupRecipePickedTemplate'
+    : 'personaPipeline.setupRecipeUnsavedTemplate';
+}
+
 export function PersonaPipelineEditor({ personaId }: { personaId: string | null }) {
   const { t } = useI18n();
   const query = usePersonaPipelineQuery(personaId);
@@ -89,6 +107,8 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
       initial={query.data.value.graph}
       version={query.data.value.version}
       pipelineSlug={query.data.value.pipelineSlug}
+      pipelineName={query.data.value.name}
+      isDefault={query.data.value.isDefault}
       counts={query.data.value.counts}
       personaId={personaId}
       personaName={personaName}
@@ -96,9 +116,19 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
       backHref={personaKitHref(personaId, 'identidade')}
       personaHrefFor={(id) => personaKitHref(id, 'pipeline')}
       pending={mutation.isPending}
-      onSave={(next, report) => {
-        mutation.mutate(next, {
-          onSuccess: (saved) => report(saved.ok, saved.ok ? saved.value.version ?? undefined : undefined),
+      onSave={(input, report) => {
+        mutation.mutate(input, {
+          onSuccess: (saved) => report(
+            saved.ok,
+            saved.ok
+              ? {
+                version: saved.value.version ?? undefined,
+                pipeline: saved.value.pipelineSlug,
+                name: saved.value.name,
+                isDefault: saved.value.isDefault,
+              }
+              : undefined,
+          ),
           onError: () => report(false),
         });
       }}
@@ -110,6 +140,8 @@ function PipelineForm({
   initial,
   version,
   pipelineSlug,
+  pipelineName,
+  isDefault,
   counts,
   personaId,
   personaName,
@@ -122,6 +154,8 @@ function PipelineForm({
   initial: PersonaPipelineGraph;
   version: number | null;
   pipelineSlug: string;
+  pipelineName: string;
+  isDefault: boolean;
   counts: Record<string, { ready: number; claimed: number }>;
   personaId: string;
   personaName: string | undefined;
@@ -129,17 +163,25 @@ function PipelineForm({
   backHref: string;
   personaHrefFor: (id: string) => string;
   pending: boolean;
-  onSave: (graph: PersonaPipelineGraph, report: (ok: boolean, savedVersion?: number) => void) => void;
+  onSave: (
+    input: PipelineSaveInput,
+    report: (
+      ok: boolean,
+      saved?: { version?: number; pipeline: string; name: string; isDefault: boolean },
+    ) => void,
+  ) => void;
 }) {
   const { t } = useI18n();
   const gate = usePipelineGateQuery();
   const [graph, setGraph] = useState<PersonaPipelineGraph>(initial);
+  const [pickedTemplate, setPickedTemplate] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
   const [savedVersion, setSavedVersion] = useState<number | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<PipelineViewMode>('grid');
   const [fitKey, setFitKey] = useState(0);
+  const [target, setTarget] = useState<PipelineSaveTarget>({ pipeline: pipelineSlug, name: pipelineName, isDefault });
 
   const removeNode = (id: string) => {
     setGraph((current) => removePipelineNode(current, id));
@@ -177,25 +219,90 @@ function PipelineForm({
   });
   const flowEdges = buildPipelineFlowEdges(graph, counts, t);
 
-  const save = () => {
+  const matchedSlug = matchPipelineTemplate(graph);
+  const templateSlug = matchedSlug;
+
+  const saveWith = (nextTarget: PipelineSaveTarget) => {
     if (!parsed.ok || pending) return;
     setStatus('idle');
-    onSave(parsed.value, (ok, nextVersion) => {
-      if (ok && nextVersion !== undefined) setSavedVersion(nextVersion);
+    onSave({ ...nextTarget, nodes: parsed.value.nodes, edges: parsed.value.edges }, (ok, saved) => {
+      if (ok && saved !== undefined) {
+        if (saved.version !== undefined) setSavedVersion(saved.version);
+        setTarget({ pipeline: saved.pipeline, name: saved.name, isDefault: saved.isDefault });
+        setPickedTemplate(false);
+      }
       if (ok) setSavedAt(Date.now());
       setStatus(ok ? 'saved' : 'error');
     });
   };
 
-  const currentVersion = savedVersion ?? version;
+  const save = () => saveWith(target);
+
+  const saveTemplate = () => {
+    if (!parsed.ok) return;
+    const matched = matchPipelineTemplate(parsed.value);
+    saveWith(matched === null ? target : { ...target, pipeline: matched });
+  };
+
+  const startFromTemplate = (slug: string) => {
+    const entry = (PIPELINE_TEMPLATES as Partial<Record<string, (typeof PIPELINE_TEMPLATES)[keyof typeof PIPELINE_TEMPLATES]>>)[slug];
+    if (entry === undefined) return;
+    setGraph(JSON.parse(JSON.stringify(entry.graph)) as PersonaPipelineGraph);
+    setTarget((current) => ({ pipeline: slug, name: entry.name, isDefault: current.isDefault }));
+    setPickedTemplate(true);
+    setSavedAt(null);
+    setSelectedId(null);
+    setStatus('idle');
+    setFitKey((current) => current + 1);
+  };
+
+  const currentVersion = pickedTemplate ? null : savedVersion ?? version;
   const versionLabel = currentVersion === null ? t('personaPipeline.unsaved') : t('personaPipeline.version', { version: String(currentVersion) });
   const title = personaName === undefined ? t('personaPipeline.tabPipeline') : `${t('personaPipeline.tabPipeline')} · ${personaName}`;
   const savedLabel = (seconds: number) => (seconds < SAVED_NOW_SECONDS
     ? t('personaPipeline.savedNow')
     : t('personaPipeline.savedAgo', { since: formatSince(seconds) }));
 
+  const isUnsaved = version === null && savedVersion === null;
+  const showUnsaved = isUnsaved || pickedTemplate;
+  const templateLabel = matchedSlug ?? t('personaPipeline.setupRecipeCustomTemplate');
+
   return (
     <div data-testid="persona-pipeline">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        {showUnsaved ? (
+          <p data-testid="pipeline-unsaved-template" className="text-sm text-[#a8b6dc]">
+            {t(unsavedBannerKey(pickedTemplate, isUnsaved), { template: templateLabel })}
+          </p>
+        ) : (
+          <p data-testid="pipeline-template-name" className="text-sm text-[#a8b6dc]">
+            {t('personaPipeline.setupRecipeCurrentTemplate', { template: templateLabel })}
+          </p>
+        )}
+        {showUnsaved ? (
+          <button
+            type="button"
+            data-testid="pipeline-save-template"
+            disabled={pending || !parsed.ok}
+            onClick={saveTemplate}
+            className="rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-3.5 py-1.5 text-[11px] font-semibold text-[#dbe4f6] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {t('personaPipeline.setupRecipeSaveThisTemplate')}
+          </button>
+        ) : null}
+        <div className="flex items-center gap-2 text-[11px] font-medium text-[#a8b6dc]">
+          <span>{t('personaPipeline.setupRecipeStartFromTemplate')}</span>
+          <SelectField
+            data-testid="pipeline-template-picker"
+            aria-label={t('personaPipeline.setupRecipeStartFromTemplate')}
+            disabled={pending}
+            value={templateSlug}
+            placeholder={t('personaPipeline.setupRecipeStartFromTemplate')}
+            onValueChange={startFromTemplate}
+            options={PIPELINE_TEMPLATE_SLUGS.map((slug) => ({ value: slug, label: t(TEMPLATE_NAME_KEYS[slug]) }))}
+          />
+        </div>
+      </div>
       <PipelineStage
         title={title}
         subtitle={t('personaPipeline.pipelineSubtitle')}
@@ -234,7 +341,7 @@ function PipelineForm({
               type="button"
               data-testid="pipeline-add-step"
               disabled={pending}
-              className="inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-3.5 text-[11px] font-semibold text-[#dbe4f6] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-3.5 text-[11px] font-semibold whitespace-nowrap text-[#dbe4f6] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus className="size-3.5" aria-hidden />
               {t('personaPipeline.addNew')}
@@ -252,7 +359,6 @@ function PipelineForm({
           nodes={flowNodes}
           edges={flowEdges}
           disabled={pending}
-          rejectLabel={t('personaPipeline.rejectEdge', { count: String(PIPELINE_DEFAULT_MAX_LOOPS) })}
           zoomInLabel={t('personaPipeline.zoomIn')}
           zoomOutLabel={t('personaPipeline.zoomOut')}
           onSelect={setSelectedId}
@@ -275,12 +381,12 @@ function PipelineForm({
             selectedId={selectedId}
             counts={counts}
             disabled={pending}
+            personaId={personaId}
+            personaName={personaName === undefined ? personaId : personaName}
+            pipelineSlug={target.pipeline}
+            templateSlug={templateSlug}
             onChange={(id, patch) => {
               setGraph((current) => updatePipelineNode(current, id, patch));
-              setStatus('idle');
-            }}
-            onRejectTarget={(id, targetId) => {
-              setGraph((current) => setPipelineRejectTarget(current, id, targetId));
               setStatus('idle');
             }}
             onRemove={removeNode}

@@ -1,5 +1,10 @@
 export function promptOperationSchemas({ success, object, str }) {
   const visibility = { type: 'string', enum: ['private', 'public'] };
+  const kind = {
+    type: 'string',
+    enum: ['script', 'video', 'image', 'general'],
+    description: 'Work prompt kind: script, video or image prompts, or general. Official and system prompts are general. On create, kind is required in new clients; when an older client omits it, the legacyPromptKind adapter resolves general.',
+  };
   const summaryFields = {
     slug: str,
     title: str,
@@ -10,6 +15,7 @@ export function promptOperationSchemas({ success, object, str }) {
     },
     visibility: { ...visibility, description: 'Community prompts are public; an own prompt is private until its owner makes it public.' },
     verified: { type: 'boolean', description: 'true when Post Engineer checked the prompt. Only Post Engineer sets it.' },
+    kind,
   };
   const summary = object(summaryFields, Object.keys(summaryFields));
   const detailFields = {
@@ -77,9 +83,10 @@ export function promptOperationSchemas({ success, object, str }) {
       preview: { ...str, description: 'The first 280 characters of the text.' },
       previewTruncated: { type: 'boolean', description: 'true when the text is longer than the preview.' },
       bodyLength: { type: 'integer', minimum: 1, description: 'Length of the full text in characters (code points).' },
+      kind,
       current: { type: 'boolean', description: 'true for the version the prompt text is now.' },
     },
-    ['versionId', 'version', 'title', 'createdAt', 'preview', 'previewTruncated', 'bodyLength', 'current'],
+    ['versionId', 'version', 'title', 'createdAt', 'preview', 'previewTruncated', 'bodyLength', 'current', 'kind'],
   );
   const versionDetail = object(
     {
@@ -88,9 +95,10 @@ export function promptOperationSchemas({ success, object, str }) {
       title: str,
       createdAt: { type: 'string', format: 'date-time' },
       body: { ...str, description: 'The full text of this version.' },
+      kind,
       current: { type: 'boolean' },
     },
-    ['versionId', 'version', 'title', 'createdAt', 'body', 'current'],
+    ['versionId', 'version', 'title', 'createdAt', 'body', 'current', 'kind'],
   );
   const taken = 'Another public prompt already uses the derived slug (PROMPT_SLUG_TAKEN).';
   const persona = object(
@@ -110,17 +118,17 @@ export function promptOperationSchemas({ success, object, str }) {
   };
   return {
     'GET /api/prompts': {
-      query: [{ name: 'q', required: false }, { name: 'source', required: false }],
+      query: [{ name: 'q', required: false }, { name: 'source', required: false }, { name: 'kind', required: false, enum: ['script', 'video', 'image', 'general'], description: 'Only prompts of this kind.' }],
       response: success({ prompts: { type: 'array', items: summary } }),
     },
     'GET /api/prompts/[slug]': { response: success({ prompt: detail }) },
     'POST /api/prompts': {
-      request: { ...object({ title, prompt: text, visibility }, ['title', 'prompt']), additionalProperties: false },
+      request: { ...object({ title, prompt: text, visibility, kind }, ['title', 'prompt']), additionalProperties: false },
       response: success({ prompt: detail }),
       extraResponses: { ...owned, 409: taken },
     },
     'PATCH /api/prompts/[slug]': {
-      request: { ...object({ title, prompt: text, visibility }), additionalProperties: false, minProperties: 1 },
+      request: { ...object({ title, prompt: text, visibility, kind }), additionalProperties: false, minProperties: 1 },
       response: success({ prompt: detail }),
       extraResponses: { ...owned, 409: taken },
     },

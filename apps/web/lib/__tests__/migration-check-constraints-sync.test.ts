@@ -84,6 +84,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   user_tool_configs_stock_sources_check: TOOL_CONFIG_STOCK_SOURCES,
   user_prompts_visibility_check: PROMPT_VISIBILITIES,
   prompt_versions_source_check: PROMPT_VERSION_SOURCES,
+  user_prompts_kind_check: ['script', 'video', 'image', 'general'],
+  prompt_versions_kind_check: ['script', 'video', 'image', 'general'],
 };
 
 describe('database enum checks match the code', () => {

@@ -54,6 +54,103 @@ describe('user prompt query keys', () => {
   });
 });
 
+describe('optimistic prompt rows', () => {
+  const LISTING = {
+    success: true,
+    body: {
+      prompts: [
+        { slug: 'a', title: 'A', kind: 'general', source: 'own', visibility: 'private', verified: false },
+      ],
+    },
+  };
+
+  function cachedPrompts(client: QueryClient): Array<Record<string, unknown>> {
+    const cached = client.getQueryData<{ body: { prompts: Array<Record<string, unknown>> } }>(USER_PROMPTS_KEY);
+    if (cached === undefined) throw new Error('expected the optimistic listing in cache');
+    return cached.body.prompts;
+  }
+
+  it('stamps the draft kind on the optimistic create row', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, prompt: PROMPT })));
+    const { client, wrapper } = setup();
+    client.setQueryData(USER_PROMPTS_KEY, structuredClone(LISTING));
+    const { result } = renderHook(() => useCreatePromptMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ title: 'New', prompt: 'P', kind: 'video', visibility: 'private' });
+    });
+    expect(cachedPrompts(client)[0]).toMatchObject({ title: 'New', kind: 'video' });
+  });
+
+  it('stamps the changed kind on the optimistic update row', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, prompt: PROMPT })));
+    const { client, wrapper } = setup();
+    client.setQueryData(USER_PROMPTS_KEY, structuredClone(LISTING));
+    const { result } = renderHook(() => useUpdatePromptMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ slug: 'a', changes: { kind: 'script' } });
+    });
+    expect(cachedPrompts(client)[0]).toMatchObject({ slug: 'a', kind: 'script' });
+  });
+});
+
+describe('kind-filtered optimistic cache', () => {
+  const VIDEO_LISTING = {
+    success: true,
+    body: {
+      prompts: [
+        { slug: 'v', title: 'V', kind: 'video', source: 'own', visibility: 'private', verified: false },
+      ],
+    },
+  };
+  const VIDEO_KEY = [...USER_PROMPTS_KEY, 'kind', 'video'] as const;
+
+  function cachedTitles(client: QueryClient, key: readonly string[]): string[] {
+    const cached = client.getQueryData<{ body: { prompts: Array<{ title: string }> } }>(key);
+    return cached?.body.prompts.map((prompt) => prompt.title) ?? [];
+  }
+
+  it('shows the optimistic create in the matching kind cache only', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, prompt: PROMPT })));
+    const { client, wrapper } = setup();
+    client.setQueryData(USER_PROMPTS_KEY, structuredClone(VIDEO_LISTING));
+    client.setQueryData(VIDEO_KEY, structuredClone(VIDEO_LISTING));
+    const { result } = renderHook(() => useCreatePromptMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ title: 'New video', prompt: 'P', kind: 'video', visibility: 'private' });
+    });
+    expect(cachedTitles(client, VIDEO_KEY)).toContain('New video');
+    await act(async () => {
+      await result.current.mutateAsync({ title: 'New script', prompt: 'P', kind: 'script', visibility: 'private' });
+    });
+    expect(cachedTitles(client, VIDEO_KEY)).not.toContain('New script');
+    expect(cachedTitles(client, USER_PROMPTS_KEY)).toContain('New script');
+  });
+
+  it('rolls the kind cache back when the create fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: false, code: 'PROMPT_CREATE_FAILED' }, { status: 409 })));
+    const { client, wrapper } = setup();
+    client.setQueryData(USER_PROMPTS_KEY, structuredClone(VIDEO_LISTING));
+    client.setQueryData(VIDEO_KEY, structuredClone(VIDEO_LISTING));
+    const { result } = renderHook(() => useCreatePromptMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ title: 'New video', prompt: 'P', kind: 'video', visibility: 'private' });
+    });
+    expect(client.getQueryData(VIDEO_KEY)).toEqual(VIDEO_LISTING);
+  });
+
+  it('drops the row from its old kind cache when the kind changes', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, prompt: PROMPT })));
+    const { client, wrapper } = setup();
+    client.setQueryData(USER_PROMPTS_KEY, structuredClone(VIDEO_LISTING));
+    client.setQueryData(VIDEO_KEY, structuredClone(VIDEO_LISTING));
+    const { result } = renderHook(() => useUpdatePromptMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ slug: 'v', changes: { kind: 'script' } });
+    });
+    expect(cachedTitles(client, VIDEO_KEY)).toEqual([]);
+  });
+});
+
 describe('useRestorePromptVersionMutation', () => {
   it('invalidates every user prompt query after a restore that succeeded', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, restored: true, prompt: { ...PROMPT, version: 4 } })));
@@ -164,7 +261,7 @@ describe('prompt create/update optimistic rollback', () => {
 
     let outcomePromise!: ReturnType<typeof result.current.mutateAsync>;
     act(() => {
-      outcomePromise = result.current.mutateAsync({ title: 'New prompt', prompt: 'P', visibility: 'private' });
+      outcomePromise = result.current.mutateAsync({ title: 'New prompt', prompt: 'P', kind: 'general', visibility: 'private' });
     });
     await vi.waitFor(() => {
       expect(cachedPrompts(client).some((prompt) => prompt.slug.startsWith('temp-'))).toBe(true);

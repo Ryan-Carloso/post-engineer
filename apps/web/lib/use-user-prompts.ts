@@ -20,6 +20,7 @@ import {
   type PromptChanges,
   type PromptDraft,
 } from '@/lib/user-prompts-client';
+import type { PromptKind } from '@/lib/contracts/prompts';
 
 type Listing = Awaited<ReturnType<typeof fetchPrompts>>;
 
@@ -52,37 +53,55 @@ export const promptVersionQueryOptions = (slug: string, version: number) =>
     staleTime: 60_000,
   });
 
-export function useUserPromptsQuery(): UseQueryResult<Listing, Error> {
-  return useQuery<Listing, Error>({ queryKey: USER_PROMPTS_KEY, queryFn: fetchPrompts, staleTime: 30_000 });
+export function useUserPromptsQuery(kind?: PromptKind): UseQueryResult<Listing, Error> {
+  return useQuery<Listing, Error>({
+    queryKey: kind === undefined ? USER_PROMPTS_KEY : [...USER_PROMPTS_KEY, 'kind', kind],
+    queryFn: () => fetchPrompts(kind),
+    staleTime: 30_000,
+  });
 }
 
 type ListingSuccess = Extract<Listing, { success: true }>;
 
+interface ListingSnapshot {
+  key: readonly unknown[];
+  snapshot: Listing | undefined;
+}
+
 function useInvalidatingMutation<Input, Body>(
   run: (input: Input) => Promise<PromptCall<Body>>,
-  optimistic?: (input: Input, listing: ListingSuccess) => Listing,
+  optimistic?: (input: Input, listing: ListingSuccess, cacheKind: PromptKind | undefined) => Listing,
 ): UseMutationResult<PromptCall<Body>, Error, Input> {
   const queryClient = useQueryClient();
-  return useMutation<PromptCall<Body>, Error, Input, { snapshot: Listing | undefined }>({
+  const restore = (snapshots: ListingSnapshot[] | undefined) => {
+    if (snapshots === undefined) return;
+    for (const { key, snapshot } of snapshots) {
+      if (snapshot !== undefined) queryClient.setQueryData(key, snapshot);
+    }
+  };
+  return useMutation<PromptCall<Body>, Error, Input, { snapshots: ListingSnapshot[] }>({
     mutationFn: run,
     onMutate: async (input) => {
       await queryClient.cancelQueries({ queryKey: USER_PROMPTS_KEY });
-      const snapshot = queryClient.getQueryData<Listing>(USER_PROMPTS_KEY);
-      if (snapshot?.success === true && optimistic !== undefined) {
-        queryClient.setQueryData<Listing>(USER_PROMPTS_KEY, optimistic(input, snapshot));
+      const caches = queryClient
+        .getQueriesData<Listing>({ queryKey: USER_PROMPTS_KEY })
+        .filter(([key]) => key.length === 1 || key[1] === 'kind');
+      const snapshots = caches.map(([key, snapshot]) => ({ key, snapshot }));
+      if (optimistic !== undefined) {
+        for (const [key, snapshot] of caches) {
+          if (snapshot?.success === true) {
+            queryClient.setQueryData<Listing>(key, optimistic(input, snapshot, key[2] as PromptKind | undefined));
+          }
+        }
       }
-      return { snapshot };
+      return { snapshots };
     },
     onError: (_error, _variables, context) => {
-      if (context?.snapshot !== undefined) {
-        queryClient.setQueryData(USER_PROMPTS_KEY, context.snapshot);
-      }
+      restore(context?.snapshots);
     },
     onSuccess: async (result, _variables, context) => {
       if (!result.success) {
-        if (context?.snapshot !== undefined) {
-          queryClient.setQueryData(USER_PROMPTS_KEY, context.snapshot);
-        }
+        restore(context?.snapshots);
         return;
       }
       await queryClient.invalidateQueries({ queryKey: USER_PROMPTS_KEY });
@@ -93,40 +112,47 @@ function useInvalidatingMutation<Input, Body>(
 export const useCreatePromptMutation = () =>
   useInvalidatingMutation(
     (draft: PromptDraft) => createPrompt(draft),
-    (draft, listing) => ({
-      ...listing,
-      body: {
-        ...listing.body,
-        prompts: [
-          {
-            slug: `temp-${crypto.randomUUID()}`,
-            title: draft.title,
-            source: 'own',
-            visibility: draft.visibility,
-            verified: false,
+    (draft, listing, cacheKind) =>
+      cacheKind !== undefined && draft.kind !== cacheKind
+        ? listing
+        : {
+          ...listing,
+          body: {
+            ...listing.body,
+            prompts: [
+              {
+                slug: `temp-${crypto.randomUUID()}`,
+                title: draft.title,
+                kind: draft.kind,
+                source: 'own',
+                visibility: draft.visibility,
+                verified: false,
+              },
+              ...listing.body.prompts,
+            ],
           },
-          ...listing.body.prompts,
-        ],
-      },
-    }),
+        },
   );
 
 export const useUpdatePromptMutation = () =>
   useInvalidatingMutation(
     (input: { slug: string; changes: PromptChanges }) => updatePrompt(input.slug, input.changes),
-    (input, listing) => ({
+    (input, listing, cacheKind) => ({
       ...listing,
       body: {
         ...listing.body,
-        prompts: listing.body.prompts.map((prompt) =>
-          prompt.slug === input.slug
-            ? {
-              ...prompt,
-              ...(input.changes.title !== undefined ? { title: input.changes.title } : {}),
-              ...(input.changes.visibility !== undefined ? { visibility: input.changes.visibility } : {}),
-            }
-            : prompt,
-        ),
+        prompts: listing.body.prompts
+          .map((prompt) =>
+            prompt.slug === input.slug
+              ? {
+                ...prompt,
+                ...(input.changes.title !== undefined ? { title: input.changes.title } : {}),
+                ...(input.changes.kind !== undefined ? { kind: input.changes.kind } : {}),
+                ...(input.changes.visibility !== undefined ? { visibility: input.changes.visibility } : {}),
+              }
+              : prompt,
+          )
+          .filter((prompt) => cacheKind === undefined || prompt.kind === cacheKind),
       },
     }),
   );

@@ -8,6 +8,18 @@ export type PromptVisibility = (typeof PROMPT_VISIBILITIES)[number];
 
 export const PromptVisibilitySchema = z.enum(PROMPT_VISIBILITIES);
 
+export const PROMPT_KINDS = ['script', 'video', 'image', 'general'] as const;
+
+export type PromptKind = (typeof PROMPT_KINDS)[number];
+
+export const PromptKindSchema = z.enum(PROMPT_KINDS);
+
+export function legacyPromptKind(value: unknown): PromptKind {
+  return typeof value === 'string' && (PROMPT_KINDS as readonly string[]).includes(value)
+    ? (value as PromptKind)
+    : 'general';
+}
+
 export const PROMPT_SOURCES = ['own', 'community'] as const;
 
 const PromptSourceSchema = z.enum(PROMPT_SOURCES);
@@ -46,9 +58,10 @@ export const PromptSummarySchema = z.object({
   source: PromptSourceSchema,
   visibility: PromptVisibilitySchema,
   verified: z.boolean(),
+  kind: PromptKindSchema.optional(),
 });
 
-const PromptDetailSchema = PromptSummarySchema.extend({
+export const PromptDetailSchema = PromptSummarySchema.extend({
   prompt: z.string(),
   body: z.string(),
   versionId: z.string().uuid(),
@@ -70,6 +83,7 @@ export const CreateUserPromptBodySchema = z
     title: z.string().min(1).max(USER_PROMPT_LIMITS.title),
     prompt: z.string().min(1).max(USER_PROMPT_LIMITS.prompt),
     visibility: PromptVisibilitySchema.optional(),
+    kind: PromptKindSchema.optional(),
   })
   .strict();
 
@@ -78,6 +92,7 @@ export const UpdateUserPromptBodySchema = z
     title: z.string().min(1).max(USER_PROMPT_LIMITS.title).optional(),
     prompt: z.string().min(1).max(USER_PROMPT_LIMITS.prompt).optional(),
     visibility: PromptVisibilitySchema.optional(),
+    kind: PromptKindSchema.optional(),
   })
   .strict();
 
@@ -114,6 +129,7 @@ export const ListPromptsQuerySchema = z
   .object({
     q: z.string().max(PROMPT_SEARCH_MAX_LENGTH).optional(),
     source: PromptSourceSchema.optional(),
+    kind: PromptKindSchema.optional(),
   })
   .strict();
 
@@ -141,6 +157,7 @@ export const PromptVersionSummarySchema = z.object({
   previewTruncated: z.boolean(),
   bodyLength: z.number().int().min(1),
   current: z.boolean(),
+  kind: PromptKindSchema.optional(),
 });
 
 export const ListPromptVersionsResponseSchema = z.object({
@@ -151,13 +168,14 @@ export const ListPromptVersionsResponseSchema = z.object({
   nextCursor: z.number().int().min(1).nullable(),
 });
 
-const PromptVersionDetailSchema = z.object({
+export const PromptVersionDetailSchema = z.object({
   versionId: z.string().uuid(),
   version: z.number().int().min(1),
   title: z.string(),
   createdAt: z.string(),
   body: z.string(),
   current: z.boolean(),
+  kind: PromptKindSchema.optional(),
 });
 
 export const GetPromptVersionResponseSchema = z.object({

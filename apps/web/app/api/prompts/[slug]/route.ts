@@ -65,7 +65,7 @@ async function patchHandler(request: Request, context: RouteContext): Promise<Ne
   const parsed = await readJsonBody(request, UpdateUserPromptBodySchema, PATCH_ROUTE);
   if (!parsed.ok) return parsed.response;
   if (Object.keys(parsed.body).length === 0) {
-    return apiErrorResponse(400, 'Send at least one of title, prompt or visibility.', {
+    return apiErrorResponse(400, 'Send at least one of title, prompt, kind or visibility.', {
       route: PATCH_ROUTE,
       code: ERROR_CODES.VALIDATION_FAILED,
       field: 'body',

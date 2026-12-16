@@ -30,7 +30,17 @@ function mockSupabase() {
   const eqUser = vi.fn(() => Promise.resolve({ error: null }));
   const eqId = vi.fn(() => ({ eq: eqUser }));
   const deleteFn = vi.fn(() => ({ eq: eqId }));
-  const from = vi.fn(() => ({ delete: deleteFn }));
+  const chainable = () => {
+    const builder: Record<string, unknown> = {
+      select: vi.fn(() => builder),
+      delete: vi.fn(() => builder),
+      in: vi.fn(() => builder),
+      eq: vi.fn(() => builder),
+      then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
+    };
+    return builder;
+  };
+  const from = vi.fn((table: string) => (table === 'personas' ? { delete: deleteFn } : chainable()));
   vi.mocked(createSupabaseServiceClient).mockReturnValue({ from } as never);
   const client = { from: vi.fn(), storage: { from: vi.fn() } };
   return { client, from, deleteFn, eqId, eqUser };
@@ -73,7 +83,7 @@ describe('savePersonaBinding', () => {
 
     const result = await savePersonaBinding(client as never, 'user-1', 'persona-1', BINDING, 'photo/path.png');
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: false,
       status: 400,
       code: 'INVALID_PROVIDER_ACCOUNT',
@@ -95,7 +105,7 @@ describe('savePersonaBinding', () => {
 
     const result = await savePersonaBinding(client as never, 'user-1', 'persona-1', { ...BINDING, youtube: [] }, null);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: false,
       status: 400,
       code: 'VALIDATION_FAILED',
@@ -110,7 +120,7 @@ describe('savePersonaBinding', () => {
 
     const result = await savePersonaBinding(client as never, 'user-1', 'persona-1', BINDING, null);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: false,
       status: 404,
       code: 'PERSONA_NOT_FOUND',
@@ -125,12 +135,13 @@ describe('savePersonaBinding', () => {
 
     const result = await savePersonaBinding(client as never, 'user-1', 'persona-1', BINDING, null);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: false,
       status: 500,
       code: 'INTERNAL_ERROR',
       error: 'Failed to bind publishing accounts to the persona.',
     });
+    expect((result as { cause?: unknown }).cause).toBeInstanceOf(Error);
     expect(mockedRollbackStorage).toHaveBeenCalledTimes(1);
   });
 });

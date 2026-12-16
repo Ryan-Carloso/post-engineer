@@ -5,12 +5,17 @@ import {
   deleteUserPrompt as deleteUserPromptContract,
   getPromptPersonas as getPromptPersonasContract,
   getPromptVersion as getPromptVersionContract,
+  legacyPromptKind,
   listPromptVersions as listPromptVersionsContract,
   restorePromptVersion as restorePromptVersionContract,
   setPromptPersonas as setPromptPersonasContract,
   updateUserPrompt as updateUserPromptContract,
 } from './contracts/prompts.js';
 import type { BodyOf, ResponseOf } from './contracts/endpoint.js';
+
+function withPromptKind<Result extends { prompt: { kind?: unknown } }>(result: Result): Result {
+  return { ...result, prompt: { ...result.prompt, kind: legacyPromptKind(result.prompt.kind) } };
+}
 
 export async function createUserPrompt(
   client: PostEngineerClient,
@@ -21,7 +26,7 @@ export async function createUserPrompt(
     { method: 'POST', headers: client.getHeaders(), body: JSON.stringify(prompt) },
     'create prompt',
   );
-  return parseContractResponse(createUserPromptContract, raw);
+  return withPromptKind(parseContractResponse(createUserPromptContract, raw));
 }
 
 export async function updateUserPrompt(
@@ -34,7 +39,7 @@ export async function updateUserPrompt(
     { method: 'PATCH', headers: client.getHeaders(), body: JSON.stringify(changes) },
     'update prompt',
   );
-  return parseContractResponse(updateUserPromptContract, raw);
+  return withPromptKind(parseContractResponse(updateUserPromptContract, raw));
 }
 
 export async function deleteUserPrompt(
@@ -66,7 +71,8 @@ export async function listPromptVersions(
       { method: 'GET', headers: client.getHeaders() },
       'get prompt version',
     );
-    return parseContractResponse(getPromptVersionContract, raw);
+    const result = parseContractResponse(getPromptVersionContract, raw);
+    return { ...result, version: { ...result.version, kind: legacyPromptKind(result.version.kind) } };
   }
   const params = new URLSearchParams();
   if (options.limit !== undefined) params.set('limit', String(options.limit));
@@ -77,7 +83,11 @@ export async function listPromptVersions(
     { method: 'GET', headers: client.getHeaders() },
     'list prompt versions',
   );
-  return parseContractResponse(listPromptVersionsContract, raw);
+  const result = parseContractResponse(listPromptVersionsContract, raw);
+  return {
+    ...result,
+    versions: result.versions.map((version) => ({ ...version, kind: legacyPromptKind(version.kind) })),
+  };
 }
 
 export async function restorePromptVersion(
@@ -92,7 +102,7 @@ export async function restorePromptVersion(
     { method: 'POST', headers: client.getHeaders(), body: JSON.stringify(body) },
     'restore prompt version',
   );
-  return parseContractResponse(restorePromptVersionContract, raw);
+  return withPromptKind(parseContractResponse(restorePromptVersionContract, raw));
 }
 
 export async function getPromptPersonas(

@@ -35,8 +35,8 @@ export const apiKeysI18nPt = {
   openCreate: 'Nova API key',
   createTitle: 'Nova API key',
   editTitle: 'Editar API key',
-  createSubtitle: 'Escolha um nome, as personas em que a chave pode agir e se publicar precisa da sua aprovação.',
-  editSubtitle: 'Edite as personas e o modo de aprovação desta chave.',
+  createSubtitle: 'Escolha um nome e as personas em que a chave pode agir. Quem decide se publicar espera é o gate do pipeline de cada persona, nunca a chave.',
+  editSubtitle: 'Edite as personas desta chave. Publicar só espera onde há um gate no pipeline antes do agendamento.',
   nameLabel: 'Nome',
   namePlaceholder: 'Ex.: Integração CheckTheFilings',
   personasHelp:

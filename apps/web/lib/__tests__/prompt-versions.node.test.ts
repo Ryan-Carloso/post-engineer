@@ -35,10 +35,10 @@ function tableDb(outcome: Outcome): { client: SupabaseClient; calls: Array<[stri
 describe('currentUserPromptVersion', () => {
   it('reads the highest version of the prompt', async () => {
     const db = tableDb({ data: { id: VERSION, version: 4 }, error: null });
-    expect(await currentUserPromptVersion(db.client, 'prompt-1')).toEqual({ versionId: VERSION, version: 4 });
+    expect(await currentUserPromptVersion(db.client, 'prompt-1')).toEqual({ versionId: VERSION, version: 4, kind: 'general' });
     expect(db.calls).toEqual([
       ['from', 'prompt_versions'],
-      ['select', 'id, version'],
+      ['select', 'id, version, kind'],
       ['eq', 'prompt_id', 'prompt-1'],
       ['order', 'version', { ascending: false }],
       ['limit', 1],

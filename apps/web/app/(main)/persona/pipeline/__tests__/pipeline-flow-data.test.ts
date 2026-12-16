@@ -565,10 +565,9 @@ describe('forward edge labels', () => {
     return new Map(buildPipelineFlowEdges(graph, counts, t).map((edge) => [edge.id, edge]));
   }
 
-  it('keeps the reject edge free of label and tone', () => {
+  it('has no reject edge in the default graph', () => {
     const edges = labelsOn(defaultPersonaPipelineGraph(), {});
-    const reject = edges.get('approve-cut-edit-reject');
-    expect(reject?.data).toEqual({ kind: 'reject', sourceType: 'human_approval' });
+    expect(edges.has('approve-cut-edit-reject')).toBe(false);
   });
 
   it('labels plain edges with the source queue under the enter tone', () => {

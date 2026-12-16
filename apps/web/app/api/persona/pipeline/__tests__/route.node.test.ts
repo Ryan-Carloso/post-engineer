@@ -126,6 +126,15 @@ describe('persona pipeline routes', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.version).toBeNull();
+    expect(body.template).toMatchObject({
+      slug: 'default',
+      roles: [
+        { nodeId: 'ideas', role: 'Ideator', suggestedPromptKind: 'script' },
+        { nodeId: 'generate', role: 'Generator', suggestedPromptKind: 'video' },
+        { nodeId: 'edit', role: 'Editor', suggestedPromptKind: 'video' },
+        { nodeId: 'schedule', role: 'Publisher', suggestedPromptKind: 'general' },
+      ],
+    });
     expect(body.nodes).toEqual(defaultPersonaPipelineGraph().nodes);
     expect(body.counts).toEqual({});
     expect(applyRateLimit).toHaveBeenCalledWith(
@@ -197,7 +206,7 @@ describe('persona pipeline routes', () => {
     });
     const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ success: true, version: 2, nodes: [schedule], edges: [] });
+    await expect(response.json()).resolves.toMatchObject({ success: true, version: 2, template: null, nodes: [schedule], edges: [] });
   });
 
   it('refuses to save a single-schedule pipeline', async () => {
@@ -372,6 +381,8 @@ describe('persona pipeline routes', () => {
     const graph = defaultPersonaPipelineGraph();
     const approval = graph.nodes.find((node) => node.id === 'approve-cut');
     if (approval === undefined) throw new Error('missing approval');
+    approval.config.rejectTargetId = 'edit';
+    graph.edges.push({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
     delete approval.config.maxLoops;
     const { rpc } = setup({
       rpc: () => ({ data: [{ version: 4 }], error: null }),
@@ -381,7 +392,7 @@ describe('persona pipeline routes', () => {
     expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.pipelineWrite, USER_ID);
     const args = rpc.mock.calls[0]?.[1] as { p_nodes: Array<{ id: string; config: { maxLoops?: number } }> };
     expect(args.p_nodes.find((node) => node.id === 'approve-cut')?.config.maxLoops).toBe(3);
-    await expect(response.json()).resolves.toMatchObject({ success: true, version: 4 });
+    await expect(response.json()).resolves.toMatchObject({ success: true, version: 4, template: { slug: 'default' } });
   });
 
   it('claims the next item and returns nothing when the node is empty', async () => {

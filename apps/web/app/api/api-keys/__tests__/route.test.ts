@@ -819,7 +819,7 @@ describe('POST /api/api-keys rate limiting', () => {
   });
 });
 
-describe('POST /api/api-keys persona scope and approval mode', () => {
+describe('POST /api/api-keys persona scope and pipeline gate copy', () => {
   const PERSONA_A = '11111111-1111-4111-8111-111111111111';
   const PERSONA_B = '22222222-2222-4222-8222-222222222222';
   let userCounter = 0;

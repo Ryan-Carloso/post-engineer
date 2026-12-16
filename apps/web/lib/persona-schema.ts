@@ -7,6 +7,11 @@ import { AI_LABEL_FORM_VALUES, invalidAiLabelMessage } from './ai-label-form';
 import type { IdentityCard } from './contracts/persona-identity-card';
 import { parseIdentityCardField } from '@/app/api/persona/identity-card-field';
 import { readPhotoUploadField } from './persona-photo-field';
+import {
+  PIPELINE_TEMPLATE_SLUGS,
+  legacyPipelineTemplate,
+  type PipelineTemplateSlug,
+} from './contracts/persona-pipeline-templates';
 
 const optionalText = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), schema.optional());
@@ -37,6 +42,7 @@ export type ParsedPersonaForm = {
     aiLabel: boolean | null;
     identityCard: IdentityCard | null;
     publishingAccounts: PersonaDefaultAccounts;
+    pipelineTemplate: PipelineTemplateSlug;
   };
   photoUploadId: string | null;
 };
@@ -74,6 +80,23 @@ export function parsePersonaForm(formData: FormData, mode?: PersonaFormMode): Pa
     return { ok: false, error: identityCard.error, field: 'identityCard' };
   }
 
+  const pipelineTemplateField = formData.get('pipelineTemplate');
+  const pipelineTemplateValue =
+    typeof pipelineTemplateField === 'string' && pipelineTemplateField.trim() !== ''
+      ? pipelineTemplateField.trim()
+      : undefined;
+  if (
+    pipelineTemplateValue !== undefined &&
+    !(PIPELINE_TEMPLATE_SLUGS as readonly string[]).includes(pipelineTemplateValue)
+  ) {
+    return {
+      ok: false,
+      error: `pipelineTemplate must be one of: ${PIPELINE_TEMPLATE_SLUGS.join(', ')}.`,
+      field: 'pipelineTemplate',
+    };
+  }
+  const pipelineTemplate = legacyPipelineTemplate(pipelineTemplateValue);
+
   return {
     ok: true,
     value: {
@@ -82,6 +105,7 @@ export function parsePersonaForm(formData: FormData, mode?: PersonaFormMode): Pa
         aiLabel: values.aiLabel === undefined ? null : values.aiLabel === 'true',
         identityCard: identityCard.status === 'set' ? identityCard.card : null,
         publishingAccounts: binding.accounts,
+        pipelineTemplate,
       },
       photoUploadId: photo.uploadId,
     },

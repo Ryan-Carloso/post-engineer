@@ -560,6 +560,23 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-pipeline-graph-v2.sql
 
+      - name: Check user prompts kind behaviour
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-user-prompts-kind.sql
+
+      - name: Check user prompts kind lock race
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          bash scripts/db/check-user-prompts-kind-race.sh "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
+
+      - name: Check migration runner transactionality
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          bash scripts/db/check-migration-runner-tx.sh "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
+
       - name: Check publish entitlement behaviour
         run: |
           set -euo pipefail

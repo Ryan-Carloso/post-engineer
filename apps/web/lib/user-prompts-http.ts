@@ -13,6 +13,8 @@ import {
   ListPromptsQuerySchema,
   PromptVisibilitySchema,
   USER_PROMPT_SLUG_PATTERN,
+  legacyPromptKind,
+  type PromptKind,
   type PromptSource,
   type PromptVisibility,
 } from '@/lib/contracts/prompts';
@@ -189,6 +191,7 @@ export interface PromptSummaryBody {
   title: string;
   source: PromptSource;
   visibility: PromptVisibility;
+  kind: PromptKind;
   verified: boolean;
 }
 
@@ -198,6 +201,7 @@ export function promptSummaryBody(row: UserPromptRow, source: PromptSource): Pro
     title: row.title,
     source,
     visibility: PromptVisibilitySchema.parse(row.visibility),
+    kind: legacyPromptKind(row.kind),
     verified: row.verified,
   };
 }

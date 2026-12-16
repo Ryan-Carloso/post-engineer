@@ -2,16 +2,19 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
-import type { PromptVisibility } from '@/lib/contracts/prompts';
+import type { PromptKind, PromptVisibility } from '@/lib/contracts/prompts';
 import { searchOrClause } from '@/lib/prompt-search';
 
 type Db = SupabaseClient<Database>;
 
-export type UserPromptRow = Database['public']['Tables']['user_prompts']['Row'];
+export type UserPromptRow = Database['public']['Tables']['user_prompts']['Row'] & { kind: PromptKind };
+
+type UserPromptInsert = Database['public']['Tables']['user_prompts']['Insert'] & { kind: PromptKind };
+export type UserPromptUpdate = Database['public']['Tables']['user_prompts']['Update'] & { kind?: PromptKind };
 
 const USER_PROMPT_LIST_LIMIT = 200;
 
-const COLUMNS = 'id, owner_id, slug, title, body, visibility, verified, created_at, updated_at';
+const COLUMNS = 'id, owner_id, slug, title, body, visibility, kind, verified, created_at, updated_at';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -29,12 +32,14 @@ export interface NewUserPrompt {
   slug: string;
   title: string;
   prompt: string;
+  kind: PromptKind;
   visibility: PromptVisibility;
 }
 
 export interface UserPromptPatch {
   title?: string;
   prompt?: string;
+  kind?: PromptKind;
   visibility?: PromptVisibility;
 }
 
@@ -52,22 +57,20 @@ function isUniqueViolation(error: { code?: string }): boolean {
 }
 
 export async function createUserPrompt(db: Db, ownerId: string, input: NewUserPrompt): Promise<WriteOutcome> {
-  const { data, error } = await db
-    .from('user_prompts')
-    .insert({
-      owner_id: ownerId,
-      slug: input.slug,
-      title: input.title,
-      body: input.prompt,
-      visibility: input.visibility,
-    })
-    .select(COLUMNS)
-    .single();
+  const values: UserPromptInsert = {
+    owner_id: ownerId,
+    slug: input.slug,
+    title: input.title,
+    body: input.prompt,
+    kind: input.kind,
+    visibility: input.visibility,
+  };
+  const { data, error } = await db.from('user_prompts').insert(values).select(COLUMNS).single();
   if (error !== null) {
     if (isUniqueViolation(error)) return { kind: 'slug_taken' };
     return fail('insert', error);
   }
-  return { kind: 'saved', row: data };
+  return { kind: 'saved', row: data as UserPromptRow };
 }
 
 export async function findOwnUserPrompt(db: Db, ownerId: string, slug: string): Promise<UserPromptRow | null> {
@@ -78,35 +81,46 @@ export async function findOwnUserPrompt(db: Db, ownerId: string, slug: string): 
     .eq('slug', slug)
     .maybeSingle();
   if (error !== null) return fail('find own', error);
-  return data;
+  return data as UserPromptRow | null;
 }
 
 function withSearchTerms<Query extends { or: (filters: string) => Query }>(query: Query, terms: string[]): Query {
   return terms.reduce((next, term) => next.or(searchOrClause(term)), query);
 }
 
-export async function listOwnUserPrompts(db: Db, ownerId: string, terms: string[] = []): Promise<UserPromptRow[]> {
-  const { data, error } = await withSearchTerms(db.from('user_prompts').select(COLUMNS).eq('owner_id', ownerId), terms)
+export async function listOwnUserPrompts(
+  db: Db,
+  ownerId: string,
+  terms: string[] = [],
+  kind?: PromptKind,
+): Promise<UserPromptRow[]> {
+  const base = db.from('user_prompts').select(COLUMNS).eq('owner_id', ownerId);
+  const filtered = kind === undefined ? base : base.eq('kind', kind);
+  const { data, error } = await withSearchTerms(filtered, terms)
     .order('created_at', { ascending: false })
     .order('slug', { ascending: true })
     .limit(USER_PROMPT_LIST_LIMIT);
   if (error !== null) return fail('list own', error);
-  return data;
+  return data as UserPromptRow[];
 }
 
-export async function listOwnPromptSlugs(db: Db, ownerId: string): Promise<string[]> {
-  const { data, error } = await db.from('user_prompts').select('slug').eq('owner_id', ownerId).limit(USER_PROMPT_LIST_LIMIT);
+export async function listOwnPromptSlugs(db: Db, ownerId: string, kind?: PromptKind): Promise<string[]> {
+  const base = db.from('user_prompts').select('slug').eq('owner_id', ownerId);
+  const filtered = kind === undefined ? base : base.eq('kind', kind);
+  const { data, error } = await filtered.limit(USER_PROMPT_LIST_LIMIT);
   if (error !== null) return fail('list own slugs', error);
   return data.map((row) => row.slug);
 }
 
-export async function listPublicUserPrompts(db: Db, terms: string[] = []): Promise<UserPromptRow[]> {
-  const { data, error } = await withSearchTerms(db.from('user_prompts').select(COLUMNS).eq('visibility', 'public'), terms)
+export async function listPublicUserPrompts(db: Db, terms: string[] = [], kind?: PromptKind): Promise<UserPromptRow[]> {
+  const base = db.from('user_prompts').select(COLUMNS).eq('visibility', 'public');
+  const filtered = kind === undefined ? base : base.eq('kind', kind);
+  const { data, error } = await withSearchTerms(filtered, terms)
     .order('created_at', { ascending: false })
     .order('slug', { ascending: true })
     .limit(USER_PROMPT_LIST_LIMIT);
   if (error !== null) return fail('list public', error);
-  return data;
+  return data as UserPromptRow[];
 }
 
 export async function findPublicUserPrompt(db: Db, slug: string): Promise<UserPromptRow | null> {
@@ -117,7 +131,7 @@ export async function findPublicUserPrompt(db: Db, slug: string): Promise<UserPr
     .eq('slug', slug)
     .maybeSingle();
   if (error !== null) return fail('find public', error);
-  return data;
+  return data as UserPromptRow | null;
 }
 
 export async function updateOwnUserPrompt(
@@ -126,9 +140,10 @@ export async function updateOwnUserPrompt(
   slug: string,
   patch: UserPromptPatch,
 ): Promise<WriteOutcome> {
-  const columns: Database['public']['Tables']['user_prompts']['Update'] = {};
+  const columns: UserPromptUpdate = {};
   if (patch.title !== undefined) columns.title = patch.title;
   if (patch.prompt !== undefined) columns.body = patch.prompt;
+  if (patch.kind !== undefined) columns.kind = patch.kind;
   if (patch.visibility !== undefined) columns.visibility = patch.visibility;
   const { data, error } = await db
     .from('user_prompts')
@@ -141,7 +156,7 @@ export async function updateOwnUserPrompt(
     if (isUniqueViolation(error)) return { kind: 'slug_taken' };
     return fail('update own', error);
   }
-  return data === null ? { kind: 'not_found' } : { kind: 'saved', row: data };
+  return data === null ? { kind: 'not_found' } : { kind: 'saved', row: data as UserPromptRow };
 }
 
 export async function deleteOwnUserPrompt(db: Db, ownerId: string, slug: string): Promise<boolean> {

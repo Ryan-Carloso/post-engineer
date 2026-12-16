@@ -16,6 +16,7 @@ import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts
 import { SpinnerIcon } from '@/lib/ui';
 import { personaIdFromPath, personaKitHref } from '@/lib/persona-kit';
 import { queueGithubStarPrompt } from '@/components/github-star-prompt';
+import { PIPELINE_TEMPLATE_SLUGS } from '@/lib/contracts/persona-pipeline-templates';
 
 export function resolveEditingPersonaId(pathname: string, editId: string | null): string | null {
   return personaIdFromPath(pathname) ?? editId;
@@ -110,6 +111,23 @@ async function submitPersonaCreate(deps: {
   pushHref(createdPersonaHref(result.personaId));
 }
 
+function firstSubmitError(
+  state: PersonaStoreState,
+  editingPersonaId: string | null,
+  t: Translate,
+): { error: string; field: string } | null {
+  if (!state.name.trim()) return { error: t('persona.errName'), field: 'name' };
+  if (totalBoundAccounts(state.publishingAccounts) === 0) {
+    return { error: t('publishing.mustSelectAccount'), field: 'accounts' };
+  }
+  if (!editingPersonaId && !(PIPELINE_TEMPLATE_SLUGS as readonly string[]).includes(state.pipelineTemplate)) {
+    return { error: t('personaPipeline.templateInvalid'), field: 'pipelineTemplate' };
+  }
+  const cardCheck = validateIdentityCardText(state.identityCardDraft);
+  if (!cardCheck.ok) return { error: t(cardCheck.errorKey), field: 'identity-card' };
+  return null;
+}
+
 interface PersonaSubmitProps {
   editId: string | null;
   onSaved?: () => void;
@@ -132,21 +150,10 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
 
   const handleSubmit = async () => {
     const state = usePersonaStore.getState();
-    if (!state.name.trim()) {
-      state.setResult({ success: false, error: t('persona.errName') });
-      scrollToErrorField('name');
-      return;
-    }
-    if (totalBoundAccounts(state.publishingAccounts) === 0) {
-      state.setResult({ success: false, error: t('publishing.mustSelectAccount') });
-      scrollToErrorField('accounts');
-      return;
-    }
-
-    const cardCheck = validateIdentityCardText(state.identityCardDraft);
-    if (!cardCheck.ok) {
-      state.setResult({ success: false, error: t(cardCheck.errorKey) });
-      scrollToErrorField('identity-card');
+    const submitError = firstSubmitError(state, editingPersonaId, t);
+    if (submitError !== null) {
+      state.setResult({ success: false, error: submitError.error });
+      scrollToErrorField(submitError.field);
       return;
     }
 
