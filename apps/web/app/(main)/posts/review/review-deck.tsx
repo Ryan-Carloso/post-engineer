@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { resolveSlotAccounts } from '../post-card';
 import type { PostJoins } from '../post-joins';
 import { ReviewCard } from './review-card';
+import { ReviewDeckSkeleton } from './review-skeleton';
 
 function BackToPosts({ label }: { label: string }) {
   return (
@@ -22,16 +23,6 @@ function BackToPosts({ label }: { label: string }) {
         {label}
       </Link>
     </Button>
-  );
-}
-
-function ReviewSkeleton() {
-  return (
-    <div aria-busy="true" data-testid="review-loading" className="mx-auto w-full max-w-lg space-y-3">
-      <div className="skeleton-shimmer h-4 w-24 rounded" />
-      <div className="skeleton-shimmer aspect-4/5 w-full rounded-2xl" />
-      <div className="skeleton-shimmer h-10 w-full rounded-xl" />
-    </div>
   );
 }
 
@@ -84,7 +75,7 @@ export function ReviewDeck({ joins }: { joins: PostJoins }) {
   return (
     <div className="mx-auto w-full max-w-lg">
       {!mounted || loading ? (
-        <ReviewSkeleton />
+        <ReviewDeckSkeleton />
       ) : review.isError || joins.isError || joins.accountsError ? (
         <EmptyState
           icon={Inbox}

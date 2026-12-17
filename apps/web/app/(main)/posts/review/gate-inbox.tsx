@@ -10,6 +10,7 @@ import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 import { usePipelineGateDecision, usePipelineGateQuery, type GateDecisionInput } from '@/lib/pipeline-gate';
 import { GateItemCard, type GateDecisionFeedback } from './gate-item-card';
 import { GateQueue } from './gate-queue';
+import { GateSkeleton } from './review-skeleton';
 
 function nodeNames(items: PipelineGateItem[]): string[] {
   const names = new Set<string>();
@@ -86,15 +87,6 @@ function GateFailure({ onRetry }: { onRetry: () => void }) {
       >
         {t('posts.gateRetry')}
       </Button>
-    </div>
-  );
-}
-
-function GateSkeleton() {
-  return (
-    <div aria-busy="true" data-testid="gate-loading" className="space-y-2">
-      <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
-      <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
     </div>
   );
 }

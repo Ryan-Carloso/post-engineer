@@ -11,6 +11,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { useScriptSpeech } from '@/lib/use-script-speech';
 import { useDraftScriptsQuery, useReviewScriptMutation, type ScriptDecision } from '@/lib/video-scripts-client';
+import { ScriptsListSkeleton } from './scripts-skeleton';
 
 type Feedback = { tone: 'success' | 'error'; key: TranslationKey } | null;
 
@@ -61,10 +62,7 @@ export function ScriptsList({ personaId }: { personaId?: string }) {
         </p>
       )}
       {drafts.isLoading ? (
-        <div aria-busy="true" aria-label={t('scripts.loading')} data-testid="scripts-loading" className="space-y-3">
-          <div className="skeleton-shimmer h-48 w-full rounded-2xl" />
-          <div className="skeleton-shimmer h-48 w-full rounded-2xl" />
-        </div>
+        <ScriptsListSkeleton label={t('scripts.loading')} />
       ) : drafts.isError ? (
         <EmptyState
           icon={FileText}

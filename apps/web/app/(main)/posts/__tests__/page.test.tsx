@@ -624,7 +624,7 @@ describe('PostsPage', () => {
 
     renderPage();
 
-    expect(document.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(2);
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 

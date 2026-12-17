@@ -20,3 +20,22 @@ export function ReviewSkeleton(): React.JSX.Element {
     </div>
   );
 }
+
+export function GateSkeleton(): React.JSX.Element {
+  return (
+    <div aria-busy="true" data-testid="gate-loading" className="space-y-2">
+      <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
+      <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
+    </div>
+  );
+}
+
+export function ReviewDeckSkeleton(): React.JSX.Element {
+  return (
+    <div aria-busy="true" data-testid="review-loading" className="mx-auto w-full max-w-lg space-y-3">
+      <div className="skeleton-shimmer h-4 w-24 rounded" />
+      <div className="skeleton-shimmer aspect-4/5 w-full rounded-2xl" />
+      <div className="skeleton-shimmer h-10 w-full rounded-xl" />
+    </div>
+  );
+}
