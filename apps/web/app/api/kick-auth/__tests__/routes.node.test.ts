@@ -174,9 +174,9 @@ describe('GET /api/kick-auth/callback', () => {
       viaMcp: false,
     } as never);
     const res = await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`));
-    const body = (await res.json()) as { type: string };
+    const body = (await res.json()) as { type: string; data: { error: string } };
     expect(body.type).toBe('kick-oauth-error');
-    expect((body as { data: { error: string } }).data.error).toBe(
+    expect(body.data.error).toBe(
       'Kick authorization could not be completed. Please try connecting again.',
     );
     expect(logger.error).toHaveBeenCalledWith(
