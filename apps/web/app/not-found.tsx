@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { NotFoundView } from '@/components/not-found-view';
+import { NotFoundSessionGate } from '@/components/not-found-session-gate';
+import { isSelfHosted } from '@/lib/self-hosted';
 
 export const metadata: Metadata = {
   title: '404 — Post Engineer',
@@ -7,9 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function NotFound() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-surface">
-      <NotFoundView signedIn={false} />
-    </main>
-  );
+  return <NotFoundSessionGate selfHosted={isSelfHosted()} />;
 }
