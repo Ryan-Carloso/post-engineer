@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 import { requireSupabaseSession } from '../request-auth';
+import { peekResolvedSessionUser } from '../session-user-cache';
 import { getMcpResource } from '../oauth/config';
 import * as apiKeysModule from '../api-keys';
 
@@ -45,6 +46,25 @@ describe('requireSupabaseSession', () => {
     expect(result.auth?.isApiKey).toBe(true);
     expect(result.auth?.personaIds).toBeNull();
     expect(noteMcpToolCaller).toHaveBeenCalledWith(request, 'user-api-key-123', 'api_key');
+  });
+
+  it('remembers the resolved user on the request for the reporting layer', async () => {
+    const mockServiceClient = {} as unknown as SupabaseClient;
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(mockServiceClient);
+    vi.spyOn(apiKeysModule, 'resolveApiKey').mockResolvedValue({
+      userId: 'user-api-key-123',
+      keyId: 'key-1',
+      personaIds: null,
+    });
+
+    const request = new Request('http://localhost:3434/api/videos/generate-and-schedule', {
+      headers: {
+        authorization: 'Bearer pe_live_1234567890abcdef1234567890abcdef',
+      },
+    });
+
+    await requireSupabaseSession(request);
+    expect(peekResolvedSessionUser(request)).toEqual({ userId: 'user-api-key-123' });
   });
 
   it('propagates the persona scope of restricted keys', async () => {
