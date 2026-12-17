@@ -18,6 +18,20 @@ describe('Note', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('renders the info tone title when both are given', () => {
+    render(<Note tone="info" title="Info" message="Detalhe." testId="note" />);
+    expect(screen.getByTestId('note').className).toContain('bg-info-soft');
+    expect(screen.getByText('Info').className).toContain('text-info');
+    expect(screen.getByText('Detalhe.')).toBeTruthy();
+  });
+
+  it('renders a dismissible note without a title', () => {
+    const onDismiss = vi.fn();
+    render(<Note message="Sem título." onDismiss={onDismiss} dismissLabel="Dispensar" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dispensar' }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
   it('calls onDismiss from the close button', () => {
     const onDismiss = vi.fn();
     render(<Note title="Aviso" message="Texto." onDismiss={onDismiss} dismissLabel="Fechar" />);
