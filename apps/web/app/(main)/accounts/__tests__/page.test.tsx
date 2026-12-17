@@ -416,8 +416,8 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('Ryan Carlos')).toBeTruthy();
     expect(screen.getByText('Company Inc')).toBeTruthy();
-    expect(screen.getByText('accounts.memberBadge')).toBeTruthy();
-    expect(screen.getByText('accounts.pageBadge')).toBeTruthy();
+    expect(screen.queryByText('accounts.memberBadge')).toBeNull();
+    expect(screen.queryByText('accounts.pageBadge')).toBeNull();
   });
 
 

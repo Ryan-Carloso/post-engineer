@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Note, type NoteTone } from '@/components/ui/note';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatTile } from '@/components/ui/stat-tile';
 import { ThemeToggle, type ThemeChoice } from '@/components/ui/theme-toggle';
@@ -127,6 +128,35 @@ export const EmptyStateStory: StoryObj = {
     />
   ),
 };
+
+type NoteArgs = { title: string; message: string; tone: NoteTone; dismissible: boolean };
+export const NoteStory: StoryObj<NoteArgs> = {
+  name: 'Note',
+  args: { title: 'Aviso', message: 'Texto da nota.', tone: 'warning', dismissible: true },
+  argTypes: {
+    title: { control: 'text' },
+    message: { control: 'text' },
+    tone: { control: 'select', options: ['warning', 'info'] },
+    dismissible: { control: 'boolean' },
+  },
+  render: (args) => <NoteDemo {...args} />,
+};
+
+function NoteDemo({ title, message, tone, dismissible }: NoteArgs) {
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
+  return (
+    <div style={{ maxWidth: 560 }}>
+      <Note
+        title={title}
+        message={message}
+        tone={tone}
+        onDismiss={dismissible ? () => setVisible(false) : undefined}
+        dismissLabel="Fechar"
+      />
+    </div>
+  );
+}
 
 export const PageHeaderStory: StoryObj = {
   name: 'PageHeader',

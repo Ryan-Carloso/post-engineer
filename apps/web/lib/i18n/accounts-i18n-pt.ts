@@ -82,8 +82,6 @@ export const accountsI18nPt = {
   disconnectCancel: 'Cancelar',
   disconnectConfirm: 'Desconectar',
   disconnectError: 'Não foi possível desconectar a conta. Tenta de novo.',
-  memberBadge: 'Perfil',
-  pageBadge: 'Página',
   instagram: 'Instagram:',
   subscribers: '{count} inscritos',
   views: '{count} visualizações',

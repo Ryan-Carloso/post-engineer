@@ -149,7 +149,7 @@ describe('TelegramAccountsSection', () => {
     expect(await screen.findByTestId('telegram-connect-error')).toHaveTextContent('accounts.telegramConnectError');
   });
 
-  it('lists each chat with its kind badge and reconnects with the stored chat and kind', () => {
+  it('lists each chat without a kind badge and reconnects with the stored chat and kind', () => {
     accounts([
       { provider: 'telegram', recordId: 'r1', providerAccountId: '-1001', accountName: 'News', chatType: 'channel', connectedAt: 0, lastUsed: 0 },
       { provider: 'telegram', recordId: 'r2', providerAccountId: '-1002', accountName: null, chatType: 'supergroup', connectedAt: 0, lastUsed: 0, status: 'error' },
@@ -157,8 +157,8 @@ describe('TelegramAccountsSection', () => {
     render(<TelegramAccountsSection />);
     expect(screen.getByText('News')).toBeInTheDocument();
     expect(screen.getByText('-1002')).toBeInTheDocument();
-    expect(screen.getByText('accounts.telegramChannelBadge')).toBeInTheDocument();
-    expect(screen.getByText('accounts.telegramGroupBadge')).toBeInTheDocument();
+    expect(screen.queryByText('accounts.telegramChannelBadge')).toBeNull();
+    expect(screen.queryByText('accounts.telegramGroupBadge')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /reconnect/i }));
     expect(screen.getByTestId('telegram-handle-input')).toHaveValue('-1002');
     expect(screen.getByTestId('telegram-kind-group')).toHaveAttribute('aria-checked', 'true');

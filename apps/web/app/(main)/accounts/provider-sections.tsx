@@ -23,7 +23,6 @@ import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
 import { useKickOAuth } from '@/lib/oauth/kick-handler';
 import type { OAuthConnectProvider } from '@/lib/contracts/providers';
 import { ProviderAccountsSection, storedLabelOrigin, storedName, type StoredNameAccount } from './provider-accounts-section';
-import { LinkedinAccountCard } from './linkedin-account-card';
 import { useOAuthConnect } from './use-oauth-connect';
 
 export function YoutubeAccountsSection(): ReactNode {
@@ -75,7 +74,7 @@ export function LinkedinAccountsSection(): ReactNode {
       labelKey="accounts.linkedinLabel"
       descriptionKey="accounts.linkedinDescription"
       query={useLinkedinAccountsQuery()}
-      renderAccount={(account, onDisconnect) => <LinkedinAccountCard key={account.recordId} name={account.accountName || account.providerAccountId} thumbnail={account.profilePictureUrl} storedDisplayName={account.accountMetadata?.name ?? undefined} labelOrigin={account.accountName ? 'stored' : 'provider_id'} isOrganization={account.providerAccountId.startsWith('urn:li:organization:')} error={account.status === 'error'} onReconnect={connect.reconnect} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, account.accountName || account.providerAccountId)} />}
+      renderAccount={(account, onDisconnect) => <AccountCard key={account.recordId} type="linkedin" name={account.accountName || account.providerAccountId} thumbnail={account.profilePictureUrl} storedDisplayName={account.accountMetadata?.name ?? undefined} labelOrigin={account.accountName ? 'stored' : 'provider_id'} error={account.status === 'error'} onReconnect={connect.reconnect} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, account.accountName || account.providerAccountId)} />}
       onConnect={connect.onConnect}
       connectError={connect.connectError}
       connectDisabled={connect.connectDisabled}
