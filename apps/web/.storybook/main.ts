@@ -20,6 +20,10 @@ const config: StorybookConfig = {
         { find: /^next\/image$/, replacement: path.join(webRoot, '.storybook/mocks/next-image.tsx') },
         { find: /^next\/link$/, replacement: path.join(webRoot, '.storybook/mocks/next-link.tsx') },
         {
+          find: /^next\/navigation$/,
+          replacement: path.join(webRoot, '.storybook/mocks/next-navigation.ts'),
+        },
+        {
           find: /^server-only$/,
           replacement: path.join(webRoot, 'node_modules/next/dist/compiled/server-only/empty.js'),
         },
