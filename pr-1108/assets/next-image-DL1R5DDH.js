@@ -1,1 +1,0 @@
-import{j as n}from"./iframe-xZIWlHyl.js";function m({src:r,alt:i,fill:p,priority:f,width:t,height:o,...s}){const e=typeof r=="string"?r:r.src;return n.jsx("img",{src:e,alt:i,width:t,height:o,...s})}export{m as I};
