@@ -122,8 +122,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   return listItemsForOwner(auth.userId, { personaId, status, nodeId, limit }, GET_ROUTE);
 }
 
-export const GET = withApiErrorReporting(GET_ROUTE, getHandler, {
-  getUserId: resolveReportingUserId,
-  reportSuccess: false,
-});
+const getReportingOptions = { getUserId: resolveReportingUserId, reportSuccess: false };
+
+export const GET = withApiErrorReporting(GET_ROUTE, getHandler, getReportingOptions);
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });
