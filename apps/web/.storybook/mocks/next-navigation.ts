@@ -10,6 +10,10 @@ export function useParams(): Record<string, string> {
   return {};
 }
 
+export function useSelectedLayoutSegment(): string | null {
+  return null;
+}
+
 export function useRouter() {
   return {
     push: () => undefined,
