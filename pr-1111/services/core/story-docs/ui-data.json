@@ -1,0 +1,117 @@
+{
+  "components": {
+    "ui-data": {
+      "id": "ui-data",
+      "name": "Data",
+      "path": "./stories/ui-data.stories.tsx",
+      "import": "import AgentLogos from '@/components/ui/agent-logos';\nimport ApiKeyCreatedCard from '@/components/ui/api-key-created-card';\nimport AppLogo from '@/components/ui/app-logo';\nimport { BetaUsageCard } from '@/components/ui/beta-usage-card';\nimport { CommunityLinks } from '@/components/ui/community-links';\nimport { Dialog, DialogContent } from '@/components/ui/dialog';\nimport McpDocsSection from '@/components/ui/mcp-docs-section';\nimport { PricingContactCard } from '@/components/ui/pricing-contact';\nimport { RetentionCurveChart } from '@/components/ui/retention-curve-chart';\nimport { ScriptReviewCard } from '@/components/ui/script-review-card';\nimport TextDiffView from '@/components/ui/text-diff-view';\nimport VersionBadge from '@/components/ui/version-badge';\nimport WhatsAppFloatingButton from '@/components/ui/whatsapp-button';",
+      "stories": {
+        "ui-data--beta-usage-admitted": {
+          "id": "ui-data--beta-usage-admitted",
+          "name": "BetaUsageCard admitted",
+          "snippet": "const BetaUsageAdmitted = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard\n      state={{ kind: 'admitted', published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}\n      {...LINKS}\n    />\n  </div>\n);",
+          "template": [
+            "const BetaUsageAdmitted = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard\n      state={{ kind: 'admitted', published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}\n      {...LINKS}\n    />\n  </div>\n);"
+          ]
+        },
+        "ui-data--beta-usage-waiting": {
+          "id": "ui-data--beta-usage-waiting",
+          "name": "BetaUsageCard waiting",
+          "snippet": "const BetaUsageWaiting = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard state={{ kind: 'waiting' }} {...LINKS} />\n  </div>\n);",
+          "template": [
+            "const BetaUsageWaiting = () => (\n  <div style={{ maxWidth: 420 }}>\n    <BetaUsageCard state={{ kind: 'waiting' }} {...LINKS} />\n  </div>\n);"
+          ]
+        },
+        "ui-data--community-links-story": {
+          "id": "ui-data--community-links-story",
+          "name": "CommunityLinks",
+          "snippet": "const CommunityLinksStory = () => (\n  <div style={{ maxWidth: 360 }}>\n    <CommunityLinks {...LINKS} />\n  </div>\n);",
+          "template": [
+            "const CommunityLinksStory = () => (\n  <div style={{ maxWidth: 360 }}>\n    <CommunityLinks {...LINKS} />\n  </div>\n);"
+          ]
+        },
+        "ui-data--agent-logos-story": {
+          "id": "ui-data--agent-logos-story",
+          "name": "AgentLogos",
+          "snippet": "const AgentLogosStory = () => (\n  <div className=\"space-y-4\">\n    <AgentLogos agents={['claude', 'openai', 'opencode', 'cursor']} />\n    <AgentLogos agents={['claude', 'cursor']} size=\"sm\" />\n  </div>\n);",
+          "template": [
+            "const AgentLogosStory = () => (\n  <div className=\"space-y-4\">\n    <AgentLogos agents={['claude', 'openai', 'opencode', 'cursor']} />\n    <AgentLogos agents={['claude', 'cursor']} size=\"sm\" />\n  </div>\n);"
+          ]
+        },
+        "ui-data--app-logo-story": {
+          "id": "ui-data--app-logo-story",
+          "name": "AppLogo",
+          "snippet": "const AppLogoStory = ({ size }) => <AppLogo size={size} />;",
+          "template": [
+            "const AppLogoStory = ({ size }) => <AppLogo size={size} />;"
+          ]
+        },
+        "ui-data--version-badge-story": {
+          "id": "ui-data--version-badge-story",
+          "name": "VersionBadge",
+          "snippet": "const VersionBadgeStory = () => (\n  <p className=\"text-sm\">\n    Post Engineer <VersionBadge />\n  </p>\n);",
+          "template": [
+            "const VersionBadgeStory = () => (\n  <p className=\"text-sm\">\n    Post Engineer <VersionBadge />\n  </p>\n);"
+          ]
+        },
+        "ui-data--whats-app-button-story": {
+          "id": "ui-data--whats-app-button-story",
+          "name": "WhatsAppFloatingButton",
+          "snippet": "const WhatsAppButtonStory = () => <WhatsAppFloatingButton />;",
+          "template": [
+            "const WhatsAppButtonStory = () => <WhatsAppFloatingButton />;"
+          ]
+        },
+        "ui-data--pricing-contact-story": {
+          "id": "ui-data--pricing-contact-story",
+          "name": "PricingContactCard",
+          "snippet": "const PricingContactStory = () => (\n  <div style={{ maxWidth: 480 }}>\n    <PricingContactCard />\n  </div>\n);",
+          "template": [
+            "const PricingContactStory = () => (\n  <div style={{ maxWidth: 480 }}>\n    <PricingContactCard />\n  </div>\n);"
+          ]
+        },
+        "ui-data--text-diff-story": {
+          "id": "ui-data--text-diff-story",
+          "name": "TextDiffView",
+          "snippet": "const TextDiffStory = () => (\n  <div style={{ maxWidth: 560 }}>\n    <TextDiffView\n      segments={[\n        { kind: 'same', text: 'Texto que continua igual. ' },\n        { kind: 'added', text: 'Adicionado.' },\n        { kind: 'same', text: ' ' },\n        { kind: 'removed', text: 'Removido.' },\n      ]}\n      summary=\"2 alterações\"\n      emptyLabel=\"Sem alterações\"\n    />\n  </div>\n);",
+          "template": [
+            "const TextDiffStory = () => (\n  <div style={{ maxWidth: 560 }}>\n    <TextDiffView\n      segments={[\n        { kind: 'same', text: 'Texto que continua igual. ' },\n        { kind: 'added', text: 'Adicionado.' },\n        { kind: 'same', text: ' ' },\n        { kind: 'removed', text: 'Removido.' },\n      ]}\n      summary=\"2 alterações\"\n      emptyLabel=\"Sem alterações\"\n    />\n  </div>\n);"
+          ]
+        },
+        "ui-data--retention-chart-story": {
+          "id": "ui-data--retention-chart-story",
+          "name": "RetentionCurveChart",
+          "snippet": "const RetentionChartStory = () => (\n  <div style={{ maxWidth: 640 }}>\n    <RetentionCurveChart\n      points={[\n        { ratio: 0, audienceWatchRatio: 1, relativeRetentionPerformance: null },\n        { ratio: 0.25, audienceWatchRatio: 0.72, relativeRetentionPerformance: 0.8 },\n        { ratio: 0.5, audienceWatchRatio: 0.54, relativeRetentionPerformance: 0.61 },\n        { ratio: 0.75, audienceWatchRatio: 0.41, relativeRetentionPerformance: 0.5 },\n        { ratio: 1, audienceWatchRatio: 0.33, relativeRetentionPerformance: 0.42 },\n      ]}\n      watchingLabel=\"Assistindo\"\n      relativeLabel=\"Relativo ao típico\"\n      axisLabel={(value) => `${Math.round(value)}%`}\n      dropMarker={{ atRatio: 0.18, label: 'Queda' }}\n    />\n  </div>\n);",
+          "template": [
+            "const RetentionChartStory = () => (\n  <div style={{ maxWidth: 640 }}>\n    <RetentionCurveChart\n      points={[\n        { ratio: 0, audienceWatchRatio: 1, relativeRetentionPerformance: null },\n        { ratio: 0.25, audienceWatchRatio: 0.72, relativeRetentionPerformance: 0.8 },\n        { ratio: 0.5, audienceWatchRatio: 0.54, relativeRetentionPerformance: 0.61 },\n        { ratio: 0.75, audienceWatchRatio: 0.41, relativeRetentionPerformance: 0.5 },\n        { ratio: 1, audienceWatchRatio: 0.33, relativeRetentionPerformance: 0.42 },\n      ]}\n      watchingLabel=\"Assistindo\"\n      relativeLabel=\"Relativo ao típico\"\n      axisLabel={(value) => `${Math.round(value)}%`}\n      dropMarker={{ atRatio: 0.18, label: 'Queda' }}\n    />\n  </div>\n);"
+          ]
+        },
+        "ui-data--script-review-story": {
+          "id": "ui-data--script-review-story",
+          "name": "ScriptReviewCard",
+          "snippet": "const ScriptReviewStory = () => (\n  <div style={{ maxWidth: 640 }}>\n    <ScriptReviewCard\n      script={SCRIPT}\n      personaName=\"Ana\"\n      pending={false}\n      listen={{\n        languageOptions: [\n          { value: 'pt-BR', label: 'Português (Brasil)' },\n          { value: 'en-US', label: 'English (US)' },\n        ],\n        language: 'pt-BR',\n        speaking: false,\n        failed: false,\n        onLanguageChange: () => undefined,\n        onListen: () => undefined,\n        onStop: () => undefined,\n      }}\n      onDecide={() => undefined}\n    />\n  </div>\n);",
+          "template": [
+            "const ScriptReviewStory = () => (\n  <div style={{ maxWidth: 640 }}>\n    <ScriptReviewCard\n      script={SCRIPT}\n      personaName=\"Ana\"\n      pending={false}\n      listen={{\n        languageOptions: [\n          { value: 'pt-BR', label: 'Português (Brasil)' },\n          { value: 'en-US', label: 'English (US)' },\n        ],\n        language: 'pt-BR',\n        speaking: false,\n        failed: false,\n        onLanguageChange: () => undefined,\n        onListen: () => undefined,\n        onStop: () => undefined,\n      }}\n      onDecide={() => undefined}\n    />\n  </div>\n);"
+          ]
+        },
+        "ui-data--api-key-created-story": {
+          "id": "ui-data--api-key-created-story",
+          "name": "ApiKeyCreatedCard",
+          "snippet": "const ApiKeyCreatedStory = () => (\n  <Dialog open>\n    <DialogContent>\n      <ApiKeyCreatedCard name=\"Deploy\" secret=\"pe_live_exemplo\" onDone={() => undefined} onCreateAnother={() => undefined} />\n    </DialogContent>\n  </Dialog>\n);",
+          "template": [
+            "const ApiKeyCreatedStory = () => (\n  <Dialog open>\n    <DialogContent>\n      <ApiKeyCreatedCard name=\"Deploy\" secret=\"pe_live_exemplo\" onDone={() => undefined} onCreateAnother={() => undefined} />\n    </DialogContent>\n  </Dialog>\n);"
+          ]
+        },
+        "ui-data--mcp-docs-story": {
+          "id": "ui-data--mcp-docs-story",
+          "name": "McpDocsSection",
+          "snippet": "const McpDocsStory = () => <McpDocsSection onPromptCopied={() => undefined} />;",
+          "template": [
+            "const McpDocsStory = () => <McpDocsSection onPromptCopied={() => undefined} />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
