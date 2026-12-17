@@ -25,5 +25,5 @@ export async function fetchLast24h(
     personaId: query.personaId,
     personaIds: options?.personaIds ?? null,
   });
-  return computeLastDay(await youtubeSeriesFor(supabase, userId, posts, query.accountId));
+  return computeLastDay(await youtubeSeriesFor(supabase, userId, posts, query.accountId, { refresh: 'background' }));
 }
