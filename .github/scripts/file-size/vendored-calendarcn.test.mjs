@@ -46,23 +46,40 @@ describe('vendored CalendarCN list', () => {
   });
 });
 
+function parseCodecovIgnores() {
+  const yml = fs.readFileSync(path.join(REPO_ROOT, 'codecov.yml'), 'utf8');
+  const lines = yml.split('\n');
+  const coverageIdx = lines.findIndex((l) => l === 'coverage:');
+  assert.ok(coverageIdx >= 0, 'codecov.yml has no coverage: section');
+  const ignoreIdx = lines.findIndex((l, i) => i > coverageIdx && l === '  ignore:');
+  assert.ok(ignoreIdx >= 0, 'codecov.yml coverage has no ignore list');
+  const ignored = new Set();
+  for (let i = ignoreIdx + 1; i < lines.length; i++) {
+    const m = lines[i].match(/^    - "([^"]+)"$/);
+    if (!m) break;
+    ignored.add(m[1]);
+  }
+  return ignored;
+}
+
 describe('codecov ignore list', () => {
   it('matches the vendored lists exactly', () => {
-    const yml = fs.readFileSync(path.join(REPO_ROOT, 'codecov.yml'), 'utf8');
-    const lines = yml.split('\n');
-    const coverageIdx = lines.findIndex((l) => l === 'coverage:');
-    assert.ok(coverageIdx >= 0, 'codecov.yml has no coverage: section');
-    const ignoreIdx = lines.findIndex((l, i) => i > coverageIdx && l === '  ignore:');
-    assert.ok(ignoreIdx >= 0, 'codecov.yml coverage has no ignore list');
-    const ignored = new Set();
-    for (let i = ignoreIdx + 1; i < lines.length; i++) {
-      const m = lines[i].match(/^    - "([^"]+)"$/);
-      if (!m) break;
-      ignored.add(m[1]);
-    }
+    const ignored = parseCodecovIgnores();
     const expected = new Set([...VENDORED_CALENDARCN_FILES, ...VENDORED_UIDIFF_FILES]);
     for (const p of expected) {
       assert.ok(ignored.has(p), `codecov ignore is missing vendored file: ${p}`);
+    }
+  });
+
+  it('covers every Storybook scaffolding file', () => {
+    const ignored = parseCodecovIgnores();
+    const roots = ['apps/web/stories', 'apps/web/.storybook'];
+    for (const root of roots) {
+      for (const entry of fs.readdirSync(path.join(REPO_ROOT, root), { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile() || !/\.(ts|tsx|mts|cts|js|jsx|mjs)$/.test(entry.name)) continue;
+        const rel = path.relative(REPO_ROOT, path.join(entry.parentPath, entry.name)).split(path.sep).join('/');
+        assert.ok(ignored.has(rel), `codecov ignore is missing Storybook file: ${rel}`);
+      }
     }
   });
 });
