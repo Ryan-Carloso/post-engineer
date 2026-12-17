@@ -13,6 +13,7 @@ describe('selectSources', () => {
         'apps/web/app/(main)/posts/loading-skeleton.tsx',
         'apps/web/app/(main)/posts/__tests__/loading-skeleton.test.tsx',
         'apps/web/cypress/capture-mode.ts',
+        'apps/web/stories/__mocks__/skeleton-mock.ts',
         'apps/mcp/src/index.ts',
         'apps/web/node_modules/x/index.ts',
       ]),
@@ -29,6 +30,19 @@ describe('rule 1: skeleton components take no state-context props', () => {
     );
     assert.equal(violations.length, 1);
     assert.match(violations[0].message, /state-context prop "weeks"/);
+  });
+
+  it('flags arrow function skeletons that take state-context props', () => {
+    const violations = at(
+      'apps/web/app/(main)/posts/[id]/detail-skeleton.tsx',
+      'export const DetailSkeleton = ({ personaId }: { personaId: string }) => null;',
+    );
+    assert.equal(violations.length, 1);
+    assert.match(violations[0].message, /state-context prop "personaId"/);
+    assert.deepEqual(
+      at('apps/web/app/(main)/persona/persona-page-skeleton.tsx', 'export const PersonaPageSkeleton = () => null;'),
+      [],
+    );
   });
 
   it('accepts fixed skeletons with a static label or quantity props on primitives', () => {
@@ -76,6 +90,15 @@ describe('rule 3: stories pass no state-context props to skeletons', () => {
     );
     assert.equal(violations.length, 1);
     assert.match(violations[0].message, /passes state-context prop "weeks"/);
+  });
+
+  it('flags the full state-context prop list, not only calendar props', () => {
+    const violations = at(
+      'apps/web/stories/skeletons-routes.stories.tsx',
+      'const story = <DemoSkeleton persona="alpha" />;',
+    );
+    assert.equal(violations.length, 1);
+    assert.match(violations[0].message, /passes state-context prop "persona"/);
   });
 });
 

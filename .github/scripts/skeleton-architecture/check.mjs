@@ -30,7 +30,8 @@ const SHIMMER_EXEMPTIONS = new Set([
 ]);
 
 const SOURCE = /\.(ts|tsx)$/;
-const SKIPPED = /(^|\/)(__tests__|node_modules|cypress)(\/|$)/;
+const SKIPPED = /(^|\/)(__tests__|__mocks__|test|tests|spec|node_modules|cypress)(\/|$)/;
+const STORY_STATE_PROP_PATTERN = STATE_CONTEXT_PROPS.join('|');
 
 export function selectSources(paths) {
   return paths.filter(
@@ -50,24 +51,33 @@ function statePropsIn(params) {
   return STATE_CONTEXT_PROPS.filter((name) => new RegExp(`\\b${name}\\b`).test(params));
 }
 
+function* skeletonExports(text) {
+  for (const match of text.matchAll(/export\s+function\s+(\w*Skeleton\w*)\s*\(([^)]*)\)/gs)) {
+    yield { name: match[1], params: match[2] ?? '', index: match.index };
+  }
+  for (const match of text.matchAll(/export\s+const\s+(\w*Skeleton\w*)(?:\s*:\s*[^\n=;]+)?\s*=\s*(?:\(([^)]*)\)|(\w+))\s*=>/gs)) {
+    yield { name: match[1], params: match[2] ?? match[3] ?? '', index: match.index };
+  }
+}
+
 export function findViolations(files) {
   const violations = [];
   for (const { path, text } of files) {
     const base = posix.basename(path).toLowerCase();
     const isStory = path.endsWith('.stories.tsx') || path.endsWith('.stories.ts');
 
-    for (const match of text.matchAll(/export\s+(?:function|const)\s+(\w*Skeleton\w*)\s*\(([^)]*)\)/gs)) {
-      const [, name, params] = match;
+    for (const { name, params, index } of skeletonExports(text)) {
       for (const prop of statePropsIn(params)) {
         violations.push({
           file: path,
-          line: lineAt(text, match.index),
+          line: lineAt(text, index),
           message: `${name} takes state-context prop "${prop}"; fix the skeleton structure inside the component`,
         });
       }
     }
 
-    if (text.includes('skeleton-shimmer') && !SHIMMER_EXEMPTIONS.has(path)) {
+    const normalizedPath = path.replace(/^\.\//, '');
+    if (text.includes('skeleton-shimmer') && !SHIMMER_EXEMPTIONS.has(normalizedPath)) {
       const allowed = !isStory && base.includes('skeleton');
       if (!allowed) {
         for (const match of text.matchAll(/skeleton-shimmer/g)) {
@@ -83,7 +93,7 @@ export function findViolations(files) {
     }
 
     if (isStory) {
-      for (const match of text.matchAll(/<([A-Z]\w*Skeleton\w*)[^>]*?\b(weeks|month|months|date|selected\w*|personaId|accountId|providerId)\s*=/gs)) {
+      for (const match of text.matchAll(new RegExp(`<([A-Z]\\w*Skeleton\\w*)[^>]*?\\b(${STORY_STATE_PROP_PATTERN})\\s*=`, 'gs'))) {
         violations.push({
           file: path,
           line: lineAt(text, match.index),
