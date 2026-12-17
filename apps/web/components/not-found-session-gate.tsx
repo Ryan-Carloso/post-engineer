@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/ui/app-shell';
 import { NotFoundView } from '@/components/not-found-view';
 import { createSupabaseClient } from '@/lib/supabase/client';
+import { authErrorLogFields, isTransientAuthError } from '@/lib/auth-error';
 
 export function NotFoundSessionGate({ selfHosted }: { selfHosted: boolean }): React.ReactElement {
   const [signedIn, setSignedIn] = useState(false);
@@ -14,9 +15,8 @@ export function NotFoundSessionGate({ selfHosted }: { selfHosted: boolean }): Re
       const { data, error } = await createSupabaseClient().auth.getClaims();
       if (cancelled) return;
       if (error !== null && error.name !== 'AuthSessionMissingError') {
-        console.error('[not-found] getClaims failed, rendering signed out', {
-          message: error.message,
-        });
+        const log = isTransientAuthError(error) ? console.warn : console.error;
+        log('[not-found] getClaims failed, rendering signed out', authErrorLogFields(error));
       }
       const subject: unknown = data?.claims.sub;
       setSignedIn(error === null && typeof subject === 'string' && subject.length > 0);

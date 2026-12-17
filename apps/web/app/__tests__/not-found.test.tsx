@@ -48,6 +48,64 @@ describe('app/not-found', () => {
     expect(screen.getByTestId('app-shell')).toContainElement(screen.getByTestId('not-found-view'));
   });
 
+  it('logs only a non-transient auth failure as an error, with scrubbed fields', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    getClaims.mockResolvedValue({
+      data: null,
+      error: { name: 'AuthApiError', message: 'boom', status: 400 },
+    });
+    render(<NotFound />);
+
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith('[not-found] getClaims failed, rendering signed out', {
+        name: 'AuthApiError',
+        status: 400,
+      });
+    });
+    expect(warnSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
+  it('warns instead of erroring on a transient auth failure', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    getClaims.mockResolvedValue({
+      data: null,
+      error: { name: 'AuthRetryableFetchError', message: 'network', status: 503 },
+    });
+    render(<NotFound />);
+
+    await waitFor(() => {
+      expect(warnSpy).toHaveBeenCalledWith('[not-found] getClaims failed, rendering signed out', {
+        name: 'AuthRetryableFetchError',
+        status: 503,
+      });
+    });
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
+  it('stays quiet when the session is simply missing', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    getClaims.mockResolvedValue({
+      data: null,
+      error: { name: 'AuthSessionMissingError', message: 'missing' },
+    });
+    render(<NotFound />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('not-found-view')).toHaveAttribute('data-signed-in', 'false');
+    });
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
   it('keeps the 404 page out of search indexes', () => {
     expect(metadata.robots).toEqual({ index: false });
   });
