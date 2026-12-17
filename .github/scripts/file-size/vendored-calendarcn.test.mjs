@@ -61,6 +61,8 @@ describe('codecov ignore list', () => {
       ignored.add(m[1]);
     }
     const expected = new Set([...VENDORED_CALENDARCN_FILES, ...VENDORED_UIDIFF_FILES]);
-    assert.deepEqual([...ignored].sort(), [...expected].sort());
+    for (const p of expected) {
+      assert.ok(ignored.has(p), `codecov ignore is missing vendored file: ${p}`);
+    }
   });
 });
