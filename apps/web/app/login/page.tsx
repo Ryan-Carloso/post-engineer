@@ -1,7 +1,6 @@
 'use client';
 
 import { Suspense } from 'react';
-import { useI18n } from '@/lib/i18n/provider';
 import {
   LoginAgreeNote,
   LoginAuthNotice,
@@ -9,6 +8,7 @@ import {
   LoginCard,
   LoginCardHeader,
   LoginHero,
+  LoginPasswordDisclosure,
   LoginTopBar,
 } from './login-chrome';
 import { OAuthLogin } from './oauth-login';
@@ -23,7 +23,6 @@ export {
 } from '@/lib/login-redirect';
 
 export default function Login() {
-  const { t } = useI18n();
   return (
     <div className="flex min-h-screen">
       <LoginHero />
@@ -38,14 +37,11 @@ export default function Login() {
             <Suspense fallback={null}>
               <OAuthLogin />
             </Suspense>
-            <details className="mt-4">
-              <summary className="cursor-pointer text-sm font-medium text-ink-soft hover:text-ink">
-                {t('login.otherMethodsToggle')}
-              </summary>
+            <LoginPasswordDisclosure>
               <Suspense fallback={null}>
                 <PasswordLogin />
               </Suspense>
-            </details>
+            </LoginPasswordDisclosure>
             <LoginAgreeNote />
           </LoginCard>
         </div>
