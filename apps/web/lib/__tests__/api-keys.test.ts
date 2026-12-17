@@ -6,6 +6,8 @@ vi.mock('@/lib/logger', () => ({ logger: { warn: warnMock } }));
 
 import {
   API_KEY_LAST_USED_TOUCH_INTERVAL_MS,
+  API_KEY_RESOLVE_CACHE_TTL_MS,
+  __resetApiKeyResolveCacheForTests,
   generateRawApiKey,
   hashApiKey,
   extractKeyPrefix,
@@ -216,6 +218,7 @@ describe('API Keys Utilities', () => {
     }
 
     beforeEach(() => {
+      __resetApiKeyResolveCacheForTests();
       vi.useFakeTimers();
       vi.setSystemTime(NOW);
       warnMock.mockReset();
@@ -310,6 +313,85 @@ describe('API Keys Utilities', () => {
       expect(isScopedApiKey({ isApiKey: true, personaIds: null })).toBe(false);
       expect(isScopedApiKey({ isApiKey: true })).toBe(false);
       expect(isScopedApiKey({})).toBe(false);
+    });
+  });
+
+  describe('resolveApiKey short-lived cache', () => {
+    const NOW = new Date('2026-12-17T12:00:00.000Z');
+    const RAW_KEY = 'pe_live_cache_key_1234567890abcdef123456';
+
+    function cacheMock() {
+      const single = vi.fn().mockResolvedValue({
+        data: {
+          id: 'key-id-cache',
+          user_id: 'user-cache',
+          persona_ids: ['persona-1'],
+          revoked_at: null,
+          last_used_at: NOW.toISOString(),
+        },
+        error: null,
+      });
+      const supabase = {
+        from: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              is: vi.fn().mockReturnValue({ single }),
+            }),
+          }),
+          update: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({ or: vi.fn().mockResolvedValue({ error: null }) }),
+          }),
+        }),
+      } as unknown as SupabaseClient;
+      return { supabase, single };
+    }
+
+    beforeEach(() => {
+      __resetApiKeyResolveCacheForTests();
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('serves the second resolve inside the TTL without querying again', async () => {
+      const mock = cacheMock();
+      const first = await resolveApiKey(RAW_KEY, mock.supabase);
+      const second = await resolveApiKey(RAW_KEY, mock.supabase);
+      expect(first).toEqual({ userId: 'user-cache', keyId: 'key-id-cache', personaIds: ['persona-1'] });
+      expect(second).toEqual(first);
+      expect(mock.single).toHaveBeenCalledTimes(1);
+    });
+
+    it('queries again after the TTL expires, so revocation takes effect', async () => {
+      const mock = cacheMock();
+      mock.single
+        .mockResolvedValueOnce({
+          data: {
+            id: 'key-id-cache',
+            user_id: 'user-cache',
+            persona_ids: null,
+            revoked_at: null,
+            last_used_at: NOW.toISOString(),
+          },
+          error: null,
+        })
+        .mockResolvedValueOnce({ data: null, error: { message: 'Row not found' } });
+      await resolveApiKey(RAW_KEY, mock.supabase);
+      vi.advanceTimersByTime(API_KEY_RESOLVE_CACHE_TTL_MS + 1);
+      const afterExpiry = await resolveApiKey(RAW_KEY, mock.supabase);
+      expect(afterExpiry).toBeNull();
+      expect(mock.single).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not cache misses', async () => {
+      const mock = cacheMock();
+      mock.single.mockResolvedValue({ data: null, error: { message: 'Row not found' } });
+      await resolveApiKey(RAW_KEY, mock.supabase);
+      await resolveApiKey(RAW_KEY, mock.supabase);
+      expect(mock.single).toHaveBeenCalledTimes(2);
     });
   });
 });
