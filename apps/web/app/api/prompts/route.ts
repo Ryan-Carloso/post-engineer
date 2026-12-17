@@ -39,10 +39,8 @@ async function getHandler(request: Request): Promise<NextResponse> {
     const wantsOwn = source === undefined || source === 'own';
     const wantsCommunity = source === undefined || source === 'community';
     const reader = caller.access === 'public' ? null : caller.userId;
-    const [own, publicPrompts] = await Promise.all([
-      !wantsOwn || reader === null ? Promise.resolve([]) : listOwnUserPrompts(db, reader, terms, kind),
-      wantsCommunity ? listPublicUserPrompts(db, terms, kind) : Promise.resolve([]),
-    ]);
+    const own = !wantsOwn || reader === null ? [] : await listOwnUserPrompts(db, reader, terms, kind);
+    const publicPrompts = wantsCommunity ? await listPublicUserPrompts(db, terms, kind) : [];
     const slugOwner = wantsCommunity ? reader : null;
     const ownSlugs =
       slugOwner === null
