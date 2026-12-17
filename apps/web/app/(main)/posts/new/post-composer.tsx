@@ -100,8 +100,8 @@ export function PostComposer() {
 
   const visibleAccounts = useMemo(() => {
     if (boundAccounts === null) return accounts;
-    return accounts.filter(
-      (account) => account.provider !== 'kick' && boundAccounts[account.provider].includes(account.id),
+    return accounts.filter((account) =>
+      boundAccounts[account.provider as SocialProvider].includes(account.id),
     );
   }, [accounts, boundAccounts]);
 

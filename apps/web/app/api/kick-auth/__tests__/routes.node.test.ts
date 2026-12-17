@@ -43,8 +43,9 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveOAuthCallbackAuth } from '@/lib/oauth-connect';
 import { upsertSocialAccount } from '@/lib/social-accounts';
 import { buildKickAuthUrl, exchangeKickCode, fetchKickProfile } from '@/lib/kick';
-import { createOAuthState, setKickCodeVerifierCookie } from '@/lib/oauth-utils';
-import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { createOAuthState, setKickCodeVerifierCookie, setOAuthNonceCookie } from '@/lib/oauth-utils';
+import { reportProfileFetchFailed, reportProfileFetched } from '@/lib/account-profile-telemetry';
+import { logger } from '@/lib/logger';
 
 const START = 'https://app.example/api/kick-auth/start';
 const CALLBACK = 'https://app.example/api/kick-auth/callback';
@@ -75,6 +76,7 @@ describe('GET /api/kick-auth/start', () => {
     expect(buildKickAuthUrl).toHaveBeenCalledWith('s', 'https://app.example/cb');
     expect(createOAuthState).toHaveBeenCalledWith({ provider: 'kick', redirectUri: 'https://app.example/cb' });
     expect(setKickCodeVerifierCookie).toHaveBeenCalledWith(expect.anything(), 'verifier-1');
+    expect(setOAuthNonceCookie).toHaveBeenCalledWith(expect.anything(), 'n');
   });
 
   it('returns 401 without a session', async () => {
@@ -123,13 +125,45 @@ describe('GET /api/kick-auth/callback', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { type: string; data: { account: Record<string, unknown> } };
     expect(body.type).toBe('kick-oauth-success');
-    expect(body.data.account).toMatchObject({ provider: 'kick', providerAccountId: '12345' });
+    expect(body.data.account).toMatchObject({
+      provider: 'kick',
+      providerAccountId: '12345',
+      accountName: 'Streamer',
+    });
+    expect(body.data.account.connectedAt).toBeGreaterThan(0);
+    expect(body.data.account.lastUsed).toBeGreaterThan(0);
+    expect(reportProfileFetched).toHaveBeenCalledWith('kick', 'connect', {
+      accountName: 'Streamer',
+      pictureUrl: 'https://files.kick.com/a.webp',
+    });
     expect(JSON.stringify(body)).not.toContain('kick-access');
     expect(exchangeKickCode).toHaveBeenCalledWith('c', 'verifier-1', 'https://app.example/cb');
-    expect(upsertSocialAccount).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ provider: 'kick', providerAccountId: '12345', accountName: 'Streamer' }),
-    );
+    const upsert = vi.mocked(upsertSocialAccount).mock.calls[0][1] as {
+      userId: string;
+      provider: string;
+      providerAccountId: string;
+      accountName: string;
+      accountMetadata: Record<string, unknown>;
+      tokens: Record<string, unknown>;
+      tokenExpiresAt: Date;
+    };
+    expect(upsert.userId).toBe('user-1');
+    expect(upsert.provider).toBe('kick');
+    expect(upsert.providerAccountId).toBe('12345');
+    expect(upsert.accountName).toBe('Streamer');
+    expect(upsert.accountMetadata).toMatchObject({
+      name: 'Streamer',
+      profilePictureUrl: 'https://files.kick.com/a.webp',
+    });
+    expect(typeof upsert.accountMetadata.profileSyncedAt).toBe('string');
+    expect(upsert.tokens).toMatchObject({
+      access_token: 'kick-access',
+      refresh_token: 'kick-refresh',
+      token_type: 'Bearer',
+    });
+    expect(upsert.tokenExpiresAt.getTime()).toBeGreaterThan(Date.now() + 3590 * 1000);
+    expect(upsert.tokenExpiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 3600 * 1000);
+    expect(upsert.tokens.expiry_date).toBe(upsert.tokenExpiresAt.getTime());
   });
 
   it('reports the connect failure and returns the error popup when the verifier is missing', async () => {
@@ -142,6 +176,12 @@ describe('GET /api/kick-auth/callback', () => {
     const res = await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`));
     const body = (await res.json()) as { type: string };
     expect(body.type).toBe('kick-oauth-error');
+    expect((body as { data: { error: string } }).data.error).toBe(
+      'Kick authorization could not be completed. Please try connecting again.',
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      '[kick-auth/callback] PKCE code verifier missing for this flow',
+    );
     expect(exchangeKickCode).not.toHaveBeenCalled();
     expect(reportProfileFetchFailed).toHaveBeenCalledWith(
       'kick',
