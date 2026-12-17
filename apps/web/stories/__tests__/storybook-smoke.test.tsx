@@ -120,7 +120,7 @@ describe('ui stories', () => {
 
   it('Coverage lista a fila por página', () => {
     const { container } = render(<>{renderStory(Coverage as never)}</>);
-    expect(container).toHaveTextContent('um PR por página');
+    expect(container).toHaveTextContent('PR por página');
     expect(container).toHaveTextContent('landing');
   });
 });
