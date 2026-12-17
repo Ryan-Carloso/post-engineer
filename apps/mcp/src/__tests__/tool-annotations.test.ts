@@ -29,6 +29,7 @@ const READ_ONLY_TOOLS = [
   'scripts',
   'pipeline_posts',
   'prompts',
+  'live',
 ];
 
 const DESTRUCTIVE_TOOLS = [
@@ -42,6 +43,7 @@ const DESTRUCTIVE_TOOLS = [
   'pipeline_posts_write',
   'prompts_write',
   'publish_video',
+  'live_write',
 ];
 
 describe('tool annotations over HTTP tools/list', () => {

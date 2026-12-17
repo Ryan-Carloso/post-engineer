@@ -1017,5 +1017,129 @@
         "accountId": "acct-yt"
       }
     }
+  ],
+  "live.get": [
+    {
+      "args": {
+        "action": "get",
+        "id": "22222222-2222-4222-8222-222222222222"
+      },
+      "responses": {
+        "GET /api/live/[id]": {
+          "success": true,
+          "session": {
+            "id": "22222222-2222-4222-8222-222222222222",
+            "title": "Live",
+            "description": "",
+            "personaId": null,
+            "status": "created",
+            "createdAt": "2026-12-16T12:00:00.000Z",
+            "startedAt": null,
+            "endedAt": null,
+            "destinations": [
+              {
+                "provider": "youtube",
+                "accountId": "channel-1",
+                "status": "ready",
+                "permalink": "https://www.youtube.com/watch?v=broadcast-1",
+                "error": null
+              }
+            ]
+          },
+          "pairingCode": "pe-live-sample-code",
+          "pairingExpiresAt": "2026-12-16T12:15:00.000Z"
+        }
+      }
+    }
+  ],
+  "live_write.create": [
+    {
+      "args": {
+        "action": "create",
+        "title": "Live",
+        "destinations": [
+          {
+            "provider": "youtube",
+            "accountId": "channel-1"
+          }
+        ]
+      },
+      "responses": {
+        "POST /api/live": {
+          "success": true,
+          "session": {
+            "id": "22222222-2222-4222-8222-222222222222",
+            "title": "Live",
+            "description": "",
+            "personaId": null,
+            "status": "created",
+            "createdAt": "2026-12-16T12:00:00.000Z",
+            "startedAt": null,
+            "endedAt": null,
+            "destinations": [
+              {
+                "provider": "youtube",
+                "accountId": "channel-1",
+                "status": "ready",
+                "permalink": "https://www.youtube.com/watch?v=broadcast-1",
+                "error": null
+              }
+            ]
+          },
+          "pairingCode": "pe-live-sample-code",
+          "pairingExpiresAt": "2026-12-16T12:15:00.000Z"
+        }
+      }
+    }
+  ],
+  "live_write.end": [
+    {
+      "args": {
+        "action": "end",
+        "id": "22222222-2222-4222-8222-222222222222"
+      },
+      "responses": {
+        "POST /api/live/[id]/end": {
+          "success": true,
+          "session": {
+            "id": "22222222-2222-4222-8222-222222222222",
+            "title": "Live",
+            "description": "",
+            "personaId": null,
+            "status": "created",
+            "createdAt": "2026-12-16T12:00:00.000Z",
+            "startedAt": null,
+            "endedAt": null,
+            "destinations": [
+              {
+                "provider": "youtube",
+                "accountId": "channel-1",
+                "status": "ready",
+                "permalink": "https://www.youtube.com/watch?v=broadcast-1",
+                "error": null
+              }
+            ]
+          },
+          "pairingCode": "pe-live-sample-code",
+          "pairingExpiresAt": "2026-12-16T12:15:00.000Z"
+        }
+      }
+    }
+  ],
+  "live_write.pairing_code": [
+    {
+      "args": {
+        "action": "pairing_code",
+        "id": "22222222-2222-4222-8222-222222222222"
+      },
+      "responses": {
+        "POST /api/live/[id]/pairing": {
+          "success": true,
+          "sessionId": "22222222-2222-4222-8222-222222222222",
+          "pairingCode": "pe-live-sample-code",
+          "pairingExpiresAt": "2026-12-16T12:15:00.000Z"
+        }
+      }
+    }
   ]
 }

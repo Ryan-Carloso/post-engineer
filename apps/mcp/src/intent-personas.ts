@@ -20,7 +20,7 @@ import type { McpToolResponse } from './tools-call.js';
 
 const DeleteFields = {
   persona: PERSONA_REF.describe('The persona to delete, by name or id. DESTRUCTIVE and irreversible.'),
-  confirmToken: z.string().min(1).optional().describe('Omit it first: the call only previews what would be removed and returns a token. Send that token to delete.'),
+  confirmToken: z.string().min(1).optional().describe('Omit first to preview removal and get a token; send it to delete.'),
 };
 
 const PIPELINE_FIELD = PipelineSlugSchema.optional().describe(

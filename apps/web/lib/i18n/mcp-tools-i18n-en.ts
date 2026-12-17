@@ -10,6 +10,8 @@ export const mcpToolDescEn = {
   toolDescAccountsWrite: 'Connect and disconnect accounts and choose where a persona publishes',
   toolDescToolConfig: 'Saved search and stock tool setup — keys stored encrypted, never shown back',
   toolDescToolConfigWrite: 'Save the search and stock tool setup',
+  toolDescLive: 'Your live multistream session: destination status, links and errors — stream keys are never shown',
+  toolDescLiveWrite: 'Create or end a live on YouTube, Facebook and Rumble; the runner gets the connections by pairing code',
   toolDescSchedules: 'Your publishing schedules: the recurring rules and one post in full',
   toolDescSchedulesWrite: 'Change a post: cancel a schedule (with a preview), retitle, retry, replace the media and resync',
   toolDescPosts: 'Your upcoming and published posts',

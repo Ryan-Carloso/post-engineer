@@ -65,8 +65,14 @@ export function buildSpec(mapping, version) {
     }
     for (const [status, description] of Object.entries(schemas?.extraResponses ?? {})) {
       operation.responses[status] = { description };
+      if (Number(status) < 400 && schemas?.response !== undefined) {
+        operation.responses[status].content = {
+          [schemas.responseContent ?? 'application/json']: { schema: schemas.response },
+        };
+        delete operation.responses[200];
+      }
     }
-    for (const status of Object.keys(operation.responses).filter((s) => s !== '200')) {
+    for (const status of Object.keys(operation.responses).filter((s) => Number(s) >= 400)) {
       operation.responses[status].content = {
         'application/json': { schema: { $ref: '#/components/schemas/Error' } },
       };

@@ -350,7 +350,7 @@ describe('prompts write actions', () => {
       const write = await listPromptsTool('prompts_write');
       expect(read.properties.version?.description).toContain('versions reads this version in full');
       expect(read.properties.version?.description).toContain('Leave it out to list the versions');
-      expect(write.properties.version?.description).toBe('The version whose text becomes the current text.');
+      expect(write.properties.version?.description).toBe('Version to restore as current.');
     });
 
     it('refuses a malformed get slug at entry, teaching the format instead of calling the API', async () => {

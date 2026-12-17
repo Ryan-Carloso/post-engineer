@@ -50,7 +50,7 @@
 
 ## MCP tools
 
-23 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool only reads or only writes: a name ending in _write changes something.
+25 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool only reads or only writes: a name ending in _write changes something.
 
 - Publishing: `publish_video` (`from_file`, `create_upload`, `complete_upload`, `publish_upload`,
   `publish_existing`): a video or an image you made elsewhere, now or at a scheduled time.
@@ -78,5 +78,7 @@
 - Pipeline: `pipeline_posts` (`queue`), `pipeline_posts_write` (`enqueue`, `claim`, `submit`). The agent
   puts a payload on the persona pipeline, takes the next item at a node and hands the finished work back.
   The graph, its gates and the queue are the persona's own pipeline.
+- Live: `live` (`get`), `live_write` (`create`, `end`, `pairing_code`). Go live on YouTube, Facebook
+  and Rumble at once; create returns a session id and a pairing code for the local runner, never stream keys.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs`
   (GitHub PRs become posts), `/full-setup` (full setup becomes posts).

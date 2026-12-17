@@ -160,7 +160,7 @@ describe('serveHttpTransport', () => {
 
       expect(httpNames).toEqual(memoryNames);
       expect(stdioNames).toEqual(httpNames);
-      expect(httpNames).toHaveLength(23);
+      expect(httpNames).toHaveLength(25);
       expect(httpNames).toContain('prompts');
       expect(httpNames).toContain('publish_video');
       const actionsOf = (name: string): string[] =>

@@ -96,6 +96,12 @@
     },
     "POST /api/telegram-connect": {
       "kind": "web-only"
+    },
+    "POST /api/live/pairing/exchange": {
+      "kind": "pairing-code"
+    },
+    "PUT /api/live/rumble-key": {
+      "kind": "bearer-rejected"
     }
   }
 }

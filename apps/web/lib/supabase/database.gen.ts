@@ -39,6 +39,105 @@ export interface Database {
         };
         Relationships: [];
       };
+      live_destinations: {
+        Row: {
+        id: string;
+        session_id: string;
+        user_id: string;
+        provider: 'youtube' | 'facebook' | 'rumble';
+        provider_account_id: string;
+        external_id: string | null;
+        external_stream_id: string | null;
+        status: 'pending' | 'ready' | 'failed' | 'ended';
+        encrypted_connection: string | null;
+        permalink: string | null;
+        error: string | null;
+        created_at: string;
+        updated_at: string;
+        ended_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        session_id: string;
+        user_id: string;
+        provider: 'youtube' | 'facebook' | 'rumble';
+        provider_account_id: string;
+        external_id?: string | null;
+        external_stream_id?: string | null;
+        status?: 'pending' | 'ready' | 'failed' | 'ended';
+        encrypted_connection?: string | null;
+        permalink?: string | null;
+        error?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        ended_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        session_id?: string;
+        user_id?: string;
+        provider?: 'youtube' | 'facebook' | 'rumble';
+        provider_account_id?: string;
+        external_id?: string | null;
+        external_stream_id?: string | null;
+        status?: 'pending' | 'ready' | 'failed' | 'ended';
+        encrypted_connection?: string | null;
+        permalink?: string | null;
+        error?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        ended_at?: string | null;
+        };
+        Relationships: [];
+      };
+      live_sessions: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string | null;
+        title: string;
+        description: string;
+        status: 'created' | 'live' | 'ended' | 'failed';
+        pairing_code_hash: string | null;
+        pairing_expires_at: string | null;
+        pairing_used_at: string | null;
+        created_at: string;
+        updated_at: string;
+        started_at: string | null;
+        ended_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id?: string | null;
+        title: string;
+        description?: string;
+        status?: 'created' | 'live' | 'ended' | 'failed';
+        pairing_code_hash?: string | null;
+        pairing_expires_at?: string | null;
+        pairing_used_at?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        started_at?: string | null;
+        ended_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string | null;
+        title?: string;
+        description?: string;
+        status?: 'created' | 'live' | 'ended' | 'failed';
+        pairing_code_hash?: string | null;
+        pairing_expires_at?: string | null;
+        pairing_used_at?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        started_at?: string | null;
+        ended_at?: string | null;
+        };
+        Relationships: [];
+      };
       mcp_oauth_clients: {
         Row: {
         client_id: string;
@@ -902,6 +1001,7 @@ export interface Database {
         updated_at: string;
         last_used_at: string | null;
         needs_reconnect: boolean;
+        encrypted_rumble_live_connection: string | null;
         };
         Insert: {
         id?: string;
@@ -916,6 +1016,7 @@ export interface Database {
         updated_at?: string;
         last_used_at?: string | null;
         needs_reconnect?: boolean;
+        encrypted_rumble_live_connection?: string | null;
         };
         Update: {
         id?: string;
@@ -930,6 +1031,7 @@ export interface Database {
         updated_at?: string;
         last_used_at?: string | null;
         needs_reconnect?: boolean;
+        encrypted_rumble_live_connection?: string | null;
         };
         Relationships: [];
       };
