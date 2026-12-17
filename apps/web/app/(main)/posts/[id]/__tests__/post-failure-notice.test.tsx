@@ -39,8 +39,19 @@ describe('PostFailureNotice', () => {
     uploadState.contentType = 'video/mp4';
   });
 
-  it('offers no Try again on a failed post until something changes, with the retention days', () => {
-    render(<PostFailureNotice slotId="slot-1" status="failed" error="publish failed: Video tags are required" retry="available" />);
+  it('offers no Try again on a failed post with a blank field until it is fixed, with the retention days', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error="publish failed: Video tags are required"
+        retry="available"
+        title="A topic"
+        description={null}
+        firstComment="A comment"
+        providers={['youtube']}
+      />,
+    );
 
     expect(screen.getByText('posts.cardFailedPermanent')).toBeInTheDocument();
     expect(screen.getByText('posts.retryKeptHint:{"days":7}')).toBeInTheDocument();
@@ -48,6 +59,27 @@ describe('PostFailureNotice', () => {
     expect(screen.queryByTestId('detail-retry')).toBeNull();
     expect(screen.getByTestId('detail-edit-post')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /posts\.cardScheduleAgain/ })).toBeNull();
+  });
+
+  it('offers Try again without edits on a failed post whose fields are filled', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error="publish failed after 1 attempts: all providers failed: youtube"
+        retry="available"
+        title="A topic"
+        description="A description"
+        firstComment="A comment"
+        providers={['youtube']}
+      />,
+    );
+
+    const retry = screen.getByTestId('detail-retry');
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    expect(retryState.mutate).toHaveBeenCalledWith('slot-1');
+    expect(screen.getByTestId('detail-edit-post')).toBeInTheDocument();
   });
 
   it('disables the partial-publish Try again while the retry runs and shows a localized error when it fails', () => {
