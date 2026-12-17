@@ -163,4 +163,25 @@ describe('TelegramAccountsSection', () => {
     expect(screen.getByTestId('telegram-handle-input')).toHaveValue('-1002');
     expect(screen.getByTestId('telegram-kind-group')).toHaveAttribute('aria-checked', 'true');
   });
+
+  it('reconnects a broken channel with the stored chat and channel kind', () => {
+    accounts([
+      { provider: 'telegram', recordId: 'r3', providerAccountId: '-1003', accountName: 'Alerts', chatType: 'channel', connectedAt: 0, lastUsed: 0, status: 'error' },
+    ]);
+    render(<TelegramAccountsSection />);
+    fireEvent.click(screen.getByRole('button', { name: /reconnect/i }));
+    expect(screen.getByTestId('telegram-handle-input')).toHaveValue('-1003');
+    expect(screen.getByTestId('telegram-kind-channel')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('disconnects a chat after confirmation', async () => {
+    accounts([
+      { provider: 'telegram', recordId: 'r1', providerAccountId: '-1001', accountName: 'News', chatType: 'channel', connectedAt: 0, lastUsed: 0 },
+    ]);
+    render(<TelegramAccountsSection />);
+    fireEvent.click(screen.getByTestId('telegram-disconnect-button'));
+    expect(await screen.findByTestId('confirm-dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+  });
 });
