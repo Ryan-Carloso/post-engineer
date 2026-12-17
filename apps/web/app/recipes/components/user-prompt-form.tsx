@@ -11,9 +11,6 @@ import type { PromptDraft } from '@/lib/user-prompts-client';
 
 export type UserPromptFormInitial = Omit<PromptDraft, 'kind'> & { kind: PromptKind | '' };
 
-// Local-only destinations: a prompt can serve several agents, so the choice is
-// never saved on the prompt. It only shows, in this section, how each selected
-// agent would run the prompt while the user writes it.
 export const PROMPT_TARGET_OPTIONS = ['gpt_remote_mcp', 'claude_code', 'muse_code', 'opencode', 'any_chat'] as const;
 
 export type PromptTargetOption = (typeof PROMPT_TARGET_OPTIONS)[number];
