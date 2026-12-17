@@ -17,8 +17,11 @@ import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import { providerLabel, type PublishProviderFailure, type PublishUserNotice } from '@/lib/publish-user-notice';
 import { NEW_POST_HREF } from '../day-section';
 import { PublishAccountNotices } from '../publish-user-notice';
+import { markedFailureField } from './post-editor';
 
 type SlotRetry = 'available' | 'media_expired' | null;
+
+const EMPTY_PROVIDERS: readonly string[] = [];
 
 
 const EditPostButton = () => {
@@ -150,6 +153,10 @@ export function PostFailureNotice({
   retry,
   userNotices,
   providerFailures,
+  title,
+  description,
+  firstComment,
+  providers = EMPTY_PROVIDERS,
 }: {
   slotId: string;
   status: string;
@@ -157,6 +164,10 @@ export function PostFailureNotice({
   retry: SlotRetry;
   userNotices?: readonly PublishUserNotice[];
   providerFailures?: readonly PublishProviderFailure[];
+  title?: string | null;
+  description?: string | null;
+  firstComment?: string | null;
+  providers?: readonly string[];
 }) {
   const { t } = useI18n();
   const retryMutation = useRetrySlotMutation();
@@ -175,6 +186,21 @@ export function PostFailureNotice({
     .filter((line) => line !== '')
     .join('\n\n');
   const hasError = detailText !== '';
+  const needsFieldFix =
+    failed &&
+    markedFailureField(
+      {
+        id: slotId,
+        status,
+        error: error ?? null,
+        retry,
+        title: title ?? null,
+        description: description ?? null,
+        firstComment: firstComment ?? null,
+      },
+      providers,
+    ) !== null;
+  const showDirectRetry = retry === 'available' && (partial || (failed && !needsFieldFix));
 
   return (
     <>
@@ -231,7 +257,7 @@ export function PostFailureNotice({
           {retry === 'available' ? (
             <>
               <p className="mt-2 text-xs text-ink-soft">{t('posts.retryKeptHint', { days: FAILED_MEDIA_RETENTION_DAYS })}</p>
-              {partial && (
+              {showDirectRetry && (
                 <>
                   <Button
                     type="button"

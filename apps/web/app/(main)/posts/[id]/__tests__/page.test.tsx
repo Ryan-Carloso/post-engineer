@@ -655,13 +655,13 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
-  it('offers no Try again on an unchanged failed slot and disables Delete while a retry runs', () => {
+  it('offers Try again on an unchanged failed slot and disables Delete while a retry runs', () => {
     mockIsMutating.mockReturnValue(1);
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
     render(<DetailPage />);
 
-    expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeDisabled();
   });
 
@@ -673,7 +673,7 @@ describe('PostDetailPage', () => {
 
     await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
-    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeEnabled();
 
     const textarea = screen.getByLabelText('posts.titleLabel');
     await user.clear(textarea);
@@ -686,7 +686,7 @@ describe('PostDetailPage', () => {
     expect(retrySlotState.mutate).toHaveBeenCalledWith('r2', expect.anything());
   });
 
-  it('swaps Save for Try again in the first-comment editor once a failed comment changes', async () => {
+  it('swaps Save for Try again in the first-comment editor and saves an edited comment before retrying', async () => {
     mockQueries({ slot: slotPayload({ id: 'r2', status: 'failed', title: 'Failed topic', error: 'Upload failed', retry: 'available', firstComment: 'Old comment' }) });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
     const user = userEvent.setup();
@@ -694,7 +694,7 @@ describe('PostDetailPage', () => {
 
     await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
-    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeEnabled();
     const textarea = screen.getByDisplayValue('Old comment');
     await user.clear(textarea);
     await user.type(textarea, 'Fixed comment');

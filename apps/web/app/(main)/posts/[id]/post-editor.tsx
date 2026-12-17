@@ -41,6 +41,13 @@ function failureField(slot: EditableSlot, firstCommentRequired: boolean): EditFi
   return null;
 }
 
+export function markedFailureField(slot: EditableSlot, providers: readonly string[]): EditField | null {
+  const firstCommentRequired = providers.some((provider) =>
+    (COMMENT_PROVIDERS as readonly string[]).includes(provider),
+  );
+  return failureField(slot, firstCommentRequired);
+}
+
 function mutateAsync<TVars>(
   mutate: (vars: TVars, options: { onSuccess: () => void; onError: () => void }) => void,
   vars: TVars,
@@ -177,10 +184,10 @@ function editorState(
     (field) => required[field] && drafts[field].trim() === '',
   );
   const retryAfterSave = slot.status === 'failed' && slot.retry === 'available';
-  const markedField = failureField(slot, firstCommentRequired);
+  const markedField = markedFailureField(slot, providers);
   const markedFixed =
     markedField === null
-      ? anyDirty
+      ? true
       : dirty[markedField] && drafts[markedField].trim() !== '';
   const primaryDisabled =
     saving || blankRequired || (retryAfterSave ? !markedFixed : !anyDirty);
@@ -252,7 +259,7 @@ export const PostEditor = ({
     bannerText = markedOriginal.trim() === '' ? t(FAILED_BANNER_KEYS[markedField]) : t('posts.editFailedFieldMarked');
   }
   let stickyHint = '';
-  if (retryAfterSave && !markedFixed) stickyHint = markedField === null ? t('posts.editRetryHint') : t('posts.editFixMarkedField');
+  if (retryAfterSave && !markedFixed) stickyHint = t('posts.editFixMarkedField');
   else if (anyDirty) stickyHint = t('posts.editUnsavedChanges');
 
   return (
@@ -296,21 +303,25 @@ export const PostEditor = ({
         </p>
       )}
       <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-3 border-t border-line bg-background/95 py-3 backdrop-blur">
-        <span className="min-w-0 flex-1 text-sm font-semibold text-amber-400">{stickyHint}</span>
-        <Button type="button" size="sm" variant="outline" className="rounded-full px-5" onClick={() => onDone()} disabled={saving}>
-          {t('posts.cancel')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          className="rounded-full px-6"
-          data-testid={retryAfterSave ? 'detail-retry' : undefined}
-          onClick={() => void handlePrimary()}
-          disabled={primaryDisabled}
-        >
-          {retryAfterSave && <RotateCcw className="size-4" aria-hidden />}
-          {retryAfterSave ? t('posts.retryButton') : t('posts.save')}
-        </Button>
+        {stickyHint !== '' && (
+          <span className="basis-full text-sm font-semibold text-amber-400 sm:flex-1">{stickyHint}</span>
+        )}
+        <div className="ml-auto flex gap-3">
+          <Button type="button" size="sm" variant="outline" className="rounded-full px-5" onClick={() => onDone()} disabled={saving}>
+            {t('posts.cancel')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="rounded-full px-6"
+            data-testid={retryAfterSave ? 'detail-retry' : undefined}
+            onClick={() => void handlePrimary()}
+            disabled={primaryDisabled}
+          >
+            {retryAfterSave && <RotateCcw className="size-4" aria-hidden />}
+            {retryAfterSave ? t('posts.retryButton') : t('posts.save')}
+          </Button>
+        </div>
       </div>
     </div>
   );
