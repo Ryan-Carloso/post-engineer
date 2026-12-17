@@ -90,7 +90,6 @@ describe('GET /api/prompts', () => {
     ]);
     expect(JSON.stringify(body)).not.toContain('bobs-private');
     expect(JSON.stringify(body)).not.toContain('Community text');
-    expect(response.headers.get('cache-control')).toContain('private');
   });
 
   it('marks a prompt Post Engineer verified, to signed-in and anonymous callers alike', async () => {

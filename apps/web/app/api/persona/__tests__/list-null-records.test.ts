@@ -48,7 +48,6 @@ describe('GET /api/persona/list null records', () => {
     const res = await GET(new Request('http://localhost:3434/api/persona/list'));
     const body = (await res.json()) as { authenticated: boolean; personas: unknown[] };
     expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toContain('private');
     expect(body.personas).toEqual([]);
     expect(from.mock.calls.map((call) => call[0])).not.toContain('persona_images');
   });

@@ -52,16 +52,13 @@ async function getHandler(request: Request): Promise<NextResponse> {
     const community = publicPrompts
       .filter((row) => (reader === null || row.owner_id !== reader) && !taken.has(row.slug))
       .map((row) => promptSummaryBody(row, 'community'));
-    return NextResponse.json(
-      {
-        success: true,
-        prompts: filterPromptSummaries(
-          [...own.map((row) => promptSummaryBody(row, 'own')), ...community],
-          filter.filter,
-        ),
-      },
-      { headers: { 'Cache-Control': 'private, max-age=30' } },
-    );
+    return NextResponse.json({
+      success: true,
+      prompts: filterPromptSummaries(
+        [...own.map((row) => promptSummaryBody(row, 'own')), ...community],
+        filter.filter,
+      ),
+    });
   } catch (error) {
     return storeFailure(GET_ROUTE, error);
   }
