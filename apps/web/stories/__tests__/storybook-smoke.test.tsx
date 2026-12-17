@@ -7,6 +7,8 @@ import { PageLoading, Title } from '../skeletons-blocks.stories';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { PersonaMockupStory, Platforms } from '../landing.stories';
+import { I18nProvider } from '@/lib/i18n/provider';
 import { ButtonStory } from '../ui-primitives.stories';
 import { Coverage } from '../welcome.stories';
 
@@ -55,6 +57,17 @@ describe('ui stories', () => {
     const button = container.querySelector('button');
     expect(button).toHaveTextContent('Agendar');
     expect(button?.className).toContain('bg-destructive');
+  });
+
+  it('Landing extraída renderiza mockup e plataformas com i18n', () => {
+    const mockup = render(
+      <I18nProvider>{renderStory(PersonaMockupStory as never)}</I18nProvider>,
+    );
+    expect(mockup.container).toHaveTextContent('Luna');
+    mockup.unmount();
+    const platforms = render(<I18nProvider>{renderStory(Platforms as never)}</I18nProvider>);
+    expect(platforms.container.querySelector('section')).not.toBeNull();
+    expect(platforms.container.textContent?.length).toBeGreaterThan(10);
   });
 
   it('Coverage lista a fila por página', () => {
