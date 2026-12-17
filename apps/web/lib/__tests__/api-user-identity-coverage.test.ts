@@ -19,6 +19,8 @@ const ANONYMOUS_ROUTES = new Set([
   'facebook-auth/start/route.ts',
   'fanvue-auth/callback/route.ts',
   'fanvue-auth/start/route.ts',
+  'kick-auth/callback/route.ts',
+  'kick-auth/start/route.ts',
   'pinterest-auth/callback/route.ts',
   'pinterest-auth/start/route.ts',
   'version/route.ts',

@@ -6,7 +6,8 @@ import { postDetailPollInterval, scheduleStatusPollInterval } from '@/lib/pollin
 import { useUploadStore } from '@/lib/store';
 import { mapSchedule, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
 import { fetchScheduleStatus, type ScheduledSlot } from '@/lib/schedule-status';
-import type { CreatePersonaResult, SocialProvider } from '@/lib/types';
+import type { CreatePersonaResult } from '@/lib/types';
+import { isSocialProvider, type AccountProvider } from '@/lib/contracts/providers';
 import { HttpStatusError } from '@/lib/errors';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import type { PublishLink } from '@/lib/publish-links';
@@ -224,7 +225,7 @@ export interface DisconnectAccountResult {
   error?: string;
 }
 
-export type DisconnectableProvider = SocialProvider;
+export type DisconnectableProvider = AccountProvider;
 
 export interface DisconnectAccountInput {
   providerAccountId: string;
@@ -277,7 +278,9 @@ export function useDisconnectAccountMutation(provider: DisconnectableProvider) {
         return;
       }
       void queryClient.invalidateQueries({ queryKey: ['social-accounts'] });
-      useUploadStore.getState().deselectAccount(provider, input.providerAccountId);
+      if (isSocialProvider(provider)) {
+        useUploadStore.getState().deselectAccount(provider, input.providerAccountId);
+      }
     },
   });
 }

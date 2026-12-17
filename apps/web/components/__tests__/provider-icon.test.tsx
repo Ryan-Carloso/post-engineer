@@ -1,12 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
+import { ACCOUNT_PROVIDERS } from '@/lib/providers/registry';
 import { ProviderIcon } from '@/components/provider-icon';
 
 describe('ProviderIcon', () => {
-  it('renders a labelled glyph for every social provider in the registry', () => {
-    for (const provider of SOCIAL_PROVIDERS) {
+  it('renders a labelled glyph for every account provider in the registry', () => {
+    for (const provider of ACCOUNT_PROVIDERS) {
       const { unmount } = render(<ProviderIcon provider={provider} />);
       expect(screen.getByRole('img', { name: provider })).toBeInTheDocument();
       unmount();

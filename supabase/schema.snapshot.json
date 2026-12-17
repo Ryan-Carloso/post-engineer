@@ -1498,7 +1498,7 @@
             },
             "constraints": {
                 "social_accounts_pkey": "PRIMARY KEY (id)",
-                "social_accounts_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text])))",
+                "social_accounts_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'kick'::text])))",
                 "social_accounts_user_provider_account_key": "UNIQUE (user_id, provider, provider_account_id)"
             }
         },
@@ -1751,7 +1751,7 @@
                 "live_destinations_pkey": "PRIMARY KEY (id)",
                 "live_destinations_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'ready'::text, 'failed'::text, 'ended'::text])))",
                 "live_destinations_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
-                "live_destinations_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'facebook'::text, 'rumble'::text])))",
+                "live_destinations_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'facebook'::text, 'rumble'::text, 'kick'::text])))",
                 "live_destinations_session_id_fkey": "FOREIGN KEY (session_id) REFERENCES live_sessions(id) ON DELETE CASCADE",
                 "live_destinations_session_provider_key": "UNIQUE (session_id, provider)"
             }

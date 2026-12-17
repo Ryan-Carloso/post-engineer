@@ -1,4 +1,4 @@
-import type { SocialProvider } from '@/lib/contracts/providers';
+import type { AccountProvider } from '@/lib/contracts/providers';
 
 export const ACCOUNT_CARD_DISPLAY_EVENT = 'account_card_displayed';
 export const ACCOUNT_DISCONNECT_FAILED_EVENT = 'account_disconnect_failed';
@@ -15,8 +15,9 @@ export const ACCOUNT_NAME_FALLBACKS = {
   '3speak': null,
   rumble: null,
   fanvue: null,
+  kick: null,
   telegram: null,
-} as const satisfies Record<SocialProvider, string | null>;
+} as const satisfies Record<AccountProvider, string | null>;
 
 export const THUMBNAIL_HOST_ALLOWLIST = [
   'avatars.githubusercontent.com',
@@ -33,7 +34,7 @@ export const THUMBNAIL_HOST_SUFFIXES = ['.cdninstagram.com', '.fbcdn.net'] as co
 
 const LABEL_CAP = 200;
 
-export type AccountProvider = SocialProvider;
+export type { AccountProvider };
 
 export type AccountLabelOrigin = 'stored' | 'provider_id';
 

@@ -1,4 +1,4 @@
-import type { SocialProvider } from '@/lib/contracts/providers';
+import type { AccountProvider } from '@/lib/contracts/providers';
 
 export type DocLocale = 'pt' | 'en';
 
@@ -16,7 +16,7 @@ export type DocBlock =
   | { kind: 'code'; language: string; code: string }
   | { kind: 'link'; href: LocalizedText; text: LocalizedText }
   | { kind: 'toolList' }
-  | { kind: 'providerList'; providers: readonly SocialProvider[] };
+  | { kind: 'providerList'; providers: readonly AccountProvider[] };
 
 export interface DocPage {
   section: 'docs' | 'help';

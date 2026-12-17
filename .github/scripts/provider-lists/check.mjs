@@ -27,10 +27,10 @@ export function selectSources(paths) {
 
 export async function loadProviders(root) {
   const module = await import(pathToFileURL(join(root, HOME)).href);
-  const providers = module.SOCIAL_PROVIDERS;
+  const providers = module.ACCOUNT_PROVIDERS;
   const subsets = {};
   for (const [name, value] of Object.entries(module)) {
-    if (name === 'SOCIAL_PROVIDERS' || !Array.isArray(value) || value.length === 0) continue;
+    if (name === 'ACCOUNT_PROVIDERS' || !Array.isArray(value) || value.length === 0) continue;
     if (value.every((item) => providers.includes(item))) subsets[name] = value;
   }
   return { providers, subsets, columns: module.SCHEDULE_ACCOUNT_COLUMNS };

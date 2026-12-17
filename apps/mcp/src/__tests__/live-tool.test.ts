@@ -125,8 +125,19 @@ describe('CreateLiveSchema', () => {
         { provider: 'youtube', accountId: 'channel-1' },
         { provider: 'facebook', accountId: 'page-1' },
         { provider: 'rumble', accountId: 'rumble-1' },
+        { provider: 'kick', accountId: '12345', categoryId: 15 },
       ],
     });
     expect(parsed.success).toBe(true);
+  });
+
+  it('rejects a categoryId on a non-kick destination', () => {
+    const parsed = CreateLiveSchema.safeParse({
+      title: 'Live',
+      destinations: [{ provider: 'youtube', accountId: 'channel-1', categoryId: 15 }],
+    });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(JSON.stringify(parsed.error.issues)).toContain('categoryId is only supported for kick');
   });
 });

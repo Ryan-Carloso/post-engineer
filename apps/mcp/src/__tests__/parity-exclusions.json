@@ -40,6 +40,12 @@
     "GET /api/instagram-auth/start": {
       "kind": "oauth-redirect"
     },
+    "GET /api/kick-auth/callback": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/kick-auth/start": {
+      "kind": "oauth-redirect"
+    },
     "GET /api/linkedin-auth/callback": {
       "kind": "oauth-redirect"
     },

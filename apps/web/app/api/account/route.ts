@@ -2,7 +2,7 @@ import { NextResponse, after } from 'next/server';
 import { listSocialAccounts, deleteSocialAccount, getEncryptedTokensByIds, type SocialAccountRecord } from '@/lib/social-accounts';
 import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
 import { isNativeProvider } from '@/lib/contracts/providers';
-import { toPublicAccountSafe, type PublicAccountItem, type SocialProvider } from '@/lib/providers/registry';
+import { toPublicAccountSafe, type AccountProvider, type PublicAccountItem } from '@/lib/providers/registry';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -230,7 +230,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
         providerAccountId,
       );
     }
-    await deleteSocialAccount(supabase, auth.userId, provider as SocialProvider, providerAccountId);
+    await deleteSocialAccount(supabase, auth.userId, provider as AccountProvider, providerAccountId);
     return NextResponse.json({ success: true });
   } catch (error) {
     logger.error('[ACCOUNT] Failed to disconnect account', error);

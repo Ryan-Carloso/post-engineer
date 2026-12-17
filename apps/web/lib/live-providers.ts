@@ -3,6 +3,7 @@ import 'server-only';
 import { withCallSignal } from '@/lib/call-signal';
 import { FACEBOOK_API_VERSION } from '@/lib/facebook';
 import { isJsonRecord, readJsonRecord, readJsonString, type JsonRecord } from '@/lib/json-record';
+import type { LiveProvider } from '@/lib/contracts/live';
 import { scrubLiveSecrets } from '@/lib/live-scrub';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -271,4 +272,53 @@ export async function endFacebookLive(
     formPost(accessToken, { end_live_video: 'true' }),
     accessToken,
   );
+}
+
+export interface CreateKickLiveInput extends CreateProviderLiveInput {
+  categoryId?: number;
+}
+
+export async function createKickLive(input: CreateKickLiveInput): Promise<CreatedProviderLive> {
+  const fetchFn = input.fetchFn ?? fetch;
+  const { fetchKickChannel, updateKickChannel } = await import('@/lib/kick');
+  const channel = await fetchKickChannel(input.accessToken, fetchFn);
+  if (channel.streamUrl === null || channel.streamKey === null) {
+    throw new Error(
+      'KICK_LIVE_CREATE_FAILED: Kick did not return a stream url and key. Reconnect the Kick account and accept the stream key read permission, then create the live again.',
+    );
+  }
+  if (!channel.streamUrl.startsWith('rtmp://') && !channel.streamUrl.startsWith('rtmps://')) {
+    throw new Error('KICK_LIVE_CREATE_FAILED: Kick returned an unusable stream url.');
+  }
+  await updateKickChannel(
+    input.accessToken,
+    input.categoryId === undefined
+      ? { title: input.title }
+      : { title: input.title, categoryId: input.categoryId },
+    fetchFn,
+  );
+  const connection: LiveConnection = { streamUrl: channel.streamUrl, streamKey: channel.streamKey };
+  return {
+    externalId: channel.broadcasterUserId ?? input.accountId,
+    externalStreamId: null,
+    permalink: channel.slug === null ? null : `https://kick.com/${channel.slug}`,
+    connection,
+  };
+}
+
+export const LIVE_PROVIDER_LABEL: Record<LiveProvider, string> = {
+  youtube: 'YouTube',
+  facebook: 'Facebook',
+  rumble: 'Rumble',
+  kick: 'Kick',
+};
+
+export async function createOAuthProviderLive(
+  provider: Exclude<LiveProvider, 'rumble'>,
+  input: CreateProviderLiveInput,
+  categoryId?: number,
+): Promise<CreatedProviderLive> {
+  if (provider === 'youtube') return createYouTubeLive(input);
+  if (provider === 'kick') return createKickLive(categoryId === undefined ? input : { ...input, categoryId });
+  return createFacebookLive(input);
 }

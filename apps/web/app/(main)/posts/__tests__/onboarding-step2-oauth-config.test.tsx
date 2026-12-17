@@ -15,6 +15,7 @@ import { useThreadsOAuth } from '@/lib/oauth/threads-handler';
 import { useFacebookOAuth } from '@/lib/oauth/facebook-handler';
 import { usePinterestOAuth } from '@/lib/oauth/pinterest-handler';
 import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
+import { useKickOAuth } from '@/lib/oauth/kick-handler';
 
 const HANDLERS = {
   youtube: useYouTubeOAuth,
@@ -24,6 +25,7 @@ const HANDLERS = {
   facebook: useFacebookOAuth,
   pinterest: usePinterestOAuth,
   fanvue: useFanvueOAuth,
+  kick: useKickOAuth,
 } as const;
 
 describe('onboarding step 2 OAuth config', () => {

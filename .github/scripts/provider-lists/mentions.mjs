@@ -2,9 +2,9 @@ export function buildMentionIndex(providers, columns) {
   const index = new Map();
   for (const provider of providers) {
     const column = columns[provider];
-    if (typeof column !== 'string') throw new Error(`no schedules column for provider ${provider}`);
-    const stem = column.replace(/_account_ids$/, '');
     index.set(provider, provider);
+    if (typeof column !== 'string') continue;
+    const stem = column.replace(/_account_ids$/, '');
     index.set(column, provider);
     index.set(`${stem}AccountIds`, provider);
     index.set(`${stem.toUpperCase()}_PROVIDER`, provider);

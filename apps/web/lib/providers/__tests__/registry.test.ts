@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  ACCOUNT_PROVIDERS,
   SOCIAL_PROVIDERS,
   PROVIDER_REGISTRY,
   isSocialProvider,
@@ -17,7 +18,7 @@ import type { AccountData, InstagramAccountData } from '@/lib/types';
 
 describe('provider registry', () => {
   it('registry is exhaustive: every provider in the union has an entry', () => {
-    expect(Object.keys(PROVIDER_REGISTRY).sort()).toEqual([...SOCIAL_PROVIDERS].sort());
+    expect(Object.keys(PROVIDER_REGISTRY).sort()).toEqual([...ACCOUNT_PROVIDERS].sort());
   });
 
   it('every provider exposes toPublicAccount and supportsOAuthCallback', () => {

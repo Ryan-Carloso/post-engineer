@@ -10,6 +10,7 @@ const OAUTH_ENV_PREFIX = {
   facebook: 'FACEBOOK',
   pinterest: 'PINTEREST',
   fanvue: 'FANVUE',
+  kick: 'KICK',
 } as const satisfies Record<OAuthConnectProvider, string>;
 
 function credentialPresent(name: string): boolean {
