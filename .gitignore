@@ -67,3 +67,5 @@ apps/mcp/src/contracts/
 storybook-static/
 
 .claude/launch.json
+
+.storybook/storybook.lock
