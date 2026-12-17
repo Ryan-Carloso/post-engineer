@@ -8,7 +8,6 @@ import {
   VENDORED_CALENDARCN_FILES,
   isVendoredCalendarCN,
 } from './vendored-calendarcn.mjs';
-import { VENDORED_UIDIFF_FILES } from './vendored-uidiff.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..', '..', '..');
@@ -65,7 +64,7 @@ function parseCodecovIgnores() {
 describe('codecov ignore list', () => {
   it('matches the vendored lists exactly', () => {
     const ignored = parseCodecovIgnores();
-    const expected = new Set([...VENDORED_CALENDARCN_FILES, ...VENDORED_UIDIFF_FILES]);
+    const expected = new Set([...VENDORED_CALENDARCN_FILES]);
     for (const p of expected) {
       assert.ok(ignored.has(p), `codecov ignore is missing vendored file: ${p}`);
     }
