@@ -54,6 +54,21 @@ Every variable is described in [apps/web/ENV.md](apps/web/ENV.md).
   [apps/web/README.md](apps/web/README.md) and
   [apps/mcp/README.md](apps/mcp/README.md).
 
+## Storybook
+
+Run the component stories locally with `pnpm storybook:web` (port 6006).
+A static build is published to GitHub Pages on every push to `main` and
+on every pull request that touches `apps/web`:
+
+- `main`: https://ryan-carloso.github.io/post-engineer/main/
+- Pull request: `https://ryan-carloso.github.io/post-engineer/pr-<number>/`
+  (the workflow also comments the link on the PR)
+
+Previews are served from the `storybook-previews` branch. One-time setup
+by a repository admin: Settings → Pages → Source: Deploy from a branch →
+`storybook-previews` / (root). To backfill a preview for an older pull
+request, run the `Storybook preview` workflow manually with the PR number.
+
 ## Code conventions
 
 - **All code comments in English.** If you touch a file that has non-English

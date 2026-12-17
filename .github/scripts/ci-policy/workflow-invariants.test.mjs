@@ -107,6 +107,7 @@ describe('workflow hygiene', () => {
         'route-validation.yml',
         'sonarjs.yml',
         'stale-cleanup.yml',
+        'storybook.yml',
         'workflow-quality.yml',
       ],
       'a new workflow or a renamed one must be listed here, because the ruleset, ci-health and the alerting read these files',
