@@ -139,6 +139,31 @@ describe('parseLocaleContent', () => {
     assert.equal(tree.entries.get('toolA').kind, 'string');
   });
 
+  it('fails on an explicit key that shadows a spread key', () => {
+    const tools = parseLocaleContent(`export const toolsEn = {\n  toolA: 'A',\n};\n`, 'tools.ts', () => null);
+    const parsed = parseLocaleContent(
+      `import { toolsEn } from './tools';\nexport const xEn = {\n  ...toolsEn,\n  toolA: 'Override',\n};\n`,
+      'x.ts',
+      () => tools.exports.get('toolsEn'),
+    );
+    assert.ok(parsed.duplicates.some((d) => d.note.includes("duplicate key 'toolA'")), JSON.stringify(parsed.duplicates));
+  });
+
+  it('counts a fragment as composed regardless of file visit order', () => {
+    const enTools = `export const toolsEn = {\n  toolA: 'A',\n};\n`;
+    const ptTools = `export const toolsPt = {\n  toolA: 'A',\n};\n`;
+    const enHome2 = `import { toolsEn } from './aaa-tools';\nexport const homeEn = {\n  ...toolsEn,\n};\n`;
+    const ptHome2 = `import { toolsPt } from './aaa-tools';\nexport const homePt = {\n  ...toolsPt,\n};\n`;
+    const root = fixture({
+      en: { 'aaa-tools': enTools, 'zzz-home': enHome2 },
+      pt: { 'aaa-tools': ptTools, 'zzz-home': ptHome2 },
+      indexImports: indexFor('en', 'zzz-home', 'homeEn') + indexFor('pt', 'zzz-home', 'homePt'),
+      appCode: `const label = t('home.toolA');\n`,
+    });
+    const result = run(root);
+    assert.ok(!result.errors.some((e) => e.message.includes('not imported by the composition')), JSON.stringify(result.errors));
+  });
+
   it('fails fast on an unterminated block comment instead of looping', () => {
     const parsed = parseLocaleContent("export const xEn = {\n  /* unterminated\n  a: 'A',\n};\n", 'x.ts', () => null);
     assert.ok(parsed.duplicates.some((d) => d.note.includes('unterminated block comment')), JSON.stringify(parsed.duplicates));

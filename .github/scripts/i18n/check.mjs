@@ -141,6 +141,7 @@ export function buildTree(raw, src, valueStart, resolveIdent, file, duplicates) 
           if (node.entries.has(k)) {
             duplicates.push({ file, key: k, line: lineOf(src, e.start), note: `key '${k}' set again by spread ...${name} (earlier value shadowed)` });
           }
+          seenPaths.set(k, true);
           node.entries.set(k, v);
           if (!node.order.includes(k)) node.order.push(k);
         }
@@ -446,8 +447,11 @@ export function run(root, options = {}) {
   }
   for (const [lang, files] of perLocale) {
     for (const base of files.keys()) {
-      const p = join(baseDir, lang, `${base}.ts`);
-      noteImports(readFileSync(p, 'utf8'));
+      noteImports(readFileSync(join(baseDir, lang, `${base}.ts`), 'utf8'));
+    }
+  }
+  for (const [lang, files] of perLocale) {
+    for (const base of files.keys()) {
       if (importedLocaleFiles.has(`__self__/${base}`)) importedLocaleFiles.add(`${lang}/${base}`);
     }
   }
