@@ -12,8 +12,8 @@ export const integrationsGuide: DocPage = {
   description: {
     en: 'Every network Post Engineer publishes to, and how each account connects.',
   },
-  updatedAt: '2026-11-26',
-  contentHash: '48f3587c4d40f00a96aaf4f0690f84a951f94199f49a436915359663f50b14c9',
+  updatedAt: '2026-12-17',
+  contentHash: 'b66a3f03d310756754c93828c45207dbff81001a447ed27b7d4922189c4951e7',
   blocks: [
     {
       kind: 'paragraph',
@@ -27,7 +27,7 @@ export const integrationsGuide: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        en: 'Most networks connect with OAuth: sign in once in the app and the account stays linked until the token is revoked.',
+        en: 'Most networks connect with OAuth: sign in once in the app and the account stays linked until the token is revoked. Kick connects the same way, for live multistream destinations only.',
       },
     },
     { kind: 'providerList', providers: OAUTH_CONNECT_PROVIDERS },

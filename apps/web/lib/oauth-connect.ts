@@ -265,8 +265,8 @@ export type ResolveOAuthCallbackAuthResult =
 const PKCE_VERIFIER_READERS: Partial<
   Record<OAuthConnectProvider, (request: NextRequest) => string | null>
 > = {
-  fanvue: getFanvueCodeVerifier,
-  kick: getKickCodeVerifier,
+  fanvue: (request) => getFanvueCodeVerifier(request),
+  kick: (request) => getKickCodeVerifier(request),
 };
 
 function pkceCodeVerifierFromCookie(
