@@ -11,9 +11,9 @@ import type { PromptDraft } from '@/lib/user-prompts-client';
 
 export type UserPromptFormInitial = Omit<PromptDraft, 'kind'> & { kind: PromptKind | '' };
 
-export const PROMPT_TARGET_OPTIONS = ['gpt_remote_mcp', 'claude_code', 'muse_code', 'opencode', 'any_chat'] as const;
+const PROMPT_TARGET_OPTIONS = ['gpt_remote_mcp', 'claude_code', 'muse_code', 'opencode', 'any_chat'] as const;
 
-export type PromptTargetOption = (typeof PROMPT_TARGET_OPTIONS)[number];
+type PromptTargetOption = (typeof PROMPT_TARGET_OPTIONS)[number];
 
 export const PROMPT_KIND_LABEL_KEYS: Record<PromptKind, TranslationKey> = {
   script: 'userPrompts.kindScript',
@@ -22,7 +22,7 @@ export const PROMPT_KIND_LABEL_KEYS: Record<PromptKind, TranslationKey> = {
   general: 'userPrompts.kindGeneral',
 };
 
-export const PROMPT_TARGET_LABEL_KEYS: Record<PromptTargetOption, TranslationKey> = {
+const PROMPT_TARGET_LABEL_KEYS: Record<PromptTargetOption, TranslationKey> = {
   gpt_remote_mcp: 'userPrompts.targetGptRemoteMcp',
   claude_code: 'userPrompts.targetClaudeCode',
   muse_code: 'userPrompts.targetMuseCode',
@@ -30,7 +30,7 @@ export const PROMPT_TARGET_LABEL_KEYS: Record<PromptTargetOption, TranslationKey
   any_chat: 'userPrompts.targetAnyChat',
 };
 
-export const PROMPT_TARGET_HINT_KEYS: Record<PromptTargetOption, TranslationKey> = {
+const PROMPT_TARGET_HINT_KEYS: Record<PromptTargetOption, TranslationKey> = {
   gpt_remote_mcp: 'userPrompts.targetHintGptRemoteMcp',
   claude_code: 'userPrompts.targetHintClaudeCode',
   muse_code: 'userPrompts.targetHintMuseCode',
