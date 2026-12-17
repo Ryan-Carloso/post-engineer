@@ -93,8 +93,7 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 import DetailPage from '../page';
-import { ptDictionary } from '@/lib/i18n/pt';
-import { enDictionary } from '@/lib/i18n/en';
+import { enDictionary, ptDictionary } from '@/lib/i18n';
 import {
   usePostDetailQuery,
   useYouTubeAccountsQuery,

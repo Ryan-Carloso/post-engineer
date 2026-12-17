@@ -10,11 +10,11 @@ export const FILES = {
   landing: 'apps/web/app/landing/sections.tsx',
   hero: 'apps/web/app/landing/persona-mockup.tsx',
   comparison: 'apps/web/app/landing/comparison.tsx',
-  landingEn: 'apps/web/lib/i18n/en.ts',
-  landingPt: 'apps/web/lib/i18n/pt.ts',
+  landingEn: 'apps/web/lib/i18n/locales/en/home.ts',
+  landingPt: 'apps/web/lib/i18n/locales/pt/home.ts',
   accounts: 'apps/web/app/(main)/accounts/page.tsx',
-  accountsEn: 'apps/web/lib/i18n/accounts-i18n-en.ts',
-  accountsPt: 'apps/web/lib/i18n/accounts-i18n-pt.ts',
+  accountsEn: 'apps/web/lib/i18n/locales/en/accounts.ts',
+  accountsPt: 'apps/web/lib/i18n/locales/pt/accounts.ts',
   agents: 'AGENTS.md',
 };
 

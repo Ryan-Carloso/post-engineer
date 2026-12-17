@@ -41,7 +41,7 @@ describe('vendored CalendarCN list', () => {
     assert.equal(isVendoredCalendarCN('apps/web/hooks/use-month-event-drag.ts'), true);
     assert.equal(isVendoredCalendarCN('apps/web/app/(main)/posts/calendar-provider.tsx'), false);
     assert.equal(isVendoredCalendarCN('apps/web/app/(main)/posts/calendar-adapter.ts'), false);
-    assert.equal(isVendoredCalendarCN('apps/web/lib/i18n/posts-calendar-i18n.ts'), false);
+    assert.equal(isVendoredCalendarCN('apps/web/lib/i18n/locales/en/posts-calendar.ts'), false);
     assert.equal(isVendoredCalendarCN('apps/web/components/ui/button.tsx'), false);
   });
 });

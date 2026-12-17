@@ -6,7 +6,8 @@ import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 import { BETA_SEATS } from '@/lib/beta-limits';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import { dictionaries } from '@/lib/i18n';
-import { notFoundStrings } from '@/lib/i18n/not-found-i18n';
+import { notFoundStrings as notFoundStringsEn } from '@/lib/i18n/locales/en/not-found';
+import { notFoundStrings as notFoundStringsPt } from '@/lib/i18n/locales/pt/not-found';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { STORAGE_KEY } from '@/lib/i18n/types';
 
@@ -30,8 +31,8 @@ function stubClipboard(writeText: ReturnType<typeof vi.fn> | undefined): void {
   });
 }
 
-const pt = notFoundStrings.pt.notFound;
-const en = notFoundStrings.en.notFound;
+const pt = notFoundStringsPt.notFound;
+const en = notFoundStringsEn.notFound;
 
 function networksLine(locale: 'en' | 'pt'): string {
   return `${PUBLIC_PROVIDERS.map((provider) => dictionaries[locale].accounts[PROVIDER_BRANDS[provider].labelKey.slice('accounts.'.length) as keyof typeof dictionaries.pt.accounts]).join(', ')}.`;

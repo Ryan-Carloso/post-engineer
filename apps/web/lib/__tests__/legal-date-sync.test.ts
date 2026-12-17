@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEGAL_UPDATED_AT } from '@/lib/seo';
-import { legalI18nEn } from '@/lib/i18n/legal-i18n-en';
+import { legalI18nEn } from '@/lib/i18n/locales/en/legal';
 
 function monthNameToNumber(name: string): string {
   const months: Record<string, string> = {
