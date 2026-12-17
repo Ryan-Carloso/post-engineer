@@ -22,6 +22,10 @@ export function isI18nStringTablePath(repoPath) {
 
 export function isTestishPath(repoPath) {
   return (
+    repoPath.startsWith('apps/web/stories/') ||
+    repoPath.startsWith('stories/') ||
+    repoPath.includes('/.storybook/') ||
+    repoPath.startsWith('.storybook/') ||
     repoPath.includes('/__tests__/') ||
     repoPath.includes('/cypress/') ||
     /\.(test|cy)\.tsx?$/.test(repoPath) ||

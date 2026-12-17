@@ -9,6 +9,7 @@
     "postinstall": "node scripts/sync-contracts.mjs",
     "dev:web": "pnpm exec nx dev web",
     "dev:setup": "node scripts/dev/setup.mjs",
+    "storybook:web": "pnpm --filter Post-Engineer storybook",
     "build": "node scripts/sync-contracts.mjs && pnpm exec nx build web",
     "test": "pnpm exec nx run-many -t test",
     "lint": "node .github/scripts/comments/check.mjs && pnpm lint:public-copy && pnpm lint:dead-code && pnpm lint:mcp-tool-guard && pnpm exec nx run-many -t lint",
@@ -37,6 +38,7 @@
   },
   "pnpm": {
     "overrides": {
+      "semver@^7.0.0": "^7.8.6",
       "postcss": "^8.5.23",
       "minimatch": "^9.0.7",
       "uuid": "^11.1.1",

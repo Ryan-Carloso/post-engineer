@@ -353,6 +353,14 @@ describe('isTestishPath', () => {
     assert.equal(isTestishPath('lib/voices.ts'), false);
   });
 
+  it('drops storybook stories and config, which are test scaffolding', () => {
+    assert.equal(isTestishPath('apps/web/stories/skeletons.stories.tsx'), true);
+    assert.equal(isTestishPath('stories/skeletons.stories.tsx'), true);
+    assert.equal(isTestishPath('apps/web/.storybook/preview.tsx'), true);
+    assert.equal(isTestishPath('.storybook/main.ts'), true);
+    assert.equal(isTestishPath('app/stories/page.tsx'), false);
+  });
+
   it('drops generated *.gen.ts files, which drift tests pin instead', () => {
     assert.equal(isTestishPath('lib/engine/schema.gen.ts'), true);
     assert.equal(isTestishPath('lib/supabase/database.gen.ts'), true);
