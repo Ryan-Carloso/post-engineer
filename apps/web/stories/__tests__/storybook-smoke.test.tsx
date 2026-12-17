@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { PersonaMockupStory, Platforms } from '../landing.stories';
+import { DetailHeaderStory, DetailNotFoundStory } from '../posts.stories';
 import { ButtonStory } from '../ui-primitives.stories';
 import { Coverage } from '../welcome.stories';
 
@@ -94,6 +95,27 @@ describe('ui stories', () => {
     const platforms = render(<I18nProvider>{renderStory(Platforms as never)}</I18nProvider>);
     expect(platforms.container.querySelector('section')).not.toBeNull();
     expect(platforms.container.textContent?.length).toBeGreaterThan(10);
+  });
+
+  it('Posts extraídos renderizam header e not found', () => {
+    const header = render(
+      <I18nProvider>
+        {renderStory(DetailHeaderStory as never, {
+          title: 'Vídeo da manhã',
+          canEdit: true,
+          statusLabel: 'Agendado',
+          statusStyle: 'bg-success-soft',
+          celebrating: true,
+        })}
+      </I18nProvider>,
+    );
+    expect(header.container).toHaveTextContent('Vídeo da manhã');
+    expect(header.container.querySelector('[data-testid="published-success"]')).not.toBeNull();
+    header.unmount();
+    const notFound = render(
+      <I18nProvider>{renderStory(DetailNotFoundStory as never, { message: 'Sumiu', detail: '' })}</I18nProvider>,
+    );
+    expect(notFound.container).toHaveTextContent('Sumiu');
   });
 
   it('Coverage lista a fila por página', () => {

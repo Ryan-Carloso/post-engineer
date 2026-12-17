@@ -29,6 +29,7 @@ coverage:
     - "apps/web/.storybook/mocks/next-navigation.ts"
     - "apps/web/stories/landing.stories.tsx"
     - "apps/web/stories/login.stories.tsx"
+    - "apps/web/stories/posts.stories.tsx"
     - ".opencode/skills/ui-diff/bin/ui-diff.mjs"
     - ".opencode/skills/ui-diff/scripts/build-schema.ts"
     - ".opencode/skills/ui-diff/src/a11y.ts"
