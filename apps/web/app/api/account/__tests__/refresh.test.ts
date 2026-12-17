@@ -77,10 +77,10 @@ describe('GET /api/account?refresh=1', () => {
     expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.accountProfileRefresh, 'u1');
   });
 
-  it('does not force the sync or apply the refresh rate limit without the parameter', async () => {
+  it('does not sync or apply the refresh rate limit without the parameter', async () => {
     const res = await GET(request(''));
     expect(res.status).toBe(200);
-    expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', stored, { force: false, signal: expect.any(AbortSignal) });
+    expect(syncAccountProfile).not.toHaveBeenCalled();
     expect(applyRateLimit).not.toHaveBeenCalledWith(expect.anything(), RATE_LIMITS.accountProfileRefresh, expect.anything());
   });
 
