@@ -620,13 +620,13 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">15/15 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">15/15 infos</a><span class="filter-pill ok" aria-disabled="true">130 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">17/17 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">17/17 infos</a><span class="filter-pill ok" aria-disabled="true">143 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.3s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.2s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -2194,6 +2194,216 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   </div>
 </article>
 <article
+  id="pages-docs-e-help"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="DocseHelp">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> DocseHelp</h2>
+      <div class="badges">
+        <label for="c-5-pages-docs-e-help-err" class="badge err as-toggle">API error</label>
+        <label for="c-5-pages-docs-e-help-info" class="badge info as-toggle">1 info</label>
+        <label for="c-5-pages-docs-e-help-stories" class="badge ok as-toggle">4 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/docs.stories.tsx">pages-docs-e-help · ./stories/docs.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-5-pages-docs-e-help-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-5-pages-docs-e-help-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-5-pages-docs-e-help-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/docs.stories.tsx: (10:0)
+&gt; 10 | const meta = {
+     | ^
+
+./stories/docs.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import DocsFrame from &#39;@/components/docs-frame&#39;;
+import { PUBLIC_PROVIDERS } from &#39;@/lib/contracts/providers&#39;;
+import DocArticle from &#39;@/components/ui/doc-article&#39;;
+import { docsIndex } from &#39;@/lib/docs/content/docs-index&#39;;
+import { helpIndex } from &#39;@/lib/docs/content/help-index&#39;;
+import type { DocPage } from &#39;@/lib/docs/types&#39;;
+
+const meta = {
+  title: &#39;Pages/Docs e Help&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const ALL_BLOCKS: DocPage = {
+  section: &#39;docs&#39;,
+  slug: &#39;exemplo&#39;,
+  title: { pt: &#39;Título localizado&#39;, en: &#39;Localized title&#39; },
+  description: { pt: &#39;Descrição localizada.&#39;, en: &#39;Localized description.&#39; },
+  updatedAt: &#39;2026-12-17&#39;,
+  contentHash: &#39;demo&#39;,
+  blocks: [
+    { kind: &#39;heading&#39;, level: 2, text: { pt: &#39;Seção dois&#39;, en: &#39;Section two&#39; } },
+    { kind: &#39;paragraph&#39;, text: { pt: &#39;Parágrafo em português.&#39;, en: &#39;Paragraph in English.&#39; } },
+    { kind: &#39;heading&#39;, level: 3, text: { en: &#39;Section three&#39; } },
+    { kind: &#39;list&#39;, items: [{ en: &#39;First item&#39; }, { pt: &#39;Segundo item&#39;, en: &#39;Second item&#39; }] },
+    { kind: &#39;code&#39;, language: &#39;bash&#39;, code: &#39;pnpm storybook:web&#39; },
+    { kind: &#39;link&#39;, href: { en: &#39;/docs/mcp&#39; }, text: { en: &#39;Internal link&#39; } },
+    { kind: &#39;link&#39;, href: { en: &#39;https://example.com/docs&#39; }, text: { en: &#39;External link&#39; } },
+    { kind: &#39;providerList&#39;, providers: PUBLIC_PROVIDERS },
+    { kind: &#39;toolList&#39; },
+  ],
+};
+
+type ArticleArgs = { locale: &#39;pt&#39; | &#39;en&#39; };
+export const Article: StoryObj&lt;ArticleArgs&gt; = {
+  name: &#39;DocArticle all blocks&#39;,
+  args: { locale: &#39;pt&#39; },
+  argTypes: { locale: { control: &#39;select&#39;, options: [&#39;pt&#39;, &#39;en&#39;] } },
+  render: ({ locale }) =&gt; (
+    &lt;div style={{ maxWidth: 768 }}&gt;
+      &lt;DocArticle page={ALL_BLOCKS} locale={locale} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const DocsIndex: StoryObj = {
+  name: &#39;Docs index real&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 768 }}&gt;
+      &lt;DocArticle page={docsIndex} locale=&quot;en&quot; /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const HelpIndex: StoryObj = {
+  name: &#39;Help index real&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 768 }}&gt;
+      &lt;DocArticle page={helpIndex} locale=&quot;pt&quot; /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const Frame: StoryObj = {
+  name: &#39;DocsFrame&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; (
+    &lt;DocsFrame&gt;
+      &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo dentro do frame compartilhado de docs e help.&lt;/p&gt;
+    &lt;/DocsFrame&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import DocArticle from '@/components/ui/doc-article';
+import DocsFrame from '@/components/docs-frame';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DocArticle all blocks</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Article = ({ locale }) =&gt; (
+  &lt;div style={{ maxWidth: 768 }}&gt;
+    &lt;DocArticle page={ALL_BLOCKS} locale={locale} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Docs index real</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DocsIndex = () =&gt; (
+  &lt;div style={{ maxWidth: 768 }}&gt;
+    &lt;DocArticle page={docsIndex} locale=&quot;en&quot; /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Help index real</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const HelpIndex = () =&gt; (
+  &lt;div style={{ maxWidth: 768 }}&gt;
+    &lt;DocArticle page={helpIndex} locale=&quot;pt&quot; /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DocsFrame</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Frame = () =&gt; (
+  &lt;DocsFrame&gt;
+    &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo dentro do frame compartilhado de docs e help.&lt;/p&gt;
+  &lt;/DocsFrame&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
   id="ui-form"
   class="card 
   has-error
@@ -2208,9 +2418,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Form</h2>
       <div class="badges">
-        <label for="c-5-ui-form-err" class="badge err as-toggle">API error</label>
-        <label for="c-5-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-5-ui-form-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-6-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-6-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-6-ui-form-stories" class="badge ok as-toggle">5 stories</label>
         
         
       </div>
@@ -2222,9 +2432,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-5-ui-form-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-5-ui-form-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-5-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-6-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-6-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-6-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2562,9 +2772,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Landing</h2>
       <div class="badges">
-        <label for="c-6-pages-landing-err" class="badge err as-toggle">API error</label>
-        <label for="c-6-pages-landing-info" class="badge info as-toggle">1 info</label>
-        <label for="c-6-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-7-pages-landing-err" class="badge err as-toggle">API error</label>
+        <label for="c-7-pages-landing-info" class="badge info as-toggle">1 info</label>
+        <label for="c-7-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -2576,9 +2786,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-6-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-6-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-6-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-7-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-7-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-7-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2817,9 +3027,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Login</h2>
       <div class="badges">
-        <label for="c-7-pages-login-err" class="badge err as-toggle">API error</label>
-        <label for="c-7-pages-login-info" class="badge info as-toggle">1 info</label>
-        <label for="c-7-pages-login-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-8-pages-login-err" class="badge err as-toggle">API error</label>
+        <label for="c-8-pages-login-info" class="badge info as-toggle">1 info</label>
+        <label for="c-8-pages-login-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -2831,9 +3041,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-7-pages-login-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-7-pages-login-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-7-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-8-pages-login-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-8-pages-login-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-8-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3125,9 +3335,9 @@ import { Suspense } from 'react';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Metrics</h2>
       <div class="badges">
-        <label for="c-8-pages-metrics-err" class="badge err as-toggle">API error</label>
-        <label for="c-8-pages-metrics-info" class="badge info as-toggle">1 info</label>
-        <label for="c-8-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
+        <label for="c-9-pages-metrics-err" class="badge err as-toggle">API error</label>
+        <label for="c-9-pages-metrics-info" class="badge info as-toggle">1 info</label>
+        <label for="c-9-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
         
         
       </div>
@@ -3139,9 +3349,9 @@ import { Suspense } from 'react';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-8-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-8-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-8-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-9-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-9-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-9-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3547,9 +3757,9 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-9-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-9-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-9-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-10-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-10-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-10-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -3561,9 +3771,9 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-9-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-9-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-9-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-10-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-10-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-10-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4012,9 +4222,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personaeditor</h2>
       <div class="badges">
-        <label for="c-10-pages-persona-editor-err" class="badge err as-toggle">API error</label>
-        <label for="c-10-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
-        <label for="c-10-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
+        <label for="c-11-pages-persona-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-11-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-11-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
         
         
       </div>
@@ -4026,9 +4236,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-10-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-10-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-10-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-11-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-11-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-11-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4257,9 +4467,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personas</h2>
       <div class="badges">
-        <label for="c-11-pages-personas-err" class="badge err as-toggle">API error</label>
-        <label for="c-11-pages-personas-info" class="badge info as-toggle">1 info</label>
-        <label for="c-11-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-12-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-12-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-12-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -4271,9 +4481,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-11-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-11-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-11-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-12-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-12-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-12-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4580,9 +4790,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-12-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-12-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-12-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-13-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-13-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-13-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -4594,9 +4804,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-12-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-12-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-12-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-13-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-13-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-13-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4923,9 +5133,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-13-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-13-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-13-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-14-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-14-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-14-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -4937,9 +5147,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-13-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-13-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-13-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-14-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-14-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-14-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -5286,6 +5496,358 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 </article>
 <article
+  id="pages-recipes"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Recipes">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Recipes</h2>
+      <div class="badges">
+        <label for="c-15-pages-recipes-err" class="badge err as-toggle">API error</label>
+        <label for="c-15-pages-recipes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-15-pages-recipes-stories" class="badge ok as-toggle">9 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/recipes.stories.tsx">pages-recipes · ./stories/recipes.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-15-pages-recipes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-15-pages-recipes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-15-pages-recipes-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/recipes.stories.tsx: (13:0)
+&gt; 13 | const meta = {
+     | ^
+
+./stories/recipes.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import CopyPromptBlock from &#39;@/app/recipes/copy-prompt-block&#39;;
+import HubStep from &#39;@/app/recipes/components/hub-step&#39;;
+import PromptVersionRow from &#39;@/app/recipes/components/prompt-version-row&#39;;
+import PromptsHero from &#39;@/app/recipes/components/prompts-hero&#39;;
+import PublicPromptsFrame from &#39;@/app/recipes/components/public-prompts-frame&#39;;
+import RoleSetupSection from &#39;@/app/recipes/components/role-setup-section&#39;;
+import SignInCta from &#39;@/app/recipes/components/sign-in-cta&#39;;
+import UserPromptRow from &#39;@/app/recipes/components/user-prompt-row&#39;;
+import WhyMcpSection from &#39;@/app/recipes/components/why-mcp-section&#39;;
+
+const meta = {
+  title: &#39;Pages/Recipes&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const Hero: StoryObj = {
+  name: &#39;PromptsHero&#39;,
+  render: () =&gt; &lt;PromptsHero title=&quot;Recipes&quot; subtitle=&quot;Prompts prontos para o seu agente&quot; /&gt;,
+};
+
+type HubStepArgs = { number: number; title: string; hint: string; highlighted: boolean; dimmed: boolean };
+export const HubStepStory: StoryObj&lt;HubStepArgs&gt; = {
+  name: &#39;HubStep&#39;,
+  args: { number: 1, title: &#39;Crie sua chave&#39;, hint: &#39;A chave libera o MCP&#39;, highlighted: false, dimmed: false },
+  argTypes: {
+    number: { control: { type: &#39;number&#39;, min: 1, max: 9 } },
+    title: { control: &#39;text&#39; },
+    hint: { control: &#39;text&#39; },
+    highlighted: { control: &#39;boolean&#39; },
+    dimmed: { control: &#39;boolean&#39; },
+  },
+  render: ({ number, title, hint, highlighted, dimmed }) =&gt; (
+    &lt;HubStep number={number} title={title} hint={hint} highlighted={highlighted} dimmed={dimmed}&gt;
+      &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Conteúdo do passo.&lt;/p&gt;
+    &lt;/HubStep&gt;
+  ),
+};
+
+export const SignIn: StoryObj = {
+  name: &#39;SignInCta&#39;,
+  render: () =&gt; &lt;SignInCta label=&quot;Entrar&quot; hint=&quot;Entre para criar sua chave de API.&quot; /&gt;,
+};
+
+export const WhyMcp: StoryObj = {
+  name: &#39;WhyMcpSection&#39;,
+  render: () =&gt; &lt;WhyMcpSection /&gt;,
+};
+
+export const RoleSetup: StoryObj = {
+  name: &#39;RoleSetupSection&#39;,
+  render: () =&gt; &lt;RoleSetupSection /&gt;,
+};
+
+export const CopyPrompt: StoryObj = {
+  name: &#39;CopyPromptBlock&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;CopyPromptBlock prompt={&#39;# Prompt de exemplo\n\nEscreva o roteiro do vídeo.&#39;} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const PublicFrame: StoryObj = {
+  name: &#39;PublicPromptsFrame&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; (
+    &lt;PublicPromptsFrame&gt;
+      &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo público do prompt.&lt;/p&gt;
+    &lt;/PublicPromptsFrame&gt;
+  ),
+};
+
+type UserRowArgs = { visibility: &#39;public&#39; | &#39;private&#39;; busy: boolean; copied: boolean };
+export const UserRow: StoryObj&lt;UserRowArgs&gt; = {
+  name: &#39;UserPromptRow&#39;,
+  args: { visibility: &#39;public&#39;, busy: false, copied: false },
+  argTypes: {
+    visibility: { control: &#39;select&#39;, options: [&#39;public&#39;, &#39;private&#39;] },
+    busy: { control: &#39;boolean&#39; },
+    copied: { control: &#39;boolean&#39; },
+  },
+  render: ({ visibility, busy, copied }) =&gt; (
+    &lt;ul style={{ maxWidth: 640 }}&gt;
+      &lt;UserPromptRow
+        prompt={{ slug: &#39;roteiro-myth&#39;, title: &#39;Roteiro myth&#39;, source: &#39;own&#39;, visibility, verified: true }}
+        busy={busy}
+        copied={copied}
+        onCopy={() =&gt; undefined}
+        onEdit={() =&gt; undefined}
+        onToggleVisibility={() =&gt; undefined}
+        onDelete={() =&gt; undefined}
+      /&gt;
+    &lt;/ul&gt;
+  ),
+};
+
+export const VersionRow: StoryObj = {
+  name: &#39;PromptVersionRow&#39;,
+  render: () =&gt; (
+    &lt;ul style={{ maxWidth: 640 }}&gt;
+      &lt;PromptVersionRow
+        slug=&quot;roteiro-myth&quot;
+        entry={{
+          versionId: &#39;550e8400-e29b-41d4-a716-446655440000&#39;,
+          version: 1,
+          title: &#39;Roteiro myth&#39;,
+          createdAt: &#39;2026-12-01T12:00:00.000Z&#39;,
+          preview: &#39;Escreva o roteiro...&#39;,
+          previewTruncated: false,
+          bodyLength: 22,
+          current: false,
+        }}
+        currentTitle=&quot;Roteiro myth&quot;
+        currentBody=&quot;Escreva o roteiro do vídeo.&quot;
+        currentKind=&quot;video&quot;
+        expanded={false}
+        disabled={false}
+        onToggle={() =&gt; undefined}
+        onRestore={() =&gt; undefined}
+        onCompare={() =&gt; undefined}
+      /&gt;
+    &lt;/ul&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import CopyPromptBlock from '@/app/recipes/copy-prompt-block';
+import HubStep from '@/app/recipes/components/hub-step';
+import PromptsHero from '@/app/recipes/components/prompts-hero';
+import PromptVersionRow from '@/app/recipes/components/prompt-version-row';
+import PublicPromptsFrame from '@/app/recipes/components/public-prompts-frame';
+import RoleSetupSection from '@/app/recipes/components/role-setup-section';
+import SignInCta from '@/app/recipes/components/sign-in-cta';
+import UserPromptRow from '@/app/recipes/components/user-prompt-row';
+import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PromptsHero</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Hero = () =&gt; &lt;PromptsHero title=&quot;Recipes&quot; subtitle=&quot;Prompts prontos para o seu agente&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">HubStep</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const HubStepStory = ({ number, title, hint, highlighted, dimmed }) =&gt; (
+  &lt;HubStep number={number} title={title} hint={hint} highlighted={highlighted} dimmed={dimmed}&gt;
+    &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Conteúdo do passo.&lt;/p&gt;
+  &lt;/HubStep&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SignInCta</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SignIn = () =&gt; &lt;SignInCta label=&quot;Entrar&quot; hint=&quot;Entre para criar sua chave de API.&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">WhyMcpSection</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const WhyMcp = () =&gt; &lt;WhyMcpSection /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">RoleSetupSection</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const RoleSetup = () =&gt; &lt;RoleSetupSection /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">CopyPromptBlock</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CopyPrompt = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;CopyPromptBlock prompt={&#39;# Prompt de exemplo\n\nEscreva o roteiro do vídeo.&#39;} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PublicPromptsFrame</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PublicFrame = () =&gt; (
+  &lt;PublicPromptsFrame&gt;
+    &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo público do prompt.&lt;/p&gt;
+  &lt;/PublicPromptsFrame&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">UserPromptRow</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const UserRow = ({ visibility, busy, copied }) =&gt; (
+  &lt;ul style={{ maxWidth: 640 }}&gt;
+    &lt;UserPromptRow
+      prompt={{ slug: &#39;roteiro-myth&#39;, title: &#39;Roteiro myth&#39;, source: &#39;own&#39;, visibility, verified: true }}
+      busy={busy}
+      copied={copied}
+      onCopy={() =&gt; undefined}
+      onEdit={() =&gt; undefined}
+      onToggleVisibility={() =&gt; undefined}
+      onDelete={() =&gt; undefined}
+    /&gt;
+  &lt;/ul&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PromptVersionRow</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const VersionRow = () =&gt; (
+  &lt;ul style={{ maxWidth: 640 }}&gt;
+    &lt;PromptVersionRow
+      slug=&quot;roteiro-myth&quot;
+      entry={{
+        versionId: &#39;550e8400-e29b-41d4-a716-446655440000&#39;,
+        version: 1,
+        title: &#39;Roteiro myth&#39;,
+        createdAt: &#39;2026-12-01T12:00:00.000Z&#39;,
+        preview: &#39;Escreva o roteiro...&#39;,
+        previewTruncated: false,
+        bodyLength: 22,
+        current: false,
+      }}
+      currentTitle=&quot;Roteiro myth&quot;
+      currentBody=&quot;Escreva o roteiro do vídeo.&quot;
+      currentKind=&quot;video&quot;
+      expanded={false}
+      disabled={false}
+      onToggle={() =&gt; undefined}
+      onRestore={() =&gt; undefined}
+      onCompare={() =&gt; undefined}
+    /&gt;
+  &lt;/ul&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
   id="skeletons-routes"
   class="card 
   has-error
@@ -5300,9 +5862,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-14-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-14-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-14-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-16-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-16-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-16-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -5314,9 +5876,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-14-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-14-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-14-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-16-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-16-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-16-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -5547,7 +6109,7 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
           <label for="no-component-found-toggle" class="group-header">
             <span class="caret">▸</span>
             <span class="group-title">No component found</span>
-            <span class="group-count">15</span>
+            <span class="group-count">17</span>
           </label>
           <div class="group-cards">
 <article
@@ -7122,14 +7684,224 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   
   no-doc-error"
   role="listitem"
+  aria-label="DocseHelp">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> DocseHelp</h2>
+      <div class="badges">
+        <label for="c-error-5-pages-docs-e-help-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-5-pages-docs-e-help-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-5-pages-docs-e-help-stories" class="badge ok as-toggle">4 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/docs.stories.tsx">pages-docs-e-help · ./stories/docs.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-5-pages-docs-e-help-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-5-pages-docs-e-help-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-5-pages-docs-e-help-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/docs.stories.tsx: (10:0)
+&gt; 10 | const meta = {
+     | ^
+
+./stories/docs.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import DocsFrame from &#39;@/components/docs-frame&#39;;
+import { PUBLIC_PROVIDERS } from &#39;@/lib/contracts/providers&#39;;
+import DocArticle from &#39;@/components/ui/doc-article&#39;;
+import { docsIndex } from &#39;@/lib/docs/content/docs-index&#39;;
+import { helpIndex } from &#39;@/lib/docs/content/help-index&#39;;
+import type { DocPage } from &#39;@/lib/docs/types&#39;;
+
+const meta = {
+  title: &#39;Pages/Docs e Help&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const ALL_BLOCKS: DocPage = {
+  section: &#39;docs&#39;,
+  slug: &#39;exemplo&#39;,
+  title: { pt: &#39;Título localizado&#39;, en: &#39;Localized title&#39; },
+  description: { pt: &#39;Descrição localizada.&#39;, en: &#39;Localized description.&#39; },
+  updatedAt: &#39;2026-12-17&#39;,
+  contentHash: &#39;demo&#39;,
+  blocks: [
+    { kind: &#39;heading&#39;, level: 2, text: { pt: &#39;Seção dois&#39;, en: &#39;Section two&#39; } },
+    { kind: &#39;paragraph&#39;, text: { pt: &#39;Parágrafo em português.&#39;, en: &#39;Paragraph in English.&#39; } },
+    { kind: &#39;heading&#39;, level: 3, text: { en: &#39;Section three&#39; } },
+    { kind: &#39;list&#39;, items: [{ en: &#39;First item&#39; }, { pt: &#39;Segundo item&#39;, en: &#39;Second item&#39; }] },
+    { kind: &#39;code&#39;, language: &#39;bash&#39;, code: &#39;pnpm storybook:web&#39; },
+    { kind: &#39;link&#39;, href: { en: &#39;/docs/mcp&#39; }, text: { en: &#39;Internal link&#39; } },
+    { kind: &#39;link&#39;, href: { en: &#39;https://example.com/docs&#39; }, text: { en: &#39;External link&#39; } },
+    { kind: &#39;providerList&#39;, providers: PUBLIC_PROVIDERS },
+    { kind: &#39;toolList&#39; },
+  ],
+};
+
+type ArticleArgs = { locale: &#39;pt&#39; | &#39;en&#39; };
+export const Article: StoryObj&lt;ArticleArgs&gt; = {
+  name: &#39;DocArticle all blocks&#39;,
+  args: { locale: &#39;pt&#39; },
+  argTypes: { locale: { control: &#39;select&#39;, options: [&#39;pt&#39;, &#39;en&#39;] } },
+  render: ({ locale }) =&gt; (
+    &lt;div style={{ maxWidth: 768 }}&gt;
+      &lt;DocArticle page={ALL_BLOCKS} locale={locale} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const DocsIndex: StoryObj = {
+  name: &#39;Docs index real&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 768 }}&gt;
+      &lt;DocArticle page={docsIndex} locale=&quot;en&quot; /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const HelpIndex: StoryObj = {
+  name: &#39;Help index real&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 768 }}&gt;
+      &lt;DocArticle page={helpIndex} locale=&quot;pt&quot; /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const Frame: StoryObj = {
+  name: &#39;DocsFrame&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; (
+    &lt;DocsFrame&gt;
+      &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo dentro do frame compartilhado de docs e help.&lt;/p&gt;
+    &lt;/DocsFrame&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import DocArticle from '@/components/ui/doc-article';
+import DocsFrame from '@/components/docs-frame';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DocArticle all blocks</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Article = ({ locale }) =&gt; (
+  &lt;div style={{ maxWidth: 768 }}&gt;
+    &lt;DocArticle page={ALL_BLOCKS} locale={locale} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Docs index real</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DocsIndex = () =&gt; (
+  &lt;div style={{ maxWidth: 768 }}&gt;
+    &lt;DocArticle page={docsIndex} locale=&quot;en&quot; /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Help index real</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const HelpIndex = () =&gt; (
+  &lt;div style={{ maxWidth: 768 }}&gt;
+    &lt;DocArticle page={helpIndex} locale=&quot;pt&quot; /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DocsFrame</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Frame = () =&gt; (
+  &lt;DocsFrame&gt;
+    &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo dentro do frame compartilhado de docs e help.&lt;/p&gt;
+  &lt;/DocsFrame&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
   aria-label="Form">
   <div class="head">
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Form</h2>
       <div class="badges">
-        <label for="c-error-5-ui-form-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-5-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-5-ui-form-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-error-6-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-6-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-6-ui-form-stories" class="badge ok as-toggle">5 stories</label>
         
         
       </div>
@@ -7141,9 +7913,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-5-ui-form-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-5-ui-form-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-5-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-6-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-6-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-6-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -7481,9 +8253,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Landing</h2>
       <div class="badges">
-        <label for="c-error-6-pages-landing-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-6-pages-landing-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-6-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-error-7-pages-landing-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-7-pages-landing-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-7-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -7495,9 +8267,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-6-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-6-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-6-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-7-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-7-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-7-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -7736,9 +8508,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Login</h2>
       <div class="badges">
-        <label for="c-error-7-pages-login-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-7-pages-login-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-7-pages-login-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-8-pages-login-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-8-pages-login-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-8-pages-login-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -7750,9 +8522,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-7-pages-login-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-7-pages-login-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-7-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-8-pages-login-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-8-pages-login-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-8-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8044,9 +8816,9 @@ import { Suspense } from 'react';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Metrics</h2>
       <div class="badges">
-        <label for="c-error-8-pages-metrics-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-8-pages-metrics-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-8-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
+        <label for="c-error-9-pages-metrics-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-9-pages-metrics-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-9-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
         
         
       </div>
@@ -8058,9 +8830,9 @@ import { Suspense } from 'react';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-8-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-8-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-8-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-9-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-9-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-9-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8466,9 +9238,9 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-error-9-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-9-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-9-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-error-10-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-10-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-10-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -8480,9 +9252,9 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-9-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-9-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-9-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-10-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-10-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-10-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8931,9 +9703,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personaeditor</h2>
       <div class="badges">
-        <label for="c-error-10-pages-persona-editor-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-10-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-10-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
+        <label for="c-error-11-pages-persona-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-11-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-11-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
         
         
       </div>
@@ -8945,9 +9717,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-10-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-10-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-10-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-11-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-11-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-11-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -9176,9 +9948,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personas</h2>
       <div class="badges">
-        <label for="c-error-11-pages-personas-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-11-pages-personas-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-11-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-12-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-12-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-12-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -9190,9 +9962,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-11-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-11-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-11-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-12-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-12-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-12-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -9499,9 +10271,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-error-12-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-12-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-12-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-13-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-13-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-13-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -9513,9 +10285,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-12-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-12-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-12-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-13-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-13-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-13-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -9842,9 +10614,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-error-13-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-13-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-13-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-error-14-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-14-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-14-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -9856,9 +10628,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-13-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-13-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-13-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-14-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-14-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-14-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -10214,14 +10986,366 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   
   no-doc-error"
   role="listitem"
+  aria-label="Recipes">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Recipes</h2>
+      <div class="badges">
+        <label for="c-error-15-pages-recipes-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-15-pages-recipes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-15-pages-recipes-stories" class="badge ok as-toggle">9 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/recipes.stories.tsx">pages-recipes · ./stories/recipes.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-15-pages-recipes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-15-pages-recipes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-15-pages-recipes-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/recipes.stories.tsx: (13:0)
+&gt; 13 | const meta = {
+     | ^
+
+./stories/recipes.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import CopyPromptBlock from &#39;@/app/recipes/copy-prompt-block&#39;;
+import HubStep from &#39;@/app/recipes/components/hub-step&#39;;
+import PromptVersionRow from &#39;@/app/recipes/components/prompt-version-row&#39;;
+import PromptsHero from &#39;@/app/recipes/components/prompts-hero&#39;;
+import PublicPromptsFrame from &#39;@/app/recipes/components/public-prompts-frame&#39;;
+import RoleSetupSection from &#39;@/app/recipes/components/role-setup-section&#39;;
+import SignInCta from &#39;@/app/recipes/components/sign-in-cta&#39;;
+import UserPromptRow from &#39;@/app/recipes/components/user-prompt-row&#39;;
+import WhyMcpSection from &#39;@/app/recipes/components/why-mcp-section&#39;;
+
+const meta = {
+  title: &#39;Pages/Recipes&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const Hero: StoryObj = {
+  name: &#39;PromptsHero&#39;,
+  render: () =&gt; &lt;PromptsHero title=&quot;Recipes&quot; subtitle=&quot;Prompts prontos para o seu agente&quot; /&gt;,
+};
+
+type HubStepArgs = { number: number; title: string; hint: string; highlighted: boolean; dimmed: boolean };
+export const HubStepStory: StoryObj&lt;HubStepArgs&gt; = {
+  name: &#39;HubStep&#39;,
+  args: { number: 1, title: &#39;Crie sua chave&#39;, hint: &#39;A chave libera o MCP&#39;, highlighted: false, dimmed: false },
+  argTypes: {
+    number: { control: { type: &#39;number&#39;, min: 1, max: 9 } },
+    title: { control: &#39;text&#39; },
+    hint: { control: &#39;text&#39; },
+    highlighted: { control: &#39;boolean&#39; },
+    dimmed: { control: &#39;boolean&#39; },
+  },
+  render: ({ number, title, hint, highlighted, dimmed }) =&gt; (
+    &lt;HubStep number={number} title={title} hint={hint} highlighted={highlighted} dimmed={dimmed}&gt;
+      &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Conteúdo do passo.&lt;/p&gt;
+    &lt;/HubStep&gt;
+  ),
+};
+
+export const SignIn: StoryObj = {
+  name: &#39;SignInCta&#39;,
+  render: () =&gt; &lt;SignInCta label=&quot;Entrar&quot; hint=&quot;Entre para criar sua chave de API.&quot; /&gt;,
+};
+
+export const WhyMcp: StoryObj = {
+  name: &#39;WhyMcpSection&#39;,
+  render: () =&gt; &lt;WhyMcpSection /&gt;,
+};
+
+export const RoleSetup: StoryObj = {
+  name: &#39;RoleSetupSection&#39;,
+  render: () =&gt; &lt;RoleSetupSection /&gt;,
+};
+
+export const CopyPrompt: StoryObj = {
+  name: &#39;CopyPromptBlock&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;CopyPromptBlock prompt={&#39;# Prompt de exemplo\n\nEscreva o roteiro do vídeo.&#39;} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const PublicFrame: StoryObj = {
+  name: &#39;PublicPromptsFrame&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; (
+    &lt;PublicPromptsFrame&gt;
+      &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo público do prompt.&lt;/p&gt;
+    &lt;/PublicPromptsFrame&gt;
+  ),
+};
+
+type UserRowArgs = { visibility: &#39;public&#39; | &#39;private&#39;; busy: boolean; copied: boolean };
+export const UserRow: StoryObj&lt;UserRowArgs&gt; = {
+  name: &#39;UserPromptRow&#39;,
+  args: { visibility: &#39;public&#39;, busy: false, copied: false },
+  argTypes: {
+    visibility: { control: &#39;select&#39;, options: [&#39;public&#39;, &#39;private&#39;] },
+    busy: { control: &#39;boolean&#39; },
+    copied: { control: &#39;boolean&#39; },
+  },
+  render: ({ visibility, busy, copied }) =&gt; (
+    &lt;ul style={{ maxWidth: 640 }}&gt;
+      &lt;UserPromptRow
+        prompt={{ slug: &#39;roteiro-myth&#39;, title: &#39;Roteiro myth&#39;, source: &#39;own&#39;, visibility, verified: true }}
+        busy={busy}
+        copied={copied}
+        onCopy={() =&gt; undefined}
+        onEdit={() =&gt; undefined}
+        onToggleVisibility={() =&gt; undefined}
+        onDelete={() =&gt; undefined}
+      /&gt;
+    &lt;/ul&gt;
+  ),
+};
+
+export const VersionRow: StoryObj = {
+  name: &#39;PromptVersionRow&#39;,
+  render: () =&gt; (
+    &lt;ul style={{ maxWidth: 640 }}&gt;
+      &lt;PromptVersionRow
+        slug=&quot;roteiro-myth&quot;
+        entry={{
+          versionId: &#39;550e8400-e29b-41d4-a716-446655440000&#39;,
+          version: 1,
+          title: &#39;Roteiro myth&#39;,
+          createdAt: &#39;2026-12-01T12:00:00.000Z&#39;,
+          preview: &#39;Escreva o roteiro...&#39;,
+          previewTruncated: false,
+          bodyLength: 22,
+          current: false,
+        }}
+        currentTitle=&quot;Roteiro myth&quot;
+        currentBody=&quot;Escreva o roteiro do vídeo.&quot;
+        currentKind=&quot;video&quot;
+        expanded={false}
+        disabled={false}
+        onToggle={() =&gt; undefined}
+        onRestore={() =&gt; undefined}
+        onCompare={() =&gt; undefined}
+      /&gt;
+    &lt;/ul&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import CopyPromptBlock from '@/app/recipes/copy-prompt-block';
+import HubStep from '@/app/recipes/components/hub-step';
+import PromptsHero from '@/app/recipes/components/prompts-hero';
+import PromptVersionRow from '@/app/recipes/components/prompt-version-row';
+import PublicPromptsFrame from '@/app/recipes/components/public-prompts-frame';
+import RoleSetupSection from '@/app/recipes/components/role-setup-section';
+import SignInCta from '@/app/recipes/components/sign-in-cta';
+import UserPromptRow from '@/app/recipes/components/user-prompt-row';
+import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PromptsHero</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Hero = () =&gt; &lt;PromptsHero title=&quot;Recipes&quot; subtitle=&quot;Prompts prontos para o seu agente&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">HubStep</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const HubStepStory = ({ number, title, hint, highlighted, dimmed }) =&gt; (
+  &lt;HubStep number={number} title={title} hint={hint} highlighted={highlighted} dimmed={dimmed}&gt;
+    &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Conteúdo do passo.&lt;/p&gt;
+  &lt;/HubStep&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SignInCta</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SignIn = () =&gt; &lt;SignInCta label=&quot;Entrar&quot; hint=&quot;Entre para criar sua chave de API.&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">WhyMcpSection</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const WhyMcp = () =&gt; &lt;WhyMcpSection /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">RoleSetupSection</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const RoleSetup = () =&gt; &lt;RoleSetupSection /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">CopyPromptBlock</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CopyPrompt = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;CopyPromptBlock prompt={&#39;# Prompt de exemplo\n\nEscreva o roteiro do vídeo.&#39;} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PublicPromptsFrame</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PublicFrame = () =&gt; (
+  &lt;PublicPromptsFrame&gt;
+    &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo público do prompt.&lt;/p&gt;
+  &lt;/PublicPromptsFrame&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">UserPromptRow</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const UserRow = ({ visibility, busy, copied }) =&gt; (
+  &lt;ul style={{ maxWidth: 640 }}&gt;
+    &lt;UserPromptRow
+      prompt={{ slug: &#39;roteiro-myth&#39;, title: &#39;Roteiro myth&#39;, source: &#39;own&#39;, visibility, verified: true }}
+      busy={busy}
+      copied={copied}
+      onCopy={() =&gt; undefined}
+      onEdit={() =&gt; undefined}
+      onToggleVisibility={() =&gt; undefined}
+      onDelete={() =&gt; undefined}
+    /&gt;
+  &lt;/ul&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PromptVersionRow</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const VersionRow = () =&gt; (
+  &lt;ul style={{ maxWidth: 640 }}&gt;
+    &lt;PromptVersionRow
+      slug=&quot;roteiro-myth&quot;
+      entry={{
+        versionId: &#39;550e8400-e29b-41d4-a716-446655440000&#39;,
+        version: 1,
+        title: &#39;Roteiro myth&#39;,
+        createdAt: &#39;2026-12-01T12:00:00.000Z&#39;,
+        preview: &#39;Escreva o roteiro...&#39;,
+        previewTruncated: false,
+        bodyLength: 22,
+        current: false,
+      }}
+      currentTitle=&quot;Roteiro myth&quot;
+      currentBody=&quot;Escreva o roteiro do vídeo.&quot;
+      currentKind=&quot;video&quot;
+      expanded={false}
+      disabled={false}
+      onToggle={() =&gt; undefined}
+      onRestore={() =&gt; undefined}
+      onCompare={() =&gt; undefined}
+    /&gt;
+  &lt;/ul&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
   aria-label="Routes">
   <div class="head">
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-error-14-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-14-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-14-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-error-16-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-16-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-16-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -10233,9 +11357,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-14-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-14-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-14-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-16-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-16-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-16-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
