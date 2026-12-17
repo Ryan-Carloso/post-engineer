@@ -14,3 +14,8 @@ export function authErrorLogFields(error: unknown): { name: string; status: numb
   const status = 'status' in error && typeof error.status === 'number' ? error.status : null
   return { name, status }
 }
+
+export function logSessionError(scope: string, error: unknown): void {
+  const log = isTransientAuthError(error) ? console.warn : console.error
+  log(`${scope} getClaims failed, rendering signed out`, authErrorLogFields(error))
+}
