@@ -1,0 +1,20 @@
+{
+  "components": {
+    "welcome-coverage": {
+      "id": "welcome-coverage",
+      "name": "Coverage",
+      "path": "./stories/welcome.stories.tsx",
+      "stories": {
+        "welcome-coverage--coverage": {
+          "id": "welcome-coverage--coverage",
+          "name": "Coverage",
+          "snippet": "const Coverage = () => (\n  <div className=\"mx-auto max-w-3xl space-y-8\">\n    <div>\n      <h1 className=\"text-2xl font-semibold text-primary\">Storybook local do Post Engineer</h1>\n      <p className=\"mt-2 text-sm leading-relaxed text-muted-text\">\n        Ambiente local de teste visual. Nenhum componente é publicado como lib: as stories importam os componentes\n        reais de <code className=\"font-mono\">apps/web</code> com o tema claro e escuro do produto.\n      </p>\n      <p className=\"mt-2 font-mono text-xs text-muted-text\">\n        pnpm storybook:web → http://localhost:6006\n      </p>\n    </div>\n    <div>\n      <h2 className=\"text-base font-semibold text-primary\">Coberto nesta fundação</h2>\n      <ul className=\"mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground\">\n        {COVERED.map((item) => (\n          <li key={item}>{item}</li>\n        ))}\n      </ul>\n    </div>\n    <div>\n      <h2 className=\"text-base font-semibold text-primary\">Fila: um PR por página</h2>\n      <ol className=\"mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground\">\n        {QUEUE.map((item) => (\n          <li key={item}>{item}</li>\n        ))}\n      </ol>\n      <p className=\"mt-2 text-sm text-muted-text\">\n        Cada PR de página extrai as peças inline para componentes nomeados, adiciona as stories delas e mantém o\n        comportamento igual, com testes verdes.\n      </p>\n    </div>\n  </div>\n);",
+          "template": [
+            "const Coverage = () => (\n  <div className=\"mx-auto max-w-3xl space-y-8\">\n    <div>\n      <h1 className=\"text-2xl font-semibold text-primary\">Storybook local do Post Engineer</h1>\n      <p className=\"mt-2 text-sm leading-relaxed text-muted-text\">\n        Ambiente local de teste visual. Nenhum componente é publicado como lib: as stories importam os componentes\n        reais de <code className=\"font-mono\">apps/web</code> com o tema claro e escuro do produto.\n      </p>\n      <p className=\"mt-2 font-mono text-xs text-muted-text\">\n        pnpm storybook:web → http://localhost:6006\n      </p>\n    </div>\n    <div>\n      <h2 className=\"text-base font-semibold text-primary\">Coberto nesta fundação</h2>\n      <ul className=\"mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground\">\n        {COVERED.map((item) => (\n          <li key={item}>{item}</li>\n        ))}\n      </ul>\n    </div>\n    <div>\n      <h2 className=\"text-base font-semibold text-primary\">Fila: um PR por página</h2>\n      <ol className=\"mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground\">\n        {QUEUE.map((item) => (\n          <li key={item}>{item}</li>\n        ))}\n      </ol>\n      <p className=\"mt-2 text-sm text-muted-text\">\n        Cada PR de página extrai as peças inline para componentes nomeados, adiciona as stories delas e mantém o\n        comportamento igual, com testes verdes.\n      </p>\n    </div>\n  </div>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

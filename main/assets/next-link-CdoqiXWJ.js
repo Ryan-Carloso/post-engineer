@@ -1,0 +1,1 @@
+import{r as a}from"./iframe-Bq-Ao8l6.js";const i=a.forwardRef(function({href:e,children:r,prefetch:l,replace:n,scroll:p,legacyBehavior:f,...t},c){return React.createElement("a",{href:typeof e=="string"?e:"#",ref:c,...t},r)});export{i as L};
