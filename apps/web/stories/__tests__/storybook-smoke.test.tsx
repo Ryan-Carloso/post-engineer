@@ -2,8 +2,12 @@ import '@testing-library/jest-dom/vitest';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import * as skeletonBlocks from '../skeletons-blocks.stories';
+import * as skeletonRoutes from '../skeletons-routes.stories';
+import * as uiPrimitives from '../ui-primitives.stories';
 import { Accounts, DayCards } from '../skeletons-routes.stories';
 import { PageLoading, Title } from '../skeletons-blocks.stories';
+import { I18nProvider } from '@/lib/i18n/provider';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -22,6 +26,29 @@ describe('storybook config', () => {
     expect(main).toContain('../stories/**/*.stories.@(ts|tsx)');
     expect(main).toContain('@tailwindcss/vite');
   });
+});
+
+describe('todas as stories da fundação renderizam', () => {
+  const modules = [
+    ['skeletons-blocks', skeletonBlocks],
+    ['skeletons-routes', skeletonRoutes],
+    ['ui-primitives', uiPrimitives],
+  ] as const;
+
+  for (const [moduleName, mod] of modules) {
+    for (const [exportName, story] of Object.entries(mod)) {
+      if (exportName === 'default') continue;
+      it(`${moduleName}.${exportName}`, () => {
+        const candidate = story as { args?: unknown; render?: (args: never) => React.ReactNode };
+        if (typeof candidate.render !== 'function') return;
+        const { container, unmount } = render(
+          <I18nProvider>{renderStory(candidate, candidate.args ?? {})}</I18nProvider>,
+        );
+        expect(container.firstChild).not.toBeNull();
+        unmount();
+      });
+    }
+  }
 });
 
 describe('skeleton stories', () => {
