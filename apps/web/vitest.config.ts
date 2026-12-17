@@ -19,6 +19,7 @@ export default defineConfig({
     coverage: {
       reportsDirectory: 'coverage-unit',
       reporter: ['text', 'html', 'json-summary'],
+      exclude: ['**/stories/**', '**/.storybook/**'],
     },
     projects: [
       {
