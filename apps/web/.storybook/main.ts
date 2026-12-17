@@ -9,6 +9,11 @@ const config: StorybookConfig = {
   stories: ['../stories/**/*.stories.@(ts|tsx)'],
   framework: '@storybook/react-vite',
   viteFinal: async (config) => {
+    config.define = {
+      ...config.define,
+      'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify('https://example.supabase.co'),
+      'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY': JSON.stringify('storybook-anon-key'),
+    };
     config.plugins = [...(config.plugins ?? []), tailwindcss()];
     config.resolve = {
       ...config.resolve,
