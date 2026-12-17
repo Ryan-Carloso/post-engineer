@@ -15,6 +15,7 @@ export type UserPromptUpdate = Database['public']['Tables']['user_prompts']['Upd
 const USER_PROMPT_LIST_LIMIT = 200;
 
 const COLUMNS = 'id, owner_id, slug, title, body, visibility, kind, verified, created_at, updated_at';
+const SUMMARY_COLUMNS = 'id, owner_id, slug, title, visibility, kind, verified, created_at, updated_at';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -94,7 +95,7 @@ export async function listOwnUserPrompts(
   terms: string[] = [],
   kind?: PromptKind,
 ): Promise<UserPromptRow[]> {
-  const base = db.from('user_prompts').select(COLUMNS).eq('owner_id', ownerId);
+  const base = db.from('user_prompts').select(SUMMARY_COLUMNS).eq('owner_id', ownerId);
   const filtered = kind === undefined ? base : base.eq('kind', kind);
   const { data, error } = await withSearchTerms(filtered, terms)
     .order('created_at', { ascending: false })
@@ -113,7 +114,7 @@ export async function listOwnPromptSlugs(db: Db, ownerId: string, kind?: PromptK
 }
 
 export async function listPublicUserPrompts(db: Db, terms: string[] = [], kind?: PromptKind): Promise<UserPromptRow[]> {
-  const base = db.from('user_prompts').select(COLUMNS).eq('visibility', 'public');
+  const base = db.from('user_prompts').select(SUMMARY_COLUMNS).eq('visibility', 'public');
   const filtered = kind === undefined ? base : base.eq('kind', kind);
   const { data, error } = await withSearchTerms(filtered, terms)
     .order('created_at', { ascending: false })

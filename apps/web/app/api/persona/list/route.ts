@@ -88,7 +88,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
     })),
   );
 
-  return NextResponse.json({ authenticated: true, personas });
+  return NextResponse.json(
+    { authenticated: true, personas },
+    { headers: { 'Cache-Control': 'private, max-age=30' } },
+  );
 }
 
 async function signedPhotoUrl(

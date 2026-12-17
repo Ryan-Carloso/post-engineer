@@ -39,8 +39,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
     const wantsOwn = source === undefined || source === 'own';
     const wantsCommunity = source === undefined || source === 'community';
     const reader = caller.access === 'public' ? null : caller.userId;
-    const own = !wantsOwn || reader === null ? [] : await listOwnUserPrompts(db, reader, terms, kind);
-    const publicPrompts = wantsCommunity ? await listPublicUserPrompts(db, terms, kind) : [];
+    const [own, publicPrompts] = await Promise.all([
+      !wantsOwn || reader === null ? Promise.resolve([]) : listOwnUserPrompts(db, reader, terms, kind),
+      wantsCommunity ? listPublicUserPrompts(db, terms, kind) : Promise.resolve([]),
+    ]);
     const slugOwner = wantsCommunity ? reader : null;
     const ownSlugs =
       slugOwner === null
@@ -52,13 +54,16 @@ async function getHandler(request: Request): Promise<NextResponse> {
     const community = publicPrompts
       .filter((row) => (reader === null || row.owner_id !== reader) && !taken.has(row.slug))
       .map((row) => promptSummaryBody(row, 'community'));
-    return NextResponse.json({
-      success: true,
-      prompts: filterPromptSummaries(
-        [...own.map((row) => promptSummaryBody(row, 'own')), ...community],
-        filter.filter,
-      ),
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        prompts: filterPromptSummaries(
+          [...own.map((row) => promptSummaryBody(row, 'own')), ...community],
+          filter.filter,
+        ),
+      },
+      { headers: { 'Cache-Control': 'private, max-age=30' } },
+    );
   } catch (error) {
     return storeFailure(GET_ROUTE, error);
   }
