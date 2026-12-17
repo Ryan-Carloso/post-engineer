@@ -9,7 +9,8 @@ import PromptsHero from './components/prompts-hero';
 import HubStep from './components/hub-step';
 import SignInCta from './components/sign-in-cta';
 import MyPromptsSection from './components/my-prompts-section';
-import RoleSetupRecipes from './components/role-setup-recipes';
+import WhyMcpSection from './components/why-mcp-section';
+import RoleSetupSection from './components/role-setup-section';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { RecipesSkeleton } from './recipes-skeleton';
 
@@ -45,19 +46,7 @@ export default function RecipesPage() {
     <BoneyardSkeleton name="recipes" loading={false} fallback={<RecipesSkeleton />}>
       <div className="mx-auto flex w-full max-w-375 flex-col gap-8 lg:gap-10">
         <PromptsHero title={t('recipes.title')} subtitle={t('recipes.subtitle')} />
-        <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-bold tracking-tight text-ink">{t('recipes.whyMcpTitle')}</h2>
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <li className="rounded-2xl border border-hairline bg-card p-5">
-              <p className="text-base font-bold text-ink">{t('recipes.whyMcpRoutinesTitle')}</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft">{t('recipes.whyMcpRoutinesBody')}</p>
-            </li>
-            <li className="rounded-2xl border border-hairline bg-card p-5">
-              <p className="text-base font-bold text-ink">{t('recipes.whyMcpAutomationTitle')}</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft">{t('recipes.whyMcpAutomationBody')}</p>
-            </li>
-          </ul>
-        </section>
+        <WhyMcpSection />
         <HubStep number={1} title={t('recipes.stepKeyTitle')} hint={t('recipes.stepKeyHint')}>
           {signedIn ? (
             <ApiKeysSection onKeyCreated={() => setKeyCreations((count) => count + 1)} />
@@ -85,15 +74,7 @@ export default function RecipesPage() {
             <MyPromptsSection />
           </HubStep>
         ) : null}
-        {signedIn ? (
-          <section className="flex flex-col gap-4">
-            <div>
-              <h2 className="text-lg font-bold tracking-tight text-ink">{t('personaPipeline.setupRecipeTitle')}</h2>
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft">{t('personaPipeline.setupRecipeSubtitle')}</p>
-            </div>
-            <RoleSetupRecipes />
-          </section>
-        ) : null}
+        {signedIn ? <RoleSetupSection /> : null}
       </div>
     </BoneyardSkeleton>
   );

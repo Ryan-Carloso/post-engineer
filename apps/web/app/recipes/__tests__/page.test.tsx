@@ -151,6 +151,15 @@ describe('/recipes prompts hub', () => {
     }
   });
 
-
-
+  it('renders the why-MCP and role setup sections with their copy', () => {
+    renderHub(true);
+    expect(screen.getByRole('heading', { name: 'Why MCP-first?' })).toBeInTheDocument();
+    expect(screen.getByText('Routines')).toBeInTheDocument();
+    expect(screen.getByText('Say it once, the agent repeats it.')).toBeInTheDocument();
+    expect(screen.getByText('Automation')).toBeInTheDocument();
+    expect(screen.getByText('Ask your agent, the post shows up.')).toBeInTheDocument();
+    expect(screen.getByText('personaPipeline.setupRecipeTitle')).toBeInTheDocument();
+    expect(screen.getByText('personaPipeline.setupRecipeSubtitle')).toBeInTheDocument();
+    expect(screen.getByTestId('role-setup-recipes')).toBeInTheDocument();
+  });
 });
