@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { after } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import { isSocialProvider } from '@/lib/providers/registry';
@@ -12,6 +13,8 @@ import {
   type LiveFilter,
   type LivePost,
   type LiveReading,
+  type LiveRefresh,
+  type LiveRefreshOptions,
   type LiveTarget,
 } from './live-counts';
 import { METRICS_NONE, numericOrNull, type LiveCountView } from './metrics-query';
@@ -26,6 +29,22 @@ export interface LivePostScope {
   personaId: string | null;
   personaIds: ReadonlyArray<string> | null;
   postId?: string;
+}
+
+export interface LiveCountsOptions {
+  refresh?: LiveRefresh;
+}
+
+function scheduleRefresh(task: () => Promise<void>): void {
+  try {
+    after(task);
+  } catch {
+    void task();
+  }
+}
+
+function refreshOptions(options: LiveCountsOptions): LiveRefreshOptions {
+  return { refresh: options.refresh ?? 'inline', schedule: scheduleRefresh };
 }
 
 async function readSchedulePersonas(
@@ -230,9 +249,10 @@ export async function liveCountsForPosts(
   userId: string,
   posts: readonly LivePost[],
   filter: LiveFilter,
+  options: LiveCountsOptions = {},
 ): Promise<LiveCountView[]> {
   try {
-    return await readLiveCounts(liveDeps(supabase), userId, posts, filter);
+    return await readLiveCounts(liveDeps(supabase), userId, posts, filter, refreshOptions(options));
   } catch (error) {
     logger.warn('[metrics-live] live counts unavailable', {
       error: error instanceof Error ? error.message : String(error),
@@ -246,6 +266,7 @@ export async function liveCountsFor(
   userId: string,
   scope: LivePostScope,
   filter: LiveFilter,
+  options: LiveCountsOptions = {},
 ): Promise<LiveCountView[]> {
   let posts: LivePost[];
   try {
@@ -256,7 +277,7 @@ export async function liveCountsFor(
     });
     return [];
   }
-  return liveCountsForPosts(supabase, userId, posts, filter);
+  return liveCountsForPosts(supabase, userId, posts, filter, options);
 }
 
 export async function youtubeSeriesFor(
@@ -264,6 +285,7 @@ export async function youtubeSeriesFor(
   userId: string,
   posts: readonly LivePost[],
   accountId: string | null,
+  options: LiveCountsOptions = {},
 ): Promise<TargetSeries[]> {
-  return readYouTubeSeries(seriesDeps(supabase), userId, posts, { accountId });
+  return readYouTubeSeries(seriesDeps(supabase), userId, posts, { accountId }, refreshOptions(options));
 }
