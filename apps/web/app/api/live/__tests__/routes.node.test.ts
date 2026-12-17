@@ -100,6 +100,28 @@ beforeEach(() => {
 });
 
 describe('live routes', () => {
+  it('forwards a kick destination categoryId to the service and rejects it elsewhere', async () => {
+    const response = await createLive(
+      post('https://post-engineer.test/api/live', {
+        title: 'Kick live',
+        destinations: [{ provider: 'kick', accountId: '12345', categoryId: 15 }],
+      }),
+    );
+    expect(response.status).toBe(201);
+    expect(service.create).toHaveBeenCalledWith(
+      { userId: 'user-1', scopedPersonaIds: null },
+      { title: 'Kick live', destinations: [{ provider: 'kick', accountId: '12345', categoryId: 15 }] },
+    );
+    const rejected = await createLive(
+      post('https://post-engineer.test/api/live', {
+        title: 'Live',
+        destinations: [{ provider: 'youtube', accountId: 'channel-1', categoryId: 15 }],
+      }),
+    );
+    expect(rejected.status).toBe(400);
+    expect(service.create).toHaveBeenCalledTimes(1);
+  });
+
   it('creates a live session with its own rate-limit profile and no stream keys in the response', async () => {
     const response = await createLive(
       post('https://post-engineer.test/api/live', {
