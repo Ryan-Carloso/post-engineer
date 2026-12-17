@@ -17,7 +17,7 @@ export default async function OAuthConsentPage({
 
   const keys = await getOAuthKeys().catch(() => null);
   const claims = token && keys ? await verifyConsentRequest(keys, token).catch(() => null) : null;
-  if (!claims) {
+  if (!claims || !token) {
     redirect('/landing');
   }
 

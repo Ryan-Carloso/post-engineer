@@ -8,7 +8,7 @@ export function OAuthConsentCard({
   email,
   scopes,
 }: {
-  token: string | undefined;
+  token: string;
   displayName: string;
   email: string | undefined;
   scopes: string[];
