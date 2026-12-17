@@ -431,7 +431,7 @@ function LifeWindowListBody({ model }: { model: PerformanceModel }): React.React
   );
 }
 
-function ReconnectBanner(): React.ReactElement {
+export function ReconnectBanner(): React.ReactElement {
   const { t } = useI18n();
   return (
     <section role="status" className="flex flex-col gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between">
