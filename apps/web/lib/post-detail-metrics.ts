@@ -114,8 +114,8 @@ export async function readLivePostMetrics(userId: string, post: LivePost): Promi
   const supabase = createSupabaseServiceClient();
   const filter = { provider: null, accountId: null };
   const [live, dailyMetrics] = await Promise.all([
-    liveCountsForPosts(supabase, userId, [post], filter),
-    youtubeSeriesFor(supabase, userId, [post], null)
+    liveCountsForPosts(supabase, userId, [post], filter, { refresh: 'background' }),
+    youtubeSeriesFor(supabase, userId, [post], null, { refresh: 'background' })
       .then(dailyMetricsFromSeries)
       .catch((error: unknown) => {
         logger.warn('[post-detail] YouTube daily series unavailable', {

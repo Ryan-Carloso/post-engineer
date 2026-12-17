@@ -63,4 +63,29 @@ describe('readYouTubeSeries', () => {
     expect(await readYouTubeSeries(deps, 'user-1', [])).toEqual([]);
     expect(claim).not.toHaveBeenCalled();
   });
+
+  it('returns the stored series and hands the claimed refresh to the scheduler in the background', async () => {
+    const stored: StoredSeries[] = [
+      { postId: 'a', provider: 'youtube', externalId: 'avid', days: [{ date: '2026-12-10', views: 1, likes: 0, comments: 0 }], fetchedAt: '2026-12-10T23:30:00.000Z' },
+    ];
+    const deps: SeriesDeps = {
+      claim: vi.fn(async (_userId: string, targets: LiveTarget[]) => new Set(targets.map(liveKey))),
+      readSeries: vi.fn(async () => stored),
+      fetchSeries: vi.fn(async () => [{ date: '2026-12-10', views: 9, likes: 1, comments: 0 }]),
+      saveSeries: vi.fn(async () => undefined),
+      resolveTarget: vi.fn(async (_userId, target) => target),
+      now: () => new Date('2026-12-11T00:00:00.000Z'),
+      logger: { warn: vi.fn() },
+    };
+    const scheduled: Array<() => Promise<void>> = [];
+    const result = await readYouTubeSeries(deps, 'user-1', [post('a')], { accountId: null }, {
+      refresh: 'background',
+      schedule: (task) => scheduled.push(task),
+    });
+    expect(result.map((entry) => [entry.target.postId, entry.days?.[0]?.views])).toEqual([['a', 1]]);
+    expect(scheduled).toHaveLength(1);
+    expect(deps.fetchSeries).not.toHaveBeenCalled();
+    await scheduled[0]();
+    expect(deps.fetchSeries).toHaveBeenCalledTimes(1);
+  });
 });

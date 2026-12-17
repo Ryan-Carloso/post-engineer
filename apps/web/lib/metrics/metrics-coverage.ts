@@ -145,14 +145,29 @@ export function computeCoverage(input: {
   return { items: items.slice(0, METRICS_ROW_LIMIT), networks: coverageNetworks(counts), truncated, unknownProviders };
 }
 
-function settled<R extends { data: unknown; error: { message: string } | null }>(
-  query: PromiseLike<R> | null,
-): Promise<R> | null {
-  if (query === null) return null;
-  return Promise.resolve(query).catch((error: unknown) => ({
-    data: null,
-    error: { message: error instanceof Error ? error.message : String(error) },
-  }) as R);
+interface CoverageRpcPayload {
+  posts: Record<string, unknown>[];
+  done: unknown[];
+  rows: Record<string, unknown>[];
+  postsTruncated: boolean;
+}
+
+function asRecord(entry: unknown): Record<string, unknown> {
+  return typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {};
+}
+
+function recordsOf(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.map(asRecord) : [];
+}
+
+function parseCoveragePayload(data: unknown): CoverageRpcPayload {
+  const record = asRecord(data);
+  return {
+    posts: recordsOf(record.posts),
+    done: Array.isArray(record.done) ? record.done : [],
+    rows: recordsOf(record.rows),
+    postsTruncated: record.posts_truncated === true,
+  };
 }
 
 export async function fetchCoverage(
@@ -164,99 +179,41 @@ export async function fetchCoverage(
 ): Promise<{ items: CoverageItem[]; networks: CoverageNetworkTotal[]; truncated: boolean }> {
   if (isHistoryMetricsWindow(query.window)) return { items: [], networks: [], truncated: false };
   const cutoff = new Date(now.getTime() - METRICS_WINDOW_LOOKBACK_HOURS * 60 * 60 * 1000);
-  let postSelect = supabase
-    .from('scheduled_posts')
-    .select('id, schedule_id, user_id, status, published_at, publish_outcomes')
-    .eq('user_id', userId)
-    .eq('status', 'published')
-    .gte('published_at', cutoff.toISOString());
-  if (query.postId !== null) postSelect = postSelect.eq('id', query.postId);
-  const { data: postData, error: postError } = await postSelect
-    .order('published_at', { ascending: false })
-    .order('id', { ascending: true })
-    .limit(METRICS_ROW_LIMIT + 1);
-  if (postError) throw new Error(`coverage posts lookup failed: ${postError.message}`);
-  const postRecords = Array.isArray(postData) ? postData : [];
-  if (postRecords.length === 0) return { items: [], networks: [], truncated: false };
-  const postsTruncated = postRecords.length > METRICS_ROW_LIMIT;
-
-  const scheduleIds = [...new Set(postRecords
-    .map((record) => (typeof record.schedule_id === 'string' ? record.schedule_id : null))
-    .filter((id): id is string => id !== null))];
-  const postIds: string[] = [];
-  for (const record of postRecords.slice(0, METRICS_ROW_LIMIT)) {
-    if (typeof record.id === 'string' && typeof record.published_at === 'string') {
-      postIds.push(record.id);
-    }
-  }
-
-  const scheduleQuery = scheduleIds.length > 0
-    ? supabase
-      .from('schedules')
-      .select('id, persona_id')
-      .eq('user_id', userId)
-      .in('id', scheduleIds)
-      .limit(scheduleIds.length)
-    : null;
-  const doneQuery = postIds.length > 0
-    ? supabase
-      .from('post_metrics_done')
-      .select('post_id')
-      .eq('metrics_window', query.window)
-      .in('post_id', postIds)
-      .limit(METRICS_ROW_LIMIT + 1)
-    : null;
-  const rowsQuery = postIds.length > 0
-    ? supabase
-      .from('post_metrics')
-      .select('post_id, provider, external_id')
-      .eq('user_id', userId)
-      .eq('metrics_window', query.window)
-      .in('post_id', postIds)
-      .order('collected_at', { ascending: false })
-      .limit(COVERAGE_ROWS_LIMIT)
-    : null;
-
-  const [scheduleResult, doneResult, rowResult] = await Promise.all([
-    settled(scheduleQuery),
-    settled(doneQuery),
-    settled(rowsQuery),
-  ]);
-
-  const personaBySchedule = new Map<string, string | null>();
-  if (scheduleResult !== null) {
-    if (scheduleResult.error) throw new Error(`coverage schedules lookup failed: ${scheduleResult.error.message}`);
-    for (const record of Array.isArray(scheduleResult.data) ? scheduleResult.data : []) {
-      if (typeof record.id === 'string') {
-        personaBySchedule.set(record.id, typeof record.persona_id === 'string' ? record.persona_id : null);
-      }
-    }
-  }
+  const { data, error } = await supabase.rpc('get_metrics_coverage', {
+    p_user_id: userId,
+    p_metrics_window: query.window,
+    p_since: cutoff.toISOString(),
+    p_post_id: query.postId,
+  });
+  if (error) throw new Error(`coverage lookup failed: ${error.message}`);
+  const payload = parseCoveragePayload(data);
+  if (payload.posts.length === 0) return { items: [], networks: [], truncated: false };
+  const postsTruncated = payload.postsTruncated || payload.posts.length > METRICS_ROW_LIMIT;
 
   const posts: CoveragePostInput[] = [];
-  for (const record of postRecords.slice(0, METRICS_ROW_LIMIT)) {
+  const postIds: string[] = [];
+  for (const record of payload.posts.slice(0, METRICS_ROW_LIMIT)) {
     if (typeof record.id !== 'string' || typeof record.published_at !== 'string') {
       logger.warn('[metrics-coverage] skipped post with missing id or published_at', { postId: record.id });
       continue;
     }
+    postIds.push(record.id);
     posts.push({
       id: record.id,
-      personaId: typeof record.schedule_id === 'string' ? (personaBySchedule.get(record.schedule_id) ?? null) : null,
+      personaId: typeof record.persona_id === 'string' ? record.persona_id : null,
       publishedAt: record.published_at,
-      outcomes: Array.isArray(record.publish_outcomes) ? record.publish_outcomes : [],
+      outcomes: Array.isArray(record.outcomes) ? record.outcomes : [],
     });
   }
   if (postIds.length === 0) return { items: [], networks: [], truncated: postsTruncated };
 
-  if (doneResult?.error) throw new Error(`coverage done lookup failed: ${doneResult.error.message}`);
   const donePostIds = new Set<string>();
-  for (const record of Array.isArray(doneResult?.data) ? doneResult.data : []) {
-    if (typeof record.post_id === 'string') donePostIds.add(record.post_id);
+  for (const postId of payload.done) {
+    if (typeof postId === 'string') donePostIds.add(postId);
   }
 
-  if (rowResult?.error) throw new Error(`coverage rows lookup failed: ${rowResult.error.message}`);
   const rows: CoverageRowInput[] = [];
-  for (const record of Array.isArray(rowResult?.data) ? rowResult.data : []) {
+  for (const record of payload.rows) {
     if (
       typeof record.post_id !== 'string'
       || !isSocialProvider(record.provider)
@@ -271,7 +228,7 @@ export async function fetchCoverage(
       externalId: record.external_id,
     });
   }
-  if (Array.isArray(rowResult?.data) && rowResult.data.length >= COVERAGE_ROWS_LIMIT) {
+  if (payload.rows.length >= COVERAGE_ROWS_LIMIT) {
     logger.warn('[metrics-coverage] rows read hit its cap; coverage may overstate missing snapshots', {
       userId,
       window: query.window,

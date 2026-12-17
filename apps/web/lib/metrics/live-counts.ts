@@ -52,6 +52,22 @@ export interface LiveCountsDeps {
   logger: LiveLogger;
 }
 
+export type LiveRefresh = 'inline' | 'background';
+
+export interface LiveRefreshOptions {
+  refresh?: LiveRefresh;
+  schedule?: (task: () => Promise<void>) => void;
+}
+
+export async function dispatchRefresh(refresh: () => Promise<void>, options: LiveRefreshOptions): Promise<void> {
+  if (options.refresh !== 'background') {
+    await refresh();
+    return;
+  }
+  const schedule = options.schedule ?? ((task: () => Promise<void>): void => void task());
+  schedule(refresh);
+}
+
 const NO_FILTER: LiveFilter = { provider: null, accountId: null };
 
 export function liveKey(target: { postId: string; provider: string; externalId: string }): string {
@@ -149,17 +165,20 @@ export async function readLiveCounts(
   userId: string,
   posts: readonly LivePost[],
   filter: LiveFilter = NO_FILTER,
+  options: LiveRefreshOptions = {},
 ): Promise<LiveCountView[]> {
   const targets = liveTargets(posts.slice(0, LIVE_MAX_POSTS), filter);
   if (targets.length === 0) return [];
   const startedAt = deps.now();
   const claimed = await deps.claim(userId, targets, startedAt);
   const stale = targets.filter((target) => claimed.has(liveKey(target)));
-  await runWithinBudget(stale, (target) => refreshOne(deps, userId, target), {
-    now: deps.now,
-    startedAt,
-    budgetMs: LIVE_BUDGET_MS,
-  });
+  await dispatchRefresh(async () => {
+    await runWithinBudget(stale, (target) => refreshOne(deps, userId, target), {
+      now: deps.now,
+      startedAt,
+      budgetMs: LIVE_BUDGET_MS,
+    });
+  }, options);
   const readings = await deps.readLatest(userId, [...new Set(targets.map((target) => target.postId))]);
   const byKey = new Map(readings.map((reading) => [liveKey(reading), reading]));
   return targets.map((target) => toView(target, byKey.get(liveKey(target))));
