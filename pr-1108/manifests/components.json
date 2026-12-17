@@ -1,6 +1,16 @@
 {
   "v": 1,
   "components": {
+    "pages-accounts": {
+      "id": "pages-accounts",
+      "name": "Accounts",
+      "docgen": {
+        "$ref": "../services/core/docgen/pages-accounts.json#/components/pages-accounts"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/pages-accounts.json#/components/pages-accounts"
+      }
+    },
     "components": {
       "id": "components",
       "name": "Components",
