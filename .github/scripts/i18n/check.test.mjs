@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, afterEach } from 'node:test';
-import { parseLocaleContent, run } from './check.mjs';
+import { buildTree, parseLocaleContent, run } from './check.mjs';
 
 const roots = [];
 afterEach(() => {
@@ -137,6 +137,20 @@ describe('parseLocaleContent', () => {
     const tree = parsed.exports.get('apiKeysEn2');
     assert.deepEqual(tree.order, ['own', 'toolA']);
     assert.equal(tree.entries.get('toolA').kind, 'string');
+  });
+
+  it('fails fast on an unterminated block comment instead of looping', () => {
+    const parsed = parseLocaleContent("export const xEn = {\n  /* unterminated\n  a: 'A',\n};\n", 'x.ts', () => null);
+    assert.ok(parsed.duplicates.some((d) => d.note.includes('unterminated block comment')), JSON.stringify(parsed.duplicates));
+    assert.equal(parsed.exports.has('xEn'), false);
+  });
+
+  it('fails fast on an unterminated array instead of looping', () => {
+    const src = "const x = ['a', 'b'";
+    assert.throws(
+      () => buildTree("['a', 'b'", src, src.indexOf('['), () => null, 'x.ts', []),
+      /unterminated array/,
+    );
   });
 
   it('extracts placeholders and template expressions', () => {

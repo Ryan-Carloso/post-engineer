@@ -36,7 +36,12 @@ function skipWsComments(src, i) {
   for (;;) {
     while (i < src.length && /\s/.test(src[i])) i++;
     if (src[i] === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
-    if (src[i] === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i) + 2; continue; }
+    if (src[i] === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i);
+      if (end === -1) throw new Error(`unterminated block comment at offset ${i}`);
+      i = end + 2;
+      continue;
+    }
     return i;
   }
 }
@@ -93,10 +98,12 @@ function parseArrayItems(src, openIdx) {
   let i = openIdx + 1;
   for (;;) {
     i = skipWsComments(src, i);
+    if (i >= src.length) throw new Error('unterminated array');
     if (src[i] === ']') return items;
     if (src[i] === ',') { i++; continue; }
     const start = i;
     i = scanValueEnd(src, i);
+    if (i === start) throw new Error(`unexpected character ${JSON.stringify(src[i])} at offset ${i}`);
     items.push(src.slice(start, i).trim());
   }
 }
@@ -189,10 +196,10 @@ export function parseLocaleContent(content, file, resolveImport) {
     const name = m[2];
     const valueStart = m.index + m[0].length;
     if (content[valueStart] !== '{' && content[valueStart] !== '[') continue;
-    const end = scanValueEnd(content, valueStart);
-    const raw = content.slice(valueStart, end);
     let tree;
     try {
+      const end = scanValueEnd(content, valueStart);
+      const raw = content.slice(valueStart, end);
       tree = buildTree(raw, content, valueStart, (n) => resolveIdent(n), file, duplicates);
     } catch (err) {
       duplicates.push({ file, key: name, line: lineOf(content, m.index), note: `unparsable value: ${err.message}` });
