@@ -175,6 +175,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
         cy.stub(win.navigator.clipboard, 'writeText').resolves();
       },
     });
+    cy.get('[data-testid="nav-brand"]', { timeout: 15_000 });
     cy.get('[data-testid="copy-mcp-prompt-btn"]', { timeout: 15_000 })
       .scrollIntoView()
       .should('be.visible')
