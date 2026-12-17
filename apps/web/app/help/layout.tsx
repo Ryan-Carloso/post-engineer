@@ -1,10 +1,5 @@
-import SiteFooter from '@/components/site-footer';
+import DocsFrame from '@/components/docs-frame';
 
 export default function HelpLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen flex-col bg-surface">
-      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-16">{children}</main>
-      <SiteFooter />
-    </div>
-  );
+  return <DocsFrame>{children}</DocsFrame>;
 }

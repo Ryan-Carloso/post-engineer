@@ -8,16 +8,17 @@ const meta = {
 export default meta;
 
 const QUEUE = [
-  'landing — extrair seções inline de app/landing/page.tsx',
-  'login — página e estados de erro',
-  '(main) posts — calendário, posts/new, posts/[id], posts/review, posts/scripts',
-  '(main) accounts e account — seções por provedor',
-  '(main) personas e personas/[id]/[step] — editor e pipeline',
-  '(main) persona — editor legado',
-  '(main) metrics — dashboard e gráficos',
-  'recipes e recipes/[slug]',
-  'docs e help — DocArticle',
-  'oauth/consent, privacy e terms — LegalPage',
+  'landing — seções extraídas e stories em Pages/Landing',
+  'login — chrome, OAuth e senha em Pages/Login',
+  '(main) posts — detalhe extraído e avisos em Pages/Posts',
+  '(main) accounts e account — seções por provedor em Pages/Accounts',
+  '(main) personas e personas/[id]/[step] — lista e kit em Pages/Personas',
+  '(main) persona — editor legado em Pages/Persona editor',
+  '(main) metrics — folhas de gráfico e tabelas em Pages/Metrics',
+  'recipes e recipes/[slug] — hub e linhas em Pages/Recipes',
+  'docs e help — DocArticle e DocsFrame em Pages/Docs e Help',
+  'oauth/consent, privacy e terms — Pages/Legal e Consent',
+  'componentes presos a dados/sessão — api-keys, app-shell, account-panel e calendário em Data-bound, com mocks dedicados de API e sessão',
 ];
 
 const COVERED = [
@@ -52,14 +53,14 @@ export const Coverage: StoryObj = {
         </ul>
       </div>
       <div>
-        <h2 className="text-base font-semibold text-primary">Fila: um PR por página</h2>
+        <h2 className="text-base font-semibold text-primary">Um PR por página</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           {QUEUE.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ol>
         <p className="mt-2 text-sm text-muted-text">
-          Cada PR de página extrai as peças inline para componentes nomeados, adiciona as stories delas e mantém o
+          Cada PR de página extraiu as peças inline para componentes nomeados, adicionou as stories delas e manteve o
           comportamento igual, com testes verdes.
         </p>
       </div>
