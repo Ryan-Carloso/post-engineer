@@ -38,6 +38,12 @@ jobs:
       - name: No dead shared contract exports
         run: node .github/scripts/dead-code/contracts.mjs
 
+      - name: No unreferenced public assets
+        run: node .github/scripts/dead-code/assets.mjs
+
+      - name: No dead CSS classes, utilities or keyframes
+        run: node .github/scripts/dead-code/css.mjs
+
   python:
     runs-on: ubuntu-latest
     timeout-minutes: 10
