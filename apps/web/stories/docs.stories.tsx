@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import DocsFrame from '@/components/docs-frame';
+import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import DocArticle from '@/components/ui/doc-article';
 import { docsIndex } from '@/lib/docs/content/docs-index';
 import { helpIndex } from '@/lib/docs/content/help-index';
@@ -28,7 +29,7 @@ const ALL_BLOCKS: DocPage = {
     { kind: 'code', language: 'bash', code: 'pnpm storybook:web' },
     { kind: 'link', href: { en: '/docs/mcp' }, text: { en: 'Internal link' } },
     { kind: 'link', href: { en: 'https://example.com/docs' }, text: { en: 'External link' } },
-    { kind: 'providerList', providers: ['youtube', 'bluesky', 'linkedin'] },
+    { kind: 'providerList', providers: PUBLIC_PROVIDERS },
     { kind: 'toolList' },
   ],
 };
