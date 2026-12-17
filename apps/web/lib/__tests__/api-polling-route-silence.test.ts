@@ -8,6 +8,7 @@ const apiDir = join(findRepoRoot(import.meta.url), 'apps', 'web', 'app', 'api');
 const POLLING_ROUTE_LABELS = new Set([
   'GET /api/account',
   'GET /api/persona/list',
+  'GET /api/pipeline/items',
   'GET /api/posts/[id]',
   'GET /api/prompts',
   'GET /api/schedule',
@@ -55,16 +56,32 @@ interface WrappedCall {
   file: string;
   label: string;
   text: string;
+  searchText: string;
+}
+
+function resolveConstObjects(text: string, constObjects: Map<string, string>): string[] {
+  return [...text.matchAll(/[A-Za-z_$][\w$]*/g)]
+    .map((m) => constObjects.get(m[0]))
+    .filter((value): value is string => value !== undefined);
+}
+
+function collectConstMaps(content: string): { strings: Map<string, string>; objects: Map<string, string> } {
+  const strings = new Map<string, string>();
+  for (const m of content.matchAll(/const ([A-Za-z_$][\w$]*) = '([^']+)'/g)) {
+    strings.set(m[1], m[2]);
+  }
+  const objects = new Map<string, string>();
+  for (const m of content.matchAll(/const ([A-Za-z_$][\w$]*) = (\{[^}]*\})/g)) {
+    objects.set(m[1], m[2]);
+  }
+  return { strings, objects };
 }
 
 function collectWrappedCalls(): WrappedCall[] {
   const calls: WrappedCall[] = [];
   for (const file of collectRouteFiles(apiDir)) {
     const content = readFileSync(file, 'utf8');
-    const constStrings = new Map<string, string>();
-    for (const m of content.matchAll(/const ([A-Za-z_$][\w$]*) = '([^']+)'/g)) {
-      constStrings.set(m[1], m[2]);
-    }
+    const { strings: constStrings, objects: constObjects } = collectConstMaps(content);
     for (const text of extractWrapperCalls(content)) {
       const m = /withApiErrorReporting\(\s*(?:'([^']+)'|([A-Za-z_$][\w$]*))/.exec(text);
       const label = m === null
@@ -75,14 +92,20 @@ function collectWrappedCalls(): WrappedCall[] {
       if (label === undefined) {
         throw new Error(`${relative(apiDir, file)}: unresolvable withApiErrorReporting label`);
       }
-      calls.push({ file: relative(apiDir, file), label, text });
+      const resolvedObjects = resolveConstObjects(text, constObjects);
+      calls.push({
+        file: relative(apiDir, file),
+        label,
+        text,
+        searchText: [text, ...resolvedObjects].join('\n'),
+      });
     }
   }
   return calls;
 }
 
 const wrappedCalls = collectWrappedCalls();
-const silenced = wrappedCalls.filter((call) => /reportSuccess\s*:\s*false/.test(call.text));
+const silenced = wrappedCalls.filter((call) => /reportSuccess\s*:\s*false/.test(call.searchText));
 
 describe('api polling-route silence', () => {
   it('every polling route opts out of the 2xx success event', () => {
@@ -94,7 +117,7 @@ describe('api polling-route silence', () => {
         continue;
       }
       for (const call of calls) {
-        if (!/reportSuccess\s*:\s*false/.test(call.text)) {
+        if (!/reportSuccess\s*:\s*false/.test(call.searchText)) {
           missing.push(`${call.file}: ${label} reports a success event per poll`);
         }
       }
