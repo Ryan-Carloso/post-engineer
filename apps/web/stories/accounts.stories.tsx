@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { AccountTitle } from '@/app/(main)/account/account-title';
 import { AccountsHeader } from '@/app/(main)/accounts/accounts-header';
 import { LinkedinAccountCard } from '@/app/(main)/accounts/linkedin-account-card';
-import { MetaRestrictedNotice } from '@/app/(main)/accounts/meta-restricted-notice';
+import { MetaRestrictedNotice } from '@/app/(main)/accounts/page';
 import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts-section';
 import AccountCard from '@/components/account-card';
 
