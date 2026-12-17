@@ -1,0 +1,1 @@
+import{r as a,j as c}from"./iframe-D1eUwDkm.js";const x=a.forwardRef(function({href:r,children:e,prefetch:p,replace:l,scroll:n,legacyBehavior:f,...t},o){return c.jsx("a",{href:typeof r=="string"?r:"#",ref:o,...t,children:e})});export{x as L};

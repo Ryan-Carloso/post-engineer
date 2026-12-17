@@ -1,0 +1,101 @@
+{
+  "components": {
+    "pages-metrics": {
+      "id": "pages-metrics",
+      "name": "Metrics",
+      "path": "./stories/metrics.stories.tsx",
+      "import": "import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';\nimport { Button } from '@/components/ui/button';\nimport { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';\nimport { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';\nimport { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';\nimport { MetricsRow } from '@/app/(main)/metrics/metrics-row';\nimport { MetricsStatePanel } from '@/app/(main)/metrics/metrics-state-panel';\nimport { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';\nimport { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';\nimport { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';\nimport { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';",
+      "stories": {
+        "pages-metrics--state-panel": {
+          "id": "pages-metrics--state-panel",
+          "name": "MetricsStatePanel",
+          "snippet": "const StatePanel = ({ tone, message }) => (\n  <MetricsStatePanel tone={tone} message={message} action={tone === 'error' ? <Button size=\"sm\">Tentar de novo</Button> : undefined} />\n);",
+          "template": [
+            "const StatePanel = ({ tone, message }) => (\n  <MetricsStatePanel tone={tone} message={message} action={tone === 'error' ? <Button size=\"sm\">Tentar de novo</Button> : undefined} />\n);"
+          ]
+        },
+        "pages-metrics--reconnect": {
+          "id": "pages-metrics--reconnect",
+          "name": "ReconnectBanner",
+          "snippet": "const Reconnect = () => <ReconnectBanner />;",
+          "template": [
+            "const Reconnect = () => <ReconnectBanner />;"
+          ]
+        },
+        "pages-metrics--drop-note": {
+          "id": "pages-metrics--drop-note",
+          "name": "RetentionDropNote",
+          "snippet": "const DropNote = ({ hasDrop }) => (\n  <RetentionDropNote\n    drop={hasDrop ? { atRatio: 0.42, atSeconds: 95, fromWatch: 0.68, toWatch: 0.41, phase: 'middle' } : null}\n  />\n);",
+          "template": [
+            "const DropNote = ({ hasDrop }) => (\n  <RetentionDropNote\n    drop={hasDrop ? { atRatio: 0.42, atSeconds: 95, fromWatch: 0.68, toWatch: 0.41, phase: 'middle' } : null}\n  />\n);"
+          ]
+        },
+        "pages-metrics--view-toggle": {
+          "id": "pages-metrics--view-toggle",
+          "name": "MetricsViewToggle",
+          "snippet": "const ViewToggle = () => <ViewToggleDemo />;",
+          "template": [
+            "const ViewToggle = () => <ViewToggleDemo />;"
+          ]
+        },
+        "pages-metrics--live-card": {
+          "id": "pages-metrics--live-card",
+          "name": "MetricsLiveCard",
+          "snippet": "const LiveCard = () => (\n  <div style={{ maxWidth: 560 }}>\n    <MetricsLiveCard\n      live={LIVE}\n      accountLabel={(id) => (id === 'UC1' ? 'Chan One' : '@conta')}\n      formatNumber={(value) => value.toLocaleString('pt-BR')}\n      formatDateTime={(iso) => iso.slice(0, 10)}\n    />\n  </div>\n);",
+          "template": [
+            "const LiveCard = () => (\n  <div style={{ maxWidth: 560 }}>\n    <MetricsLiveCard\n      live={LIVE}\n      accountLabel={(id) => (id === 'UC1' ? 'Chan One' : '@conta')}\n      formatNumber={(value) => value.toLocaleString('pt-BR')}\n      formatDateTime={(iso) => iso.slice(0, 10)}\n    />\n  </div>\n);"
+          ]
+        },
+        "pages-metrics--row": {
+          "id": "pages-metrics--row",
+          "name": "MetricsRow",
+          "snippet": "const Row = () => (\n  <ul style={{ maxWidth: 640 }}>\n    <MetricsRow\n      row={ROW}\n      title=\"myth\"\n      subtitle=\"Alpha · Chan One\"\n      formatNumber={(value) => value.toLocaleString('pt-BR')}\n      formatDate={() => '21 de out. de 2026'}\n      note=\"Sem nota\"\n    />\n  </ul>\n);",
+          "template": [
+            "const Row = () => (\n  <ul style={{ maxWidth: 640 }}>\n    <MetricsRow\n      row={ROW}\n      title=\"myth\"\n      subtitle=\"Alpha · Chan One\"\n      formatNumber={(value) => value.toLocaleString('pt-BR')}\n      formatDate={() => '21 de out. de 2026'}\n      note=\"Sem nota\"\n    />\n  </ul>\n);"
+          ]
+        },
+        "pages-metrics--prompt-row-story": {
+          "id": "pages-metrics--prompt-row-story",
+          "name": "PromptRow (experiments)",
+          "snippet": "const PromptRowStory = () => (\n  <ul style={{ maxWidth: 640 }}>\n    <PromptRow prompt={PROMPT} baselineViews={200} formatNumber={(value) => String(value)} />\n  </ul>\n);",
+          "template": [
+            "const PromptRowStory = () => (\n  <ul style={{ maxWidth: 640 }}>\n    <PromptRow prompt={PROMPT} baselineViews={200} formatNumber={(value) => String(value)} />\n  </ul>\n);"
+          ]
+        },
+        "pages-metrics--experiments-account": {
+          "id": "pages-metrics--experiments-account",
+          "name": "ExperimentsAccountCard",
+          "snippet": "const ExperimentsAccount = () => (\n  <div style={{ maxWidth: 640 }}>\n    <ExperimentsAccountCard\n      account={{ provider: 'youtube', accountId: 'UC1', videos: 4, baselineViews: 200, prompts: [PROMPT] }}\n      accountLabel=\"Chan One\"\n      formatNumber={(value) => String(value)}\n    />\n  </div>\n);",
+          "template": [
+            "const ExperimentsAccount = () => (\n  <div style={{ maxWidth: 640 }}>\n    <ExperimentsAccountCard\n      account={{ provider: 'youtube', accountId: 'UC1', videos: 4, baselineViews: 200, prompts: [PROMPT] }}\n      accountLabel=\"Chan One\"\n      formatNumber={(value) => String(value)}\n    />\n  </div>\n);"
+          ]
+        },
+        "pages-metrics--dot-plot": {
+          "id": "pages-metrics--dot-plot",
+          "name": "PromptViewsPlot",
+          "snippet": "const DotPlot = () => (\n  <PromptViewsPlot views={[120, 340, 210, 980]} medianViews={275} baselineViews={200} label=\"Visualizações por vídeo\" medianLabel=\"Mediana\" baselineLabel=\"Base\" />\n);",
+          "template": [
+            "const DotPlot = () => (\n  <PromptViewsPlot views={[120, 340, 210, 980]} medianViews={275} baselineViews={200} label=\"Visualizações por vídeo\" medianLabel=\"Mediana\" baselineLabel=\"Base\" />\n);"
+          ]
+        },
+        "pages-metrics--filter-chips": {
+          "id": "pages-metrics--filter-chips",
+          "name": "ActiveFilterChips",
+          "snippet": "const FilterChips = () => (\n  <ActiveFilterChips\n    filters={[{ key: 'provider', label: 'YouTube' }]}\n    onRemove={() => undefined}\n    onClearAll={() => undefined}\n  />\n);",
+          "template": [
+            "const FilterChips = () => (\n  <ActiveFilterChips\n    filters={[{ key: 'provider', label: 'YouTube' }]}\n    onRemove={() => undefined}\n    onClearAll={() => undefined}\n  />\n);"
+          ]
+        },
+        "pages-metrics--chart-states": {
+          "id": "pages-metrics--chart-states",
+          "name": "ChartState + TruncatedCaption",
+          "snippet": "const ChartStates = () => (\n  <div className=\"space-y-4\" style={{ maxWidth: 560 }}>\n    <ChartState isLoading={false} isError={false} isEmpty onRetry={() => undefined}>\n      <p className=\"text-sm text-muted-text\">conteúdo</p>\n    </ChartState>\n    <TruncatedCaption truncated limit={50} />\n  </div>\n);",
+          "template": [
+            "const ChartStates = () => (\n  <div className=\"space-y-4\" style={{ maxWidth: 560 }}>\n    <ChartState isLoading={false} isError={false} isEmpty onRetry={() => undefined}>\n      <p className=\"text-sm text-muted-text\">conteúdo</p>\n    </ChartState>\n    <TruncatedCaption truncated limit={50} />\n  </div>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
