@@ -23,6 +23,10 @@ const config: StorybookConfig = {
           find: /^posthog-node$/,
           replacement: path.join(webRoot, 'lib/server-only-browser-stub.ts'),
         },
+        {
+          find: /^@\/lib\/publish-usage-action$/,
+          replacement: path.join(webRoot, '.storybook/mocks/publish-usage.ts'),
+        },
         { find: /^next\/image$/, replacement: path.join(webRoot, '.storybook/mocks/next-image.tsx') },
         { find: /^next\/link$/, replacement: path.join(webRoot, '.storybook/mocks/next-link.tsx') },
         {
