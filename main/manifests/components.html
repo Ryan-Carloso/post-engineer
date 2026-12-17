@@ -620,17 +620,344 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">11/11 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">11/11 infos</a><span class="filter-pill ok" aria-disabled="true">96 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">13/13 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">13/13 infos</a><span class="filter-pill ok" aria-disabled="true">113 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.5s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.2s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
       
+<article
+  id="pages-accounts"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Accounts">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Accounts</h2>
+      <div class="badges">
+        <label for="c-0-pages-accounts-err" class="badge err as-toggle">API error</label>
+        <label for="c-0-pages-accounts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-0-pages-accounts-stories" class="badge ok as-toggle">7 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/accounts.stories.tsx">pages-accounts · ./stories/accounts.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-0-pages-accounts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-0-pages-accounts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-0-pages-accounts-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/accounts.stories.tsx: (11:0)
+&gt; 11 | const meta = {
+     | ^
+
+./stories/accounts.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import { AccountTitle } from &#39;@/app/(main)/account/account-title&#39;;
+import { AccountsHeader } from &#39;@/app/(main)/accounts/accounts-header&#39;;
+import { LinkedinAccountCard } from &#39;@/app/(main)/accounts/linkedin-account-card&#39;;
+import { MetaRestrictedNotice } from &#39;@/app/(main)/accounts/page&#39;;
+import { ProviderAccountsSection } from &#39;@/app/(main)/accounts/provider-accounts-section&#39;;
+import AccountCard from &#39;@/components/account-card&#39;;
+import { ACCOUNT_PROVIDERS, type AccountProvider } from &#39;@/lib/contracts/providers&#39;;
+
+const meta = {
+  title: &#39;Pages/Accounts&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const MetaNotice: StoryObj = {
+  name: &#39;MetaRestrictedNotice&#39;,
+  render: () =&gt; &lt;MetaRestrictedNotice /&gt;,
+};
+
+export const Header: StoryObj = {
+  name: &#39;AccountsHeader&#39;,
+  render: () =&gt; &lt;AccountsHeader /&gt;,
+};
+
+export const AccountTitleStory: StoryObj = {
+  name: &#39;AccountTitle&#39;,
+  render: () =&gt; &lt;AccountTitle /&gt;,
+};
+
+type LinkedinCardArgs = { name: string; isOrganization: boolean; error: boolean };
+export const LinkedinCard: StoryObj&lt;LinkedinCardArgs&gt; = {
+  name: &#39;LinkedinAccountCard&#39;,
+  args: { name: &#39;Minha Página&#39;, isOrganization: true, error: false },
+  argTypes: {
+    name: { control: &#39;text&#39; },
+    isOrganization: { control: &#39;boolean&#39; },
+    error: { control: &#39;boolean&#39; },
+  },
+  render: ({ name, isOrganization, error }) =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;LinkedinAccountCard
+        name={name}
+        isOrganization={isOrganization}
+        error={error}
+        showDisconnect
+        onDisconnect={() =&gt; undefined}
+        onReconnect={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };
+export const AccountCardStory: StoryObj&lt;AccountCardArgs&gt; = {
+  name: &#39;AccountCard&#39;,
+  args: { name: &#39;Meu Canal&#39;, type: &#39;youtube&#39;, selected: false, error: false },
+  argTypes: {
+    name: { control: &#39;text&#39; },
+    type: { control: &#39;select&#39;, options: [...ACCOUNT_PROVIDERS] },
+    selected: { control: &#39;boolean&#39; },
+    error: { control: &#39;boolean&#39; },
+  },
+  render: ({ name, type, selected, error }) =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;AccountCard
+        type={type}
+        name={name}
+        selected={selected}
+        error={error}
+        showDisconnect
+        onSelect={() =&gt; undefined}
+        onDisconnect={() =&gt; undefined}
+        onReconnect={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const ProviderSection: StoryObj = {
+  name: &#39;ProviderAccountsSection&#39;,
+  render: () =&gt; (
+    &lt;ProviderAccountsSection
+      provider=&quot;youtube&quot;
+      labelKey=&quot;accounts.youtubeLabel&quot;
+      descriptionKey=&quot;accounts.youtubeDescription&quot;
+      query={{
+        data: {
+          accounts: [
+            { recordId: &#39;rec-1&#39;, providerAccountId: &#39;chan-1&#39;, accountName: &#39;Meu Canal&#39;, status: &#39;ok&#39; },
+            { recordId: &#39;rec-2&#39;, providerAccountId: &#39;chan-2&#39;, accountName: &#39;Canal reserva&#39;, status: &#39;error&#39; },
+          ],
+        },
+        isLoading: false,
+        error: null,
+        refetch: () =&gt; undefined,
+      }}
+      renderAccount={(account) =&gt; (
+        &lt;AccountCard key={account.recordId} type=&quot;youtube&quot; name={account.accountName ?? account.providerAccountId} error={account.status === &#39;error&#39;} /&gt;
+      )}
+      onConnect={() =&gt; undefined}
+    /&gt;
+  ),
+};
+
+export const ProviderSectionEmpty: StoryObj = {
+  name: &#39;ProviderAccountsSection empty&#39;,
+  render: () =&gt; (
+    &lt;ProviderAccountsSection
+      provider=&quot;bluesky&quot;
+      labelKey=&quot;accounts.blueskyLabel&quot;
+      descriptionKey=&quot;accounts.blueskyDescription&quot;
+      query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () =&gt; undefined }}
+      renderAccount={() =&gt; null}
+      onConnect={() =&gt; undefined}
+    /&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import AccountCard from '@/components/account-card';
+import { AccountsHeader } from '@/app/(main)/accounts/accounts-header';
+import { AccountTitle } from '@/app/(main)/account/account-title';
+import { LinkedinAccountCard } from '@/app/(main)/accounts/linkedin-account-card';
+import { MetaRestrictedNotice } from '@/app/(main)/accounts/page';
+import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts-section';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetaRestrictedNotice</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const MetaNotice = () =&gt; &lt;MetaRestrictedNotice /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountsHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Header = () =&gt; &lt;AccountsHeader /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountTitle</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountTitleStory = () =&gt; &lt;AccountTitle /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">LinkedinAccountCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LinkedinCard = ({ name, isOrganization, error }) =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;LinkedinAccountCard
+      name={name}
+      isOrganization={isOrganization}
+      error={error}
+      showDisconnect
+      onDisconnect={() =&gt; undefined}
+      onReconnect={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountCardStory = ({ name, type, selected, error }) =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;AccountCard
+      type={type}
+      name={name}
+      selected={selected}
+      error={error}
+      showDisconnect
+      onSelect={() =&gt; undefined}
+      onDisconnect={() =&gt; undefined}
+      onReconnect={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ProviderAccountsSection</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ProviderSection = () =&gt; (
+  &lt;ProviderAccountsSection
+    provider=&quot;youtube&quot;
+    labelKey=&quot;accounts.youtubeLabel&quot;
+    descriptionKey=&quot;accounts.youtubeDescription&quot;
+    query={{
+      data: {
+        accounts: [
+          { recordId: &#39;rec-1&#39;, providerAccountId: &#39;chan-1&#39;, accountName: &#39;Meu Canal&#39;, status: &#39;ok&#39; },
+          { recordId: &#39;rec-2&#39;, providerAccountId: &#39;chan-2&#39;, accountName: &#39;Canal reserva&#39;, status: &#39;error&#39; },
+        ],
+      },
+      isLoading: false,
+      error: null,
+      refetch: () =&gt; undefined,
+    }}
+    renderAccount={(account) =&gt; (
+      &lt;AccountCard key={account.recordId} type=&quot;youtube&quot; name={account.accountName ?? account.providerAccountId} error={account.status === &#39;error&#39;} /&gt;
+    )}
+    onConnect={() =&gt; undefined}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ProviderAccountsSection empty</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ProviderSectionEmpty = () =&gt; (
+  &lt;ProviderAccountsSection
+    provider=&quot;bluesky&quot;
+    labelKey=&quot;accounts.blueskyLabel&quot;
+    descriptionKey=&quot;accounts.blueskyDescription&quot;
+    query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () =&gt; undefined }}
+    renderAccount={() =&gt; null}
+    onConnect={() =&gt; undefined}
+  /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
 <article
   id="skeletons-blocks"
   class="card 
@@ -646,9 +973,9 @@
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Blocks</h2>
       <div class="badges">
-        <label for="c-0-skeletons-blocks-err" class="badge err as-toggle">API error</label>
-        <label for="c-0-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-0-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-1-skeletons-blocks-err" class="badge err as-toggle">API error</label>
+        <label for="c-1-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
+        <label for="c-1-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -660,9 +987,9 @@
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-0-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-0-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-0-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-1-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-1-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-1-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -926,9 +1253,9 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Components</h2>
       <div class="badges">
-        <label for="c-1-components-err" class="badge err as-toggle">API error</label>
-        <label for="c-1-components-info" class="badge info as-toggle">1 info</label>
-        <label for="c-1-components-stories" class="badge ok as-toggle">7 stories</label>
+        <label for="c-2-components-err" class="badge err as-toggle">API error</label>
+        <label for="c-2-components-info" class="badge info as-toggle">1 info</label>
+        <label for="c-2-components-stories" class="badge ok as-toggle">7 stories</label>
         
         
       </div>
@@ -940,9 +1267,9 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-1-components-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-1-components-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-1-components-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-2-components-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-2-components-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-2-components-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -1191,9 +1518,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Coverage</h2>
       <div class="badges">
-        <label for="c-2-welcome-coverage-err" class="badge err as-toggle">API error</label>
-        <label for="c-2-welcome-coverage-info" class="badge info as-toggle">2 infos</label>
-        <label for="c-2-welcome-coverage-stories" class="badge ok as-toggle">1 story</label>
+        <label for="c-3-welcome-coverage-err" class="badge err as-toggle">API error</label>
+        <label for="c-3-welcome-coverage-info" class="badge info as-toggle">2 infos</label>
+        <label for="c-3-welcome-coverage-stories" class="badge ok as-toggle">1 story</label>
         
         
       </div>
@@ -1205,9 +1532,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-2-welcome-coverage-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-2-welcome-coverage-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-2-welcome-coverage-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-3-welcome-coverage-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-3-welcome-coverage-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-3-welcome-coverage-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -1379,9 +1706,9 @@ export const Coverage: StoryObj = {
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Data</h2>
       <div class="badges">
-        <label for="c-3-ui-data-err" class="badge err as-toggle">API error</label>
-        <label for="c-3-ui-data-info" class="badge info as-toggle">1 info</label>
-        <label for="c-3-ui-data-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-4-ui-data-err" class="badge err as-toggle">API error</label>
+        <label for="c-4-ui-data-info" class="badge info as-toggle">1 info</label>
+        <label for="c-4-ui-data-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -1393,9 +1720,9 @@ export const Coverage: StoryObj = {
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-3-ui-data-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-3-ui-data-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-3-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-4-ui-data-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-4-ui-data-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-4-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -1881,9 +2208,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Form</h2>
       <div class="badges">
-        <label for="c-4-ui-form-err" class="badge err as-toggle">API error</label>
-        <label for="c-4-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-4-ui-form-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-5-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-5-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-5-ui-form-stories" class="badge ok as-toggle">5 stories</label>
         
         
       </div>
@@ -1895,9 +2222,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-4-ui-form-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-4-ui-form-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-4-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-5-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-5-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-5-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2235,9 +2562,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Landing</h2>
       <div class="badges">
-        <label for="c-5-pages-landing-err" class="badge err as-toggle">API error</label>
-        <label for="c-5-pages-landing-info" class="badge info as-toggle">1 info</label>
-        <label for="c-5-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-6-pages-landing-err" class="badge err as-toggle">API error</label>
+        <label for="c-6-pages-landing-info" class="badge info as-toggle">1 info</label>
+        <label for="c-6-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -2249,9 +2576,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-5-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-5-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-5-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-6-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-6-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-6-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2490,9 +2817,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Login</h2>
       <div class="badges">
-        <label for="c-6-pages-login-err" class="badge err as-toggle">API error</label>
-        <label for="c-6-pages-login-info" class="badge info as-toggle">1 info</label>
-        <label for="c-6-pages-login-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-7-pages-login-err" class="badge err as-toggle">API error</label>
+        <label for="c-7-pages-login-info" class="badge info as-toggle">1 info</label>
+        <label for="c-7-pages-login-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -2504,9 +2831,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-6-pages-login-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-6-pages-login-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-6-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-7-pages-login-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-7-pages-login-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-7-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2798,9 +3125,9 @@ import { Suspense } from 'react';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-7-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-7-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-7-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-8-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-8-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-8-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -2812,9 +3139,9 @@ import { Suspense } from 'react';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-7-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-7-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-7-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-8-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-8-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-8-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3249,6 +3576,329 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 </article>
 <article
+  id="pages-personas"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Personas">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Personas</h2>
+      <div class="badges">
+        <label for="c-9-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-9-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-9-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/personas.stories.tsx">pages-personas · ./stories/personas.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-9-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-9-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-9-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/personas.stories.tsx: (15:0)
+&gt; 15 | const meta = {
+     | ^
+
+./stories/personas.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from &#39;@/app/(main)/personas/[id]/persona-kit&#39;;
+import {
+  PersonaCard,
+  PersonasEmptyState,
+  PersonasHeader,
+  PersonasList,
+  PersonasPageError,
+} from &#39;@/app/(main)/personas/personas-sections&#39;;
+import { DeletePersonaModal } from &#39;@/app/(main)/personas/delete-persona-modal&#39;;
+import type { PersonaRecord } from &#39;@/lib/persona-record&#39;;
+import { personaKitProgress } from &#39;@/lib/persona-kit&#39;;
+
+const meta = {
+  title: &#39;Pages/Personas&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const BOUND: PersonaRecord = {
+  id: &#39;persona-ana&#39;,
+  name: &#39;Ana Criadora&#39;,
+  createdAt: &#39;2026-01-01T00:00:00.000Z&#39;,
+  aiLabel: true,
+  boundAccounts: {
+    youtube: [&#39;UC-1&#39;, &#39;UC-2&#39;],
+    instagram: [&#39;ig-1&#39;],
+    bluesky: [],
+    linkedin: [],
+    threads: [],
+    facebook: [],
+    pinterest: [],
+    &#39;3speak&#39;: [],
+    rumble: [],
+    fanvue: [],
+    telegram: [],
+  },
+};
+
+const UNBOUND: PersonaRecord = {
+  id: &#39;persona-blank&#39;,
+  name: &#39;Bea Nova&#39;,
+  createdAt: &#39;2026-01-02T00:00:00.000Z&#39;,
+  aiLabel: false,
+};
+
+const PROGRESS = personaKitProgress({
+  hasPhoto: true,
+  hasIdentityCard: true,
+  hasBible: false,
+  linkedPrompts: 2,
+  pipelineValid: true,
+  boundAccounts: 3,
+  publishedPosts: 0,
+});
+
+const KIT_PERSONA = { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; };
+const KIT_PERSONAS = [KIT_PERSONA, { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; }];
+
+export const Header: StoryObj = { name: &#39;PersonasHeader&#39;, render: () =&gt; &lt;PersonasHeader /&gt; };
+export const EmptyState: StoryObj = { name: &#39;PersonasEmptyState&#39;, render: () =&gt; &lt;PersonasEmptyState /&gt; };
+
+export const PageError: StoryObj = {
+  name: &#39;PersonasPageError&#39;,
+  render: () =&gt; (
+    &lt;PersonasPageError
+      personasQuery={{ isFetching: false, refetch: () =&gt; undefined } as never}
+    /&gt;
+  ),
+};
+
+export const CardBound: StoryObj = {
+  name: &#39;PersonaCard bound&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;PersonaCard persona={BOUND} onDeleteRequest={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const CardUnbound: StoryObj = {
+  name: &#39;PersonaCard unbound&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;PersonaCard persona={UNBOUND} onDeleteRequest={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const List: StoryObj = {
+  name: &#39;PersonasList&#39;,
+  render: () =&gt; &lt;PersonasList personas={[BOUND, UNBOUND]} /&gt;,
+};
+
+export const DeleteModal: StoryObj = {
+  name: &#39;DeletePersonaModal&#39;,
+  render: () =&gt; &lt;DeletePersonaModal persona={BOUND} onClose={() =&gt; undefined} onDeleted={() =&gt; undefined} /&gt;,
+};
+
+export const KitHeader: StoryObj = {
+  name: &#39;PersonaKitHeader&#39;,
+  render: () =&gt; &lt;PersonaKitHeader persona={KIT_PERSONA} personas={KIT_PERSONAS} step=&quot;identidade&quot; progress={PROGRESS} /&gt;,
+};
+
+type KitStepsArgs = { step: &#39;pipeline&#39; | &#39;identidade&#39; | &#39;contas&#39;; inline: boolean };
+export const KitSteps: StoryObj&lt;KitStepsArgs&gt; = {
+  name: &#39;PersonaKitSteps&#39;,
+  args: { step: &#39;identidade&#39;, inline: false },
+  argTypes: {
+    step: { control: &#39;select&#39;, options: [&#39;pipeline&#39;, &#39;identidade&#39;, &#39;contas&#39;] },
+    inline: { control: &#39;boolean&#39; },
+  },
+  render: ({ step, inline }) =&gt; &lt;PersonaKitSteps personaId=&quot;persona-ana&quot; step={step} progress={PROGRESS} inline={inline} /&gt;,
+};
+
+export const KitStepAlert: StoryObj = {
+  name: &#39;PersonaKitStepAlert&#39;,
+  render: () =&gt; (
+    &lt;PersonaKitStepAlert testId=&quot;kit-alert-demo&quot; message=&quot;Complete sua identidade para continuar.&quot; href=&quot;/personas/persona-ana/identidade&quot; action=&quot;Completar&quot; /&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { DeletePersonaModal } from '@/app/(main)/personas/delete-persona-modal';
+import {
+  PersonaCard,
+  PersonasEmptyState,
+  PersonasHeader,
+  PersonasList,
+  PersonasPageError,
+} from '@/app/(main)/personas/personas-sections';
+import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonasHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Header = () =&gt; &lt;PersonasHeader /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonasEmptyState</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const EmptyState = () =&gt; &lt;PersonasEmptyState /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonasPageError</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PageError = () =&gt; (
+  &lt;PersonasPageError
+    personasQuery={{ isFetching: false, refetch: () =&gt; undefined } as never}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaCard bound</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CardBound = () =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;PersonaCard persona={BOUND} onDeleteRequest={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaCard unbound</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CardUnbound = () =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;PersonaCard persona={UNBOUND} onDeleteRequest={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonasList</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const List = () =&gt; &lt;PersonasList personas={[BOUND, UNBOUND]} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DeletePersonaModal</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DeleteModal = () =&gt; &lt;DeletePersonaModal persona={BOUND} onClose={() =&gt; undefined} onDeleted={() =&gt; undefined} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaKitHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const KitHeader = () =&gt; &lt;PersonaKitHeader persona={KIT_PERSONA} personas={KIT_PERSONAS} step=&quot;identidade&quot; progress={PROGRESS} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaKitSteps</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const KitSteps = ({ step, inline }) =&gt; &lt;PersonaKitSteps personaId=&quot;persona-ana&quot; step={step} progress={PROGRESS} inline={inline} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaKitStepAlert</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const KitStepAlert = () =&gt; (
+  &lt;PersonaKitStepAlert testId=&quot;kit-alert-demo&quot; message=&quot;Complete sua identidade para continuar.&quot; href=&quot;/personas/persona-ana/identidade&quot; action=&quot;Completar&quot; /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
   id="pages-posts"
   class="card 
   has-error
@@ -3263,9 +3913,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-8-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-8-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-8-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-10-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-10-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-10-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -3277,9 +3927,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-8-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-8-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-8-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-10-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-10-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-10-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3606,9 +4256,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-9-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-9-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-9-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-11-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-11-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-11-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -3620,9 +4270,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-9-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-9-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-9-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-11-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-11-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-11-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3983,9 +4633,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-10-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-10-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-10-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-12-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-12-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-12-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -3997,9 +4647,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-10-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-10-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-10-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-12-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-12-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-12-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4230,9 +4880,336 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
           <label for="no-component-found-toggle" class="group-header">
             <span class="caret">▸</span>
             <span class="group-title">No component found</span>
-            <span class="group-count">11</span>
+            <span class="group-count">13</span>
           </label>
           <div class="group-cards">
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Accounts">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Accounts</h2>
+      <div class="badges">
+        <label for="c-error-0-pages-accounts-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-0-pages-accounts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-0-pages-accounts-stories" class="badge ok as-toggle">7 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/accounts.stories.tsx">pages-accounts · ./stories/accounts.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-0-pages-accounts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-0-pages-accounts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-0-pages-accounts-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/accounts.stories.tsx: (11:0)
+&gt; 11 | const meta = {
+     | ^
+
+./stories/accounts.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import { AccountTitle } from &#39;@/app/(main)/account/account-title&#39;;
+import { AccountsHeader } from &#39;@/app/(main)/accounts/accounts-header&#39;;
+import { LinkedinAccountCard } from &#39;@/app/(main)/accounts/linkedin-account-card&#39;;
+import { MetaRestrictedNotice } from &#39;@/app/(main)/accounts/page&#39;;
+import { ProviderAccountsSection } from &#39;@/app/(main)/accounts/provider-accounts-section&#39;;
+import AccountCard from &#39;@/components/account-card&#39;;
+import { ACCOUNT_PROVIDERS, type AccountProvider } from &#39;@/lib/contracts/providers&#39;;
+
+const meta = {
+  title: &#39;Pages/Accounts&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const MetaNotice: StoryObj = {
+  name: &#39;MetaRestrictedNotice&#39;,
+  render: () =&gt; &lt;MetaRestrictedNotice /&gt;,
+};
+
+export const Header: StoryObj = {
+  name: &#39;AccountsHeader&#39;,
+  render: () =&gt; &lt;AccountsHeader /&gt;,
+};
+
+export const AccountTitleStory: StoryObj = {
+  name: &#39;AccountTitle&#39;,
+  render: () =&gt; &lt;AccountTitle /&gt;,
+};
+
+type LinkedinCardArgs = { name: string; isOrganization: boolean; error: boolean };
+export const LinkedinCard: StoryObj&lt;LinkedinCardArgs&gt; = {
+  name: &#39;LinkedinAccountCard&#39;,
+  args: { name: &#39;Minha Página&#39;, isOrganization: true, error: false },
+  argTypes: {
+    name: { control: &#39;text&#39; },
+    isOrganization: { control: &#39;boolean&#39; },
+    error: { control: &#39;boolean&#39; },
+  },
+  render: ({ name, isOrganization, error }) =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;LinkedinAccountCard
+        name={name}
+        isOrganization={isOrganization}
+        error={error}
+        showDisconnect
+        onDisconnect={() =&gt; undefined}
+        onReconnect={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };
+export const AccountCardStory: StoryObj&lt;AccountCardArgs&gt; = {
+  name: &#39;AccountCard&#39;,
+  args: { name: &#39;Meu Canal&#39;, type: &#39;youtube&#39;, selected: false, error: false },
+  argTypes: {
+    name: { control: &#39;text&#39; },
+    type: { control: &#39;select&#39;, options: [...ACCOUNT_PROVIDERS] },
+    selected: { control: &#39;boolean&#39; },
+    error: { control: &#39;boolean&#39; },
+  },
+  render: ({ name, type, selected, error }) =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;AccountCard
+        type={type}
+        name={name}
+        selected={selected}
+        error={error}
+        showDisconnect
+        onSelect={() =&gt; undefined}
+        onDisconnect={() =&gt; undefined}
+        onReconnect={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const ProviderSection: StoryObj = {
+  name: &#39;ProviderAccountsSection&#39;,
+  render: () =&gt; (
+    &lt;ProviderAccountsSection
+      provider=&quot;youtube&quot;
+      labelKey=&quot;accounts.youtubeLabel&quot;
+      descriptionKey=&quot;accounts.youtubeDescription&quot;
+      query={{
+        data: {
+          accounts: [
+            { recordId: &#39;rec-1&#39;, providerAccountId: &#39;chan-1&#39;, accountName: &#39;Meu Canal&#39;, status: &#39;ok&#39; },
+            { recordId: &#39;rec-2&#39;, providerAccountId: &#39;chan-2&#39;, accountName: &#39;Canal reserva&#39;, status: &#39;error&#39; },
+          ],
+        },
+        isLoading: false,
+        error: null,
+        refetch: () =&gt; undefined,
+      }}
+      renderAccount={(account) =&gt; (
+        &lt;AccountCard key={account.recordId} type=&quot;youtube&quot; name={account.accountName ?? account.providerAccountId} error={account.status === &#39;error&#39;} /&gt;
+      )}
+      onConnect={() =&gt; undefined}
+    /&gt;
+  ),
+};
+
+export const ProviderSectionEmpty: StoryObj = {
+  name: &#39;ProviderAccountsSection empty&#39;,
+  render: () =&gt; (
+    &lt;ProviderAccountsSection
+      provider=&quot;bluesky&quot;
+      labelKey=&quot;accounts.blueskyLabel&quot;
+      descriptionKey=&quot;accounts.blueskyDescription&quot;
+      query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () =&gt; undefined }}
+      renderAccount={() =&gt; null}
+      onConnect={() =&gt; undefined}
+    /&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import AccountCard from '@/components/account-card';
+import { AccountsHeader } from '@/app/(main)/accounts/accounts-header';
+import { AccountTitle } from '@/app/(main)/account/account-title';
+import { LinkedinAccountCard } from '@/app/(main)/accounts/linkedin-account-card';
+import { MetaRestrictedNotice } from '@/app/(main)/accounts/page';
+import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts-section';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetaRestrictedNotice</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const MetaNotice = () =&gt; &lt;MetaRestrictedNotice /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountsHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Header = () =&gt; &lt;AccountsHeader /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountTitle</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountTitleStory = () =&gt; &lt;AccountTitle /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">LinkedinAccountCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LinkedinCard = ({ name, isOrganization, error }) =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;LinkedinAccountCard
+      name={name}
+      isOrganization={isOrganization}
+      error={error}
+      showDisconnect
+      onDisconnect={() =&gt; undefined}
+      onReconnect={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountCardStory = ({ name, type, selected, error }) =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;AccountCard
+      type={type}
+      name={name}
+      selected={selected}
+      error={error}
+      showDisconnect
+      onSelect={() =&gt; undefined}
+      onDisconnect={() =&gt; undefined}
+      onReconnect={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ProviderAccountsSection</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ProviderSection = () =&gt; (
+  &lt;ProviderAccountsSection
+    provider=&quot;youtube&quot;
+    labelKey=&quot;accounts.youtubeLabel&quot;
+    descriptionKey=&quot;accounts.youtubeDescription&quot;
+    query={{
+      data: {
+        accounts: [
+          { recordId: &#39;rec-1&#39;, providerAccountId: &#39;chan-1&#39;, accountName: &#39;Meu Canal&#39;, status: &#39;ok&#39; },
+          { recordId: &#39;rec-2&#39;, providerAccountId: &#39;chan-2&#39;, accountName: &#39;Canal reserva&#39;, status: &#39;error&#39; },
+        ],
+      },
+      isLoading: false,
+      error: null,
+      refetch: () =&gt; undefined,
+    }}
+    renderAccount={(account) =&gt; (
+      &lt;AccountCard key={account.recordId} type=&quot;youtube&quot; name={account.accountName ?? account.providerAccountId} error={account.status === &#39;error&#39;} /&gt;
+    )}
+    onConnect={() =&gt; undefined}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ProviderAccountsSection empty</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ProviderSectionEmpty = () =&gt; (
+  &lt;ProviderAccountsSection
+    provider=&quot;bluesky&quot;
+    labelKey=&quot;accounts.blueskyLabel&quot;
+    descriptionKey=&quot;accounts.blueskyDescription&quot;
+    query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () =&gt; undefined }}
+    renderAccount={() =&gt; null}
+    onConnect={() =&gt; undefined}
+  /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
 <article
   
   class="card 
@@ -4248,9 +5225,9 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Blocks</h2>
       <div class="badges">
-        <label for="c-error-0-skeletons-blocks-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-0-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-0-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-error-1-skeletons-blocks-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-1-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-1-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -4262,9 +5239,9 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-0-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-0-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-0-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-1-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-1-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-1-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4528,9 +5505,9 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Components</h2>
       <div class="badges">
-        <label for="c-error-1-components-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-1-components-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-1-components-stories" class="badge ok as-toggle">7 stories</label>
+        <label for="c-error-2-components-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-2-components-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-2-components-stories" class="badge ok as-toggle">7 stories</label>
         
         
       </div>
@@ -4542,9 +5519,9 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-1-components-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-1-components-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-1-components-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-2-components-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-2-components-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-2-components-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4793,9 +5770,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Coverage</h2>
       <div class="badges">
-        <label for="c-error-2-welcome-coverage-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-2-welcome-coverage-info" class="badge info as-toggle">2 infos</label>
-        <label for="c-error-2-welcome-coverage-stories" class="badge ok as-toggle">1 story</label>
+        <label for="c-error-3-welcome-coverage-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-3-welcome-coverage-info" class="badge info as-toggle">2 infos</label>
+        <label for="c-error-3-welcome-coverage-stories" class="badge ok as-toggle">1 story</label>
         
         
       </div>
@@ -4807,9 +5784,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-2-welcome-coverage-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-2-welcome-coverage-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-2-welcome-coverage-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-3-welcome-coverage-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-3-welcome-coverage-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-3-welcome-coverage-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4981,9 +5958,9 @@ export const Coverage: StoryObj = {
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Data</h2>
       <div class="badges">
-        <label for="c-error-3-ui-data-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-3-ui-data-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-3-ui-data-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-error-4-ui-data-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-4-ui-data-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-4-ui-data-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -4995,9 +5972,9 @@ export const Coverage: StoryObj = {
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-3-ui-data-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-3-ui-data-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-3-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-4-ui-data-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-4-ui-data-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-4-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -5483,9 +6460,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Form</h2>
       <div class="badges">
-        <label for="c-error-4-ui-form-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-4-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-4-ui-form-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-error-5-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-5-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-5-ui-form-stories" class="badge ok as-toggle">5 stories</label>
         
         
       </div>
@@ -5497,9 +6474,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-4-ui-form-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-4-ui-form-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-4-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-5-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-5-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-5-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -5837,9 +6814,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Landing</h2>
       <div class="badges">
-        <label for="c-error-5-pages-landing-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-5-pages-landing-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-5-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-error-6-pages-landing-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-6-pages-landing-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-6-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -5851,9 +6828,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-5-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-5-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-5-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-6-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-6-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-6-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -6092,9 +7069,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Login</h2>
       <div class="badges">
-        <label for="c-error-6-pages-login-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-6-pages-login-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-6-pages-login-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-7-pages-login-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-7-pages-login-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-7-pages-login-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -6106,9 +7083,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-6-pages-login-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-6-pages-login-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-6-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-7-pages-login-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-7-pages-login-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-7-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -6400,9 +7377,9 @@ import { Suspense } from 'react';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-error-7-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-7-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-7-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-error-8-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-8-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-8-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -6414,9 +7391,9 @@ import { Suspense } from 'react';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-7-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-7-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-7-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-8-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-8-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-8-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -6860,14 +7837,337 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   
   no-doc-error"
   role="listitem"
+  aria-label="Personas">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Personas</h2>
+      <div class="badges">
+        <label for="c-error-9-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-9-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-9-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/personas.stories.tsx">pages-personas · ./stories/personas.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-9-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-9-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-9-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/personas.stories.tsx: (15:0)
+&gt; 15 | const meta = {
+     | ^
+
+./stories/personas.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from &#39;@/app/(main)/personas/[id]/persona-kit&#39;;
+import {
+  PersonaCard,
+  PersonasEmptyState,
+  PersonasHeader,
+  PersonasList,
+  PersonasPageError,
+} from &#39;@/app/(main)/personas/personas-sections&#39;;
+import { DeletePersonaModal } from &#39;@/app/(main)/personas/delete-persona-modal&#39;;
+import type { PersonaRecord } from &#39;@/lib/persona-record&#39;;
+import { personaKitProgress } from &#39;@/lib/persona-kit&#39;;
+
+const meta = {
+  title: &#39;Pages/Personas&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const BOUND: PersonaRecord = {
+  id: &#39;persona-ana&#39;,
+  name: &#39;Ana Criadora&#39;,
+  createdAt: &#39;2026-01-01T00:00:00.000Z&#39;,
+  aiLabel: true,
+  boundAccounts: {
+    youtube: [&#39;UC-1&#39;, &#39;UC-2&#39;],
+    instagram: [&#39;ig-1&#39;],
+    bluesky: [],
+    linkedin: [],
+    threads: [],
+    facebook: [],
+    pinterest: [],
+    &#39;3speak&#39;: [],
+    rumble: [],
+    fanvue: [],
+    telegram: [],
+  },
+};
+
+const UNBOUND: PersonaRecord = {
+  id: &#39;persona-blank&#39;,
+  name: &#39;Bea Nova&#39;,
+  createdAt: &#39;2026-01-02T00:00:00.000Z&#39;,
+  aiLabel: false,
+};
+
+const PROGRESS = personaKitProgress({
+  hasPhoto: true,
+  hasIdentityCard: true,
+  hasBible: false,
+  linkedPrompts: 2,
+  pipelineValid: true,
+  boundAccounts: 3,
+  publishedPosts: 0,
+});
+
+const KIT_PERSONA = { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; };
+const KIT_PERSONAS = [KIT_PERSONA, { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; }];
+
+export const Header: StoryObj = { name: &#39;PersonasHeader&#39;, render: () =&gt; &lt;PersonasHeader /&gt; };
+export const EmptyState: StoryObj = { name: &#39;PersonasEmptyState&#39;, render: () =&gt; &lt;PersonasEmptyState /&gt; };
+
+export const PageError: StoryObj = {
+  name: &#39;PersonasPageError&#39;,
+  render: () =&gt; (
+    &lt;PersonasPageError
+      personasQuery={{ isFetching: false, refetch: () =&gt; undefined } as never}
+    /&gt;
+  ),
+};
+
+export const CardBound: StoryObj = {
+  name: &#39;PersonaCard bound&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;PersonaCard persona={BOUND} onDeleteRequest={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const CardUnbound: StoryObj = {
+  name: &#39;PersonaCard unbound&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;PersonaCard persona={UNBOUND} onDeleteRequest={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const List: StoryObj = {
+  name: &#39;PersonasList&#39;,
+  render: () =&gt; &lt;PersonasList personas={[BOUND, UNBOUND]} /&gt;,
+};
+
+export const DeleteModal: StoryObj = {
+  name: &#39;DeletePersonaModal&#39;,
+  render: () =&gt; &lt;DeletePersonaModal persona={BOUND} onClose={() =&gt; undefined} onDeleted={() =&gt; undefined} /&gt;,
+};
+
+export const KitHeader: StoryObj = {
+  name: &#39;PersonaKitHeader&#39;,
+  render: () =&gt; &lt;PersonaKitHeader persona={KIT_PERSONA} personas={KIT_PERSONAS} step=&quot;identidade&quot; progress={PROGRESS} /&gt;,
+};
+
+type KitStepsArgs = { step: &#39;pipeline&#39; | &#39;identidade&#39; | &#39;contas&#39;; inline: boolean };
+export const KitSteps: StoryObj&lt;KitStepsArgs&gt; = {
+  name: &#39;PersonaKitSteps&#39;,
+  args: { step: &#39;identidade&#39;, inline: false },
+  argTypes: {
+    step: { control: &#39;select&#39;, options: [&#39;pipeline&#39;, &#39;identidade&#39;, &#39;contas&#39;] },
+    inline: { control: &#39;boolean&#39; },
+  },
+  render: ({ step, inline }) =&gt; &lt;PersonaKitSteps personaId=&quot;persona-ana&quot; step={step} progress={PROGRESS} inline={inline} /&gt;,
+};
+
+export const KitStepAlert: StoryObj = {
+  name: &#39;PersonaKitStepAlert&#39;,
+  render: () =&gt; (
+    &lt;PersonaKitStepAlert testId=&quot;kit-alert-demo&quot; message=&quot;Complete sua identidade para continuar.&quot; href=&quot;/personas/persona-ana/identidade&quot; action=&quot;Completar&quot; /&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { DeletePersonaModal } from '@/app/(main)/personas/delete-persona-modal';
+import {
+  PersonaCard,
+  PersonasEmptyState,
+  PersonasHeader,
+  PersonasList,
+  PersonasPageError,
+} from '@/app/(main)/personas/personas-sections';
+import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonasHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Header = () =&gt; &lt;PersonasHeader /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonasEmptyState</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const EmptyState = () =&gt; &lt;PersonasEmptyState /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonasPageError</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PageError = () =&gt; (
+  &lt;PersonasPageError
+    personasQuery={{ isFetching: false, refetch: () =&gt; undefined } as never}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaCard bound</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CardBound = () =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;PersonaCard persona={BOUND} onDeleteRequest={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaCard unbound</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CardUnbound = () =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;PersonaCard persona={UNBOUND} onDeleteRequest={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonasList</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const List = () =&gt; &lt;PersonasList personas={[BOUND, UNBOUND]} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DeletePersonaModal</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DeleteModal = () =&gt; &lt;DeletePersonaModal persona={BOUND} onClose={() =&gt; undefined} onDeleted={() =&gt; undefined} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaKitHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const KitHeader = () =&gt; &lt;PersonaKitHeader persona={KIT_PERSONA} personas={KIT_PERSONAS} step=&quot;identidade&quot; progress={PROGRESS} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaKitSteps</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const KitSteps = ({ step, inline }) =&gt; &lt;PersonaKitSteps personaId=&quot;persona-ana&quot; step={step} progress={PROGRESS} inline={inline} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaKitStepAlert</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const KitStepAlert = () =&gt; (
+  &lt;PersonaKitStepAlert testId=&quot;kit-alert-demo&quot; message=&quot;Complete sua identidade para continuar.&quot; href=&quot;/personas/persona-ana/identidade&quot; action=&quot;Completar&quot; /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
   aria-label="Posts">
   <div class="head">
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-error-8-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-8-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-8-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-10-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-10-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-10-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -6879,9 +8179,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-8-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-8-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-8-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-10-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-10-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-10-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -7208,9 +8508,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-error-9-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-9-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-9-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-error-11-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-11-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-11-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -7222,9 +8522,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-9-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-9-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-9-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-11-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-11-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-11-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -7585,9 +8885,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-error-10-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-10-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-10-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-error-12-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-12-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-12-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -7599,9 +8899,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-10-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-10-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-10-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-12-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-12-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-12-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   

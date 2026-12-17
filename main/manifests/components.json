@@ -1,6 +1,16 @@
 {
   "v": 1,
   "components": {
+    "pages-accounts": {
+      "id": "pages-accounts",
+      "name": "Accounts",
+      "docgen": {
+        "$ref": "../services/core/docgen/pages-accounts.json#/components/pages-accounts"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/pages-accounts.json#/components/pages-accounts"
+      }
+    },
     "components": {
       "id": "components",
       "name": "Components",
@@ -29,6 +39,16 @@
       },
       "stories": {
         "$ref": "../services/core/story-docs/pages-login.json#/components/pages-login"
+      }
+    },
+    "pages-personas": {
+      "id": "pages-personas",
+      "name": "Personas",
+      "docgen": {
+        "$ref": "../services/core/docgen/pages-personas.json#/components/pages-personas"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/pages-personas.json#/components/pages-personas"
       }
     },
     "pages-posts": {
