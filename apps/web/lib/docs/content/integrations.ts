@@ -13,7 +13,7 @@ export const integrationsGuide: DocPage = {
     en: 'Every network Post Engineer publishes to, and how each account connects.',
   },
   updatedAt: '2026-11-26',
-  contentHash: 'e027a88d8198086470911c7f8aee998105ce61a2ca217cae66cbb74db42b91b3',
+  contentHash: '48f3587c4d40f00a96aaf4f0690f84a951f94199f49a436915359663f50b14c9',
   blocks: [
     {
       kind: 'paragraph',
