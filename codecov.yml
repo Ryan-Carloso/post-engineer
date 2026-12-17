@@ -13,6 +13,8 @@ flags:
 
 coverage:
   ignore:
+    - "apps/web/stories/**"
+    - "apps/web/.storybook/**"
     - ".opencode/skills/ui-diff/bin/ui-diff.mjs"
     - ".opencode/skills/ui-diff/scripts/build-schema.ts"
     - ".opencode/skills/ui-diff/src/a11y.ts"
