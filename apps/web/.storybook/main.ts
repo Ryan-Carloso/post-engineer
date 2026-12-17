@@ -1,0 +1,36 @@
+import type { StorybookConfig } from '@storybook/react-vite';
+import tailwindcss from '@tailwindcss/vite';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const config: StorybookConfig = {
+  stories: ['../stories/**/*.stories.@(ts|tsx)'],
+  framework: '@storybook/react-vite',
+  viteFinal: async (config) => {
+    config.plugins = [...(config.plugins ?? []), tailwindcss()];
+    config.resolve = {
+      ...config.resolve,
+      alias: [
+        {
+          find: /^posthog-node$/,
+          replacement: path.join(webRoot, 'lib/server-only-browser-stub.ts'),
+        },
+        { find: /^next\/image$/, replacement: path.join(webRoot, '.storybook/mocks/next-image.tsx') },
+        { find: /^next\/link$/, replacement: path.join(webRoot, '.storybook/mocks/next-link.tsx') },
+        {
+          find: /^server-only$/,
+          replacement: path.join(webRoot, 'node_modules/next/dist/compiled/server-only/empty.js'),
+        },
+        { find: /^@\//, replacement: `${webRoot}/` },
+        ...(Array.isArray(config.resolve?.alias)
+          ? config.resolve.alias
+          : [{ find: config.resolve?.alias ?? {}, replacement: '' }]),
+      ],
+    };
+    return config;
+  },
+};
+
+export default config;

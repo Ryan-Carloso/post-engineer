@@ -48,6 +48,21 @@
       },
       "cache": true
     },
+    "storybook": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/web",
+        "command": "pnpm storybook"
+      }
+    },
+    "build-storybook": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/web",
+        "command": "pnpm build-storybook"
+      },
+      "cache": true
+    },
     "test": {
       "executor": "nx:run-commands",
       "options": {

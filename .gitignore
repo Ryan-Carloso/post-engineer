@@ -64,5 +64,6 @@ apps/web/lib/contracts/
 apps/mcp/src/contracts/
 
 .nx/
+storybook-static/
 
 .claude/launch.json

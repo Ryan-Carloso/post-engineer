@@ -1,0 +1,65 @@
+import '@testing-library/jest-dom/vitest';
+import { render } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { Accounts, DayCards } from '../skeletons-routes.stories';
+import { PageLoading, Title } from '../skeletons-blocks.stories';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { ButtonStory } from '../ui-primitives.stories';
+import { Coverage } from '../welcome.stories';
+
+function renderStory(story: { render?: (args: never) => React.ReactNode }, args: unknown = {}): React.ReactNode {
+  if (!story.render) throw new Error('story sem render');
+  return story.render(args as never);
+}
+
+describe('storybook config', () => {
+  it('carrega as stories locais e usa o framework react-vite', () => {
+    const main = readFileSync(join(import.meta.dirname, '../../.storybook/main.ts'), 'utf8');
+    expect(main).toContain("framework: '@storybook/react-vite'");
+    expect(main).toContain("'../stories/**/*.stories.@(ts|tsx)'");
+    expect(main).toContain('@tailwindcss/vite');
+  });
+});
+
+describe('skeleton stories', () => {
+  it('Title desenha blocos skeleton-shimmer', () => {
+    const { container } = render(<>{renderStory(Title as never, { icon: true })}</>);
+    expect(container.querySelectorAll('.skeleton-shimmer').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('PageLoading mantem a semântica aria-busy', () => {
+    const { container } = render(<>{renderStory(PageLoading as never)}</>);
+    expect(container.querySelector('[data-page-loading-skeleton]')).toHaveAttribute('aria-busy', 'true');
+    expect(container.querySelectorAll('[data-skeleton-card]')).toHaveLength(6);
+  });
+
+  it('Accounts desenha o fallback da rota', () => {
+    const { container } = render(<>{renderStory(Accounts as never)}</>);
+    expect(container.querySelector('[data-route-loading="accounts"]')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('DayCards respeita o count do controle', () => {
+    const { container } = render(<>{renderStory(DayCards as never, { count: 2 })}</>);
+    expect(container.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(2);
+  });
+});
+
+describe('ui stories', () => {
+  it('Button aplica a variante pelos args', () => {
+    const { container } = render(
+      <>{renderStory(ButtonStory as never, { label: 'Agendar', variant: 'destructive', size: 'sm', disabled: false })}</>,
+    );
+    const button = container.querySelector('button');
+    expect(button).toHaveTextContent('Agendar');
+    expect(button?.className).toContain('bg-destructive');
+  });
+
+  it('Coverage lista a fila por página', () => {
+    const { container } = render(<>{renderStory(Coverage as never)}</>);
+    expect(container).toHaveTextContent('um PR por página');
+    expect(container).toHaveTextContent('landing');
+  });
+});

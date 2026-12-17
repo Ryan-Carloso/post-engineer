@@ -9,6 +9,7 @@
     "postinstall": "node scripts/sync-contracts.mjs",
     "dev:web": "pnpm exec nx dev web",
     "dev:setup": "node scripts/dev/setup.mjs",
+    "storybook:web": "pnpm --filter Post-Engineer storybook",
     "build": "node scripts/sync-contracts.mjs && pnpm exec nx build web",
     "test": "pnpm exec nx run-many -t test",
     "lint": "node .github/scripts/comments/check.mjs && pnpm lint:public-copy && pnpm lint:dead-code && pnpm lint:mcp-tool-guard && pnpm exec nx run-many -t lint",
