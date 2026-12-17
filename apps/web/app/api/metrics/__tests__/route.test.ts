@@ -32,8 +32,14 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 
 type TableResult = { data: unknown; error: unknown };
 type Tables = Record<string, TableResult | TableResult[]>;
+type RpcResult = { data: unknown; error: unknown };
 
-function mockQuery(result: TableResult, tables?: Tables, mainGate?: Promise<TableResult>) {
+function mockQuery(
+  result: TableResult,
+  tables?: Tables,
+  mainGate?: Promise<TableResult>,
+  rpcResult: RpcResult = { data: null, error: null },
+) {
   const calls: Array<[string, ...unknown[]]> = [];
   const invocations: Array<{ table: string; calls: Array<[string, ...unknown[]]> }> = [];
   const tableIndex = new Map<string, number>();
@@ -61,8 +67,9 @@ function mockQuery(result: TableResult, tables?: Tables, mainGate?: Promise<Tabl
     });
     return tableBuilder;
   });
-  vi.mocked(createSupabaseServiceClient).mockReturnValue({ from } as never);
-  return { calls, from, invocations };
+  const rpc = vi.fn(async () => rpcResult);
+  vi.mocked(createSupabaseServiceClient).mockReturnValue({ from, rpc } as never);
+  return { calls, from, invocations, rpc };
 }
 
 function parent(id: string, publishedAt: string): Record<string, unknown> {
@@ -85,7 +92,6 @@ describe('GET /api/metrics', () => {
       { data: [row()], error: null },
       {
         scheduled_posts: [
-          { data: [], error: null },
           { data: [parent('post-1', publishedAt)], error: null },
         ],
       },
@@ -132,37 +138,36 @@ describe('GET /api/metrics', () => {
 
   it('starts live counts while the main metrics query is still pending', async () => {
     const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
-    const gate = Promise.withResolvers<TableResult>();
+    let releaseGate!: (value: TableResult) => void;
+    const gate = new Promise<TableResult>((resolve) => {
+      releaseGate = resolve;
+    });
     mockQuery(
       { data: [row()], error: null },
       {
         scheduled_posts: [
-          { data: [], error: null },
           { data: [parent('post-1', publishedAt)], error: null },
         ],
       },
-      gate.promise,
+      gate,
     );
 
     const pending = get('?window=3d');
     await vi.waitFor(() => {
       expect(liveCountsFor).toHaveBeenCalled();
     });
-    gate.resolve({ data: [row()], error: null });
+    releaseGate({ data: [row()], error: null });
     const response = await pending;
     expect(response.status).toBe(200);
   });
 
   it('filters rows, coverage and live counts by the named post before any cap', async () => {
     const postId = '22222222-3333-4444-8555-666666666666';
-    const { calls, invocations } = mockQuery({ data: [], error: null });
+    const { calls, rpc } = mockQuery({ data: [], error: null });
     const response = await get(`?window=28d&post=${postId}`);
     expect(response.status).toBe(200);
     expect(calls).toContainEqual(['eq', 'post_id', postId]);
-    const coverageRead = invocations.find(
-      (inv) => inv.table === 'scheduled_posts' && inv.calls.some((call) => call[0] === 'eq' && call[1] === 'id'),
-    );
-    expect(coverageRead?.calls).toContainEqual(['eq', 'id', postId]);
+    expect(rpc).toHaveBeenCalledWith('get_metrics_coverage', expect.objectContaining({ p_post_id: postId }));
     expect(liveCountsFor).toHaveBeenCalledWith(
       expect.anything(), 'user-1', { personaId: null, personaIds: null, postId }, { provider: null, accountId: null },
     );
@@ -218,7 +223,6 @@ describe('GET /api/metrics', () => {
       },
       {
         scheduled_posts: [
-          { data: [], error: null },
           { data: ['post-1', 'post-2', 'post-3', 'post-4'].map((id) => parent(id, publishedAt)), error: null },
         ],
       },
@@ -284,24 +288,20 @@ describe('GET /api/metrics', () => {
     const youtube = { provider: 'youtube', accountId: 'yt', status: 'published', videoUrl: 'https://youtu.be/v2' };
     mockQuery(
       { data: [], error: null },
+      undefined,
+      undefined,
       {
-        scheduled_posts: {
-          data: [
-            { id: 'post-own', schedule_id: 'sched-own', user_id: 'user-1', status: 'published', published_at: publishedAt, publish_outcomes: [youtube] },
-            { id: 'post-other', schedule_id: 'sched-other', user_id: 'user-1', status: 'published', published_at: publishedAt, publish_outcomes: [youtube] },
-            { id: 'post-orphan', schedule_id: 'sched-gone', user_id: 'user-1', status: 'published', published_at: publishedAt, publish_outcomes: [youtube] },
+        data: {
+          posts: [
+            { id: 'post-own', persona_id: PERSONA, published_at: publishedAt, outcomes: [youtube] },
+            { id: 'post-other', persona_id: 'other-persona', published_at: publishedAt, outcomes: [youtube] },
+            { id: 'post-orphan', persona_id: null, published_at: publishedAt, outcomes: [youtube] },
           ],
-          error: null,
+          done: [],
+          rows: [],
+          posts_truncated: false,
         },
-        schedules: {
-          data: [
-            { id: 'sched-own', persona_id: PERSONA },
-            { id: 'sched-other', persona_id: 'other-persona' },
-          ],
-          error: null,
-        },
-        post_metrics_done: { data: [], error: null },
-        post_metrics: { data: [], error: null },
+        error: null,
       },
     );
     const body = await (await get('?window=3d')).json();
@@ -348,7 +348,6 @@ describe('GET /api/metrics', () => {
       { data: Array.from({ length: METRICS_ROW_LIMIT + 1 }, (_, i) => row({ external_id: `v${i}` })), error: null },
       {
         scheduled_posts: [
-          { data: [], error: null },
           { data: [parent('post-1', publishedAt)], error: null },
         ],
       },
@@ -394,19 +393,24 @@ describe('GET /api/metrics', () => {
       { data: [row(), row({ post_id: 'post-2', collected_at: '2026-10-22T08:00:00Z' })], error: null },
       {
         scheduled_posts: [
-          {
-            data: [{
-              id: 'post-2', schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
-              published_at: publishedAt,
-              publish_outcomes: [{ provider: 'youtube', accountId: 'yt', status: 'published', videoUrl: 'https://youtu.be/v2' }],
-            }],
-            error: null,
-          },
           { data: [parent('post-1', publishedAt), parent('post-2', publishedAt)], error: null },
         ],
-        schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-        post_metrics_done: { data: [], error: null },
-        post_metrics: { data: [row(), row({ post_id: 'post-2', collected_at: '2026-10-22T08:00:00Z' })], error: null },
+      },
+      undefined,
+      {
+        data: {
+          posts: [{
+            id: 'post-2', persona_id: PERSONA, published_at: publishedAt,
+            outcomes: [{ provider: 'youtube', accountId: 'yt', status: 'published', videoUrl: 'https://youtu.be/v2' }],
+          }],
+          done: [],
+          rows: [
+            { post_id: 'post-1', provider: 'youtube', external_id: 'v1' },
+            { post_id: 'post-2', provider: 'youtube', external_id: 'v1' },
+          ],
+          posts_truncated: false,
+        },
+        error: null,
       },
     );
     const body = await (await get('?window=3d')).json();
@@ -430,10 +434,11 @@ describe('GET /api/metrics', () => {
       { data: [row()], error: null },
       {
         scheduled_posts: [
-          { data: null, error: { message: 'boom' } },
           { data: [parent('post-1', publishedAt)], error: null },
         ],
       },
+      undefined,
+      { data: null, error: { message: 'boom' } },
     );
     const response = await get('?window=3d');
     expect(response.status).toBe(200);
@@ -466,7 +471,6 @@ describe('GET /api/metrics', () => {
       { data: [row({ post_id: 'post-own' })], error: null },
       {
         scheduled_posts: [
-          { data: [], error: null },
           { data: [parent('post-own', ownPublishedAt), parent('post-other', otherPublishedAt)], error: null },
         ],
       },
@@ -495,32 +499,27 @@ describe('GET /api/metrics', () => {
       { data: [row({ post_id: 'post-own', external_id: 'measured' })], error: null },
       {
         scheduled_posts: [
-          {
-            data: [
-              {
-                id: 'post-own', schedule_id: 'sched-own', user_id: 'user-1', status: 'published',
-                published_at: publishedAt,
-                publish_outcomes: [{ provider: 'youtube', accountId: 'yt', status: 'published', videoUrl: 'https://youtu.be/gap-own' }],
-              },
-              {
-                id: 'post-other', schedule_id: 'sched-other', user_id: 'user-1', status: 'published',
-                published_at: publishedAt,
-                publish_outcomes: [{ provider: 'instagram', accountId: 'ig1', status: 'published', postId: 'ig-other' }],
-              },
-            ],
-            error: null,
-          },
           { data: [parent('post-own', publishedAt)], error: null },
         ],
-        schedules: {
-          data: [
-            { id: 'sched-own', persona_id: PERSONA },
-            { id: 'sched-other', persona_id: other },
+      },
+      undefined,
+      {
+        data: {
+          posts: [
+            {
+              id: 'post-own', persona_id: PERSONA, published_at: publishedAt,
+              outcomes: [{ provider: 'youtube', accountId: 'yt', status: 'published', videoUrl: 'https://youtu.be/gap-own' }],
+            },
+            {
+              id: 'post-other', persona_id: other, published_at: publishedAt,
+              outcomes: [{ provider: 'instagram', accountId: 'ig1', status: 'published', postId: 'ig-other' }],
+            },
           ],
-          error: null,
+          done: [],
+          rows: [{ post_id: 'post-own', provider: 'youtube', external_id: 'measured' }],
+          posts_truncated: false,
         },
-        post_metrics_done: { data: [], error: null },
-        post_metrics: { data: [row({ post_id: 'post-own', external_id: 'measured' })], error: null },
+        error: null,
       },
     );
     const body = await (await get('?window=3d')).json();
@@ -548,7 +547,6 @@ describe('GET /api/metrics', () => {
       { data: [row(), row({ post_id: 'post-2' })], error: null },
       {
         scheduled_posts: [
-          { data: [], error: null },
           { data: [{ id: 'post-1', user_id: 'user-1', published_at: new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString() }], error: null },
         ],
       },
@@ -565,7 +563,6 @@ describe('GET /api/metrics', () => {
       { data: [row()], error: null },
       {
         scheduled_posts: [
-          { data: [], error: null },
           { data: [{ id: 'post-1', user_id: 'user-1', published_at: null }], error: null },
         ],
       },
@@ -589,11 +586,12 @@ describe('GET /api/metrics', () => {
       builder.limit = vi.fn(async () => (table === 'post_metrics' ? mainGate : { data: [], error: null }));
       return builder;
     });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue({ from } as never);
+    const rpc = vi.fn(async () => ({ data: null, error: null }));
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({ from, rpc } as never);
 
     const pending = get('?window=3d');
     await vi.waitFor(() => {
-      expect(from).toHaveBeenCalledWith('scheduled_posts');
+      expect(rpc).toHaveBeenCalledWith('get_metrics_coverage', expect.objectContaining({ p_user_id: 'user-1' }));
     }, { timeout: 5000 });
     releaseMain({ data: [], error: null });
 
@@ -606,7 +604,9 @@ describe('GET /api/metrics', () => {
   it('leaves no unhandled rejection when the main read fails before coverage settles', async () => {
     mockQuery(
       { data: null, error: { message: 'main down' } },
-      { scheduled_posts: [{ data: null, error: { message: 'coverage down' } }] },
+      undefined,
+      undefined,
+      { data: null, error: { message: 'coverage down' } },
     );
     const leaked = vi.fn();
     process.on('unhandledRejection', leaked);
