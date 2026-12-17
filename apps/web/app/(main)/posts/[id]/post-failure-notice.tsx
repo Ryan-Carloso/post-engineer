@@ -21,6 +21,8 @@ import { markedFailureField } from './post-editor';
 
 type SlotRetry = 'available' | 'media_expired' | null;
 
+const EMPTY_PROVIDERS: readonly string[] = [];
+
 
 const EditPostButton = () => {
   const { t } = useI18n();
@@ -154,7 +156,7 @@ export function PostFailureNotice({
   title,
   description,
   firstComment,
-  providers = [],
+  providers = EMPTY_PROVIDERS,
 }: {
   slotId: string;
   status: string;
