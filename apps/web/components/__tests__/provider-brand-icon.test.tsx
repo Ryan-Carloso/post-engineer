@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect } from 'vitest';
 
-import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
+import { ACCOUNT_PROVIDERS } from '@/lib/providers/registry';
 import { dictionaries } from '@/lib/i18n';
 import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 
@@ -15,7 +15,7 @@ describe('ProviderBrandIcon', () => {
 
 
   it('names every provider with a label that exists in both locales', () => {
-    for (const provider of SOCIAL_PROVIDERS) {
+    for (const provider of ACCOUNT_PROVIDERS) {
       const key = PROVIDER_BRANDS[provider].labelKey;
       expect(typeof lookup(dictionaries.en, key), `${provider} en`).toBe('string');
       expect(typeof lookup(dictionaries.pt, key), `${provider} pt`).toBe('string');
