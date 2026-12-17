@@ -27,6 +27,7 @@ export interface HttpTransportOptions {
   host: string;
   port: number;
   allowRemote: boolean;
+  trustProxyHeaders?: boolean;
 }
 
 export interface HttpTransportHandle {
@@ -93,7 +94,9 @@ export function parseHttpTransportOptions(
         'Bind loopback, or pass --allow-remote explicitly; when OAuth is configured, requests are authenticated per request (see http-auth.ts).',
     );
   }
-  return { host, port, allowRemote };
+  const trustProxyHeaders =
+    argv.includes('--trust-proxy-headers') || env.MCP_HTTP_TRUST_PROXY_HEADERS === 'true';
+  return { host, port, allowRemote, trustProxyHeaders };
 }
 
 function formatHostForUrl(host: string): string {
@@ -220,7 +223,9 @@ export async function serveHttpTransport(
         return;
       }
       if (auth !== null && ipRateLimiter !== null) {
-        const ipLimited = ipRateLimiter.check(clientIpKey(req));
+        const ipLimited = ipRateLimiter.check(
+          clientIpKey(req, { trustProxyHeaders: options.trustProxyHeaders === true }),
+        );
         if (!ipLimited.allowed) {
           res.writeHead(429, {
             'content-type': 'application/json',

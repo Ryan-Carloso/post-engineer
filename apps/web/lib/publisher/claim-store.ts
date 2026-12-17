@@ -5,7 +5,7 @@ import { PublisherStoreError } from '@/lib/publisher/store';
 import type { SlotClaim, SlotClaimStore } from '@/lib/publisher/run-one';
 import { isRecord, optionalString, parseClaimedSlot } from '@/lib/publisher/types';
 
-const NON_CLAIMED = new Set(['locked', 'missing', 'not_claimable', 'stale', 'not_due']);
+const NON_CLAIMED = new Set(['locked', 'missing', 'not_claimable', 'stale', 'not_due', 'monthly_limit_reached']);
 
 function parseSlotClaim(raw: unknown): SlotClaim {
   if (!isRecord(raw) || typeof raw.outcome !== 'string') {

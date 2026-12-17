@@ -7,7 +7,7 @@ import type { PublishSlot } from '@/lib/publisher/types';
 export type SlotClaim =
   | { outcome: 'claimed'; slot: PublishSlot }
   | { outcome: 'access_lapsed'; slot: PublishSlot }
-  | { outcome: 'locked' | 'missing' | 'not_claimable' | 'stale' | 'not_due' };
+  | { outcome: 'locked' | 'missing' | 'not_claimable' | 'stale' | 'not_due' | 'monthly_limit_reached' };
 
 export interface SlotClaimStore {
   claimSlotById(slotId: string, version: number, now: Date, leaseSeconds: number): Promise<SlotClaim>;
@@ -58,6 +58,7 @@ export async function answerFiredSlot(deps: RunOneDeps, slotId: string, version:
     case 'locked':
       return { status: 503, outcome: 'locked' };
     case 'stale':
+    case 'monthly_limit_reached':
     case 'not_due':
       await deps.syncDispatch(slotId);
       return { status: 200, outcome: claim.outcome };

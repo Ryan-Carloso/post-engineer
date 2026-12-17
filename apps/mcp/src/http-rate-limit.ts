@@ -69,11 +69,20 @@ function normalizeIp(ip: string): string {
   return ip.startsWith('::ffff:') ? ip.slice('::ffff:'.length) : ip;
 }
 
-export function clientIpKey(req: Pick<IncomingMessage, 'socket' | 'headers'>): string {
-  const forwarded = forwardedLast(req.headers?.['x-forwarded-for']);
-  if (forwarded !== undefined) return normalizeIp(forwarded);
-  const realIp = forwardedLast(req.headers?.['x-real-ip']);
-  if (realIp !== undefined) return normalizeIp(realIp);
+export interface ClientIpKeyOptions {
+  trustProxyHeaders?: boolean;
+}
+
+export function clientIpKey(
+  req: Pick<IncomingMessage, 'socket' | 'headers'>,
+  options: ClientIpKeyOptions = {},
+): string {
+  if (options.trustProxyHeaders === true) {
+    const forwarded = forwardedLast(req.headers?.['x-forwarded-for']);
+    if (forwarded !== undefined) return normalizeIp(forwarded);
+    const realIp = forwardedLast(req.headers?.['x-real-ip']);
+    if (realIp !== undefined) return normalizeIp(realIp);
+  }
   const remote = req.socket?.remoteAddress;
   if (remote === undefined || remote === '') return 'unknown';
   return normalizeIp(remote);

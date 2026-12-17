@@ -2,7 +2,7 @@ import { NextResponse, after } from 'next/server';
 import { listSocialAccounts, deleteSocialAccount, getEncryptedTokensByIds, type SocialAccountRecord } from '@/lib/social-accounts';
 import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
 import { isNativeProvider } from '@/lib/contracts/providers';
-import { toPublicAccountSafe, type AccountProvider, type PublicAccountItem } from '@/lib/providers/registry';
+import { toPublicAccountSafe, type AccountProvider, type PublicAccountItem, type SocialProvider } from '@/lib/providers/registry';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -12,6 +12,7 @@ import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { logger } from '@/lib/logger';
 import { claimProfileSync, finishProfileSync, profileSyncIsRunning, startProfileSync } from '@/lib/profile-sync-guard';
 import { parseDisconnectAccountQuery, parseListAccountsQuery } from '@/lib/contracts/accounts';
+import { listAccountBoundPersonaIds } from '@/lib/persona-publishing-accounts';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller, RATE_LIMITS } from '@/lib/rate-limit';
 
@@ -222,6 +223,25 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     : await createSupabaseServerClient();
 
   try {
+    if (auth.isApiKey === true && auth.personaIds !== null && auth.personaIds !== undefined) {
+      const boundPersonaIds = await listAccountBoundPersonaIds(
+        supabase,
+        auth.userId,
+        provider as SocialProvider,
+        providerAccountId,
+      );
+      const scope = auth.personaIds;
+      if (boundPersonaIds.length === 0 || boundPersonaIds.some((id) => !scope.includes(id))) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'PERSONA_SCOPE_DENIED',
+            message: 'This API key cannot disconnect this account.',
+          },
+          { status: 403 }
+        );
+      }
+    }
     if (isNativeProvider(provider)) {
       await cancelNativeOnAccountDisconnect(
         'DELETE /api/account',

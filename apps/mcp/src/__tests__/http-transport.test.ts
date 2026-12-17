@@ -45,7 +45,7 @@ describe('parseHttpTransportOptions', () => {
 
   it('enables loopback HTTP only with the explicit --http-transport flag', () => {
     const options = parseHttpTransportOptions(['--http-transport', '--http-port', '4123'], {});
-    expect(options).toEqual({ host: '127.0.0.1', port: 4123, allowRemote: false });
+    expect(options).toEqual({ host: '127.0.0.1', port: 4123, allowRemote: false, trustProxyHeaders: false });
   });
 
   it('reads host and port from env when no flag value is given', () => {
@@ -53,7 +53,7 @@ describe('parseHttpTransportOptions', () => {
       MCP_HTTP_HOST: '127.0.0.1',
       MCP_HTTP_PORT: '4124',
     });
-    expect(options).toEqual({ host: '127.0.0.1', port: 4124, allowRemote: false });
+    expect(options).toEqual({ host: '127.0.0.1', port: 4124, allowRemote: false, trustProxyHeaders: false });
   });
 
   it('refuses a non-loopback host without --allow-remote', () => {
@@ -67,7 +67,7 @@ describe('parseHttpTransportOptions', () => {
       ['--http-transport', '--http-port', '4123', '--host', '0.0.0.0', '--allow-remote'],
       {},
     );
-    expect(options).toEqual({ host: '0.0.0.0', port: 4123, allowRemote: true });
+    expect(options).toEqual({ host: '0.0.0.0', port: 4123, allowRemote: true, trustProxyHeaders: false });
   });
 
   it('rejects a non-numeric port', () => {
@@ -86,7 +86,7 @@ describe('parseHttpTransportOptions', () => {
 
   it('accepts the --http-port=value form', () => {
     const options = parseHttpTransportOptions(['--http-transport', '--http-port=4125'], {});
-    expect(options).toEqual({ host: '127.0.0.1', port: 4125, allowRemote: false });
+    expect(options).toEqual({ host: '127.0.0.1', port: 4125, allowRemote: false, trustProxyHeaders: false });
   });
 
   it('rejects a missing port entirely (no flag, no env)', () => {
@@ -97,7 +97,23 @@ describe('parseHttpTransportOptions', () => {
     const options = parseHttpTransportOptions(['--http-transport', '--http-port', '4123', '--host', '0.0.0.0'], {
       MCP_HTTP_ALLOW_REMOTE: 'true',
     });
-    expect(options).toEqual({ host: '0.0.0.0', port: 4123, allowRemote: true });
+    expect(options).toEqual({ host: '0.0.0.0', port: 4123, allowRemote: true, trustProxyHeaders: false });
+  });
+
+  it('trusts proxy headers only with the explicit flag or env', () => {
+    expect(
+      parseHttpTransportOptions(['--http-transport', '--http-port', '4123', '--trust-proxy-headers'], {}),
+    ).toEqual({ host: '127.0.0.1', port: 4123, allowRemote: false, trustProxyHeaders: true });
+    expect(
+      parseHttpTransportOptions(['--http-transport', '--http-port', '4123'], {
+        MCP_HTTP_TRUST_PROXY_HEADERS: 'true',
+      }),
+    ).toEqual({ host: '127.0.0.1', port: 4123, allowRemote: false, trustProxyHeaders: true });
+    expect(
+      parseHttpTransportOptions(['--http-transport', '--http-port', '4123'], {
+        MCP_HTTP_TRUST_PROXY_HEADERS: '1',
+      }),
+    ).toEqual({ host: '127.0.0.1', port: 4123, allowRemote: false, trustProxyHeaders: false });
   });
 
   it('rejects a missing --host value', () => {
@@ -168,7 +184,7 @@ describe('serveHttpTransport', () => {
   });
 
   it('is stateless: responses carry no Mcp-Session-Id header', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
 
     const response = await fetch(handle.url, {
@@ -190,7 +206,7 @@ describe('serveHttpTransport', () => {
   });
 
   it('answers GET /health without an MCP handshake', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const healthUrl = handle.url.replace(/\/mcp$/, '/health');
     const response = await fetch(healthUrl);
@@ -199,7 +215,7 @@ describe('serveHttpTransport', () => {
   });
 
   it('rejects a malformed JSON body with 400 instead of crashing', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const response = await fetch(handle.url, {
       method: 'POST',
@@ -211,7 +227,7 @@ describe('serveHttpTransport', () => {
   });
 
   it('rejects an empty POST body with 400', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const response = await fetch(handle.url, {
       method: 'POST',
@@ -222,7 +238,7 @@ describe('serveHttpTransport', () => {
   });
 
   it('rejects an oversized body with 413 before parsing it', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const response = await fetch(handle.url, {
       method: 'POST',
@@ -234,7 +250,7 @@ describe('serveHttpTransport', () => {
   });
 
   it('answers 404 for unknown paths', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const response = await fetch(handle.url.replace(/\/mcp$/, '/nope'));
     await response.arrayBuffer().catch(() => undefined);
@@ -263,21 +279,21 @@ describe('serveHttpTransport', () => {
   }
 
   it('rejects a non-loopback Origin with 403 (DNS rebinding guard)', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const healthUrl = handle.url.replace(/\/mcp$/, '/health');
     expect(await rawStatus(healthUrl, { origin: 'https://evil.example' })).toBe(403);
   });
 
   it('rejects an unparseable Origin with 403', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const healthUrl = handle.url.replace(/\/mcp$/, '/health');
     expect(await rawStatus(healthUrl, { origin: 'not a url' })).toBe(403);
   });
 
   it('accepts a loopback Origin', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const healthUrl = handle.url.replace(/\/mcp$/, '/health');
     expect(await rawStatus(healthUrl, { origin: 'http://localhost:5173' })).toBe(200);
@@ -285,14 +301,14 @@ describe('serveHttpTransport', () => {
   });
 
   it('rejects a non-loopback Host header with 403 while bound to loopback', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const healthUrl = handle.url.replace(/\/mcp$/, '/health');
     expect(await rawStatus(healthUrl, { host: 'evil.example' })).toBe(403);
   });
 
   it('accepts bracketed and bare IPv6 loopback Host headers', async () => {
-    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false });
+    const handle = await serveHttpTransport(() => createPostEngineerMcpServer(mockClient()), { host: '127.0.0.1', port: 0, allowRemote: false, trustProxyHeaders: false });
     handles.push(handle);
     const healthUrl = handle.url.replace(/\/mcp$/, '/health');
     expect(await rawStatus(healthUrl, { host: '[::1]:9999' })).toBe(200);

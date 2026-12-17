@@ -42,6 +42,10 @@ vi.mock('@/lib/native/sync-actions', () => ({
   cancelNativeOnAccountDisconnect: vi.fn(async () => undefined),
 }));
 
+vi.mock('@/lib/persona-publishing-accounts', () => ({
+  listAccountBoundPersonaIds: vi.fn(),
+}));
+
 import { after } from 'next/server';
 import { recordProfileSyncFailure } from '@/lib/account-profile-sync';
 import { GET, DELETE } from '@/app/api/account/route';
@@ -56,6 +60,7 @@ import { TIMEOUT_CONFIG } from '@/lib/timeout';
 import { AccountNotFoundError, TimeoutError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
+import { listAccountBoundPersonaIds } from '@/lib/persona-publishing-accounts';
 
 function mockSession(userId = 'u1') {
   vi.mocked(createSupabaseServerClient).mockResolvedValue({
@@ -1160,6 +1165,8 @@ describe('DELETE /api/account', () => {
   beforeEach(() => {
     vi.mocked(createSupabaseServerClient).mockReset();
     vi.mocked(deleteSocialAccount).mockReset();
+    vi.mocked(listAccountBoundPersonaIds).mockReset();
+    vi.mocked(resolveApiKey).mockReset();
   });
 
   function deleteRequest(params: string): Request {
@@ -1238,6 +1245,61 @@ describe('DELETE /api/account', () => {
 
     expect(res.status).toBe(200);
     expect(cancelNativeOnAccountDisconnect).not.toHaveBeenCalled();
+  });
+
+  function mockApiKey(personaIds: string[] | null, userId = 'u1'): void {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({} as never);
+    vi.mocked(resolveApiKey).mockResolvedValue({ userId, keyId: 'key-1', personaIds });
+  }
+
+  function apiKeyDeleteRequest(params: string): Request {
+    return new Request(`http://localhost/api/account?${params}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${'post-engineer_'}testkey1234567890` },
+    });
+  }
+
+  it('denies a persona-scoped key disconnecting an account bound only to another persona', async () => {
+    mockApiKey(['persona-a'], 'u-scoped-deny-b');
+    vi.mocked(listAccountBoundPersonaIds).mockResolvedValue(['persona-b']);
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+
+    const res = await DELETE(apiKeyDeleteRequest('provider=youtube&providerAccountId=chan-1'));
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { success: boolean; error: string };
+    expect(body.error).toBe('PERSONA_SCOPE_DENIED');
+    expect(deleteSocialAccount).not.toHaveBeenCalled();
+  });
+
+  it('denies an empty-scope key disconnecting an unbound account', async () => {
+    mockApiKey([], 'u-scoped-empty');
+    vi.mocked(listAccountBoundPersonaIds).mockResolvedValue([]);
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+
+    const res = await DELETE(apiKeyDeleteRequest('provider=youtube&providerAccountId=chan-1'));
+    expect(res.status).toBe(403);
+    expect(deleteSocialAccount).not.toHaveBeenCalled();
+  });
+
+  it('allows a persona-scoped key to disconnect an account bound only to its persona', async () => {
+    mockApiKey(['persona-a'], 'u-scoped-allow');
+    vi.mocked(listAccountBoundPersonaIds).mockResolvedValue(['persona-a']);
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+
+    const res = await DELETE(apiKeyDeleteRequest('provider=youtube&providerAccountId=chan-1'));
+    expect(res.status).toBe(200);
+    expect(deleteSocialAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows an unscoped key to disconnect any account without a binding lookup', async () => {
+    mockApiKey(null, 'u-unscoped-key');
+    vi.mocked(listAccountBoundPersonaIds).mockResolvedValue(['persona-b']);
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+
+    const res = await DELETE(apiKeyDeleteRequest('provider=youtube&providerAccountId=chan-1'));
+    expect(res.status).toBe(200);
+    expect(listAccountBoundPersonaIds).not.toHaveBeenCalled();
+    expect(deleteSocialAccount).toHaveBeenCalledTimes(1);
   });
 
   it('returns 500 when deleteSocialAccount throws', async () => {

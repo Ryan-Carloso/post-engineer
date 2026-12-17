@@ -13,6 +13,7 @@ import {
   ToolConfigUnreadableError,
 } from '@/lib/tool-config';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { isScopedApiKey } from '@/lib/api-keys';
 
 const ROUTE = 'GET /api/tool-config';
 const PUT_ROUTE = 'PUT /api/tool-config';
@@ -27,6 +28,12 @@ async function resolveContext(
   }
   const limited = await applyRateLimit(request, RATE_LIMITS.toolConfig, session.auth.userId);
   if (limited) return limited;
+  if (isScopedApiKey(session.auth)) {
+    return apiErrorResponse(403, 'This API key cannot access owner-wide tool configuration.', {
+      route,
+      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
+    });
+  }
   return { userId: session.auth.userId };
 }
 

@@ -46,6 +46,13 @@ function authed() {
   } as unknown as Awaited<ReturnType<typeof requireSupabaseSession>>);
 }
 
+function authedWithKey(personaIds: string[] | null) {
+  vi.mocked(requireSupabaseSession).mockResolvedValue({
+    auth: { userId: 'u1', isApiKey: true, isOAuth: false, keyId: 'k1', personaIds },
+    error: null,
+  } as unknown as Awaited<ReturnType<typeof requireSupabaseSession>>);
+}
+
 function unauthed() {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
     auth: null,
@@ -63,6 +70,28 @@ describe('GET /api/tool-config', () => {
     const res = await GET(new Request(URL));
     expect(res.status).toBe(401);
     expect(getToolConfig).not.toHaveBeenCalled();
+  });
+
+  it('denies a persona-scoped API key on GET', async () => {
+    authedWithKey(['persona-a']);
+    const res = await GET(new Request(URL));
+    expect(res.status).toBe(403);
+    expect(getToolConfig).not.toHaveBeenCalled();
+  });
+
+  it('denies an empty-scope API key on GET', async () => {
+    authedWithKey([]);
+    const res = await GET(new Request(URL));
+    expect(res.status).toBe(403);
+    expect(getToolConfig).not.toHaveBeenCalled();
+  });
+
+  it('allows an unscoped API key on GET', async () => {
+    authedWithKey(null);
+    vi.mocked(getToolConfig).mockResolvedValue(null);
+    const res = await GET(new Request(URL));
+    expect(res.status).toBe(200);
+    expect(getToolConfig).toHaveBeenCalledTimes(1);
   });
 
   it('returns the unconfigured shape when the user has no row', async () => {
@@ -130,6 +159,13 @@ describe('PUT /api/tool-config', () => {
     unauthed();
     const res = await PUT(new Request(URL, { method: 'PUT', body: '{}' }));
     expect(res.status).toBe(401);
+    expect(saveToolConfig).not.toHaveBeenCalled();
+  });
+
+  it('denies a persona-scoped API key on PUT', async () => {
+    authedWithKey(['persona-a']);
+    const res = await PUT(new Request(URL, { method: 'PUT', body: '{}' }));
+    expect(res.status).toBe(403);
     expect(saveToolConfig).not.toHaveBeenCalled();
   });
 

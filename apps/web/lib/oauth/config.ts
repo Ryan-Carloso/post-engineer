@@ -2,6 +2,8 @@ import 'server-only';
 
 const OAUTH_SCOPES = ['mcp:tools', 'offline_access'] as const;
 
+export const MCP_TOOL_SCOPE = 'mcp:tools' as const;
+
 export function getMcpResource(): string {
   const resource = process.env.MCP_RESOURCE?.trim();
   if (!resource) {
