@@ -12,7 +12,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { PersonaMockupStory, Platforms } from '../landing.stories';
-import { I18nProvider } from '@/lib/i18n/provider';
 import { ButtonStory } from '../ui-primitives.stories';
 import { Coverage } from '../welcome.stories';
 

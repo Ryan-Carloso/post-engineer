@@ -265,6 +265,51 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
+  it('clears the old provider failures and notices from the detail cache as soon as the retry starts', async () => {
+    let resolveFetch!: (value: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const failure = { provider: 'youtube', accountId: 'c1', code: 'publish_unknown', status: 'failed', requiresUser: false, notice: 'raw' };
+    client.setQueryData(['post-detail', 'slot-1'], {
+      slot: {
+        id: 'slot-1',
+        status: 'failed',
+        error: 'boom',
+        providerFailures: [failure],
+        userNotices: [failure],
+        retry: 'available',
+        commentWarnings: [{ provider: 'youtube', accountId: 'c1', code: 'FIRST_COMMENT_FAILED' }],
+      },
+    });
+    const { useRetrySlotMutation } = await import('@/lib/api-approval');
+    const { result } = renderHook(() => useRetrySlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('slot-1');
+    await waitFor(() =>
+      expect(
+        client.getQueryData<{ slot: { status: string; providerFailures: unknown[]; userNotices: unknown[]; retry: string | null; commentWarnings: unknown[] } }>([
+          'post-detail',
+          'slot-1',
+        ])?.slot.providerFailures,
+      ).toEqual([]),
+    );
+    expect(client.getQueryData<{ slot: { status: string; userNotices: unknown[]; retry: string | null; commentWarnings: unknown[] } }>(['post-detail', 'slot-1'])?.slot).toMatchObject({
+      status: 'ready',
+      userNotices: [],
+      retry: null,
+      commentWarnings: [],
+    });
+
+    resolveFetch(jsonResponse({ success: true, status: 'ready' }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(client.getQueryData<{ slot: { providerFailures: unknown[] } }>(['post-detail', 'slot-1'])?.slot.providerFailures).toEqual([]);
+  });
+
   it('optimistically retries a failed slot, clearing its error and invalidating caches', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true, status: 'ready' }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
