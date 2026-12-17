@@ -27,6 +27,7 @@ beforeEach(() => {
     refreshToken: 'rt-new',
     expiresIn: 3600,
     tokenType: 'Bearer',
+    scope: 'user:read channel:read channel:write streamkey:read',
   });
 });
 
