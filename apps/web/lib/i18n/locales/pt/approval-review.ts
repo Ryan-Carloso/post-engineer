@@ -18,7 +18,7 @@ export const approvalReviewStrings = {
     reviewSwipeHint: 'Arrasta o cartão para decidir.',
     reviewAsapBadge: 'Publica na hora',
     reviewScheduledBadge: 'Agendado',
-    reviewNoMedia: 'Sem média',
+    reviewNoMedia: 'Sem mídia',
     reviewTruncated: 'A rever {shown} de {count} publicações à espera de aprovação',
     reviewStackEnd: 'Chegaste ao fim desta fila.',
     reviewBackAction: 'Voltar para posts',
