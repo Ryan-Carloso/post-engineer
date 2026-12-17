@@ -1,7 +1,5 @@
 # Post Engineer
 
-[🇧🇷🇵🇹 Leia em Português](README.pt-BR.md)
-
 Schedule and auto-publish the videos and images you make, to every network at
 once.
 
