@@ -1,0 +1,77 @@
+{
+  "components": {
+    "skeletons-blocks": {
+      "id": "skeletons-blocks",
+      "name": "Blocks",
+      "path": "./stories/skeletons-blocks.stories.tsx",
+      "import": "import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';\nimport { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';\nimport { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '@/components/ui/skeleton-blocks';",
+      "stories": {
+        "skeletons-blocks--title": {
+          "id": "skeletons-blocks--title",
+          "name": "Title",
+          "snippet": "const Title = ({ icon }) => <SkeletonTitle icon={icon} />;",
+          "template": [
+            "const Title = ({ icon }) => <SkeletonTitle icon={icon} />;"
+          ]
+        },
+        "skeletons-blocks--title-with-icon": {
+          "id": "skeletons-blocks--title-with-icon",
+          "name": "Title With Icon",
+          "snippet": "const TitleWithIcon = ({ icon }) => <SkeletonTitle icon={icon} />;",
+          "template": [
+            "const TitleWithIcon = ({ icon }) => <SkeletonTitle icon={icon} />;"
+          ]
+        },
+        "skeletons-blocks--paragraph": {
+          "id": "skeletons-blocks--paragraph",
+          "name": "Paragraph",
+          "snippet": "const Paragraph = ({ lines }) => (\n  <div style={{ maxWidth: 480 }}>\n    <SkeletonParagraph lines={lines} />\n  </div>\n);",
+          "template": [
+            "const Paragraph = ({ lines }) => (\n  <div style={{ maxWidth: 480 }}>\n    <SkeletonParagraph lines={lines} />\n  </div>\n);"
+          ]
+        },
+        "skeletons-blocks--field": {
+          "id": "skeletons-blocks--field",
+          "name": "Field",
+          "snippet": "const Field = ({ wide }) => <SkeletonField wide={wide} />;",
+          "template": [
+            "const Field = ({ wide }) => <SkeletonField wide={wide} />;"
+          ]
+        },
+        "skeletons-blocks--chips": {
+          "id": "skeletons-blocks--chips",
+          "name": "Chips",
+          "snippet": "const Chips = ({ count }) => <SkeletonChips count={count} />;",
+          "template": [
+            "const Chips = ({ count }) => <SkeletonChips count={count} />;"
+          ]
+        },
+        "skeletons-blocks--page-loading": {
+          "id": "skeletons-blocks--page-loading",
+          "name": "Page Loading",
+          "snippet": "const PageLoading = () => <PageLoadingSkeleton />;",
+          "template": [
+            "const PageLoading = () => <PageLoadingSkeleton />;"
+          ]
+        },
+        "skeletons-blocks--composed-page": {
+          "id": "skeletons-blocks--composed-page",
+          "name": "Composed Page",
+          "snippet": "const ComposedPage = () => (\n  <div className=\"mx-auto w-full max-w-3xl space-y-6\">\n    <SkeletonTitle icon />\n    <SkeletonParagraph lines={3} />\n    <div className=\"flex flex-wrap gap-4\">\n      <SkeletonField />\n      <SkeletonField wide />\n    </div>\n    <SkeletonChips count={5} />\n    <SkeletonParagraph lines={2} />\n  </div>\n);",
+          "template": [
+            "const ComposedPage = () => (\n  <div className=\"mx-auto w-full max-w-3xl space-y-6\">\n    <SkeletonTitle icon />\n    <SkeletonParagraph lines={3} />\n    <div className=\"flex flex-wrap gap-4\">\n      <SkeletonField />\n      <SkeletonField wide />\n    </div>\n    <SkeletonChips count={5} />\n    <SkeletonParagraph lines={2} />\n  </div>\n);"
+          ]
+        },
+        "skeletons-blocks--boneyard": {
+          "id": "skeletons-blocks--boneyard",
+          "name": "Boneyard",
+          "snippet": "const Boneyard = ({ name, loading }) => (\n  <BoneyardSkeleton name={name} loading={loading} fallback={<PageLoadingSkeleton />}>\n    <div className=\"space-y-2\">\n      <p className=\"text-sm font-semibold text-ink\">Conteúdo real</p>\n      <p className=\"text-sm text-muted-text\">Quando loading é false, este conteúdo aparece.</p>\n    </div>\n  </BoneyardSkeleton>\n);",
+          "template": [
+            "const Boneyard = ({ name, loading }) => (\n  <BoneyardSkeleton name={name} loading={loading} fallback={<PageLoadingSkeleton />}>\n    <div className=\"space-y-2\">\n      <p className=\"text-sm font-semibold text-ink\">Conteúdo real</p>\n      <p className=\"text-sm text-muted-text\">Quando loading é false, este conteúdo aparece.</p>\n    </div>\n  </BoneyardSkeleton>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
