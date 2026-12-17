@@ -21,12 +21,22 @@ vi.mock('@/lib/supabase/service', () => ({
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
+vi.mock('@/lib/api-error-reporting', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api-error-reporting')>();
+  return {
+    ...actual,
+    withApiErrorReporting: vi.fn((_label: string, handler: unknown, _options?: unknown) => handler),
+  };
+});
 
 import { GET, POST } from '../route';
+import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { listGateItemsForOwner, listItemsForOwner } from '@/lib/pipeline-items-list';
 import { enqueueItem } from '@/lib/persona-pipeline-store';
+
+const wrapperCallsAtImport = [...vi.mocked(withApiErrorReporting).mock.calls];
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const PERSONA_ID = '22222222-2222-4222-8222-222222222222';
@@ -60,6 +70,19 @@ beforeEach(() => {
   vi.mocked(listItemsForOwner).mockResolvedValue(SENTINEL);
   vi.mocked(enqueueItem).mockResolvedValue(SENTINEL);
   session();
+});
+
+describe('error-reporting wrapper options', () => {
+  it('silences success reporting for the GET polling route (#1062)', () => {
+    const getCall = wrapperCallsAtImport.find(([label]) => label === 'GET /api/pipeline/items');
+    expect(getCall?.[2]).toEqual({ getUserId: resolveReportingUserId, reportSuccess: false });
+  });
+
+  it('does not silence success reporting for POST', () => {
+    const postCall = wrapperCallsAtImport.find(([label]) => label === 'POST /api/pipeline/items');
+    expect(postCall?.[2]).toEqual({ getUserId: resolveReportingUserId });
+    expect((postCall?.[2] as { reportSuccess?: unknown } | undefined)?.reportSuccess).toBeUndefined();
+  });
 });
 
 describe('GET /api/pipeline/items', () => {
