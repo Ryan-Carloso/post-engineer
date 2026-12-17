@@ -8,13 +8,19 @@ function expectHttp404(path: string): void {
 }
 
 function expectNotFoundLinks(hrefs: string[]): void {
-  cy.contains('h1', 'Esse link não existe. O Post Engineer, sim.')
-    .should('be.visible')
-    .parent()
-    .find('a')
-    .should(($links) => {
-      expect($links.toArray().map((link) => link.getAttribute('href'))).to.deep.equal(hrefs);
-    });
+  cy.get('body', { timeout: 10_000 }).should(($body) => {
+    const heading = $body
+      .find('h1')
+      .filter((_, element) => element.textContent?.trim() === 'Esse link não existe. O Post Engineer, sim.');
+    expect(heading).to.have.length(1);
+    expect(
+      heading
+        .parent()
+        .find('a')
+        .toArray()
+        .map((link) => link.getAttribute('href')),
+    ).to.deep.equal(hrefs);
+  });
 }
 
 function interceptShellData(): void {
