@@ -386,7 +386,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     await waitFor(() => expect(mockStartOAuth).toHaveBeenCalled());
   });
 
-  it('shows LinkedIn accounts list with member and org badges when authenticated', () => {
+  it('shows LinkedIn accounts list without member or org badges when authenticated', () => {
     vi.mocked(useLinkedinAccountsQuery, { partial: true }).mockReturnValue({
       data: {
         authenticated: true,
