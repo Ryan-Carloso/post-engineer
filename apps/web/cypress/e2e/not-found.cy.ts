@@ -77,4 +77,18 @@ describe('404 page — signed in', () => {
   });
 });
 
+describe('404 page — auth check fails', () => {
+  beforeEach(() => {
+    cy.loginE2EUser();
+  });
+
+  it('answers an unknown path with the signed-out 404 when the session check errors', () => {
+    cy.intercept('GET', '**/auth/v1/user*', { statusCode: 500, body: { message: 'auth down' } }).as('getSession');
+
+    cy.visit('/some-unknown', { failOnStatusCode: false });
+
+    expectNotFoundLinks(SIGNED_OUT_HREFS);
+  });
+});
+
 export {};
