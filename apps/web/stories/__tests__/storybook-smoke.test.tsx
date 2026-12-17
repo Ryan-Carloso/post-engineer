@@ -70,25 +70,29 @@ describe('skeleton stories', () => {
     expect(container.querySelector('[data-route-loading="accounts"]')).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('DayCards respeita o count do controle', () => {
-    const { container } = render(<>{renderStory(DayCards as never, { count: 2 })}</>);
+  it('DayCards renderiza o skeleton fixo de duas cards', () => {
+    const { container } = render(<>{renderStory(DayCards as never)}</>);
     expect(container.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(2);
   });
 });
 
 describe('api mocks dedicados', () => {
   it('responde api-keys, personas e gate sem rede', async () => {
-    const { installStorybookApiMocks } = await import('../../.storybook/api-mocks');
+    const { installStorybookApiMocks, uninstallStorybookApiMocks } = await import('../../.storybook/api-mocks');
     installStorybookApiMocks();
-    const keysRes = await fetch('/api/api-keys');
-    const keysBody = (await keysRes.json()) as { keys: unknown[] };
-    expect(keysBody.keys).toHaveLength(3);
-    const personasRes = await fetch('/api/persona/list');
-    const personasBody = (await personasRes.json()) as { personas: unknown[] };
-    expect(personasBody.personas).toHaveLength(2);
-    const gateRes = await fetch('/api/pipeline/items?gate=1');
-    const gateBody = (await gateRes.json()) as { items: unknown[] };
-    expect(gateBody.items).toHaveLength(2);
+    try {
+      const keysRes = await fetch('/api/api-keys');
+      const keysBody = (await keysRes.json()) as { keys: unknown[] };
+      expect(keysBody.keys).toHaveLength(3);
+      const personasRes = await fetch('/api/persona/list');
+      const personasBody = (await personasRes.json()) as { personas: unknown[] };
+      expect(personasBody.personas).toHaveLength(2);
+      const gateRes = await fetch('/api/pipeline/items?gate=1');
+      const gateBody = (await gateRes.json()) as { items: unknown[] };
+      expect(gateBody.items).toHaveLength(2);
+    } finally {
+      uninstallStorybookApiMocks();
+    }
   });
 });
 

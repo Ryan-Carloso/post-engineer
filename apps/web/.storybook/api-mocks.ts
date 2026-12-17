@@ -66,16 +66,25 @@ function route(url: string, method: string): Response | null {
 }
 
 let installed = false;
+let originalFetch: typeof fetch | null = null;
 
 export function installStorybookApiMocks(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
-  const originalFetch = window.fetch.bind(window);
+  originalFetch = window.fetch.bind(window);
+  const fallback = originalFetch;
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const mocked = route(url, method);
     if (mocked !== null) return mocked;
-    return originalFetch(input, init);
+    return fallback(input, init);
   };
+}
+
+export function uninstallStorybookApiMocks(): void {
+  if (!installed || typeof window === 'undefined' || originalFetch === null) return;
+  installed = false;
+  window.fetch = originalFetch;
+  originalFetch = null;
 }
