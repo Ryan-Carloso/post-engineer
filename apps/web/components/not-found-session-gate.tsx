@@ -19,7 +19,7 @@ export function NotFoundSessionGate({ selfHosted }: { selfHosted: boolean }): Re
         const subject: unknown = data?.claims.sub;
         setSignedIn(error === null && typeof subject === 'string' && subject.length > 0);
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => logSessionError('[not-found]', error));
     return () => {
       cancelled = true;
     };

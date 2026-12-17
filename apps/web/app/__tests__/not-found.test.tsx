@@ -9,7 +9,11 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 vi.mock('@/components/ui/app-shell', () => ({
-  AppShell: ({ children }: { children: React.ReactNode }) => <div data-testid="app-shell">{children}</div>,
+  AppShell: ({ children, selfHosted }: { children: React.ReactNode; selfHosted: boolean }) => (
+    <div data-testid="app-shell" data-self-hosted={String(selfHosted)}>
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/not-found-view', () => ({
@@ -18,7 +22,9 @@ vi.mock('@/components/not-found-view', () => ({
   ),
 }));
 
-vi.mock('@/lib/self-hosted', () => ({ isSelfHosted: () => false }));
+const isSelfHosted = vi.hoisted(() => vi.fn(() => false));
+
+vi.mock('@/lib/self-hosted', () => ({ isSelfHosted }));
 
 import NotFound, { metadata } from '../not-found';
 
@@ -104,6 +110,16 @@ describe('app/not-found', () => {
     expect(warnSpy).not.toHaveBeenCalled();
     errorSpy.mockRestore();
     warnSpy.mockRestore();
+  });
+
+  it('passes the self-hosted flag through to the shell', async () => {
+    isSelfHosted.mockReturnValueOnce(true);
+    getClaims.mockResolvedValue({ data: { claims: { sub: 'user-1' } }, error: null });
+    render(<NotFound />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('app-shell')).toHaveAttribute('data-self-hosted', 'true');
+    });
   });
 
   it('keeps the 404 page out of search indexes', () => {
