@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 import type { PostEngineerClient } from './client.js';
-import { SOCIAL_PROVIDERS, isOAuthConnectProvider, type DirectConnectProvider } from './contracts/providers.js';
+import { ACCOUNT_PROVIDERS, isOAuthConnectProvider, type DirectConnectProvider } from './contracts/providers.js';
 import { getErrorMessage } from './errors.js';
 
 export const ConnectAccountShape = {
-  provider: z.enum(SOCIAL_PROVIDERS).describe('The social platform to connect'),
+  provider: z.enum(ACCOUNT_PROVIDERS).describe('Platform.'),
 };
 
 export const ConnectAccountSchema = z.object(ConnectAccountShape);

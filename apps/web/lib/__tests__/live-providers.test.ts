@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createFacebookLive,
+  createKickLive,
   createYouTubeLive,
   endFacebookLive,
   endYouTubeLive,
@@ -434,5 +435,74 @@ describe('liveErrorMessage path scrubbing', () => {
     const cleaned = liveErrorMessage(new Error('failed reading /home/runner/work/post-engineer/secret.txt'));
     expect(cleaned).not.toContain('/home/runner');
     expect(cleaned).toContain('<path>/secret.txt');
+  });
+});
+
+
+describe('createKickLive', () => {
+  it('reads the channel connection and pushes the title before returning it', async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      if (init.method === 'PATCH') return new Response(null, { status: 204 });
+      return jsonResponse({
+        data: [
+          {
+            broadcaster_user_id: 12345,
+            slug: 'streamer',
+            stream_title: 'Old',
+            category: { id: 15, name: 'Just Chatting', thumbnail: '' },
+            stream: { url: 'rtmps://ingest.kick.example/app', key: 'kick-key', is_live: false, viewer_count: 0 },
+          },
+        ],
+      });
+    });
+    const created = await createKickLive({
+      accessToken: 'token-1',
+      accountId: '12345',
+      title: 'Live title',
+      description: '',
+      now: NOW,
+      categoryId: 15,
+      fetchFn: fetchFn as never,
+    });
+    expect(created).toEqual({
+      externalId: '12345',
+      externalStreamId: null,
+      permalink: 'https://kick.com/streamer',
+      connection: { streamUrl: 'rtmps://ingest.kick.example/app', streamKey: 'kick-key' },
+    });
+    expect(calls.map((call) => `${call.init.method ?? 'GET'} ${call.url}`)).toEqual([
+      'GET https://api.kick.com/public/v1/channels',
+      'PATCH https://api.kick.com/public/v1/channels',
+    ]);
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ stream_title: 'Live title', category_id: 15 });
+  });
+
+  it('fails with a reconnect hint and no title push when the key is gated by scope', async () => {
+    const fetchFn = vi.fn(async () =>
+      jsonResponse({
+        data: [
+          {
+            broadcaster_user_id: 12345,
+            slug: 'streamer',
+            stream_title: '',
+            category: { id: 0, name: '', thumbnail: '' },
+            stream: { url: 'rtmps://ingest.kick.example/app', is_live: false, viewer_count: 0 },
+          },
+        ],
+      }),
+    );
+    await expect(
+      createKickLive({
+        accessToken: 'token-1',
+        accountId: '12345',
+        title: 'Live title',
+        description: '',
+        now: NOW,
+        fetchFn: fetchFn as never,
+      }),
+    ).rejects.toThrow('stream key read permission');
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });

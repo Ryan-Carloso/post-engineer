@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ProviderIcon } from '@/components/provider-icon';
 import type { TranslationKey } from '@/lib/i18n';
-import type { SocialProvider } from '@/lib/providers/registry';
+import type { AccountProvider } from '@/lib/providers/registry';
 import { GoogleIcon, InstagramIcon } from '@/lib/ui';
 
 interface ProviderBrand {
@@ -29,10 +29,11 @@ export const PROVIDER_BRANDS = {
   '3speak': { tileClassName: 'bg-muted', Icon: () => <ProviderIcon provider="3speak" />, labelKey: 'accounts.threespeakLabel' },
   rumble: { tileClassName: 'bg-muted', Icon: () => <ProviderIcon provider="rumble" />, labelKey: 'accounts.rumbleLabel' },
   fanvue: { tileClassName: 'bg-muted', Icon: () => <ProviderIcon provider="fanvue" />, labelKey: 'accounts.fanvueLabel' },
+  kick: { tileClassName: 'bg-muted', Icon: () => <ProviderIcon provider="kick" />, labelKey: 'accounts.kickLabel' },
   telegram: { tileClassName: 'bg-info-soft text-info', Icon: () => <ProviderIcon provider="telegram" />, labelKey: 'accounts.telegramLabel' },
-} satisfies Record<SocialProvider, ProviderBrand>;
+} satisfies Record<AccountProvider, ProviderBrand>;
 
-export function ProviderBrandIcon({ provider }: { provider: SocialProvider }): ReactNode {
+export function ProviderBrandIcon({ provider }: { provider: AccountProvider }): ReactNode {
   const { tileClassName, Icon } = PROVIDER_BRANDS[provider];
   return (
     <span data-testid={`provider-brand-${provider}`} className={`flex size-9 items-center justify-center rounded-lg ${tileClassName} [&>svg]:size-5`}>

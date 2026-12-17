@@ -19,7 +19,7 @@ import { PIPELINE_ITEM_STATUSES } from '@/lib/contracts/persona-pipeline';
 import { PRIVACY_STATUSES } from '@/lib/types';
 import { PERSONA_MEMORY_KINDS } from '@/lib/contracts/persona-memory';
 import { LIVE_DESTINATION_STATUSES, LIVE_SESSION_STATUSES } from '@/lib/contracts/live';
-import { LIVE_PROVIDERS } from '@/lib/contracts/providers';
+import { ACCOUNT_PROVIDERS, LIVE_PROVIDERS } from '@/lib/contracts/providers';
 
 interface SnapshotTable {
   constraints: Record<string, string>;
@@ -68,7 +68,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   persona_memories_kind_check: PERSONA_MEMORY_KINDS,
   video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
   persona_pipeline_items_status_check: PIPELINE_ITEM_STATUSES,
-  social_accounts_provider_check: SOCIAL_PROVIDERS,
+  social_accounts_provider_check: ACCOUNT_PROVIDERS,
   post_metrics_provider_check: SOCIAL_PROVIDERS,
   post_metrics_daily_provider_check: SOCIAL_PROVIDERS,
   schedules_publish_mode_check: ScheduleRowSchema.shape.publish_mode.options,

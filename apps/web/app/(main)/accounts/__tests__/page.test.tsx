@@ -291,7 +291,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(11);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(12);
   });
 
 
@@ -884,7 +884,7 @@ describe('Facebook Pages accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: false, status, json: async () => body }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[8]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[9]);
     fireEvent.change(await screen.findByTestId('threespeak-handle-input'), { target: { value: 'alice' } });
     fireEvent.change(screen.getByTestId('threespeak-password-input'), { target: { value: '5K-posting-key' } });
     fireEvent.click(screen.getByTestId('threespeak-connect-button'));
@@ -918,7 +918,7 @@ describe('Facebook Pages accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, accountId: 'row-1', username: 'alice' }) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[8]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[9]);
     fireEvent.change(await screen.findByTestId('threespeak-handle-input'), { target: { value: 'alice' } });
     fireEvent.change(screen.getByTestId('threespeak-password-input'), { target: { value: '5K-posting-key' } });
     fireEvent.click(screen.getByTestId('threespeak-connect-button'));
@@ -931,7 +931,7 @@ describe('Facebook Pages accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[8]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[9]);
     fireEvent.click(await screen.findByTestId('threespeak-connect-button'));
     expect(fetchMock).not.toHaveBeenCalled();
   });

@@ -13,6 +13,7 @@ const PREFIX: Record<OAuthConnectProvider, string> = {
   facebook: 'FACEBOOK',
   pinterest: 'PINTEREST',
   fanvue: 'FANVUE',
+  kick: 'KICK',
 };
 
 afterEach(() => {
@@ -48,5 +49,6 @@ describe('oauthProviderConfigured', () => {
     expect(flags.instagram).toBe(true);
     expect(flags.pinterest).toBe(false);
     expect(flags.fanvue).toBe(false);
+    expect(flags.kick).toBe(true);
   });
 });

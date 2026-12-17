@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 import type { Database } from '@/lib/supabase/database.gen';
-import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
+import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/providers/registry';
 
 type SocialAccountInsert = Database['public']['Tables']['social_accounts']['Insert'];
 
@@ -17,7 +17,7 @@ describe('database.gen.ts', () => {
   });
 
   it('narrows enum CHECK columns to the values the database accepts', () => {
-    expectTypeOf<(typeof SOCIAL_PROVIDERS)[number]>().toEqualTypeOf<SocialAccountInsert['provider']>();
+    expectTypeOf<(typeof ACCOUNT_PROVIDERS)[number]>().toEqualTypeOf<SocialAccountInsert['provider']>();
     expectTypeOf<'tiktok'>().not.toExtend<SocialAccountInsert['provider']>();
     expect(SOCIAL_PROVIDERS).toContain('threads');
   });

@@ -7,10 +7,10 @@ import type { AccountLabelOrigin } from '@/lib/account-display-diagnostics';
 import { TrashIcon } from '@/lib/ui';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
-import type { SocialProvider } from '@/lib/providers/registry';
+import type { AccountProvider } from '@/lib/providers/registry';
 
 export interface AccountCardProps {
-  type: SocialProvider;
+  type: AccountProvider;
   name: string;
   email?: string;
   thumbnail?: string;

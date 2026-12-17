@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { SOCIAL_PROVIDERS } from './contracts/providers.js';
+import { ACCOUNT_PROVIDERS } from './contracts/providers.js';
 
 export const DisconnectAccountShape = {
   provider: z
-    .enum(SOCIAL_PROVIDERS)
-    .describe('The social platform of the account to disconnect.'),
+    .enum(ACCOUNT_PROVIDERS)
+    .describe('Platform.'),
   providerAccountId: z
     .string()
     .min(1, 'providerAccountId is required')

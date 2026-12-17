@@ -6,6 +6,7 @@ import {
   createOAuthState,
   decodeOAuthState,
   getFanvueCodeVerifier,
+  getKickCodeVerifier,
   verifyOAuthNonce,
 } from './oauth-utils';
 
@@ -216,6 +217,18 @@ const OAUTH_CONNECT_URL_BUILDERS: Record<OAuthConnectProvider, OAuthConnectUrlBu
     const authUrl = buildPinterestAuthorizationUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce };
   },
+  kick: async (redirectUri) => {
+    if (!process.env.KICK_CLIENT_ID || !process.env.KICK_CLIENT_SECRET) {
+      return {
+        ok: false,
+        error: 'Kick credentials are not configured (KICK_CLIENT_ID / KICK_CLIENT_SECRET).',
+      };
+    }
+    const { buildKickAuthUrl } = await import('./kick');
+    const { state, nonce } = createOAuthState({ provider: 'kick', redirectUri });
+    const { authUrl, codeVerifier } = buildKickAuthUrl(state, redirectUri);
+    return { ok: true, authUrl, state, nonce, codeVerifier };
+  },
   fanvue: async (redirectUri) => {
     if (!process.env.FANVUE_CLIENT_ID || !process.env.FANVUE_CLIENT_SECRET) {
       return {
@@ -248,6 +261,20 @@ export async function buildOAuthConnectUrl(
 export type ResolveOAuthCallbackAuthResult =
   | { ok: true; userId: string; viaMcp: boolean; redirectUri?: string; codeVerifier?: string }
   | { ok: false; error: string; status: number };
+
+const PKCE_VERIFIER_READERS: Partial<
+  Record<OAuthConnectProvider, (request: NextRequest) => string | null>
+> = {
+  fanvue: (request) => getFanvueCodeVerifier(request),
+  kick: (request) => getKickCodeVerifier(request),
+};
+
+function pkceCodeVerifierFromCookie(
+  request: NextRequest,
+  provider: OAuthConnectProvider
+): string | undefined {
+  return PKCE_VERIFIER_READERS[provider]?.(request) ?? undefined;
+}
 
 export async function resolveOAuthCallbackAuth(
   request: NextRequest,
@@ -286,8 +313,7 @@ export async function resolveOAuthCallbackAuth(
       provider: expectedProvider,
       stateRef,
     });
-    const codeVerifier =
-      expectedProvider === 'fanvue' ? (getFanvueCodeVerifier(request) ?? undefined) : undefined;
+    const codeVerifier = pkceCodeVerifierFromCookie(request, expectedProvider);
     return {
       ok: true,
       userId: sessionUserId,

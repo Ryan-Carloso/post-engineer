@@ -12,8 +12,8 @@ import type {
   SetRumbleLiveKeyResponse,
 } from '@/lib/contracts/live';
 import {
-  createFacebookLive,
-  createYouTubeLive,
+  LIVE_PROVIDER_LABEL,
+  createOAuthProviderLive,
   endFacebookLive,
   endYouTubeLive,
   type CreatedProviderLive,
@@ -111,12 +111,6 @@ function scopeAllowsSession(caller: LiveCaller, session: LiveSessionRow): boolea
   return session.persona_id !== null && caller.scopedPersonaIds.includes(session.persona_id);
 }
 
-const PROVIDER_LABEL: Record<LiveProvider, string> = {
-  youtube: 'YouTube',
-  facebook: 'Facebook',
-  rumble: 'Rumble',
-};
-
 export class LiveService {
   private readonly deps: LiveServiceDeps;
 
@@ -155,7 +149,7 @@ export class LiveService {
         if (!bound) {
           return failure(
             403,
-            `The ${PROVIDER_LABEL[destination.provider]} account is not bound to this persona.`,
+            `The ${LIVE_PROVIDER_LABEL[destination.provider]} account is not bound to this persona.`,
             'PERSONA_SCOPE_DENIED',
           );
         }
@@ -232,7 +226,10 @@ export class LiveService {
     );
     const settled: LiveDestinationRow[] = [];
     for (const destination of destinations) {
-      settled.push(await this.prepareDestination(caller.userId, session, destination));
+      const requested = body.destinations.find((item) => item.provider === destination.provider);
+      settled.push(
+        await this.prepareDestination(caller.userId, session, destination, requested?.categoryId),
+      );
     }
     const ready = settled.filter((destination) => hasStoredConnection(destination));
     if (ready.length === 0) {
@@ -263,6 +260,7 @@ export class LiveService {
     userId: string,
     session: LiveSessionRow,
     destination: LiveDestinationRow,
+    categoryId?: number,
   ): Promise<LiveDestinationRow> {
     const store = this.deps.store;
     let created: CreatedProviderLive | null = null;
@@ -270,10 +268,10 @@ export class LiveService {
       const exists = await store.accountExists(userId, destination.provider, destination.provider_account_id);
       if (!exists) {
         throw new Error(
-          `The ${PROVIDER_LABEL[destination.provider]} account is not connected. Connect it first, then create the live again.`,
+          `The ${LIVE_PROVIDER_LABEL[destination.provider]} account is not connected. Connect it first, then create the live again.`,
         );
       }
-      created = await this.createOnProvider(userId, session, destination);
+      created = await this.createOnProvider(userId, session, destination, categoryId);
       const patch = {
         external_id: created.externalId,
         external_stream_id: created.externalStreamId,
@@ -319,6 +317,7 @@ export class LiveService {
     userId: string,
     session: LiveSessionRow,
     destination: LiveDestinationRow,
+    categoryId?: number,
   ): Promise<CreatedProviderLive> {
     if (destination.provider === 'rumble') {
       const encrypted = await this.deps.store.getRumbleConnection(userId, destination.provider_account_id);
@@ -342,7 +341,7 @@ export class LiveService {
       now: this.now(),
       fetchFn: this.deps.fetchFn,
     };
-    return destination.provider === 'youtube' ? createYouTubeLive(input) : createFacebookLive(input);
+    return createOAuthProviderLive(destination.provider, input, categoryId);
   }
 
   private async issuePairingCode(
@@ -460,9 +459,9 @@ export class LiveService {
   private async endDestination(userId: string, destination: LiveDestinationRow): Promise<boolean> {
     const store = this.deps.store;
     try {
-      if (destination.provider !== 'rumble') {
+      if (destination.provider !== 'rumble' && destination.provider !== 'kick') {
         if (destination.external_id === null) {
-          throw new Error(`The ${PROVIDER_LABEL[destination.provider]} live id is missing, so it cannot be ended here.`);
+          throw new Error(`The ${LIVE_PROVIDER_LABEL[destination.provider]} live id is missing, so it cannot be ended here.`);
         }
         const accessToken = await this.deps.accessToken(userId, destination.provider, destination.provider_account_id);
         if (destination.provider === 'youtube') {

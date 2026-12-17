@@ -13,6 +13,12 @@ const LiveDestinationShape = {
     .min(1)
     .max(200)
     .describe('Account.'),
+  categoryId: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe('Kick category.'),
 };
 
 export const CreateLiveShape = {
@@ -30,10 +36,17 @@ export const CreateLiveShape = {
   destinations: z
     .array(z.object(LiveDestinationShape).strict())
     .min(1)
-    .max(3)
+    .max(4)
     .refine(
       (destinations) => new Set(destinations.map((destination) => destination.provider)).size === destinations.length,
       { message: 'destinations must not repeat a provider' },
+    )
+    .refine(
+      (destinations) =>
+        destinations.every(
+          (destination) => destination.categoryId === undefined || destination.provider === 'kick',
+        ),
+      { message: 'categoryId is only supported for kick destinations' },
     )
     .describe('Destinations.'),
 };

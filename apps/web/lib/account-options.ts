@@ -1,6 +1,6 @@
-import type { PublicAccountItem, SocialProvider } from '@/lib/providers/registry';
+import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
 
-export const PROVIDER_LABELS: Record<SocialProvider, string> = {
+export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   youtube: 'YouTube',
   instagram: 'Instagram',
   linkedin: 'LinkedIn',
@@ -11,6 +11,7 @@ export const PROVIDER_LABELS: Record<SocialProvider, string> = {
   '3speak': '3Speak',
   rumble: 'Rumble',
   fanvue: 'Fanvue',
+  kick: 'Kick',
   telegram: 'Telegram',
 };
 
@@ -44,7 +45,7 @@ export function scheduleAccountIds(schedule: {
 
 export interface AccountOption {
   id: string;
-  provider: SocialProvider;
+  provider: AccountProvider;
   label: string;
 }
 
@@ -53,7 +54,7 @@ export function formatSocialHandle(handle: string): string {
   return `@${trimmed}`;
 }
 
-const ACCOUNT_OPTION_BUILDERS: Record<SocialProvider, (account: PublicAccountItem) => AccountOption> = {
+const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountItem) => AccountOption> = {
   youtube: (account) => {
     if (account.provider !== 'youtube') throw new Error(`accountOption: youtube builder got a ${account.provider} account`);
     return { id: account.channelId, provider: 'youtube', label: account.channelName };
@@ -97,6 +98,10 @@ const ACCOUNT_OPTION_BUILDERS: Record<SocialProvider, (account: PublicAccountIte
   fanvue: (account) => {
     if (account.provider !== 'fanvue') throw new Error(`accountOption: fanvue builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'fanvue', label: account.accountName ?? account.providerAccountId };
+  },
+  kick: (account) => {
+    if (account.provider !== 'kick') throw new Error(`accountOption: kick builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'kick', label: account.accountName ?? account.providerAccountId };
   },
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);

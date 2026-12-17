@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import SocialAccountsSection from '@/components/ui/social-accounts-section';
 import { ProviderBrandIcon } from '@/components/provider-brand-icon';
-import type { SocialProvider } from '@/lib/contracts/providers';
+import type { AccountProvider } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { connectedLabel, errorLabel, useDisconnectFlow } from './accounts-section-helpers';
@@ -30,7 +30,7 @@ export function storedLabelOrigin(account: StoredNameAccount): 'stored' | 'provi
 }
 
 interface ProviderAccountsSectionProps<Account> {
-  provider: SocialProvider;
+  provider: AccountProvider;
   labelKey: TranslationKey;
   descriptionKey: TranslationKey;
   query: AccountListQuery<Account>;

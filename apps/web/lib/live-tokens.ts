@@ -3,6 +3,7 @@ import 'server-only';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
 import { getAuthenticatedClient } from '@/lib/upload/handlers';
+import { getValidKickAccessToken } from '@/lib/kick-tokens';
 import type { LiveProvider } from '@/lib/contracts/live';
 
 export async function liveAccessToken(
@@ -17,6 +18,9 @@ export async function liveAccessToken(
       throw new Error('YouTube access token is missing. Reconnect the YouTube account.');
     }
     return token;
+  }
+  if (provider === 'kick') {
+    return getValidKickAccessToken(createSupabaseServiceClient(), userId, accountId);
   }
   const { tokens } = await getSocialAccountTokens(
     createSupabaseServiceClient(),

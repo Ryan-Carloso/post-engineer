@@ -5,7 +5,7 @@ import {
   type MetricsRowView,
 } from '../metrics-query';
 import { accountOption, PROVIDER_LABELS } from '@/lib/account-options';
-import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
+import { ACCOUNT_PROVIDERS } from '@/lib/providers/registry';
 
 const PUBLISHED_AT = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -228,7 +228,7 @@ describe('accountOption', () => {
   });
 
   it('has a label for every provider', () => {
-    expect(Object.keys(PROVIDER_LABELS).sort()).toEqual([...SOCIAL_PROVIDERS].sort());
+    expect(Object.keys(PROVIDER_LABELS).sort()).toEqual([...ACCOUNT_PROVIDERS].sort());
   });
 });
 

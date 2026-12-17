@@ -22,7 +22,7 @@ export const TOOL_DESCRIPTIONS = [
   ['prompts_write', 'Write your own prompts: create (with a kind: script, video, image or general), update, delete and restore versions, and link a prompt to personas. A public prompt never shows who uses it.'],
   ['pipeline_posts', 'The persona pipeline queue, read-only: what waits on a pipeline (ready and claimed totals, oldest ready time) without claiming it.'],
   ['live', 'Your live multistream session, read-only: destination status, links and errors. Stream keys are never returned.'],
-  ['live_write', 'Go live on YouTube, Facebook and Rumble at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result.'],
+  ['live_write', 'Go live on YouTube, Facebook, Rumble and Kick at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result.'],
   ['pipeline_posts_write', 'Work the persona pipeline: enqueue an item, claim the next one at a node and submit it. A human approval gate is decided by the owner on the site. A missing persona permission returns 403 and nothing moves.'],
 ];
 

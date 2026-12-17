@@ -18,7 +18,7 @@ describe('Accounts — UI', () => {
     cy.wait('@getAccounts');
 
     cy.contains('h1', 'Redes conectadas').should('be.visible');
-    cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 11);
+    cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 12);
   });
 
   it('renderiza lista de contas conectadas com botão + Conectar outra', () => {

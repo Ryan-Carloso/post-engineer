@@ -8,7 +8,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 vi.mock('@/lib/oauth-connect', () => ({
-  isOAuthConnectProvider: (v: unknown) => ['youtube', 'instagram', 'linkedin'].includes(v as string),
+  isOAuthConnectProvider: (v: unknown) => ['youtube', 'instagram', 'linkedin', 'kick'].includes(v as string),
   buildOAuthConnectUrl: vi.fn(),
   storeOAuthState: vi.fn(),
   oauthStateRef: (s: string) => `ref-${s.slice(0, 8)}`,
@@ -59,6 +59,33 @@ describe('POST /api/account/connect-url', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.INSTAGRAM_REDIRECT_URI = 'https://post-engineer.com/api/instagram-auth/callback';
+  });
+
+  it('resolves the kick redirect from the kick env pair', async () => {
+    mockAuth(true);
+    process.env.KICK_REDIRECT_URI = 'https://post-engineer.com/api/kick-auth/callback';
+    vi.mocked(buildOAuthConnectUrl).mockResolvedValue({
+      ok: true,
+      authUrl: 'https://id.kick.com/oauth/authorize?x=1',
+      state: 'state-1',
+      nonce: 'nonce-1',
+      codeVerifier: 'verifier-1',
+    } as never);
+    const res = await POST(makeRequest({ provider: 'kick' }));
+    expect(res.status).toBe(200);
+    expect(resolveOAuthRedirectUri).toHaveBeenCalledWith(
+      expect.anything(),
+      'KICK_REDIRECT_URI_LOCAL',
+      'KICK_REDIRECT_URI',
+    );
+    expect(buildOAuthConnectUrl).toHaveBeenCalledWith(
+      'kick',
+      'https://post-engineer.com/api/kick-auth/callback',
+    );
+    expect(storeOAuthState).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ provider: 'kick', codeVerifier: 'verifier-1' }),
+    );
   });
 
   it('returns 401 + code without authentication', async () => {

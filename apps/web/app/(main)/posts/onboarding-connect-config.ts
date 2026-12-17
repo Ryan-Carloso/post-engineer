@@ -61,6 +61,13 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     errorType: 'pinterest-oauth-error',
     queryKey: ['social-accounts'],
   },
+  kick: {
+    startUrl: '/api/kick-auth/start',
+    popupTitle: 'Kick OAuth',
+    successType: 'kick-oauth-success',
+    errorType: 'kick-oauth-error',
+    queryKey: ['social-accounts'],
+  },
   fanvue: {
     startUrl: '/api/fanvue-auth/start',
     popupTitle: 'Fanvue OAuth',

@@ -13,7 +13,7 @@ import { handleListPinterestBoards } from './tools-pinterest.js';
 const PROVIDERS = DisconnectAccountShape.provider;
 
 const ACCOUNTS_READ_SPECS = {
-  list: { provider: PROVIDERS.optional().describe('Only the accounts of this network.') },
+  list: { provider: PROVIDERS.optional().describe('Network filter.') },
   get_persona_publishing: personaRefShape(GetPersonaPublishingAccountsShape),
   list_boards: { account: z.string().min(1, 'account is required').describe('The Pinterest account, by name or id.') },
 };
@@ -22,13 +22,13 @@ const ACCOUNTS_WRITE_SPECS = {
   connect: ConnectAccountShape,
   disconnect: {
     account: z.string().min(1, 'account is required').describe('The account to disconnect, by name or id.'),
-    provider: PROVIDERS.optional().describe('Narrow a name that exists on several networks.'),
+    provider: PROVIDERS.optional().describe('Network of the account.'),
   },
   set_persona_publishing: personaRefShape(SetPersonaPublishingAccountsShape),
 };
 
 const AccountsReadDescription = actionDescription(
-  'Your connected social accounts, read-only. list: every account with the ids and names to publish with, plus each channel avatar as an image. get_persona_publishing: the accounts a persona publishes to. list_boards: the boards of a Pinterest account. To connect, disconnect or rebind publishing accounts, use accounts_write.',
+  'Connected accounts, read-only. list: every account with ids and names to publish with, plus channel avatars. get_persona_publishing: accounts a persona publishes to. list_boards: Pinterest boards. To connect or disconnect, use accounts_write.',
   ACCOUNTS_READ_SPECS,
 );
 
@@ -47,7 +47,7 @@ export function registerAccountTools(server: McpServer, client: PostEngineerClie
     server,
     'accounts_write',
     actionDescription(
-      'Connect and manage your social accounts. connect: returns the link that connects the account, an OAuth authorization for the networks that support it, or the Post Engineer accounts page for the networks that take a credential, which this tool never accepts. disconnect: removes an account. set_persona_publishing: the accounts a persona publishes to by default (it replaces them all). To list accounts, use accounts (action: list).',
+      'Connect and manage accounts. connect: returns the link that connects the account (OAuth, or the accounts page for credential networks, which this tool never accepts). disconnect: removes an account. set_persona_publishing: accounts a persona publishes to by default (replaces them all). To list, use accounts.',
       ACCOUNTS_WRITE_SPECS,
     ),
     ACCOUNTS_WRITE_SPECS,
