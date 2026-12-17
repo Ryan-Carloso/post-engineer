@@ -82,7 +82,7 @@ describe('fetchLast24h', () => {
   it('asks the series store for the posts it loaded, scoped to the account', async () => {
     await fetchLast24h(supabase, USER, query({ accountId: ACCOUNT }));
 
-    expect(youtubeSeriesForMock).toHaveBeenCalledWith(supabase, USER, POSTS, ACCOUNT);
+    expect(youtubeSeriesForMock).toHaveBeenCalledWith(supabase, USER, POSTS, ACCOUNT, { refresh: 'background' });
   });
 
   it('passes the persona filter through, and the cross-persona option when given', async () => {

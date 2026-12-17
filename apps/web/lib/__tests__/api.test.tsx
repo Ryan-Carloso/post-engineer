@@ -609,7 +609,7 @@ describe('api', () => {
 
     const { result } = renderHook(() => usePostDetailQuery('slot-1'), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(fetch).toHaveBeenCalledWith('/api/posts/slot-1', expect.anything());
+    expect(fetch).toHaveBeenCalledWith('/api/posts/slot-1', expect.objectContaining({ cache: 'no-store' }));
 
     const { result: idleResult } = renderHook(() => usePostDetailQuery(''), { wrapper });
     expect(idleResult.current.fetchStatus).toBe('idle');
