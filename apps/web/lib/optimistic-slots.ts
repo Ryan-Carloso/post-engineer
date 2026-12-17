@@ -1,5 +1,8 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { PostDetail, ScheduledSlot } from './api';
+import type { FirstCommentOutcomeWarning } from './first-comment/outcome-warnings';
+import type { PublishProviderFailure, PublishUserNotice } from './publish-user-notice';
+import type { SlotRetryState } from './publisher/media-retention';
 import type { ScheduleRange } from './schedule-range';
 
 interface ScheduleStatusCache {
@@ -17,6 +20,10 @@ export interface SlotPatch {
   slotAt?: string;
   firstComment?: string | null;
   error?: string | null;
+  providerFailures?: PublishProviderFailure[];
+  userNotices?: PublishUserNotice[];
+  retry?: SlotRetryState;
+  commentWarnings?: FirstCommentOutcomeWarning[];
 }
 
 interface SlotQuerySnapshot {
@@ -57,6 +64,8 @@ function patchListSlot(
   if (patch.status !== undefined) next.status = patch.status;
   if (patch.slotAt !== undefined) next.slotAt = patch.slotAt;
   if (patch.error !== undefined) next.error = patch.error;
+  if (patch.providerFailures !== undefined) next.providerFailures = patch.providerFailures;
+  if (patch.userNotices !== undefined) next.userNotices = patch.userNotices;
   return next.status === 'cancelled' ? null : next;
 }
 
@@ -75,6 +84,10 @@ function patchDetailSlot(
   if (patch.slotAt !== undefined) slot.slotAt = patch.slotAt;
   if (patch.firstComment !== undefined) slot.firstComment = patch.firstComment;
   if (patch.error !== undefined) slot.error = patch.error;
+  if (patch.providerFailures !== undefined) slot.providerFailures = patch.providerFailures;
+  if (patch.userNotices !== undefined) slot.userNotices = patch.userNotices;
+  if (patch.retry !== undefined) slot.retry = patch.retry;
+  if (patch.commentWarnings !== undefined) slot.commentWarnings = patch.commentWarnings;
   return { ...detail, slot };
 }
 

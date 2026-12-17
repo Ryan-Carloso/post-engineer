@@ -50,7 +50,9 @@ export const RETRY_SLOT_MUTATION_KEY = ['retry-slot'] as const;
 function optimisticPatch(decision: SlotDecision): SlotPatch {
   return {
     status: OPTIMISTIC_STATUS[decision],
-    ...(decision === 'retry' ? { error: null } : {}),
+    ...(decision === 'retry'
+      ? { error: null, providerFailures: [], userNotices: [], retry: null, commentWarnings: [] }
+      : {}),
   };
 }
 
@@ -69,8 +71,8 @@ function useSlotDecisionMutation(decision: SlotDecision, mutationKey?: readonly 
     },
     onSuccess: (status, slotId) => {
       applyOptimisticSlotPatch(queryClient, slotId, {
+        ...optimisticPatch(decision),
         status: isSlotStatus(status) ? status : OPTIMISTIC_STATUS[decision],
-        ...(decision === 'retry' ? { error: null } : {}),
       });
       invalidateSlotQueries(queryClient, slotId);
     },
