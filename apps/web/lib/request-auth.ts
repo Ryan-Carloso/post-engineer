@@ -9,6 +9,7 @@ import { verifyAccessToken } from '@/lib/oauth/tokens';
 import { getMcpResource, MCP_TOOL_SCOPE } from '@/lib/oauth/config';
 import { noteMcpToolCaller } from '@/lib/mcp-tool-telemetry';
 import { onUserActivity } from '@/lib/dispatch/user-activity';
+import { rememberResolvedSessionUser } from '@/lib/session-user-cache';
 
 interface SupabaseSessionAuth {
   userId: string;
@@ -40,7 +41,15 @@ export type SupabaseSessionAuthResult =
 
 export async function requireSupabaseSession(request?: Request): Promise<SupabaseSessionAuthResult> {
   const result = await resolveSupabaseSession(request);
-  if (result.auth !== null) void onUserActivity(result.auth.userId);
+  if (result.auth !== null) {
+    void onUserActivity(result.auth.userId);
+    if (request !== undefined) {
+      rememberResolvedSessionUser(request, {
+        userId: result.auth.userId,
+        ...(result.auth.displayName !== undefined ? { displayName: result.auth.displayName } : {}),
+      });
+    }
+  }
   return result;
 }
 

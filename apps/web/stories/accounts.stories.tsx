@@ -6,6 +6,7 @@ import { LinkedinAccountCard } from '@/app/(main)/accounts/linkedin-account-card
 import { MetaRestrictedNotice } from '@/app/(main)/accounts/page';
 import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts-section';
 import AccountCard from '@/components/account-card';
+import { ACCOUNT_PROVIDERS, type AccountProvider } from '@/lib/contracts/providers';
 
 const meta = {
   title: 'Pages/Accounts',
@@ -52,13 +53,13 @@ export const LinkedinCard: StoryObj<LinkedinCardArgs> = {
   ),
 };
 
-type AccountCardArgs = { name: string; type: 'youtube' | 'bluesky' | 'linkedin'; selected: boolean; error: boolean };
+type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };
 export const AccountCardStory: StoryObj<AccountCardArgs> = {
   name: 'AccountCard',
   args: { name: 'Meu Canal', type: 'youtube', selected: false, error: false },
   argTypes: {
     name: { control: 'text' },
-    type: { control: 'select', options: ['youtube', 'bluesky', 'linkedin'] },
+    type: { control: 'select', options: [...ACCOUNT_PROVIDERS] },
     selected: { control: 'boolean' },
     error: { control: 'boolean' },
   },

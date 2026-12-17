@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+const scheduledTasks: Array<() => Promise<void>> = [];
+let afterAvailable = true;
+
 vi.mock('server-only', () => ({}));
+vi.mock('next/server', () => ({
+  after: (task: () => Promise<void>) => {
+    if (!afterAvailable) throw new Error('`after` was called outside a request scope.');
+    scheduledTasks.push(task);
+  },
+}));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/upload/handlers', () => ({ getAuthenticatedClient: vi.fn(async () => 'client') }));
 vi.mock('@/lib/youtube-analytics', () => ({
@@ -62,6 +71,8 @@ const SCHEDULES = { data: [{ id: 's-own', persona_id: PERSONA }, { id: 's-other'
 
 beforeEach(() => {
   vi.clearAllMocks();
+  scheduledTasks.length = 0;
+  afterAvailable = true;
 });
 
 describe('loadLivePosts', () => {
@@ -118,6 +129,42 @@ describe('liveCountsFor', () => {
     const failingClaim = fakeClient({ scheduled_posts: POSTS, schedules: SCHEDULES }, { data: null, error: { message: 'busy' } });
     expect(await liveCountsFor(failingClaim.client, 'user-1', { personaId: null, personaIds: null }, { provider: null, accountId: null })).toEqual([]);
     expect(logger.warn).toHaveBeenCalledWith('[metrics-live] live counts unavailable', { error: 'live refresh claim failed: busy' });
+  });
+
+  it('answers the cached readings and schedules the claimed refresh in the background', async () => {
+    vi.mocked(fetchLiveCounters).mockResolvedValue({ views: 77, likes: 1, comments: 0, saves: null });
+    const latest = {
+      data: [{
+        post_id: 'own', provider: 'youtube', account_id: 'yt', external_id: 'abc123',
+        views: 12, likes: 1, comments: 0, saves: null, fetched_at: '2026-12-02T00:00:00.000Z',
+      }],
+      error: null,
+    };
+    const { client } = fakeClient(
+      { scheduled_posts: POSTS, schedules: SCHEDULES, post_metrics_latest: latest },
+      { data: [{ post_id: 'own', provider: 'youtube', external_id: 'abc123' }], error: null },
+    );
+    const live = await liveCountsFor(
+      client, 'user-1', { personaId: PERSONA, personaIds: null }, { provider: null, accountId: null }, { refresh: 'background' },
+    );
+    expect(live).toEqual([expect.objectContaining({ postId: 'own', views: 12 })]);
+    expect(fetchLiveCounters).not.toHaveBeenCalled();
+    expect(scheduledTasks).toHaveLength(1);
+    await scheduledTasks[0]();
+    expect(fetchLiveCounters).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the background refresh anyway when after() is unavailable', async () => {
+    afterAvailable = false;
+    vi.mocked(fetchLiveCounters).mockResolvedValue({ views: 77, likes: 1, comments: 0, saves: null });
+    const { client } = fakeClient(
+      { scheduled_posts: POSTS, schedules: SCHEDULES },
+      { data: [{ post_id: 'own', provider: 'youtube', external_id: 'abc123' }], error: null },
+    );
+    await liveCountsFor(
+      client, 'user-1', { personaId: PERSONA, personaIds: null }, { provider: null, accountId: null }, { refresh: 'background' },
+    );
+    await vi.waitFor(() => expect(fetchLiveCounters).toHaveBeenCalledTimes(1));
   });
 });
 

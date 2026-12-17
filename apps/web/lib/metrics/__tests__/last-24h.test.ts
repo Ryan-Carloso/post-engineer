@@ -72,7 +72,7 @@ describe('fetchLast24h', () => {
       client, 'user-1', { personaId: 'p1', accountId: 'yt', provider: 'youtube' }, { personaIds: ['p1'] },
     );
     expect(loadLivePosts).toHaveBeenCalledWith(client, 'user-1', { personaId: 'p1', personaIds: ['p1'] });
-    expect(youtubeSeriesFor).toHaveBeenCalledWith(client, 'user-1', [], 'yt');
+    expect(youtubeSeriesFor).toHaveBeenCalledWith(client, 'user-1', [], 'yt', { refresh: 'background' });
     expect(result.totals.views).toBe(9);
   });
 });

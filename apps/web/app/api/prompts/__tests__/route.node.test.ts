@@ -293,6 +293,15 @@ describe('GET /api/prompts', () => {
     expect(applyRateLimit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ name: 'prompts-read' }));
   });
 
+  it('serves the public prompts to a caller with no credentials asking only for own prompts', async () => {
+    seedDb([{ owner_id: ALICE, slug: 'mine', title: 'Mine', body: 'secret text' }, publicRow(BOB, 'bobs-shared')]);
+    signedOut();
+    const response = await listPrompts(request('/api/prompts?source=own', { credentials: false }));
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { prompts: Array<{ slug: string }> };
+    expect(body.prompts).toEqual([]);
+  });
+
   it('answers 401 to a caller whose API key is invalid instead of falling back to the public view', async () => {
     signedOut();
     expect((await listPrompts(request('/api/prompts'))).status).toBe(401);

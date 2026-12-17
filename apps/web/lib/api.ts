@@ -385,6 +385,7 @@ export type PostDetail = SlotDetailPayload;
 export async function fetchPostDetail(id: string): Promise<PostDetail | null> {
   const response = await fetch(`/api/posts/${encodeURIComponent(id)}`, {
     method: 'GET',
+    cache: 'no-store',
   });
   if (response.status === 404) return null;
   if (!response.ok) await throwForBadResponse(response, 'Failed to load post.');

@@ -15,6 +15,7 @@ const config: StorybookConfig = {
       'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY': JSON.stringify('storybook-anon-key'),
     };
     config.plugins = [...(config.plugins ?? []), tailwindcss()];
+    config.esbuild = { ...config.esbuild, jsx: 'automatic' };
     config.resolve = {
       ...config.resolve,
       alias: [
