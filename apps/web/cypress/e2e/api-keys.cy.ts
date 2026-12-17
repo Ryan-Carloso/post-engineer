@@ -179,8 +179,8 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
       .scrollIntoView()
       .should('be.visible')
       .and('contain', 'Copiar prompt')
-      .click()
-      .should('contain', 'Copiado!');
+      .click();
+    cy.get('[data-testid="copy-mcp-prompt-btn"]').should('contain', 'Copiado!');
     cy.get('[data-testid="mcp-install-prompt"]')
       .scrollIntoView()
       .should('contain', 'post-engineer-mcp');
