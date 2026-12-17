@@ -41,6 +41,16 @@
         "$ref": "../services/core/story-docs/pages-login.json#/components/pages-login"
       }
     },
+    "pages-persona-editor": {
+      "id": "pages-persona-editor",
+      "name": "Personaeditor",
+      "docgen": {
+        "$ref": "../services/core/docgen/pages-persona-editor.json#/components/pages-persona-editor"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/pages-persona-editor.json#/components/pages-persona-editor"
+      }
+    },
     "pages-personas": {
       "id": "pages-personas",
       "name": "Personas",

@@ -620,13 +620,13 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">13/13 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">13/13 infos</a><span class="filter-pill ok" aria-disabled="true">113 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">14/14 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">14/14 infos</a><span class="filter-pill ok" aria-disabled="true">119 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.2s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.1s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -3576,6 +3576,251 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 </article>
 <article
+  id="pages-persona-editor"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Personaeditor">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Personaeditor</h2>
+      <div class="badges">
+        <label for="c-9-pages-persona-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-9-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-9-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/persona.stories.tsx">pages-persona-editor · ./stories/persona.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-9-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-9-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-9-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/persona.stories.tsx: (9:0)
+&gt; 9 | const meta = {
+    | ^
+
+./stories/persona.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { FormProvider, useForm } from &#39;react-hook-form&#39;;
+
+import { PersonaPageError, PersonaNameField } from &#39;@/app/(main)/persona/persona-form-parts&#39;;
+import { PersonaHeader, PersonaPipelineTemplateField } from &#39;@/app/(main)/persona/persona-page-parts&#39;;
+import { PipelinePersonaChip } from &#39;@/app/(main)/persona/pipeline/pipeline-persona-chip&#39;;
+import { PipelineSavedChip } from &#39;@/app/(main)/persona/pipeline/pipeline-saved-chip&#39;;
+
+const meta = {
+  title: &#39;Pages/Persona editor&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+type HeaderArgs = { editing: boolean };
+export const Header: StoryObj&lt;HeaderArgs&gt; = {
+  name: &#39;PersonaHeader&#39;,
+  args: { editing: false },
+  argTypes: { editing: { control: &#39;boolean&#39; } },
+  render: ({ editing }) =&gt; &lt;PersonaHeader editing={editing} /&gt;,
+};
+
+export const PipelineTemplateField: StoryObj = {
+  name: &#39;PersonaPipelineTemplateField&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      &lt;PersonaPipelineTemplateField /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type PageErrorArgs = { isRetrying: boolean };
+export const PageError: StoryObj&lt;PageErrorArgs&gt; = {
+  name: &#39;PersonaPageError&#39;,
+  args: { isRetrying: false },
+  argTypes: { isRetrying: { control: &#39;boolean&#39; } },
+  render: ({ isRetrying }) =&gt; &lt;PersonaPageError isRetrying={isRetrying} onRetry={async () =&gt; undefined} /&gt;,
+};
+
+function NameFieldDemo() {
+  const methods = useForm&lt;{ name: string }&gt;({ defaultValues: { name: &#39;&#39; } });
+  return (
+    &lt;FormProvider {...methods}&gt;
+      &lt;PersonaNameField /&gt;
+    &lt;/FormProvider&gt;
+  );
+}
+
+export const NameField: StoryObj = {
+  name: &#39;PersonaNameField&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 420 }}&gt;
+      &lt;NameFieldDemo /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const PersonaChip: StoryObj = {
+  name: &#39;PipelinePersonaChip&#39;,
+  render: () =&gt; (
+    &lt;PipelinePersonaChip
+      currentId=&quot;ana&quot;
+      currentName=&quot;Ana Criadora&quot;
+      label=&quot;Trocar persona&quot;
+      hrefFor={(id) =&gt; `/personas/${id}/pipeline`}
+      options={[
+        { id: &#39;ana&#39;, name: &#39;Ana Criadora&#39; },
+        { id: &#39;bea&#39;, name: &#39;Bea Nova&#39; },
+        { id: &#39;cida&#39;, name: &#39;Cida Reis&#39; },
+      ]}
+    /&gt;
+  ),
+};
+
+export const SavedChip: StoryObj = {
+  name: &#39;PipelineSavedChip&#39;,
+  render: () =&gt; (
+    &lt;PipelineSavedChip savedAt={Date.now() - 65000} label={(seconds) =&gt; `salvo ha ${seconds}s`} /&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { FormProvider } from 'react-hook-form';
+import { PersonaHeader, PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';
+import { PersonaNameField, PersonaPageError } from '@/app/(main)/persona/persona-form-parts';
+import { PipelinePersonaChip } from '@/app/(main)/persona/pipeline/pipeline-persona-chip';
+import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Header = ({ editing }) =&gt; &lt;PersonaHeader editing={editing} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaPipelineTemplateField</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PipelineTemplateField = () =&gt; (
+  &lt;div style={{ maxWidth: 560 }}&gt;
+    &lt;PersonaPipelineTemplateField /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaPageError</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PageError = ({ isRetrying }) =&gt; &lt;PersonaPageError isRetrying={isRetrying} onRetry={async () =&gt; undefined} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaNameField</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const NameField = () =&gt; (
+  &lt;div style={{ maxWidth: 420 }}&gt;
+    &lt;NameFieldDemo /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PipelinePersonaChip</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PersonaChip = () =&gt; (
+  &lt;PipelinePersonaChip
+    currentId=&quot;ana&quot;
+    currentName=&quot;Ana Criadora&quot;
+    label=&quot;Trocar persona&quot;
+    hrefFor={(id) =&gt; `/personas/${id}/pipeline`}
+    options={[
+      { id: &#39;ana&#39;, name: &#39;Ana Criadora&#39; },
+      { id: &#39;bea&#39;, name: &#39;Bea Nova&#39; },
+      { id: &#39;cida&#39;, name: &#39;Cida Reis&#39; },
+    ]}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PipelineSavedChip</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SavedChip = () =&gt; (
+  &lt;PipelineSavedChip savedAt={Date.now() - 65000} label={(seconds) =&gt; `salvo ha ${seconds}s`} /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
   id="pages-personas"
   class="card 
   has-error
@@ -3590,9 +3835,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personas</h2>
       <div class="badges">
-        <label for="c-9-pages-personas-err" class="badge err as-toggle">API error</label>
-        <label for="c-9-pages-personas-info" class="badge info as-toggle">1 info</label>
-        <label for="c-9-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-10-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-10-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-10-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -3604,9 +3849,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-9-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-9-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-9-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-10-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-10-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-10-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3913,9 +4158,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-10-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-10-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-10-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-11-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-11-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-11-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -3927,9 +4172,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-10-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-10-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-10-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-11-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-11-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-11-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4256,9 +4501,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-11-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-11-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-11-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-12-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-12-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-12-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -4270,9 +4515,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-11-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-11-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-11-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-12-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-12-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-12-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4633,9 +4878,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-12-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-12-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-12-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-13-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-13-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-13-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -4647,9 +4892,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-12-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-12-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-12-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-13-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-13-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-13-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4880,7 +5125,7 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
           <label for="no-component-found-toggle" class="group-header">
             <span class="caret">▸</span>
             <span class="group-title">No component found</span>
-            <span class="group-count">13</span>
+            <span class="group-count">14</span>
           </label>
           <div class="group-cards">
 <article
@@ -7837,14 +8082,259 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   
   no-doc-error"
   role="listitem"
+  aria-label="Personaeditor">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Personaeditor</h2>
+      <div class="badges">
+        <label for="c-error-9-pages-persona-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-9-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-9-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/persona.stories.tsx">pages-persona-editor · ./stories/persona.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-9-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-9-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-9-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/persona.stories.tsx: (9:0)
+&gt; 9 | const meta = {
+    | ^
+
+./stories/persona.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { FormProvider, useForm } from &#39;react-hook-form&#39;;
+
+import { PersonaPageError, PersonaNameField } from &#39;@/app/(main)/persona/persona-form-parts&#39;;
+import { PersonaHeader, PersonaPipelineTemplateField } from &#39;@/app/(main)/persona/persona-page-parts&#39;;
+import { PipelinePersonaChip } from &#39;@/app/(main)/persona/pipeline/pipeline-persona-chip&#39;;
+import { PipelineSavedChip } from &#39;@/app/(main)/persona/pipeline/pipeline-saved-chip&#39;;
+
+const meta = {
+  title: &#39;Pages/Persona editor&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+type HeaderArgs = { editing: boolean };
+export const Header: StoryObj&lt;HeaderArgs&gt; = {
+  name: &#39;PersonaHeader&#39;,
+  args: { editing: false },
+  argTypes: { editing: { control: &#39;boolean&#39; } },
+  render: ({ editing }) =&gt; &lt;PersonaHeader editing={editing} /&gt;,
+};
+
+export const PipelineTemplateField: StoryObj = {
+  name: &#39;PersonaPipelineTemplateField&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      &lt;PersonaPipelineTemplateField /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type PageErrorArgs = { isRetrying: boolean };
+export const PageError: StoryObj&lt;PageErrorArgs&gt; = {
+  name: &#39;PersonaPageError&#39;,
+  args: { isRetrying: false },
+  argTypes: { isRetrying: { control: &#39;boolean&#39; } },
+  render: ({ isRetrying }) =&gt; &lt;PersonaPageError isRetrying={isRetrying} onRetry={async () =&gt; undefined} /&gt;,
+};
+
+function NameFieldDemo() {
+  const methods = useForm&lt;{ name: string }&gt;({ defaultValues: { name: &#39;&#39; } });
+  return (
+    &lt;FormProvider {...methods}&gt;
+      &lt;PersonaNameField /&gt;
+    &lt;/FormProvider&gt;
+  );
+}
+
+export const NameField: StoryObj = {
+  name: &#39;PersonaNameField&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 420 }}&gt;
+      &lt;NameFieldDemo /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const PersonaChip: StoryObj = {
+  name: &#39;PipelinePersonaChip&#39;,
+  render: () =&gt; (
+    &lt;PipelinePersonaChip
+      currentId=&quot;ana&quot;
+      currentName=&quot;Ana Criadora&quot;
+      label=&quot;Trocar persona&quot;
+      hrefFor={(id) =&gt; `/personas/${id}/pipeline`}
+      options={[
+        { id: &#39;ana&#39;, name: &#39;Ana Criadora&#39; },
+        { id: &#39;bea&#39;, name: &#39;Bea Nova&#39; },
+        { id: &#39;cida&#39;, name: &#39;Cida Reis&#39; },
+      ]}
+    /&gt;
+  ),
+};
+
+export const SavedChip: StoryObj = {
+  name: &#39;PipelineSavedChip&#39;,
+  render: () =&gt; (
+    &lt;PipelineSavedChip savedAt={Date.now() - 65000} label={(seconds) =&gt; `salvo ha ${seconds}s`} /&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { FormProvider } from 'react-hook-form';
+import { PersonaHeader, PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';
+import { PersonaNameField, PersonaPageError } from '@/app/(main)/persona/persona-form-parts';
+import { PipelinePersonaChip } from '@/app/(main)/persona/pipeline/pipeline-persona-chip';
+import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Header = ({ editing }) =&gt; &lt;PersonaHeader editing={editing} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaPipelineTemplateField</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PipelineTemplateField = () =&gt; (
+  &lt;div style={{ maxWidth: 560 }}&gt;
+    &lt;PersonaPipelineTemplateField /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaPageError</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PageError = ({ isRetrying }) =&gt; &lt;PersonaPageError isRetrying={isRetrying} onRetry={async () =&gt; undefined} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaNameField</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const NameField = () =&gt; (
+  &lt;div style={{ maxWidth: 420 }}&gt;
+    &lt;NameFieldDemo /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PipelinePersonaChip</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PersonaChip = () =&gt; (
+  &lt;PipelinePersonaChip
+    currentId=&quot;ana&quot;
+    currentName=&quot;Ana Criadora&quot;
+    label=&quot;Trocar persona&quot;
+    hrefFor={(id) =&gt; `/personas/${id}/pipeline`}
+    options={[
+      { id: &#39;ana&#39;, name: &#39;Ana Criadora&#39; },
+      { id: &#39;bea&#39;, name: &#39;Bea Nova&#39; },
+      { id: &#39;cida&#39;, name: &#39;Cida Reis&#39; },
+    ]}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PipelineSavedChip</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SavedChip = () =&gt; (
+  &lt;PipelineSavedChip savedAt={Date.now() - 65000} label={(seconds) =&gt; `salvo ha ${seconds}s`} /&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
   aria-label="Personas">
   <div class="head">
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personas</h2>
       <div class="badges">
-        <label for="c-error-9-pages-personas-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-9-pages-personas-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-9-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-10-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-10-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-10-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -7856,9 +8346,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-9-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-9-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-9-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-10-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-10-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-10-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8165,9 +8655,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-error-10-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-10-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-10-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-11-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-11-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-11-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -8179,9 +8669,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-10-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-10-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-10-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-11-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-11-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-11-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8508,9 +8998,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-error-11-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-11-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-11-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-error-12-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-12-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-12-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -8522,9 +9012,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-11-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-11-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-11-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-12-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-12-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-12-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8885,9 +9375,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-error-12-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-12-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-12-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-error-13-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-13-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-13-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -8899,9 +9389,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-12-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-12-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-12-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-13-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-13-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-13-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
