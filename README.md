@@ -52,6 +52,14 @@ Questions, get in touch:
 - **Email:** [madebyryandev@gmail.com](mailto:madebyryandev@gmail.com)
 - **WhatsApp:** [+351 962 248 268](https://wa.me/351962248268)
 
+## Storybook
+
+Component stories live in [`apps/web/stories/`](apps/web/stories/). Run them
+locally with `pnpm storybook:web` (port 6006), or browse the published build:
+
+- `main`: https://ryan-carloso.github.io/post-engineer/main/
+- Pull request: `https://ryan-carloso.github.io/post-engineer/pr-<number>/`
+
 ## License
 
 Licensed under the [Apache License, Version 2.0](LICENSE) — see
