@@ -12,8 +12,7 @@ function expectNotFoundLinks(hrefs: string[]): void {
     .should('be.visible')
     .parent()
     .find('a')
-    .should('have.length', hrefs.length)
-    .then(($links) => {
+    .should(($links) => {
       expect($links.toArray().map((link) => link.getAttribute('href'))).to.deep.equal(hrefs);
     });
 }
