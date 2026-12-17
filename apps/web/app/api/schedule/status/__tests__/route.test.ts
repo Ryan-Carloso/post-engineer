@@ -797,7 +797,7 @@ describe('GET query contracts', () => {
         error: null,
         published_at: null,
         media_kind: 'upload',
-        media_ref: 'upload-1',
+        media_ref: '11111111-1111-4111-8111-111111111111',
         media_content_type: 'video/mp4',
       },
       {
@@ -809,7 +809,7 @@ describe('GET query contracts', () => {
         error: null,
         published_at: null,
         media_kind: 'upload',
-        media_ref: 'upload-2',
+        media_ref: '22222222-2222-4222-8222-222222222222',
         media_content_type: 'video/mp4',
       },
       {
@@ -821,15 +821,15 @@ describe('GET query contracts', () => {
         error: null,
         published_at: null,
         media_kind: 'upload',
-        media_ref: 'upload-1',
+        media_ref: '11111111-1111-4111-8111-111111111111',
         media_content_type: 'video/mp4',
       },
     ];
     const client = mockPostsClient([], [], [], undefined, awaiting);
     const uploadsIn = vi.fn(async () => ({
       data: [
-        { id: 'upload-1', storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: USER_ID, status: 'ready' },
-        { id: 'upload-2', storage_path: 'user-1/direct-uploads/upload-2.mp4', user_id: USER_ID, status: 'ready' },
+        { id: '11111111-1111-4111-8111-111111111111', storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: USER_ID, status: 'ready' },
+        { id: '22222222-2222-4222-8222-222222222222', storage_path: 'user-1/direct-uploads/upload-2.mp4', user_id: USER_ID, status: 'ready' },
       ],
       error: null,
     }));
@@ -858,12 +858,18 @@ describe('GET query contracts', () => {
     expect(uploadsSelect).toHaveBeenCalledTimes(1);
     expect(uploadsSelect).toHaveBeenCalledWith('id, storage_path, user_id, status');
     expect(uploadsIn).toHaveBeenCalledTimes(1);
-    expect(uploadsIn).toHaveBeenCalledWith('id', ['upload-1', 'upload-2']);
+    expect(uploadsIn).toHaveBeenCalledWith('id', ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222']);
     expect(createSignedUrl).toHaveBeenCalledTimes(2);
   });
 
 
   it('serves media with its uploadId on ready, publishing and recent rows, not only awaiting ones', async () => {
+    const uploadRefBySlot = new Map([
+      ['up-1', '11111111-1111-4111-8111-111111111111'],
+      ['pub-1', '22222222-2222-4222-8222-222222222222'],
+      ['re-1', '33333333-3333-4333-8333-333333333333'],
+      ['re-2', '44444444-4444-4444-8444-444444444444'],
+    ]);
     const uploadRow = (id: string, status: string) => ({
       id,
       slot_at: '2026-09-25T10:00:00Z',
@@ -873,7 +879,7 @@ describe('GET query contracts', () => {
       error: null,
       published_at: status === 'published' ? '2026-09-24T10:00:00Z' : null,
       media_kind: 'upload',
-      media_ref: `upload-${id}`,
+      media_ref: uploadRefBySlot.get(id),
       media_content_type: 'video/mp4',
       media_expires_at: '2999-01-01T00:00:00Z',
     });
@@ -894,10 +900,10 @@ describe('GET query contracts', () => {
     const body = await response.json();
     expect(ListPostsResponseSchema.safeParse(body).success).toBe(true);
     const byId = new Map([...body.upcoming, ...body.recent].map((slot: { id: string; media: { uploadId: string | null } | null }) => [slot.id, slot.media?.uploadId]));
-    expect(byId.get('up-1')).toBe('upload-up-1');
-    expect(byId.get('pub-1')).toBe('upload-pub-1');
-    expect(byId.get('re-1')).toBe('upload-re-1');
-    expect(byId.get('re-2')).toBe('upload-re-2');
+    expect(byId.get('up-1')).toBe(uploadRefBySlot.get('up-1'));
+    expect(byId.get('pub-1')).toBe(uploadRefBySlot.get('pub-1'));
+    expect(byId.get('re-1')).toBe(uploadRefBySlot.get('re-1'));
+    expect(byId.get('re-2')).toBe(uploadRefBySlot.get('re-2'));
     for (const slot of [...body.upcoming, ...body.recent]) {
       expect(slot.media_kind).toBeUndefined();
       expect(slot.media_ref).toBeUndefined();
@@ -1249,7 +1255,7 @@ describe('GET range mode', () => {
       {
         id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'published', title: 'A', schedule_id: 's1',
         error: null, published_at: '2026-11-02T10:00:00Z',
-        media_kind: 'upload', media_ref: 'upload-a', media_content_type: 'video/mp4',
+        media_kind: 'upload', media_ref: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', media_content_type: 'video/mp4',
       },
       {
         id: 'b', slot_at: '2026-11-03T10:00:00Z', status: 'ready', title: 'B', schedule_id: 's1',
@@ -1264,7 +1270,7 @@ describe('GET range mode', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(ListPostsInRangeResponseSchema.safeParse(body).success).toBe(true);
-    expect(body.slots[0].media.uploadId).toBe('upload-a');
+    expect(body.slots[0].media.uploadId).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
     expect(body.slots[1].media).toBeNull();
     expect(body.slots[0].media_ref).toBeUndefined();
     const selects = client.chain.select.mock.calls.map((call) => String(call[0]));

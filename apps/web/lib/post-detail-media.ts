@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isUuid } from '@/lib/schedule-slot-id';
 import { logger } from './logger';
 import type { SlotMedia, SlotMediaKind } from './slot-detail';
 import { signMediaReadUrl } from './storage/media-store';
@@ -136,11 +137,12 @@ function prepareSlotMedia(
   }
   const kind = displayMediaKind(storageKind, row.media_content_type);
   if (kind === null) return { slotId, row, media: null, uploadId: null, imageRef: null };
+  const uploadId = storageKind === 'upload' && isUuid(row.media_ref) ? row.media_ref : null;
   const media: SlotMediaWithUpload = {
     kind,
     url: null,
     contentType: row.media_content_type ?? null,
-    uploadId: storageKind === 'upload' ? row.media_ref : null,
+    uploadId,
   };
   if (!previewStatuses.has(row.status) || !failedMediaRetained(row)) {
     return { slotId, row, media, uploadId: null, imageRef: null };
@@ -154,7 +156,7 @@ function prepareSlotMedia(
     }
     return { slotId, row, media, uploadId: null, imageRef: row.media_ref };
   }
-  return { slotId, row, media, uploadId: row.media_ref, imageRef: null };
+  return { slotId, row, media, uploadId, imageRef: null };
 }
 
 export async function resolveSlotMedia(
@@ -169,11 +171,12 @@ export async function resolveSlotMedia(
   if (storageKind === null || typeof row.media_ref !== 'string' || row.media_ref.length === 0) return null;
   const kind = displayMediaKind(storageKind, row.media_content_type);
   if (kind === null) return null;
+  const uploadId = storageKind === 'upload' && isUuid(row.media_ref) ? row.media_ref : null;
   const media: SlotMediaWithUpload = {
     kind,
     url: null,
     contentType: row.media_content_type ?? null,
-    uploadId: storageKind === 'upload' ? row.media_ref : null,
+    uploadId,
   };
   if (!previewStatuses.has(row.status) || !failedMediaRetained(row)) return media;
   try {
@@ -185,7 +188,8 @@ export async function resolveSlotMedia(
       media.url = await signScheduledImageUrl(service, row.media_ref, slotId);
       return media;
     }
-    media.url = await signUploadPreviewUrl(service, slotId, userId, row.media_ref, {
+    if (uploadId === null) return media;
+    media.url = await signUploadPreviewUrl(service, slotId, userId, uploadId, {
       allowConsumed: row.status === 'failed',
     });
     return media;
