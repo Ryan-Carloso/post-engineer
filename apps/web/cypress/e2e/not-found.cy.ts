@@ -19,6 +19,10 @@ function expectNotFoundLinks(hrefs: string[]): void {
 }
 
 function interceptShellData(): void {
+  cy.intercept('GET', '**/auth/v1/user*', {
+    statusCode: 200,
+    body: { id: 'user-1', user_metadata: { name: 'Cypress User', avatar_url: '' } },
+  }).as('getSession');
   cy.intercept('GET', '/api/account', {
     statusCode: 200,
     body: { authenticated: true, accounts: [], message: 'ok' },
