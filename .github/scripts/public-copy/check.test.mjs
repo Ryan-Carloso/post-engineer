@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkContents } from './check.mjs';
+import { FILES, checkContents } from './check.mjs';
 import { README_ANCHORS, assertPublicFeatures, renderReadmeBlock } from './copy.mjs';
 
 const FEATURES = ['personas', 'persona-bible', 'video-pipeline', 'approval', 'metrics'];
@@ -109,4 +109,8 @@ test('dropping the Pipelines section from a README fails drift', () => {
 test('generator guard rejects empty PUBLIC_FEATURES', () => {
   assert.throws(() => assertPublicFeatures([]), /must not be empty/);
   assert.doesNotThrow(() => assertPublicFeatures(FEATURES));
+});
+
+test('hero gate reads the persona mockup file that holds the sample networks', () => {
+  assert.equal(FILES.hero, 'apps/web/app/landing/persona-mockup.tsx');
 });

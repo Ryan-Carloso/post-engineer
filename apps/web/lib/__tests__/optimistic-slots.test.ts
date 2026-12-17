@@ -112,6 +112,56 @@ describe('optimistic slot caches', () => {
     expect((keeping.getQueryData(['schedule-status', 'default']) as { hasPublishing?: boolean }).hasPublishing).toBe(true);
   });
 
+  it('clears the old failure presentation on a retry patch, in lists and in the detail', () => {
+    const client = seededClient();
+    const failure = { provider: 'youtube', accountId: 'c1', code: 'publish_unknown', status: 'failed', requiresUser: false, notice: 'raw' };
+    const notice = { provider: 'youtube', accountId: 'c1', code: 'token_expired', requiresUser: true, notice: 'raw' };
+    client.setQueryData(['schedule-status', 'default'], {
+      upcoming: [{ ...SLOT, status: 'failed', error: 'boom', providerFailures: [failure], userNotices: [notice] }],
+      recent: [],
+      hasAnyPost: true,
+    });
+    client.setQueryData(['schedule-range', '2030-06', 'from', 'to'], {
+      slots: [{ ...SLOT, status: 'failed', error: 'boom', providerFailures: [failure], userNotices: [notice] }],
+      truncated: false,
+    });
+    client.setQueryData(['post-detail', 'slot-1'], {
+      slot: {
+        ...SLOT,
+        status: 'failed',
+        error: 'boom',
+        firstComment: null,
+        providerFailures: [failure],
+        userNotices: [notice],
+        retry: 'available',
+        commentWarnings: [{ provider: 'youtube', accountId: 'c1', code: 'FIRST_COMMENT_FAILED' }],
+      },
+      schedule: { id: 'schedule-1' },
+    });
+
+    applyOptimisticSlotPatch(client, 'slot-1', {
+      status: 'ready',
+      error: null,
+      providerFailures: [],
+      userNotices: [],
+      retry: null,
+      commentWarnings: [],
+    });
+
+    const listed = (client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<Record<string, unknown>> }).upcoming[0];
+    expect(listed).toMatchObject({ status: 'ready', error: null, providerFailures: [], userNotices: [] });
+    const ranged = (client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: Array<Record<string, unknown>> }).slots[0];
+    expect(ranged).toMatchObject({ status: 'ready', providerFailures: [], userNotices: [] });
+    expect((client.getQueryData(['post-detail', 'slot-1']) as { slot: Record<string, unknown> }).slot).toMatchObject({
+      status: 'ready',
+      error: null,
+      providerFailures: [],
+      userNotices: [],
+      retry: null,
+      commentWarnings: [],
+    });
+  });
+
   it('leaves caches untouched when the slot is absent', () => {
     const client = seededClient();
     const before = client.getQueryData(['schedule-status', 'default']);
