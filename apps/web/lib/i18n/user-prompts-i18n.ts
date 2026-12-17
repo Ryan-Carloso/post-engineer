@@ -34,6 +34,23 @@ export const userPromptsStrings = {
       kindGeneral: 'General',
       kindFilterLabel: 'Filter by kind',
       kindFilterAll: 'All kinds',
+      targetLabel: 'Where you will use it',
+      targetLocalNote: 'Only on this screen, never saved: one prompt can serve several agents. Tick every agent that will run it.',
+      targetGptRemoteMcp: 'GPT via remote MCP',
+      targetClaudeCode: 'Claude Code',
+      targetMuseCode: 'Muse Code',
+      targetOpencode: 'OpenCode',
+      targetAnyChat: 'Any AI chat (paste manually)',
+      targetHintGptRemoteMcp:
+        'GPT (ChatGPT) through the remote MCP server at post-engineer.com/mcp: OAuth sign-in, no local install, no access to files on this computer. The agent reaches every persona on the account and publishes through signed uploads, because local files stay unavailable remotely.',
+      targetHintClaudeCode:
+        'Claude Code in the terminal: the local MCP server runs with npx and your API key (.mcp.json), and the agent can read and write files in the project, so the prompt can name local files and folders.',
+      targetHintMuseCode:
+        'Muse Code locally: the prompt runs as a task for a local agent with the Post Engineer MCP connected in the workspace, so it can use the tools here and work with local files.',
+      targetHintOpencode:
+        'OpenCode locally: the MCP server is declared in opencode.json (local command as an array, environment, 30s timeout), and the agent works in the project folder with local file access.',
+      targetHintAnyChat:
+        'Any AI chat, pasted by hand: there is no MCP connection, so the agent only has the text you paste and cannot publish, read personas or touch local files by itself.',
       compareKind: 'Kind changed: {from} to {to}',
       restoreKindBody: 'It also restores the kind: {kind}.',
       publicWarning: 'A public prompt is visible to everyone, including people without an account. Do not put secrets in it.',
@@ -119,6 +136,23 @@ export const userPromptsStrings = {
       kindGeneral: 'Geral',
       kindFilterLabel: 'Filtrar por tipo',
       kindFilterAll: 'Todos os tipos',
+      targetLabel: 'Onde você vai usar',
+      targetLocalNote: 'Só nesta tela, nunca é salvo: um prompt pode atender vários agentes. Marque todos os agentes que vão rodá-lo.',
+      targetGptRemoteMcp: 'GPT via MCP remoto',
+      targetClaudeCode: 'Claude Code',
+      targetMuseCode: 'Muse Code',
+      targetOpencode: 'OpenCode',
+      targetAnyChat: 'Qualquer chat de IA (colar manualmente)',
+      targetHintGptRemoteMcp:
+        'GPT (ChatGPT) pelo servidor MCP remoto em post-engineer.com/mcp: login OAuth, sem instalação local e sem acesso aos arquivos deste computador. O agente alcança todas as personas da conta e publica por uploads assinados, porque arquivos locais não ficam disponíveis remotamente.',
+      targetHintClaudeCode:
+        'Claude Code no terminal: o servidor MCP local roda com npx e a sua API key (.mcp.json), e o agente pode ler e escrever arquivos do projeto, então o prompt pode citar arquivos e pastas locais.',
+      targetHintMuseCode:
+        'Muse Code local: o prompt roda como tarefa de um agente local com o MCP do Post Engineer conectado no workspace, então ele pode usar as tools daqui e trabalhar com arquivos locais.',
+      targetHintOpencode:
+        'OpenCode local: o servidor MCP é declarado no opencode.json (comando local como array, environment, timeout de 30s), e o agente trabalha na pasta do projeto com acesso a arquivos locais.',
+      targetHintAnyChat:
+        'Qualquer chat de IA, colado à mão: não há conexão MCP, então o agente só tem o texto que você cola e não consegue publicar, ler personas nem tocar em arquivos locais sozinho.',
       compareKind: 'O tipo mudou: {from} para {to}',
       restoreKindBody: 'Também restaura o tipo: {kind}.',
       publicWarning: 'Um prompt público é visível para todo mundo, inclusive quem não tem conta. Não coloque segredos nele.',

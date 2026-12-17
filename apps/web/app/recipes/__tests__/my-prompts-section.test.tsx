@@ -205,6 +205,28 @@ describe('MyPromptsSection', () => {
     expect(save).toBeEnabled();
   });
 
+  it('explains each ticked agent locally, for several agents at once, and never saves the choice', async () => {
+    renderSection();
+    await screen.findByText('You have no prompts yet.');
+    fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
+    fill('Title', 'Multi agent');
+    fill('Prompt text', 'Write three beats.');
+    await fillKind('script');
+    fireEvent.click(screen.getByLabelText('GPT via remote MCP'));
+    fireEvent.click(screen.getByLabelText('OpenCode'));
+    expect(screen.getByTestId('user-prompt-target-hint-gpt_remote_mcp')).toHaveTextContent('post-engineer.com/mcp');
+    expect(screen.getByTestId('user-prompt-target-hint-opencode')).toHaveTextContent('opencode.json');
+    expect(screen.getByText(/never saved: one prompt can serve several agents/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByTestId('user-prompt-multi-agent')).toBeInTheDocument();
+    expect(requests.find((request) => request.method === 'POST')?.body).toEqual({
+      title: 'Multi agent',
+      prompt: 'Write three beats.',
+      kind: 'script',
+      visibility: 'private',
+    });
+  });
+
   it('filters the list by kind through the API query parameter', async () => {
     stored = [own('scripty', 'private', { kind: 'script' }), own('vid', 'private', { kind: 'video' })];
     renderSection();
