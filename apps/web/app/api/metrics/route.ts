@@ -86,6 +86,18 @@ async function getHandler(request: Request): Promise<NextResponse> {
   });
   void coveragePromise.catch(() => undefined);
 
+  const livePromise = liveCountsFor(
+    supabase,
+    auth.userId,
+    {
+      personaId: query.personaId,
+      personaIds: scopedPersonaIds,
+      ...(query.postId !== null ? { postId: query.postId } : {}),
+    },
+    { provider: query.provider, accountId: query.accountId },
+  );
+  void livePromise.catch(() => undefined);
+
   const { data, error } = await select
     .order('collected_at', { ascending: false })
     .order('id', { ascending: true })
@@ -167,30 +179,27 @@ async function getHandler(request: Request): Promise<NextResponse> {
     logger.error('[api/metrics] coverage lookup failed', error);
   }
 
-  const live = await liveCountsFor(
-    supabase,
-    auth.userId,
-    {
-      personaId: query.personaId,
-      personaIds: scopedPersonaIds,
-      ...(query.postId !== null ? { postId: query.postId } : {}),
-    },
-    { provider: query.provider, accountId: query.accountId },
-  );
+  const live = await livePromise;
 
-  return NextResponse.json({
-    success: true,
-    rows,
-    live,
-    truncated: records.length > METRICS_ROW_LIMIT,
-    coverage,
-    coverageByNetwork,
-    coverageTruncated,
-    asOf: rows.reduce<string | null>(
-      (max, row) => (max === null || row.collectedAt > max ? row.collectedAt : max),
-      null,
-    ),
-  });
+  return NextResponse.json(
+    {
+      success: true,
+      rows,
+      live,
+      truncated: records.length > METRICS_ROW_LIMIT,
+      coverage,
+      coverageByNetwork,
+      coverageTruncated,
+      asOf: rows.reduce<string | null>(
+        (max, row) => (max === null || row.collectedAt > max ? row.collectedAt : max),
+        null,
+      ),
+    },
+    { headers: { 'Cache-Control': 'private, max-age=30' } },
+  );
 }
 
-export const GET = withApiErrorReporting('GET /api/metrics', getHandler, { getUserId: resolveReportingUserId });
+export const GET = withApiErrorReporting('GET /api/metrics', getHandler, {
+  reportSuccess: false,
+  getUserId: resolveReportingUserId,
+});

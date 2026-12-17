@@ -33,7 +33,7 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 type TableResult = { data: unknown; error: unknown };
 type Tables = Record<string, TableResult | TableResult[]>;
 
-function mockQuery(result: TableResult, tables?: Tables) {
+function mockQuery(result: TableResult, tables?: Tables, mainGate?: Promise<TableResult>) {
   const calls: Array<[string, ...unknown[]]> = [];
   const invocations: Array<{ table: string; calls: Array<[string, ...unknown[]]> }> = [];
   const tableIndex = new Map<string, number>();
@@ -50,6 +50,7 @@ function mockQuery(result: TableResult, tables?: Tables) {
     }
     tableBuilder.limit = vi.fn(async (...args: unknown[]) => {
       record('limit', args);
+      if (table === 'post_metrics' && mainGate !== undefined) return mainGate;
       const configured = tables?.[table];
       if (Array.isArray(configured)) {
         const index = tableIndex.get(table) ?? 0;
@@ -92,6 +93,7 @@ describe('GET /api/metrics', () => {
     const response = await get('?window=3d');
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('private');
     expect(from).toHaveBeenCalledWith('post_metrics');
     const metricsRead = invocations.find((inv) => inv.table === 'post_metrics');
     expect(metricsRead?.calls.filter((call) => call[0] === 'eq')).toEqual([
@@ -126,6 +128,29 @@ describe('GET /api/metrics', () => {
     expect(publishDateRead?.calls).toContainEqual(['eq', 'user_id', 'user-1']);
     expect(publishDateRead?.calls).toContainEqual(['in', 'id', ['post-1']]);
     expect(publishDateRead?.calls).toContainEqual(['limit', METRICS_ROW_LIMIT]);
+  });
+
+  it('starts live counts while the main metrics query is still pending', async () => {
+    const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
+    const gate = Promise.withResolvers<TableResult>();
+    mockQuery(
+      { data: [row()], error: null },
+      {
+        scheduled_posts: [
+          { data: [], error: null },
+          { data: [parent('post-1', publishedAt)], error: null },
+        ],
+      },
+      gate.promise,
+    );
+
+    const pending = get('?window=3d');
+    await vi.waitFor(() => {
+      expect(liveCountsFor).toHaveBeenCalled();
+    });
+    gate.resolve({ data: [row()], error: null });
+    const response = await pending;
+    expect(response.status).toBe(200);
   });
 
   it('filters rows, coverage and live counts by the named post before any cap', async () => {
