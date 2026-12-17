@@ -99,7 +99,6 @@ describe('GET /api/metrics', () => {
     const response = await get('?window=3d');
 
     expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toContain('private');
     expect(from).toHaveBeenCalledWith('post_metrics');
     const metricsRead = invocations.find((inv) => inv.table === 'post_metrics');
     expect(metricsRead?.calls.filter((call) => call[0] === 'eq')).toEqual([

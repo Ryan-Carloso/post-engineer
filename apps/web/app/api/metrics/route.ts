@@ -17,8 +17,6 @@ import {
   numericOrNull,
   parseMetricsQuery,
   stayedToWatchPct,
-  type CoverageItem,
-  type CoverageNetworkTotal,
   type MetricsRowView,
 } from '@/lib/metrics/metrics-query';
 import { fetchCoverage } from '@/lib/metrics/metrics-coverage';
@@ -83,8 +81,10 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   const coveragePromise = fetchCoverage(supabase, auth.userId, query, new Date(), {
     personaIds: scopedPersonaIds,
+  }).catch((error: unknown) => {
+    logger.error('[api/metrics] coverage lookup failed', error);
+    return { items: [], networks: [], truncated: false };
   });
-  void coveragePromise.catch(() => undefined);
 
   const livePromise = liveCountsFor(
     supabase,
@@ -167,36 +167,22 @@ async function getHandler(request: Request): Promise<NextResponse> {
       ageHours: ageHoursOf(record.age_seconds),
     });
   }
-  let coverage: CoverageItem[] = [];
-  let coverageByNetwork: CoverageNetworkTotal[] = [];
-  let coverageTruncated = false;
-  try {
-    const found = await coveragePromise;
-    coverage = found.items;
-    coverageByNetwork = found.networks;
-    coverageTruncated = found.truncated;
-  } catch (error) {
-    logger.error('[api/metrics] coverage lookup failed', error);
-  }
-
+  const found = await coveragePromise;
   const live = await livePromise;
 
-  return NextResponse.json(
-    {
-      success: true,
-      rows,
-      live,
-      truncated: records.length > METRICS_ROW_LIMIT,
-      coverage,
-      coverageByNetwork,
-      coverageTruncated,
-      asOf: rows.reduce<string | null>(
-        (max, row) => (max === null || row.collectedAt > max ? row.collectedAt : max),
-        null,
-      ),
-    },
-    { headers: { 'Cache-Control': 'private, max-age=30' } },
-  );
+  return NextResponse.json({
+    success: true,
+    rows,
+    live,
+    truncated: records.length > METRICS_ROW_LIMIT,
+    coverage: found.items,
+    coverageByNetwork: found.networks,
+    coverageTruncated: found.truncated,
+    asOf: rows.reduce<string | null>(
+      (max, row) => (max === null || row.collectedAt > max ? row.collectedAt : max),
+      null,
+    ),
+  });
 }
 
 export const GET = withApiErrorReporting('GET /api/metrics', getHandler, {
