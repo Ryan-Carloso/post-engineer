@@ -7,6 +7,8 @@
   "incrementalFile": "reports/stryker-incremental.json",
   "ignorePatterns": [
     "node_modules",
+    "stories/**",
+    ".storybook/**",
     "cypress/**",
     "coverage/**",
     "coverage-unit/**",

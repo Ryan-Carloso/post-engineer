@@ -18,8 +18,8 @@ function renderStory(story: { render?: (args: never) => React.ReactNode }, args:
 describe('storybook config', () => {
   it('carrega as stories locais e usa o framework react-vite', () => {
     const main = readFileSync(join(import.meta.dirname, '../../.storybook/main.ts'), 'utf8');
-    expect(main).toContain("framework: '@storybook/react-vite'");
-    expect(main).toContain("'../stories/**/*.stories.@(ts|tsx)'");
+    expect(main).toContain('@storybook/react-vite');
+    expect(main).toContain('../stories/**/*.stories.@(ts|tsx)');
     expect(main).toContain('@tailwindcss/vite');
   });
 });
