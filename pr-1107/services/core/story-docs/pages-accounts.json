@@ -1,0 +1,69 @@
+{
+  "components": {
+    "pages-accounts": {
+      "id": "pages-accounts",
+      "name": "Accounts",
+      "path": "./stories/accounts.stories.tsx",
+      "import": "import AccountCard from '@/components/account-card';\nimport { AccountsHeader } from '@/app/(main)/accounts/accounts-header';\nimport { AccountTitle } from '@/app/(main)/account/account-title';\nimport { LinkedinAccountCard } from '@/app/(main)/accounts/linkedin-account-card';\nimport { MetaRestrictedNotice } from '@/app/(main)/accounts/page';\nimport { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts-section';",
+      "stories": {
+        "pages-accounts--meta-notice": {
+          "id": "pages-accounts--meta-notice",
+          "name": "MetaRestrictedNotice",
+          "snippet": "const MetaNotice = () => <MetaRestrictedNotice />;",
+          "template": [
+            "const MetaNotice = () => <MetaRestrictedNotice />;"
+          ]
+        },
+        "pages-accounts--header": {
+          "id": "pages-accounts--header",
+          "name": "AccountsHeader",
+          "snippet": "const Header = () => <AccountsHeader />;",
+          "template": [
+            "const Header = () => <AccountsHeader />;"
+          ]
+        },
+        "pages-accounts--account-title-story": {
+          "id": "pages-accounts--account-title-story",
+          "name": "AccountTitle",
+          "snippet": "const AccountTitleStory = () => <AccountTitle />;",
+          "template": [
+            "const AccountTitleStory = () => <AccountTitle />;"
+          ]
+        },
+        "pages-accounts--linkedin-card": {
+          "id": "pages-accounts--linkedin-card",
+          "name": "LinkedinAccountCard",
+          "snippet": "const LinkedinCard = ({ name, isOrganization, error }) => (\n  <div style={{ maxWidth: 480 }}>\n    <LinkedinAccountCard\n      name={name}\n      isOrganization={isOrganization}\n      error={error}\n      showDisconnect\n      onDisconnect={() => undefined}\n      onReconnect={() => undefined}\n    />\n  </div>\n);",
+          "template": [
+            "const LinkedinCard = ({ name, isOrganization, error }) => (\n  <div style={{ maxWidth: 480 }}>\n    <LinkedinAccountCard\n      name={name}\n      isOrganization={isOrganization}\n      error={error}\n      showDisconnect\n      onDisconnect={() => undefined}\n      onReconnect={() => undefined}\n    />\n  </div>\n);"
+          ]
+        },
+        "pages-accounts--account-card-story": {
+          "id": "pages-accounts--account-card-story",
+          "name": "AccountCard",
+          "snippet": "const AccountCardStory = ({ name, type, selected, error }) => (\n  <div style={{ maxWidth: 480 }}>\n    <AccountCard\n      type={type}\n      name={name}\n      selected={selected}\n      error={error}\n      showDisconnect\n      onSelect={() => undefined}\n      onDisconnect={() => undefined}\n      onReconnect={() => undefined}\n    />\n  </div>\n);",
+          "template": [
+            "const AccountCardStory = ({ name, type, selected, error }) => (\n  <div style={{ maxWidth: 480 }}>\n    <AccountCard\n      type={type}\n      name={name}\n      selected={selected}\n      error={error}\n      showDisconnect\n      onSelect={() => undefined}\n      onDisconnect={() => undefined}\n      onReconnect={() => undefined}\n    />\n  </div>\n);"
+          ]
+        },
+        "pages-accounts--provider-section": {
+          "id": "pages-accounts--provider-section",
+          "name": "ProviderAccountsSection",
+          "snippet": "const ProviderSection = () => (\n  <ProviderAccountsSection\n    provider=\"youtube\"\n    labelKey=\"accounts.youtubeLabel\"\n    descriptionKey=\"accounts.youtubeDescription\"\n    query={{\n      data: {\n        accounts: [\n          { recordId: 'rec-1', providerAccountId: 'chan-1', accountName: 'Meu Canal', status: 'ok' },\n          { recordId: 'rec-2', providerAccountId: 'chan-2', accountName: 'Canal reserva', status: 'error' },\n        ],\n      },\n      isLoading: false,\n      error: null,\n      refetch: () => undefined,\n    }}\n    renderAccount={(account) => (\n      <AccountCard key={account.recordId} type=\"youtube\" name={account.accountName ?? account.providerAccountId} error={account.status === 'error'} />\n    )}\n    onConnect={() => undefined}\n  />\n);",
+          "template": [
+            "const ProviderSection = () => (\n  <ProviderAccountsSection\n    provider=\"youtube\"\n    labelKey=\"accounts.youtubeLabel\"\n    descriptionKey=\"accounts.youtubeDescription\"\n    query={{\n      data: {\n        accounts: [\n          { recordId: 'rec-1', providerAccountId: 'chan-1', accountName: 'Meu Canal', status: 'ok' },\n          { recordId: 'rec-2', providerAccountId: 'chan-2', accountName: 'Canal reserva', status: 'error' },\n        ],\n      },\n      isLoading: false,\n      error: null,\n      refetch: () => undefined,\n    }}\n    renderAccount={(account) => (\n      <AccountCard key={account.recordId} type=\"youtube\" name={account.accountName ?? account.providerAccountId} error={account.status === 'error'} />\n    )}\n    onConnect={() => undefined}\n  />\n);"
+          ]
+        },
+        "pages-accounts--provider-section-empty": {
+          "id": "pages-accounts--provider-section-empty",
+          "name": "ProviderAccountsSection empty",
+          "snippet": "const ProviderSectionEmpty = () => (\n  <ProviderAccountsSection\n    provider=\"bluesky\"\n    labelKey=\"accounts.blueskyLabel\"\n    descriptionKey=\"accounts.blueskyDescription\"\n    query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () => undefined }}\n    renderAccount={() => null}\n    onConnect={() => undefined}\n  />\n);",
+          "template": [
+            "const ProviderSectionEmpty = () => (\n  <ProviderAccountsSection\n    provider=\"bluesky\"\n    labelKey=\"accounts.blueskyLabel\"\n    descriptionKey=\"accounts.blueskyDescription\"\n    query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () => undefined }}\n    renderAccount={() => null}\n    onConnect={() => undefined}\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

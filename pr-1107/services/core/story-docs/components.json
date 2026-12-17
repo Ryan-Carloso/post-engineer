@@ -1,0 +1,69 @@
+{
+  "components": {
+    "components": {
+      "id": "components",
+      "name": "Components",
+      "path": "./stories/components.stories.tsx",
+      "import": "import { CalendarLoadingBar } from '@/components/calendar-loading-bar';\nimport { NotFoundView } from '@/components/not-found-view';\nimport PersonaAvatar from '@/components/persona-avatar';\nimport { ProviderBrandIcon } from '@/components/provider-brand-icon';\nimport { ProviderIcon } from '@/components/provider-icon';\nimport SiteFooter from '@/components/site-footer';\nimport ThemeSwitcher from '@/components/theme-switcher';",
+      "stories": {
+        "components--provider-icons": {
+          "id": "components--provider-icons",
+          "name": "ProviderIcon (catálogo)",
+          "snippet": "const ProviderIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {SOCIAL_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);",
+          "template": [
+            "const ProviderIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {SOCIAL_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);"
+          ]
+        },
+        "components--provider-brand-icons": {
+          "id": "components--provider-brand-icons",
+          "name": "ProviderBrandIcon (públicos)",
+          "snippet": "const ProviderBrandIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {PUBLIC_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderBrandIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);",
+          "template": [
+            "const ProviderBrandIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {PUBLIC_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderBrandIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);"
+          ]
+        },
+        "components--persona-avatar-story": {
+          "id": "components--persona-avatar-story",
+          "name": "PersonaAvatar",
+          "snippet": "const PersonaAvatarStory = ({ name, size }) => (\n  <div className=\"flex items-end gap-3\">\n    <PersonaAvatar name={name} size={size} />\n    <PersonaAvatar name={name} size={32} />\n    <PersonaAvatar name=\"\" size={32} />\n  </div>\n);",
+          "template": [
+            "const PersonaAvatarStory = ({ name, size }) => (\n  <div className=\"flex items-end gap-3\">\n    <PersonaAvatar name={name} size={size} />\n    <PersonaAvatar name={name} size={32} />\n    <PersonaAvatar name=\"\" size={32} />\n  </div>\n);"
+          ]
+        },
+        "components--calendar-loading-bar-story": {
+          "id": "components--calendar-loading-bar-story",
+          "name": "CalendarLoadingBar",
+          "snippet": "const CalendarLoadingBarStory = () => <CalendarLoadingBar />;",
+          "template": [
+            "const CalendarLoadingBarStory = () => <CalendarLoadingBar />;"
+          ]
+        },
+        "components--theme-switcher-story": {
+          "id": "components--theme-switcher-story",
+          "name": "ThemeSwitcher",
+          "snippet": "const ThemeSwitcherStory = () => <ThemeSwitcher />;",
+          "template": [
+            "const ThemeSwitcherStory = () => <ThemeSwitcher />;"
+          ]
+        },
+        "components--site-footer-story": {
+          "id": "components--site-footer-story",
+          "name": "SiteFooter",
+          "snippet": "const SiteFooterStory = () => <SiteFooter />;",
+          "template": [
+            "const SiteFooterStory = () => <SiteFooter />;"
+          ]
+        },
+        "components--not-found-story": {
+          "id": "components--not-found-story",
+          "name": "NotFoundView",
+          "snippet": "const NotFoundStory = ({ signedIn }) => <NotFoundView signedIn={signedIn} />;",
+          "template": [
+            "const NotFoundStory = ({ signedIn }) => <NotFoundView signedIn={signedIn} />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
