@@ -13,8 +13,19 @@ flags:
 
 coverage:
   ignore:
-    - "apps/web/stories/**"
-    - "apps/web/.storybook/**"
+    - "apps/web/.storybook/main.ts"
+    - "apps/web/.storybook/mocks/next-image.tsx"
+    - "apps/web/.storybook/mocks/next-link.tsx"
+    - "apps/web/.storybook/preview.tsx"
+    - "apps/web/stories/__tests__/storybook-smoke.test.tsx"
+    - "apps/web/stories/components.stories.tsx"
+    - "apps/web/stories/skeletons-blocks.stories.tsx"
+    - "apps/web/stories/skeletons-routes.stories.tsx"
+    - "apps/web/stories/ui-data.stories.tsx"
+    - "apps/web/stories/ui-form.stories.tsx"
+    - "apps/web/stories/ui-overlays.stories.tsx"
+    - "apps/web/stories/ui-primitives.stories.tsx"
+    - "apps/web/stories/welcome.stories.tsx"
     - ".opencode/skills/ui-diff/bin/ui-diff.mjs"
     - ".opencode/skills/ui-diff/scripts/build-schema.ts"
     - ".opencode/skills/ui-diff/src/a11y.ts"
