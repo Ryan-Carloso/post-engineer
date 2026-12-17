@@ -620,13 +620,13 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">14/14 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">14/14 infos</a><span class="filter-pill ok" aria-disabled="true">119 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">15/15 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">15/15 infos</a><span class="filter-pill ok" aria-disabled="true">130 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>1.2s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.2s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -3111,6 +3111,428 @@ import { Suspense } from 'react';</code></pre>
   </div>
 </article>
 <article
+  id="pages-metrics"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Metrics">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Metrics</h2>
+      <div class="badges">
+        <label for="c-8-pages-metrics-err" class="badge err as-toggle">API error</label>
+        <label for="c-8-pages-metrics-info" class="badge info as-toggle">1 info</label>
+        <label for="c-8-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/metrics.stories.tsx">pages-metrics · ./stories/metrics.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-8-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-8-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-8-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/metrics.stories.tsx: (17:0)
+&gt; 17 | const meta = {
+     | ^
+
+./stories/metrics.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useState } from &#39;react&#39;;
+
+import { PromptViewsPlot } from &#39;@/app/(main)/metrics/experiments-dot-plot&#39;;
+import { AccountCard as ExperimentsAccountCard, PromptRow } from &#39;@/app/(main)/metrics/experiments-view&#39;;
+import { MetricsViewToggle } from &#39;@/app/(main)/metrics/metrics-charts&#39;;
+import { ActiveFilterChips } from &#39;@/app/(main)/metrics/metrics-filters&#39;;
+import { MetricsLiveCard } from &#39;@/app/(main)/metrics/metrics-live-card&#39;;
+import { ReconnectBanner } from &#39;@/app/(main)/metrics/metrics-performance&#39;;
+import { MetricsRow } from &#39;@/app/(main)/metrics/metrics-row&#39;;
+import { ChartState, TruncatedCaption } from &#39;@/app/(main)/metrics/metrics-charts-shared&#39;;
+import { MetricsStatePanel } from &#39;@/app/(main)/metrics/metrics-state-panel&#39;;
+import { RetentionDropNote } from &#39;@/app/(main)/metrics/retention-drop-note&#39;;
+import { Button } from &#39;@/components/ui/button&#39;;
+import type { LiveCountView, MetricsRowView } from &#39;@/lib/metrics/metrics-query&#39;;
+
+const meta = {
+  title: &#39;Pages/Metrics&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+type PanelArgs = { tone: &#39;error&#39; | &#39;empty&#39;; message: string };
+export const StatePanel: StoryObj&lt;PanelArgs&gt; = {
+  name: &#39;MetricsStatePanel&#39;,
+  args: { tone: &#39;empty&#39;, message: &#39;Ainda não há métricas para este período.&#39; },
+  argTypes: {
+    tone: { control: &#39;select&#39;, options: [&#39;error&#39;, &#39;empty&#39;] },
+    message: { control: &#39;text&#39; },
+  },
+  render: ({ tone, message }) =&gt; (
+    &lt;MetricsStatePanel tone={tone} message={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
+  ),
+};
+
+export const Reconnect: StoryObj = {
+  name: &#39;ReconnectBanner&#39;,
+  render: () =&gt; &lt;ReconnectBanner /&gt;,
+};
+
+type DropArgs = { hasDrop: boolean };
+export const DropNote: StoryObj&lt;DropArgs&gt; = {
+  name: &#39;RetentionDropNote&#39;,
+  args: { hasDrop: true },
+  argTypes: { hasDrop: { control: &#39;boolean&#39; } },
+  render: ({ hasDrop }) =&gt; (
+    &lt;RetentionDropNote
+      drop={hasDrop ? { atRatio: 0.42, atSeconds: 95, fromWatch: 0.68, toWatch: 0.41, phase: &#39;middle&#39; } : null}
+    /&gt;
+  ),
+};
+
+function ViewToggleDemo() {
+  const [value, setValue] = useState&lt;&#39;chart&#39; | &#39;list&#39;&gt;(&#39;chart&#39;);
+  return &lt;MetricsViewToggle value={value} onChange={setValue} /&gt;;
+}
+
+export const ViewToggle: StoryObj = {
+  name: &#39;MetricsViewToggle&#39;,
+  render: () =&gt; &lt;ViewToggleDemo /&gt;,
+};
+
+const LIVE: LiveCountView[] = [
+  {
+    postId: &#39;p1&#39;, personaId: null, provider: &#39;youtube&#39;, accountId: &#39;UC1&#39;, externalId: &#39;v1&#39;,
+    publishedAt: &#39;2026-12-01T12:00:00.000Z&#39;, views: 300, likes: 3, comments: 1, saves: null,
+    fetchedAt: &#39;2026-12-04T12:00:00.000Z&#39;, viewsPerDay: 100,
+  },
+  {
+    postId: &#39;p2&#39;, personaId: null, provider: &#39;instagram&#39;, accountId: &#39;ig1&#39;, externalId: &#39;v2&#39;,
+    publishedAt: &#39;2026-12-02T12:00:00.000Z&#39;, views: 120, likes: 9, comments: 2, saves: 4,
+    fetchedAt: null, viewsPerDay: null,
+  },
+];
+
+export const LiveCard: StoryObj = {
+  name: &#39;MetricsLiveCard&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      &lt;MetricsLiveCard
+        live={LIVE}
+        accountLabel={(id) =&gt; (id === &#39;UC1&#39; ? &#39;Chan One&#39; : &#39;@conta&#39;)}
+        formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
+        formatDateTime={(iso) =&gt; iso.slice(0, 10)}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const ROW: MetricsRowView = {
+  postId: &#39;post-1&#39;, personaId: &#39;11111111-2222-4333-8444-555555555555&#39;, provider: &#39;youtube&#39;, accountId: &#39;UC1&#39;, externalId: &#39;v1&#39;,
+  publishedAt: &#39;2026-10-21T12:00:00.000Z&#39;, views: 100, likes: 10, comments: 3, saves: 1, collectedAt: &#39;2026-10-21T12:00:00.000Z&#39;,
+  analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
+  averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false, ageHours: null,
+};
+
+export const Row: StoryObj = {
+  name: &#39;MetricsRow&#39;,
+  render: () =&gt; (
+    &lt;ul style={{ maxWidth: 640 }}&gt;
+      &lt;MetricsRow
+        row={ROW}
+        title=&quot;myth&quot;
+        subtitle=&quot;Alpha · Chan One&quot;
+        formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
+        formatDate={() =&gt; &#39;21 de out. de 2026&#39;}
+        note=&quot;Sem nota&quot;
+      /&gt;
+    &lt;/ul&gt;
+  ),
+};
+
+const PROMPT = {
+  versionId: &#39;v1&#39;, slug: &#39;myth&#39;, title: &#39;Myth&#39;, version: 2, source: &#39;official&#39; as const,
+  videos: 4, views: [120, 340, 210, 980], medianViews: 275, lift: 0.5, pValue: 0.03,
+  label: &#39;indicative&#39; as const, direction: &#39;above&#39; as const,
+  publishFailures: { failed: 0, attempted: 4 },
+};
+
+export const PromptRowStory: StoryObj = {
+  name: &#39;PromptRow (experiments)&#39;,
+  render: () =&gt; (
+    &lt;ul style={{ maxWidth: 640 }}&gt;
+      &lt;PromptRow prompt={PROMPT} baselineViews={200} formatNumber={(value) =&gt; String(value)} /&gt;
+    &lt;/ul&gt;
+  ),
+};
+
+export const ExperimentsAccount: StoryObj = {
+  name: &#39;ExperimentsAccountCard&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;ExperimentsAccountCard
+        account={{ provider: &#39;youtube&#39;, accountId: &#39;UC1&#39;, videos: 4, baselineViews: 200, prompts: [PROMPT] }}
+        accountLabel=&quot;Chan One&quot;
+        formatNumber={(value) =&gt; String(value)}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const DotPlot: StoryObj = {
+  name: &#39;PromptViewsPlot&#39;,
+  render: () =&gt; (
+    &lt;PromptViewsPlot views={[120, 340, 210, 980]} medianViews={275} baselineViews={200} label=&quot;Visualizações por vídeo&quot; medianLabel=&quot;Mediana&quot; baselineLabel=&quot;Base&quot; /&gt;
+  ),
+};
+
+export const FilterChips: StoryObj = {
+  name: &#39;ActiveFilterChips&#39;,
+  render: () =&gt; (
+    &lt;ActiveFilterChips
+      filters={[{ key: &#39;provider&#39;, label: &#39;YouTube&#39; }]}
+      onRemove={() =&gt; undefined}
+      onClearAll={() =&gt; undefined}
+    /&gt;
+  ),
+};
+
+export const ChartStates: StoryObj = {
+  name: &#39;ChartState + TruncatedCaption&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;space-y-4&quot; style={{ maxWidth: 560 }}&gt;
+      &lt;ChartState isLoading={false} isError={false} isEmpty onRetry={() =&gt; undefined}&gt;
+        &lt;p className=&quot;text-sm text-muted-text&quot;&gt;conteúdo&lt;/p&gt;
+      &lt;/ChartState&gt;
+      &lt;TruncatedCaption truncated limit={50} /&gt;
+    &lt;/div&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';
+import { Button } from '@/components/ui/button';
+import { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';
+import { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';
+import { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';
+import { MetricsRow } from '@/app/(main)/metrics/metrics-row';
+import { MetricsStatePanel } from '@/app/(main)/metrics/metrics-state-panel';
+import { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';
+import { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';
+import { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';
+import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetricsStatePanel</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const StatePanel = ({ tone, message }) =&gt; (
+  &lt;MetricsStatePanel tone={tone} message={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ReconnectBanner</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Reconnect = () =&gt; &lt;ReconnectBanner /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">RetentionDropNote</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DropNote = ({ hasDrop }) =&gt; (
+  &lt;RetentionDropNote
+    drop={hasDrop ? { atRatio: 0.42, atSeconds: 95, fromWatch: 0.68, toWatch: 0.41, phase: &#39;middle&#39; } : null}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetricsViewToggle</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ViewToggle = () =&gt; &lt;ViewToggleDemo /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetricsLiveCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LiveCard = () =&gt; (
+  &lt;div style={{ maxWidth: 560 }}&gt;
+    &lt;MetricsLiveCard
+      live={LIVE}
+      accountLabel={(id) =&gt; (id === &#39;UC1&#39; ? &#39;Chan One&#39; : &#39;@conta&#39;)}
+      formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
+      formatDateTime={(iso) =&gt; iso.slice(0, 10)}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetricsRow</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Row = () =&gt; (
+  &lt;ul style={{ maxWidth: 640 }}&gt;
+    &lt;MetricsRow
+      row={ROW}
+      title=&quot;myth&quot;
+      subtitle=&quot;Alpha · Chan One&quot;
+      formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
+      formatDate={() =&gt; &#39;21 de out. de 2026&#39;}
+      note=&quot;Sem nota&quot;
+    /&gt;
+  &lt;/ul&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PromptRow (experiments)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PromptRowStory = () =&gt; (
+  &lt;ul style={{ maxWidth: 640 }}&gt;
+    &lt;PromptRow prompt={PROMPT} baselineViews={200} formatNumber={(value) =&gt; String(value)} /&gt;
+  &lt;/ul&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ExperimentsAccountCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ExperimentsAccount = () =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;ExperimentsAccountCard
+      account={{ provider: &#39;youtube&#39;, accountId: &#39;UC1&#39;, videos: 4, baselineViews: 200, prompts: [PROMPT] }}
+      accountLabel=&quot;Chan One&quot;
+      formatNumber={(value) =&gt; String(value)}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PromptViewsPlot</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DotPlot = () =&gt; (
+  &lt;PromptViewsPlot views={[120, 340, 210, 980]} medianViews={275} baselineViews={200} label=&quot;Visualizações por vídeo&quot; medianLabel=&quot;Mediana&quot; baselineLabel=&quot;Base&quot; /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ActiveFilterChips</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const FilterChips = () =&gt; (
+  &lt;ActiveFilterChips
+    filters={[{ key: &#39;provider&#39;, label: &#39;YouTube&#39; }]}
+    onRemove={() =&gt; undefined}
+    onClearAll={() =&gt; undefined}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ChartState + TruncatedCaption</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ChartStates = () =&gt; (
+  &lt;div className=&quot;space-y-4&quot; style={{ maxWidth: 560 }}&gt;
+    &lt;ChartState isLoading={false} isError={false} isEmpty onRetry={() =&gt; undefined}&gt;
+      &lt;p className=&quot;text-sm text-muted-text&quot;&gt;conteúdo&lt;/p&gt;
+    &lt;/ChartState&gt;
+    &lt;TruncatedCaption truncated limit={50} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
   id="ui-overlays"
   class="card 
   has-error
@@ -3125,9 +3547,9 @@ import { Suspense } from 'react';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-8-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-8-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-8-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-9-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-9-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-9-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -3139,9 +3561,9 @@ import { Suspense } from 'react';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-8-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-8-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-8-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-9-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-9-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-9-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3590,9 +4012,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personaeditor</h2>
       <div class="badges">
-        <label for="c-9-pages-persona-editor-err" class="badge err as-toggle">API error</label>
-        <label for="c-9-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
-        <label for="c-9-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
+        <label for="c-10-pages-persona-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-10-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-10-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
         
         
       </div>
@@ -3604,9 +4026,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-9-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-9-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-9-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-10-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-10-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-10-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3835,9 +4257,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personas</h2>
       <div class="badges">
-        <label for="c-10-pages-personas-err" class="badge err as-toggle">API error</label>
-        <label for="c-10-pages-personas-info" class="badge info as-toggle">1 info</label>
-        <label for="c-10-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-11-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-11-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-11-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -3849,9 +4271,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-10-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-10-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-10-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-11-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-11-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-11-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4158,9 +4580,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-11-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-11-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-11-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-12-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-12-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-12-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -4172,9 +4594,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-11-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-11-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-11-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-12-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-12-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-12-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4501,9 +4923,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-12-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-12-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-12-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-13-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-13-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-13-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -4515,9 +4937,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-12-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-12-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-12-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-13-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-13-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-13-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4878,9 +5300,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-13-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-13-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-13-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-14-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-14-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-14-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -4892,9 +5314,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-13-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-13-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-13-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-14-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-14-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-14-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -5125,7 +5547,7 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
           <label for="no-component-found-toggle" class="group-header">
             <span class="caret">▸</span>
             <span class="group-title">No component found</span>
-            <span class="group-count">14</span>
+            <span class="group-count">15</span>
           </label>
           <div class="group-cards">
 <article
@@ -7617,14 +8039,436 @@ import { Suspense } from 'react';</code></pre>
   
   no-doc-error"
   role="listitem"
+  aria-label="Metrics">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Metrics</h2>
+      <div class="badges">
+        <label for="c-error-8-pages-metrics-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-8-pages-metrics-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-8-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/metrics.stories.tsx">pages-metrics · ./stories/metrics.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-8-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-8-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-8-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/metrics.stories.tsx: (17:0)
+&gt; 17 | const meta = {
+     | ^
+
+./stories/metrics.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useState } from &#39;react&#39;;
+
+import { PromptViewsPlot } from &#39;@/app/(main)/metrics/experiments-dot-plot&#39;;
+import { AccountCard as ExperimentsAccountCard, PromptRow } from &#39;@/app/(main)/metrics/experiments-view&#39;;
+import { MetricsViewToggle } from &#39;@/app/(main)/metrics/metrics-charts&#39;;
+import { ActiveFilterChips } from &#39;@/app/(main)/metrics/metrics-filters&#39;;
+import { MetricsLiveCard } from &#39;@/app/(main)/metrics/metrics-live-card&#39;;
+import { ReconnectBanner } from &#39;@/app/(main)/metrics/metrics-performance&#39;;
+import { MetricsRow } from &#39;@/app/(main)/metrics/metrics-row&#39;;
+import { ChartState, TruncatedCaption } from &#39;@/app/(main)/metrics/metrics-charts-shared&#39;;
+import { MetricsStatePanel } from &#39;@/app/(main)/metrics/metrics-state-panel&#39;;
+import { RetentionDropNote } from &#39;@/app/(main)/metrics/retention-drop-note&#39;;
+import { Button } from &#39;@/components/ui/button&#39;;
+import type { LiveCountView, MetricsRowView } from &#39;@/lib/metrics/metrics-query&#39;;
+
+const meta = {
+  title: &#39;Pages/Metrics&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+type PanelArgs = { tone: &#39;error&#39; | &#39;empty&#39;; message: string };
+export const StatePanel: StoryObj&lt;PanelArgs&gt; = {
+  name: &#39;MetricsStatePanel&#39;,
+  args: { tone: &#39;empty&#39;, message: &#39;Ainda não há métricas para este período.&#39; },
+  argTypes: {
+    tone: { control: &#39;select&#39;, options: [&#39;error&#39;, &#39;empty&#39;] },
+    message: { control: &#39;text&#39; },
+  },
+  render: ({ tone, message }) =&gt; (
+    &lt;MetricsStatePanel tone={tone} message={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
+  ),
+};
+
+export const Reconnect: StoryObj = {
+  name: &#39;ReconnectBanner&#39;,
+  render: () =&gt; &lt;ReconnectBanner /&gt;,
+};
+
+type DropArgs = { hasDrop: boolean };
+export const DropNote: StoryObj&lt;DropArgs&gt; = {
+  name: &#39;RetentionDropNote&#39;,
+  args: { hasDrop: true },
+  argTypes: { hasDrop: { control: &#39;boolean&#39; } },
+  render: ({ hasDrop }) =&gt; (
+    &lt;RetentionDropNote
+      drop={hasDrop ? { atRatio: 0.42, atSeconds: 95, fromWatch: 0.68, toWatch: 0.41, phase: &#39;middle&#39; } : null}
+    /&gt;
+  ),
+};
+
+function ViewToggleDemo() {
+  const [value, setValue] = useState&lt;&#39;chart&#39; | &#39;list&#39;&gt;(&#39;chart&#39;);
+  return &lt;MetricsViewToggle value={value} onChange={setValue} /&gt;;
+}
+
+export const ViewToggle: StoryObj = {
+  name: &#39;MetricsViewToggle&#39;,
+  render: () =&gt; &lt;ViewToggleDemo /&gt;,
+};
+
+const LIVE: LiveCountView[] = [
+  {
+    postId: &#39;p1&#39;, personaId: null, provider: &#39;youtube&#39;, accountId: &#39;UC1&#39;, externalId: &#39;v1&#39;,
+    publishedAt: &#39;2026-12-01T12:00:00.000Z&#39;, views: 300, likes: 3, comments: 1, saves: null,
+    fetchedAt: &#39;2026-12-04T12:00:00.000Z&#39;, viewsPerDay: 100,
+  },
+  {
+    postId: &#39;p2&#39;, personaId: null, provider: &#39;instagram&#39;, accountId: &#39;ig1&#39;, externalId: &#39;v2&#39;,
+    publishedAt: &#39;2026-12-02T12:00:00.000Z&#39;, views: 120, likes: 9, comments: 2, saves: 4,
+    fetchedAt: null, viewsPerDay: null,
+  },
+];
+
+export const LiveCard: StoryObj = {
+  name: &#39;MetricsLiveCard&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      &lt;MetricsLiveCard
+        live={LIVE}
+        accountLabel={(id) =&gt; (id === &#39;UC1&#39; ? &#39;Chan One&#39; : &#39;@conta&#39;)}
+        formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
+        formatDateTime={(iso) =&gt; iso.slice(0, 10)}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const ROW: MetricsRowView = {
+  postId: &#39;post-1&#39;, personaId: &#39;11111111-2222-4333-8444-555555555555&#39;, provider: &#39;youtube&#39;, accountId: &#39;UC1&#39;, externalId: &#39;v1&#39;,
+  publishedAt: &#39;2026-10-21T12:00:00.000Z&#39;, views: 100, likes: 10, comments: 3, saves: 1, collectedAt: &#39;2026-10-21T12:00:00.000Z&#39;,
+  analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
+  averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false, ageHours: null,
+};
+
+export const Row: StoryObj = {
+  name: &#39;MetricsRow&#39;,
+  render: () =&gt; (
+    &lt;ul style={{ maxWidth: 640 }}&gt;
+      &lt;MetricsRow
+        row={ROW}
+        title=&quot;myth&quot;
+        subtitle=&quot;Alpha · Chan One&quot;
+        formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
+        formatDate={() =&gt; &#39;21 de out. de 2026&#39;}
+        note=&quot;Sem nota&quot;
+      /&gt;
+    &lt;/ul&gt;
+  ),
+};
+
+const PROMPT = {
+  versionId: &#39;v1&#39;, slug: &#39;myth&#39;, title: &#39;Myth&#39;, version: 2, source: &#39;official&#39; as const,
+  videos: 4, views: [120, 340, 210, 980], medianViews: 275, lift: 0.5, pValue: 0.03,
+  label: &#39;indicative&#39; as const, direction: &#39;above&#39; as const,
+  publishFailures: { failed: 0, attempted: 4 },
+};
+
+export const PromptRowStory: StoryObj = {
+  name: &#39;PromptRow (experiments)&#39;,
+  render: () =&gt; (
+    &lt;ul style={{ maxWidth: 640 }}&gt;
+      &lt;PromptRow prompt={PROMPT} baselineViews={200} formatNumber={(value) =&gt; String(value)} /&gt;
+    &lt;/ul&gt;
+  ),
+};
+
+export const ExperimentsAccount: StoryObj = {
+  name: &#39;ExperimentsAccountCard&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;ExperimentsAccountCard
+        account={{ provider: &#39;youtube&#39;, accountId: &#39;UC1&#39;, videos: 4, baselineViews: 200, prompts: [PROMPT] }}
+        accountLabel=&quot;Chan One&quot;
+        formatNumber={(value) =&gt; String(value)}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const DotPlot: StoryObj = {
+  name: &#39;PromptViewsPlot&#39;,
+  render: () =&gt; (
+    &lt;PromptViewsPlot views={[120, 340, 210, 980]} medianViews={275} baselineViews={200} label=&quot;Visualizações por vídeo&quot; medianLabel=&quot;Mediana&quot; baselineLabel=&quot;Base&quot; /&gt;
+  ),
+};
+
+export const FilterChips: StoryObj = {
+  name: &#39;ActiveFilterChips&#39;,
+  render: () =&gt; (
+    &lt;ActiveFilterChips
+      filters={[{ key: &#39;provider&#39;, label: &#39;YouTube&#39; }]}
+      onRemove={() =&gt; undefined}
+      onClearAll={() =&gt; undefined}
+    /&gt;
+  ),
+};
+
+export const ChartStates: StoryObj = {
+  name: &#39;ChartState + TruncatedCaption&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;space-y-4&quot; style={{ maxWidth: 560 }}&gt;
+      &lt;ChartState isLoading={false} isError={false} isEmpty onRetry={() =&gt; undefined}&gt;
+        &lt;p className=&quot;text-sm text-muted-text&quot;&gt;conteúdo&lt;/p&gt;
+      &lt;/ChartState&gt;
+      &lt;TruncatedCaption truncated limit={50} /&gt;
+    &lt;/div&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';
+import { Button } from '@/components/ui/button';
+import { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';
+import { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';
+import { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';
+import { MetricsRow } from '@/app/(main)/metrics/metrics-row';
+import { MetricsStatePanel } from '@/app/(main)/metrics/metrics-state-panel';
+import { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';
+import { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';
+import { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';
+import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetricsStatePanel</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const StatePanel = ({ tone, message }) =&gt; (
+  &lt;MetricsStatePanel tone={tone} message={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ReconnectBanner</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Reconnect = () =&gt; &lt;ReconnectBanner /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">RetentionDropNote</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DropNote = ({ hasDrop }) =&gt; (
+  &lt;RetentionDropNote
+    drop={hasDrop ? { atRatio: 0.42, atSeconds: 95, fromWatch: 0.68, toWatch: 0.41, phase: &#39;middle&#39; } : null}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetricsViewToggle</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ViewToggle = () =&gt; &lt;ViewToggleDemo /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetricsLiveCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LiveCard = () =&gt; (
+  &lt;div style={{ maxWidth: 560 }}&gt;
+    &lt;MetricsLiveCard
+      live={LIVE}
+      accountLabel={(id) =&gt; (id === &#39;UC1&#39; ? &#39;Chan One&#39; : &#39;@conta&#39;)}
+      formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
+      formatDateTime={(iso) =&gt; iso.slice(0, 10)}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">MetricsRow</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Row = () =&gt; (
+  &lt;ul style={{ maxWidth: 640 }}&gt;
+    &lt;MetricsRow
+      row={ROW}
+      title=&quot;myth&quot;
+      subtitle=&quot;Alpha · Chan One&quot;
+      formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
+      formatDate={() =&gt; &#39;21 de out. de 2026&#39;}
+      note=&quot;Sem nota&quot;
+    /&gt;
+  &lt;/ul&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PromptRow (experiments)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PromptRowStory = () =&gt; (
+  &lt;ul style={{ maxWidth: 640 }}&gt;
+    &lt;PromptRow prompt={PROMPT} baselineViews={200} formatNumber={(value) =&gt; String(value)} /&gt;
+  &lt;/ul&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ExperimentsAccountCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ExperimentsAccount = () =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;ExperimentsAccountCard
+      account={{ provider: &#39;youtube&#39;, accountId: &#39;UC1&#39;, videos: 4, baselineViews: 200, prompts: [PROMPT] }}
+      accountLabel=&quot;Chan One&quot;
+      formatNumber={(value) =&gt; String(value)}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PromptViewsPlot</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DotPlot = () =&gt; (
+  &lt;PromptViewsPlot views={[120, 340, 210, 980]} medianViews={275} baselineViews={200} label=&quot;Visualizações por vídeo&quot; medianLabel=&quot;Mediana&quot; baselineLabel=&quot;Base&quot; /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ActiveFilterChips</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const FilterChips = () =&gt; (
+  &lt;ActiveFilterChips
+    filters={[{ key: &#39;provider&#39;, label: &#39;YouTube&#39; }]}
+    onRemove={() =&gt; undefined}
+    onClearAll={() =&gt; undefined}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ChartState + TruncatedCaption</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ChartStates = () =&gt; (
+  &lt;div className=&quot;space-y-4&quot; style={{ maxWidth: 560 }}&gt;
+    &lt;ChartState isLoading={false} isError={false} isEmpty onRetry={() =&gt; undefined}&gt;
+      &lt;p className=&quot;text-sm text-muted-text&quot;&gt;conteúdo&lt;/p&gt;
+    &lt;/ChartState&gt;
+    &lt;TruncatedCaption truncated limit={50} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
   aria-label="Overlays">
   <div class="head">
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-error-8-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-8-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-8-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-error-9-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-9-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-9-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -7636,9 +8480,9 @@ import { Suspense } from 'react';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-8-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-8-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-8-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-9-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-9-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-9-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8087,9 +8931,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personaeditor</h2>
       <div class="badges">
-        <label for="c-error-9-pages-persona-editor-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-9-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-9-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
+        <label for="c-error-10-pages-persona-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-10-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-10-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
         
         
       </div>
@@ -8101,9 +8945,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-9-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-9-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-9-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-10-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-10-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-10-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8332,9 +9176,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personas</h2>
       <div class="badges">
-        <label for="c-error-10-pages-personas-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-10-pages-personas-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-10-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-11-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-11-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-11-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -8346,9 +9190,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-10-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-10-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-10-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-11-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-11-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-11-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8655,9 +9499,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-error-11-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-11-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-11-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-12-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-12-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-12-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -8669,9 +9513,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-11-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-11-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-11-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-12-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-12-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-12-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8998,9 +9842,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-error-12-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-12-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-12-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-error-13-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-13-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-13-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -9012,9 +9856,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-12-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-12-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-12-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-13-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-13-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-13-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -9375,9 +10219,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-error-13-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-13-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-13-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-error-14-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-14-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-14-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -9389,9 +10233,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-13-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-13-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-13-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-14-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-14-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-14-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
