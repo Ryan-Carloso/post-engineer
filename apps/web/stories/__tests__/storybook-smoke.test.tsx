@@ -13,7 +13,6 @@ import { join } from 'node:path';
 
 import { PersonaMockupStory, Platforms } from '../landing.stories';
 import { DetailHeaderStory, DetailNotFoundStory } from '../posts.stories';
-import { I18nProvider } from '@/lib/i18n/provider';
 import { ButtonStory } from '../ui-primitives.stories';
 import { Coverage } from '../welcome.stories';
 

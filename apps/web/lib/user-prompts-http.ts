@@ -8,7 +8,7 @@ import { logger } from '@/lib/logger';
 import { resolvePromptAccess, type PromptAccess } from '@/lib/prompt-key-access';
 import { applyRateLimit, type RateLimitProfile } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { UserPromptStoreError, type UserPromptRow } from '@/lib/user-prompts';
+import { UserPromptStoreError, type UserPromptRow, type UserPromptSummaryRow } from '@/lib/user-prompts';
 import {
   ListPromptsQuerySchema,
   PromptVisibilitySchema,
@@ -195,7 +195,7 @@ export interface PromptSummaryBody {
   verified: boolean;
 }
 
-export function promptSummaryBody(row: UserPromptRow, source: PromptSource): PromptSummaryBody {
+export function promptSummaryBody(row: UserPromptSummaryRow, source: PromptSource): PromptSummaryBody {
   return {
     slug: row.slug,
     title: row.title,

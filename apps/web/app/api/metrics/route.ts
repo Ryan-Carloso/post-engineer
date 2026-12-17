@@ -17,8 +17,6 @@ import {
   numericOrNull,
   parseMetricsQuery,
   stayedToWatchPct,
-  type CoverageItem,
-  type CoverageNetworkTotal,
   type MetricsRowView,
 } from '@/lib/metrics/metrics-query';
 import { fetchCoverage } from '@/lib/metrics/metrics-coverage';
@@ -83,8 +81,22 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   const coveragePromise = fetchCoverage(supabase, auth.userId, query, new Date(), {
     personaIds: scopedPersonaIds,
+  }).catch((error: unknown) => {
+    logger.error('[api/metrics] coverage lookup failed', error);
+    return { items: [], networks: [], truncated: false };
   });
-  void coveragePromise.catch(() => undefined);
+
+  const livePromise = liveCountsFor(
+    supabase,
+    auth.userId,
+    {
+      personaId: query.personaId,
+      personaIds: scopedPersonaIds,
+      ...(query.postId !== null ? { postId: query.postId } : {}),
+    },
+    { provider: query.provider, accountId: query.accountId },
+  );
+  void livePromise.catch(() => undefined);
 
   const { data, error } = await select
     .order('collected_at', { ascending: false })
@@ -155,37 +167,17 @@ async function getHandler(request: Request): Promise<NextResponse> {
       ageHours: ageHoursOf(record.age_seconds),
     });
   }
-  let coverage: CoverageItem[] = [];
-  let coverageByNetwork: CoverageNetworkTotal[] = [];
-  let coverageTruncated = false;
-  try {
-    const found = await coveragePromise;
-    coverage = found.items;
-    coverageByNetwork = found.networks;
-    coverageTruncated = found.truncated;
-  } catch (error) {
-    logger.error('[api/metrics] coverage lookup failed', error);
-  }
-
-  const live = await liveCountsFor(
-    supabase,
-    auth.userId,
-    {
-      personaId: query.personaId,
-      personaIds: scopedPersonaIds,
-      ...(query.postId !== null ? { postId: query.postId } : {}),
-    },
-    { provider: query.provider, accountId: query.accountId },
-  );
+  const found = await coveragePromise;
+  const live = await livePromise;
 
   return NextResponse.json({
     success: true,
     rows,
     live,
     truncated: records.length > METRICS_ROW_LIMIT,
-    coverage,
-    coverageByNetwork,
-    coverageTruncated,
+    coverage: found.items,
+    coverageByNetwork: found.networks,
+    coverageTruncated: found.truncated,
     asOf: rows.reduce<string | null>(
       (max, row) => (max === null || row.collectedAt > max ? row.collectedAt : max),
       null,
@@ -193,4 +185,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   });
 }
 
-export const GET = withApiErrorReporting('GET /api/metrics', getHandler, { getUserId: resolveReportingUserId });
+export const GET = withApiErrorReporting('GET /api/metrics', getHandler, {
+  reportSuccess: false,
+  getUserId: resolveReportingUserId,
+});

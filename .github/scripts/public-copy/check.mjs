@@ -8,7 +8,7 @@ export const FILES = {
   readmeEn: 'README.md',
   readmePt: 'README.pt-BR.md',
   landing: 'apps/web/app/landing/sections.tsx',
-  hero: 'apps/web/app/landing/hero.tsx',
+  hero: 'apps/web/app/landing/persona-mockup.tsx',
   comparison: 'apps/web/app/landing/comparison.tsx',
   landingEn: 'apps/web/lib/i18n/en.ts',
   landingPt: 'apps/web/lib/i18n/pt.ts',

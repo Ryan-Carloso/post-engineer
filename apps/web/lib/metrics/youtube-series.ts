@@ -1,6 +1,7 @@
 import type { DailySeriesPoint } from '@/lib/youtube-analytics';
 import type { MetricsTarget } from './post-metrics';
 import {
+  dispatchRefresh,
   LIVE_BUDGET_MS,
   LIVE_MAX_POSTS,
   liveKey,
@@ -9,6 +10,7 @@ import {
   type LiveFilter,
   type LiveLogger,
   type LivePost,
+  type LiveRefreshOptions,
   type LiveTarget,
 } from './live-counts';
 
@@ -76,16 +78,20 @@ export async function readYouTubeSeries(
   userId: string,
   posts: readonly LivePost[],
   filter: Omit<LiveFilter, 'provider'> = { accountId: null },
+  options: LiveRefreshOptions = {},
 ): Promise<TargetSeries[]> {
   const targets = liveTargets(posts.slice(0, LIVE_MAX_POSTS), { provider: 'youtube', accountId: filter.accountId });
   if (targets.length === 0) return [];
   const startedAt = deps.now();
   const claimed = await deps.claim(userId, targets, startedAt);
-  await runWithinBudget(
-    targets.filter((target) => claimed.has(liveKey(target))),
-    (target) => refreshSeries(deps, userId, target),
-    { now: deps.now, startedAt, budgetMs: LIVE_BUDGET_MS },
-  );
+  const stale = targets.filter((target) => claimed.has(liveKey(target)));
+  await dispatchRefresh(async () => {
+    await runWithinBudget(
+      stale,
+      (target) => refreshSeries(deps, userId, target),
+      { now: deps.now, startedAt, budgetMs: LIVE_BUDGET_MS },
+    );
+  }, options);
   const stored = await deps.readSeries(userId, [...new Set(targets.map((target) => target.postId))]);
   const byKey = new Map(stored.map((series) => [liveKey(series), series]));
   return targets.map((target) => {

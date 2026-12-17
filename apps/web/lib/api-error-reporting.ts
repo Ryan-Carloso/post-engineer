@@ -3,6 +3,7 @@ import { rejectionEventName, successEventName } from './api-telemetry-names';
 import { scrubSecrets } from './scrub';
 import { scrubErrorText } from './publisher/scrub-error';
 import { requireSupabaseSession } from './request-auth';
+import { peekResolvedSessionUser } from './session-user-cache';
 import { recordMcpToolCall } from './mcp-tool-telemetry';
 
 export interface ReportingUser {
@@ -20,6 +21,12 @@ export interface ApiErrorReportingOptions {
 
 export async function resolveReportingUserId(request: Request): Promise<ReportingUser | undefined> {
   try {
+    const remembered = peekResolvedSessionUser(request);
+    if (remembered !== undefined) {
+      return remembered.displayName === undefined
+        ? { userId: remembered.userId }
+        : { userId: remembered.userId, displayName: remembered.displayName };
+    }
     const { auth } = await requireSupabaseSession(request);
     if (auth === null) return undefined;
     const userId = asNonEmptyString(auth.userId);
