@@ -6,6 +6,7 @@ import { SocialAccountsSkeleton } from '@/components/ui/skeleton-blocks';
 import { SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Card } from '@/components/ui/card';
+import { ModalShell } from '@/components/ui/modal-shell';
 
 export interface SocialAccountsSectionProps {
   icon: ReactNode;
@@ -163,39 +164,36 @@ export function KeyConnectDialog({
   onClose,
 }: KeyConnectDialogProps): ReactNode {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-4" onMouseDown={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${idPrefix}-dialog-title`}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-6 shadow-2xl outline-none"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id={`${idPrefix}-dialog-title`} className="text-lg font-bold text-ink">{title}</h2>
-            <p className="mt-2 text-sm leading-5 text-muted-text">{hint}</p>
-          </div>
-          <button type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</button>
+    <ModalShell
+      aria-labelledby={`${idPrefix}-dialog-title`}
+      onEscapeClose={onClose}
+      onBackdropClose={onClose}
+      className="max-h-[90vh] max-w-md overflow-y-auto"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 id={`${idPrefix}-dialog-title`} className="text-lg font-bold text-ink">{title}</h2>
+          <p className="mt-2 text-sm leading-5 text-muted-text">{hint}</p>
         </div>
-        <div className="mt-5 grid gap-4">
-          {guide}
-          <FieldLabel>
-            {handleLabel}
-            <input data-testid={`${idPrefix}-handle-input`} type="text" value={handle} onChange={(event) => onHandleChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
-          </FieldLabel>
-          <FieldLabel>
-            {passwordLabel}
-            <input data-testid={`${idPrefix}-password-input`} type="password" value={appPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
-          </FieldLabel>
-          <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!handle.trim() || !appPassword.trim() || pending} className="w-full">
-            {submitLabel}
-          </Button>
-          {error ? <InlineFieldError className="mt-0" data-testid={`${idPrefix}-connect-error`} message={error} /> : null}
-          <p className="text-xs leading-4 text-faint">{securityHint}</p>
-        </div>
+        <button type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</button>
       </div>
-    </div>
+      <div className="mt-5 grid gap-4">
+        {guide}
+        <FieldLabel>
+          {handleLabel}
+          <input data-testid={`${idPrefix}-handle-input`} type="text" value={handle} onChange={(event) => onHandleChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+        </FieldLabel>
+        <FieldLabel>
+          {passwordLabel}
+          <input data-testid={`${idPrefix}-password-input`} type="password" value={appPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+        </FieldLabel>
+        <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!handle.trim() || !appPassword.trim() || pending} className="w-full">
+          {submitLabel}
+        </Button>
+        {error ? <InlineFieldError className="mt-0" data-testid={`${idPrefix}-connect-error`} message={error} /> : null}
+        <p className="text-xs leading-4 text-faint">{securityHint}</p>
+      </div>
+    </ModalShell>
   );
 }
 
