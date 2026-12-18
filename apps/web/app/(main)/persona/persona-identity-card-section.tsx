@@ -9,6 +9,7 @@ import { usePersonaIdentityCardQuery } from '@/lib/persona-identity-card-api';
 import { cardToText } from '@/lib/persona-identity-card-form';
 import { IDENTITY_CARD_MAX_BYTES } from '@/lib/contracts/persona-identity-card';
 import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { SectionHeader } from '@/components/ui/section-header';
 
 export function PersonaIdentityCardSection({ personaId }: { personaId: string | null }) {
   const { t } = useI18n();
@@ -35,14 +36,12 @@ export function PersonaIdentityCardSection({ personaId }: { personaId: string | 
     >
       <SectionDivider label={t('identityCard.sectionLabel')} />
       <div className="mt-4 space-y-4">
-        <div>
-          <h2 className="text-sm font-semibold text-ink">{t('identityCard.title')}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-text">{t('identityCard.note')}</p>
+        <SectionHeader title={t('identityCard.title')} description={t('identityCard.note')}>
           <p className="mt-2 text-xs leading-5 text-muted-text" data-testid="identity-card-consent">
             {t('identityCard.consent')}
           </p>
           <p className="mt-2 text-xs leading-5 text-muted-text">{t('identityCard.limitHint')}</p>
-        </div>
+        </SectionHeader>
         {query.isError ? (
           <div>
             <InlineFieldError message={t('identityCard.loadError')} />

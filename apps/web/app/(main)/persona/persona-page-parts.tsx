@@ -5,6 +5,7 @@ import { SelectField } from '@/components/ui/select';
 import { usePersonaStore } from '@/lib/store';
 import { PIPELINE_TEMPLATE_SLUGS, type PipelineTemplateSlug } from '@/lib/contracts/persona-pipeline-templates';
 import type { TranslationKey } from '@/lib/i18n';
+import { SectionHeader } from '@/components/ui/section-header';
 
 const TEMPLATE_NAME_KEYS: Record<PipelineTemplateSlug, TranslationKey> = {
   default: 'personaPipeline.templateNameDefault',
@@ -24,12 +25,12 @@ export const PersonaPipelineTemplateField = () => {
   const setPipelineTemplate = usePersonaStore((s) => s.setPipelineTemplate);
   return (
     <section className="space-y-4 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
-      <div>
-        <label htmlFor="persona-pipeline-template" className="text-md block font-medium text-ink">
-          {t('personaPipeline.templateLabel')}
-        </label>
-        <p className="mt-1 text-xs leading-5 text-muted-text">{t('personaPipeline.templateHint')}</p>
-      </div>
+      <SectionHeader
+        title={t('personaPipeline.templateLabel')}
+        titleAs="label"
+        htmlFor="persona-pipeline-template"
+        description={t('personaPipeline.templateHint')}
+      />
       <div data-error-field="pipelineTemplate">
         <SelectField
           id="persona-pipeline-template"

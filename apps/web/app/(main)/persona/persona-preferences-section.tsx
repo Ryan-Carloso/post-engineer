@@ -4,26 +4,27 @@ import { Switch } from '@/components/ui/switch';
 import { usePersonaStore } from '@/lib/store';
 import { useI18n } from '@/lib/i18n/provider';
 import { SectionDivider } from '@/components/ui/form-field';
+import { SectionHeader } from '@/components/ui/section-header';
 
 const PersonaAiLabelField = () => {
   const aiLabel = usePersonaStore((s) => s.aiLabel);
   const { t } = useI18n();
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div>
-        <label htmlFor="persona-ai-label" className="text-sm font-semibold text-ink">
-          {t('personas.aiLabelLabel')}
-        </label>
-        <p className="mt-1 text-xs leading-5 text-muted-text">{t('personas.aiLabelHint')}</p>
-      </div>
-      <Switch
-        id="persona-ai-label"
-        data-testid="persona-ai-label"
-        checked={aiLabel}
-        onCheckedChange={(checked) => usePersonaStore.getState().setAiLabel(checked)}
-        className="mt-0.5"
-      />
-    </div>
+    <SectionHeader
+      title={t('personas.aiLabelLabel')}
+      titleAs="label"
+      htmlFor="persona-ai-label"
+      description={t('personas.aiLabelHint')}
+      actions={
+        <Switch
+          id="persona-ai-label"
+          data-testid="persona-ai-label"
+          checked={aiLabel}
+          onCheckedChange={(checked) => usePersonaStore.getState().setAiLabel(checked)}
+          className="mt-0.5"
+        />
+      }
+    />
   );
 };
 

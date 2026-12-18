@@ -21,6 +21,7 @@ import {
 } from '@/lib/persona-memory-api';
 import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
+import { SectionHeader } from '@/components/ui/section-header';
 
 const KIND_LABELS: Record<PersonaMemoryKind, TranslationKey> = {
   learning: 'personaMemory.kindLearning',
@@ -46,10 +47,7 @@ export function PersonaMemorySection({ personaId }: { personaId: string | null }
     >
       <SectionDivider label={t('personaMemory.sectionLabel')} />
       <div className="mt-4 space-y-4">
-        <div>
-          <h2 className="text-sm font-semibold text-ink">{t('personaMemory.title')}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-text">{t('personaMemory.note')}</p>
-        </div>
+        <SectionHeader title={t('personaMemory.title')} description={t('personaMemory.note')} />
         {personaId === null ? (
           <p className="text-sm text-muted-text" data-testid="persona-memory-save-first">{t('personaMemory.saveFirst')}</p>
         ) : null}

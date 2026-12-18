@@ -25,6 +25,7 @@ import {
   type PersonaBibleDraft,
 } from '@/lib/persona-bible-form';
 import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { SectionHeader } from '@/components/ui/section-header';
 
 type Status = { kind: 'idle' } | { kind: 'saved' } | { kind: 'error'; message: string };
 
@@ -50,10 +51,7 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
     >
       <SectionDivider label={t('personaBible.sectionLabel')} />
       <div className="mt-4 space-y-4">
-        <div>
-          <h2 className="text-sm font-semibold text-ink">{t('personaBible.title')}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-text">{t('personaBible.note')}</p>
-        </div>
+        <SectionHeader title={t('personaBible.title')} description={t('personaBible.note')} />
         {personaId === null ? (
           <p className="text-sm text-muted-text" data-testid="persona-bible-save-first">{t('personaBible.saveFirst')}</p>
         ) : null}
