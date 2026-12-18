@@ -626,7 +626,7 @@
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.3s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.4s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -2583,14 +2583,15 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/docs.stories.tsx: (9:0)
-&gt; 9 | const meta = {
-    | ^
+stories/docs.stories.tsx: (10:0)
+&gt; 10 | const meta = {
+     | ^
 
 ./stories/docs.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import DocsFrame from &#39;@/components/docs-frame&#39;;
+import { PUBLIC_PROVIDERS } from &#39;@/lib/contracts/providers&#39;;
 import DocArticle from &#39;@/components/ui/doc-article&#39;;
 import { docsIndex } from &#39;@/lib/docs/content/docs-index&#39;;
 import { helpIndex } from &#39;@/lib/docs/content/help-index&#39;;
@@ -2618,7 +2619,7 @@ const ALL_BLOCKS: DocPage = {
     { kind: &#39;code&#39;, language: &#39;bash&#39;, code: &#39;pnpm storybook:web&#39; },
     { kind: &#39;link&#39;, href: { en: &#39;/docs/mcp&#39; }, text: { en: &#39;Internal link&#39; } },
     { kind: &#39;link&#39;, href: { en: &#39;https://example.com/docs&#39; }, text: { en: &#39;External link&#39; } },
-    { kind: &#39;providerList&#39;, providers: [&#39;youtube&#39;, &#39;bluesky&#39;, &#39;linkedin&#39;] },
+    { kind: &#39;providerList&#39;, providers: PUBLIC_PROVIDERS },
     { kind: &#39;toolList&#39; },
   ],
 };
@@ -8569,14 +8570,15 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/docs.stories.tsx: (9:0)
-&gt; 9 | const meta = {
-    | ^
+stories/docs.stories.tsx: (10:0)
+&gt; 10 | const meta = {
+     | ^
 
 ./stories/docs.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import DocsFrame from &#39;@/components/docs-frame&#39;;
+import { PUBLIC_PROVIDERS } from &#39;@/lib/contracts/providers&#39;;
 import DocArticle from &#39;@/components/ui/doc-article&#39;;
 import { docsIndex } from &#39;@/lib/docs/content/docs-index&#39;;
 import { helpIndex } from &#39;@/lib/docs/content/help-index&#39;;
@@ -8604,7 +8606,7 @@ const ALL_BLOCKS: DocPage = {
     { kind: &#39;code&#39;, language: &#39;bash&#39;, code: &#39;pnpm storybook:web&#39; },
     { kind: &#39;link&#39;, href: { en: &#39;/docs/mcp&#39; }, text: { en: &#39;Internal link&#39; } },
     { kind: &#39;link&#39;, href: { en: &#39;https://example.com/docs&#39; }, text: { en: &#39;External link&#39; } },
-    { kind: &#39;providerList&#39;, providers: [&#39;youtube&#39;, &#39;bluesky&#39;, &#39;linkedin&#39;] },
+    { kind: &#39;providerList&#39;, providers: PUBLIC_PROVIDERS },
     { kind: &#39;toolList&#39; },
   ],
 };
