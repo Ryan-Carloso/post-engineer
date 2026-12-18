@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 
 const usePersonasQueryMock = vi.hoisted(() => vi.fn());
 
-vi.mock('../viewer-context', () => ({
+vi.mock('@/components/session-gate', () => ({
   useSignedIn: () => state.signedIn,
 }));
 

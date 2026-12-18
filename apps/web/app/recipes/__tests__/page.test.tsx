@@ -51,14 +51,14 @@ vi.mock('@/components/ui/api-keys-section', () => ({
 }));
 
 import RecipesPage from '../page';
-import { ViewerProvider } from '../viewer-context';
+import { SignedInProvider } from '@/components/session-gate';
 import { buildInstallPrompt } from '@/lib/mcp-install-prompt';
 
 function renderHub(signedIn: boolean) {
   return render(
-    <ViewerProvider signedIn={signedIn}>
+    <SignedInProvider signedIn={signedIn}>
       <RecipesPage />
-    </ViewerProvider>,
+    </SignedInProvider>,
   );
 }
 
