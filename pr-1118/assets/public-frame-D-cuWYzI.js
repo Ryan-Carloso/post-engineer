@@ -1,1 +1,0 @@
-import{j as e}from"./iframe-CXMYST-f.js";import{S as a}from"./site-footer-BXJUOfrW.js";function o({header:s,mainClassName:r="mx-auto w-full max-w-3xl flex-1 px-5 py-16",children:x}){return e.jsxs("div",{className:"flex min-h-screen flex-col bg-surface",children:[s,e.jsx("main",{className:r,children:x}),e.jsx(a,{})]})}export{o as P};
