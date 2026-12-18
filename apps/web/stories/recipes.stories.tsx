@@ -5,7 +5,7 @@ import HubStep from '@/app/recipes/components/hub-step';
 import PromptVersionRow from '@/app/recipes/components/prompt-version-row';
 import { PageHeader } from '@/components/ui/page-header';
 import { ComposeIcon } from '@/lib/ui';
-import PublicPromptsFrame from '@/app/recipes/components/public-prompts-frame';
+import { PublicFrame as UiPublicFrame } from '@/components/ui/public-frame';
 import RoleSetupSection from '@/app/recipes/components/role-setup-section';
 import SignInCta from '@/app/recipes/components/sign-in-cta';
 import UserPromptRow from '@/app/recipes/components/user-prompt-row';
@@ -66,12 +66,12 @@ export const CopyPrompt: StoryObj = {
 };
 
 export const PublicFrame: StoryObj = {
-  name: 'PublicPromptsFrame',
+  name: 'PublicFrame (recipes)',
   parameters: { layout: 'fullscreen' },
   render: () => (
-    <PublicPromptsFrame>
+    <UiPublicFrame mainClassName="w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10">
       <p className="text-sm text-ink-soft">Conteúdo público do prompt.</p>
-    </PublicPromptsFrame>
+    </UiPublicFrame>
   ),
 };
 

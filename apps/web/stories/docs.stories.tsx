@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import DocsFrame from '@/components/docs-frame';
+import { PublicFrame } from '@/components/ui/public-frame';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import DocArticle from '@/components/ui/doc-article';
 import { docsIndex } from '@/lib/docs/content/docs-index';
@@ -65,11 +65,11 @@ export const HelpIndex: StoryObj = {
 };
 
 export const Frame: StoryObj = {
-  name: 'DocsFrame',
+  name: 'PublicFrame (docs)',
   parameters: { layout: 'fullscreen' },
   render: () => (
-    <DocsFrame>
+    <PublicFrame>
       <p className="text-sm text-ink-soft">Conteúdo dentro do frame compartilhado de docs e help.</p>
-    </DocsFrame>
+    </PublicFrame>
   ),
 };

@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/ui/app-shell';
 import { createSupabaseClient } from '@/lib/supabase/client';
-import PublicPromptsFrame from './components/public-prompts-frame';
+import Link from 'next/link';
+import { PublicFrame } from '@/components/ui/public-frame';
 import { ViewerProvider } from './viewer-context';
 
 export default function ViewerGate({
@@ -45,8 +46,13 @@ export default function ViewerGate({
     );
   }
   return (
-    <PublicPromptsFrame>
+    <PublicFrame mainClassName="w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10">
+      <div className="mx-auto mb-6 w-full max-w-375">
+        <Link href="/" className="text-sm text-muted-text hover:text-ink">
+          ← Post Engineer
+        </Link>
+      </div>
       <ViewerProvider signedIn={false}>{children}</ViewerProvider>
-    </PublicPromptsFrame>
+    </PublicFrame>
   );
 }

@@ -4,17 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/site-footer', () => ({ default: () => <footer data-testid="footer" /> }));
 
-import DocsFrame from '../docs-frame';
+import { PublicFrame } from '../public-frame';
 import DocsLayout from '@/app/docs/layout';
 import HelpLayout from '@/app/help/layout';
 import EnHelpLayout from '@/app/en/help/layout';
 
-describe('DocsFrame', () => {
+describe('PublicFrame', () => {
   it('renders children inside the centered main column with the site footer', () => {
     const { container } = render(
-      <DocsFrame>
+      <PublicFrame>
         <p>Doc body</p>
-      </DocsFrame>,
+      </PublicFrame>,
     );
     const main = container.querySelector('main');
     expect(main).not.toBeNull();
@@ -24,11 +24,23 @@ describe('DocsFrame', () => {
     expect(container.firstElementChild).toHaveClass('flex', 'min-h-screen', 'flex-col', 'bg-surface');
   });
 
+  it('renders a header slot and a custom main layout', () => {
+    const { container } = render(
+      <PublicFrame header={<header>Topo</header>} mainClassName="flex-1">
+        <p>Landing body</p>
+      </PublicFrame>,
+    );
+    expect(screen.getByText('Topo')).toBeInTheDocument();
+    const main = container.querySelector('main');
+    expect(main).toHaveClass('flex-1');
+    expect(main).not.toHaveClass('max-w-3xl');
+  });
+
   it.each([
     ['docs', DocsLayout],
     ['help', HelpLayout],
     ['en help', EnHelpLayout],
-  ])('the %s layout wraps children in the docs frame', (_name, Layout) => {
+  ])('the %s layout wraps children in the public frame', (_name, Layout) => {
     render(
       <Layout>
         <p>Page body</p>
