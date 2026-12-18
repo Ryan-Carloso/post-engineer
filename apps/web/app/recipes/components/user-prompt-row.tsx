@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { legacyPromptKind } from '@/lib/contracts/prompts';
 import type { PromptSummary } from '@/lib/user-prompts-types';
 import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
+import { PromptSourceBadge } from './prompt-source-badge';
 
 const ACTION_CLASS =
   'rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink disabled:opacity-50';
@@ -54,27 +55,7 @@ export default function UserPromptRow({
             {t('userPrompts.kindLabel')}: {t(PROMPT_KIND_LABEL_KEYS[legacyPromptKind(prompt.kind)])}
           </p>
         </div>
-        {prompt.source === 'community' ? (
-          <span
-            data-testid={`user-prompt-source-${prompt.slug}`}
-            className={cn(
-              'rounded-full px-3 py-1 text-xs font-bold tracking-wider uppercase',
-              prompt.verified ? 'bg-success-soft text-success ring-1 ring-success/30' : 'bg-brand/10 text-brand',
-            )}
-          >
-            {t(prompt.verified ? 'userPrompts.verifiedBadge' : 'userPrompts.communityBadge')}
-          </span>
-        ) : (
-          <span
-            data-testid={`user-prompt-visibility-${prompt.slug}`}
-            className={cn(
-              'rounded-full px-3 py-1 text-xs font-bold ring-1',
-              isPublic ? 'bg-success-soft text-success ring-success/30' : 'bg-surface text-ink-soft ring-line',
-            )}
-          >
-            {t(isPublic ? 'userPrompts.badgePublic' : 'userPrompts.badgePrivate')}
-          </span>
-        )}
+        <PromptSourceBadge slug={prompt.slug} source={prompt.source} verified={prompt.verified} isPublic={isPublic} withTestId />
       </div>
       <div className="flex flex-wrap gap-2">
         <Button asChild className={ACTION_CLASS}>
