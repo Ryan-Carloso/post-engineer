@@ -1,0 +1,14 @@
+{
+  "components": {
+    "pages-login": {
+      "id": "pages-login",
+      "path": "./stories/login.stories.tsx",
+      "name": "Login",
+      "jsDocTags": {},
+      "error": {
+        "name": "No component found",
+        "message": "We could not detect the component from your story file. Specify meta.component.\nstories/login.stories.tsx: (18:0)\n> 18 | const meta = {\n     | ^\n\n./stories/login.stories.tsx:\nimport type { Meta, StoryObj } from '@storybook/react-vite';\nimport { Suspense } from 'react';\n\nimport LoginPage from '@/app/login/page';\nimport {\n  LoginAgreeNote,\n  LoginAuthNotice,\n  LoginBottomBar,\n  LoginCard,\n  LoginCardHeader,\n  LoginHero,\n  LoginPasswordDisclosure,\n  LoginTopBar,\n} from '@/app/login/login-chrome';\nimport { OAuthLogin } from '@/app/login/oauth-login';\nimport { PasswordLogin } from '@/app/login/password-login';\n\nconst meta = {\n  title: 'Pages/Login',\n  parameters: { layout: 'fullscreen' },\n} satisfies Meta;\n\nexport default meta;\n\ntype Story = StoryObj;\n\nexport const Page: Story = { name: 'LoginPage', render: () => <LoginPage /> };\nexport const Hero: Story = { render: () => <LoginHero /> };\nexport const TopBar: Story = { render: () => <LoginTopBar /> };\nexport const CardHeader: Story = {\n  render: () => (\n    <div style={{ maxWidth: 448 }}>\n      <LoginCard>\n        <LoginCardHeader />\n        <LoginAgreeNote />\n      </LoginCard>\n    </div>\n  ),\n};\nexport const AuthNotice: Story = {\n  render: () => (\n    <div style={{ maxWidth: 448 }}>\n      <LoginAuthNotice />\n      <p className=\"text-sm text-muted-text\">Sem parâmetro de erro na URL, o aviso não aparece.</p>\n    </div>\n  ),\n};\nexport const AgreeNote: Story = {\n  render: () => (\n    <div style={{ maxWidth: 448 }}>\n      <LoginAgreeNote />\n    </div>\n  ),\n};\nexport const BottomBar: Story = { render: () => <LoginBottomBar /> };\nexport const OAuth: Story = {\n  name: 'OAuthLogin',\n  render: () => (\n    <div style={{ maxWidth: 448 }}>\n      <OAuthLogin />\n    </div>\n  ),\n};\nexport const Password: Story = {\n  name: 'PasswordLogin',\n  parameters: { layout: 'padded' },\n  render: () => (\n    <div style={{ maxWidth: 448 }}>\n      <PasswordLogin />\n    </div>\n  ),\n};\nexport const PasswordDisclosure: Story = {\n  name: 'LoginPasswordDisclosure',\n  parameters: { layout: 'padded' },\n  render: () => (\n    <div style={{ maxWidth: 448 }}>\n      <LoginPasswordDisclosure>\n        <Suspense fallback={null}>\n          <PasswordLogin />\n        </Suspense>\n      </LoginPasswordDisclosure>\n    </div>\n  ),\n};\n"
+      }
+    }
+  }
+}
