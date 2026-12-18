@@ -5667,13 +5667,11 @@ function NoteDemo({ title, message, tone, dismissible }: NoteArgs) {
   if (!visible) return null;
   return (
     &lt;div style={{ maxWidth: 560 }}&gt;
-      &lt;Note
-        title={title}
-        message={message}
-        tone={tone}
-        onDismiss={dismissible ? () =&gt; setVisible(false) : undefined}
-        dismissLabel=&quot;Fechar&quot;
-      /&gt;
+      {dismissible ? (
+        &lt;Note title={title} message={message} tone={tone} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
+      ) : (
+        &lt;Note title={title} message={message} tone={tone} /&gt;
+      )}
     &lt;/div&gt;
   );
 }
@@ -11546,13 +11544,11 @@ function NoteDemo({ title, message, tone, dismissible }: NoteArgs) {
   if (!visible) return null;
   return (
     &lt;div style={{ maxWidth: 560 }}&gt;
-      &lt;Note
-        title={title}
-        message={message}
-        tone={tone}
-        onDismiss={dismissible ? () =&gt; setVisible(false) : undefined}
-        dismissLabel=&quot;Fechar&quot;
-      /&gt;
+      {dismissible ? (
+        &lt;Note title={title} message={message} tone={tone} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
+      ) : (
+        &lt;Note title={title} message={message} tone={tone} /&gt;
+      )}
     &lt;/div&gt;
   );
 }
