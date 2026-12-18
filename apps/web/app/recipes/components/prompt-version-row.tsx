@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '@/lib/i18n/provider';
 import { formatVersionDate } from '@/lib/relative-time';
 import { SpinnerIcon } from '@/lib/ui';
+import { SectionCaption } from '@/components/ui/section-header';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
 import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
@@ -131,7 +132,7 @@ export default function PromptVersionRow({
         </div>
       </div>
       {entry.title !== currentTitle ? (
-        <p className="mt-1 text-xs text-muted-text">{t('userPrompts.historyTitleThen', { title: entry.title })}</p>
+        <SectionCaption>{t('userPrompts.historyTitleThen', { title: entry.title })}</SectionCaption>
       ) : null}
       {expanded ? (
         fullText

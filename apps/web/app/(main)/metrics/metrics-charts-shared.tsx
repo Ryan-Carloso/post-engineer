@@ -2,6 +2,7 @@
 
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
+import { SectionCaption } from '@/components/ui/section-header';
 import { AlertIcon, ChartIcon, SpinnerIcon } from '@/lib/ui';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/providers/registry';
@@ -57,7 +58,7 @@ export function withoutMetricKey(count: number): 'metrics.chartsWithoutMetricOne
 export function TruncatedCaption({ truncated, limit }: { truncated: boolean; limit: number }): React.ReactElement | null {
   const { t } = useI18n();
   if (!truncated) return null;
-  return <p className="mt-1 text-xs text-muted-text">{t('metrics.chartsTruncated', { limit })}</p>;
+  return <SectionCaption>{t('metrics.chartsTruncated', { limit })}</SectionCaption>;
 }
 
 export function ChartState({ isLoading, isError, isEmpty, onRetry, children }: { isLoading: boolean; isError: boolean; isEmpty: boolean; onRetry?: () => void; children: React.ReactNode }): React.ReactElement {

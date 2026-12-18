@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
+import { SectionCaption, SectionHeader } from '@/components/ui/section-header';
 import { METRICS_ROW_LIMIT, type MetricsRowView } from '@/lib/metrics/metrics-query';
 import {
   HEATMAP_BANDS,
@@ -56,8 +57,11 @@ export function MetricsHeatmapCard({ rows, metric, isLoading, isError, truncated
   const metricLabel = t(METRIC_LABEL_KEYS[metric]);
   return (
     <section className={CARD_CLASS} aria-label={t('metrics.chartsHeatmapTitle')}>
-      <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">{t('metrics.chartsHeatmapTitle')}</h2>
-      <p className="mt-0.5 text-xs text-muted-text">{t('metrics.chartsHeatmapMetric', { metric: metricLabel })}</p>
+      <SectionHeader
+        size="card"
+        title={t('metrics.chartsHeatmapTitle')}
+        description={t('metrics.chartsHeatmapMetric', { metric: metricLabel })}
+      />
       <ChartState isLoading={isLoading} isError={isError} isEmpty={heatmap.maxMedian === null}>
         <>
           <div className="mt-3 overflow-x-auto">
@@ -150,12 +154,12 @@ export function MetricsHeatmapCard({ rows, metric, isLoading, isError, truncated
         </>
       </ChartState>
       {heatmap.withoutPublishDate > 0 && (
-        <p className="mt-1 text-xs text-muted-text">{t(withoutPublishDateKey(heatmap.withoutPublishDate), { count: heatmap.withoutPublishDate })}</p>
+        <SectionCaption>{t(withoutPublishDateKey(heatmap.withoutPublishDate), { count: heatmap.withoutPublishDate })}</SectionCaption>
       )}
       {heatmap.withoutMetricValue > 0 && (
-        <p className="mt-1 text-xs text-muted-text">
+        <SectionCaption>
           {t(withoutMetricKey(heatmap.withoutMetricValue), { count: heatmap.withoutMetricValue, metric: metricLabel.toLowerCase() })}
-        </p>
+        </SectionCaption>
       )}
       <TruncatedCaption truncated={truncated} limit={METRICS_ROW_LIMIT} />
     </section>

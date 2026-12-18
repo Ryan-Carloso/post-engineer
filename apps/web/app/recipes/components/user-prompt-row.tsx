@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
+import { SectionCaption } from '@/components/ui/section-header';
 import { cn } from '@/lib/utils';
 import { legacyPromptKind } from '@/lib/contracts/prompts';
 import type { PromptSummary } from '@/lib/user-prompts-types';
@@ -51,9 +52,9 @@ export default function UserPromptRow({
             </Link>
           </h3>
           <p className="font-mono text-xs text-muted-text">{prompt.slug}</p>
-          <p className="mt-1 text-xs text-muted-text" data-testid={`user-prompt-kind-${prompt.slug}`}>
+          <SectionCaption data-testid={`user-prompt-kind-${prompt.slug}`}>
             {t('userPrompts.kindLabel')}: {t(PROMPT_KIND_LABEL_KEYS[legacyPromptKind(prompt.kind)])}
-          </p>
+          </SectionCaption>
         </div>
         <PromptSourceBadge slug={prompt.slug} source={prompt.source} verified={prompt.verified} isPublic={isPublic} withTestId />
       </div>

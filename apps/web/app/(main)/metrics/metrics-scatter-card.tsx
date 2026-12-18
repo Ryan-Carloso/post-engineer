@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { CartesianGrid, ReferenceLine, Scatter, ScatterChart, XAxis, YAxis, ZAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
 import { useI18n } from '@/lib/i18n/provider';
+import { SectionCaption, SectionHeader } from '@/components/ui/section-header';
 import { METRICS_ROW_LIMIT, type MetricsRowView } from '@/lib/metrics/metrics-query';
 import { scatterViewsEngagement, type ScatterPoint } from '@/lib/metrics/metrics-chart-data';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
@@ -98,7 +99,7 @@ export function MetricsScatterCard({ rows, isLoading, isError, truncated, rowTit
   const medianRate = scatter.medianEngagementRate;
   return (
     <section className={CARD_CLASS} aria-label={t('metrics.chartsScatterTitle')}>
-      <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">{t('metrics.chartsScatterTitle')}</h2>
+      <SectionHeader size="card" title={t('metrics.chartsScatterTitle')} />
       <ChartState isLoading={isLoading} isError={isError} isEmpty={scatter.points.length === 0}>
         <>
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1" aria-label={t('metrics.chartsByNetwork')}>
@@ -190,12 +191,12 @@ export function MetricsScatterCard({ rows, isLoading, isError, truncated, rowTit
         </>
       </ChartState>
       {scatter.excluded > 0 && (
-        <p className="mt-1 text-xs text-muted-text">{t(withoutScatterDataKey(scatter.excluded), { count: scatter.excluded })}</p>
+        <SectionCaption>{t(withoutScatterDataKey(scatter.excluded), { count: scatter.excluded })}</SectionCaption>
       )}
       {medianViews !== null && medianRate !== null && (
-        <p className="mt-1 text-xs text-muted-text">
+        <SectionCaption>
           {t('metrics.chartsScatterMedians', { views: formatCompact(medianViews), rate: formatPercent(medianRate) })}
-        </p>
+        </SectionCaption>
       )}
       <TruncatedCaption truncated={truncated} limit={METRICS_ROW_LIMIT} />
     </section>

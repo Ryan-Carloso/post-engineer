@@ -3,6 +3,7 @@
 import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { CARD_CLASS } from '@/components/ui/stat-tile';
+import { SectionCaption } from '@/components/ui/section-header';
 import { cn } from '@/lib/utils';
 import type { LiveCountView } from '@/lib/metrics/metrics-query';
 
@@ -29,7 +30,7 @@ export function MetricsLiveCard({
   return (
     <section className={cn(CARD_CLASS, 'p-4 lg:p-6')} aria-label={t('metrics.liveTitle')}>
       <h2 className="text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.liveTitle')}</h2>
-      <p className="mt-1 text-xs text-muted-text">{t('metrics.liveCaption')}</p>
+      <SectionCaption>{t('metrics.liveCaption')}</SectionCaption>
       <ul className="mt-3 divide-y divide-hairline">
         {shown.map((entry) => (
           <li key={`${entry.postId}:${entry.provider}:${entry.externalId}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
