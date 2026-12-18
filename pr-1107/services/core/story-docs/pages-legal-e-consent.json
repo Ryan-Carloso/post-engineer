@@ -1,0 +1,37 @@
+{
+  "components": {
+    "pages-legal-e-consent": {
+      "id": "pages-legal-e-consent",
+      "name": "LegaleConsent",
+      "path": "./stories/legal.stories.tsx",
+      "import": "import LegalPage from '@/components/legal-page';\nimport { OAuthConsentCard } from '@/app/oauth/consent/consent-card';",
+      "stories": {
+        "pages-legal-e-consent--consent": {
+          "id": "pages-legal-e-consent--consent",
+          "name": "OAuthConsentCard",
+          "snippet": "const Consent = ({ displayName, email, scopeCount }) => (\n  <OAuthConsentCard\n    token=\"token-de-exemplo\"\n    displayName={displayName}\n    email={email}\n    scopes={['personas:read', 'posts:publish', 'posts:schedule', 'accounts:read'].slice(0, scopeCount)}\n  />\n);",
+          "template": [
+            "const Consent = ({ displayName, email, scopeCount }) => (\n  <OAuthConsentCard\n    token=\"token-de-exemplo\"\n    displayName={displayName}\n    email={email}\n    scopes={['personas:read', 'posts:publish', 'posts:schedule', 'accounts:read'].slice(0, scopeCount)}\n  />\n);"
+          ]
+        },
+        "pages-legal-e-consent--privacy": {
+          "id": "pages-legal-e-consent--privacy",
+          "name": "Privacy (LegalPage)",
+          "snippet": "const Privacy = () => <LegalPage titleKey=\"legal.privacyTitle\" updatedKey=\"legal.privacyUpdated\" bodyKey=\"legal.privacyBody\" />;",
+          "template": [
+            "const Privacy = () => <LegalPage titleKey=\"legal.privacyTitle\" updatedKey=\"legal.privacyUpdated\" bodyKey=\"legal.privacyBody\" />;"
+          ]
+        },
+        "pages-legal-e-consent--terms": {
+          "id": "pages-legal-e-consent--terms",
+          "name": "Terms (LegalPage)",
+          "snippet": "const Terms = () => <LegalPage titleKey=\"legal.termsTitle\" updatedKey=\"legal.termsUpdated\" bodyKey=\"legal.termsBody\" />;",
+          "template": [
+            "const Terms = () => <LegalPage titleKey=\"legal.termsTitle\" updatedKey=\"legal.termsUpdated\" bodyKey=\"legal.termsBody\" />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
