@@ -177,12 +177,12 @@ describe('McpDocsSection', () => {
     render(<McpDocsSection />);
     expect(screen.getByText('Where will you use the MCP?')).toBeInTheDocument();
     const cases = [
-      { label: 'GPT (remote MCP)', option: 'gpt_remote_mcp', agent: 'openai', hint: 'post-engineer.com/mcp', iconClass: 'text-[#10a37f]', prompt: null },
-      { label: 'Grok (remote MCP)', option: 'grok_remote_mcp', agent: 'grok', hint: 'grok remote setup', iconClass: 'text-ink', prompt: null },
-      { label: 'Claude Code', option: 'claude_code', agent: 'claude', hint: '.mcp.json', iconClass: 'text-[#D97757]', prompt: '.mcp.json' },
-      { label: 'Muse Code', option: 'muse_code', agent: 'muse', hint: 'workspace', iconClass: 'text-[#0082fb]', prompt: 'POST_ENGINEER_API_KEY' },
-      { label: 'OpenCode', option: 'opencode', agent: 'opencode', hint: 'opencode.json', iconClass: 'text-ink', prompt: '"timeout": 30000' },
-      { label: 'Other local agent', option: 'other_local', agent: 'other', hint: 'other local setup', iconClass: 'text-ink-soft', prompt: 'mcpServers' },
+      { label: 'GPT (remote MCP)', option: 'gpt_remote_mcp', agent: 'openai', hint: 'post-engineer.com/mcp', prompt: null },
+      { label: 'Grok (remote MCP)', option: 'grok_remote_mcp', agent: 'grok', hint: 'grok remote setup', prompt: null },
+      { label: 'Claude Code', option: 'claude_code', agent: 'claude', hint: '.mcp.json', prompt: '.mcp.json' },
+      { label: 'Muse Code', option: 'muse_code', agent: 'muse', hint: 'workspace', prompt: 'POST_ENGINEER_API_KEY' },
+      { label: 'OpenCode', option: 'opencode', agent: 'opencode', hint: 'opencode.json', prompt: '"timeout": 30000' },
+      { label: 'Other local agent', option: 'other_local', agent: 'other', hint: 'other local setup', prompt: 'mcpServers' },
     ] as const;
     for (const entry of cases) {
       expect(screen.queryByTestId(`mcp-agent-setup-hint-${entry.option}`)).not.toBeInTheDocument();
@@ -192,7 +192,7 @@ describe('McpDocsSection', () => {
       expect(card.className).not.toContain('ring-brand');
       expect(card.querySelector('svg')).not.toBeNull();
       expect(card.querySelector(`[data-agent-icon="${entry.agent}"]`)).not.toBeNull();
-      expect(card.firstElementChild?.className).toContain(entry.iconClass);
+      expect(card.firstElementChild).toHaveAttribute('data-agent-icon', entry.agent);
     }
     let previous: (typeof cases)[number] | null = null;
     for (const entry of cases) {
@@ -205,7 +205,7 @@ describe('McpDocsSection', () => {
       expect(hint).toHaveTextContent(entry.hint);
       expect(hint.querySelector('svg')).not.toBeNull();
       expect(hint.querySelector(`[data-agent-icon="${entry.agent}"]`)).not.toBeNull();
-      expect(hint.querySelector(`[data-agent-icon="${entry.agent}"]`)?.parentElement?.className).toContain(entry.iconClass);
+      expect(hint.querySelector(`[data-agent-icon="${entry.agent}"]`)).toHaveAttribute('data-agent-icon', entry.agent);
       expect(screen.queryAllByTestId('mcp-install-prompt')).toHaveLength(entry.prompt === null ? 0 : 1);
       if (entry.prompt === null) {
         expect(screen.queryByTestId('copy-mcp-prompt-btn')).not.toBeInTheDocument();

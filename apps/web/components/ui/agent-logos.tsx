@@ -11,7 +11,7 @@ const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> =
   },
   openai: {
     Icon: () => <PiOpenAiLogo className="size-[62%]" />,
-    tile: 'border-line bg-[#f7f5f2] text-[#D97757]',
+    tile: 'border-line bg-[#f7f5f2] text-[#10a37f]',
   },
   opencode: {
     Icon: () => <SiOpencode className="size-[62%]" />,
@@ -36,9 +36,9 @@ const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> =
 };
 
 export function AgentIcon({ id, className }: { id: AgentId; className?: string }): React.JSX.Element {
-  const { Icon } = AGENTS[id];
+  const { Icon, tile } = AGENTS[id];
   return (
-    <span data-agent-icon={id} className={cn('flex items-center justify-center', className)}>
+    <span data-agent-icon={id} className={cn('flex items-center justify-center', tile, className)}>
       <Icon />
     </span>
   );

@@ -62,17 +62,16 @@ interface McpAgentOption {
   agent: AgentId;
   labelKey: TranslationKey;
   hintKey: TranslationKey;
-  iconClass: string;
   promptId?: AgentSetupPromptId;
 }
 
 const MCP_AGENT_OPTIONS: readonly McpAgentOption[] = [
-  { id: 'gpt_remote_mcp', agent: 'openai', labelKey: 'apiKeys.agentSetupGptRemoteMcp', hintKey: 'apiKeys.agentSetupHintGptRemoteMcp', iconClass: 'text-[#10a37f]' },
-  { id: 'grok_remote_mcp', agent: 'grok', labelKey: 'apiKeys.agentSetupGrokRemoteMcp', hintKey: 'apiKeys.agentSetupHintGrokRemoteMcp', iconClass: 'text-ink' },
-  { id: 'claude_code', agent: 'claude', labelKey: 'apiKeys.agentSetupClaudeCode', hintKey: 'apiKeys.agentSetupHintClaudeCode', iconClass: 'text-[#D97757]', promptId: 'claude_code' },
-  { id: 'muse_code', agent: 'muse', labelKey: 'apiKeys.agentSetupMuseCode', hintKey: 'apiKeys.agentSetupHintMuseCode', iconClass: 'text-[#0082fb]', promptId: 'muse_code' },
-  { id: 'opencode', agent: 'opencode', labelKey: 'apiKeys.agentSetupOpencode', hintKey: 'apiKeys.agentSetupHintOpencode', iconClass: 'text-ink', promptId: 'opencode' },
-  { id: 'other_local', agent: 'other', labelKey: 'apiKeys.agentSetupOtherLocal', hintKey: 'apiKeys.agentSetupHintOtherLocal', iconClass: 'text-ink-soft', promptId: 'other_local' },
+  { id: 'gpt_remote_mcp', agent: 'openai', labelKey: 'apiKeys.agentSetupGptRemoteMcp', hintKey: 'apiKeys.agentSetupHintGptRemoteMcp' },
+  { id: 'grok_remote_mcp', agent: 'grok', labelKey: 'apiKeys.agentSetupGrokRemoteMcp', hintKey: 'apiKeys.agentSetupHintGrokRemoteMcp' },
+  { id: 'claude_code', agent: 'claude', labelKey: 'apiKeys.agentSetupClaudeCode', hintKey: 'apiKeys.agentSetupHintClaudeCode', promptId: 'claude_code' },
+  { id: 'muse_code', agent: 'muse', labelKey: 'apiKeys.agentSetupMuseCode', hintKey: 'apiKeys.agentSetupHintMuseCode', promptId: 'muse_code' },
+  { id: 'opencode', agent: 'opencode', labelKey: 'apiKeys.agentSetupOpencode', hintKey: 'apiKeys.agentSetupHintOpencode', promptId: 'opencode' },
+  { id: 'other_local', agent: 'other', labelKey: 'apiKeys.agentSetupOtherLocal', hintKey: 'apiKeys.agentSetupHintOtherLocal', promptId: 'other_local' },
 ];
 
 export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: () => void }): ReactNode {
@@ -111,9 +110,7 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
                       : 'border-line hover:border-ink-soft hover:shadow-sm',
                   )}
                 >
-                  <span className={cn('flex size-12 items-center justify-center rounded-xl border border-line bg-[#f7f5f2]', option.iconClass)}>
-                    <AgentIcon id={option.agent} className="size-full" />
-                  </span>
+                  <AgentIcon id={option.agent} className="size-12 rounded-xl border bg-card" />
                   <span className="text-center text-xs font-semibold text-ink">{t(option.labelKey)}</span>
                 </button>
               );
@@ -125,9 +122,7 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
               data-testid={`mcp-agent-setup-hint-${selectedAgent.id}`}
               className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3"
             >
-              <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-lg border border-line bg-card', selectedAgent.iconClass)}>
-                <AgentIcon id={selectedAgent.agent} className="size-full" />
-              </span>
+              <AgentIcon id={selectedAgent.agent} className="size-11 shrink-0 rounded-lg border bg-card" />
               <span className="text-sm text-ink-soft">{t(selectedAgent.hintKey)}</span>
             </div>
           )}
