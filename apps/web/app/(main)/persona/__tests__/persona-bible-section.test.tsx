@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { enDictionary } from '@/lib/i18n';
 import { PERSONA_BIBLE_TEXT_MAX_LENGTH } from '@/lib/contracts/persona-bible';
-import { PersonaBibleSection } from '../persona-bible-section';
+import { PersonaBibleSection } from '../persona-sections';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({

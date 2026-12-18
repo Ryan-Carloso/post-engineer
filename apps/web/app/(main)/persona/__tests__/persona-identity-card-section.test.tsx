@@ -6,7 +6,7 @@ import { enDictionary, ptDictionary } from '@/lib/i18n';
 import { usePersonaStore } from '@/lib/store';
 import { FIXTURE_CARD, FIXTURE_CARD_V2, FIXTURE_CARD_V3 } from '@/test/identity-card-fixtures';
 import { IDENTITY_CARD_MAX_BYTES, type IdentityCard } from '@/lib/contracts/persona-identity-card';
-import { PersonaIdentityCardSection } from '../persona-identity-card-section';
+import { PersonaIdentityCardSection } from '../persona-sections';
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
