@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
-import { Note } from '@/components/ui/note';
+import { MetaNotice } from '@/components/ui/meta-notice';
 import { AccountsSkeleton } from './accounts-skeleton';
 import { useSocialAccountsQuery } from '@/lib/api';
 import { useAccountListErrorTelemetry } from '@/lib/account-card-telemetry';
@@ -12,7 +12,6 @@ import {
 } from './credential-accounts-sections';
 import { AccountsHeader } from './accounts-header';
 import { useI18n } from '@/lib/i18n/provider';
-import { whatsappUrl } from '@/lib/public-links';
 import {
   FacebookAccountsSection,
   FanvueAccountsSection,
@@ -26,25 +25,8 @@ import {
 import { ThreespeakAccountsSection } from './threespeak-accounts-section';
 import { TelegramAccountsSection } from './telegram-accounts-section';
 
-function MetaRestrictedNotice(): ReactNode {
-  const { t } = useI18n();
-  return (
-    <Note
-      testId="meta-restricted-notice"
-      title={t('accounts.metaRestrictedTitle')}
-      message={
-        <>
-          {t('accounts.metaRestrictedHint')}{' '}
-          <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
-            WhatsApp
-          </a>
-        </>
-      }
-    />
-  );
-}
-
 export default function AccountsPage(): ReactNode {
+  const { t } = useI18n();
   const accountsQuery = useSocialAccountsQuery();
   useAccountListErrorTelemetry(accountsQuery.error?.message ?? null);
   const loaded = accountsQuery.data !== undefined || accountsQuery.isError;
@@ -53,7 +35,7 @@ export default function AccountsPage(): ReactNode {
       {loaded ? (
         <div className="mx-auto flex w-full max-w-375 flex-col gap-5 lg:gap-6">
           <AccountsHeader />
-          <MetaRestrictedNotice />
+          <MetaNotice testId="meta-restricted-notice" title={t('accounts.metaRestrictedTitle')} message={t('accounts.metaRestrictedHint')} />
           <main className="flex flex-col gap-5 lg:gap-6">
             <YoutubeAccountsSection />
             <InstagramAccountsSection />

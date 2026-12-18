@@ -21,7 +21,7 @@ import {
   type SocialProvider,
 } from '@/lib/providers/registry';
 import { META_PROVIDERS, QUICK_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
-import { whatsappUrl } from '@/lib/public-links';
+import { MetaNotice } from '@/components/ui/meta-notice';
 import type { AccountSyncStatus } from '@/lib/types';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
@@ -53,18 +53,6 @@ function isMetaProvider(provider: SocialProvider): boolean {
 function providerHintKey(provider: SocialProvider): TranslationKey {
   if (isMetaProvider(provider)) return 'onboarding.step2AskHint';
   return isOAuthProvider(provider) ? 'onboarding.step2OAuthHint' : 'onboarding.step2KeyHint';
-}
-
-function MetaNotice() {
-  const { t } = useI18n();
-  return (
-    <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
-      {t('onboarding.step2MetaNotice')}{' '}
-      <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
-        {t('onboarding.step2MetaLink')}
-      </a>
-    </p>
-  );
 }
 
 export function WizardConnectStep() {
@@ -123,7 +111,7 @@ export function WizardConnectStep() {
         </Button>
         {showMore ? (
           <>
-            <MetaNotice />
+            <MetaNotice message={t('onboarding.step2MetaNotice')} linkLabel={t('onboarding.step2MetaLink')} />
             {MORE_PROVIDERS.map((provider) => (
               <ProviderRow key={provider} provider={provider} connected={connected.has(provider)} onSelect={setSelected} />
             ))}
@@ -191,7 +179,7 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
   let connectView: ReactNode;
   if (isMetaProvider(provider)) {
     connectView = (
-      <MetaNotice />
+      <MetaNotice message={t('onboarding.step2MetaNotice')} linkLabel={t('onboarding.step2MetaLink')} />
     );
   } else if (isOAuthProvider(provider)) {
     connectView = <OAuthConnectView provider={provider} connected={connected} />;
