@@ -158,6 +158,127 @@ export function buildInstallPrompt(locale: Locale): string {
   return PROMPT_LINES[locale].join('\n');
 }
 
+export type AgentSetupPromptId = 'claude_code' | 'muse_code' | 'opencode' | 'other_local';
+
+const AGENT_SETUP_PROMPTS: Record<Locale, Record<AgentSetupPromptId, readonly string[]>> = {
+  en: {
+    claude_code: [
+      'Set up the Post Engineer MCP server in my project, in the .mcp.json file:',
+      '',
+      '{',
+      '  "mcpServers": {',
+      '    "post-engineer": {',
+      '      "command": "npx",',
+      '      "args": ["-y", "post-engineer-mcp@latest"],',
+      '      "env": { "POST_ENGINEER_API_KEY": "<MY_API_KEY>" }',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'I replace <MY_API_KEY> with my key myself. Never ask me for the key in this chat and never paste it here. After connecting, list my accounts and personas with accounts (action: list) and personas (action: list), and show them to me.',
+    ],
+    muse_code: [
+      'Add the Post Engineer MCP server to this workspace MCP configuration:',
+      '- command: npx',
+      '- args: ["-y", "post-engineer-mcp@latest"]',
+      '- environment variable POST_ENGINEER_API_KEY: <MY_API_KEY>',
+      '',
+      'I replace <MY_API_KEY> with my key myself, outside the chat. Never ask me for the key here. After connecting, list my accounts and personas with accounts (action: list) and personas (action: list), and show them to me.',
+    ],
+    opencode: [
+      'Add the Post Engineer MCP server to the project opencode.json:',
+      '',
+      '{',
+      '  "mcp": {',
+      '    "post-engineer": {',
+      '      "type": "local",',
+      '      "command": ["npx", "-y", "post-engineer-mcp@latest"],',
+      '      "environment": { "POST_ENGINEER_API_KEY": "<MY_API_KEY>" },',
+      '      "timeout": 30000',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'I replace <MY_API_KEY> with my key myself. Never ask me for the key in this chat and never paste it here. After connecting, list my accounts and personas with accounts (action: list) and personas (action: list), and show them to me.',
+    ],
+    other_local: [
+      'Add the Post Engineer MCP server to my agent with the mcpServers format:',
+      '',
+      '{',
+      '  "mcpServers": {',
+      '    "post-engineer": {',
+      '      "command": "npx",',
+      '      "args": ["-y", "post-engineer-mcp@latest"],',
+      '      "env": { "POST_ENGINEER_API_KEY": "<MY_API_KEY>" }',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'I replace <MY_API_KEY> with my key myself, outside the chat. Never ask me for the key here. After connecting, list my accounts and personas with accounts (action: list) and personas (action: list), and show them to me.',
+    ],
+  },
+  pt: {
+    claude_code: [
+      'Configure o servidor MCP do Post Engineer no meu projeto, no arquivo .mcp.json:',
+      '',
+      '{',
+      '  "mcpServers": {',
+      '    "post-engineer": {',
+      '      "command": "npx",',
+      '      "args": ["-y", "post-engineer-mcp@latest"],',
+      '      "env": { "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>" }',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'Eu substituo <MINHA_API_KEY> pela minha key eu mesmo. Nunca peça a key neste chat e nunca a cole aqui. Depois de conectar, liste minhas contas e personas com accounts (action: list) e personas (action: list), e mostre-as para mim.',
+    ],
+    muse_code: [
+      'Adicione o servidor MCP do Post Engineer à configuração MCP deste workspace:',
+      '- command: npx',
+      '- args: ["-y", "post-engineer-mcp@latest"]',
+      '- variável de ambiente POST_ENGINEER_API_KEY: <MINHA_API_KEY>',
+      '',
+      'Eu substituo <MINHA_API_KEY> pela minha key eu mesmo, fora do chat. Nunca peça a key aqui. Depois de conectar, liste minhas contas e personas com accounts (action: list) e personas (action: list), e mostre-as para mim.',
+    ],
+    opencode: [
+      'Adicione o servidor MCP do Post Engineer ao opencode.json do projeto:',
+      '',
+      '{',
+      '  "mcp": {',
+      '    "post-engineer": {',
+      '      "type": "local",',
+      '      "command": ["npx", "-y", "post-engineer-mcp@latest"],',
+      '      "environment": { "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>" },',
+      '      "timeout": 30000',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'Eu substituo <MINHA_API_KEY> pela minha key eu mesmo. Nunca peça a key neste chat e nunca a cole aqui. Depois de conectar, liste minhas contas e personas com accounts (action: list) e personas (action: list), e mostre-as para mim.',
+    ],
+    other_local: [
+      'Adicione o servidor MCP do Post Engineer ao meu agente com o formato mcpServers:',
+      '',
+      '{',
+      '  "mcpServers": {',
+      '    "post-engineer": {',
+      '      "command": "npx",',
+      '      "args": ["-y", "post-engineer-mcp@latest"],',
+      '      "env": { "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>" }',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'Eu substituo <MINHA_API_KEY> pela minha key eu mesmo, fora do chat. Nunca peça a key aqui. Depois de conectar, liste minhas contas e personas com accounts (action: list) e personas (action: list), e mostre-as para mim.',
+    ],
+  },
+};
+
+export function buildAgentSetupPrompt(locale: Locale, id: AgentSetupPromptId): string {
+  return AGENT_SETUP_PROMPTS[locale][id].join('\n');
+}
+
 export function buildMcpInstallSnippet(locale: Locale): string {
   const placeholder = locale === 'pt' ? '<MINHA_API_KEY>' : '<MY_API_KEY>';
   return JSON.stringify(

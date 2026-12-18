@@ -3,7 +3,7 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
-import { buildInstallPrompt } from '@/lib/mcp-install-prompt';
+import { buildAgentSetupPrompt, buildInstallPrompt, type AgentSetupPromptId } from '@/lib/mcp-install-prompt';
 import { useCopyText } from '@/lib/use-copy-text';
 import { whatsappUrl } from '@/lib/public-links';
 import { Button } from '@/components/ui/button';
@@ -63,13 +63,16 @@ interface McpAgentOption {
   labelKey: TranslationKey;
   hintKey: TranslationKey;
   iconClass: string;
+  promptId?: AgentSetupPromptId;
 }
 
 const MCP_AGENT_OPTIONS: readonly McpAgentOption[] = [
   { id: 'gpt_remote_mcp', agent: 'openai', labelKey: 'apiKeys.agentSetupGptRemoteMcp', hintKey: 'apiKeys.agentSetupHintGptRemoteMcp', iconClass: 'text-[#10a37f]' },
-  { id: 'claude_code', agent: 'claude', labelKey: 'apiKeys.agentSetupClaudeCode', hintKey: 'apiKeys.agentSetupHintClaudeCode', iconClass: 'text-[#D97757]' },
-  { id: 'muse_code', agent: 'muse', labelKey: 'apiKeys.agentSetupMuseCode', hintKey: 'apiKeys.agentSetupHintMuseCode', iconClass: 'text-[#171717]' },
-  { id: 'opencode', agent: 'opencode', labelKey: 'apiKeys.agentSetupOpencode', hintKey: 'apiKeys.agentSetupHintOpencode', iconClass: 'text-ink' },
+  { id: 'grok_remote_mcp', agent: 'grok', labelKey: 'apiKeys.agentSetupGrokRemoteMcp', hintKey: 'apiKeys.agentSetupHintGrokRemoteMcp', iconClass: 'text-ink' },
+  { id: 'claude_code', agent: 'claude', labelKey: 'apiKeys.agentSetupClaudeCode', hintKey: 'apiKeys.agentSetupHintClaudeCode', iconClass: 'text-[#D97757]', promptId: 'claude_code' },
+  { id: 'muse_code', agent: 'muse', labelKey: 'apiKeys.agentSetupMuseCode', hintKey: 'apiKeys.agentSetupHintMuseCode', iconClass: 'text-[#0082fb]', promptId: 'muse_code' },
+  { id: 'opencode', agent: 'opencode', labelKey: 'apiKeys.agentSetupOpencode', hintKey: 'apiKeys.agentSetupHintOpencode', iconClass: 'text-ink', promptId: 'opencode' },
+  { id: 'other_local', agent: 'other', labelKey: 'apiKeys.agentSetupOtherLocal', hintKey: 'apiKeys.agentSetupHintOtherLocal', iconClass: 'text-ink-soft', promptId: 'other_local' },
 ];
 
 export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: () => void }): ReactNode {
@@ -85,7 +88,7 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
       <div className="p-4 lg:p-6">
         <div className="mb-4 flex flex-col gap-2">
           <span className="text-sm font-bold text-ink">{t('apiKeys.agentSetupLabel')}</span>
-          <div role="radiogroup" aria-label={t('apiKeys.agentSetupLabel')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div role="radiogroup" aria-label={t('apiKeys.agentSetupLabel')} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {MCP_AGENT_OPTIONS.map((option) => {
               const selected = option.id === agentSetup;
               return (
@@ -115,12 +118,35 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
             <div
               role="note"
               data-testid={`mcp-agent-setup-hint-${selectedAgent.id}`}
-              className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3"
+              className="flex flex-col gap-3 rounded-xl border border-line bg-surface px-3.5 py-3"
             >
-              <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-lg border border-line bg-card', selectedAgent.iconClass)}>
-                <AgentIcon id={selectedAgent.agent} className="size-full" />
-              </span>
-              <span className="text-sm text-ink-soft">{t(selectedAgent.hintKey)}</span>
+              <div className="flex items-start gap-3">
+                <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-lg border border-line bg-card', selectedAgent.iconClass)}>
+                  <AgentIcon id={selectedAgent.agent} className="size-full" />
+                </span>
+                <span className="text-sm text-ink-soft">{t(selectedAgent.hintKey)}</span>
+              </div>
+              {selectedAgent.promptId === undefined ? null : (
+                <div className="overflow-hidden rounded-xl bg-code">
+                  <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3.5 py-2.5">
+                    <span className="text-xs font-semibold text-code-text">{t('apiKeys.agentSetupPromptTitle')}</span>
+                    <Button
+                      type="button"
+                      data-testid={`mcp-agent-setup-copy-${selectedAgent.id}`}
+                      onClick={() => copy(buildAgentSetupPrompt(locale, selectedAgent.promptId as AgentSetupPromptId))}
+                      className="h-auto rounded-lg bg-card px-4 py-1.5 text-xs font-bold text-ink shadow-md transition-colors hover:bg-surface"
+                    >
+                      {copied ? t('apiKeys.docsCopied') : t('apiKeys.copyPrompt')}
+                    </Button>
+                  </div>
+                  <pre
+                    data-testid={`mcp-agent-setup-prompt-${selectedAgent.id}`}
+                    className="max-h-64 overflow-auto p-3.5 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
+                  >
+                    {buildAgentSetupPrompt(locale, selectedAgent.promptId)}
+                  </pre>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -1,8 +1,8 @@
-import { PiOpenAiLogo, PiSparkleFill } from 'react-icons/pi';
-import { SiClaudecode, SiCursor, SiOpencode } from 'react-icons/si';
+import { PiDevicesFill, PiOpenAiLogo } from 'react-icons/pi';
+import { SiClaudecode, SiCursor, SiMeta, SiOpencode, SiX } from 'react-icons/si';
 import { cn } from '@/lib/utils';
 
-export type AgentId = 'claude' | 'openai' | 'opencode' | 'cursor' | 'muse';
+export type AgentId = 'claude' | 'openai' | 'opencode' | 'cursor' | 'muse' | 'grok' | 'other';
 
 const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> = {
   claude: {
@@ -22,8 +22,16 @@ const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> =
     tile: 'border-line bg-card text-ink',
   },
   muse: {
-    Icon: () => <PiSparkleFill className="size-[62%]" />,
-    tile: 'border-line bg-[#f7f5f2] text-[#171717]',
+    Icon: () => <SiMeta className="size-[62%]" />,
+    tile: 'border-line bg-[#f7f5f2] text-[#0082fb]',
+  },
+  grok: {
+    Icon: () => <SiX className="size-[62%]" />,
+    tile: 'border-line bg-card text-ink',
+  },
+  other: {
+    Icon: () => <PiDevicesFill className="size-[62%]" />,
+    tile: 'border-line bg-card text-ink-soft',
   },
 };
 

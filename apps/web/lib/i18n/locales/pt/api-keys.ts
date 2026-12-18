@@ -31,17 +31,24 @@ const apiKeysBasePt = {
   installPromptTitle: 'Prompt de instalação',
   agentSetupLabel: 'Onde você vai usar o MCP?',
   agentSetupGptRemoteMcp: 'GPT (MCP remoto)',
+  agentSetupGrokRemoteMcp: 'Grok (MCP remoto)',
   agentSetupClaudeCode: 'Claude Code',
   agentSetupMuseCode: 'Muse Code',
   agentSetupOpencode: 'OpenCode',
+  agentSetupOtherLocal: 'Outro agente local',
+  agentSetupPromptTitle: 'Prompt para este agente',
   agentSetupHintGptRemoteMcp:
-    'GPT remoto (ChatGPT): não há instalação nem API key para colar. Adicione um conector apontando para https://post-engineer.com/mcp, faça login no Post Engineer uma vez com OAuth, e o agente alcança as mesmas 25 tools pela internet. Esse login cobre todas as suas personas, inclusive as que criar depois, e um agente remoto não lê arquivos deste computador: envie vídeos e imagens com publish_video create_upload (PUT dos bytes na URL assinada), depois complete_upload, depois publish_upload ou publish_existing.',
+    'GPT remoto (ChatGPT): não há prompt para colar nem API key. Passos: 1) adicione um conector apontando para https://post-engineer.com/mcp, 2) faça login no Post Engineer uma vez com OAuth, 3) peça no chat o que você precisa. O agente então alcança as mesmas 25 tools pela internet, sem instalação local. Esse login cobre todas as suas personas, inclusive as que criar depois, e um agente remoto não lê arquivos deste computador: envie vídeos e imagens com publish_video create_upload (PUT dos bytes na URL assinada), depois complete_upload, depois publish_upload ou publish_existing.',
+  agentSetupHintGrokRemoteMcp:
+    'Grok remoto (xAI): não há prompt para colar nem API key. Passos: 1) adicione um conector apontando para https://post-engineer.com/mcp nas configurações de conectores do Grok, 2) faça login no Post Engineer uma vez com OAuth, 3) peça no chat o que você precisa. O agente então alcança as mesmas 25 tools pela internet, sem instalação local. Esse login cobre todas as suas personas, inclusive as que criar depois, e um agente remoto não lê arquivos deste computador: envie vídeos e imagens com publish_video create_upload (PUT dos bytes na URL assinada), depois complete_upload, depois publish_upload ou publish_existing.',
   agentSetupHintClaudeCode:
-    'O Claude Code roda no terminal, dentro da pasta do projeto. Cole o prompt de instalação abaixo numa sessão: ele configura o servidor local para você no .mcp.json (mcpServers com command npx e args ["-y", "post-engineer-mcp@latest"]). Substitua <MINHA_API_KEY> na POST_ENGINEER_API_KEY você mesmo e nunca cole a key no chat. Depois de conectar, ele roda localmente, então também pode publicar um arquivo local direto com publish_video from_file.',
+    'O Claude Code roda no terminal, dentro da pasta do projeto. Copie o prompt abaixo numa sessão: ele escreve o servidor local para você no .mcp.json do projeto (mcpServers com command npx e args ["-y", "post-engineer-mcp@latest"]). Substitua <MINHA_API_KEY> na POST_ENGINEER_API_KEY você mesmo e nunca cole a key no chat. Depois de conectar, ele roda localmente, então também pode publicar um arquivo local direto com publish_video from_file.',
   agentSetupHintMuseCode:
-    'O Muse Code roda localmente no seu workspace. Cole o prompt de instalação abaixo: ele adiciona o servidor local (npx -y post-engineer-mcp@latest) à configuração MCP do workspace, com a key na variável de ambiente POST_ENGINEER_API_KEY, substituída por você e nunca colada no chat. Como ele roda neste computador, actions locais como publish_video from_file podem usar arquivos da pasta de trabalho.',
+    'O Muse Code (Meta) roda localmente no seu workspace. Copie o prompt abaixo numa tarefa do Muse: ele adiciona o servidor local (npx -y post-engineer-mcp@latest) à configuração MCP do workspace, com a key na variável de ambiente POST_ENGINEER_API_KEY, substituída por você e nunca colada no chat. Como ele roda neste computador, actions locais como publish_video from_file podem usar arquivos da pasta de trabalho.',
   agentSetupHintOpencode:
-    'O OpenCode lê o opencode.json do projeto. Cole o prompt de instalação abaixo: ele declara o servidor como type local, com o command como array ["npx", "-y", "post-engineer-mcp@latest"], a key em environment (não env) e timeout 30000 para o primeiro download do npx terminar. Ele roda neste computador, então arquivos locais também funcionam.',
+    'O OpenCode lê o opencode.json do projeto. Copie o prompt abaixo numa sessão: ele declara o servidor como type local, com o command como array ["npx", "-y", "post-engineer-mcp@latest"], a key em environment (não env) e timeout 30000 para o primeiro download do npx terminar. Ele roda neste computador, então arquivos locais também funcionam.',
+  agentSetupHintOtherLocal:
+    'Outro agente local: se ele suporta servidores MCP locais, copie o prompt abaixo nele. Ele adiciona o Post Engineer com o formato padrão mcpServers (command npx, args ["-y", "post-engineer-mcp@latest"]) e a sua key na variável de ambiente POST_ENGINEER_API_KEY, substituída por você e nunca colada no chat. Como ele roda neste computador, arquivos locais também funcionam.',
   toolsTitle: 'Tools disponíveis',
   toolsSubtitle: 'Estas são as tools que seu agente de IA recebe acesso após conectar.',
   
