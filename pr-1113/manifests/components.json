@@ -21,6 +21,26 @@
         "$ref": "../services/core/story-docs/components.json#/components/components"
       }
     },
+    "data-bound-api-keys-e-sessão": {
+      "id": "data-bound-api-keys-e-sessão",
+      "name": "APIkeysesessão",
+      "docgen": {
+        "$ref": "../services/core/docgen/id-128e720d033a85ac.json#/components/data-bound-api-keys-e-sessão"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/id-128e720d033a85ac.json#/components/data-bound-api-keys-e-sessão"
+      }
+    },
+    "pages-docs-e-help": {
+      "id": "pages-docs-e-help",
+      "name": "DocseHelp",
+      "docgen": {
+        "$ref": "../services/core/docgen/pages-docs-e-help.json#/components/pages-docs-e-help"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/pages-docs-e-help.json#/components/pages-docs-e-help"
+      }
+    },
     "pages-landing": {
       "id": "pages-landing",
       "name": "Landing",
@@ -29,6 +49,16 @@
       },
       "stories": {
         "$ref": "../services/core/story-docs/pages-landing.json#/components/pages-landing"
+      }
+    },
+    "pages-legal-e-consent": {
+      "id": "pages-legal-e-consent",
+      "name": "LegaleConsent",
+      "docgen": {
+        "$ref": "../services/core/docgen/pages-legal-e-consent.json#/components/pages-legal-e-consent"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/pages-legal-e-consent.json#/components/pages-legal-e-consent"
       }
     },
     "pages-login": {
