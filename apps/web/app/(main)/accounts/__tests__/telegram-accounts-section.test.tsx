@@ -26,6 +26,7 @@ vi.mock('@/lib/session-expiry', async (importOriginal) => ({
 }));
 
 import { TelegramAccountsSection } from '../telegram-accounts-section';
+import { useDisconnectAccountMutation } from '@/lib/api';
 import { useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
@@ -175,6 +176,8 @@ describe('TelegramAccountsSection', () => {
   });
 
   it('disconnects a chat after confirmation', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ success: true });
+    vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
     accounts([
       { provider: 'telegram', recordId: 'r1', providerAccountId: '-1001', accountName: 'News', chatType: 'channel', connectedAt: 0, lastUsed: 0 },
     ]);
@@ -182,6 +185,7 @@ describe('TelegramAccountsSection', () => {
     fireEvent.click(screen.getByTestId('telegram-disconnect-button'));
     expect(await screen.findByTestId('confirm-dialog')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ providerAccountId: '-1001' }));
     await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
   });
 });
