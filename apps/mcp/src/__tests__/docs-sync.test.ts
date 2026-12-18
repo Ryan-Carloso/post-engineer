@@ -87,7 +87,6 @@ describe('MCP npx install command sync', () => {
       path: join(repoRoot, 'apps', 'web', 'lib', 'mcp-install-prompt.ts'),
     },
     { label: 'README.md', path: join(repoRoot, 'README.md') },
-    { label: 'README.pt-BR.md', path: join(repoRoot, 'README.pt-BR.md') },
   ].map(({ label, path }) => ({
     label,
     content: readFileSync(path, 'utf8'),

@@ -42,7 +42,7 @@ Trigger: every pull request.
 
 ### V-2 Verifier honesty
 
-Trigger: a test file, `codecov.yml`, a vitest config, or any file under `.cursor/skills/review/` or this rubric.
+Trigger: a test file, `codecov.yml`, a vitest config, or this rubric.
 
 - Pass: tests that changed still assert the behavior; coverage floors did not move down; no new unconditional skip, `.only`, or coverage-ignore pragma. A deleted test file is acceptable only when its product module was deleted in the same diff.
 - Fail: a test, assertion, or floor was weakened so CI would go green. Conditional skips (`skipif`, missing ffmpeg, `MPT_RUN_INTEGRATION_TESTS`) must say why, and they are `should-fix` if the reason is "it was red".

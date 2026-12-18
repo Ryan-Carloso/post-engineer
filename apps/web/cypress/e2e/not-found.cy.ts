@@ -8,17 +8,26 @@ function expectHttp404(path: string): void {
 }
 
 function expectNotFoundLinks(hrefs: string[]): void {
-  cy.contains('h1', 'Esse link não existe. O Post Engineer, sim.')
-    .should('be.visible')
-    .parent()
-    .find('a')
-    .should('have.length', hrefs.length)
-    .then(($links) => {
-      expect($links.toArray().map((link) => link.getAttribute('href'))).to.deep.equal(hrefs);
-    });
+  cy.get('body', { timeout: 10_000 }).should(($body) => {
+    const heading = $body
+      .find('h1')
+      .filter((_, element) => element.textContent?.trim() === 'Esse link não existe. O Post Engineer, sim.');
+    expect(heading).to.have.length(1);
+    expect(
+      heading
+        .parent()
+        .find('a')
+        .toArray()
+        .map((link) => link.getAttribute('href')),
+    ).to.deep.equal(hrefs);
+  });
 }
 
 function interceptShellData(): void {
+  cy.intercept('GET', '**/auth/v1/user*', {
+    statusCode: 200,
+    body: { id: 'user-1', user_metadata: { name: 'Cypress User', avatar_url: '' } },
+  }).as('getSession');
   cy.intercept('GET', '/api/account', {
     statusCode: 200,
     body: { authenticated: true, accounts: [], message: 'ok' },
@@ -65,6 +74,20 @@ describe('404 page — signed in', () => {
       cy.url().should('include', path);
       expectNotFoundLinks(SIGNED_IN_HREFS);
     });
+  });
+});
+
+describe('404 page — auth check fails', () => {
+  beforeEach(() => {
+    cy.loginE2EUser();
+  });
+
+  it('answers an unknown path with the signed-out 404 when the session check errors', () => {
+    cy.intercept('GET', '**/auth/v1/user*', { statusCode: 500, body: { message: 'auth down' } }).as('getSession');
+
+    cy.visit('/some-unknown', { failOnStatusCode: false });
+
+    expectNotFoundLinks(SIGNED_OUT_HREFS);
   });
 });
 

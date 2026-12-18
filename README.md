@@ -1,11 +1,5 @@
 # Post Engineer
 
-[![CI](https://github.com/Ryan-Carloso/post-engineer/actions/workflows/ci.yml/badge.svg)](https://github.com/Ryan-Carloso/post-engineer/actions/workflows/ci.yml)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![npm](https://img.shields.io/npm/v/post-engineer-mcp.svg)](https://www.npmjs.com/package/post-engineer-mcp)
-
-[🇧🇷🇵🇹 Leia em Português](README.pt-BR.md)
-
 Schedule and auto-publish the videos and images you make, to every network at
 once.
 
@@ -95,6 +89,13 @@ pnpm graph
 Per-app details: [apps/web/README.md](apps/web/README.md),
 [apps/mcp/README.md](apps/mcp/README.md).
 
+## Support & Contact
+
+Questions, get in touch:
+
+- **Email:** [madebyryandev@gmail.com](mailto:madebyryandev@gmail.com)
+- **WhatsApp:** [+351 962 248 268](https://wa.me/351962248268)
+
 ## Storybook
 
 Component stories live in [`apps/web/stories/`](apps/web/stories/). Run them
@@ -153,14 +154,7 @@ full tool list, OpenCode timeout tips, and local development).
 | `MCP_OAUTH_PRIVATE_KEY_PEM` | For MCP server OAuth | Signs MCP tokens | Generate yourself (P-256 PKCS8) |
 | PostHog | Optional | Error tracking + product analytics | `NEXT_PUBLIC_POSTHOG_KEY` (browser), `POSTHOG_API_KEY` (server), `NEXT_PUBLIC_POSTHOG_HOST` — see `apps/web/.env.example` |
 | Discord webhook | Optional | Publish scheduler notifications | Discord channel settings |
-| `ZAI_API_KEY` | CI only | AI code-review workflow | Not a runtime dependency |
-
-## Support & Contact
-
-Questions, get in touch:
-
-- **Email:** [madebyryandev@gmail.com](mailto:madebyryandev@gmail.com)
-- **WhatsApp:** [+351 962 248 268](https://wa.me/351962248268)
+| `OPENCODE_GO_API_KEY` | CI only | OpenCode code-review workflow | Not a runtime dependency |
 
 ## License
 
