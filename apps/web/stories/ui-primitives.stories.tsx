@@ -70,18 +70,23 @@ export const BadgeStory: StoryObj<BadgeArgs> = {
 export const CardStory: StoryObj = {
   name: 'Card',
   render: () => (
-    <Card style={{ maxWidth: 420 }}>
-      <div className="flex flex-col space-y-1.5 p-6">
-        <h3 className="text-2xl font-semibold leading-none tracking-tight">Persona</h3>
+    <div className="flex max-w-md flex-col gap-4">
+      <Card as="section" className="space-y-1.5">
+        <h3 className="text-2xl leading-none font-semibold tracking-tight">Persona</h3>
         <p className="text-sm text-muted-foreground">Descrição do card em muted-foreground.</p>
-      </div>
-      <div className="p-6 pt-0">
         <p className="text-sm">Conteúdo</p>
-      </div>
-      <div className="flex items-center p-6 pt-0">
         <Button size="sm">Ação</Button>
-      </div>
-    </Card>
+      </Card>
+      <Card padding="sm">
+        <p className="text-sm">Padding sm</p>
+      </Card>
+      <Card padding="lg">
+        <p className="text-sm">Padding lg</p>
+      </Card>
+      <Card variant="clipped" padding="none">
+        <p className="p-4 text-sm">Clipped, sem padding</p>
+      </Card>
+    </div>
   ),
 };
 

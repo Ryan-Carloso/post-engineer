@@ -60,6 +60,7 @@ export function PostRow({
       className="group/card block rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <Card
+        padding="none"
         className={cn(
           'flex flex-col space-y-0 rounded-xl border-line px-3 py-2.5 shadow-[0_1px_2px_rgba(13,43,69,0.05)] transition-colors hover:border-primary/40',
           isFailed && 'border-destructive/35 hover:border-destructive/55',
