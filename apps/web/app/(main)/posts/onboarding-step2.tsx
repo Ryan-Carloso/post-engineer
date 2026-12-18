@@ -52,6 +52,18 @@ function providerHintKey(provider: SocialProvider): TranslationKey {
   return isOAuthProvider(provider) ? 'onboarding.step2OAuthHint' : 'onboarding.step2KeyHint';
 }
 
+function MetaNotice() {
+  const { t } = useI18n();
+  return (
+    <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
+      {t('onboarding.step2MetaNotice')}{' '}
+      <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
+        {t('onboarding.step2MetaLink')}
+      </a>
+    </p>
+  );
+}
+
 export function WizardConnectStep() {
   const { t } = useI18n();
   const next = useOnboardingWizardStore((s) => s.next);
@@ -108,12 +120,7 @@ export function WizardConnectStep() {
         </Button>
         {showMore ? (
           <>
-            <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
-              {t('onboarding.step2MetaNotice')}{' '}
-              <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
-                {t('onboarding.step2MetaLink')}
-              </a>
-            </p>
+            <MetaNotice />
             {MORE_PROVIDERS.map((provider) => (
               <ProviderRow key={provider} provider={provider} connected={connected.has(provider)} onSelect={setSelected} />
             ))}
@@ -181,12 +188,7 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
   let connectView: ReactNode;
   if (isMetaProvider(provider)) {
     connectView = (
-      <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
-        {t('onboarding.step2MetaNotice')}{' '}
-        <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
-          {t('onboarding.step2MetaLink')}
-        </a>
-      </p>
+      <MetaNotice />
     );
   } else if (isOAuthProvider(provider)) {
     connectView = <OAuthConnectView provider={provider} connected={connected} />;
