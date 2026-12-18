@@ -4,14 +4,14 @@
       "id": "pages-persona-editor",
       "name": "Personaeditor",
       "path": "./stories/persona.stories.tsx",
-      "import": "import { FormProvider } from 'react-hook-form';\nimport { PersonaHeader, PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';\nimport { PersonaNameField, PersonaPageError } from '@/app/(main)/persona/persona-form-parts';\nimport { PipelinePersonaChip } from '@/app/(main)/persona/pipeline/pipeline-persona-chip';\nimport { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';",
+      "import": "import { FormProvider } from 'react-hook-form';\nimport { PageHeader } from '@/components/ui/page-header';\nimport { PersonaNameField, PersonaPageError } from '@/app/(main)/persona/persona-form-parts';\nimport { PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';\nimport { PipelinePersonaChip } from '@/app/(main)/persona/pipeline/pipeline-persona-chip';\nimport { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';\nimport { SparklesIcon } from '@/lib/ui';",
       "stories": {
         "pages-persona-editor--header": {
           "id": "pages-persona-editor--header",
-          "name": "PersonaHeader",
-          "snippet": "const Header = ({ editing }) => <PersonaHeader editing={editing} />;",
+          "name": "PageHeader accent (persona)",
+          "snippet": "const Header = ({ editing }) => (\n  <PageHeader variant=\"accent\" icon={<SparklesIcon />} title={editing ? 'Editar persona' : 'Nova persona'} description=\"Identidade e contas da persona.\" />\n);",
           "template": [
-            "const Header = ({ editing }) => <PersonaHeader editing={editing} />;"
+            "const Header = ({ editing }) => (\n  <PageHeader variant=\"accent\" icon={<SparklesIcon />} title={editing ? 'Editar persona' : 'Nova persona'} description=\"Identidade e contas da persona.\" />\n);"
           ]
         },
         "pages-persona-editor--pipeline-template-field": {

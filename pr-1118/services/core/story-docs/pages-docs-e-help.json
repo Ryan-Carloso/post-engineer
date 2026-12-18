@@ -4,7 +4,7 @@
       "id": "pages-docs-e-help",
       "name": "DocseHelp",
       "path": "./stories/docs.stories.tsx",
-      "import": "import DocArticle from '@/components/ui/doc-article';\nimport DocsFrame from '@/components/docs-frame';",
+      "import": "import DocArticle from '@/components/ui/doc-article';\nimport { PublicFrame } from '@/components/ui/public-frame';",
       "stories": {
         "pages-docs-e-help--article": {
           "id": "pages-docs-e-help--article",
@@ -32,10 +32,10 @@
         },
         "pages-docs-e-help--frame": {
           "id": "pages-docs-e-help--frame",
-          "name": "DocsFrame",
-          "snippet": "const Frame = () => (\n  <DocsFrame>\n    <p className=\"text-sm text-ink-soft\">Conteúdo dentro do frame compartilhado de docs e help.</p>\n  </DocsFrame>\n);",
+          "name": "PublicFrame (docs)",
+          "snippet": "const Frame = () => (\n  <PublicFrame>\n    <p className=\"text-sm text-ink-soft\">Conteúdo dentro do frame compartilhado de docs e help.</p>\n  </PublicFrame>\n);",
           "template": [
-            "const Frame = () => (\n  <DocsFrame>\n    <p className=\"text-sm text-ink-soft\">Conteúdo dentro do frame compartilhado de docs e help.</p>\n  </DocsFrame>\n);"
+            "const Frame = () => (\n  <PublicFrame>\n    <p className=\"text-sm text-ink-soft\">Conteúdo dentro do frame compartilhado de docs e help.</p>\n  </PublicFrame>\n);"
           ]
         }
       }

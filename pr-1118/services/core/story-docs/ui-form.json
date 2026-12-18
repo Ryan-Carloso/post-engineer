@@ -4,14 +4,14 @@
       "id": "ui-form",
       "name": "Form",
       "path": "./stories/ui-form.stories.tsx",
-      "import": "import { CheckboxTileGroup } from '@/components/ui/checkbox';\nimport { InlineFieldError, SectionDivider } from '@/components/ui/form-field';\nimport { Label } from '@/components/ui/label';\nimport { RadioCardGroup } from '@/components/ui/radio-group';\nimport { SelectField } from '@/components/ui/select';\nimport { Separator } from '@/components/ui/separator';\nimport { Switch } from '@/components/ui/switch';\nimport { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';",
+      "import": "import { CheckboxTileGroup } from '@/components/ui/checkbox';\nimport { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';\nimport { RadioCardGroup } from '@/components/ui/radio-group';\nimport { SelectField } from '@/components/ui/select';\nimport { Separator } from '@/components/ui/separator';\nimport { Switch } from '@/components/ui/switch';\nimport { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';",
       "stories": {
-        "ui-form--label-and-switch": {
-          "id": "ui-form--label-and-switch",
-          "name": "Label + Switch",
-          "snippet": "const LabelAndSwitch = () => {\n  function SwitchDemo() {\n    const [on, setOn] = useState(true);\n    return (\n      <div className=\"space-y-6\" style={{ maxWidth: 360 }}>\n        <div className=\"flex items-center justify-between gap-3\">\n          <Label htmlFor=\"demo-switch\">Publicar automaticamente</Label>\n          <Switch id=\"demo-switch\" checked={on} onCheckedChange={setOn} aria-label=\"Publicar automaticamente\" />\n        </div>\n        <Separator />\n        <SectionDivider label=\"Conta\" />\n        <InlineFieldError message=\"Campo obrigatório\" />\n      </div>\n    );\n  }\n  return <SwitchDemo />;\n};",
+        "ui-form--field-label-and-switch": {
+          "id": "ui-form--field-label-and-switch",
+          "name": "FieldLabel + Switch",
+          "snippet": "const FieldLabelAndSwitch = () => {\n  function SwitchDemo() {\n    const [on, setOn] = useState(true);\n    return (\n      <div className=\"space-y-6\" style={{ maxWidth: 360 }}>\n        <div className=\"flex items-center justify-between gap-3\">\n          <FieldLabel htmlFor=\"demo-switch\">Publicar automaticamente</FieldLabel>\n          <Switch id=\"demo-switch\" checked={on} onCheckedChange={setOn} aria-label=\"Publicar automaticamente\" />\n        </div>\n        <Separator />\n        <SectionDivider label=\"Conta\" />\n        <InlineFieldError message=\"Campo obrigatório\" />\n      </div>\n    );\n  }\n  return <SwitchDemo />;\n};",
           "template": [
-            "const LabelAndSwitch = () => {\n  function SwitchDemo() {\n    const [on, setOn] = useState(true);\n    return (\n      <div className=\"space-y-6\" style={{ maxWidth: 360 }}>\n        <div className=\"flex items-center justify-between gap-3\">\n          <Label htmlFor=\"demo-switch\">Publicar automaticamente</Label>\n          <Switch id=\"demo-switch\" checked={on} onCheckedChange={setOn} aria-label=\"Publicar automaticamente\" />\n        </div>\n        <Separator />\n        <SectionDivider label=\"Conta\" />\n        <InlineFieldError message=\"Campo obrigatório\" />\n      </div>\n    );\n  }\n  return <SwitchDemo />;\n};"
+            "const FieldLabelAndSwitch = () => {\n  function SwitchDemo() {\n    const [on, setOn] = useState(true);\n    return (\n      <div className=\"space-y-6\" style={{ maxWidth: 360 }}>\n        <div className=\"flex items-center justify-between gap-3\">\n          <FieldLabel htmlFor=\"demo-switch\">Publicar automaticamente</FieldLabel>\n          <Switch id=\"demo-switch\" checked={on} onCheckedChange={setOn} aria-label=\"Publicar automaticamente\" />\n        </div>\n        <Separator />\n        <SectionDivider label=\"Conta\" />\n        <InlineFieldError message=\"Campo obrigatório\" />\n      </div>\n    );\n  }\n  return <SwitchDemo />;\n};"
           ]
         },
         "ui-form--checkbox-tiles": {

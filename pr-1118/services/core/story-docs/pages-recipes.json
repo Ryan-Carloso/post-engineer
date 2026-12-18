@@ -4,14 +4,14 @@
       "id": "pages-recipes",
       "name": "Recipes",
       "path": "./stories/recipes.stories.tsx",
-      "import": "import CopyPromptBlock from '@/app/recipes/copy-prompt-block';\nimport HubStep from '@/app/recipes/components/hub-step';\nimport PromptsHero from '@/app/recipes/components/prompts-hero';\nimport PromptVersionRow from '@/app/recipes/components/prompt-version-row';\nimport PublicPromptsFrame from '@/app/recipes/components/public-prompts-frame';\nimport RoleSetupSection from '@/app/recipes/components/role-setup-section';\nimport SignInCta from '@/app/recipes/components/sign-in-cta';\nimport UserPromptRow from '@/app/recipes/components/user-prompt-row';\nimport WhyMcpSection from '@/app/recipes/components/why-mcp-section';",
+      "import": "import { ComposeIcon } from '@/lib/ui';\nimport CopyPromptBlock from '@/app/recipes/copy-prompt-block';\nimport HubStep from '@/app/recipes/components/hub-step';\nimport { PageHeader } from '@/components/ui/page-header';\nimport PromptVersionRow from '@/app/recipes/components/prompt-version-row';\nimport RoleSetupSection from '@/app/recipes/components/role-setup-section';\nimport SignInCta from '@/app/recipes/components/sign-in-cta';\nimport { PublicFrame as UiPublicFrame } from '@/components/ui/public-frame';\nimport UserPromptRow from '@/app/recipes/components/user-prompt-row';\nimport WhyMcpSection from '@/app/recipes/components/why-mcp-section';",
       "stories": {
         "pages-recipes--hero": {
           "id": "pages-recipes--hero",
-          "name": "PromptsHero",
-          "snippet": "const Hero = () => <PromptsHero title=\"Recipes\" subtitle=\"Prompts prontos para o seu agente\" />;",
+          "name": "PageHeader dark (recipes)",
+          "snippet": "const Hero = () => <PageHeader variant=\"dark\" icon={<ComposeIcon />} title=\"Recipes\" description=\"Prompts prontos para o seu agente\" />;",
           "template": [
-            "const Hero = () => <PromptsHero title=\"Recipes\" subtitle=\"Prompts prontos para o seu agente\" />;"
+            "const Hero = () => <PageHeader variant=\"dark\" icon={<ComposeIcon />} title=\"Recipes\" description=\"Prompts prontos para o seu agente\" />;"
           ]
         },
         "pages-recipes--hub-step-story": {
@@ -56,10 +56,10 @@
         },
         "pages-recipes--public-frame": {
           "id": "pages-recipes--public-frame",
-          "name": "PublicPromptsFrame",
-          "snippet": "const PublicFrame = () => (\n  <PublicPromptsFrame>\n    <p className=\"text-sm text-ink-soft\">Conteúdo público do prompt.</p>\n  </PublicPromptsFrame>\n);",
+          "name": "PublicFrame (recipes)",
+          "snippet": "const PublicFrame = () => (\n  <UiPublicFrame mainClassName=\"w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10\">\n    <p className=\"text-sm text-ink-soft\">Conteúdo público do prompt.</p>\n  </UiPublicFrame>\n);",
           "template": [
-            "const PublicFrame = () => (\n  <PublicPromptsFrame>\n    <p className=\"text-sm text-ink-soft\">Conteúdo público do prompt.</p>\n  </PublicPromptsFrame>\n);"
+            "const PublicFrame = () => (\n  <UiPublicFrame mainClassName=\"w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10\">\n    <p className=\"text-sm text-ink-soft\">Conteúdo público do prompt.</p>\n  </UiPublicFrame>\n);"
           ]
         },
         "pages-recipes--user-row": {

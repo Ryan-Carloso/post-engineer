@@ -4,14 +4,14 @@
       "id": "pages-metrics",
       "name": "Metrics",
       "path": "./stories/metrics.stories.tsx",
-      "import": "import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';\nimport { Button } from '@/components/ui/button';\nimport { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';\nimport { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';\nimport { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';\nimport { MetricsRow } from '@/app/(main)/metrics/metrics-row';\nimport { MetricsStatePanel } from '@/app/(main)/metrics/metrics-state-panel';\nimport { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';\nimport { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';\nimport { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';\nimport { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';",
+      "import": "import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';\nimport { Button } from '@/components/ui/button';\nimport { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';\nimport { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';\nimport { MetricsRow } from '@/app/(main)/metrics/metrics-row';\nimport { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';\nimport { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';\nimport { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';\nimport { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';",
       "stories": {
         "pages-metrics--state-panel": {
           "id": "pages-metrics--state-panel",
-          "name": "MetricsStatePanel",
-          "snippet": "const StatePanel = ({ tone, message }) => (\n  <MetricsStatePanel tone={tone} message={message} action={tone === 'error' ? <Button size=\"sm\">Tentar de novo</Button> : undefined} />\n);",
+          "name": "EmptyState (metrics)",
+          "snippet": "const StatePanel = ({ tone, message }) => (\n  <EmptyState tone={tone} icon={tone === 'error' ? AlertIcon : ChartIcon} description={message} action={tone === 'error' ? <Button size=\"sm\">Tentar de novo</Button> : undefined} />\n);",
           "template": [
-            "const StatePanel = ({ tone, message }) => (\n  <MetricsStatePanel tone={tone} message={message} action={tone === 'error' ? <Button size=\"sm\">Tentar de novo</Button> : undefined} />\n);"
+            "const StatePanel = ({ tone, message }) => (\n  <EmptyState tone={tone} icon={tone === 'error' ? AlertIcon : ChartIcon} description={message} action={tone === 'error' ? <Button size=\"sm\">Tentar de novo</Button> : undefined} />\n);"
           ]
         },
         "pages-metrics--reconnect": {

@@ -4,30 +4,30 @@
       "id": "pages-personas",
       "name": "Personas",
       "path": "./stories/personas.stories.tsx",
-      "import": "import { DeletePersonaModal } from '@/app/(main)/personas/delete-persona-modal';\nimport {\n  PersonaCard,\n  PersonasEmptyState,\n  PersonasHeader,\n  PersonasList,\n  PersonasPageError,\n} from '@/app/(main)/personas/personas-sections';\nimport { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';",
+      "import": "import { DeletePersonaModal } from '@/app/(main)/personas/delete-persona-modal';\nimport { PageHeader } from '@/components/ui/page-header';\nimport { PersonaCard, PersonasList } from '@/app/(main)/personas/personas-sections';\nimport { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';\nimport { SparklesIcon } from '@/lib/ui';\nimport { EmptyState as UiEmptyState } from '@/components/ui/empty-state';",
       "stories": {
         "pages-personas--header": {
           "id": "pages-personas--header",
-          "name": "PersonasHeader",
-          "snippet": "const Header = () => <PersonasHeader />;",
+          "name": "PageHeader accent (personas)",
+          "snippet": "const Header = () => <PageHeader variant=\"accent\" icon={<SparklesIcon />} title=\"Personas\" description=\"Suas personas de publicação.\" />;",
           "template": [
-            "const Header = () => <PersonasHeader />;"
+            "const Header = () => <PageHeader variant=\"accent\" icon={<SparklesIcon />} title=\"Personas\" description=\"Suas personas de publicação.\" />;"
           ]
         },
         "pages-personas--empty-state": {
           "id": "pages-personas--empty-state",
-          "name": "PersonasEmptyState",
-          "snippet": "const EmptyState = () => <PersonasEmptyState />;",
+          "name": "EmptyState (personas)",
+          "snippet": "const EmptyState = () => (\n  <UiEmptyState\n    icon={SparklesIcon}\n    titleAs=\"h2\"\n    title=\"Você ainda não tem personas\"\n    description=\"Crie sua primeira persona para agrupar as contas em que ela publica.\"\n  />\n);",
           "template": [
-            "const EmptyState = () => <PersonasEmptyState />;"
+            "const EmptyState = () => (\n  <UiEmptyState\n    icon={SparklesIcon}\n    titleAs=\"h2\"\n    title=\"Você ainda não tem personas\"\n    description=\"Crie sua primeira persona para agrupar as contas em que ela publica.\"\n  />\n);"
           ]
         },
         "pages-personas--page-error": {
           "id": "pages-personas--page-error",
-          "name": "PersonasPageError",
-          "snippet": "const PageError = () => (\n  <PersonasPageError\n    personasQuery={{ isFetching: false, refetch: () => undefined } as never}\n  />\n);",
+          "name": "EmptyState error (personas)",
+          "snippet": "const PageError = () => (\n  <UiEmptyState\n    tone=\"error\"\n    titleAs=\"h1\"\n    title=\"Não foi possível carregar suas personas.\"\n    description=\"Verifique sua conexão e tente novamente.\"\n    action={(\n      <button\n        type=\"button\"\n        className=\"inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink\"\n      >\n        Tentar novamente\n      </button>\n    )}\n  />\n);",
           "template": [
-            "const PageError = () => (\n  <PersonasPageError\n    personasQuery={{ isFetching: false, refetch: () => undefined } as never}\n  />\n);"
+            "const PageError = () => (\n  <UiEmptyState\n    tone=\"error\"\n    titleAs=\"h1\"\n    title=\"Não foi possível carregar suas personas.\"\n    description=\"Verifique sua conexão e tente novamente.\"\n    action={(\n      <button\n        type=\"button\"\n        className=\"inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink\"\n      >\n        Tentar novamente\n      </button>\n    )}\n  />\n);"
           ]
         },
         "pages-personas--card-bound": {

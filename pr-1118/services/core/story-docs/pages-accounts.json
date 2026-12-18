@@ -4,7 +4,7 @@
       "id": "pages-accounts",
       "name": "Accounts",
       "path": "./stories/accounts.stories.tsx",
-      "import": "import AccountCard from '@/components/account-card';\nimport { AccountsHeader } from '@/app/(main)/accounts/accounts-header';\nimport { AccountTitle } from '@/app/(main)/account/account-title';",
+      "import": "import AccountCard from '@/components/account-card';\nimport { AccountsHeader } from '@/app/(main)/accounts/accounts-header';\nimport { PageHeader } from '@/components/ui/page-header';",
       "stories": {
         "pages-accounts--header": {
           "id": "pages-accounts--header",
@@ -16,10 +16,10 @@
         },
         "pages-accounts--account-title-story": {
           "id": "pages-accounts--account-title-story",
-          "name": "AccountTitle",
-          "snippet": "const AccountTitleStory = () => <AccountTitle />;",
+          "name": "PageHeader simple (account)",
+          "snippet": "const AccountTitleStory = () => <PageHeader variant=\"simple\" title=\"Conta\" description=\"Dados da sua conta.\" />;",
           "template": [
-            "const AccountTitleStory = () => <AccountTitle />;"
+            "const AccountTitleStory = () => <PageHeader variant=\"simple\" title=\"Conta\" description=\"Dados da sua conta.\" />;"
           ]
         },
         "pages-accounts--account-card-story": {
