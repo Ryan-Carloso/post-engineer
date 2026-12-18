@@ -22,7 +22,7 @@ describe('PageHeader', () => {
     expect(container.querySelector('header')).toHaveClass('items-center', 'gap-4', 'py-1');
     expect(screen.getByRole('heading', { level: 1, name: 'Contas' })).toHaveClass('text-2xl', 'tracking-[-0.035em]');
     expect(screen.getByText('Ligadas.')).toHaveClass('text-muted-text', 'lg:text-base');
-    expect(screen.getByTestId('tile-icon').parentElement).toHaveClass('size-12', 'rounded-2xl', 'bg-[#17191c]');
+    expect(screen.getByTestId('tile-icon').parentElement).toHaveClass('size-12', 'rounded-2xl', 'bg-code');
   });
 
   it('renders the dark variant actions raw with wrapping', () => {
