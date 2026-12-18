@@ -626,7 +626,7 @@
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.4s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.3s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -1008,7 +1008,7 @@ stories/data-bound.stories.tsx: (16:0)
 ./stories/data-bound.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import { useQueryClient } from &#39;@tanstack/react-query&#39;;
-import { useEffect, type ReactNode } from &#39;react&#39;;
+import { useState, type ReactNode } from &#39;react&#39;;
 
 import { CalendarProvider } from &#39;@/components/calendar-provider&#39;;
 import { MonthView } from &#39;@/components/month-view&#39;;
@@ -1105,9 +1105,10 @@ const SESSION_USER = {
 
 function WithMockSession({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  useEffect(() =&gt; {
+  useState(() =&gt; {
     queryClient.setQueryData([&#39;session&#39;], SESSION_USER);
-  }, [queryClient]);
+    return true;
+  });
   return &lt;&gt;{children}&lt;/&gt;;
 }
 
@@ -6995,7 +6996,7 @@ stories/data-bound.stories.tsx: (16:0)
 ./stories/data-bound.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import { useQueryClient } from &#39;@tanstack/react-query&#39;;
-import { useEffect, type ReactNode } from &#39;react&#39;;
+import { useState, type ReactNode } from &#39;react&#39;;
 
 import { CalendarProvider } from &#39;@/components/calendar-provider&#39;;
 import { MonthView } from &#39;@/components/month-view&#39;;
@@ -7092,9 +7093,10 @@ const SESSION_USER = {
 
 function WithMockSession({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  useEffect(() =&gt; {
+  useState(() =&gt; {
     queryClient.setQueryData([&#39;session&#39;], SESSION_USER);
-  }, [queryClient]);
+    return true;
+  });
   return &lt;&gt;{children}&lt;/&gt;;
 }
 
