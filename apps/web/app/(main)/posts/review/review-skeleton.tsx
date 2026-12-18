@@ -1,4 +1,4 @@
-import { SkeletonParagraph, SkeletonTitle } from '@/components/ui/skeleton-blocks';
+import { SkeletonParagraph, SkeletonStack, SkeletonTitle } from '@/components/ui/skeleton-blocks';
 
 const SHIMMER = 'skeleton-shimmer';
 
@@ -22,12 +22,7 @@ export function ReviewSkeleton(): React.JSX.Element {
 }
 
 export function GateSkeleton(): React.JSX.Element {
-  return (
-    <div aria-busy="true" data-testid="gate-loading" className="space-y-2">
-      <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
-      <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
-    </div>
-  );
+  return <SkeletonStack count={2} blockClassName="skeleton-shimmer h-28 w-full rounded-2xl" className="space-y-2" testId="gate-loading" />;
 }
 
 export function ReviewDeckSkeleton(): React.JSX.Element {

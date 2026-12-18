@@ -50,3 +50,25 @@ export function SkeletonChips({ count }: { count: number }): React.JSX.Element {
     </div>
   );
 }
+
+export function SkeletonStack({
+  count,
+  blockClassName,
+  className = 'space-y-3',
+  testId,
+  label,
+}: {
+  count: number;
+  blockClassName: string;
+  className?: string;
+  testId?: string;
+  label?: string;
+}): React.JSX.Element {
+  return (
+    <div aria-busy="true" aria-label={label} data-testid={testId} className={className}>
+      {Array.from({ length: count }, (_, index) => (
+        <div key={`skeleton-block-${index}`} className={blockClassName} />
+      ))}
+    </div>
+  );
+}

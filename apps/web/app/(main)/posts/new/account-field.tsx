@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineFieldError } from '@/components/ui/form-field';
+import { SkeletonStack } from '@/components/ui/skeleton-blocks';
 import { PROVIDER_LABELS, type AccountOption } from '@/lib/account-options';
 import { IMAGE_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
@@ -67,11 +68,7 @@ export function AccountField({
       </div>
 
       {loading ? (
-        <div className="mt-4 space-y-3" aria-busy="true">
-          {[0, 1, 2].map((index) => (
-            <div key={index} className="h-16 animate-pulse rounded-xl bg-sunken" />
-          ))}
-        </div>
+        <SkeletonStack count={3} blockClassName="h-16 animate-pulse rounded-xl bg-sunken" className="mt-4 space-y-3" />
       ) : error ? (
         <InlineFieldError message={t('composer.accountsLoadError')} />
       ) : total === 0 ? (
