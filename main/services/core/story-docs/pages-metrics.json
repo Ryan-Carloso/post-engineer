@@ -4,7 +4,7 @@
       "id": "pages-metrics",
       "name": "Metrics",
       "path": "./stories/metrics.stories.tsx",
-      "import": "import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';\nimport { Button } from '@/components/ui/button';\nimport { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';\nimport { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';\nimport { MetricsRow } from '@/app/(main)/metrics/metrics-row';\nimport { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';\nimport { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';\nimport { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';\nimport { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';",
+      "import": "import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';\nimport { Button } from '@/components/ui/button';\nimport { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';\nimport { LiveCountList } from '@/app/(main)/metrics/live-count-list';\nimport { MetricsRow } from '@/app/(main)/metrics/metrics-row';\nimport { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';\nimport { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';\nimport { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';\nimport { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';",
       "stories": {
         "pages-metrics--state-panel": {
           "id": "pages-metrics--state-panel",
@@ -40,10 +40,10 @@
         },
         "pages-metrics--live-card": {
           "id": "pages-metrics--live-card",
-          "name": "MetricsLiveCard",
-          "snippet": "const LiveCard = () => (\n  <div style={{ maxWidth: 560 }}>\n    <MetricsLiveCard\n      live={LIVE}\n      accountLabel={(id) => (id === 'UC1' ? 'Chan One' : '@conta')}\n      formatNumber={(value) => value.toLocaleString('pt-BR')}\n      formatDateTime={(iso) => iso.slice(0, 10)}\n    />\n  </div>\n);",
+          "name": "LiveCountList",
+          "snippet": "const LiveCard = () => (\n  <div style={{ maxWidth: 560 }}>\n    <LiveCountList\n      live={LIVE}\n      label={(entry) => (entry.accountId === 'UC1' ? 'YouTube · Chan One' : 'Instagram · @conta')}\n      formatNumber={(value) => value.toLocaleString('pt-BR')}\n      formatDate={(iso) => iso.slice(0, 10)}\n      unreadLabel=\"Unread\"\n      readLabel={(date) => `Read ${date}`}\n      perDayLabel={(count) => `${count}/day`}\n      missingViewsLabel=\"Not reported\"\n    />\n  </div>\n);",
           "template": [
-            "const LiveCard = () => (\n  <div style={{ maxWidth: 560 }}>\n    <MetricsLiveCard\n      live={LIVE}\n      accountLabel={(id) => (id === 'UC1' ? 'Chan One' : '@conta')}\n      formatNumber={(value) => value.toLocaleString('pt-BR')}\n      formatDateTime={(iso) => iso.slice(0, 10)}\n    />\n  </div>\n);"
+            "const LiveCard = () => (\n  <div style={{ maxWidth: 560 }}>\n    <LiveCountList\n      live={LIVE}\n      label={(entry) => (entry.accountId === 'UC1' ? 'YouTube · Chan One' : 'Instagram · @conta')}\n      formatNumber={(value) => value.toLocaleString('pt-BR')}\n      formatDate={(iso) => iso.slice(0, 10)}\n      unreadLabel=\"Unread\"\n      readLabel={(date) => `Read ${date}`}\n      perDayLabel={(count) => `${count}/day`}\n      missingViewsLabel=\"Not reported\"\n    />\n  </div>\n);"
           ]
         },
         "pages-metrics--row": {
