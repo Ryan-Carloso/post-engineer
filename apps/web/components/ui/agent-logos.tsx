@@ -1,8 +1,8 @@
-import { PiOpenAiLogo } from 'react-icons/pi';
+import { PiOpenAiLogo, PiSparkleFill } from 'react-icons/pi';
 import { SiClaudecode, SiCursor, SiOpencode } from 'react-icons/si';
 import { cn } from '@/lib/utils';
 
-export type AgentId = 'claude' | 'openai' | 'opencode' | 'cursor';
+export type AgentId = 'claude' | 'openai' | 'opencode' | 'cursor' | 'muse';
 
 const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> = {
   claude: {
@@ -21,7 +21,20 @@ const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> =
     Icon: () => <SiCursor className="size-[62%]" />,
     tile: 'border-line bg-card text-ink',
   },
+  muse: {
+    Icon: () => <PiSparkleFill className="size-[62%]" />,
+    tile: 'border-line bg-[#f7f5f2] text-[#171717]',
+  },
 };
+
+export function AgentIcon({ id, className }: { id: AgentId; className?: string }): React.JSX.Element {
+  const { Icon } = AGENTS[id];
+  return (
+    <span data-agent-icon={id} className={cn('flex items-center justify-center', className)}>
+      <Icon />
+    </span>
+  );
+}
 
 export default function AgentLogos({
   agents,

@@ -29,6 +29,19 @@ const apiKeysBasePt = {
   needHelp: 'Precisa de ajuda?',
   docsHelpMessage: 'Olá! Preciso de ajuda para conectar meu agente de IA ao Post Engineer via MCP.',
   installPromptTitle: 'Prompt de instalação',
+  agentSetupLabel: 'Onde você vai usar o MCP?',
+  agentSetupGptRemoteMcp: 'GPT (MCP remoto)',
+  agentSetupClaudeCode: 'Claude Code',
+  agentSetupMuseCode: 'Muse Code',
+  agentSetupOpencode: 'OpenCode',
+  agentSetupHintGptRemoteMcp:
+    'GPT remoto (ChatGPT): não há instalação nem API key para colar. Adicione um conector apontando para https://post-engineer.com/mcp, faça login no Post Engineer uma vez com OAuth, e o agente alcança as mesmas 25 tools pela internet. Esse login cobre todas as suas personas, inclusive as que criar depois, e um agente remoto não lê arquivos deste computador: envie vídeos e imagens com publish_video create_upload (PUT dos bytes na URL assinada), depois complete_upload, depois publish_upload ou publish_existing.',
+  agentSetupHintClaudeCode:
+    'O Claude Code roda no terminal, dentro da pasta do projeto. Cole o prompt de instalação abaixo numa sessão: ele configura o servidor local para você no .mcp.json (mcpServers com command npx e args ["-y", "post-engineer-mcp@latest"]). Substitua <MINHA_API_KEY> na POST_ENGINEER_API_KEY você mesmo e nunca cole a key no chat. Depois de conectar, ele roda localmente, então também pode publicar um arquivo local direto com publish_video from_file.',
+  agentSetupHintMuseCode:
+    'O Muse Code roda localmente no seu workspace. Cole o prompt de instalação abaixo: ele adiciona o servidor local (npx -y post-engineer-mcp@latest) à configuração MCP do workspace, com a key na variável de ambiente POST_ENGINEER_API_KEY, substituída por você e nunca colada no chat. Como ele roda neste computador, actions locais como publish_video from_file podem usar arquivos da pasta de trabalho.',
+  agentSetupHintOpencode:
+    'O OpenCode lê o opencode.json do projeto. Cole o prompt de instalação abaixo: ele declara o servidor como type local, com o command como array ["npx", "-y", "post-engineer-mcp@latest"], a key em environment (não env) e timeout 30000 para o primeiro download do npx terminar. Ele roda neste computador, então arquivos locais também funcionam.',
   toolsTitle: 'Tools disponíveis',
   toolsSubtitle: 'Estas são as tools que seu agente de IA recebe acesso após conectar.',
   

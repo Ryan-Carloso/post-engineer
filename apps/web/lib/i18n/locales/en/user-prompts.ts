@@ -33,23 +33,6 @@ export const userPromptsStrings = {
     kindGeneral: 'General',
     kindFilterLabel: 'Filter by kind',
     kindFilterAll: 'All kinds',
-    targetLabel: 'Where you will use it',
-    targetLocalNote: 'Only on this screen, never saved. Choose one agent to see where it runs the prompt.',
-    targetGptRemoteMcp: 'GPT via remote MCP',
-    targetClaudeCode: 'Claude Code',
-    targetMuseCode: 'Muse Code',
-    targetOpencode: 'OpenCode',
-    targetAnyChat: 'Any AI chat (paste manually)',
-    targetHintGptRemoteMcp:
-        'How it works on remote GPT: connect the Post Engineer connector in ChatGPT to post-engineer.com/mcp and sign in once with OAuth. Then paste this prompt in the chat (or ask for it by name): GPT fetches the text with the prompts tool, follows the steps one by one and calls the other MCP tools to publish, schedule and measure. Everything runs on the server, with nothing installed and no access to files on this computer: video and images go through signed uploads, and the sign-in reaches every persona on your account, including ones you create later. Write the prompt naming each tool action, like prompts (action: get).',
-    targetHintClaudeCode:
-        'How it works in Claude Code: you run the prompt in the terminal, inside the project folder. Claude Code starts the local MCP server (npx -y post-engineer-mcp@latest) with the API key set in the project .mcp.json, fetches the prompt with prompts (action: get) and runs the steps by calling the tools. Being local, it can also read and write project files: the prompt can point at a specific media file, write the script to a file and publish that file directly.',
-    targetHintMuseCode:
-        'How it works in Muse: you paste the prompt as a task for the local agent, with the Post Engineer MCP connected in the workspace. Muse fetches the prompt, runs the steps on your computer by calling the tools and can use local files from the working folder (video, image, avatar) directly in the local actions, with no signed upload. Good for prompts that depend on files already on this machine.',
-    targetHintOpencode:
-        'How it works in OpenCode: the MCP is declared in the project opencode.json (type local, command as an array starting with npx -y post-engineer-mcp@latest, the API key in environment and a 30s timeout for the first download). You run the prompt in an OpenCode session inside the project folder: the agent fetches the prompt with prompts (action: get), calls the local MCP tools and reads and writes project files like any local agent.',
-    targetHintAnyChat:
-        'How it works in an ordinary chat: you copy this prompt and paste it into any AI chat, with no MCP at all. The AI only sees the pasted text and whatever you attach: it cannot fetch the saved prompt, read your personas or publish anything by itself. Use it to generate text (script, caption, idea) that you then review and publish yourself.',
     compareKind: 'Kind changed: {from} to {to}',
     restoreKindBody: 'It also restores the kind: {kind}.',
     publicWarning: 'A public prompt is visible to everyone, including people without an account. Do not put secrets in it.',

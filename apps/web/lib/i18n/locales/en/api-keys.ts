@@ -29,6 +29,19 @@ const apiKeysBaseEn = {
   needHelp: 'Need help?',
   docsHelpMessage: 'Hi! I need help connecting my AI agent to Post Engineer via MCP.',
   installPromptTitle: 'Install prompt',
+  agentSetupLabel: 'Where will you use the MCP?',
+  agentSetupGptRemoteMcp: 'GPT (remote MCP)',
+  agentSetupClaudeCode: 'Claude Code',
+  agentSetupMuseCode: 'Muse Code',
+  agentSetupOpencode: 'OpenCode',
+  agentSetupHintGptRemoteMcp:
+    'Remote GPT (ChatGPT): there is no install and no API key to paste. Add a connector pointing to https://post-engineer.com/mcp, sign in to Post Engineer once with OAuth, and the agent reaches the same 25 tools over the internet. That sign-in covers every persona on this account, including ones created later, and a remote agent cannot read files on this computer: send videos and images with publish_video create_upload (PUT the bytes to the signed URL), then complete_upload, then publish_upload or publish_existing.',
+  agentSetupHintClaudeCode:
+    'Claude Code runs in the terminal, inside a project folder. Paste the install prompt below into a session: it sets up the local server for you in .mcp.json (mcpServers with command npx and args ["-y", "post-engineer-mcp@latest"]). Replace <MY_API_KEY> in POST_ENGINEER_API_KEY yourself and never paste the key into the chat. Once connected it runs locally, so it can also publish a local file directly with publish_video from_file.',
+  agentSetupHintMuseCode:
+    'Muse Code runs locally in your workspace. Paste the install prompt below: it adds the local server (npx -y post-engineer-mcp@latest) to the workspace MCP configuration, with the key in the POST_ENGINEER_API_KEY environment variable, replaced by you and never pasted into the chat. Because it runs on this computer, local actions such as publish_video from_file can use files from the working folder.',
+  agentSetupHintOpencode:
+    'OpenCode reads the project opencode.json. Paste the install prompt below: it declares the server as type local, with the command as an array ["npx", "-y", "post-engineer-mcp@latest"], the key in environment (not env) and a 30000 timeout so the first npx download finishes. It runs on this computer, so local files work too.',
   toolsTitle: 'Available tools',
   toolsSubtitle: 'Here are the tools your AI agent gets access to after connecting.',
   

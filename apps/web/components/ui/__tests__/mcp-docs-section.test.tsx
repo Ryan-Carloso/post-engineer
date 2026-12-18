@@ -17,6 +17,15 @@ vi.mock('@/lib/i18n/provider', () => {
     'apiKeys.toolsTitle': 'Available tools',
     'apiKeys.toolsSubtitle': 'Tools your agent gets.',
     'apiKeys.docsSecurityNote': 'Keep your key secret.',
+    'apiKeys.agentSetupLabel': 'Where will you use the MCP?',
+    'apiKeys.agentSetupGptRemoteMcp': 'GPT (remote MCP)',
+    'apiKeys.agentSetupClaudeCode': 'Claude Code',
+    'apiKeys.agentSetupMuseCode': 'Muse Code',
+    'apiKeys.agentSetupOpencode': 'OpenCode',
+    'apiKeys.agentSetupHintGptRemoteMcp': 'gpt remote setup post-engineer.com/mcp OAuth',
+    'apiKeys.agentSetupHintClaudeCode': 'claude code setup .mcp.json from_file',
+    'apiKeys.agentSetupHintMuseCode': 'muse code setup workspace POST_ENGINEER_API_KEY',
+    'apiKeys.agentSetupHintOpencode': 'opencode setup opencode.json 30000',
   };
   return {
     useI18n: () => ({
@@ -157,6 +166,50 @@ describe('McpDocsSection', () => {
     ]) {
       expect(within(grid).getByText(descKey)).toBeInTheDocument();
     }
+  });
+
+  it('lets the user pick exactly one agent and shows only its setup explanation with its real icon', () => {
+    render(<McpDocsSection />);
+    expect(screen.getByText('Where will you use the MCP?')).toBeInTheDocument();
+    const cases = [
+      { label: 'GPT (remote MCP)', option: 'gpt_remote_mcp', agent: 'openai', hint: 'post-engineer.com/mcp', iconClass: 'text-[#10a37f]' },
+      { label: 'Claude Code', option: 'claude_code', agent: 'claude', hint: '.mcp.json', iconClass: 'text-[#D97757]' },
+      { label: 'Muse Code', option: 'muse_code', agent: 'muse', hint: 'workspace', iconClass: 'text-[#171717]' },
+      { label: 'OpenCode', option: 'opencode', agent: 'opencode', hint: 'opencode.json', iconClass: 'text-ink' },
+    ];
+    for (const entry of cases) {
+      expect(screen.queryByTestId(`mcp-agent-setup-hint-${entry.option}`)).not.toBeInTheDocument();
+      const card = screen.getByTestId(`mcp-agent-setup-${entry.option}`);
+      expect(card).toBe(screen.getByRole('radio', { name: entry.label }));
+      expect(card.className).toContain('border-line');
+      expect(card.className).not.toContain('ring-brand');
+      expect(card.querySelector('svg')).not.toBeNull();
+      expect(card.querySelector(`[data-agent-icon="${entry.agent}"]`)).not.toBeNull();
+      expect(card.firstElementChild?.className).toContain(entry.iconClass);
+    }
+    let previous: (typeof cases)[number] | null = null;
+    for (const entry of cases) {
+      const card = screen.getByRole('radio', { name: entry.label });
+      expect(card).toHaveAttribute('aria-checked', 'false');
+      fireEvent.click(card);
+      expect(card).toHaveAttribute('aria-checked', 'true');
+      expect(card.className).toContain('ring-brand');
+      const hint = screen.getByTestId(`mcp-agent-setup-hint-${entry.option}`);
+      expect(hint).toHaveTextContent(entry.hint);
+      expect(hint.querySelector('svg')).not.toBeNull();
+      expect(hint.querySelector(`[data-agent-icon="${entry.agent}"]`)).not.toBeNull();
+      expect(hint.firstElementChild?.className).toContain(entry.iconClass);
+      if (previous !== null) {
+        expect(screen.queryByTestId(`mcp-agent-setup-hint-${previous.option}`)).not.toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: previous.label })).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByRole('radio', { name: previous.label }).className).not.toContain('ring-brand');
+      }
+      fireEvent.click(card);
+      expect(card).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId(`mcp-agent-setup-hint-${entry.option}`)).toBeInTheDocument();
+      previous = entry;
+    }
+    expect(screen.getByTestId('mcp-install-prompt').textContent).toContain('<MY_API_KEY>');
   });
 
   it('shows and copies the localized prompt with the placeholder when there is no key', async () => {
