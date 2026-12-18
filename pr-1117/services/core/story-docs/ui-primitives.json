@@ -4,7 +4,7 @@
       "id": "ui-primitives",
       "name": "Primitives",
       "path": "./stories/ui-primitives.stories.tsx",
-      "import": "import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';\nimport { Badge } from '@/components/ui/badge';\nimport { Button } from '@/components/ui/button';\nimport { Card } from '@/components/ui/card';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { PageHeader } from '@/components/ui/page-header';\nimport { StatTile } from '@/components/ui/stat-tile';\nimport { ThemeToggle } from '@/components/ui/theme-toggle';",
+      "import": "import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';\nimport { Badge } from '@/components/ui/badge';\nimport { Button } from '@/components/ui/button';\nimport { Card } from '@/components/ui/card';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { Note } from '@/components/ui/note';\nimport { PageHeader } from '@/components/ui/page-header';\nimport { StatTile } from '@/components/ui/stat-tile';\nimport { ThemeToggle } from '@/components/ui/theme-toggle';",
       "stories": {
         "ui-primitives--button-story": {
           "id": "ui-primitives--button-story",
@@ -60,6 +60,52 @@
           "snippet": "const EmptyStateStory = () => (\n  <EmptyState\n    icon={Inbox}\n    title=\"Nenhum post ainda\"\n    description=\"Quando você agendar o primeiro post, ele aparece aqui.\"\n    action={<Button size=\"sm\">Novo post</Button>}\n  />\n);",
           "template": [
             "const EmptyStateStory = () => (\n  <EmptyState\n    icon={Inbox}\n    title=\"Nenhum post ainda\"\n    description=\"Quando você agendar o primeiro post, ele aparece aqui.\"\n    action={<Button size=\"sm\">Novo post</Button>}\n  />\n);"
+          ]
+        },
+        "ui-primitives--note-story": {
+          "id": "ui-primitives--note-story",
+          "name": "Note",
+          "snippet": "const NoteStory = () => <NoteDemo\n  title=\"Aviso\"\n  message=\"Texto da nota.\"\n  tone=\"warning\"\n  dismissible\n/>;",
+          "template": [
+            "const NoteStory = () => <NoteDemo",
+            {
+              "kind": "attr",
+              "arg": "title",
+              "text": "\n  title=\"Aviso\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "message",
+              "text": "\n  message=\"Texto da nota.\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "tone",
+              "text": "\n  tone=\"warning\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "dismissible",
+              "text": "\n  dismissible",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "title",
+                "message",
+                "tone",
+                "dismissible"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
           ]
         },
         "ui-primitives--page-header-story": {
