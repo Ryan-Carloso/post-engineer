@@ -63,7 +63,13 @@ describe('attemptFirstComment', () => {
     expect(result).toEqual({ warnings: ['FIRST_COMMENT_FAILED'] });
     const [message, metadata] = vi.mocked(logger.warn).mock.calls[0];
     expect(message).toContain('the post stays published');
-    expect(metadata).toMatchObject({ provider: 'instagram', accountId: 'page-1', code: 'FIRST_COMMENT_FAILED' });
+    expect(metadata).toMatchObject({
+      provider: 'instagram',
+      accountId: 'page-1',
+      code: 'FIRST_COMMENT_FAILED',
+      status: 500,
+      reason: undefined,
+    });
     expect(JSON.stringify(metadata)).not.toContain('SECRET123');
   });
 
@@ -73,6 +79,23 @@ describe('attemptFirstComment', () => {
     });
     expect(await attemptFirstComment({ provider: 'youtube', accountId: 'a', text: 'Hello' }, run)).toEqual({
       warnings: ['FIRST_COMMENT_RECONNECT_REQUIRED'],
+    });
+  });
+
+  it('logs the status and reason of a failed first comment', async () => {
+    const run = vi.fn(async () => {
+      throw new FirstCommentError('YOUTUBE_COMMENT_FAILED: forbidden', 403, { reason: 'forbidden' });
+    });
+    expect(await attemptFirstComment({ provider: 'youtube', accountId: 'a', text: 'Hello' }, run)).toEqual({
+      warnings: ['FIRST_COMMENT_RECONNECT_REQUIRED'],
+    });
+    const [, metadata] = vi.mocked(logger.warn).mock.calls[0];
+    expect(metadata).toMatchObject({
+      provider: 'youtube',
+      accountId: 'a',
+      code: 'FIRST_COMMENT_RECONNECT_REQUIRED',
+      status: 403,
+      reason: 'forbidden',
     });
   });
 
@@ -95,6 +118,7 @@ describe('attemptFirstComment', () => {
 describe('classifyFirstCommentError', () => {
   it.each([
     ['youtube', new FirstCommentError('x', 403, { reason: 'insufficientPermissions' })],
+    ['youtube', new FirstCommentError('x', 403, { reason: 'forbidden' })],
     ['youtube', new FirstCommentError('x', 401)],
     ['instagram', new FirstCommentError('x', 401)],
     ['instagram', new FirstCommentError('x', 400, { providerCode: 190 })],
@@ -109,7 +133,9 @@ describe('classifyFirstCommentError', () => {
   it.each([
     ['linkedin', new FirstCommentError('x', 500)],
     ['threads', new FirstCommentError('x', 400, { providerCode: 100 })],
-    ['youtube', new FirstCommentError('x', 403, { reason: 'forbidden' })],
+    ['youtube', new FirstCommentError('x', 403, { reason: 'commentsDisabled' })],
+    ['youtube', new FirstCommentError('x', 500, { reason: 'forbidden' })],
+    ['instagram', new FirstCommentError('x', 400, { reason: 'forbidden' })],
     ['youtube', new FirstCommentError('x', 403)],
     ['bluesky', new TypeError('fetch failed')],
   ] as const)('%s: any other failure is a plain comment failure', (provider, error) => {
