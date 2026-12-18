@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { FieldLabel } from '@/components/ui/form-field';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ProviderIcon } from '@/components/provider-icon';
 import { ERROR_CODES } from '@/lib/error-codes';
@@ -220,9 +220,7 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
         <DialogDescription className="text-base leading-6">{t(PROVIDER_DESCRIPTIONS[provider])}</DialogDescription>
       </DialogHeader>
       {accountsQuery.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('accounts.loadError')}
-        </p>
+        <InlineFieldError className="mt-0" message={t('accounts.loadError')} />
       ) : null}
       {connectView}
       <WizardFooter showBack={false}>
@@ -261,9 +259,7 @@ function OAuthConnectView({ provider, connected }: { provider: OAuthProvider; co
         {t(connected ? 'accounts.connectAnother' : 'accounts.connectFirst')}
       </Button>
       {oauth.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {oauth.error}
-        </p>
+        <InlineFieldError className="mt-0" message={oauth.error} />
       ) : null}
       {connected ? (
         <p className="flex items-center gap-1.5 text-sm font-semibold text-success">
@@ -407,9 +403,7 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
         {t(config.submitLabelKey)}
       </Button>
       {error ? (
-        <p role="alert" data-testid={`${provider}-connect-error`} className="text-sm text-destructive">
-          {error}
-        </p>
+        <InlineFieldError className="mt-0" data-testid={`${provider}-connect-error`} message={error} />
       ) : null}
       {connected ? (
         <p className="flex items-center gap-1.5 text-sm font-semibold text-success">

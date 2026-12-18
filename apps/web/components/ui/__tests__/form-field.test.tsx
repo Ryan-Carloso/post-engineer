@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
-import { FieldHint, FieldLabel } from '../form-field';
+import { FieldHint, FieldLabel, InlineFieldError } from '../form-field';
 
 describe('FieldLabel', () => {
   it('renders one canonical label style linked to its field', () => {
@@ -45,5 +45,24 @@ describe('FieldHint', () => {
     render(<FieldHint className="mt-0">Dica</FieldHint>);
     expect(screen.getByText('Dica')).toHaveClass('mt-0', 'text-[11px]', 'text-muted-text');
     expect(screen.getByText('Dica')).not.toHaveClass('mt-1');
+  });
+});
+
+describe('InlineFieldError', () => {
+  it('renders one canonical inline error style as an alert', () => {
+    render(<InlineFieldError message="Campo obrigatório" />);
+    const error = screen.getByRole('alert');
+    expect(error).toHaveTextContent('Campo obrigatório');
+    expect(error).toHaveClass('mt-2', 'text-sm', 'font-medium', 'text-destructive');
+  });
+
+  it('keeps id and test id and merges a layout className', () => {
+    render(
+      <InlineFieldError id="title-error" data-testid="title-error" className="mt-0 text-center" message="Falhou" />,
+    );
+    const error = screen.getByTestId('title-error');
+    expect(error).toHaveAttribute('id', 'title-error');
+    expect(error).toHaveClass('mt-0', 'text-center', 'text-sm', 'font-medium', 'text-destructive');
+    expect(error).not.toHaveClass('mt-2');
   });
 });

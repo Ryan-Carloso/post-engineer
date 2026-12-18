@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { useRetrySlotMutation } from '@/lib/api-approval';
 import { useReplaceSlotMediaMutation } from '@/lib/api-replace-media';
 import { resolveMediaContentType } from '@/lib/post-composer/compose';
@@ -96,9 +97,7 @@ const ReplaceMediaControl = ({ slotId }: { slotId: string }) => {
           : t('posts.replaceMedia')}
       </Button>
       {(failed || replace.isError) && (
-        <p className="mt-2 text-sm text-destructive" role="alert">
-          {t('posts.replaceMediaError')}
-        </p>
+        <InlineFieldError message={t('posts.replaceMediaError')} />
       )}
     </div>
   );
@@ -215,14 +214,11 @@ export function PostFailureNotice({
         </p>
       ))}
       {failures.map((failure) => (
-        <p
+        <InlineFieldError
           key={`${failure.provider}:${failure.accountId}:${failure.code}`}
-          className="mt-2 text-sm text-destructive"
-          role="alert"
           data-testid="provider-failure"
-        >
-          {failureCopy(t, failure)}
-        </p>
+          message={failureCopy(t, failure)}
+        />
       ))}
       {detailLines.length > 0 && !failed && !expired && !partial && (
         <details className="mt-2">
@@ -271,9 +267,7 @@ export function PostFailureNotice({
                     {t('posts.retryButton')}
                   </Button>
                   {retryMutation.isError && (
-                    <p className="mt-2 text-sm text-destructive" role="alert">
-                      {t('posts.retryError')}
-                    </p>
+                    <InlineFieldError message={t('posts.retryError')} />
                   )}
                 </>
               )}

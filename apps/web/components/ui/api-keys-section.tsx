@@ -10,6 +10,7 @@ import {
   useUpdateApiKeyMutation,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
+import { InlineFieldError } from '@/components/ui/form-field';
 import ApiKeyCreatedCard from '@/components/ui/api-key-created-card';
 import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
 import ApiKeysTable from '@/components/ui/api-keys-table';
@@ -122,7 +123,7 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
           </summary>
           <div className="mt-4">
             {revokeMutation.isError ? (
-              <p role="alert" data-testid="revoke-api-key-error" className="mb-3 text-sm text-destructive">{t('apiKeys.revokeError')}</p>
+              <InlineFieldError className="mt-0 mb-3" data-testid="revoke-api-key-error" message={t('apiKeys.revokeError')} />
             ) : null}
             <ApiKeysListBody
               loading={query.isLoading}

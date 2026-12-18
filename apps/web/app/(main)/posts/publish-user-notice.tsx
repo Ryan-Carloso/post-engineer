@@ -2,6 +2,7 @@
 
 import { useI18n } from '@/lib/i18n/provider';
 import { providerLabel, type PublishUserNotice } from '@/lib/publish-user-notice';
+import { InlineFieldError } from '@/components/ui/form-field';
 
 export function PublishAccountNotices({
   userNotices,
@@ -11,13 +12,14 @@ export function PublishAccountNotices({
   compact?: boolean;
 }) {
   const { t } = useI18n();
-  const tone = compact ? 'mt-2 text-xs text-destructive' : 'mt-6 text-sm text-destructive';
   return (
     <>
       {(userNotices ?? []).map((notice) => (
-        <p key={`${notice.provider}:${notice.accountId}:${notice.code}`} className={tone} role="alert">
-          {noticeText(t, notice)}
-        </p>
+        <InlineFieldError
+          key={`${notice.provider}:${notice.accountId}:${notice.code}`}
+          className={compact ? 'mt-2' : 'mt-6'}
+          message={noticeText(t, notice)}
+        />
       ))}
     </>
   );

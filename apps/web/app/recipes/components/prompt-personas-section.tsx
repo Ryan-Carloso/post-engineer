@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/provider';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { CheckIcon, PlusIcon, SpinnerIcon } from '@/lib/ui';
 import { usePromptPersonasQuery, useSetPromptPersonasMutation } from '@/lib/use-user-prompts';
 import { cn } from '@/lib/utils';
@@ -43,9 +44,7 @@ export default function PromptPersonasSection({ slug }: { slug: string }): React
           <SpinnerIcon />
         </p>
       ) : query.isError || personas === null ? (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {t('userPrompts.personasError')}
-        </p>
+        <InlineFieldError className="mt-4" message={t('userPrompts.personasError')} />
       ) : personas.length === 0 ? (
         <p className="mt-4 text-sm text-ink-soft">
           {t('userPrompts.personasEmpty')}{' '}
@@ -81,9 +80,7 @@ export default function PromptPersonasSection({ slug }: { slug: string }): React
       )}
 
       {mutation.isError || (mutation.data !== undefined && !mutation.data.success) ? (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {t('userPrompts.personasSaveError')}
-        </p>
+        <InlineFieldError className="mt-3" message={t('userPrompts.personasSaveError')} />
       ) : null}
     </section>
   );

@@ -120,7 +120,7 @@ export const PersonaNameField = () => {
         {...register('name')}
       />
       {errors.name ? (
-        <p role="alert" className="mt-1 text-sm text-destructive">{t('persona.errName')}</p>
+        <InlineFieldError className="mt-1" message={t('persona.errName')} />
       ) : null}
       {result && !result.success && result.error === t('persona.errName') ? (
         <InlineFieldError message={result.error} />

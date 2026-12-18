@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyPrompt } from '@/lib/use-copy-prompt';
 import { Button } from '@/components/ui/button';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { INPUT_CLASS, SpinnerIcon } from '@/lib/ui';
 import { filterPromptSummaries } from '@/lib/prompt-search';
@@ -180,9 +181,7 @@ export default function MyPromptsSection(): React.ReactElement {
       )}
 
       {form === null && errorMessage !== null ? (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {errorMessage}
-        </p>
+        <InlineFieldError className="mt-0" message={errorMessage} />
       ) : null}
 
       {listing === null || (displayable.length === 0 && kindFilter === undefined) ? null : (
@@ -208,7 +207,7 @@ export default function MyPromptsSection(): React.ReactElement {
         </p>
       ) : listing === null ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-destructive">{t('userPrompts.loadError')}</p>
+          <InlineFieldError className="mt-0" message={t('userPrompts.loadError')} />
           <Button
             type="button"
             onClick={() => void query.refetch()}

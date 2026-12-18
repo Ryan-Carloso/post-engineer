@@ -1,6 +1,7 @@
 'use client';
 
 import ThemeSwitcher from '@/components/theme-switcher';
+import { InlineFieldError } from '@/components/ui/form-field';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -232,13 +233,7 @@ function SignOutAllButton() {
               {t('account.signOutAllDevicesDesc')}
             </p>
             {failed && (
-              <p
-                role="alert"
-                data-testid="sign-out-all-error"
-                className="mt-3 text-sm font-medium text-destructive"
-              >
-                {t('account.signOutAllDevicesError')}
-              </p>
+              <InlineFieldError className="mt-3" data-testid="sign-out-all-error" message={t('account.signOutAllDevicesError')} />
             )}
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <button

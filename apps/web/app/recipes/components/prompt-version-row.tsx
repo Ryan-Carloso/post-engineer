@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '@/lib/i18n/provider';
 import { formatVersionDate } from '@/lib/relative-time';
 import { SpinnerIcon } from '@/lib/ui';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { SectionCaption } from '@/components/ui/section-header';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
@@ -59,9 +60,7 @@ export default function PromptVersionRow({
   if (expanded) {
     if (full.isError) {
       fullText = (
-        <p role="alert" data-testid={`prompt-version-full-error-${entry.version}`} className="mt-2 text-sm text-destructive">
-          {t(full.error instanceof PromptVersionReadError ? promptFailureKey(full.error.failure) : 'userPrompts.errorGeneric')}
-        </p>
+        <InlineFieldError data-testid={`prompt-version-full-error-${entry.version}`} message={t(full.error instanceof PromptVersionReadError ? promptFailureKey(full.error.failure) : 'userPrompts.errorGeneric')} />
       );
     } else if (full.data === undefined) {
       fullText = (

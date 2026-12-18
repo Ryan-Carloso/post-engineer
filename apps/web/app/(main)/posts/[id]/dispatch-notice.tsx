@@ -4,6 +4,7 @@ import { PROVIDER_LABELS } from '@/lib/account-options';
 import { useSlotDispatchRetryMutation } from '@/lib/api-slot-dispatch';
 import { formatDateTime } from '@/lib/format-datetime';
 import { useI18n } from '@/lib/i18n/provider';
+import { InlineFieldError } from '@/components/ui/form-field';
 import type { Locale, TranslationKey } from '@/lib/i18n';
 import { STATUS_KEY, STATUS_STYLE, slotDisplayStatus } from '../status';
 
@@ -98,9 +99,7 @@ export const DispatchNotice = ({ slotId }: { slotId: string }) => {
         {retry.isPending ? t('posts.dispatchRetryPending') : t('posts.dispatchRetry')}
       </button>
       {retry.isError && (
-        <p role="alert" data-testid="dispatch-retry-error" className="mt-2 text-xs text-destructive">
-          {t('posts.dispatchRetryError')}
-        </p>
+        <InlineFieldError data-testid="dispatch-retry-error" message={t('posts.dispatchRetryError')} />
       )}
     </section>
   );

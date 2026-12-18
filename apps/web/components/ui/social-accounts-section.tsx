@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { FieldLabel } from '@/components/ui/form-field';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { SocialAccountsSkeleton } from '@/components/ui/skeleton-blocks';
 import { SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -108,15 +108,13 @@ export default function SocialAccountsSection({
                   {unavailableMessage}
                 </p>
               ) : null}
-              {connectError ? <p className="text-sm text-destructive">{connectError}</p> : null}
+              {connectError ? <InlineFieldError className="mt-0" message={connectError} /> : null}
             </div>
           </div>
         )}
       </div>
       {disconnectError ? (
-        <p data-testid="disconnect-error" className="px-4 pb-4 text-sm text-destructive lg:px-6 lg:pb-6">
-          {disconnectError}
-        </p>
+        <InlineFieldError className="mt-0 px-4 pb-4 lg:px-6 lg:pb-6" data-testid="disconnect-error" message={disconnectError} />
       ) : null}
       {dialog}
     </section>
@@ -191,7 +189,7 @@ export function KeyConnectDialog({
           <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!handle.trim() || !appPassword.trim() || pending} className="w-full">
             {submitLabel}
           </Button>
-          {error ? <p data-testid={`${idPrefix}-connect-error`} className="text-sm text-destructive">{error}</p> : null}
+          {error ? <InlineFieldError className="mt-0" data-testid={`${idPrefix}-connect-error`} message={error} /> : null}
           <p className="text-xs leading-4 text-faint">{securityHint}</p>
         </div>
       </div>
@@ -202,7 +200,7 @@ export function KeyConnectDialog({
 function SocialAccountsLoadError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }): ReactNode {
   return (
     <div className="rounded-xl border border-destructive/30 bg-destructive-soft/50 p-5 text-center">
-      <p className="text-sm font-medium text-destructive">{message}</p>
+      <InlineFieldError className="mt-0" message={message} />
       <button type="button" onClick={onRetry} className="mt-3 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink-soft">{retryLabel}</button>
     </div>
   );

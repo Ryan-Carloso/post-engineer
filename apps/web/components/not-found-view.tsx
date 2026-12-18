@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 import AppLogo from '@/components/ui/app-logo';
 import { Button } from '@/components/ui/button';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
@@ -81,9 +82,7 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
             <span aria-live="polite">{copied ? t('notFound.copied') : t('notFound.copyForAgent')}</span>
           </Button>
           {failed ? (
-            <p role="alert" className="text-sm text-destructive">
-              {t('notFound.copyFailed')}
-            </p>
+            <InlineFieldError className="mt-0" message={t('notFound.copyFailed')} />
           ) : null}
         </div>
       </section>

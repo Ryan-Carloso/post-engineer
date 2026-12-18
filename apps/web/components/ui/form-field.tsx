@@ -46,8 +46,20 @@ export function FieldHint({
   );
 }
 
-export function InlineFieldError({ message }: { message: string }) {
+export function InlineFieldError({
+  message,
+  className,
+  id,
+  'data-testid': dataTestId,
+}: {
+  message: string;
+  className?: string;
+  id?: string;
+  'data-testid'?: string;
+}) {
   return (
-    <p role="alert" className="mt-2 text-sm font-medium text-destructive">{message}</p>
+    <p role="alert" id={id} data-testid={dataTestId} className={cn('mt-2 text-sm font-medium text-destructive', className)}>
+      {message}
+    </p>
   );
 }

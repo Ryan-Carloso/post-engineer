@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { SpinnerIcon } from '@/lib/ui';
@@ -161,9 +162,7 @@ export default function PromptVersionHistory({
     );
   } else if (failedPage !== undefined && entries.length === 0) {
     body = (
-      <p role="alert" data-testid="prompt-version-error" className="mt-4 text-sm text-destructive">
-        {t(failedPage.success ? 'userPrompts.errorGeneric' : promptFailureKey(failedPage))}
-      </p>
+      <InlineFieldError className="mt-4" data-testid="prompt-version-error" message={t(failedPage.success ? 'userPrompts.errorGeneric' : promptFailureKey(failedPage))} />
     );
   } else {
     body = (
@@ -211,9 +210,7 @@ export default function PromptVersionHistory({
           ))}
         </ul>
         {failedPage !== undefined ? (
-          <p role="alert" data-testid="prompt-version-error" className="mt-3 text-sm text-destructive">
-            {t(failedPage.success ? 'userPrompts.errorGeneric' : promptFailureKey(failedPage))}
-          </p>
+          <InlineFieldError className="mt-3" data-testid="prompt-version-error" message={t(failedPage.success ? 'userPrompts.errorGeneric' : promptFailureKey(failedPage))} />
         ) : null}
         {history.hasNextPage ? (
           <button

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { SelectField } from '@/components/ui/select';
+import { InlineFieldError } from '@/components/ui/form-field';
 import {
   parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
@@ -99,7 +100,7 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
   }
   if (query.isPending) return <p className="text-sm text-muted-text">{t('personaPipeline.loading')}</p>;
   if (query.isError || query.data === undefined || !query.data.ok) {
-    return <p className="text-sm text-destructive" role="alert">{t('personaPipeline.loadError')}</p>;
+    return <InlineFieldError className="mt-0" message={t('personaPipeline.loadError')} />;
   }
   return (
     <PipelineForm

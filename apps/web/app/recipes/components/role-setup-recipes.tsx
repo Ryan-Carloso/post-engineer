@@ -6,7 +6,7 @@ import { usePersonasQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import { ROLE_DEFINITIONS, type PipelineRoleDefinition } from '@/lib/contracts/persona-pipeline-templates';
 import { SelectField } from '@/components/ui/select';
-import { FieldLabel } from '@/components/ui/form-field';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { buildMcpInstallSnippet } from '@/lib/mcp-install-prompt';
 import { buildSetupRecipe } from '@/lib/setup-recipe';
 import { useCopyText } from '@/lib/use-copy-text';
@@ -44,7 +44,7 @@ function RoleSetupRecipesInner() {
   if (personasQuery.isError) {
     return (
       <div className="space-y-3">
-        <p role="alert" className="text-sm text-destructive">{t('personaPipeline.setupRecipeLoadError')}</p>
+        <InlineFieldError className="mt-0" message={t('personaPipeline.setupRecipeLoadError')} />
         <button
           type="button"
           data-testid="role-recipe-retry"

@@ -7,7 +7,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { diffText, type TextDiff } from '@/lib/text-diff';
 import { SelectField } from '@/components/ui/select';
-import { FieldLabel } from '@/components/ui/form-field';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { SpinnerIcon } from '@/lib/ui';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
@@ -85,9 +85,7 @@ export default function PromptVersionCompare({
   let content: React.ReactNode;
   if (error !== null) {
     content = (
-      <p role="alert" data-testid="prompt-version-compare-error" className="text-sm text-destructive">
-        {t(error instanceof PromptVersionReadError ? promptFailureKey(error.failure) : 'userPrompts.errorGeneric')}
-      </p>
+      <InlineFieldError className="mt-0" data-testid="prompt-version-compare-error" message={t(error instanceof PromptVersionReadError ? promptFailureKey(error.failure) : 'userPrompts.errorGeneric')} />
     );
   } else if (diff === null) {
     content = (

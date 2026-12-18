@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SectionLabel } from '@/components/ui/section-label';
@@ -119,9 +120,7 @@ export default function UserPromptForm({
         ) : null}
       </fieldset>
       {errorMessage === null ? null : (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {errorMessage}
-        </p>
+        <InlineFieldError className="mt-0" message={errorMessage} />
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button

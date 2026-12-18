@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
-import { FieldHint, FieldLabel } from '@/components/ui/form-field';
+import { FieldHint, FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import {
   deletePersona,
   fetchDeletePreview,
@@ -134,7 +134,7 @@ export function DeletePersonaModal({ persona, onClose, onDeleted }: DeletePerson
 
         {phase === 'loadError' && (
           <div className="mt-4">
-            <p className="text-sm text-destructive">{t('personas.deleteDialogLoadError')}</p>
+            <InlineFieldError className="mt-0" message={t('personas.deleteDialogLoadError')} />
             <button
               type="button"
               onClick={() => {
@@ -186,7 +186,7 @@ export function DeletePersonaModal({ persona, onClose, onDeleted }: DeletePerson
             </ul>
 
             {phase === 'deleteError' && (
-              <p className="mt-4 text-sm text-destructive">{t('personas.deleteDialogDeleteError')}</p>
+              <InlineFieldError className="mt-4" message={t('personas.deleteDialogDeleteError')} />
             )}
 
             <FieldLabel htmlFor="delete-persona-confirm-name" className="mt-5">
