@@ -12,6 +12,7 @@ import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
 import { useI18n } from '@/lib/i18n/provider';
 import { personaKitHref } from '@/lib/persona-kit';
 import { PlusIcon, TrashIcon } from '@/lib/ui';
+import { Badge } from '@/components/ui/badge';
 
 export const PersonasList = ({ personas }: { personas: PersonaRecord[] }) => {
   const { t } = useI18n();
@@ -84,21 +85,22 @@ export const PersonaCard = ({
               aria-label={t('personas.boundAccountsLabel')}
             >
               {boundProviders.map((provider) => (
-                <span
+                <Badge
                   key={provider}
-                  className="inline-flex items-center gap-1 rounded-full bg-sunken px-2 py-1 text-xs font-medium text-ink-soft [&_svg]:size-3.5"
+                  variant="muted"
+                  className="gap-1 [&_svg]:size-3.5"
                 >
                   <ProviderIcon provider={provider} />
                   {boundAccounts[provider].length > 1
                     ? `×${boundAccounts[provider].length}`
                     : null}
-                </span>
+                </Badge>
               ))}
             </div>
           ) : (
-            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-destructive-soft px-2.5 py-1 text-xs font-medium text-destructive">
+            <Badge variant="danger" className="mt-1.5 gap-1.5">
               {t('personas.noBoundAccounts')}
-            </div>
+            </Badge>
           )}
         </div>
       </Link>

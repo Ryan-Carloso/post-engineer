@@ -5,6 +5,7 @@ import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 import AppLogo from '@/components/ui/app-logo';
 import { Button } from '@/components/ui/button';
 import { InlineFieldError } from '@/components/ui/form-field';
+import { Badge } from '@/components/ui/badge';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
@@ -28,7 +29,7 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
     <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-8 px-4 py-16 text-center">
       <div className="flex items-center gap-3">
         <AppLogo size={48} />
-        <p className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">404</p>
+        <Badge variant="brand">404</Badge>
       </div>
       <h1 className="text-2xl font-semibold text-balance text-ink sm:text-3xl">{t('notFound.title')}</h1>
       <p className="max-w-xl text-sm leading-6 text-muted-text">

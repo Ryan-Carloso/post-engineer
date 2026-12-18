@@ -13,12 +13,12 @@ describe('PromptSourceBadge', () => {
     render(<PromptSourceBadge slug="luna" source="community" verified isPublic={false} withTestId />);
     const badge = screen.getByTestId('user-prompt-source-luna');
     expect(badge).toHaveTextContent('userPrompts.verifiedBadge');
-    expect(badge).toHaveClass('bg-success-soft', 'uppercase');
+    expect(badge).toHaveClass('bg-success-soft', 'text-success', 'rounded-full', 'px-2.5', 'py-0.5', 'text-xs', 'font-semibold');
   });
 
   it('renders the unverified community badge without test id by default', () => {
     const { container } = render(<PromptSourceBadge slug="luna" source="community" verified={false} isPublic={false} />);
-    expect(screen.getByText('userPrompts.communityBadge')).toHaveClass('bg-brand/10');
+    expect(screen.getByText('userPrompts.communityBadge')).toHaveClass('bg-brand-soft', 'text-brand');
     expect(container.querySelector('[data-testid]')).toBeNull();
   });
 

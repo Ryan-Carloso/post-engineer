@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Check, Clock, Link2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/lib/i18n/provider';
 import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 import { gatePayloadView, type GateDecisionInput } from '@/lib/pipeline-gate';
@@ -20,21 +21,15 @@ function GateWaiting({ item }: { item: PipelineGateItem }) {
   const when = Number.isNaN(date.getTime()) ? null : date.toLocaleDateString(locale);
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-[#a3a3a3]">
-      <span
-        data-testid="gate-node"
-        className="rounded-full border border-[#333333] bg-[#1a1a1a] px-2.5 py-1 font-semibold text-[#f5f5f5]"
-      >
+      <Badge variant="dark" data-testid="gate-node">
         {item.nodeLabel ?? t('posts.gateNodeFallback')}
-      </span>
+      </Badge>
       {when !== null && <span>{t('posts.gateWaiting', { date: when })}</span>}
       {item.overdue && (
-        <span
-          data-testid="gate-overdue"
-          className="inline-flex items-center gap-1 rounded-full bg-[#f87171]/15 px-2.5 py-1 font-semibold text-[#f87171]"
-        >
+        <Badge variant="dark-danger" data-testid="gate-overdue" className="gap-1">
           <Clock className="size-3" aria-hidden="true" />
           {t('posts.gateOverdue')}
-        </span>
+        </Badge>
       )}
     </div>
   );

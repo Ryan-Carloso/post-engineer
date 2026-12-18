@@ -22,6 +22,7 @@ import {
 import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Badge } from '@/components/ui/badge';
 
 const KIND_LABELS: Record<PersonaMemoryKind, TranslationKey> = {
   learning: 'personaMemory.kindLearning',
@@ -29,10 +30,10 @@ const KIND_LABELS: Record<PersonaMemoryKind, TranslationKey> = {
   note: 'personaMemory.kindNote',
 };
 
-const KIND_BADGES: Record<PersonaMemoryKind, string> = {
-  learning: 'bg-success/10 text-success',
-  decision: 'bg-accent/10 text-accent',
-  note: 'bg-line text-ink-soft',
+const KIND_BADGE_VARIANTS: Record<PersonaMemoryKind, 'success' | 'accent' | 'muted'> = {
+  learning: 'success',
+  decision: 'accent',
+  note: 'muted',
 };
 
 export function PersonaMemorySection({ personaId }: { personaId: string | null }) {
@@ -201,7 +202,7 @@ function PersonaMemoryItem({ memory, busy, onPin, onDelete }: PersonaMemoryItemP
   return (
     <li className="rounded-xl border border-line p-3" data-testid={`persona-memory-item-${memory.id}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', KIND_BADGES[memory.kind])}>{t(KIND_LABELS[memory.kind])}</span>
+        <Badge variant={KIND_BADGE_VARIANTS[memory.kind]}>{t(KIND_LABELS[memory.kind])}</Badge>
         {memory.pinned ? <span className="text-xs font-semibold text-accent">{t('personaMemory.pinned')}</span> : null}
         <span className="text-xs text-muted-text">{t('personaMemory.meta', { source: memory.source, date })}</span>
       </div>

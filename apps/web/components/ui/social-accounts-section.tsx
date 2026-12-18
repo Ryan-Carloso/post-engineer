@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
+import { Badge } from '@/components/ui/badge';
 import { SocialAccountsSkeleton } from '@/components/ui/skeleton-blocks';
 import { SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -67,15 +68,15 @@ export default function SocialAccountsSection({
           />
         </div>
         <div className="hidden shrink-0 items-center gap-2 sm:flex">
-          <span className="flex items-center gap-2 rounded-full bg-success-soft px-3 py-1.5 text-xs font-semibold text-success">
+          <Badge variant="success" className="gap-2">
             <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />
             {connectedLabel}
-          </span>
+          </Badge>
           {errorLabel ? (
-            <span className="flex items-center gap-2 rounded-full bg-destructive-soft px-3 py-1.5 text-xs font-semibold text-destructive">
+            <Badge variant="danger" className="gap-2">
               <span aria-hidden="true" className="size-2 rounded-full bg-destructive" />
               {errorLabel}
-            </span>
+            </Badge>
           ) : null}
         </div>
       </div>

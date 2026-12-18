@@ -94,7 +94,7 @@ export function AccountField({
               <div className="flex items-center gap-2">
                 <ProviderIcon provider={provider} />
                 <p className="text-sm font-semibold text-ink">{PROVIDER_LABELS[provider]}</p>
-                <Badge variant="secondary" className="text-[11px]">
+                <Badge variant="secondary">
                   {providerAccounts.length}
                 </Badge>
               </div>

@@ -56,13 +56,13 @@ export const ButtonVariants: StoryObj = {
   ),
 };
 
-type BadgeArgs = {label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline'};
+type BadgeArgs = {label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning' | 'danger' | 'brand' | 'info' | 'accent' | 'muted' | 'dark'};
 export const BadgeStory: StoryObj<BadgeArgs> = {
   name: 'Badge',
   args: { label: 'Beta', variant: 'default' },
   argTypes: {
     label: { control: 'text' },
-    variant: { control: 'select', options: ['default', 'secondary', 'destructive', 'outline'] },
+    variant: { control: 'select', options: ['default', 'secondary', 'destructive', 'outline', 'success', 'warning', 'danger', 'brand', 'info', 'accent', 'muted', 'dark'] },
   },
   render: ({ label, variant }) => <Badge variant={variant}>{label}</Badge>,
 };

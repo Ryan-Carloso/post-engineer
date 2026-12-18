@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 
 function secondsSince(from: number): number {
   const elapsed = Math.floor((Date.now() - from) / 1000);
@@ -16,12 +17,9 @@ export function PipelineSavedChip({ savedAt, label }: { savedAt: number; label: 
   }, [savedAt]);
 
   return (
-    <span
-      data-testid="pipeline-save-status"
-      className="inline-flex items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-2.5 py-1 text-[10px] text-[#6ee7aa]"
-    >
+    <Badge variant="dark-success" data-testid="pipeline-save-status" className="gap-1.5">
       <span aria-hidden className="size-1.5 rounded-full bg-[#22c55e]" />
       <span>{label(seconds)}</span>
-    </span>
+    </Badge>
   );
 }

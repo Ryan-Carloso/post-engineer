@@ -5,6 +5,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { formatVersionDate } from '@/lib/relative-time';
 import { SpinnerIcon } from '@/lib/ui';
 import { InlineFieldError } from '@/components/ui/form-field';
+import { Badge } from '@/components/ui/badge';
 import { SectionCaption } from '@/components/ui/section-header';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
@@ -86,9 +87,7 @@ export default function PromptVersionRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-bold text-ink">{t('userPrompts.versionLabel', { version: entry.version })}</span>
           {entry.current ? (
-            <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-bold text-success ring-1 ring-success/30">
-              {t('userPrompts.historyCurrent')}
-            </span>
+            <Badge variant="success">{t('userPrompts.historyCurrent')}</Badge>
           ) : null}
           <span className="text-xs text-muted-text">{formatVersionDate(entry.createdAt, locale)}</span>
           <span className="text-xs text-muted-text" data-testid={`prompt-version-kind-${entry.version}`}>

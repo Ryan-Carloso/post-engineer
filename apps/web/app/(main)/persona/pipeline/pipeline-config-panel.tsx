@@ -1,6 +1,7 @@
 'use client';
 
 import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
 import { useCopyText } from '@/lib/use-copy-text';
 import type { PersonaPipelineGraph, PipelineNode } from '@/lib/contracts/persona-pipeline';
 import { useI18n } from '@/lib/i18n/provider';
@@ -92,7 +93,7 @@ export function PipelineConfigPanel({ personaId, personaName, pipelineSlug, temp
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-[#f8fafc]">{selected === null ? t('personaPipeline.nodeSettings') : t(PIPELINE_NODE_LABEL[selected.type])}</p>
-        {selected !== null ? <span className="rounded-full bg-[#60a5fa]/15 px-2 py-0.5 text-[10px] font-semibold text-[#8cb4ff]">{t('personaPipeline.selected')}</span> : null}
+        {selected !== null ? <Badge variant="dark-info">{t('personaPipeline.selected')}</Badge> : null}
       </div>
       {selected === null ? <p className="text-sm text-[#a8b6dc]">{t('personaPipeline.selectHint')}</p> : (
         <div className="space-y-3">

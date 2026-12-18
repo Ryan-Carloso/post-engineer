@@ -5,7 +5,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Bar, BarChart, ChartContainer, XAxis, YAxis, type ChartConfig } from '@/components/ui/chart';
 import { PROVIDER_LABELS } from '@/lib/account-options';
-import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 import {
   coverageBarRows,
   COVERAGE_SEGMENTS,
@@ -26,12 +26,12 @@ const noTargetLabel: TranslationKey = 'metrics.coverageReasonNoTarget';
 const publishFailedLabel: TranslationKey = 'metrics.coverageReasonPublishFailed';
 const REASON_LABEL_KEYS: Record<CoverageReason, TranslationKey> = { pending: pendingLabel, retrying: retryingLabel, missed: missedLabel, 'no-target': noTargetLabel, 'publish-failed': publishFailedLabel };
 
-const pendingChipClass = 'bg-surface text-muted-text';
-const retryingChipClass = 'bg-warning-soft text-warning';
-const missedChipClass = 'bg-destructive-soft text-destructive';
-const noTargetChipClass = 'bg-destructive-soft text-destructive';
-const publishFailedChipClass = 'bg-warning-soft text-warning';
-const REASON_CHIP_CLASS: Record<CoverageReason, string> = { pending: pendingChipClass, retrying: retryingChipClass, missed: missedChipClass, 'no-target': noTargetChipClass, 'publish-failed': publishFailedChipClass };
+const pendingChipVariant = 'muted' as const;
+const retryingChipVariant = 'warning' as const;
+const missedChipVariant = 'danger' as const;
+const noTargetChipVariant = 'danger' as const;
+const publishFailedChipVariant = 'warning' as const;
+const REASON_CHIP_VARIANT: Record<CoverageReason, 'muted' | 'warning' | 'danger'> = { pending: pendingChipVariant, retrying: retryingChipVariant, missed: missedChipVariant, 'no-target': noTargetChipVariant, 'publish-failed': publishFailedChipVariant };
 
 const ATTENTION_REASONS: ReadonlySet<CoverageReason> = new Set(['retrying', 'missed', 'no-target', 'publish-failed']);
 
@@ -201,9 +201,9 @@ function CoverageItemRow({ item, personaLabel, accountLabel, formatDateTime }: C
           <p className="truncate text-sm font-semibold text-ink">{accountLabel(item.accountId)}</p>
           <p className="truncate text-xs text-muted-text">{personaLabel(item.personaId)}</p>
         </div>
-        <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold', REASON_CHIP_CLASS[item.reason])}>
+        <Badge variant={REASON_CHIP_VARIANT[item.reason]} className="shrink-0">
           {t(REASON_LABEL_KEYS[item.reason])}
-        </span>
+        </Badge>
       </div>
       <p className="pl-13 text-xs text-muted-text">
         {t('metrics.coverageWindow', { opens: formatDateTime(item.windowOpensAt), closes: formatDateTime(item.windowClosesAt) })}

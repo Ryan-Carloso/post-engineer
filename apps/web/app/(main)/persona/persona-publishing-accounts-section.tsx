@@ -389,7 +389,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
                     <div className="flex items-center gap-2">
                       <ProviderIcon provider={provider} />
                       <p className="text-sm font-semibold text-ink">{label}</p>
-                      <Badge variant="secondary" className="text-[11px]">
+                      <Badge variant="secondary">
                         {cards.length}
                       </Badge>
                     </div>

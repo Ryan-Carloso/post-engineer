@@ -38,10 +38,10 @@ const LABEL_KEYS: Record<PromptView['label'], TranslationKey> = {
   clear: 'experiments.labelClear',
 };
 
-function labelTone(prompt: PromptView): string {
-  if (prompt.label === 'clear') return prompt.direction === 'below' ? 'bg-destructive-soft text-destructive' : 'bg-success-soft text-success';
-  if (prompt.label === 'indicative') return 'bg-warning-soft text-warning';
-  return 'bg-surface text-muted-text';
+function labelVariant(prompt: PromptView): 'danger' | 'success' | 'warning' | 'muted' {
+  if (prompt.label === 'clear') return prompt.direction === 'below' ? 'danger' : 'success';
+  if (prompt.label === 'indicative') return 'warning';
+  return 'muted';
 }
 
 const SAMPLE_TONE: Record<SampleSizeTone, string> = {
@@ -208,12 +208,13 @@ export function PromptRow({ prompt, baselineViews, formatNumber }: {
             </dd>
           </div>
         </dl>
-        <span
-          className={cn('rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap', labelTone(prompt))}
+        <Badge
+          variant={labelVariant(prompt)}
+          className="whitespace-nowrap"
           title={prompt.direction === null ? undefined : t(prompt.direction === 'above' ? 'experiments.above' : 'experiments.below')}
         >
           {t(LABEL_KEYS[prompt.label])}
-        </span>
+        </Badge>
       </div>
     </li>
   );

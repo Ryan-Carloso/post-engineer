@@ -6,6 +6,7 @@ import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
+import { Badge } from '@/components/ui/badge';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ProviderIcon } from '@/components/provider-icon';
 import { ERROR_CODES } from '@/lib/error-codes';
@@ -168,10 +169,10 @@ function ProviderRow({
         <span className="block text-xs text-muted-text">{t(providerHintKey(provider))}</span>
       </span>
       {connected ? (
-        <span className="flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
+        <Badge variant="success" className="shrink-0 gap-1">
           <Check className="size-3.5" aria-hidden />
           {t('onboarding.connected')}
-        </span>
+        </Badge>
       ) : (
         <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
       )}
