@@ -43,12 +43,17 @@ export function Note({
 )) {
   const toneClasses = TONE_CLASSES[tone];
   const compact = size === 'compact';
-  const shellClass = compact
-    ? cn('rounded-xl border p-3 text-xs leading-5', toneClasses.compactShell, Icon ? 'flex items-start gap-2' : undefined, className)
-    : cn('relative rounded-2xl px-4 py-3 ring-1 ring-hairline', toneClasses.shell, Icon ? 'flex items-start gap-2' : undefined, className);
-  const contentClass = cn(onDismiss ? 'pr-8' : undefined, compact && Icon ? 'min-w-0' : undefined);
+  const iconLayoutClass = Icon ? 'flex items-start gap-2' : undefined;
+  const compactShellClass = cn('rounded-xl border p-3 text-xs leading-5', toneClasses.compactShell, iconLayoutClass, className);
+  const defaultShellClass = cn('relative rounded-2xl px-4 py-3 ring-1 ring-hairline', toneClasses.shell, iconLayoutClass, className);
+  const shellClass = compact ? compactShellClass : defaultShellClass;
+  const dismissPaddingClass = onDismiss ? 'pr-8' : undefined;
+  const compactContentClass = compact && Icon ? 'min-w-0' : undefined;
+  const contentClass = cn(dismissPaddingClass, compactContentClass);
   const titleClass = cn('text-sm font-semibold', toneClasses.title);
-  const messageClass = compact ? undefined : cn('text-sm text-ink-soft', title ? 'mt-1' : undefined);
+  const titleMarginClass = title ? 'mt-1' : undefined;
+  const defaultMessageClass = cn('text-sm text-ink-soft', titleMarginClass);
+  const messageClass = compact ? undefined : defaultMessageClass;
   const heading = title ? <p className={titleClass}>{title}</p> : null;
   const icon = Icon ? <Icon className="mt-0.5 size-4 shrink-0" aria-hidden /> : null;
   const dismissButton = onDismiss ? (
