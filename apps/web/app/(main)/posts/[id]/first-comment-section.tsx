@@ -6,7 +6,7 @@ import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
 import { useI18n } from '@/lib/i18n/provider';
 import { providerLabel } from '@/lib/publish-user-notice';
-import { SectionLabel } from '@/components/ui/section-label';
+import { DetailSection } from './detail-section';
 
 const WARNING_KEYS: Record<
   FirstCommentWarningCode,
@@ -47,12 +47,11 @@ export const FirstCommentSection = ({
   const { t } = useI18n();
 
   return (
-    <section aria-label={t('posts.firstCommentLabel')} className="mt-6">
-      <SectionLabel>{t('posts.firstCommentLabel')}</SectionLabel>
+    <DetailSection label={t('posts.firstCommentLabel')}>
       <p className="mt-2 rounded-2xl bg-card px-4 py-4 text-sm leading-relaxed text-primary">
         {firstComment ?? t('posts.firstCommentNone')}
       </p>
       <FirstCommentWarnings warnings={warnings} />
-    </section>
+    </DetailSection>
   );
 };
