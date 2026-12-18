@@ -330,56 +330,51 @@ describe('computeCoverage', () => {
   });
 });
 
-function fakeClient(tables: Record<string, { data: unknown; error: unknown; reject?: Error }>) {
-  const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
-  const from = vi.fn((table: string) => {
-    const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'gte', 'in', 'order']) {
-      builder[method] = vi.fn((...args: unknown[]) => { calls.push({ table, method, args }); return builder; });
-    }
-    builder.limit = vi.fn(async (...args: unknown[]) => {
-      calls.push({ table, method: 'limit', args });
-      const entry = tables[table] ?? { data: [], error: null };
-      if (entry.reject !== undefined) throw entry.reject;
-      return entry;
-    });
-    return builder;
+type RpcResult = { data: unknown; error: { message: string } | null };
+
+function fakeRpc(result: RpcResult = { data: null, error: null }) {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    calls.push({ name, args });
+    return result;
   });
-  return { client: { from } as unknown as SupabaseClient, calls, from };
+  return { client: { rpc } as unknown as SupabaseClient, calls, rpc };
+}
+
+function rpcPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { posts: [], done: [], rows: [], posts_truncated: false, ...overrides };
+}
+
+function rpcPost(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 'post-1',
+    persona_id: PERSONA,
+    published_at: '2026-10-19T12:00:00.000Z',
+    outcomes: [YT_OUTCOME],
+    ...overrides,
+  };
+}
+
+function rpcRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { post_id: 'post-1', provider: 'youtube', external_id: 'abc123', ...overrides };
 }
 
 describe('fetchCoverage', () => {
-  function postRecord(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-    return {
-      id: 'post-1', schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
-      published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
-      ...overrides,
-    };
-  }
-
-  it('reads the user posts, their personas, the done marks and the window rows', async () => {
-    const { client, calls, from } = fakeClient({
-      scheduled_posts: {
-        data: [{
-          id: 'post-1', schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
-          published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME, IG_FAILED_OUTCOME],
-        }],
-        error: null,
-      },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
+  it('reads the coverage through one RPC scoped to the user, window and lookback', async () => {
+    const { client, calls } = fakeRpc({
+      data: rpcPayload({ posts: [rpcPost({ outcomes: [YT_OUTCOME, IG_FAILED_OUTCOME] })] }),
+      error: null,
     });
     const { items, truncated } = await fetchCoverage(client, 'user-1', query(), NOW);
-
-    expect(from).toHaveBeenCalledWith('scheduled_posts');
-    expect(from).toHaveBeenCalledWith('schedules');
-    expect(from).toHaveBeenCalledWith('post_metrics_done');
-    expect(from).toHaveBeenCalledWith('post_metrics');
-    expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'eq', args: ['user_id', 'user-1'] });
-    expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'eq', args: ['status', 'published'] });
-    expect(calls).toContainEqual({ table: 'post_metrics_done', method: 'eq', args: ['metrics_window', '3d'] });
-    expect(calls).toContainEqual({ table: 'post_metrics', method: 'eq', args: ['metrics_window', '3d'] });
+    expect(calls).toEqual([{
+      name: 'get_metrics_coverage',
+      args: {
+        p_user_id: 'user-1',
+        p_metrics_window: '3d',
+        p_since: '2026-09-21T12:00:00.000Z',
+        p_post_id: null,
+      },
+    }]);
     expect(truncated).toBe(false);
     expect(items).toEqual([
       expect.objectContaining({ provider: 'youtube', reason: 'retrying', personaId: PERSONA }),
@@ -387,47 +382,35 @@ describe('fetchCoverage', () => {
     ]);
   });
 
-  it('uses a null persona when the post schedule is gone', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: {
-        data: [{
-          id: 'post-1', schedule_id: 'sched-gone', user_id: 'user-1', status: 'published',
-          published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
-        }],
-        error: null,
-      },
-      schedules: { data: [], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
-    });
-    const { items } = await fetchCoverage(client, 'user-1', query(), NOW);
-    expect(items[0]?.personaId).toBeNull();
+  it('passes the named post to the RPC so its coverage survives any cap', async () => {
+    const { client, calls } = fakeRpc({ data: rpcPayload({ posts: [rpcPost()] }), error: null });
+    await fetchCoverage(client, 'user-1', query({ postId: 'post-1' }), NOW);
+    expect(calls[0]?.args.p_post_id).toBe('post-1');
+  });
+
+  it('skips the RPC for a history window', async () => {
+    const { client, rpc } = fakeRpc();
+    const result = await fetchCoverage(client, 'user-1', query({ window: '24h' }), NOW);
+    expect(result).toEqual({ items: [], networks: [], truncated: false });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('uses a null persona when the RPC sends none or a non-string one', async () => {
+    const missing = fakeRpc({ data: rpcPayload({ posts: [rpcPost({ persona_id: null })] }), error: null });
+    expect((await fetchCoverage(missing.client, 'user-1', query(), NOW)).items[0]?.personaId).toBeNull();
+    const malformed = fakeRpc({ data: rpcPayload({ posts: [rpcPost({ persona_id: 123 })] }), error: null });
+    expect((await fetchCoverage(malformed.client, 'user-1', query(), NOW)).items[0]?.personaId).toBeNull();
   });
 
   it('drops out-of-scope personas when the caller passes a persona scope', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: {
-        data: [
-          {
-            id: 'post-own', schedule_id: 'sched-own', user_id: 'user-1', status: 'published',
-            published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
-          },
-          {
-            id: 'post-other', schedule_id: 'sched-other', user_id: 'user-1', status: 'published',
-            published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
-          },
+    const { client } = fakeRpc({
+      data: rpcPayload({
+        posts: [
+          rpcPost({ id: 'post-own', persona_id: PERSONA }),
+          rpcPost({ id: 'post-other', persona_id: 'other-persona' }),
         ],
-        error: null,
-      },
-      schedules: {
-        data: [
-          { id: 'sched-own', persona_id: PERSONA },
-          { id: 'sched-other', persona_id: 'other-persona' },
-        ],
-        error: null,
-      },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
+      }),
+      error: null,
     });
     const { items, networks } = await fetchCoverage(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
     expect(items.map((item) => item.postId)).toEqual(['post-own']);
@@ -436,214 +419,19 @@ describe('fetchCoverage', () => {
     }]);
   });
 
-  it('hides a persona-less post (deleted schedule) from a scoped caller', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: {
-        data: [
-          {
-            id: 'post-own', schedule_id: 'sched-own', user_id: 'user-1', status: 'published',
-            published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
-          },
-          {
-            id: 'post-orphan', schedule_id: 'sched-gone', user_id: 'user-1', status: 'published',
-            published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
-          },
-        ],
-        error: null,
-      },
-      schedules: { data: [{ id: 'sched-own', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
-    });
-    const { items } = await fetchCoverage(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
-    expect(items.map((item) => item.postId)).toEqual(['post-own']);
-  });
-
-  it('reads only the schedules the posts reference, so a scoped key cannot leak a post past a cap', async () => {
-    const { client, calls } = fakeClient({
-      scheduled_posts: {
-        data: [{
-          id: 'post-1', schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
-          published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
-        }],
-        error: null,
-      },
-      schedules: { data: [{ id: 'sched-1', persona_id: 'other-persona' }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
-    });
+  it('hides a persona-less post from a scoped caller', async () => {
+    const { client } = fakeRpc({ data: rpcPayload({ posts: [rpcPost({ persona_id: null })] }), error: null });
     const { items } = await fetchCoverage(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
     expect(items).toEqual([]);
-    expect(calls).toContainEqual({ table: 'schedules', method: 'in', args: ['id', ['sched-1']] });
-    expect(calls).not.toContainEqual({ table: 'schedules', method: 'limit', args: [1000] });
-  });
-
-  it('skips the done-marks and rows reads when the user has no posts in scope', async () => {
-    const { client, from } = fakeClient({
-      scheduled_posts: { data: [], error: null },
-      schedules: { data: [], error: null },
-    });
-    const { items, truncated } = await fetchCoverage(client, 'user-1', query(), NOW);
-    expect(items).toEqual([]);
-    expect(truncated).toBe(false);
-    expect(from).not.toHaveBeenCalledWith('post_metrics_done');
-    expect(from).not.toHaveBeenCalledWith('post_metrics');
-  });
-
-  it('throws when a read fails, so the route can degrade instead of failing the page', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: null, error: { message: 'boom' } },
-      schedules: { data: [], error: null },
-    });
-    await expect(fetchCoverage(client, 'user-1', query(), NOW)).rejects.toThrow('coverage posts lookup failed: boom');
-  });
-
-  it('throws when the schedules read fails', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: null, error: { message: 'boom' } },
-    });
-    await expect(fetchCoverage(client, 'user-1', query(), NOW)).rejects.toThrow('coverage schedules lookup failed: boom');
-  });
-
-  it('keeps the schedules error when a later read rejects on transport', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: null, error: { message: 'boom' } },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: null, error: null, reject: new Error('socket hang up') },
-    });
-    await expect(fetchCoverage(client, 'user-1', query(), NOW)).rejects.toThrow('coverage schedules lookup failed: boom');
-  });
-
-  it('throws when the done-marks read fails', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: null, error: { message: 'boom' } },
-    });
-    await expect(fetchCoverage(client, 'user-1', query(), NOW)).rejects.toThrow('coverage done lookup failed: boom');
-  });
-
-  it('throws when the rows read fails', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: null, error: { message: 'boom' } },
-    });
-    await expect(fetchCoverage(client, 'user-1', query(), NOW)).rejects.toThrow('coverage rows lookup failed: boom');
-  });
-
-  it('treats non-array reads as empty', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: 'junk', error: null },
-      schedules: { data: [], error: null },
-    });
-    const empty = await fetchCoverage(client, 'user-1', query(), NOW);
-    expect(empty).toEqual({ items: [], networks: [], truncated: false });
-
-    const noPersonas = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: 'junk', error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
-    });
-    const { items: noPersonaItems } = await fetchCoverage(noPersonas.client, 'user-1', query(), NOW);
-    expect(noPersonaItems[0]?.personaId).toBeNull();
-
-    const noDone = fakeClient({
-      scheduled_posts: { data: [postRecord({ published_at: '2026-10-16T12:00:00.000Z' })], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: 'junk', error: null },
-      post_metrics: { data: [], error: null },
-    });
-    const { items: missedItems } = await fetchCoverage(noDone.client, 'user-1', query(), NOW);
-    expect(missedItems[0]?.reason).toBe('missed');
-
-    const noRows = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: 'junk', error: null },
-    });
-    const { items: retryingItems } = await fetchCoverage(noRows.client, 'user-1', query(), NOW);
-    expect(retryingItems).toHaveLength(1);
-    expect(retryingItems[0]?.reason).toBe('retrying');
-  });
-
-  it('treats a non-string persona id as no persona', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: 123 }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
-    });
-    const { items } = await fetchCoverage(client, 'user-1', query(), NOW);
-    expect(items[0]?.personaId).toBeNull();
-  });
-
-  it('skips schedule rows with a non-string id', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 123, persona_id: PERSONA }, { id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
-    });
-    const { items } = await fetchCoverage(client, 'user-1', query(), NOW);
-    expect(items[0]?.personaId).toBe(PERSONA);
-  });
-
-  it('treats a non-string schedule id as no persona', async () => {
-    const { client, from } = fakeClient({
-      scheduled_posts: { data: [postRecord({ schedule_id: 123 })], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
-    });
-    const { items } = await fetchCoverage(client, 'user-1', query(), NOW);
-    expect(items[0]?.personaId).toBeNull();
-    expect(from).not.toHaveBeenCalledWith('schedules');
-  });
-
-  it('treats non-array publish outcomes as no outcomes', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord({ publish_outcomes: 'junk' })], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
-    });
-    const { items } = await fetchCoverage(client, 'user-1', query(), NOW);
-    expect(items).toEqual([]);
-  });
-
-  it('skips posts with a missing id or publish date, and stops when none remain', async () => {
-    const { client, from } = fakeClient({
-      scheduled_posts: {
-        data: [{
-          schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
-          published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
-        }],
-        error: null,
-      },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-    });
-    const { items, truncated } = await fetchCoverage(client, 'user-1', query(), NOW);
-    expect(items).toEqual([]);
-    expect(truncated).toBe(false);
-    expect(logger.warn).toHaveBeenCalledWith(
-      '[metrics-coverage] skipped post with missing id or published_at',
-      { postId: undefined },
-    );
-    expect(from).not.toHaveBeenCalledWith('post_metrics_done');
   });
 
   it('reads a done mark as no-target for a closed window', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord({ published_at: '2026-10-16T12:00:00.000Z' })], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [{ post_id: 'post-1' }, { post_id: 123 }], error: null },
-      post_metrics: { data: [], error: null },
+    const { client } = fakeRpc({
+      data: rpcPayload({
+        posts: [rpcPost({ published_at: '2026-10-16T12:00:00.000Z' })],
+        done: ['post-1', 123],
+      }),
+      error: null,
     });
     const { items } = await fetchCoverage(client, 'user-1', query(), NOW);
     expect(items).toHaveLength(1);
@@ -651,18 +439,12 @@ describe('fetchCoverage', () => {
   });
 
   it('skips rows with an unknown provider or a missing id, and warns', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: {
-        data: [
-          { post_id: 'post-1', provider: 'tiktok', external_id: 't1' },
-          { post_id: 'post-1', provider: 'youtube', external_id: null },
-          { post_id: 'post-1', provider: 'youtube', external_id: 'abc123' },
-        ],
-        error: null,
-      },
+    const { client } = fakeRpc({
+      data: rpcPayload({
+        posts: [rpcPost()],
+        rows: [rpcRow({ provider: 'tiktok' }), rpcRow({ external_id: null }), rpcRow()],
+      }),
+      error: null,
     });
     const { items } = await fetchCoverage(client, 'user-1', query(), NOW);
     expect(items).toEqual([]);
@@ -673,15 +455,8 @@ describe('fetchCoverage', () => {
   });
 
   it('warns when the rows read hits its cap', async () => {
-    const rows = Array.from({ length: 5000 }, (_, i) => ({
-      post_id: 'post-1', provider: 'youtube', external_id: `v${i}`,
-    }));
-    const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord()], error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: rows, error: null },
-    });
+    const rows = Array.from({ length: 5000 }, (_, i) => rpcRow({ external_id: `v${i}` }));
+    const { client } = fakeRpc({ data: rpcPayload({ posts: [rpcPost()], rows }), error: null });
     const { items } = await fetchCoverage(client, 'user-1', query(), NOW);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ provider: 'youtube', externalId: 'abc123', reason: 'retrying' });
@@ -692,14 +467,11 @@ describe('fetchCoverage', () => {
   });
 
   it('warns about unknown providers in publish outcomes', async () => {
-    const { client } = fakeClient({
-      scheduled_posts: {
-        data: [postRecord({ publish_outcomes: [{ provider: 'tiktok', accountId: 'a', status: 'published', postId: 'p' }] })],
-        error: null,
-      },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
+    const { client } = fakeRpc({
+      data: rpcPayload({
+        posts: [rpcPost({ outcomes: [{ provider: 'tiktok', accountId: 'a', status: 'published', postId: 'p' }] })],
+      }),
+      error: null,
     });
     const { items } = await fetchCoverage(client, 'user-1', query(), NOW);
     expect(items).toEqual([]);
@@ -709,18 +481,93 @@ describe('fetchCoverage', () => {
     );
   });
 
-  it('flags truncation when more posts than the cap exist', async () => {
-    const posts = Array.from({ length: METRICS_ROW_LIMIT + 1 }, (_, i) => postRecord({ id: `post-${i}` }));
-    const { client } = fakeClient({
-      scheduled_posts: { data: posts, error: null },
-      schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
-      post_metrics_done: { data: [], error: null },
-      post_metrics: { data: [], error: null },
+  it('skips posts with a missing id or publish date, and warns', async () => {
+    const { client } = fakeRpc({
+      data: rpcPayload({ posts: [{ published_at: '2026-10-19T12:00:00.000Z', outcomes: [YT_OUTCOME] }] }),
+      error: null,
     });
-    const { truncated, networks } = await fetchCoverage(client, 'user-1', query(), NOW);
+    const { items, truncated } = await fetchCoverage(client, 'user-1', query(), NOW);
+    expect(items).toEqual([]);
+    expect(truncated).toBe(false);
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[metrics-coverage] skipped post with missing id or published_at',
+      { postId: undefined },
+    );
+  });
+
+  it('flags truncation when the RPC capped the posts', async () => {
+    const { client } = fakeRpc({ data: rpcPayload({ posts: [rpcPost()], posts_truncated: true }), error: null });
+    const { truncated } = await fetchCoverage(client, 'user-1', query(), NOW);
     expect(truncated).toBe(true);
-    expect(networks).toEqual([{
-      provider: 'youtube', collected: 0, waiting: METRICS_ROW_LIMIT, missed: 0, noTarget: 0, publishFailed: 0,
-    }]);
+  });
+
+  it('flags truncation when the payload carries more posts than the cap', async () => {
+    const posts = Array.from({ length: METRICS_ROW_LIMIT + 1 }, (_, index) => rpcPost({ id: `post-${index}` }));
+    const { client } = fakeRpc({ data: rpcPayload({ posts }), error: null });
+    const { items, truncated } = await fetchCoverage(client, 'user-1', query(), NOW);
+    expect(items).toHaveLength(METRICS_ROW_LIMIT);
+    expect(truncated).toBe(true);
+  });
+
+  it('throws when the RPC fails, so the route can degrade instead of failing the page', async () => {
+    const { client } = fakeRpc({ data: null, error: { message: 'boom' } });
+    await expect(fetchCoverage(client, 'user-1', query(), NOW)).rejects.toThrow('coverage lookup failed: boom');
+  });
+
+  it('treats a malformed payload as empty', async () => {
+    const junk = fakeRpc({ data: 'junk', error: null });
+    expect(await fetchCoverage(junk.client, 'user-1', query(), NOW)).toEqual({ items: [], networks: [], truncated: false });
+    const noPosts = fakeRpc({ data: rpcPayload({ posts: 'junk', done: 'junk', rows: 'junk' }), error: null });
+    expect(await fetchCoverage(noPosts.client, 'user-1', query(), NOW)).toEqual({ items: [], networks: [], truncated: false });
+  });
+
+  it('matches computeCoverage for the same fixture', async () => {
+    const posts = [
+      rpcPost({ id: 'post-1', outcomes: [YT_OUTCOME, IG_FAILED_OUTCOME] }),
+      rpcPost({ id: 'post-2', persona_id: null, published_at: '2026-10-16T12:00:00.000Z', outcomes: [THREADS_OUTCOME] }),
+    ];
+    const rows = [rpcRow()];
+    const done = ['post-2'];
+    const { client } = fakeRpc({ data: rpcPayload({ posts, rows, done }), error: null });
+    const fetched = await fetchCoverage(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
+    const computed = computeCoverage({
+      posts: [
+        { id: 'post-1', personaId: PERSONA, publishedAt: '2026-10-19T12:00:00.000Z', outcomes: [YT_OUTCOME, IG_FAILED_OUTCOME] },
+        { id: 'post-2', personaId: null, publishedAt: '2026-10-16T12:00:00.000Z', outcomes: [THREADS_OUTCOME] },
+      ],
+      rows: [{ postId: 'post-1', provider: 'youtube', externalId: 'abc123' }],
+      donePostIds: new Set(['post-2']),
+      query: query(),
+      now: NOW,
+      personaIds: [PERSONA],
+    });
+    expect(fetched).toEqual({ items: computed.items, networks: computed.networks, truncated: computed.truncated });
+  });
+});
+
+describe('migration 145 metrics coverage RPC', () => {
+  const sql = readFileSync(
+    join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '145_metrics-coverage-rpc.sql'),
+    'utf8',
+  );
+
+  it('is a service-role only definer function with a pinned search path', () => {
+    expect(sql).toContain('create or replace function public.get_metrics_coverage(');
+    expect(sql).toMatch(/security definer/);
+    expect(sql).toContain('set search_path = public');
+    expect(sql).toContain('revoke execute on function public.get_metrics_coverage(uuid, text, timestamptz, uuid) from public');
+    expect(sql).toContain('grant execute on function public.get_metrics_coverage(uuid, text, timestamptz, uuid) to service_role');
+    expect(sql).toMatch(/from anon/);
+    expect(sql).toMatch(/from authenticated/);
+  });
+
+  it('reduces outcomes to the fields coverage reads and caps posts and rows', () => {
+    for (const key of ['provider', 'accountId', 'status', 'postId', 'videoUrl']) {
+      expect(sql).toContain(`'${key}'`);
+    }
+    expect(sql).toContain('limit 501');
+    expect(sql).toContain('limit 500');
+    expect(sql).toContain('limit 5000');
+    expect(sql).toContain("'posts_truncated'");
   });
 });

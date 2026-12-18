@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  dispatchRefresh,
   LIVE_MAX_POSTS,
   liveKey,
   liveTargets,
@@ -80,6 +81,46 @@ describe('readLiveCounts', () => {
     const deps = makeDeps();
     expect(await readLiveCounts(deps, 'user-1', [{ id: 'x', personaId: null, publishedAt: '2026-12-01', outcomes: [] }])).toEqual([]);
     expect(deps.claim).not.toHaveBeenCalled();
+  });
+
+  it('returns the cached readings and hands the claimed refresh to the scheduler in the background', async () => {
+    const cached: LiveReading = {
+      postId: 'a', provider: 'youtube', accountId: 'yt', externalId: 'avid',
+      views: 7, likes: 0, comments: 0, saves: null, fetchedAt: '2026-12-10T23:30:00.000Z',
+    };
+    const deps = makeDeps({ readings: [cached] });
+    const scheduled: Array<() => Promise<void>> = [];
+    const live = await readLiveCounts(deps, 'user-1', [post('a')], { provider: null, accountId: null }, {
+      refresh: 'background',
+      schedule: (task) => scheduled.push(task),
+    });
+    expect(live.map((row) => [row.postId, row.views])).toEqual([['a', 7]]);
+    expect(scheduled).toHaveLength(1);
+    expect(deps.fetched).toEqual([]);
+    await scheduled[0]();
+    expect(deps.fetched).toEqual(['avid']);
+  });
+});
+
+describe('dispatchRefresh', () => {
+  it('awaits the refresh inline by default', async () => {
+    const refresh = vi.fn(async () => undefined);
+    await dispatchRefresh(refresh, {});
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the refresh to the scheduler in the background without running it', async () => {
+    const refresh = vi.fn(async () => undefined);
+    const schedule = vi.fn();
+    await dispatchRefresh(refresh, { refresh: 'background', schedule });
+    expect(schedule).toHaveBeenCalledWith(refresh);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('runs the refresh without a scheduler when none is given', async () => {
+    const refresh = vi.fn(async () => undefined);
+    await dispatchRefresh(refresh, { refresh: 'background' });
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -10,6 +10,7 @@ vi.mock('@/lib/request-auth', () => ({
 }));
 
 import { getPostHogServer } from '@/lib/posthog-server';
+import { rememberResolvedSessionUser } from '@/lib/session-user-cache';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { logger } from '@/lib/logger';
 import {
@@ -929,6 +930,17 @@ describe('resolveReportingUserId', () => {
     });
 
     await expect(resolveReportingUserId(getRequest())).resolves.toBeUndefined();
+  });
+
+  it('reuses the user the handler already resolved instead of resolving again', async () => {
+    const request = getRequest();
+    rememberResolvedSessionUser(request, { userId: 'user-789', displayName: 'Ana' });
+
+    await expect(resolveReportingUserId(request)).resolves.toEqual({
+      userId: 'user-789',
+      displayName: 'Ana',
+    });
+    expect(mockRequireSupabaseSession).not.toHaveBeenCalled();
   });
 
   it('returns undefined when the session lookup throws', async () => {

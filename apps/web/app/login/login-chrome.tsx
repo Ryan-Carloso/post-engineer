@@ -111,6 +111,18 @@ export const LoginCard = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+export const LoginPasswordDisclosure = ({ children }: { children: ReactNode }) => {
+  const { t } = useI18n();
+  return (
+    <details className="mt-4">
+      <summary className="cursor-pointer text-sm font-medium text-ink-soft hover:text-ink">
+        {t('login.otherMethodsToggle')}
+      </summary>
+      {children}
+    </details>
+  );
+};
+
 export const LoginCardHeader = () => {
   const { t } = useI18n();
   return (

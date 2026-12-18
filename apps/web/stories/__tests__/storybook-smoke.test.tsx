@@ -11,6 +11,8 @@ import { I18nProvider } from '@/lib/i18n/provider';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { PersonaMockupStory, Platforms } from '../landing.stories';
+import { DetailHeaderStory, DetailNotFoundStory } from '../posts.stories';
 import { ButtonStory } from '../ui-primitives.stories';
 import { Coverage } from '../welcome.stories';
 
@@ -74,6 +76,22 @@ describe('skeleton stories', () => {
   });
 });
 
+describe('api mocks dedicados', () => {
+  it('responde api-keys, personas e gate sem rede', async () => {
+    const { installStorybookApiMocks } = await import('../../.storybook/api-mocks');
+    installStorybookApiMocks();
+    const keysRes = await fetch('/api/api-keys');
+    const keysBody = (await keysRes.json()) as { keys: unknown[] };
+    expect(keysBody.keys).toHaveLength(3);
+    const personasRes = await fetch('/api/persona/list');
+    const personasBody = (await personasRes.json()) as { personas: unknown[] };
+    expect(personasBody.personas).toHaveLength(2);
+    const gateRes = await fetch('/api/pipeline/items?gate=1');
+    const gateBody = (await gateRes.json()) as { items: unknown[] };
+    expect(gateBody.items).toHaveLength(2);
+  });
+});
+
 describe('ui stories', () => {
   it('Button aplica a variante pelos args', () => {
     const { container } = render(
@@ -84,9 +102,41 @@ describe('ui stories', () => {
     expect(button?.className).toContain('bg-destructive');
   });
 
+  it('Landing extraída renderiza mockup e plataformas com i18n', () => {
+    const mockup = render(
+      <I18nProvider>{renderStory(PersonaMockupStory as never)}</I18nProvider>,
+    );
+    expect(mockup.container).toHaveTextContent('Luna');
+    mockup.unmount();
+    const platforms = render(<I18nProvider>{renderStory(Platforms as never)}</I18nProvider>);
+    expect(platforms.container.querySelector('section')).not.toBeNull();
+    expect(platforms.container.textContent?.length).toBeGreaterThan(10);
+  });
+
+  it('Posts extraídos renderizam header e not found', () => {
+    const header = render(
+      <I18nProvider>
+        {renderStory(DetailHeaderStory as never, {
+          title: 'Vídeo da manhã',
+          canEdit: true,
+          statusLabel: 'Agendado',
+          statusStyle: 'bg-success-soft',
+          celebrating: true,
+        })}
+      </I18nProvider>,
+    );
+    expect(header.container).toHaveTextContent('Vídeo da manhã');
+    expect(header.container.querySelector('[data-testid="published-success"]')).not.toBeNull();
+    header.unmount();
+    const notFound = render(
+      <I18nProvider>{renderStory(DetailNotFoundStory as never, { message: 'Sumiu', detail: '' })}</I18nProvider>,
+    );
+    expect(notFound.container).toHaveTextContent('Sumiu');
+  });
+
   it('Coverage lista a fila por página', () => {
     const { container } = render(<>{renderStory(Coverage as never)}</>);
-    expect(container).toHaveTextContent('um PR por página');
+    expect(container).toHaveTextContent('PR por página');
     expect(container).toHaveTextContent('landing');
   });
 });

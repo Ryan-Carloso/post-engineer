@@ -9,7 +9,13 @@ const config: StorybookConfig = {
   stories: ['../stories/**/*.stories.@(ts|tsx)'],
   framework: '@storybook/react-vite',
   viteFinal: async (config) => {
+    config.define = {
+      ...config.define,
+      'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify('https://example.supabase.co'),
+      'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY': JSON.stringify('storybook-anon-key'),
+    };
     config.plugins = [...(config.plugins ?? []), tailwindcss()];
+    config.esbuild = { ...config.esbuild, jsx: 'automatic' };
     config.resolve = {
       ...config.resolve,
       alias: [
@@ -17,8 +23,16 @@ const config: StorybookConfig = {
           find: /^posthog-node$/,
           replacement: path.join(webRoot, 'lib/server-only-browser-stub.ts'),
         },
+        {
+          find: /^@\/lib\/publish-usage-action$/,
+          replacement: path.join(webRoot, '.storybook/mocks/publish-usage.ts'),
+        },
         { find: /^next\/image$/, replacement: path.join(webRoot, '.storybook/mocks/next-image.tsx') },
         { find: /^next\/link$/, replacement: path.join(webRoot, '.storybook/mocks/next-link.tsx') },
+        {
+          find: /^next\/navigation$/,
+          replacement: path.join(webRoot, '.storybook/mocks/next-navigation.ts'),
+        },
         {
           find: /^server-only$/,
           replacement: path.join(webRoot, 'node_modules/next/dist/compiled/server-only/empty.js'),

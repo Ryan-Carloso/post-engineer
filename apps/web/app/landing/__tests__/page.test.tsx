@@ -3,8 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import Landing from '@/app/landing/page';
 import { LANDING_FAQ_ENTRIES } from '@/app/landing/faq-entries';
-import { enDictionary } from '@/lib/i18n/en';
-import { ptDictionary } from '@/lib/i18n/pt';
+import { enDictionary, ptDictionary } from '@/lib/i18n';
 import { META_PROVIDERS, PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 
@@ -122,5 +121,30 @@ describe('app/landing/page — Landing', () => {
     for (const dictionary of [ptDictionary, enDictionary]) {
       expect(dictionary.landing.ctaFinalSubtitle).not.toMatch(/centenas|hundreds|500|já agendam|already scheduling/);
     }
+  });
+
+  it('renders how-it-works, pricing and final CTA copy from the extracted sections', () => {
+    const { container } = render(<Landing />);
+    const how = container.querySelector('#how') as HTMLElement;
+    expect(how).not.toBeNull();
+    for (const key of ['landing.howBadge', 'landing.howTitle', 'landing.howSubtitle']) {
+      expect(within(how).getByText(key)).toBeInTheDocument();
+    }
+    for (const step of [1, 2, 3]) {
+      expect(within(how).getByText(String(step))).toBeInTheDocument();
+      expect(within(how).getByText(`landing.how${step}Title`)).toBeInTheDocument();
+      expect(within(how).getByText(`landing.how${step}Hint`)).toBeInTheDocument();
+    }
+    const pricing = container.querySelector('#pricing') as HTMLElement;
+    expect(pricing).not.toBeNull();
+    for (const key of ['landing.pricingBadge', 'landing.pricingTitle', 'landing.pricingSubtitle']) {
+      expect(within(pricing).getByText(key)).toBeInTheDocument();
+    }
+    expect(within(pricing).getByTestId('pricing-contact')).toBeInTheDocument();
+    const finalCta = screen.getByText('landing.ctaFinalTitle').closest('section') as HTMLElement;
+    expect(finalCta).not.toBeNull();
+    expect(within(finalCta).getByText('landing.ctaFinalSubtitle')).toBeInTheDocument();
+    expect(within(finalCta).getByText('landing.ctaFinalNote')).toBeInTheDocument();
+    expect(within(finalCta).getByText('landing.heroCta').closest('a')).toHaveAttribute('href', '/login');
   });
 });

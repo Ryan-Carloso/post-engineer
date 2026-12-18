@@ -1,18 +1,16 @@
 'use client';
 
-import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
-import { ArrowLeft, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import {
   usePostDetailQuery,
   useDeleteSlotMutation,
   type SlotDetailPayload,
   type PostDetail,
 } from '@/lib/api';
-import { Badge } from '@/components/ui/badge';
 import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
 import {
@@ -33,11 +31,12 @@ import { usePostAccountCards, type AccountCardData } from './account-cards';
 import type { PublishLink } from '@/lib/publish-links';
 import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
-import { useCopyText } from '@/lib/use-copy-text';
-import { Button } from '@/components/ui/button';
 import { useAccessQuery } from '@/lib/access-query';
 import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { PostFailureNotice } from './post-failure-notice';
+import { DetailHeader } from './detail-header';
+import { DetailNotFound } from './detail-not-found';
+import { PostIdSection } from './post-id-section';
 import { FirstCommentSection } from './first-comment-section';
 import { ApprovalSection } from './approval-section';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
@@ -140,104 +139,6 @@ export default function PostDetailPage() {
     </BoneyardSkeleton>
   );
 }
-
-const DetailHeader = ({
-  title,
-  canEdit,
-  statusLabel,
-  statusStyle,
-  statusDetail = null,
-  celebrating = false,
-}: {
-  title: string;
-  canEdit: boolean;
-  statusLabel: string;
-  statusStyle: string;
-  statusDetail?: string | null;
-  celebrating?: boolean;
-}) => {
-  const { t } = useI18n();
-  const handleEdit = (): void => {
-    document.dispatchEvent(new CustomEvent('post:edit-request'));
-  };
-  const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <Link
-          href="/posts"
-          aria-label={t('posts.back')}
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-input bg-card text-primary hover:bg-background"
-        >
-          <ArrowLeft className="size-4" />
-        </Link>
-        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-violet-600 text-sm font-bold text-white">
-          {initials}
-        </span>
-        <div>
-          <h1 className="text-xl font-bold tracking-[-0.02em] text-primary">{title}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="relative inline-flex">
-              <Badge variant="outline" className={`border-transparent font-bold ${statusStyle}`}>
-                {statusLabel}
-              </Badge>
-              {celebrating && <PublishedSuccess />}
-            </span>
-            {statusDetail !== null && <span className="text-sm text-muted-foreground">{statusDetail}</span>}
-          </div>
-        </div>
-      </div>
-      {canEdit && (
-        <Button type="button" size="sm" variant="secondary" className="rounded-full bg-white/10 px-5 text-primary hover:bg-white/15" data-testid="detail-header-edit" onClick={handleEdit}>
-          {t('posts.editShort')}
-        </Button>
-      )}
-    </div>
-  );
-};
-
-
-const PublishedSuccess = () => (
-  <span
-    data-testid="published-success"
-    aria-hidden
-    className="published-success pointer-events-none absolute inset-0 motion-reduce:animate-none"
-  >
-    <span className="published-success-ring absolute inset-0 rounded-full border-2 border-green-400" />
-    <span className="published-success-check absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-green-500 text-black shadow">
-      <Check className="size-3.5" strokeWidth={3.5} />
-    </span>
-    {['-left-2 top-0 bg-green-400', 'left-1/4 -top-3 bg-amber-300', 'right-1/4 -top-3 bg-sky-400', '-right-3 bottom-0 bg-violet-400', 'left-1/2 -bottom-3 bg-green-300'].map((position) => (
-      <span key={position} className={`published-success-dot absolute size-1.5 rounded-full ${position}`} />
-    ))}
-  </span>
-);
-
-export const PostIdSection = ({ postId }: { postId: string }) => {
-  const { t } = useI18n();
-  const { copied, copy } = useCopyText();
-
-  return (
-    <section aria-label={t('posts.postIdLabel')} className="mt-6">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.postIdLabel')}</p>
-      <div className="mt-2 flex items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-xl border border-input bg-secondary px-3 py-2 font-mono text-sm text-primary">
-          {postId}
-        </code>
-        <button
-          type="button"
-          onClick={() => copy(postId)}
-          aria-label={t('posts.copyPostId')}
-          className="shrink-0 rounded-xl border border-input bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-background"
-        >
-          {copied ? t('posts.copied') : t('posts.copy')}
-        </button>
-      </div>
-    </section>
-  );
-};
-
-
 
 export const SlotDetail = ({
   slot,
@@ -443,34 +344,3 @@ export const SlotDetail = ({
   );
 };
 
-const DetailNotFound = ({
-  message,
-  detail,
-  onRetry,
-}: {
-  message?: string;
-  detail?: string;
-  onRetry?: () => void;
-}) => {
-  const { t } = useI18n();
-  return (
-    <div className="mx-auto max-w-3xl py-16 text-center">
-      <p className="text-sm font-semibold text-primary">{message ?? t('posts.notFound')}</p>
-      {detail !== undefined && detail !== '' && (
-        <p className="mx-auto mt-3 max-w-xl font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
-          {detail}
-        </p>
-      )}
-      <div className="mt-4 flex items-center justify-center gap-3">
-        <Button asChild size="sm">
-          <Link href="/posts">{t('posts.back')}</Link>
-        </Button>
-        {onRetry !== undefined && (
-          <Button type="button" size="sm" variant="outline" onClick={onRetry}>
-            {t('posts.detailRetry')}
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-};

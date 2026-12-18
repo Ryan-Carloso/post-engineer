@@ -143,6 +143,17 @@ describe('listing order', () => {
     expect((await listPublicUserPrompts(db.client)).map((row) => row.slug)).toEqual(['newest', 'alpha', 'mike', 'zeta']);
     expect((await listOwnUserPrompts(db.client, ALICE)).map((row) => row.slug)).toEqual(['newest', 'mike', 'zeta']);
   });
+
+  it('lists without selecting the body column', async () => {
+    const db = createFakeUserPromptsDb([
+      { owner_id: ALICE, slug: 'mine', title: 'Mine', body: 'full prompt text', visibility: 'public' },
+    ]);
+    await listOwnUserPrompts(db.client, ALICE);
+    await listPublicUserPrompts(db.client);
+    const listQueries = db.queries.filter((query) => query.startsWith('select ') && !query.startsWith('select slug'));
+    expect(listQueries.length).toBeGreaterThan(0);
+    expect(listQueries.every((query) => !query.includes(' body'))).toBe(true);
+  });
 });
 
 describe('database failures', () => {

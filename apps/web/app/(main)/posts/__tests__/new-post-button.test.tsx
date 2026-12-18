@@ -13,7 +13,8 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 import { NEW_POST_HREF, NewPostButton } from '../day-section';
-import { postsCalendarStrings } from '@/lib/i18n/posts-calendar-i18n';
+import { postsCalendarStrings as postsCalendarStringsEn } from '@/lib/i18n/locales/en/posts-calendar';
+import { postsCalendarStrings as postsCalendarStringsPt } from '@/lib/i18n/locales/pt/posts-calendar';
 
 describe('NewPostButton', () => {
   it('is a link to the web composer with the New post label', () => {
@@ -25,16 +26,16 @@ describe('NewPostButton', () => {
 
 
   it('says the calendar lists web and agent posts, and keeps the locales in sync', () => {
-    expect(postsCalendarStrings.pt.posts.subtitle).toBe(
+    expect(postsCalendarStringsPt.posts.subtitle).toBe(
       'Calendário das publicações feitas pela web e pelo seu agente no MCP.',
     );
-    expect(postsCalendarStrings.en.posts.subtitle).toBe(
+    expect(postsCalendarStringsEn.posts.subtitle).toBe(
       'Calendar of the posts made on the web and by your agent through the MCP.',
     );
-    expect(Object.keys(postsCalendarStrings.pt.posts).sort()).toEqual(
-      Object.keys(postsCalendarStrings.en.posts).sort(),
+    expect(Object.keys(postsCalendarStringsPt.posts).sort()).toEqual(
+      Object.keys(postsCalendarStringsEn.posts).sort(),
     );
-    for (const key of Object.keys(postsCalendarStrings.pt.posts)) {
+    for (const key of Object.keys(postsCalendarStringsPt.posts)) {
       expect(key).not.toMatch(/^mcpOnboard/);
     }
   });

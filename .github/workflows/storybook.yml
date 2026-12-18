@@ -1,0 +1,152 @@
+name: Storybook preview
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'shared/contracts/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/storybook.yml'
+      - '.github/scripts/storybook-publish/**'
+      - '.github/actions/setup-pnpm/**'
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - 'apps/web/**'
+      - 'shared/contracts/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/storybook.yml'
+      - '.github/scripts/storybook-publish/**'
+      - '.github/actions/setup-pnpm/**'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "'main' or a pull request number to backfill a preview for"
+        required: true
+        default: 'main'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish-storybook-preview:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
+      (github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: storybook-pages
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Resolve preview target
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PREVIEW_INPUT: ${{ inputs.preview }}
+        run: |
+          set -euo pipefail
+          dest="main"
+          ref=""
+          pr=""
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            dest="pr-${PR_NUMBER}"
+            pr="${PR_NUMBER}"
+          elif [ "${EVENT_NAME}" = "workflow_dispatch" ] && [ "${PREVIEW_INPUT}" != "main" ]; then
+            dest="pr-${PREVIEW_INPUT}"
+            ref="refs/pull/${PREVIEW_INPUT}/head"
+            pr="${PREVIEW_INPUT}"
+          fi
+          {
+            echo "dest=${dest}"
+            echo "ref=${ref}"
+            echo "pr=${pr}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.target.outputs.ref }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Build MCP package
+        run: pnpm --filter post-engineer-mcp build
+
+      - name: Build static Storybook
+        working-directory: apps/web
+        run: pnpm exec storybook build --output-dir "$RUNNER_TEMP/storybook-static"
+
+      - name: Publish preview to GitHub Pages branch
+        env:
+          DEST: ${{ steps.target.outputs.dest }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          label="$(git rev-parse --short HEAD)"
+          STORYBOOK_PAGES_REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" \
+            bash .github/scripts/storybook-publish/publish.sh publish "$DEST" "$RUNNER_TEMP/storybook-static" "$label"
+
+      - name: Comment preview link on the pull request
+        if: steps.target.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.target.outputs.pr }}
+          DEST: ${{ steps.target.outputs.dest }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          owner="${REPO%%/*}"
+          repo="${REPO##*/}"
+          url="https://${owner}.github.io/${repo}/${DEST}/"
+          marker="<!-- storybook-preview -->"
+          body="${marker}
+          Storybook preview for this pull request: ${url}"
+          existing="$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate --jq "map(select(.body | startswith(\"${marker}\"))) | .[0].id // empty")"
+          if [ -n "${existing}" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${existing}" -f body="${body}" >/dev/null
+          else
+            gh api -X POST "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="${body}" >/dev/null
+          fi
+          echo "preview link posted: ${url}"
+
+  cleanup-storybook-preview:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: storybook-pages
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+
+      - name: Remove pull request preview
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -f .github/scripts/storybook-publish/publish.sh ]; then
+            STORYBOOK_PAGES_REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" \
+              bash .github/scripts/storybook-publish/publish.sh cleanup "pr-${PR_NUMBER}"
+          else
+            echo "publish script not on main yet; nothing to clean up"
+          fi

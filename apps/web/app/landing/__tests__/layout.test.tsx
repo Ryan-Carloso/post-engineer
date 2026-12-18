@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
-import { ptDictionary } from '@/lib/i18n/pt';
+import { ptDictionary } from '@/lib/i18n';
 import { buildFaqJsonLd } from '@/lib/seo';
 import { LANDING_FAQ_ENTRIES } from '../faq-entries';
 import LandingLayout from '../layout';

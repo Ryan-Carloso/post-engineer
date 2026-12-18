@@ -10,14 +10,6 @@ vi.mock('@/lib/social-accounts', () => ({
   getEncryptedTokensByIds: vi.fn(),
 }));
 
-vi.mock('next/server', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('next/server')>();
-  return {
-    ...actual,
-    after: vi.fn((task: unknown) => { if (typeof task === 'function') void task(); }),
-  };
-});
-
 vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/account-profile-sync')>();
   return {
@@ -46,8 +38,8 @@ vi.mock('@/lib/persona-publishing-accounts', () => ({
   listAccountBoundPersonaIds: vi.fn(),
 }));
 
-import { after } from 'next/server';
 import { recordProfileSyncFailure } from '@/lib/account-profile-sync';
+import { finishProfileSync, startProfileSync } from '@/lib/profile-sync-guard';
 import { GET, DELETE } from '@/app/api/account/route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -55,9 +47,7 @@ import { resolveApiKey } from '@/lib/api-keys';
 import { listSocialAccounts, deleteSocialAccount, getEncryptedTokensByIds, type SocialAccountRecord } from '@/lib/social-accounts';
 import { syncAccountProfile } from '@/lib/account-profile-sync';
 import { DisconnectAccountResponseSchema, ListSocialAccountsResponseSchema } from '@/lib/contracts/accounts';
-import { TokenDecryptError } from '@/lib/token-crypto';
-import { TIMEOUT_CONFIG } from '@/lib/timeout';
-import { AccountNotFoundError, TimeoutError } from '@/lib/errors';
+import { TimeoutError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
 import { listAccountBoundPersonaIds } from '@/lib/persona-publishing-accounts';
@@ -161,42 +151,22 @@ describe('GET /api/account', () => {
     expect(body.accounts[0].lastUsed).toBe(new Date('2024-01-01T00:00:00.000Z').getTime());
   });
 
-  it('reads every account ciphertext once and hands it to the profile sync', async () => {
-    mockSession();
-    const one = { id: 'rec-1', provider: 'instagram', providerAccountId: 'ig-1', accountName: 'one', createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {} };
-    const two = { id: 'rec-2', provider: 'youtube', providerAccountId: 'yt-1', accountName: 'two', createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {} };
-    vi.mocked(listSocialAccounts).mockResolvedValue([one, two] as never);
-    const tokensById = new Map([['rec-1', 'e1'], ['rec-2', 'e2']]);
-    vi.mocked(getEncryptedTokensByIds).mockResolvedValue(tokensById);
-
-    await GET(new Request('http://localhost/api/account'));
-
-    await vi.waitFor(() => {
-      expect(getEncryptedTokensByIds).toHaveBeenCalledTimes(1);
-    });
-    expect(vi.mocked(getEncryptedTokensByIds).mock.calls[0]?.[2]).toEqual(['rec-1', 'rec-2']);
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', one, expect.objectContaining({ tokensById }));
-    });
-    expect(syncAccountProfile).toHaveBeenCalledTimes(2);
-  });
-
-  it('reports refreshPending when the read queues a profile sync', async () => {
+  it('does not sync or decrypt profiles on a plain read', async () => {
     mockSession();
     const stale = {
-      id: 'rec-pending', provider: 'instagram', providerAccountId: 'ig-pending', accountName: 'pending_handle',
+      id: 'rec-read-only', provider: 'instagram', providerAccountId: 'ig-read-only', accountName: 'stale_handle',
       createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([stale] as never);
-    vi.mocked(syncAccountProfile).mockResolvedValue(stale as never);
 
     const res = await GET(new Request('http://localhost/api/account'));
+
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { refreshPending?: boolean };
+    const body = (await res.json()) as { refreshPending?: boolean; accounts: Array<{ username: string }> };
     expect(body.refreshPending).toBe(true);
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
-    });
+    expect(body.accounts[0]?.username).toBe('stale_handle');
+    expect(syncAccountProfile).not.toHaveBeenCalled();
+    expect(getEncryptedTokensByIds).not.toHaveBeenCalled();
   });
 
   it('reports no refreshPending for a fresh profile or an explicit refresh', async () => {
@@ -229,36 +199,6 @@ describe('GET /api/account', () => {
     };
     expect(refreshedBody.accounts.map((account) => account.recordId)).toEqual(['rec-stale-explicit']);
     expect(refreshedBody.refreshPending).toBe(false);
-  });
-
-  it('reports refreshPending while the queued profile sync is still running', async () => {
-    mockSession();
-    const stored = {
-      id: 'rec-inflight', provider: 'instagram', providerAccountId: 'ig-inflight', accountName: 'inflight_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {} as Record<string, unknown>,
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
-    let finishSync: () => void = () => undefined;
-    vi.mocked(syncAccountProfile).mockImplementation(() => new Promise((resolve) => {
-      finishSync = () => resolve(stored as never);
-    }));
-
-    const stale = await GET(new Request('http://localhost/api/account'));
-    const staleBody = (await stale.json()) as { refreshPending?: boolean };
-    expect(staleBody.refreshPending).toBe(true);
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
-    });
-
-    const during = await GET(new Request('http://localhost/api/account'));
-    const duringBody = (await during.json()) as { refreshPending?: boolean };
-    expect(duringBody.refreshPending).toBe(true);
-    expect(syncAccountProfile).toHaveBeenCalledTimes(1);
-
-    finishSync();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
   });
 
   it('holds the in-flight guard while an explicit refresh runs', async () => {
@@ -326,174 +266,6 @@ describe('GET /api/account', () => {
     expect(recordProfileSyncFailure).toHaveBeenCalledWith(expect.anything(), 'u-timeout', stale, timeout);
   });
 
-  it('returns the stored Instagram profile, then the refreshed one on the next read', async () => {
-    mockSession();
-    const stored = {
-      id: 'rec-3', provider: 'instagram', providerAccountId: 'ig-3', accountName: 'old_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: { profilePictureUrl: 'https://x.test/old.jpg' },
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
-    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, record: SocialAccountRecord) => {
-      const refreshed = {
-        ...record, accountName: 'new_handle', accountMetadata: { ...record.accountMetadata, profilePictureUrl: 'https://x.test/new.jpg' },
-      };
-      Object.assign(stored, refreshed);
-      return refreshed as never;
-    });
-
-    const res = await GET(new Request('http://localhost/api/account'));
-    const body = (await res.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
-    expect(body.accounts[0].username).toBe('old_handle');
-    expect(body.accounts[0].profilePictureUrl).toBe('https://x.test/old.jpg');
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', stored, expect.objectContaining({ force: false }));
-    });
-
-    const again = await GET(new Request('http://localhost/api/account'));
-    const next = (await again.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
-    expect(next.accounts[0].username).toBe('new_handle');
-    expect(next.accounts[0].profilePictureUrl).toBe('https://x.test/new.jpg');
-  });
-
-  it('keeps the stored Instagram profile when the sync fails', async () => {
-    mockSession();
-    vi.mocked(listSocialAccounts).mockResolvedValue([{
-      id: 'rec-4', provider: 'instagram', providerAccountId: 'ig-4', accountName: 'kept_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    }] as never);
-    const syncError = new Error('token revoked');
-    vi.mocked(syncAccountProfile).mockRejectedValue(syncError);
-    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
-
-    try {
-      const res = await GET(new Request('http://localhost/api/account'));
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as { accounts: Array<{ username: string }> };
-      expect(body.accounts[0].username).toBe('kept_handle');
-      await vi.waitFor(() => {
-        expect(errorSpy).toHaveBeenCalledWith(
-          '[ACCOUNT] Profile sync failed, keeping the stored profile',
-          syncError,
-          { recordId: 'rec-4', provider: 'instagram' },
-        );
-      });
-    } finally {
-      errorSpy.mockRestore();
-    }
-  });
-
-  it('keeps the first response ok when the background sync fails with a credential error, then flags that row', async () => {
-    mockSession();
-    const broken = {
-      id: 'rec-broken', provider: 'youtube', providerAccountId: 'chan-broken', accountName: 'Broken Channel',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    const healthy = {
-      id: 'rec-ok', provider: 'instagram', providerAccountId: 'ig-ok', accountName: 'ok_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([broken, healthy] as never);
-    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      if (rec.id === 'rec-broken') {
-        rec.accountMetadata.profileSyncFailedAt = new Date().toISOString();
-        rec.accountMetadata.profileSyncFailedReason = 'token_undecryptable';
-        throw new TokenDecryptError('Invalid authentication tag length: 2');
-      }
-      return rec;
-    });
-    vi.mocked(recordProfileSyncFailure).mockClear();
-
-    const res = await GET(new Request('http://localhost/api/account'));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
-    expect(body.accounts).toHaveLength(2);
-    expect(body.accounts.find((account) => account.recordId === 'rec-broken')?.status).toBe('ok');
-    expect(body.accounts.find((account) => account.recordId === 'rec-ok')?.status).toBe('ok');
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledTimes(2);
-    });
-    expect(recordProfileSyncFailure).not.toHaveBeenCalled();
-
-    const again = await GET(new Request('http://localhost/api/account'));
-    const next = (await again.json()) as { accounts: Array<{ recordId: string; status?: string }> };
-    expect(next.accounts.find((account) => account.recordId === 'rec-broken')?.status).toBe('error');
-    expect(next.accounts.find((account) => account.recordId === 'rec-ok')?.status).toBe('ok');
-  });
-
-  it('keeps Rumble, 3Speak and LinkedIn-org rows ok on the first response when their background sync fails', async () => {
-    mockSession();
-    const rumble = {
-      id: 'rec-rumble', provider: 'rumble', providerAccountId: 'chan-1', accountName: 'chan-1',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    const threespeak = {
-      id: 'rec-3speak', provider: '3speak', providerAccountId: 'alice', accountName: 'alice',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    const linkedinOrg = {
-      id: 'rec-li-org', provider: 'linkedin', providerAccountId: 'urn:li:organization:123', accountName: 'Company Inc',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: { kind: 'organization', name: 'Company Inc' },
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([rumble, threespeak, linkedinOrg] as never);
-    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      if (rec.id === 'rec-li-org') return rec;
-      throw new TokenDecryptError('Invalid authentication tag length: 2');
-    });
-    const syncErrors = vi.fn();
-    const errorSpy = vi.spyOn(logger, 'error').mockImplementation((message: string, error?: unknown, context?: unknown) => {
-      if (message === '[ACCOUNT] Profile sync failed, keeping the stored profile') syncErrors(error, context);
-      return 'test-log-id';
-    });
-
-    const res = await GET(new Request('http://localhost/api/account'));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
-    expect(body.accounts).toHaveLength(3);
-    expect(body.accounts.find((account) => account.recordId === 'rec-rumble')?.status).toBe('ok');
-    expect(body.accounts.find((account) => account.recordId === 'rec-3speak')?.status).toBe('ok');
-    expect(body.accounts.find((account) => account.recordId === 'rec-li-org')?.status).toBe('ok');
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledTimes(3);
-    });
-    expect(syncErrors).toHaveBeenCalledTimes(2);
-    expect(syncErrors).toHaveBeenCalledWith(expect.any(TokenDecryptError), { recordId: 'rec-rumble', provider: 'rumble' });
-    expect(syncErrors).toHaveBeenCalledWith(expect.any(TokenDecryptError), { recordId: 'rec-3speak', provider: '3speak' });
-    errorSpy.mockRestore();
-  });
-
-  it('keeps revoked credentials ok on the first response while the background sync runs', async () => {
-    mockSession();
-    const revoked401 = {
-      id: 'rec-401', provider: 'youtube', providerAccountId: 'chan-401', accountName: 'Revoked 401',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    const revokedBsky = {
-      id: 'rec-bsky', provider: 'bluesky', providerAccountId: 'did:plc:dead', accountName: 'dead.bsky.social',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([revoked401, revokedBsky] as never);
-    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      rec.accountMetadata.profileSyncFailedAt = new Date().toISOString();
-      rec.accountMetadata.profileSyncFailedReason = 'unauthorized';
-      if (rec.id === 'rec-401') throw Object.assign(new Error('YOUTUBE_CHANNEL_FAILED: status 401'), { status: 401 });
-      throw Object.assign(new Error('invalid_credentials'), { name: 'BlueskyError', code: 'invalid_credentials' });
-    });
-
-    const res = await GET(new Request('http://localhost/api/account'));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
-    expect(body.accounts.find((account) => account.recordId === 'rec-401')?.status).toBe('ok');
-    expect(body.accounts.find((account) => account.recordId === 'rec-bsky')?.status).toBe('ok');
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledTimes(2);
-    });
-
-    const again = await GET(new Request('http://localhost/api/account'));
-    const next = (await again.json()) as { accounts: Array<{ recordId: string; status?: string }> };
-    expect(next.accounts.find((account) => account.recordId === 'rec-401')?.status).toBe('error');
-    expect(next.accounts.find((account) => account.recordId === 'rec-bsky')?.status).toBe('error');
-  });
-
   it('keeps a row flagged while the failure cooldown holds a dead credential, and only then', async () => {
     mockSession();
     const recent = new Date(Date.now() - 10 * 60 * 1000).toISOString();
@@ -516,97 +288,6 @@ describe('GET /api/account', () => {
     expect(status('rec-held-decrypt')).toBe('error');
     expect(status('rec-held-transient')).toBe('ok');
     expect(status('rec-expired-401')).toBe('ok');
-  });
-
-  it('leaves transient sync failures unflagged so the card keeps its disconnect action', async () => {
-    mockSession();
-    const outage = {
-      id: 'rec-502', provider: 'threads', providerAccountId: '42', accountName: 'ana',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    const dbHiccup = {
-      id: 'rec-db', provider: 'youtube', providerAccountId: 'chan-db', accountName: 'DB Channel',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    const unknown = {
-      id: 'rec-unknown', provider: 'instagram', providerAccountId: 'ig-x', accountName: 'unknown_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([outage, dbHiccup, unknown] as never);
-    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      if (rec.id === 'rec-502') throw Object.assign(new Error('THREADS_PROFILE_FAILED: status 502'), { status: 502 });
-      if (rec.id === 'rec-db') throw new Error('Failed to get social account: connection refused');
-      throw new Error('boom');
-    });
-
-    const res = await GET(new Request('http://localhost/api/account'));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
-    expect(body.accounts).toHaveLength(3);
-    expect(body.accounts.find((account) => account.recordId === 'rec-502')?.status).toBe('ok');
-    expect(body.accounts.find((account) => account.recordId === 'rec-db')?.status).toBe('ok');
-    expect(body.accounts.find((account) => account.recordId === 'rec-unknown')?.status).toBe('ok');
-  });
-
-  it('marks a persisted needs_reconnect row as error even when profile sync succeeds', async () => {
-    mockSession();
-    const dead = {
-      id: 'rec-dead', provider: 'bluesky', providerAccountId: 'did:plc:dead', accountName: 'dead.bsky.social',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {}, needsReconnect: true,
-    };
-    const healthy = {
-      id: 'rec-ok', provider: 'youtube', providerAccountId: 'chan-ok', accountName: 'Healthy',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {}, needsReconnect: false,
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([dead, healthy] as never);
-
-    const res = await GET(new Request('http://localhost/api/account'));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string; handle?: string }> };
-    expect(body.accounts.find((account) => account.recordId === 'rec-dead')?.status).toBe('error');
-    expect(body.accounts.find((account) => account.recordId === 'rec-ok')?.status).toBe('ok');
-    expect(JSON.stringify(body)).not.toContain('invalid_credentials');
-  });
-
-  it('leaves a row deleted mid-list unflagged: a missing row is not a dead token', async () => {
-    mockSession();
-    vi.mocked(listSocialAccounts).mockResolvedValue([{
-      id: 'rec-gone', provider: 'youtube', providerAccountId: 'chan-gone', accountName: 'Gone Channel',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    }] as never);
-    vi.mocked(syncAccountProfile).mockRejectedValue(
-      new AccountNotFoundError('Social account not found for youtube/chan-gone'),
-    );
-
-    const res = await GET(new Request('http://localhost/api/account'));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
-    expect(body.accounts).toHaveLength(1);
-    expect(body.accounts[0].status).toBe('ok');
-  });
-
-  it('logs the original sync error as the cause, not its message string', async () => {
-    mockSession();
-    vi.mocked(listSocialAccounts).mockResolvedValue([{
-      id: 'rec-yt', provider: 'youtube', providerAccountId: 'chan-9', accountName: 'kept_channel',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    }] as never);
-    const syncError = new Error('Invalid authentication tag length: 2');
-    vi.mocked(syncAccountProfile).mockRejectedValue(syncError);
-    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
-    try {
-      const res = await GET(new Request('http://localhost/api/account'));
-      expect(res.status).toBe(200);
-      await vi.waitFor(() => {
-        expect(errorSpy).toHaveBeenCalledWith(
-          '[ACCOUNT] Profile sync failed, keeping the stored profile',
-          syncError,
-          { recordId: 'rec-yt', provider: 'youtube' },
-        );
-      });
-    } finally {
-      errorSpy.mockRestore();
-    }
   });
 
   it('maps bluesky accounts with did and handle (nao vira instagram)', async () => {
@@ -764,36 +445,6 @@ describe('GET /api/account', () => {
     expect(listSocialAccounts).not.toHaveBeenCalled();
   });
 
-  it('responds before the background sync finishes, then frees the in-flight guard', async () => {
-    mockSession('u-gate');
-    const stored = {
-      id: 'rec-gate', provider: 'instagram', providerAccountId: 'ig-gate', accountName: 'gate_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
-    const releases: Array<() => void> = [];
-    vi.mocked(syncAccountProfile).mockImplementation((_supabase: unknown, _userId: string, rec: SocialAccountRecord) =>
-      new Promise<SocialAccountRecord>((resolve) => {
-        releases.push(() => resolve(rec));
-      }),
-    );
-
-    const res = await GET(new Request('http://localhost/api/account'));
-    expect(res.status).toBe(200);
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
-    });
-    expect(releases).toHaveLength(1);
-    const body = (await res.json()) as { accounts: Array<{ username: string }> };
-    expect(body.accounts[0]?.username).toBe('gate_handle');
-
-    releases[0]?.();
-    await vi.waitFor(async () => {
-      await GET(new Request('http://localhost/api/account'));
-      expect(syncAccountProfile).toHaveBeenCalledTimes(2);
-    }, { timeout: 5_000 });
-  });
-
   it('returns the refreshed profile in the same response for an explicit refresh', async () => {
     mockSession();
     const stored = {
@@ -837,47 +488,23 @@ describe('GET /api/account', () => {
     }
   });
 
-  it('does not drop an explicit refresh while a sync is in flight, and still skips duplicate reads', async () => {
+  it('does not drop an explicit refresh while a sync is in flight', async () => {
     mockSession();
     const stored = {
       id: 'rec-flight', provider: 'instagram', providerAccountId: 'ig-flight', accountName: 'flight_handle',
       createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
-    let syncCalls = 0;
-    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      syncCalls += 1;
-      if (syncCalls === 1) return new Promise<SocialAccountRecord>(() => undefined);
-      return rec as never;
-    });
-    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
-    vi.useFakeTimers();
+    const heldToken = startProfileSync('u1', Date.now());
+    expect(heldToken).not.toBeNull();
     try {
-      await GET(new Request('http://localhost/api/account'));
-      await vi.advanceTimersByTimeAsync(0);
-      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
-
-      await GET(new Request('http://localhost/api/account'));
-      await vi.advanceTimersByTimeAsync(0);
-      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
-
-      const refreshed = await GET(new Request('http://localhost/api/account?refresh=1'));
-      await vi.advanceTimersByTimeAsync(0);
-      expect(refreshed.status).toBe(200);
-      expect(syncAccountProfile).toHaveBeenCalledTimes(2);
-      expect(syncAccountProfile).toHaveBeenLastCalledWith(
+      const res = await GET(new Request('http://localhost/api/account?refresh=1'));
+      expect(res.status).toBe(200);
+      expect(syncAccountProfile).toHaveBeenCalledWith(
         expect.anything(), 'u1', stored, expect.objectContaining({ force: true }),
       );
-
-      await vi.advanceTimersByTimeAsync(15_000);
-      expect(errorSpy).toHaveBeenCalledWith(
-        '[ACCOUNT] Profile sync failed, keeping the stored profile',
-        expect.objectContaining({ name: 'TimeoutError' }),
-        { recordId: 'rec-flight', provider: 'instagram' },
-      );
     } finally {
-      vi.useRealTimers();
-      errorSpy.mockRestore();
+      if (heldToken !== null) finishProfileSync('u1', heldToken);
     }
   });
 
@@ -915,56 +542,20 @@ describe('GET /api/account', () => {
     expect(getEncryptedTokensByIds).not.toHaveBeenCalled();
   });
 
-  it('reports pending and queues a credential check for a stale probe-only row', async () => {
+  it('reports pending without a credential check for a stale probe-only row', async () => {
     mockSession('u-probe');
     const probeOnly = {
       id: 'rec-telegram', provider: 'telegram', providerAccountId: 'tg-1', accountName: 'probe_handle',
       createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([probeOnly] as never);
-    vi.mocked(syncAccountProfile).mockResolvedValue(probeOnly as never);
 
     const res = await GET(new Request('http://localhost/api/account'));
 
     const body = (await res.json()) as { refreshPending?: boolean };
     expect(body.refreshPending).toBe(true);
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledWith(
-        expect.anything(),
-        'u-probe',
-        expect.objectContaining({ provider: 'telegram' }),
-        expect.objectContaining({ force: false }),
-      );
-    });
-  });
-
-  it('reports the dead credential on the next read once the queued probe writes its marker', async () => {
-    mockSession('u-probe-dead');
-    const probeOnly = {
-      id: 'rec-telegram-dead', provider: 'telegram', providerAccountId: 'tg-3', accountName: 'probe_dead',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {} as Record<string, unknown>,
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([probeOnly] as never);
-
-    const first = await GET(new Request('http://localhost/api/account'));
-    expect(((await first.json()) as { refreshPending?: boolean }).refreshPending).toBe(true);
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
-    });
-
-    probeOnly.accountMetadata.profileSyncFailedAt = new Date().toISOString();
-    probeOnly.accountMetadata.profileSyncFailedReason = 'TokenDecryptError';
-
-    await vi.waitFor(async () => {
-      const second = await GET(new Request('http://localhost/api/account'));
-      const body = (await second.json()) as {
-        refreshPending?: boolean;
-        accounts: Array<{ recordId: string; status: string }>;
-      };
-      expect(body.refreshPending).toBe(false);
-      expect(body.accounts.find((account) => account.recordId === 'rec-telegram-dead')?.status).toBe('error');
-    });
-    expect(syncAccountProfile).toHaveBeenCalledTimes(1);
+    expect(syncAccountProfile).not.toHaveBeenCalled();
+    expect(getEncryptedTokensByIds).not.toHaveBeenCalled();
   });
 
   it('queues nothing for a probe-only row whose credential check is fresh', async () => {
@@ -982,134 +573,6 @@ describe('GET /api/account', () => {
     expect(body.refreshPending).toBe(false);
     expect(syncAccountProfile).not.toHaveBeenCalled();
     expect(getEncryptedTokensByIds).not.toHaveBeenCalled();
-  });
-
-  it('starts a new sync once a dropped background callback goes stale', async () => {
-    mockSession();
-    const stored = {
-      id: 'rec-dropped', provider: 'instagram', providerAccountId: 'ig-dropped', accountName: 'dropped_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
-    vi.mocked(syncAccountProfile).mockResolvedValue(stored as never);
-
-    vi.useFakeTimers();
-    try {
-      vi.mocked(after).mockImplementation(() => undefined);
-      await GET(new Request('http://localhost/api/account'));
-      await vi.advanceTimersByTimeAsync(0);
-      expect(syncAccountProfile).not.toHaveBeenCalled();
-
-      vi.setSystemTime(Date.now() + 2 * TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT + 5_000 + 1);
-      vi.mocked(after).mockImplementation((task) => { if (typeof task === 'function') void task(); });
-      await GET(new Request('http://localhost/api/account'));
-      await vi.advanceTimersByTimeAsync(0);
-      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.mocked(after).mockImplementation((task) => { if (typeof task === 'function') void task(); });
-      vi.useRealTimers();
-    }
-  });
-
-  it('still syncs every account when the batched token read hangs', async () => {
-    mockSession();
-    const stored = {
-      id: 'rec-tokens', provider: 'instagram', providerAccountId: 'ig-tokens', accountName: 'token_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
-    vi.mocked(getEncryptedTokensByIds).mockImplementation(() => new Promise<never>(() => undefined));
-    vi.mocked(syncAccountProfile).mockResolvedValue(stored as never);
-    vi.useFakeTimers();
-    try {
-      const res = await GET(new Request('http://localhost/api/account'));
-      expect(res.status).toBe(200);
-
-      await vi.advanceTimersByTimeAsync(15_000);
-      expect(syncAccountProfile).toHaveBeenCalledWith(
-        expect.anything(), 'u1', stored, expect.objectContaining({ tokensById: undefined }),
-      );
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('keeps the stored profile when a single profile sync times out', async () => {
-    mockSession();
-    vi.mocked(listSocialAccounts).mockResolvedValue([{
-      id: 'rec-slow', provider: 'instagram', providerAccountId: 'ig-slow', accountName: 'slow_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    }] as never);
-    vi.mocked(syncAccountProfile).mockImplementation(() => new Promise<never>(() => {}));
-    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
-    vi.useFakeTimers();
-    try {
-      const pending = GET(new Request('http://localhost/api/account'));
-      const settled = vi.fn();
-      pending.then(settled, settled);
-      await vi.advanceTimersByTimeAsync(15_000);
-      expect(settled).toHaveBeenCalled();
-      const res = await pending;
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as { accounts: Array<{ username: string }> };
-      expect(body.accounts[0].username).toBe('slow_handle');
-      expect(errorSpy).toHaveBeenCalledWith(
-        '[ACCOUNT] Profile sync failed, keeping the stored profile',
-        expect.objectContaining({ name: 'TimeoutError', timeoutMs: 15_000 }),
-        { recordId: 'rec-slow', provider: 'instagram' },
-      );
-      expect(recordProfileSyncFailure).toHaveBeenCalledWith(
-        expect.anything(),
-        'u1',
-        expect.objectContaining({ id: 'rec-slow' }),
-        expect.objectContaining({ name: 'TimeoutError' }),
-      );
-    } finally {
-      vi.useRealTimers();
-      errorSpy.mockRestore();
-    }
-  });
-
-  it('returns both stored profiles at once while the stuck sync times out in the background', async () => {
-    mockSession();
-    const stuck = {
-      id: 'rec-stuck', provider: 'instagram', providerAccountId: 'ig-stuck', accountName: 'stuck_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    const fast = {
-      id: 'rec-fast', provider: 'instagram', providerAccountId: 'ig-fast', accountName: 'old_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
-    };
-    vi.mocked(listSocialAccounts).mockResolvedValue([stuck, fast] as never);
-    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      if (rec.id === 'rec-stuck') return new Promise<never>(() => {});
-      return { ...rec, accountName: 'fresh_handle', accountMetadata: { profilePictureUrl: 'https://x.test/fresh.jpg' } } as never;
-    });
-    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
-    vi.useFakeTimers();
-    try {
-      const pending = GET(new Request('http://localhost/api/account'));
-      const settled = vi.fn();
-      pending.then(settled, settled);
-      await vi.advanceTimersByTimeAsync(15_000);
-      expect(settled).toHaveBeenCalled();
-      const res = await pending;
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
-      expect(body.accounts).toHaveLength(2);
-      expect(body.accounts.map((account) => account.username)).toEqual(['stuck_handle', 'old_handle']);
-      expect(body.accounts.find((account) => account.username === 'fresh_handle')).toBeUndefined();
-      expect(errorSpy).toHaveBeenCalledWith(
-        '[ACCOUNT] Profile sync failed, keeping the stored profile',
-        expect.objectContaining({ name: 'TimeoutError', timeoutMs: 15_000 }),
-        { recordId: 'rec-stuck', provider: 'instagram' },
-      );
-      const stuckCall = vi.mocked(syncAccountProfile).mock.calls.find((call) => call[2].id === 'rec-stuck');
-      expect((stuckCall?.[3] as { signal?: AbortSignal } | undefined)?.signal?.aborted).toBe(true);
-    } finally {
-      vi.useRealTimers();
-      errorSpy.mockRestore();
-    }
   });
 
   it('returns 408 LIST_TIMEOUT when the list query times out', async () => {
