@@ -71,8 +71,7 @@ jobs:
               "origin/${GITHUB_BASE_REF}...HEAD" \
               -- 'apps/${{ matrix.app }}/**/*.ts' 'apps/${{ matrix.app }}/**/*.tsx' \
               | grep -v '/__tests__/' | grep -v '/cypress/' \
-              | grep -vE '^apps/web/lib/i18n/(en|pt)\.ts$' \
-              | grep -vE '^apps/web/lib/i18n/[^/]*-i18n(-[a-z]{2})?\.ts$' \
+              | grep -vE '^apps/web/lib/i18n/locales/(en|pt)/[^/]+\.ts$' \
               | grep -vE '^apps/web/(stories|\.storybook)/' \
               | grep -vE '\.(test|cy)\.tsx?$' | grep -vE '\.gen\.tsx?$' || true)"
             if [ -n "$files" ]; then

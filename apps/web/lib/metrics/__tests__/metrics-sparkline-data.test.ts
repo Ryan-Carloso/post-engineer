@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MetricsRowView } from '../metrics-query';
 import { bucketOverTime } from '../metrics-chart-data';
-import { metricsStrings } from '@/lib/i18n/metrics-i18n';
+import { metricsStrings as metricsStringsEn } from '@/lib/i18n/locales/en/metrics';
+import { metricsStrings as metricsStringsPt } from '@/lib/i18n/locales/pt/metrics';
 import { sparkline, sparklineTrend } from '../metrics-sparkline-data';
 
 function noon(day: number): string {
@@ -90,17 +91,18 @@ describe('sparklineTrend', () => {
 
 describe('sparkline hint copy', () => {
   it('names rising, flat, and falling across publish days in Portuguese and English', () => {
-    expect(metricsStrings.en.metrics.sparklineRising).toBe('Rising across publish days');
-    expect(metricsStrings.en.metrics.sparklineFlat).toBe('Flat across publish days');
-    expect(metricsStrings.en.metrics.sparklineFalling).toBe('Falling across publish days');
-    expect(metricsStrings.pt.metrics.sparklineRising).toBe('Em alta entre os dias de publicação');
-    expect(metricsStrings.pt.metrics.sparklineFlat).toBe('Estável entre os dias de publicação');
-    expect(metricsStrings.pt.metrics.sparklineFalling).toBe('Em queda entre os dias de publicação');
+    expect(metricsStringsEn.metrics.sparklineRising).toBe('Rising across publish days');
+    expect(metricsStringsEn.metrics.sparklineFlat).toBe('Flat across publish days');
+    expect(metricsStringsEn.metrics.sparklineFalling).toBe('Falling across publish days');
+    expect(metricsStringsPt.metrics.sparklineRising).toBe('Em alta entre os dias de publicação');
+    expect(metricsStringsPt.metrics.sparklineFlat).toBe('Estável entre os dias de publicação');
+    expect(metricsStringsPt.metrics.sparklineFalling).toBe('Em queda entre os dias de publicação');
+    const bothLocales = { en: metricsStringsEn, pt: metricsStringsPt };
     for (const locale of ['en', 'pt'] as const) {
       const hints = [
-        metricsStrings[locale].metrics.sparklineRising,
-        metricsStrings[locale].metrics.sparklineFlat,
-        metricsStrings[locale].metrics.sparklineFalling,
+        bothLocales[locale].metrics.sparklineRising,
+        bothLocales[locale].metrics.sparklineFlat,
+        bothLocales[locale].metrics.sparklineFalling,
       ];
       for (const hint of hints) {
         expect(hint.toLowerCase()).not.toContain('last 7');

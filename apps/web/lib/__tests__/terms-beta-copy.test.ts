@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BETA_SEATS, betaMonthlyPostLimitLabel } from '@/lib/beta-limits';
-import { legalI18nEn } from '@/lib/i18n/legal-i18n-en';
-import { legalI18nPt } from '@/lib/i18n/legal-i18n-pt';
+import { legalI18nEn } from '@/lib/i18n/locales/en/legal';
+import { legalI18nPt } from '@/lib/i18n/locales/pt/legal';
 
 describe('terms of use — beta paragraph matches the beta rules', () => {
   it('states the enforced seats and monthly post limit in English', () => {

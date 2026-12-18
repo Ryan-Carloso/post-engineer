@@ -1,0 +1,23 @@
+export const personaIdentityCardStrings = {
+  identityCard: {
+    sectionLabel: 'Identity card',
+    title: 'Fixed face and body traits',
+    note: "Optional. Your agent's image tool uses this card to keep the same face and body in every new photo; only the scene changes. It is advice for that tool, not a guarantee.",
+    consent: 'This card describes a real person\'s physical traits. Fill it in only with that person\'s consent. It is never shown in the persona list or on shared pages.',
+    descriptionLabel: 'Identity card (JSON)',
+    descriptionHint: 'Paste the card as JSON. The optional "defaults" object names a clothing style. A stored version 1 or 2 card loads as JSON too, and plain text is accepted as a shortcut for version 3.',
+    descriptionPlaceholder: '{"version": 3, "identity": {"description": "Deep-set brown eyes, straight nose, full lips, oval face, dark wavy hair, athletic build."}, "defaults": {"style": "business"}}',
+    limitHint: 'The description is at most 800 characters; the whole card is at most 4096 bytes.',
+    loading: 'Loading the identity card...',
+    loadError: 'We could not load the identity card.',
+    errNoTrait: 'The card must describe at least one face or body trait.',
+    errDescriptionMissing: 'The card must have a description.',
+    errOnePiece: 'A one-piece cannot be combined with a top or a bottom.',
+    errContent: 'Nude or sexualised clothing is not allowed in an outfit.',
+    errOutfitIdentity: 'A card outfit describes clothing only. Put face, hair, skin and body traits in the description.',
+    errField: 'A value is too long or has an invalid character. Shorten it and try again.',
+    errTooLarge: 'The identity card is too large to store. Shorten the description: accented and non-Latin characters take more space.',
+    errStyleOrOutfit: 'A card defaults object must name a clothing style or an outfit.',
+    errGeneric: 'The identity card is not valid. Check the JSON and try again.',
+  },
+};

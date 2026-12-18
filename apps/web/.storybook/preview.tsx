@@ -4,7 +4,10 @@ import { ThemeProvider } from 'next-themes';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { I18nProvider } from '../lib/i18n/provider';
+import { installStorybookApiMocks } from './api-mocks';
 import '../app/globals.css';
+
+installStorybookApiMocks();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },

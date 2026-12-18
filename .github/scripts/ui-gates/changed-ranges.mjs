@@ -2,7 +2,6 @@
 
 import { execFileSync } from 'node:child_process';
 import { isVendoredCalendarCN } from '../file-size/vendored-calendarcn.mjs';
-import { isVendoredUiDiff } from '../file-size/vendored-uidiff.mjs';
 import { filterCodeChanged } from './code-changed.mjs';
 
 const DEFAULT_MERGE_GAP = 3;
@@ -15,9 +14,7 @@ function arg(name) {
 
 export function isI18nStringTablePath(repoPath) {
   if (!repoPath.startsWith('apps/web/lib/i18n/')) return false;
-  const name = repoPath.slice('apps/web/lib/i18n/'.length);
-  if (name.includes('/')) return false;
-  return name === 'en.ts' || name === 'pt.ts' || /-i18n(-[a-z]{2})?\.ts$/.test(name);
+  return /^apps\/web\/lib\/i18n\/locales\/(en|pt)\/[^/]+\.ts$/.test(repoPath);
 }
 
 export function isTestishPath(repoPath) {
@@ -114,7 +111,7 @@ export function parseChangedRanges(
   flushFile();
 
   return [...files.values()].filter(
-    (entry) => (!filterTestish || !isTestishPath(entry.path)) && !isVendoredCalendarCN(entry.path) && !isVendoredUiDiff(entry.path),
+    (entry) => (!filterTestish || !isTestishPath(entry.path)) && !isVendoredCalendarCN(entry.path),
   );
 }
 
