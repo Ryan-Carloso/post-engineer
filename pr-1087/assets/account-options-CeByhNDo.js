@@ -1,1 +1,0 @@
-const e={youtube:"YouTube",instagram:"Instagram",linkedin:"LinkedIn",bluesky:"Bluesky",threads:"Threads",facebook:"Facebook",pinterest:"Pinterest","3speak":"3Speak",rumble:"Rumble",fanvue:"Fanvue",kick:"Kick",telegram:"Telegram"};export{e as P};

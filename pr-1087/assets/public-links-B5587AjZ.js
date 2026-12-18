@@ -1,1 +1,0 @@
-const s="https://github.com/Ryan-Carloso/post-engineer",e="https://discord.gg/ukmCXMCDJ",n="351962248268";function a(t){const o=`https://wa.me/${n}`;return t===void 0?o:`${o}?text=${encodeURIComponent(t)}`}export{e as D,s as G,a as w};
