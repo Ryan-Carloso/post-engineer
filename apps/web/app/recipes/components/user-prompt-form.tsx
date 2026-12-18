@@ -43,6 +43,7 @@ export default function UserPromptForm({
   }, []);
   const canSubmit = !pending && draft.title.trim().length > 0 && draft.prompt.trim().length > 0 && draft.kind !== '';
 
+
   const field =
     (name: keyof UserPromptFormInitial) =>
       (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {

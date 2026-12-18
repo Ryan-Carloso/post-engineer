@@ -29,6 +29,26 @@ const apiKeysBaseEn = {
   needHelp: 'Need help?',
   docsHelpMessage: 'Hi! I need help connecting my AI agent to Post Engineer via MCP.',
   installPromptTitle: 'Install prompt',
+  agentSetupLabel: 'Where will you use the MCP?',
+  agentSetupGptRemoteMcp: 'GPT (remote MCP)',
+  agentSetupGrokRemoteMcp: 'Grok (remote MCP)',
+  agentSetupClaudeCode: 'Claude Code',
+  agentSetupMuseCode: 'Muse Code',
+  agentSetupOpencode: 'OpenCode',
+  agentSetupOtherLocal: 'Other local agent',
+  agentSetupPromptTitle: 'Prompt for this agent',
+  agentSetupHintGptRemoteMcp:
+    'Remote GPT (ChatGPT): there is no prompt to paste and no API key. Steps: 1) add a connector pointing to https://post-engineer.com/mcp, 2) sign in to Post Engineer once with OAuth, 3) ask in the chat for what you need. The agent then reaches the same 25 tools over the internet, with no local install. That sign-in covers every persona on this account, including ones created later, and a remote agent cannot read files on this computer: send videos and images with publish_video create_upload (PUT the bytes to the signed URL), then complete_upload, then publish_upload or publish_existing.',
+  agentSetupHintGrokRemoteMcp:
+    'Remote Grok (xAI): there is no prompt to paste and no API key. Steps: 1) add a connector pointing to https://post-engineer.com/mcp in Grok connector settings, 2) sign in to Post Engineer once with OAuth, 3) ask in the chat for what you need. The agent then reaches the same 25 tools over the internet, with no local install. That sign-in covers every persona on this account, including ones created later, and a remote agent cannot read files on this computer: send videos and images with publish_video create_upload (PUT the bytes to the signed URL), then complete_upload, then publish_upload or publish_existing.',
+  agentSetupHintClaudeCode:
+    'Claude Code runs in the terminal, inside a project folder. Copy the prompt below into a session: it writes the local server into the project .mcp.json for you (mcpServers with command npx and args ["-y", "post-engineer-mcp@latest"]). Replace <MY_API_KEY> in POST_ENGINEER_API_KEY yourself and never paste the key into the chat. Once connected it runs locally, so it can also publish a local file directly with publish_video from_file.',
+  agentSetupHintMuseCode:
+    'Muse Code (Meta) runs locally in your workspace. Copy the prompt below into a Muse task: it adds the local server (npx -y post-engineer-mcp@latest) to the workspace MCP configuration, with the key in the POST_ENGINEER_API_KEY environment variable, replaced by you and never pasted into the chat. Because it runs on this computer, local actions such as publish_video from_file can use files from the working folder.',
+  agentSetupHintOpencode:
+    'OpenCode reads the project opencode.json. Copy the prompt below into a session: it declares the server as type local, with the command as an array ["npx", "-y", "post-engineer-mcp@latest"], the key in environment (not env) and a 30000 timeout so the first npx download finishes. It runs on this computer, so local files work too.',
+  agentSetupHintOtherLocal:
+    'Another local agent: if it supports local MCP servers, copy the prompt below into it. It adds Post Engineer with the standard mcpServers format (command npx, args ["-y", "post-engineer-mcp@latest"]) and your key in the POST_ENGINEER_API_KEY environment variable, replaced by you and never pasted into the chat. Because it runs on this computer, local files work too.',
   toolsTitle: 'Available tools',
   toolsSubtitle: 'Here are the tools your AI agent gets access to after connecting.',
   

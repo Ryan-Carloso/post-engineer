@@ -1,12 +1,14 @@
 'use client';
 
-import type { ComponentType, ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
-import { buildInstallPrompt } from '@/lib/mcp-install-prompt';
+import { buildAgentSetupPrompt, buildInstallPrompt, type AgentSetupPromptId } from '@/lib/mcp-install-prompt';
 import { useCopyText } from '@/lib/use-copy-text';
 import { whatsappUrl } from '@/lib/public-links';
 import { Button } from '@/components/ui/button';
+import { AgentIcon, type AgentId } from '@/components/ui/agent-logos';
+import { cn } from '@/lib/utils';
 import {
   AccountsIcon,
   CalendarIcon,
@@ -55,34 +57,97 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'live_write', actions: ['create', 'end', 'pairing_code'], descKey: 'apiKeys.toolDescLiveWrite', Icon: GlobeIcon },
 ];
 
+interface McpAgentOption {
+  id: string;
+  agent: AgentId;
+  labelKey: TranslationKey;
+  hintKey: TranslationKey;
+  promptId?: AgentSetupPromptId;
+}
+
+const MCP_AGENT_OPTIONS: readonly McpAgentOption[] = [
+  { id: 'gpt_remote_mcp', agent: 'openai', labelKey: 'apiKeys.agentSetupGptRemoteMcp', hintKey: 'apiKeys.agentSetupHintGptRemoteMcp' },
+  { id: 'grok_remote_mcp', agent: 'grok', labelKey: 'apiKeys.agentSetupGrokRemoteMcp', hintKey: 'apiKeys.agentSetupHintGrokRemoteMcp' },
+  { id: 'claude_code', agent: 'claude', labelKey: 'apiKeys.agentSetupClaudeCode', hintKey: 'apiKeys.agentSetupHintClaudeCode', promptId: 'claude_code' },
+  { id: 'muse_code', agent: 'muse', labelKey: 'apiKeys.agentSetupMuseCode', hintKey: 'apiKeys.agentSetupHintMuseCode', promptId: 'muse_code' },
+  { id: 'opencode', agent: 'opencode', labelKey: 'apiKeys.agentSetupOpencode', hintKey: 'apiKeys.agentSetupHintOpencode', promptId: 'opencode' },
+  { id: 'other_local', agent: 'other', labelKey: 'apiKeys.agentSetupOtherLocal', hintKey: 'apiKeys.agentSetupHintOtherLocal', promptId: 'other_local' },
+];
+
 export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: () => void }): ReactNode {
   const { t, locale } = useI18n();
   const { copied, copy } = useCopyText(onPromptCopied);
+  const [agentSetup, setAgentSetup] = useState<string>('');
   const prompt = buildInstallPrompt(locale);
   const helpHref = whatsappUrl(t('apiKeys.docsHelpMessage'));
+  const selectedAgent = MCP_AGENT_OPTIONS.find((option) => option.id === agentSetup);
+  const selectedPromptId = selectedAgent?.promptId;
+  const agentPromptText = selectedPromptId === undefined ? null : buildAgentSetupPrompt(locale, selectedPromptId);
+  const showPrompt = selectedAgent === undefined || agentPromptText !== null;
+  const promptText = agentPromptText ?? prompt;
+  const promptTitleKey: TranslationKey = agentPromptText === null ? 'apiKeys.installPromptTitle' : 'apiKeys.agentSetupPromptTitle';
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(16,23,40,0.02)]">
       <div className="p-4 lg:p-6">
-        <div className="overflow-hidden rounded-xl bg-code shadow-[0_8px_24px_rgba(16,23,40,0.25)]">
-          <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-            <span className="text-xs font-semibold text-code-text">{t('apiKeys.installPromptTitle')}</span>
-            <Button
-              type="button"
-              data-testid="copy-mcp-prompt-btn"
-              onClick={() => copy(prompt)}
-              className="h-auto rounded-lg bg-card px-5 py-2.5 text-sm font-bold text-ink shadow-md transition-colors hover:bg-surface"
-            >
-              {copied ? t('apiKeys.docsCopied') : t('apiKeys.copyPrompt')}
-            </Button>
+        <div className="mb-4 flex flex-col gap-2">
+          <span className="text-sm font-bold text-ink">{t('apiKeys.agentSetupLabel')}</span>
+          <div role="radiogroup" aria-label={t('apiKeys.agentSetupLabel')} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {MCP_AGENT_OPTIONS.map((option) => {
+              const selected = option.id === agentSetup;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  data-testid={`mcp-agent-setup-${option.id}`}
+                  onClick={() => setAgentSetup(option.id)}
+                  className={cn(
+                    'flex flex-col items-center gap-2 rounded-xl border p-3 transition-all',
+                    selected
+                      ? 'border-brand ring-2 ring-brand'
+                      : 'border-line hover:border-ink-soft hover:shadow-sm',
+                  )}
+                >
+                  <AgentIcon id={option.agent} className="size-12 rounded-xl border bg-card" />
+                  <span className="text-center text-xs font-semibold text-ink">{t(option.labelKey)}</span>
+                </button>
+              );
+            })}
           </div>
-          <pre
-            data-testid="mcp-install-prompt"
-            className="max-h-80 overflow-auto p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
-          >
-            {prompt}
-          </pre>
+          {selectedAgent === undefined ? null : (
+            <div
+              role="note"
+              data-testid={`mcp-agent-setup-hint-${selectedAgent.id}`}
+              className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3"
+            >
+              <AgentIcon id={selectedAgent.agent} className="size-11 shrink-0 rounded-lg border bg-card" />
+              <span className="text-sm text-ink-soft">{t(selectedAgent.hintKey)}</span>
+            </div>
+          )}
         </div>
+        {showPrompt ? (
+          <div className="overflow-hidden rounded-xl bg-code shadow-[0_8px_24px_rgba(16,23,40,0.25)]">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+              <span className="text-xs font-semibold text-code-text">{t(promptTitleKey)}</span>
+              <Button
+                type="button"
+                data-testid="copy-mcp-prompt-btn"
+                onClick={() => copy(promptText)}
+                className="h-auto rounded-lg bg-card px-5 py-2.5 text-sm font-bold text-ink shadow-md transition-colors hover:bg-surface"
+              >
+                {copied ? t('apiKeys.docsCopied') : t('apiKeys.copyPrompt')}
+              </Button>
+            </div>
+            <pre
+              data-testid="mcp-install-prompt"
+              className="max-h-80 overflow-auto p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
+            >
+              {promptText}
+            </pre>
+          </div>
+        ) : null}
 
         <details data-testid="mcp-tools" className="group mt-6">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none [&::-webkit-details-marker]:hidden">
