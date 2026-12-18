@@ -273,12 +273,13 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the Meta restricted-access notice with a WhatsApp link', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getByTestId('meta-restricted-notice')).toBeTruthy();
-    expect(screen.getByText('accounts.metaRestrictedTitle')).toBeTruthy();
-    expect(screen.getByText('accounts.metaRestrictedHint')).toBeTruthy();
-    expect(screen.getByText('accounts.metaRestrictedHint').closest('p')).toHaveTextContent(
-      'accounts.metaRestrictedHint WhatsApp',
-    );
+    const notice = screen.getByTestId('meta-restricted-notice');
+    expect(notice).toBeTruthy();
+    const titleEl = screen.getByText('accounts.metaRestrictedTitle');
+    expect(titleEl).toHaveClass('text-warning');
+    expect(titleEl.querySelector('a')).toBeNull();
+    expect(notice).toHaveTextContent('accounts.metaRestrictedHint');
+    expect(notice).toHaveTextContent('WhatsApp');
     expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
       'href',
       expect.stringContaining('https://wa.me/351962248268'),
@@ -386,7 +387,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     await waitFor(() => expect(mockStartOAuth).toHaveBeenCalled());
   });
 
-  it('shows LinkedIn accounts list with member and org badges when authenticated', () => {
+  it('shows LinkedIn accounts list without member or org badges when authenticated', () => {
     vi.mocked(useLinkedinAccountsQuery, { partial: true }).mockReturnValue({
       data: {
         authenticated: true,
@@ -416,8 +417,8 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('Ryan Carlos')).toBeTruthy();
     expect(screen.getByText('Company Inc')).toBeTruthy();
-    expect(screen.getByText('accounts.memberBadge')).toBeTruthy();
-    expect(screen.getByText('accounts.pageBadge')).toBeTruthy();
+    expect(screen.queryByText('accounts.memberBadge')).toBeNull();
+    expect(screen.queryByText('accounts.pageBadge')).toBeNull();
   });
 
 
