@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { TriangleAlert } from 'lucide-react';
 
-import { Note } from '../note';
+import { DashedNotice, Note } from '../note';
 
 describe('Note', () => {
   it('renders the title and message in the warning tone by default', () => {
@@ -67,5 +67,21 @@ describe('Note', () => {
     expect(screen.getByTestId('note').className).toContain('relative');
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it('renders children in the dashed notice shell with layout classes', () => {
+    render(
+      <DashedNotice className="mt-2">
+        <p role="alert">Sem contas ligadas.</p>
+      </DashedNotice>,
+    );
+    const notice = screen.getByText('Sem contas ligadas.').parentElement;
+    expect(notice?.className).toContain('mt-2');
+    expect(notice?.className).toContain('rounded-xl');
+    expect(notice?.className).toContain('border-dashed');
+    expect(notice?.className).toContain('bg-surface');
+    expect(notice?.className).toContain('px-3');
+    expect(notice?.className).toContain('py-2.5');
+    expect(screen.getByRole('alert').textContent).toContain('Sem contas ligadas.');
   });
 });

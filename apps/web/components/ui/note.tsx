@@ -77,3 +77,11 @@ export function Note({
     </div>
   );
 }
+
+export function DashedNotice({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn('rounded-xl border border-dashed border-line bg-surface px-3 py-2.5', className)}>
+      {children}
+    </div>
+  );
+}
