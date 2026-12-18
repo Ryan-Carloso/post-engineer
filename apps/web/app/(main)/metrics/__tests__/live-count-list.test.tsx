@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
@@ -10,7 +10,8 @@ vi.mock('@/lib/i18n/provider', () => ({
   }),
 }));
 
-import { MetricsLiveCard } from '../metrics-live-card';
+import { LiveCountList } from '../live-count-list';
+import { PROVIDER_LABELS } from '@/lib/account-options';
 import type { LiveCountView } from '@/lib/metrics/metrics-query';
 
 function live(overrides: Partial<LiveCountView> = {}): LiveCountView {
@@ -24,22 +25,27 @@ function live(overrides: Partial<LiveCountView> = {}): LiveCountView {
 
 function renderCard(rows: LiveCountView[]): void {
   render(
-    <MetricsLiveCard
+    <LiveCountList
+      limit={10}
       live={rows}
-      accountLabel={(id) => (id === 'UC1' ? 'Chan One' : id)}
+      label={(entry) => `${PROVIDER_LABELS[entry.provider]} · ${entry.accountId === 'UC1' ? 'Chan One' : entry.accountId}`}
       formatNumber={(value) => String(value)}
-      formatDateTime={(iso) => iso.slice(0, 10)}
+      formatDate={(iso) => iso.slice(0, 10)}
+      unreadLabel="metrics.liveUnread"
+      readLabel={(date) => `metrics.liveRead {"date":"${date}"}`}
+      perDayLabel={(count) => `metrics.livePerDay {"count":"${count}"}`}
+      missingViewsLabel="metrics.notReported"
     />,
   );
 }
 
-describe('MetricsLiveCard', () => {
+describe('LiveCountList', () => {
   it('lists live counts highest first with views per day and the read time', () => {
     renderCard([
       live({ postId: 'low', externalId: 'v2', views: 20, viewsPerDay: null, fetchedAt: null, provider: 'instagram', accountId: 'ig1' }),
       live(),
     ]);
-    const items = within(screen.getByRole('region', { name: 'metrics.liveTitle' })).getAllByRole('listitem');
+    const items = screen.getAllByRole('listitem');
     expect(items[0]).toHaveTextContent('YouTube · Chan One');
     expect(items[0]).toHaveTextContent('300');
     expect(items[0]).toHaveTextContent('metrics.livePerDay {"count":"100"}');
@@ -57,7 +63,7 @@ describe('MetricsLiveCard', () => {
 
   it('renders nothing without live counts', () => {
     const { container } = render(
-      <MetricsLiveCard live={[]} accountLabel={(id) => id} formatNumber={String} formatDateTime={String} />,
+      <LiveCountList live={[]} label={() => ''} formatNumber={String} formatDate={String} unreadLabel="" readLabel={String} perDayLabel={String} missingViewsLabel="" />,
     );
     expect(container).toBeEmptyDOMElement();
   });

@@ -30,8 +30,7 @@ import {
 import { isMultiDayEvent } from "@/lib/event-utils";
 import { expandRecurringEvents } from "@/lib/recurrence";
 import { MonthViewGrid } from "./month-view-grid";
-import { MonthViewEventBar } from "./month-view-event-bar";
-import { MonthViewEventItem } from "./month-view-event-item";
+import { MonthViewEvent } from "./month-view-event-item";
 import { EventContextMenu } from "./event-context-menu";
 import {
   CalendarPopoverBoundaryProvider,
@@ -351,17 +350,15 @@ export function MonthView({
                 top: dragState.clientY - 10,
               }}
             >
-              {dragState.event.isAllDay || isMultiDayEvent(dragState.event) ? (
-                <MonthViewEventBar
-                  event={dragState.event}
-                  colSpan={1}
-                  roundedLeft
-                  roundedRight
-                  isDragging
-                />
-              ) : (
-                <MonthViewEventItem event={dragState.event} isDragging />
-              )}
+              <MonthViewEvent
+                variant={
+                  dragState.event.isAllDay || isMultiDayEvent(dragState.event)
+                    ? "bar"
+                    : "item"
+                }
+                event={dragState.event}
+                isDragging
+              />
             </div>,
             document.body,
           )}

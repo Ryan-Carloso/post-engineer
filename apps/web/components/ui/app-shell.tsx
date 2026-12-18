@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useI18n } from '@/lib/i18n/provider';
 import { AccountPanel, MobileProfileLink } from '@/components/ui/account-panel';
-import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
+import { LegalLinks } from '@/components/ui/legal-links';
 import VersionBadge from '@/components/ui/version-badge';
 import AppLogo from '@/components/ui/app-logo';
 import { BetaUsage } from '@/components/beta-usage';
@@ -96,7 +96,7 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
       <div data-sidebar-footer className="max-h-[62%] min-h-0 shrink overflow-y-auto border-t border-hairline bg-card px-4 py-3 lg:px-5">
         {selfHosted ? null : <div className="mb-3"><BetaUsage /></div>}
         <AccountPanel hideSidebarApiKeysRow compact />
-        <div className="mt-3"><SidebarLegalLinks /></div>
+        <div className="mt-3"><LegalLinks className="flex-wrap gap-x-3 gap-y-1 px-1" /></div>
       </div>
     </aside>
   );
@@ -200,16 +200,5 @@ const MobileNavigation = () => {
         );
       })}
     </nav>
-  );
-};
-
-const SidebarLegalLinks = () => {
-  const { t } = useI18n();
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-faint">
-      <Link href="/privacy" className="hover:text-ink">{t('footer.privacy')}</Link>
-      <Link href="/terms" className="hover:text-ink">{t('footer.terms')}</Link>
-      <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-ink">{t('footer.support')}</a>
-    </div>
   );
 };

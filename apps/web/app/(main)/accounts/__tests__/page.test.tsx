@@ -482,6 +482,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     render(
       <ProviderAccountsSection
         provider="youtube"
+        icon={<span />}
         labelKey="accounts.youtubeLabel"
         descriptionKey="accounts.youtubeDescription"
         query={{ data: undefined, isLoading: false, error: new Error('second section failed'), refetch: vi.fn() }}

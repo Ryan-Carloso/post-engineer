@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Star } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { PanelDescription, PanelTitle } from '@/components/ui/panel';
 import { logClientError } from '@/lib/client-logger';
 import { trackClientEvent } from '@/lib/client-analytics';
 import { createSupabaseClient } from '@/lib/supabase/client';
@@ -128,10 +129,10 @@ export default function GithubStarPrompt(): ReactNode {
         <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft">
           <Star className="size-6 text-brand" aria-hidden="true" />
         </span>
-        <DialogTitle className="text-xl font-bold text-ink">{t('githubStar.title')}</DialogTitle>
-        <DialogDescription className="text-sm leading-relaxed text-muted-text">
+        <PanelTitle className="text-xl font-bold text-ink">{t('githubStar.title')}</PanelTitle>
+        <PanelDescription className="text-sm leading-relaxed text-muted-text">
           {t('githubStar.description')}
-        </DialogDescription>
+        </PanelDescription>
         <a
           href={GITHUB_URL}
           target="_blank"

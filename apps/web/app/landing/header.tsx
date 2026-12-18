@@ -7,7 +7,7 @@ import { Menu, X } from 'lucide-react';
 import AppLogo from '@/components/ui/app-logo';
 import { useI18n } from '@/lib/i18n/provider';
 import ThemeSwitcher from '@/components/theme-switcher';
-import HeaderLocaleSwitcher from './header-locale-switcher';
+import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 
 const NAV_KEYS = ['navHow', 'navFeatures', 'navCompare', 'navPricing', 'navFaq'] as const;
 const NAV_HREFS = ['#how', '#features', '#compare', '#pricing', '#faq'] as const;
@@ -44,7 +44,7 @@ export function LandingHeader(): ReactNode {
           ))}
         </nav>
         <div data-testid="landing-desktop-actions" className="hidden items-center gap-2 lg:flex">
-          <HeaderLocaleSwitcher />
+          <LocaleSwitcher />
           <span className="hidden xl:block">
             <ThemeSwitcher className="p-0.5" />
           </span>
@@ -96,7 +96,7 @@ export function LandingHeader(): ReactNode {
           </nav>
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 pt-1 pb-5 sm:px-5">
             <div className="flex items-center gap-2">
-              <HeaderLocaleSwitcher />
+              <LocaleSwitcher />
               <ThemeSwitcher className="p-0.5" />
             </div>
             <Link

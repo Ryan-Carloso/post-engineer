@@ -11,7 +11,7 @@ import { buildMcpInstallSnippet } from '@/lib/mcp-install-prompt';
 import { buildSetupRecipe } from '@/lib/setup-recipe';
 import { useCopyText } from '@/lib/use-copy-text';
 import type { TranslationKey } from '@/lib/i18n';
-import { useSignedIn } from '../viewer-context';
+import { useSignedIn } from '@/components/session-gate';
 import SignInCta from './sign-in-cta';
 
 const ROLE_NAMES = ['Ideator', 'Generator', 'Editor', 'Publisher'] as const;

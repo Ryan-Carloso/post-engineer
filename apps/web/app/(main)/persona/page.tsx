@@ -3,8 +3,7 @@
 import React, { Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { FormProvider } from 'react-hook-form';
-import { PersonaIdentityCardSection } from './persona-identity-card-section';
-import { PersonaMemorySection } from './persona-memory-section';
+import { PersonaIdentityCardSection, PersonaMemorySection } from './persona-sections';
 import { PersonaPreferencesSection } from './persona-preferences-section';
 import { PersonaPublishingAccountsSection } from './persona-publishing-accounts-section';
 import { PersonaPageSkeleton } from './persona-page-skeleton';

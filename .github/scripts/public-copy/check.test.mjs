@@ -22,7 +22,8 @@ function cleanFiles() {
     comparison: 'String(PUBLIC_PROVIDERS.length)',
     landingEn: landingCopy,
     landingPt: landingCopy,
-    accounts: 'metaRestricted whatsappUrl',
+    accounts: 'metaRestricted MetaNotice',
+    metaNotice: 'whatsappUrl',
     accountsEn: 'metaRestrictedTitle:',
     accountsPt: 'metaRestrictedTitle:',
     agents: 'public-copy',
@@ -68,9 +69,23 @@ test('empty PUBLIC_FEATURES fails', () => {
 
 test('accounts page without the Meta notice fails', () => {
   const files = cleanFiles();
-  files.accounts = 'whatsappUrl';
+  files.accounts = 'MetaNotice';
   const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
   assert.ok(messages.some((m) => m.includes('Meta restricted-access notice')));
+});
+
+test('accounts page without MetaNotice fails', () => {
+  const files = cleanFiles();
+  files.accounts = 'metaRestricted';
+  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes('must render MetaNotice')));
+});
+
+test('MetaNotice without the WhatsApp link fails', () => {
+  const files = cleanFiles();
+  files.metaNotice = '';
+  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes('whatsappUrl()')));
 });
 
 test('comparison counting every provider fails', () => {

@@ -15,11 +15,12 @@ vi.mock('@/components/ui/app-shell', () => ({
   ),
 }));
 
-vi.mock('@/components/not-found-view', () => ({
-  NotFoundView: ({ signedIn }: { signedIn: boolean }) => (
-    <div data-testid="not-found-view" data-signed-in={String(signedIn)} />
-  ),
-}));
+vi.mock('@/components/not-found-view', async () => {
+  const { useSignedIn } = await import('@/components/session-gate');
+  return {
+    NotFoundView: () => <div data-testid="not-found-view" data-signed-in={String(useSignedIn())} />,
+  };
+});
 
 const isSelfHosted = vi.hoisted(() => vi.fn(() => false));
 

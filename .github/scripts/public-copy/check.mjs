@@ -12,6 +12,7 @@ export const FILES = {
   landingEn: 'apps/web/lib/i18n/locales/en/home.ts',
   landingPt: 'apps/web/lib/i18n/locales/pt/home.ts',
   accounts: 'apps/web/app/(main)/accounts/page.tsx',
+  metaNotice: 'apps/web/components/ui/meta-notice.tsx',
   accountsEn: 'apps/web/lib/i18n/locales/en/accounts.ts',
   accountsPt: 'apps/web/lib/i18n/locales/pt/accounts.ts',
   agents: 'AGENTS.md',
@@ -46,7 +47,8 @@ export function checkContents(files, { features, metaProviders }) {
   }
 
   if (!(files.accounts ?? '').includes('metaRestricted')) fail(FILES.accounts, 'accounts page must show the Meta restricted-access notice (accounts.metaRestricted*)');
-  if (!(files.accounts ?? '').includes('whatsappUrl')) fail(FILES.accounts, 'accounts Meta notice must link WhatsApp via whatsappUrl() from lib/public-links');
+  if (!(files.accounts ?? '').includes('MetaNotice')) fail(FILES.accounts, 'accounts Meta notice must render MetaNotice');
+  if (!(files.metaNotice ?? '').includes('whatsappUrl')) fail(FILES.metaNotice, 'MetaNotice must link WhatsApp via whatsappUrl() from lib/public-links');
   for (const [key, file] of [['accountsEn', FILES.accountsEn], ['accountsPt', FILES.accountsPt]]) {
     if (!(files[key] ?? '').includes('metaRestrictedTitle:')) fail(file, 'missing accounts.metaRestrictedTitle');
   }

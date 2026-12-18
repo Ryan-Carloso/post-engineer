@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import ApiKeysSection from '@/components/ui/api-keys-section';
 import McpDocsSection from '@/components/ui/mcp-docs-section';
-import { useSignedIn } from './viewer-context';
+import { useSignedIn } from '@/components/session-gate';
 import { PageHeader } from '@/components/ui/page-header';
 import { ComposeIcon } from '@/lib/ui';
 import HubStep from './components/hub-step';

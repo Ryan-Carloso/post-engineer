@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect } from 'react';
-import { ArrowLeft, Check, CheckCircle2, Inbox, X } from 'lucide-react';
+import { Check, CheckCircle2, Inbox, X } from 'lucide-react';
 import { reviewCardFailureKey } from '@/lib/approval-approve-error';
 import { isSlotExpired } from '@/lib/approval-queue';
 import { useApprovalReview, reviewSecondsLeft, type ReviewDecision } from '@/lib/approval-review';
@@ -10,21 +9,11 @@ import { useMounted } from '@/hooks/use-mounted';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { BackToPosts } from '@/components/ui/back-to-posts';
 import { resolveSlotAccounts } from '../post-card';
 import type { PostJoins } from '../post-joins';
 import { ReviewCard } from './review-card';
 import { ReviewDeckSkeleton } from './review-skeleton';
-
-function BackToPosts({ label }: { label: string }) {
-  return (
-    <Button asChild variant="outline">
-      <Link href="/posts" data-testid="review-back">
-        <ArrowLeft className="size-4" aria-hidden />
-        {label}
-      </Link>
-    </Button>
-  );
-}
 
 export function ReviewDeck({ joins }: { joins: PostJoins }) {
   const { t } = useI18n();
@@ -95,7 +84,7 @@ export function ReviewDeck({ joins }: { joins: PostJoins }) {
               >
                 {t('posts.detailRetry')}
               </Button>
-              <BackToPosts label={t('posts.reviewBackAction')} />
+              <BackToPosts label={t('posts.reviewBackAction')} testId="review-back" />
             </div>
           }
         />
@@ -104,14 +93,14 @@ export function ReviewDeck({ joins }: { joins: PostJoins }) {
           icon={CheckCircle2}
           title={t('posts.reviewEmptyTitle')}
           description={t('posts.reviewEmptyBody')}
-          action={<BackToPosts label={t('posts.reviewEmptyBack')} />}
+          action={<BackToPosts label={t('posts.reviewEmptyBack')} testId="review-back" />}
         />
       ) : active === null ? (
         <EmptyState
           icon={CheckCircle2}
           title={t('posts.reviewStackEnd')}
           description={t('posts.reviewEmptyBody')}
-          action={<BackToPosts label={t('posts.reviewBackAction')} />}
+          action={<BackToPosts label={t('posts.reviewBackAction')} testId="review-back" />}
         />
       ) : (
         <>
