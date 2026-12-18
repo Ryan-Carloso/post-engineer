@@ -30,6 +30,7 @@ coverage:
     - "apps/web/stories/accounts.stories.tsx"
     - "apps/web/stories/docs.stories.tsx"
     - "apps/web/stories/landing.stories.tsx"
+    - "apps/web/stories/legal.stories.tsx"
     - "apps/web/stories/login.stories.tsx"
     - "apps/web/stories/metrics.stories.tsx"
     - "apps/web/stories/persona.stories.tsx"
