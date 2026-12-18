@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { AccountTitle } from '@/app/(main)/account/account-title';
+import { PageHeader } from '@/components/ui/page-header';
 import { AccountsHeader } from '@/app/(main)/accounts/accounts-header';
 import AccountCard from '@/components/account-card';
 import { ACCOUNT_PROVIDERS, type AccountProvider } from '@/lib/contracts/providers';
@@ -18,8 +18,8 @@ export const Header: StoryObj = {
 };
 
 export const AccountTitleStory: StoryObj = {
-  name: 'AccountTitle',
-  render: () => <AccountTitle />,
+  name: 'PageHeader simple (account)',
+  render: () => <PageHeader variant="simple" title="Conta" description="Dados da sua conta." />,
 };
 
 type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };

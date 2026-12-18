@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import { PersonaPageError, PersonaNameField } from '@/app/(main)/persona/persona-form-parts';
-import { PersonaHeader, PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';
+import { PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';
+import { PageHeader } from '@/components/ui/page-header';
+import { SparklesIcon } from '@/lib/ui';
 import { PipelinePersonaChip } from '@/app/(main)/persona/pipeline/pipeline-persona-chip';
 import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';
 
@@ -15,10 +17,12 @@ export default meta;
 
 type HeaderArgs = { editing: boolean };
 export const Header: StoryObj<HeaderArgs> = {
-  name: 'PersonaHeader',
+  name: 'PageHeader accent (persona)',
   args: { editing: false },
   argTypes: { editing: { control: 'boolean' } },
-  render: ({ editing }) => <PersonaHeader editing={editing} />,
+  render: ({ editing }) => (
+    <PageHeader variant="accent" icon={<SparklesIcon />} title={editing ? 'Editar persona' : 'Nova persona'} description="Identidade e contas da persona." />
+  ),
 };
 
 export const PipelineTemplateField: StoryObj = {

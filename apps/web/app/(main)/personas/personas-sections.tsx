@@ -13,21 +13,6 @@ import { useI18n } from '@/lib/i18n/provider';
 import { personaKitHref } from '@/lib/persona-kit';
 import { SparklesIcon, PlusIcon, TrashIcon } from '@/lib/ui';
 
-export const PersonasHeader = () => {
-  const { t } = useI18n();
-  return (
-    <div className="flex items-center gap-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-on-ink">
-        <SparklesIcon />
-      </span>
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-ink">{t('personas.title')}</h1>
-        <p className="text-sm text-muted-text">{t('personas.subtitle')}</p>
-      </div>
-    </div>
-  );
-};
-
 export const PersonasEmptyState = () => {
   const { t } = useI18n();
   return (

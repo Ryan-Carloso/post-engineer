@@ -1,7 +1,6 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/provider';
-import { SparklesIcon } from '@/lib/ui';
 import { SelectField } from '@/components/ui/select';
 import { usePersonaStore } from '@/lib/store';
 import { PIPELINE_TEMPLATE_SLUGS, type PipelineTemplateSlug } from '@/lib/contracts/persona-pipeline-templates';
@@ -51,19 +50,3 @@ export const PersonaPipelineTemplateField = () => {
   );
 };
 
-export const PersonaHeader = ({ editing }: { editing: boolean }) => {
-  const { t } = useI18n();
-  return (
-    <div className="flex items-center gap-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-on-ink">
-        <SparklesIcon />
-      </span>
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-ink">
-          {t(editing ? 'personas.editTitle' : 'persona.title')}
-        </h1>
-        <p className="text-sm text-muted-text">{t(editing ? 'personas.editSubtitle' : 'persona.subtitle')}</p>
-      </div>
-    </div>
-  );
-};

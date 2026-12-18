@@ -4,11 +4,12 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
 import {
   PersonaCard,
   PersonasEmptyState,
-  PersonasHeader,
   PersonasList,
   PersonasPageError,
 } from '@/app/(main)/personas/personas-sections';
 import { DeletePersonaModal } from '@/app/(main)/personas/delete-persona-modal';
+import { PageHeader } from '@/components/ui/page-header';
+import { SparklesIcon } from '@/lib/ui';
 import type { PersonaRecord } from '@/lib/persona-record';
 import { personaKitProgress } from '@/lib/persona-kit';
 
@@ -59,7 +60,10 @@ const PROGRESS = personaKitProgress({
 const KIT_PERSONA = { id: 'persona-ana', name: 'Ana Criadora' };
 const KIT_PERSONAS = [KIT_PERSONA, { id: 'persona-bea', name: 'Bea Nova' }];
 
-export const Header: StoryObj = { name: 'PersonasHeader', render: () => <PersonasHeader /> };
+export const Header: StoryObj = {
+  name: 'PageHeader accent (personas)',
+  render: () => <PageHeader variant="accent" icon={<SparklesIcon />} title="Personas" description="Suas personas de publicação." />,
+};
 export const EmptyState: StoryObj = { name: 'PersonasEmptyState', render: () => <PersonasEmptyState /> };
 
 export const PageError: StoryObj = {

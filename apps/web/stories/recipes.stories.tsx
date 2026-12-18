@@ -3,7 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import CopyPromptBlock from '@/app/recipes/copy-prompt-block';
 import HubStep from '@/app/recipes/components/hub-step';
 import PromptVersionRow from '@/app/recipes/components/prompt-version-row';
-import PromptsHero from '@/app/recipes/components/prompts-hero';
+import { PageHeader } from '@/components/ui/page-header';
+import { ComposeIcon } from '@/lib/ui';
 import PublicPromptsFrame from '@/app/recipes/components/public-prompts-frame';
 import RoleSetupSection from '@/app/recipes/components/role-setup-section';
 import SignInCta from '@/app/recipes/components/sign-in-cta';
@@ -18,8 +19,8 @@ const meta = {
 export default meta;
 
 export const Hero: StoryObj = {
-  name: 'PromptsHero',
-  render: () => <PromptsHero title="Recipes" subtitle="Prompts prontos para o seu agente" />,
+  name: 'PageHeader dark (recipes)',
+  render: () => <PageHeader variant="dark" icon={<ComposeIcon />} title="Recipes" description="Prompts prontos para o seu agente" />,
 };
 
 type HubStepArgs = { number: number; title: string; hint: string; highlighted: boolean; dimmed: boolean };
