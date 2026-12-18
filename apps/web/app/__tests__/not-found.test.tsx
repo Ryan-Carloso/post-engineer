@@ -145,8 +145,13 @@ describe('app/not-found', () => {
   it('does not log when getClaims rejects after unmount', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const deferred = Promise.withResolvers<never>();
-    getClaims.mockReturnValue(deferred.promise);
+    const deferred: { reject: (reason: unknown) => void } = { reject: () => undefined };
+    getClaims.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          deferred.reject = reject;
+        }),
+    );
     const { unmount } = render(<NotFound />);
     unmount();
     deferred.reject({ name: 'AuthApiError', message: 'late', status: 400 });
