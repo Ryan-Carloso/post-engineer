@@ -18,7 +18,7 @@ const QUEUE = [
   'recipes e recipes/[slug] — hub e linhas em Pages/Recipes',
   'docs e help — DocArticle e DocsFrame em Pages/Docs e Help',
   'oauth/consent, privacy e terms — Pages/Legal e Consent',
-  'restam sem story os componentes presos a dados/sessão (api-keys-section, app-shell, account-panel, sistema de calendário), que exigem mocks de query dedicados',
+  'componentes presos a dados/sessão — api-keys, app-shell, account-panel e calendário em Data-bound, com mocks dedicados de API e sessão',
 ];
 
 const COVERED = [
