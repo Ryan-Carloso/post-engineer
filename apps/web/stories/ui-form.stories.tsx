@@ -1,9 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 
-import { CheckboxTileGroup } from '@/components/ui/checkbox';
 import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
-import { RadioCardGroup } from '@/components/ui/radio-group';
 import { SelectField } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
@@ -34,59 +32,6 @@ export const FieldLabelAndSwitch: StoryObj = {
       );
     }
     return <SwitchDemo />;
-  },
-};
-
-export const CheckboxTiles: StoryObj = {
-  name: 'CheckboxTileGroup',
-  render: () => {
-    function Demo() {
-      const [value, setValue] = useState<string[]>(['youtube']);
-      return (
-        <CheckboxTileGroup
-          name="providers"
-          value={value}
-          onValueChange={setValue}
-          aria-label="Provedores"
-          options={[
-            { value: 'youtube', label: 'YouTube' },
-            { value: 'bluesky', label: 'Bluesky' },
-            { value: 'linkedin', label: 'LinkedIn' },
-          ]}
-        />
-      );
-    }
-    return (
-      <div style={{ maxWidth: 480 }}>
-        <Demo />
-      </div>
-    );
-  },
-};
-
-export const RadioCards: StoryObj = {
-  name: 'RadioCardGroup',
-  render: () => {
-    function Demo() {
-      const [value, setValue] = useState('agendar');
-      return (
-        <RadioCardGroup
-          name="action"
-          value={value}
-          onValueChange={setValue}
-          aria-label="Ação"
-          options={[
-            { value: 'agendar', label: 'Agendar', hint: 'Entra na fila de publicação' },
-            { value: 'rascunho', label: 'Rascunho', hint: 'Não publica' },
-          ]}
-        />
-      );
-    }
-    return (
-      <div style={{ maxWidth: 480 }}>
-        <Demo />
-      </div>
-    );
   },
 };
 

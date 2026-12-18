@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import type { AccountCardData } from './account-cards';
 import { MetricsRow } from '../../metrics/metrics-row';
 import { SectionLabel } from '@/components/ui/section-label';
+import { LiveCountRow } from '@/components/ui/live-count-row';
 
 const WINDOW_LABEL_KEY = {
   '3d': 'posts.metricsRange3d',
@@ -121,24 +122,13 @@ const LiveCountList = ({
       <SectionLabel>{t('posts.metricsLive')}</SectionLabel>
       <ul className="mt-2 divide-y divide-line rounded-xl border border-input px-3.5">
         {live.map((entry) => (
-          <li key={`${entry.provider}:${entry.externalId}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-            <span className="min-w-0">
-              <span className="block font-semibold wrap-break-word text-primary">
-                {accountName(entry.accountId) ?? PROVIDER_LABELS[entry.provider]}
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                {entry.fetchedAt === null ? t('posts.metricsLiveUnread') : t('posts.metricsLiveRead', { date: formatDate(entry.fetchedAt) })}
-              </span>
-            </span>
-            <span className="shrink-0 text-right text-primary tabular-nums">
-              <span className="block">{entry.views === null ? '—' : formatNumber(entry.views)}</span>
-              {entry.viewsPerDay !== null && (
-                <span className="block text-xs text-muted-foreground">
-                  {t('posts.metricsLivePerDay', { count: formatNumber(entry.viewsPerDay) })}
-                </span>
-              )}
-            </span>
-          </li>
+          <LiveCountRow
+            key={`${entry.provider}:${entry.externalId}`}
+            label={accountName(entry.accountId) ?? PROVIDER_LABELS[entry.provider]}
+            subLabel={entry.fetchedAt === null ? t('posts.metricsLiveUnread') : t('posts.metricsLiveRead', { date: formatDate(entry.fetchedAt) })}
+            viewsText={entry.views === null ? '—' : formatNumber(entry.views)}
+            perDayText={entry.viewsPerDay !== null ? t('posts.metricsLivePerDay', { count: formatNumber(entry.viewsPerDay) }) : null}
+          />
         ))}
       </ul>
     </div>

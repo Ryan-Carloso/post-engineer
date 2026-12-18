@@ -4,8 +4,9 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import ThemeSwitcher from '@/components/theme-switcher';
+import { LocaleSwitcher } from '@/components/ui/locale-switcher';
+import { LegalLinks } from '@/components/ui/legal-links';
 import { useI18n } from '@/lib/i18n/provider';
-import { LOCALES } from '@/lib/i18n';
 import { BoltIcon } from '@/lib/ui';
 import AppLogo from '@/components/ui/app-logo';
 import { ArrowRight, CalendarDays, ChartBar } from 'lucide-react';
@@ -70,27 +71,11 @@ export const LoginHero = () => {
 };
 
 export const LoginTopBar = () => {
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
   return (
     <div className="flex items-center justify-end gap-4 px-8 pt-7">
       <ThemeSwitcher className="p-0.5" />
-      <div className="flex items-center gap-0.5 rounded-lg bg-card p-0.5 ring-1 ring-hairline">
-        {LOCALES.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => setLocale(option.value)}
-            aria-pressed={option.value === locale}
-            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors min-h-0 ${
-              option.value === locale
-                ? 'bg-ink text-on-ink'
-                : 'text-muted-text hover:text-ink'
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <LocaleSwitcher />
       <p className="text-sm text-muted-text">
         {t('login.noAccount')}{' '}
         <Link
@@ -183,11 +168,7 @@ export const LoginBottomBar = () => {
     <div className="flex flex-col items-center gap-3 px-8 pb-7 text-xs text-faint sm:flex-row sm:justify-between">
       <p>{t('footer.rights', { year: new Date().getFullYear() })}</p>
       <div className="flex items-center gap-5">
-        <Link href="/privacy" className="hover:text-ink">{t('footer.privacy')}</Link>
-        <Link href="/terms" className="hover:text-ink">{t('footer.terms')}</Link>
-        <a href="mailto:madebyryandev@gmail.com" className="hover:text-ink">
-          {t('footer.support')}
-        </a>
+        <LegalLinks />
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/provider';
+import { LegalLinks } from '@/components/ui/legal-links';
 
 export default function SiteFooter() {
   const { t } = useI18n();
@@ -15,15 +16,7 @@ export default function SiteFooter() {
         <Link href="/help" className="hover:text-ink">
           {t('footer.help')}
         </Link>
-        <Link href="/privacy" className="hover:text-ink">
-          {t('footer.privacy')}
-        </Link>
-        <Link href="/terms" className="hover:text-ink">
-          {t('footer.terms')}
-        </Link>
-        <a href="mailto:madebyryandev@gmail.com" className="hover:text-ink">
-          madebyryandev@gmail.com
-        </a>
+        <LegalLinks />
       </div>
       <p className="mt-2 text-center text-xs text-faint">
         {t('footer.rights', { year: new Date().getFullYear() })}

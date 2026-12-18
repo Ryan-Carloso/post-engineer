@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { useIsPast } from "@/hooks/use-now";
-import { isPrimaryPress } from "@/hooks/use-pointer-gesture";
+import { useMonthEventHandlers } from "@/hooks/use-month-event-handlers";
 import {
   EventContentSlot,
   useCalendarConfig,
@@ -115,28 +115,8 @@ export function MonthViewEventItem({
   const isDeclined = isDeclinedByViewer(event);
   const showsApproval = eventStatusNote(event).length > 0 && !isDeclined;
 
-  function handleClick(e: React.MouseEvent) {
-    e.stopPropagation();
-    onClick?.(event);
-  }
-
-  function handleContextMenu(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    onContextMenu?.(e, event);
-  }
-
-  function handlePointerDown(e: React.PointerEvent<HTMLElement>) {
-    if (!isPrimaryPress(e)) return;
-    e.stopPropagation();
-    onDragPointerDown?.(e, event);
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    e.preventDefault();
-    onClick?.(event);
-  }
+  const { handleClick, handleContextMenu, handleKeyDown, handlePointerDown } =
+    useMonthEventHandlers({ event, onClick, onContextMenu, onDragPointerDown });
 
   return (
     <div

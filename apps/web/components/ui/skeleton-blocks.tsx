@@ -41,16 +41,6 @@ export function SocialAccountsSkeleton(): React.JSX.Element {
   );
 }
 
-export function SkeletonChips({ count }: { count: number }): React.JSX.Element {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {Array.from({ length: count }, (_, index) => (
-        <div key={`skeleton-chip-${index}`} className={`${SHIMMER} h-6 w-20 rounded-full`} />
-      ))}
-    </div>
-  );
-}
-
 export function SkeletonStack({
   count,
   blockClassName,

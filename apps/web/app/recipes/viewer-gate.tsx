@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/ui/app-shell';
-import { createSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { PublicFrame } from '@/components/ui/public-frame';
+import { useSessionSignedIn } from '@/hooks/use-session-signed-in';
 import { ViewerProvider } from './viewer-context';
 
 export default function ViewerGate({
@@ -14,29 +13,17 @@ export default function ViewerGate({
   selfHosted: boolean;
   children: React.ReactNode;
 }): React.ReactElement {
-  const [signedIn, setSignedIn] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const resolveViewer = async (): Promise<void> => {
-      const { data, error } = await createSupabaseClient().auth.getClaims();
-      if (cancelled) return;
-      if (error !== null && error.name !== 'AuthSessionMissingError') {
-        console.error('[recipes] getClaims failed, rendering public frame', {
-          message: error.message,
-        });
-      }
-      const subject: unknown = data?.claims.sub;
-      setSignedIn(error === null && typeof subject === 'string' && subject.length > 0);
-    };
-    resolveViewer().catch((error: unknown) => {
-      if (cancelled) return;
+  const signedIn = useSessionSignedIn((error, thrown) => {
+    if (thrown) {
       console.error('[recipes] getClaims threw, rendering public frame', error);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    } else {
+      const message =
+        error instanceof Error
+          ? error.message
+          : String((error as { message?: unknown }).message ?? error);
+      console.error('[recipes] getClaims failed, rendering public frame', { message });
+    }
+  });
 
   if (signedIn) {
     return (

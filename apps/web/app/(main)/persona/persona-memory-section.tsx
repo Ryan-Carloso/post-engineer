@@ -19,11 +19,10 @@ import {
   usePersonaMemoriesQuery,
   type PersonaMemoryList,
 } from '@/lib/persona-memory-api';
-import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
-import { SectionHeader } from '@/components/ui/section-header';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
+import { PersonaSectionShell } from './persona-section-shell';
 
 const KIND_LABELS: Record<PersonaMemoryKind, TranslationKey> = {
   learning: 'personaMemory.kindLearning',
@@ -42,35 +41,22 @@ export function PersonaMemorySection({ personaId }: { personaId: string | null }
   const query = usePersonaMemoriesQuery(personaId);
 
   return (
-    <Card as="section"
-      data-error-field="persona-memory"
-      data-testid="persona-memory"
+    <PersonaSectionShell
+      testId="persona-memory"
+      errorField="persona-memory"
+      sectionLabel={t('personaMemory.sectionLabel')}
+      title={t('personaMemory.title')}
+      note={t('personaMemory.note')}
+      saveFirstText={personaId === null ? t('personaMemory.saveFirst') : null}
+      loadingText={personaId !== null && query.isPending ? t('personaMemory.loading') : null}
+      loadErrorText={t('personaMemory.loadError')}
+      isError={query.isError}
+      isFetching={query.isFetching}
+      onRetry={() => void query.refetch()}
+      showContent={personaId !== null && query.isSuccess}
     >
-      <SectionDivider label={t('personaMemory.sectionLabel')} />
-      <div className="mt-4 space-y-4">
-        <SectionHeader title={t('personaMemory.title')} description={t('personaMemory.note')} />
-        {personaId === null ? (
-          <p className="text-sm text-muted-text" data-testid="persona-memory-save-first">{t('personaMemory.saveFirst')}</p>
-        ) : null}
-        {personaId !== null && query.isPending ? (
-          <p className="text-sm text-muted-text">{t('personaMemory.loading')}</p>
-        ) : null}
-        {query.isError ? (
-          <div>
-            <InlineFieldError message={t('personaMemory.loadError')} />
-            <button
-              type="button"
-              onClick={() => void query.refetch()}
-              disabled={query.isFetching}
-              className="mt-2 text-sm font-semibold text-accent underline-offset-2 hover:underline disabled:opacity-60"
-            >
-              {t('persona.tryAgain')}
-            </button>
-          </div>
-        ) : null}
-        {personaId !== null && query.isSuccess ? <PersonaMemoryBody personaId={personaId} list={query.data} /> : null}
-      </div>
-    </Card>
+      {personaId !== null && query.isSuccess ? <PersonaMemoryBody personaId={personaId} list={query.data} /> : null}
+    </PersonaSectionShell>
   );
 }
 

@@ -24,9 +24,8 @@ import {
   isListField,
   type PersonaBibleDraft,
 } from '@/lib/persona-bible-form';
-import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
-import { SectionHeader } from '@/components/ui/section-header';
-import { Card } from '@/components/ui/card';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
+import { PersonaSectionShell } from './persona-section-shell';
 
 type Status = { kind: 'idle' } | { kind: 'saved' } | { kind: 'error'; message: string };
 
@@ -45,33 +44,22 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
 
   return (
-    <Card as="section"
-      data-error-field="persona-bible"
-      data-testid="persona-bible"
+    <PersonaSectionShell
+      testId="persona-bible"
+      errorField="persona-bible"
+      sectionLabel={t('personaBible.sectionLabel')}
+      title={t('personaBible.title')}
+      note={t('personaBible.note')}
+      saveFirstText={personaId === null ? t('personaBible.saveFirst') : null}
+      loadingText={personaId !== null && query.isPending ? t('personaBible.loading') : null}
+      loadErrorText={t('personaBible.loadError')}
+      isError={query.isError}
+      isFetching={query.isFetching}
+      onRetry={() => void query.refetch()}
+      showContent={personaId !== null && query.isSuccess}
     >
-      <SectionDivider label={t('personaBible.sectionLabel')} />
-      <div className="mt-4 space-y-4">
-        <SectionHeader title={t('personaBible.title')} description={t('personaBible.note')} />
-        {personaId === null ? (
-          <p className="text-sm text-muted-text" data-testid="persona-bible-save-first">{t('personaBible.saveFirst')}</p>
-        ) : null}
-        {personaId !== null && query.isPending ? (
-          <p className="text-sm text-muted-text">{t('personaBible.loading')}</p>
-        ) : null}
-        {query.isError ? (
-          <div>
-            <InlineFieldError message={t('personaBible.loadError')} />
-            <button
-              type="button"
-              onClick={() => void query.refetch()}
-              disabled={query.isFetching}
-              className="mt-2 text-sm font-semibold text-accent underline-offset-2 hover:underline disabled:opacity-60"
-            >
-              {t('persona.tryAgain')}
-            </button>
-          </div>
-        ) : null}
-        {personaId !== null && query.isSuccess ? (
+      {personaId !== null && query.isSuccess ? (
+        <>
           <PersonaBibleForm
             key={query.dataUpdatedAt}
             stored={query.data}
@@ -79,10 +67,10 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
             status={status}
             onStatus={setStatus}
           />
-        ) : null}
-        {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
-      </div>
-    </Card>
+          {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
+        </>
+      ) : null}
+    </PersonaSectionShell>
   );
 }
 

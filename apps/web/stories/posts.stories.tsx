@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { NearDuplicateNote } from '@/app/(main)/posts/new/near-duplicate-note';
 import { PublishAccountNotices } from '@/app/(main)/posts/publish-user-notice';
-import { BackToPosts } from '@/app/(main)/posts/scripts/back-to-posts';
+import { BackToPosts } from '@/components/ui/back-to-posts';
 
 const meta = {
   title: 'Pages/Posts',

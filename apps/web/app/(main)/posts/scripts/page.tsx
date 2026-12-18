@@ -3,7 +3,7 @@
 import { PageHeader } from '@/components/ui/page-header';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { useI18n } from '@/lib/i18n/provider';
-import { BackToPosts } from './back-to-posts';
+import { BackToPosts } from '@/components/ui/back-to-posts';
 import { ScriptsList } from './scripts-list';
 import { ScriptsSkeleton } from './scripts-skeleton';
 
@@ -16,7 +16,7 @@ export default function ScriptsPage() {
         <PageHeader
           title={t('scripts.title')}
           description={t('scripts.subtitle')}
-          actions={<BackToPosts label={t('scripts.back')} />}
+          actions={<BackToPosts label={t('scripts.back')} testId="scripts-back" />}
           className="mb-6"
         />
         <ScriptsList />

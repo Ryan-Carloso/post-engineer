@@ -4,6 +4,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { Card } from '@/components/ui/card';
 import { SectionCaption } from '@/components/ui/section-header';
+import { LiveCountRow } from '@/components/ui/live-count-row';
 import type { LiveCountView } from '@/lib/metrics/metrics-query';
 
 const LIVE_SHOWN = 10;
@@ -32,26 +33,13 @@ export function MetricsLiveCard({
       <SectionCaption>{t('metrics.liveCaption')}</SectionCaption>
       <ul className="mt-3 divide-y divide-hairline">
         {shown.map((entry) => (
-          <li key={`${entry.postId}:${entry.provider}:${entry.externalId}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-            <span className="min-w-0">
-              <span className="block font-semibold wrap-break-word text-ink">
-                {`${PROVIDER_LABELS[entry.provider]} · ${accountLabel(entry.accountId)}`}
-              </span>
-              <span className="block text-xs text-muted-text">
-                {entry.fetchedAt === null
-                  ? t('metrics.liveUnread')
-                  : t('metrics.liveRead', { date: formatDateTime(entry.fetchedAt) })}
-              </span>
-            </span>
-            <span className="shrink-0 text-right tabular-nums text-ink">
-              <span className="block">{entry.views === null ? t('metrics.notReported') : formatNumber(entry.views)}</span>
-              {entry.viewsPerDay !== null && (
-                <span className="block text-xs text-muted-text">
-                  {t('metrics.livePerDay', { count: formatNumber(entry.viewsPerDay) })}
-                </span>
-              )}
-            </span>
-          </li>
+          <LiveCountRow
+            key={`${entry.postId}:${entry.provider}:${entry.externalId}`}
+            label={`${PROVIDER_LABELS[entry.provider]} · ${accountLabel(entry.accountId)}`}
+            subLabel={entry.fetchedAt === null ? t('metrics.liveUnread') : t('metrics.liveRead', { date: formatDateTime(entry.fetchedAt) })}
+            viewsText={entry.views === null ? t('metrics.notReported') : formatNumber(entry.views)}
+            perDayText={entry.viewsPerDay !== null ? t('metrics.livePerDay', { count: formatNumber(entry.viewsPerDay) }) : null}
+          />
         ))}
       </ul>
     </Card>

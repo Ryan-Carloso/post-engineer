@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { useIsPast } from "@/hooks/use-now";
 import { isPrimaryPress } from "@/hooks/use-pointer-gesture";
+import { useMonthEventHandlers } from "@/hooks/use-month-event-handlers";
 import {
   EventContentSlot,
   useCalendarConfig,
@@ -137,16 +138,8 @@ export function MonthViewEventBar({
   // `false` on the server and during hydration, so the markup matches
   const eventIsPast = useIsPast(event.end, timeZone);
 
-  function handleClick(e: React.MouseEvent) {
-    e.stopPropagation();
-    onClick?.(event);
-  }
-
-  function handleContextMenu(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    onContextMenu?.(e, event);
-  }
+  const { handleClick, handleContextMenu, handleKeyDown, handlePointerDown: dragPointerDown } =
+    useMonthEventHandlers({ event, onClick, onContextMenu, onDragPointerDown });
 
   function handleBarMouseMove(e: React.MouseEvent) {
     if (!onResizePointerDown) return;
@@ -185,13 +178,7 @@ export function MonthViewEventBar({
       }
     }
 
-    onDragPointerDown?.(e, event);
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    e.preventDefault();
-    onClick?.(event);
+    dragPointerDown(e);
   }
 
   return (

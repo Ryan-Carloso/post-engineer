@@ -1,32 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/ui/app-shell';
 import { NotFoundView } from '@/components/not-found-view';
-import { createSupabaseClient } from '@/lib/supabase/client';
+import { useSessionSignedIn } from '@/hooks/use-session-signed-in';
 import { logSessionError } from '@/lib/auth-error';
 
 export function NotFoundSessionGate({ selfHosted }: { selfHosted: boolean }): React.ReactElement {
-  const [signedIn, setSignedIn] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const loadSession = async (): Promise<void> => {
-      try {
-        const { data, error } = await createSupabaseClient().auth.getClaims();
-        if (cancelled) return;
-        if (error !== null && error.name !== 'AuthSessionMissingError') logSessionError('[not-found]', error);
-        const subject: unknown = data?.claims.sub;
-        setSignedIn(error === null && typeof subject === 'string' && subject.length > 0);
-      } catch (error: unknown) {
-        if (!cancelled) logSessionError('[not-found]', error);
-      }
-    };
-    void loadSession();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const signedIn = useSessionSignedIn((error) => logSessionError('[not-found]', error));
 
   if (signedIn) {
     return (

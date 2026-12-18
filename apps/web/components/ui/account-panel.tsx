@@ -10,8 +10,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useSessionQuery } from '@/lib/api';
 import { useMounted } from '@/hooks/use-mounted';
 import { useI18n } from '@/lib/i18n/provider';
-import { LOCALES } from '@/lib/i18n';
 import VersionBadge from '@/components/ui/version-badge';
+import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 import { shouldSendTelemetry } from '@/lib/posthog-config';
 import { KeyIcon, ProfileIcon } from '@/lib/ui';
 import posthog from 'posthog-js';
@@ -75,32 +75,6 @@ function AvatarCircle({
       className={`flex shrink-0 items-center justify-center rounded-full bg-sunken font-semibold text-muted-text ring-2 ring-card ${className}`}
     >
       {userName?.charAt(0).toUpperCase() || 'U'}
-    </div>
-  );
-}
-
-function LocaleSwitcher() {
-  const { locale, setLocale } = useI18n();
-  return (
-    <div className="flex items-center justify-center gap-1 rounded-xl border border-hairline bg-surface p-1 md:justify-start">
-      {LOCALES.map((option) => {
-        const isActive = option.value === locale;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => setLocale(option.value)}
-            aria-pressed={isActive}
-            className={`flex-1 rounded-lg px-2 py-1 text-[11px] leading-4 font-semibold transition-colors md:flex-none md:px-3 min-h-0 ${
-              isActive
-                ? 'bg-card text-ink shadow-sm'
-                : 'text-muted-text hover:bg-card hover:text-ink'
-            }`}
-          >
-            {option.label}
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -277,7 +251,7 @@ export function AccountPanel({
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'}>
       <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1"><LocaleSwitcher /></div>
+        <div className="min-w-0 flex-1"><LocaleSwitcher className="justify-center" /></div>
         <ThemeSwitcher className="shrink-0" />
       </div>
       {showVersionBadge && (
