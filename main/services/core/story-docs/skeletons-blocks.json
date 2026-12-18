@@ -4,7 +4,7 @@
       "id": "skeletons-blocks",
       "name": "Blocks",
       "path": "./stories/skeletons-blocks.stories.tsx",
-      "import": "import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';\nimport { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';\nimport { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '@/components/ui/skeleton-blocks';",
+      "import": "import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';\nimport { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';\nimport {\n  SkeletonChips,\n  SkeletonField,\n  SkeletonParagraph,\n  SkeletonStack,\n  SkeletonTitle,\n} from '@/components/ui/skeleton-blocks';",
       "stories": {
         "skeletons-blocks--title": {
           "id": "skeletons-blocks--title",
@@ -44,6 +44,14 @@
           "snippet": "const Chips = ({ count }) => <SkeletonChips count={count} />;",
           "template": [
             "const Chips = ({ count }) => <SkeletonChips count={count} />;"
+          ]
+        },
+        "skeletons-blocks--stack": {
+          "id": "skeletons-blocks--stack",
+          "name": "Stack",
+          "snippet": "const Stack = () => (\n  <div style={{ maxWidth: 480 }}>\n    <SkeletonStack count={3} blockClassName=\"h-16 animate-pulse rounded-xl bg-sunken\" />\n  </div>\n);",
+          "template": [
+            "const Stack = () => (\n  <div style={{ maxWidth: 480 }}>\n    <SkeletonStack count={3} blockClassName=\"h-16 animate-pulse rounded-xl bg-sunken\" />\n  </div>\n);"
           ]
         },
         "skeletons-blocks--page-loading": {

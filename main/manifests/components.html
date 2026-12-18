@@ -626,7 +626,7 @@
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.4s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.3s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -681,7 +681,7 @@ stories/accounts.stories.tsx: (8:0)
 ./stories/accounts.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
-import { AccountTitle } from &#39;@/app/(main)/account/account-title&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
 import { AccountsHeader } from &#39;@/app/(main)/accounts/accounts-header&#39;;
 import AccountCard from &#39;@/components/account-card&#39;;
 import { ACCOUNT_PROVIDERS, type AccountProvider } from &#39;@/lib/contracts/providers&#39;;
@@ -699,8 +699,8 @@ export const Header: StoryObj = {
 };
 
 export const AccountTitleStory: StoryObj = {
-  name: &#39;AccountTitle&#39;,
-  render: () =&gt; &lt;AccountTitle /&gt;,
+  name: &#39;PageHeader simple (account)&#39;,
+  render: () =&gt; &lt;PageHeader variant=&quot;simple&quot; title=&quot;Conta&quot; description=&quot;Dados da sua conta.&quot; /&gt;,
 };
 
 type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };
@@ -751,7 +751,7 @@ export const AccountCardStory: StoryObj&lt;AccountCardArgs&gt; = {
                 </div>
                 <pre><code>import AccountCard from '@/components/account-card';
 import { AccountsHeader } from '@/app/(main)/accounts/accounts-header';
-import { AccountTitle } from '@/app/(main)/account/account-title';</code></pre>
+import { PageHeader } from '@/components/ui/page-header';</code></pre>
               </div>
           
           
@@ -767,12 +767,12 @@ import { AccountTitle } from '@/app/(main)/account/account-title';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">AccountTitle</span>
+                <span class="ex-name">PageHeader simple (account)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const AccountTitleStory = () =&gt; &lt;AccountTitle /&gt;;</code></pre>
+              <pre><code>const AccountTitleStory = () =&gt; &lt;PageHeader variant=&quot;simple&quot; title=&quot;Conta&quot; description=&quot;Dados da sua conta.&quot; /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -1167,7 +1167,7 @@ import { MonthView } from '@/components/month-view';</code></pre>
       <div class="badges">
         <label for="c-2-skeletons-blocks-err" class="badge err as-toggle">API error</label>
         <label for="c-2-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-2-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-2-skeletons-blocks-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -1202,7 +1202,7 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import { BoneyardSkeleton } from &#39;@/components/ui/boneyard-skeleton&#39;;
 import { PageLoadingSkeleton } from &#39;@/components/ui/page-loading-skeleton&#39;;
-import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
+import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
 
 const SKELETON_BONES = [
   &#39;account&#39;,
@@ -1258,6 +1258,14 @@ export const Chips: StoryObj&lt;ChipsArgs&gt; = {
   args: { count: 4 },
   argTypes: { count: { control: { type: &#39;number&#39;, min: 0, max: 10, step: 1 } } },
   render: ({ count }) =&gt; &lt;SkeletonChips count={count} /&gt;,
+};
+
+export const Stack: StoryObj = {
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;SkeletonStack count={3} blockClassName=&quot;h-16 animate-pulse rounded-xl bg-sunken&quot; /&gt;
+    &lt;/div&gt;
+  ),
 };
 
 export const PageLoading: StoryObj = {
@@ -1319,7 +1327,13 @@ export const Boneyard: StoryObj&lt;BoneyardArgs&gt; = {
                 </div>
                 <pre><code>import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';
-import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '@/components/ui/skeleton-blocks';</code></pre>
+import {
+  SkeletonChips,
+  SkeletonField,
+  SkeletonParagraph,
+  SkeletonStack,
+  SkeletonTitle,
+} from '@/components/ui/skeleton-blocks';</code></pre>
               </div>
           
           
@@ -1375,6 +1389,20 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
               
               
               <pre><code>const Chips = ({ count }) =&gt; &lt;SkeletonChips count={count} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Stack</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Stack = () =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;SkeletonStack count={3} blockClassName=&quot;h-16 animate-pulse rounded-xl bg-sunken&quot; /&gt;
+  &lt;/div&gt;
+);</code></pre>
               
             </div>
             <div class="note ok">
@@ -1761,7 +1789,7 @@ const QUEUE = [
   &#39;(main) persona — editor legado em Pages/Persona editor&#39;,
   &#39;(main) metrics — folhas de gráfico e tabelas em Pages/Metrics&#39;,
   &#39;recipes e recipes/[slug] — hub e linhas em Pages/Recipes&#39;,
-  &#39;docs e help — DocArticle e DocsFrame em Pages/Docs e Help&#39;,
+  &#39;docs e help — DocArticle e PublicFrame em Pages/Docs e Help&#39;,
   &#39;oauth/consent, privacy e terms — Pages/Legal e Consent&#39;,
   &#39;componentes presos a dados/sessão — api-keys, app-shell, account-panel e calendário em Data-bound, com mocks dedicados de API e sessão&#39;,
 ];
@@ -2436,7 +2464,7 @@ stories/docs.stories.tsx: (10:0)
 ./stories/docs.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
-import DocsFrame from &#39;@/components/docs-frame&#39;;
+import { PublicFrame } from &#39;@/components/ui/public-frame&#39;;
 import { PUBLIC_PROVIDERS } from &#39;@/lib/contracts/providers&#39;;
 import DocArticle from &#39;@/components/ui/doc-article&#39;;
 import { docsIndex } from &#39;@/lib/docs/content/docs-index&#39;;
@@ -2501,12 +2529,12 @@ export const HelpIndex: StoryObj = {
 };
 
 export const Frame: StoryObj = {
-  name: &#39;DocsFrame&#39;,
+  name: &#39;PublicFrame (docs)&#39;,
   parameters: { layout: &#39;fullscreen&#39; },
   render: () =&gt; (
-    &lt;DocsFrame&gt;
+    &lt;PublicFrame&gt;
       &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo dentro do frame compartilhado de docs e help.&lt;/p&gt;
-    &lt;/DocsFrame&gt;
+    &lt;/PublicFrame&gt;
   ),
 };
 </code></pre></div>
@@ -2531,7 +2559,7 @@ export const Frame: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import DocArticle from '@/components/ui/doc-article';
-import DocsFrame from '@/components/docs-frame';</code></pre>
+import { PublicFrame } from '@/components/ui/public-frame';</code></pre>
               </div>
           
           
@@ -2579,15 +2607,15 @@ import DocsFrame from '@/components/docs-frame';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">DocsFrame</span>
+                <span class="ex-name">PublicFrame (docs)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const Frame = () =&gt; (
-  &lt;DocsFrame&gt;
+  &lt;PublicFrame&gt;
     &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo dentro do frame compartilhado de docs e help.&lt;/p&gt;
-  &lt;/DocsFrame&gt;
+  &lt;/PublicFrame&gt;
 );</code></pre>
               
             </div>
@@ -2639,8 +2667,8 @@ import DocsFrame from '@/components/docs-frame';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-form.stories.tsx: (13:0)
-&gt; 13 | const meta = {
+stories/ui-form.stories.tsx: (12:0)
+&gt; 12 | const meta = {
      | ^
 
 ./stories/ui-form.stories.tsx:
@@ -2648,8 +2676,7 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import { useState } from &#39;react&#39;;
 
 import { CheckboxTileGroup } from &#39;@/components/ui/checkbox&#39;;
-import { InlineFieldError, SectionDivider } from &#39;@/components/ui/form-field&#39;;
-import { Label } from &#39;@/components/ui/label&#39;;
+import { FieldLabel, InlineFieldError, SectionDivider } from &#39;@/components/ui/form-field&#39;;
 import { RadioCardGroup } from &#39;@/components/ui/radio-group&#39;;
 import { SelectField } from &#39;@/components/ui/select&#39;;
 import { Separator } from &#39;@/components/ui/separator&#39;;
@@ -2663,15 +2690,15 @@ const meta = {
 
 export default meta;
 
-export const LabelAndSwitch: StoryObj = {
-  name: &#39;Label + Switch&#39;,
+export const FieldLabelAndSwitch: StoryObj = {
+  name: &#39;FieldLabel + Switch&#39;,
   render: () =&gt; {
     function SwitchDemo() {
       const [on, setOn] = useState(true);
       return (
         &lt;div className=&quot;space-y-6&quot; style={{ maxWidth: 360 }}&gt;
           &lt;div className=&quot;flex items-center justify-between gap-3&quot;&gt;
-            &lt;Label htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/Label&gt;
+            &lt;FieldLabel htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/FieldLabel&gt;
             &lt;Switch id=&quot;demo-switch&quot; checked={on} onCheckedChange={setOn} aria-label=&quot;Publicar automaticamente&quot; /&gt;
           &lt;/div&gt;
           &lt;Separator /&gt;
@@ -2797,8 +2824,7 @@ export const TabsStory: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { CheckboxTileGroup } from '@/components/ui/checkbox';
-import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
-import { Label } from '@/components/ui/label';
+import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { RadioCardGroup } from '@/components/ui/radio-group';
 import { SelectField } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
@@ -2809,18 +2835,18 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Label + Switch</span>
+                <span class="ex-name">FieldLabel + Switch</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const LabelAndSwitch = () =&gt; {
+              <pre><code>const FieldLabelAndSwitch = () =&gt; {
   function SwitchDemo() {
     const [on, setOn] = useState(true);
     return (
       &lt;div className=&quot;space-y-6&quot; style={{ maxWidth: 360 }}&gt;
         &lt;div className=&quot;flex items-center justify-between gap-3&quot;&gt;
-          &lt;Label htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/Label&gt;
+          &lt;FieldLabel htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/FieldLabel&gt;
           &lt;Switch id=&quot;demo-switch&quot; checked={on} onCheckedChange={setOn} aria-label=&quot;Publicar automaticamente&quot; /&gt;
         &lt;/div&gt;
         &lt;Separator /&gt;
@@ -3715,8 +3741,8 @@ import { Suspense } from 'react';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/metrics.stories.tsx: (17:0)
-&gt; 17 | const meta = {
+stories/metrics.stories.tsx: (18:0)
+&gt; 18 | const meta = {
      | ^
 
 ./stories/metrics.stories.tsx:
@@ -3731,7 +3757,8 @@ import { MetricsLiveCard } from &#39;@/app/(main)/metrics/metrics-live-card&#39;
 import { ReconnectBanner } from &#39;@/app/(main)/metrics/metrics-performance&#39;;
 import { MetricsRow } from &#39;@/app/(main)/metrics/metrics-row&#39;;
 import { ChartState, TruncatedCaption } from &#39;@/app/(main)/metrics/metrics-charts-shared&#39;;
-import { MetricsStatePanel } from &#39;@/app/(main)/metrics/metrics-state-panel&#39;;
+import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
+import { AlertIcon, ChartIcon } from &#39;@/lib/ui&#39;;
 import { RetentionDropNote } from &#39;@/app/(main)/metrics/retention-drop-note&#39;;
 import { Button } from &#39;@/components/ui/button&#39;;
 import type { LiveCountView, MetricsRowView } from &#39;@/lib/metrics/metrics-query&#39;;
@@ -3743,16 +3770,16 @@ const meta = {
 
 export default meta;
 
-type PanelArgs = { tone: &#39;error&#39; | &#39;empty&#39;; message: string };
+type PanelArgs = { tone: &#39;error&#39; | &#39;default&#39;; message: string };
 export const StatePanel: StoryObj&lt;PanelArgs&gt; = {
-  name: &#39;MetricsStatePanel&#39;,
-  args: { tone: &#39;empty&#39;, message: &#39;Ainda não há métricas para este período.&#39; },
+  name: &#39;EmptyState (metrics)&#39;,
+  args: { tone: &#39;default&#39;, message: &#39;Ainda não há métricas para este período.&#39; },
   argTypes: {
-    tone: { control: &#39;select&#39;, options: [&#39;error&#39;, &#39;empty&#39;] },
+    tone: { control: &#39;select&#39;, options: [&#39;error&#39;, &#39;default&#39;] },
     message: { control: &#39;text&#39; },
   },
   render: ({ tone, message }) =&gt; (
-    &lt;MetricsStatePanel tone={tone} message={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
+    &lt;EmptyState tone={tone} icon={tone === &#39;error&#39; ? AlertIcon : ChartIcon} description={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
   ),
 };
 
@@ -3915,10 +3942,10 @@ export const ChartStates: StoryObj = {
                 <pre><code>import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';
 import { Button } from '@/components/ui/button';
 import { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';
+import { EmptyState } from '@/components/ui/empty-state';
 import { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';
 import { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';
 import { MetricsRow } from '@/app/(main)/metrics/metrics-row';
-import { MetricsStatePanel } from '@/app/(main)/metrics/metrics-state-panel';
 import { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';
 import { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';
 import { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';
@@ -3928,13 +3955,13 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">MetricsStatePanel</span>
+                <span class="ex-name">EmptyState (metrics)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const StatePanel = ({ tone, message }) =&gt; (
-  &lt;MetricsStatePanel tone={tone} message={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
+  &lt;EmptyState tone={tone} icon={tone === &#39;error&#39; ? AlertIcon : ChartIcon} description={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
 );</code></pre>
               
             </div>
@@ -4602,16 +4629,18 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/persona.stories.tsx: (9:0)
-&gt; 9 | const meta = {
-    | ^
+stories/persona.stories.tsx: (11:0)
+&gt; 11 | const meta = {
+     | ^
 
 ./stories/persona.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import { FormProvider, useForm } from &#39;react-hook-form&#39;;
 
 import { PersonaPageError, PersonaNameField } from &#39;@/app/(main)/persona/persona-form-parts&#39;;
-import { PersonaHeader, PersonaPipelineTemplateField } from &#39;@/app/(main)/persona/persona-page-parts&#39;;
+import { PersonaPipelineTemplateField } from &#39;@/app/(main)/persona/persona-page-parts&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
+import { SparklesIcon } from &#39;@/lib/ui&#39;;
 import { PipelinePersonaChip } from &#39;@/app/(main)/persona/pipeline/pipeline-persona-chip&#39;;
 import { PipelineSavedChip } from &#39;@/app/(main)/persona/pipeline/pipeline-saved-chip&#39;;
 
@@ -4624,10 +4653,12 @@ export default meta;
 
 type HeaderArgs = { editing: boolean };
 export const Header: StoryObj&lt;HeaderArgs&gt; = {
-  name: &#39;PersonaHeader&#39;,
+  name: &#39;PageHeader accent (persona)&#39;,
   args: { editing: false },
   argTypes: { editing: { control: &#39;boolean&#39; } },
-  render: ({ editing }) =&gt; &lt;PersonaHeader editing={editing} /&gt;,
+  render: ({ editing }) =&gt; (
+    &lt;PageHeader variant=&quot;accent&quot; icon={&lt;SparklesIcon /&gt;} title={editing ? &#39;Editar persona&#39; : &#39;Nova persona&#39;} description=&quot;Identidade e contas da persona.&quot; /&gt;
+  ),
 };
 
 export const PipelineTemplateField: StoryObj = {
@@ -4710,21 +4741,25 @@ export const SavedChip: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { FormProvider } from 'react-hook-form';
-import { PersonaHeader, PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';
+import { PageHeader } from '@/components/ui/page-header';
 import { PersonaNameField, PersonaPageError } from '@/app/(main)/persona/persona-form-parts';
+import { PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';
 import { PipelinePersonaChip } from '@/app/(main)/persona/pipeline/pipeline-persona-chip';
-import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';</code></pre>
+import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';
+import { SparklesIcon } from '@/lib/ui';</code></pre>
               </div>
           
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PersonaHeader</span>
+                <span class="ex-name">PageHeader accent (persona)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const Header = ({ editing }) =&gt; &lt;PersonaHeader editing={editing} /&gt;;</code></pre>
+              <pre><code>const Header = ({ editing }) =&gt; (
+  &lt;PageHeader variant=&quot;accent&quot; icon={&lt;SparklesIcon /&gt;} title={editing ? &#39;Editar persona&#39; : &#39;Nova persona&#39;} description=&quot;Identidade e contas da persona.&quot; /&gt;
+);</code></pre>
               
             </div>
             <div class="note ok">
@@ -4847,22 +4882,19 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/personas.stories.tsx: (15:0)
-&gt; 15 | const meta = {
+stories/personas.stories.tsx: (12:0)
+&gt; 12 | const meta = {
      | ^
 
 ./stories/personas.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from &#39;@/app/(main)/personas/[id]/persona-kit&#39;;
-import {
-  PersonaCard,
-  PersonasEmptyState,
-  PersonasHeader,
-  PersonasList,
-  PersonasPageError,
-} from &#39;@/app/(main)/personas/personas-sections&#39;;
+import { PersonaCard, PersonasList } from &#39;@/app/(main)/personas/personas-sections&#39;;
+import { EmptyState as UiEmptyState } from &#39;@/components/ui/empty-state&#39;;
 import { DeletePersonaModal } from &#39;@/app/(main)/personas/delete-persona-modal&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
+import { SparklesIcon } from &#39;@/lib/ui&#39;;
 import type { PersonaRecord } from &#39;@/lib/persona-record&#39;;
 import { personaKitProgress } from &#39;@/lib/persona-kit&#39;;
 
@@ -4913,14 +4945,38 @@ const PROGRESS = personaKitProgress({
 const KIT_PERSONA = { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; };
 const KIT_PERSONAS = [KIT_PERSONA, { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; }];
 
-export const Header: StoryObj = { name: &#39;PersonasHeader&#39;, render: () =&gt; &lt;PersonasHeader /&gt; };
-export const EmptyState: StoryObj = { name: &#39;PersonasEmptyState&#39;, render: () =&gt; &lt;PersonasEmptyState /&gt; };
+export const Header: StoryObj = {
+  name: &#39;PageHeader accent (personas)&#39;,
+  render: () =&gt; &lt;PageHeader variant=&quot;accent&quot; icon={&lt;SparklesIcon /&gt;} title=&quot;Personas&quot; description=&quot;Suas personas de publicação.&quot; /&gt;,
+};
+export const EmptyState: StoryObj = {
+  name: &#39;EmptyState (personas)&#39;,
+  render: () =&gt; (
+    &lt;UiEmptyState
+      icon={SparklesIcon}
+      titleAs=&quot;h2&quot;
+      title=&quot;Você ainda não tem personas&quot;
+      description=&quot;Crie sua primeira persona para agrupar as contas em que ela publica.&quot;
+    /&gt;
+  ),
+};
 
 export const PageError: StoryObj = {
-  name: &#39;PersonasPageError&#39;,
+  name: &#39;EmptyState error (personas)&#39;,
   render: () =&gt; (
-    &lt;PersonasPageError
-      personasQuery={{ isFetching: false, refetch: () =&gt; undefined } as never}
+    &lt;UiEmptyState
+      tone=&quot;error&quot;
+      titleAs=&quot;h1&quot;
+      title=&quot;Não foi possível carregar suas personas.&quot;
+      description=&quot;Verifique sua conexão e tente novamente.&quot;
+      action={(
+        &lt;button
+          type=&quot;button&quot;
+          className=&quot;inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink&quot;
+        &gt;
+          Tentar novamente
+        &lt;/button&gt;
+      )}
     /&gt;
   ),
 };
@@ -4997,47 +5053,62 @@ export const KitStepAlert: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { DeletePersonaModal } from '@/app/(main)/personas/delete-persona-modal';
-import {
-  PersonaCard,
-  PersonasEmptyState,
-  PersonasHeader,
-  PersonasList,
-  PersonasPageError,
-} from '@/app/(main)/personas/personas-sections';
-import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';</code></pre>
+import { PageHeader } from '@/components/ui/page-header';
+import { PersonaCard, PersonasList } from '@/app/(main)/personas/personas-sections';
+import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';
+import { SparklesIcon } from '@/lib/ui';
+import { EmptyState as UiEmptyState } from '@/components/ui/empty-state';</code></pre>
               </div>
           
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PersonasHeader</span>
+                <span class="ex-name">PageHeader accent (personas)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const Header = () =&gt; &lt;PersonasHeader /&gt;;</code></pre>
+              <pre><code>const Header = () =&gt; &lt;PageHeader variant=&quot;accent&quot; icon={&lt;SparklesIcon /&gt;} title=&quot;Personas&quot; description=&quot;Suas personas de publicação.&quot; /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PersonasEmptyState</span>
+                <span class="ex-name">EmptyState (personas)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const EmptyState = () =&gt; &lt;PersonasEmptyState /&gt;;</code></pre>
+              <pre><code>const EmptyState = () =&gt; (
+  &lt;UiEmptyState
+    icon={SparklesIcon}
+    titleAs=&quot;h2&quot;
+    title=&quot;Você ainda não tem personas&quot;
+    description=&quot;Crie sua primeira persona para agrupar as contas em que ela publica.&quot;
+  /&gt;
+);</code></pre>
               
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PersonasPageError</span>
+                <span class="ex-name">EmptyState error (personas)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const PageError = () =&gt; (
-  &lt;PersonasPageError
-    personasQuery={{ isFetching: false, refetch: () =&gt; undefined } as never}
+  &lt;UiEmptyState
+    tone=&quot;error&quot;
+    titleAs=&quot;h1&quot;
+    title=&quot;Não foi possível carregar suas personas.&quot;
+    description=&quot;Verifique sua conexão e tente novamente.&quot;
+    action={(
+      &lt;button
+        type=&quot;button&quot;
+        className=&quot;inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink&quot;
+      &gt;
+        Tentar novamente
+      &lt;/button&gt;
+    )}
   /&gt;
 );</code></pre>
               
@@ -5170,8 +5241,8 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/posts.stories.tsx: (14:0)
-&gt; 14 | const meta = {
+stories/posts.stories.tsx: (16:0)
+&gt; 16 | const meta = {
      | ^
 
 ./stories/posts.stories.tsx:
@@ -5183,7 +5254,9 @@ import { MediaUnavailable } from &#39;@/app/(main)/posts/[id]/media-unavailable&
 import { PostIdSection } from &#39;@/app/(main)/posts/[id]/post-id-section&#39;;
 import { PublishedSuccess } from &#39;@/app/(main)/posts/[id]/published-success&#39;;
 import { CalendarLegend } from &#39;@/app/(main)/posts/calendar-legend&#39;;
-import { CalendarLoadErrorEmptyState } from &#39;@/app/(main)/posts/calendar-load-error-frame&#39;;
+import { TriangleAlert } from &#39;lucide-react&#39;;
+import { Button } from &#39;@/components/ui/button&#39;;
+import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
 import { NearDuplicateNote } from &#39;@/app/(main)/posts/new/near-duplicate-note&#39;;
 import { PublishAccountNotices } from &#39;@/app/(main)/posts/publish-user-notice&#39;;
 import { BackToPosts } from &#39;@/app/(main)/posts/scripts/back-to-posts&#39;;
@@ -5263,8 +5336,20 @@ export const CalendarLegendStory: StoryObj = {
 };
 
 export const CalendarLoadErrorStory: StoryObj = {
-  name: &#39;CalendarLoadErrorEmptyState&#39;,
-  render: () =&gt; &lt;CalendarLoadErrorEmptyState messageKey=&quot;posts.loadErrorCalendar&quot; onRetry={() =&gt; undefined} /&gt;,
+  name: &#39;EmptyState error (calendar)&#39;,
+  render: () =&gt; (
+    &lt;EmptyState
+      tone=&quot;error&quot;
+      icon={TriangleAlert}
+      title=&quot;Não foi possível carregar o calendário.&quot;
+      className=&quot;w-full max-w-lg&quot;
+      action={(
+        &lt;Button type=&quot;button&quot; variant=&quot;default&quot; className=&quot;min-h-10 px-6 font-semibold&quot;&gt;
+          Tentar de novo
+        &lt;/Button&gt;
+      )}
+    /&gt;
+  ),
 };
 
 export const PublishNoticesStory: StoryObj = {
@@ -5321,10 +5406,11 @@ export const NearDuplicateStory: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { BackToPosts } from '@/app/(main)/posts/scripts/back-to-posts';
+import { Button } from '@/components/ui/button';
 import { CalendarLegend } from '@/app/(main)/posts/calendar-legend';
-import { CalendarLoadErrorEmptyState } from '@/app/(main)/posts/calendar-load-error-frame';
 import { DetailHeader } from '@/app/(main)/posts/[id]/detail-header';
 import { DetailNotFound } from '@/app/(main)/posts/[id]/detail-not-found';
+import { EmptyState } from '@/components/ui/empty-state';
 import { MediaUnavailable } from '@/app/(main)/posts/[id]/media-unavailable';
 import { NearDuplicateNote } from '@/app/(main)/posts/new/near-duplicate-note';
 import { PostIdSection } from '@/app/(main)/posts/[id]/post-id-section';
@@ -5412,12 +5498,24 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">CalendarLoadErrorEmptyState</span>
+                <span class="ex-name">EmptyState error (calendar)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const CalendarLoadErrorStory = () =&gt; &lt;CalendarLoadErrorEmptyState messageKey=&quot;posts.loadErrorCalendar&quot; onRetry={() =&gt; undefined} /&gt;;</code></pre>
+              <pre><code>const CalendarLoadErrorStory = () =&gt; (
+  &lt;EmptyState
+    tone=&quot;error&quot;
+    icon={TriangleAlert}
+    title=&quot;Não foi possível carregar o calendário.&quot;
+    className=&quot;w-full max-w-lg&quot;
+    action={(
+      &lt;Button type=&quot;button&quot; variant=&quot;default&quot; className=&quot;min-h-10 px-6 font-semibold&quot;&gt;
+        Tentar de novo
+      &lt;/Button&gt;
+    )}
+  /&gt;
+);</code></pre>
               
             </div>
             <div class="note ok">
@@ -5527,7 +5625,7 @@ import { Badge } from &#39;@/components/ui/badge&#39;;
 import { Button } from &#39;@/components/ui/button&#39;;
 import { Card } from &#39;@/components/ui/card&#39;;
 import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
-import { Note, type NoteTone } from &#39;@/components/ui/note&#39;;
+import { Note, type NoteSize, type NoteTone } from &#39;@/components/ui/note&#39;;
 import { PageHeader } from &#39;@/components/ui/page-header&#39;;
 import { StatTile } from &#39;@/components/ui/stat-tile&#39;;
 import { ThemeToggle, type ThemeChoice } from &#39;@/components/ui/theme-toggle&#39;;
@@ -5576,13 +5674,13 @@ export const ButtonVariants: StoryObj = {
   ),
 };
 
-type BadgeArgs = {label: string; variant: &#39;default&#39; | &#39;secondary&#39; | &#39;destructive&#39; | &#39;outline&#39;};
+type BadgeArgs = {label: string; variant: &#39;default&#39; | &#39;secondary&#39; | &#39;destructive&#39; | &#39;outline&#39; | &#39;success&#39; | &#39;warning&#39; | &#39;danger&#39; | &#39;brand&#39; | &#39;info&#39; | &#39;accent&#39; | &#39;muted&#39; | &#39;dark&#39;};
 export const BadgeStory: StoryObj&lt;BadgeArgs&gt; = {
   name: &#39;Badge&#39;,
   args: { label: &#39;Beta&#39;, variant: &#39;default&#39; },
   argTypes: {
     label: { control: &#39;text&#39; },
-    variant: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;secondary&#39;, &#39;destructive&#39;, &#39;outline&#39;] },
+    variant: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;secondary&#39;, &#39;destructive&#39;, &#39;outline&#39;, &#39;success&#39;, &#39;warning&#39;, &#39;danger&#39;, &#39;brand&#39;, &#39;info&#39;, &#39;accent&#39;, &#39;muted&#39;, &#39;dark&#39;] },
   },
   render: ({ label, variant }) =&gt; &lt;Badge variant={variant}&gt;{label}&lt;/Badge&gt;,
 };
@@ -5590,18 +5688,23 @@ export const BadgeStory: StoryObj&lt;BadgeArgs&gt; = {
 export const CardStory: StoryObj = {
   name: &#39;Card&#39;,
   render: () =&gt; (
-    &lt;Card style={{ maxWidth: 420 }}&gt;
-      &lt;div className=&quot;flex flex-col space-y-1.5 p-6&quot;&gt;
-        &lt;h3 className=&quot;text-2xl font-semibold leading-none tracking-tight&quot;&gt;Persona&lt;/h3&gt;
+    &lt;div className=&quot;flex max-w-md flex-col gap-4&quot;&gt;
+      &lt;Card as=&quot;section&quot; className=&quot;space-y-1.5&quot;&gt;
+        &lt;h3 className=&quot;text-2xl leading-none font-semibold tracking-tight&quot;&gt;Persona&lt;/h3&gt;
         &lt;p className=&quot;text-sm text-muted-foreground&quot;&gt;Descrição do card em muted-foreground.&lt;/p&gt;
-      &lt;/div&gt;
-      &lt;div className=&quot;p-6 pt-0&quot;&gt;
         &lt;p className=&quot;text-sm&quot;&gt;Conteúdo&lt;/p&gt;
-      &lt;/div&gt;
-      &lt;div className=&quot;flex items-center p-6 pt-0&quot;&gt;
         &lt;Button size=&quot;sm&quot;&gt;Ação&lt;/Button&gt;
-      &lt;/div&gt;
-    &lt;/Card&gt;
+      &lt;/Card&gt;
+      &lt;Card padding=&quot;sm&quot;&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Padding sm&lt;/p&gt;
+      &lt;/Card&gt;
+      &lt;Card padding=&quot;lg&quot;&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Padding lg&lt;/p&gt;
+      &lt;/Card&gt;
+      &lt;Card variant=&quot;clipped&quot; padding=&quot;none&quot;&gt;
+        &lt;p className=&quot;p-4 text-sm&quot;&gt;Clipped, sem padding&lt;/p&gt;
+      &lt;/Card&gt;
+    &lt;/div&gt;
   ),
 };
 
@@ -5649,28 +5752,29 @@ export const EmptyStateStory: StoryObj = {
   ),
 };
 
-type NoteArgs = { title: string; message: string; tone: NoteTone; dismissible: boolean };
+type NoteArgs = { title: string; message: string; tone: NoteTone; size: NoteSize; dismissible: boolean };
 export const NoteStory: StoryObj&lt;NoteArgs&gt; = {
   name: &#39;Note&#39;,
-  args: { title: &#39;Aviso&#39;, message: &#39;Texto da nota.&#39;, tone: &#39;warning&#39;, dismissible: true },
+  args: { title: &#39;Aviso&#39;, message: &#39;Texto da nota.&#39;, tone: &#39;warning&#39;, size: &#39;default&#39;, dismissible: true },
   argTypes: {
     title: { control: &#39;text&#39; },
     message: { control: &#39;text&#39; },
     tone: { control: &#39;select&#39;, options: [&#39;warning&#39;, &#39;info&#39;] },
+    size: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;compact&#39;] },
     dismissible: { control: &#39;boolean&#39; },
   },
   render: (args) =&gt; &lt;NoteDemo {...args} /&gt;,
 };
 
-function NoteDemo({ title, message, tone, dismissible }: NoteArgs) {
+function NoteDemo({ title, message, tone, size, dismissible }: NoteArgs) {
   const [visible, setVisible] = useState(true);
   if (!visible) return null;
   return (
     &lt;div style={{ maxWidth: 560 }}&gt;
       {dismissible ? (
-        &lt;Note title={title} message={message} tone={tone} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
+        &lt;Note title={title} message={message} tone={tone} size={size} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
       ) : (
-        &lt;Note title={title} message={message} tone={tone} /&gt;
+        &lt;Note title={title} message={message} tone={tone} size={size} /&gt;
       )}
     &lt;/div&gt;
   );
@@ -5783,18 +5887,23 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
               
               
               <pre><code>const CardStory = () =&gt; (
-  &lt;Card style={{ maxWidth: 420 }}&gt;
-    &lt;div className=&quot;flex flex-col space-y-1.5 p-6&quot;&gt;
-      &lt;h3 className=&quot;text-2xl font-semibold leading-none tracking-tight&quot;&gt;Persona&lt;/h3&gt;
+  &lt;div className=&quot;flex max-w-md flex-col gap-4&quot;&gt;
+    &lt;Card as=&quot;section&quot; className=&quot;space-y-1.5&quot;&gt;
+      &lt;h3 className=&quot;text-2xl leading-none font-semibold tracking-tight&quot;&gt;Persona&lt;/h3&gt;
       &lt;p className=&quot;text-sm text-muted-foreground&quot;&gt;Descrição do card em muted-foreground.&lt;/p&gt;
-    &lt;/div&gt;
-    &lt;div className=&quot;p-6 pt-0&quot;&gt;
       &lt;p className=&quot;text-sm&quot;&gt;Conteúdo&lt;/p&gt;
-    &lt;/div&gt;
-    &lt;div className=&quot;flex items-center p-6 pt-0&quot;&gt;
       &lt;Button size=&quot;sm&quot;&gt;Ação&lt;/Button&gt;
-    &lt;/div&gt;
-  &lt;/Card&gt;
+    &lt;/Card&gt;
+    &lt;Card padding=&quot;sm&quot;&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Padding sm&lt;/p&gt;
+    &lt;/Card&gt;
+    &lt;Card padding=&quot;lg&quot;&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Padding lg&lt;/p&gt;
+    &lt;/Card&gt;
+    &lt;Card variant=&quot;clipped&quot; padding=&quot;none&quot;&gt;
+      &lt;p className=&quot;p-4 text-sm&quot;&gt;Clipped, sem padding&lt;/p&gt;
+    &lt;/Card&gt;
+  &lt;/div&gt;
 );</code></pre>
               
             </div>
@@ -5860,6 +5969,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   title=&quot;Aviso&quot;
   message=&quot;Texto da nota.&quot;
   tone=&quot;warning&quot;
+  size=&quot;default&quot;
   dismissible
 /&gt;;</code></pre>
               
@@ -5934,8 +6044,8 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/recipes.stories.tsx: (13:0)
-&gt; 13 | const meta = {
+stories/recipes.stories.tsx: (14:0)
+&gt; 14 | const meta = {
      | ^
 
 ./stories/recipes.stories.tsx:
@@ -5944,8 +6054,9 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import CopyPromptBlock from &#39;@/app/recipes/copy-prompt-block&#39;;
 import HubStep from &#39;@/app/recipes/components/hub-step&#39;;
 import PromptVersionRow from &#39;@/app/recipes/components/prompt-version-row&#39;;
-import PromptsHero from &#39;@/app/recipes/components/prompts-hero&#39;;
-import PublicPromptsFrame from &#39;@/app/recipes/components/public-prompts-frame&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
+import { ComposeIcon } from &#39;@/lib/ui&#39;;
+import { PublicFrame as UiPublicFrame } from &#39;@/components/ui/public-frame&#39;;
 import RoleSetupSection from &#39;@/app/recipes/components/role-setup-section&#39;;
 import SignInCta from &#39;@/app/recipes/components/sign-in-cta&#39;;
 import UserPromptRow from &#39;@/app/recipes/components/user-prompt-row&#39;;
@@ -5959,8 +6070,8 @@ const meta = {
 export default meta;
 
 export const Hero: StoryObj = {
-  name: &#39;PromptsHero&#39;,
-  render: () =&gt; &lt;PromptsHero title=&quot;Recipes&quot; subtitle=&quot;Prompts prontos para o seu agente&quot; /&gt;,
+  name: &#39;PageHeader dark (recipes)&#39;,
+  render: () =&gt; &lt;PageHeader variant=&quot;dark&quot; icon={&lt;ComposeIcon /&gt;} title=&quot;Recipes&quot; description=&quot;Prompts prontos para o seu agente&quot; /&gt;,
 };
 
 type HubStepArgs = { number: number; title: string; hint: string; highlighted: boolean; dimmed: boolean };
@@ -6006,12 +6117,12 @@ export const CopyPrompt: StoryObj = {
 };
 
 export const PublicFrame: StoryObj = {
-  name: &#39;PublicPromptsFrame&#39;,
+  name: &#39;PublicFrame (recipes)&#39;,
   parameters: { layout: &#39;fullscreen&#39; },
   render: () =&gt; (
-    &lt;PublicPromptsFrame&gt;
+    &lt;UiPublicFrame mainClassName=&quot;w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10&quot;&gt;
       &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo público do prompt.&lt;/p&gt;
-    &lt;/PublicPromptsFrame&gt;
+    &lt;/UiPublicFrame&gt;
   ),
 };
 
@@ -6088,13 +6199,14 @@ export const VersionRow: StoryObj = {
                 <div class="row">
                   <span class="ex-name">Imports</span>
                 </div>
-                <pre><code>import CopyPromptBlock from '@/app/recipes/copy-prompt-block';
+                <pre><code>import { ComposeIcon } from '@/lib/ui';
+import CopyPromptBlock from '@/app/recipes/copy-prompt-block';
 import HubStep from '@/app/recipes/components/hub-step';
-import PromptsHero from '@/app/recipes/components/prompts-hero';
+import { PageHeader } from '@/components/ui/page-header';
 import PromptVersionRow from '@/app/recipes/components/prompt-version-row';
-import PublicPromptsFrame from '@/app/recipes/components/public-prompts-frame';
 import RoleSetupSection from '@/app/recipes/components/role-setup-section';
 import SignInCta from '@/app/recipes/components/sign-in-cta';
+import { PublicFrame as UiPublicFrame } from '@/components/ui/public-frame';
 import UserPromptRow from '@/app/recipes/components/user-prompt-row';
 import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pre>
               </div>
@@ -6102,12 +6214,12 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PromptsHero</span>
+                <span class="ex-name">PageHeader dark (recipes)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const Hero = () =&gt; &lt;PromptsHero title=&quot;Recipes&quot; subtitle=&quot;Prompts prontos para o seu agente&quot; /&gt;;</code></pre>
+              <pre><code>const Hero = () =&gt; &lt;PageHeader variant=&quot;dark&quot; icon={&lt;ComposeIcon /&gt;} title=&quot;Recipes&quot; description=&quot;Prompts prontos para o seu agente&quot; /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -6170,15 +6282,15 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PublicPromptsFrame</span>
+                <span class="ex-name">PublicFrame (recipes)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const PublicFrame = () =&gt; (
-  &lt;PublicPromptsFrame&gt;
+  &lt;UiPublicFrame mainClassName=&quot;w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10&quot;&gt;
     &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo público do prompt.&lt;/p&gt;
-  &lt;/PublicPromptsFrame&gt;
+  &lt;/UiPublicFrame&gt;
 );</code></pre>
               
             </div>
@@ -6260,7 +6372,7 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
       <div class="badges">
         <label for="c-18-skeletons-routes-err" class="badge err as-toggle">API error</label>
         <label for="c-18-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-18-skeletons-routes-stories" class="badge ok as-toggle">16 stories</label>
+        <label for="c-18-skeletons-routes-stories" class="badge ok as-toggle">15 stories</label>
         
         
       </div>
@@ -6286,8 +6398,8 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/skeletons-routes.stories.tsx: (15:0)
-&gt; 15 | const meta = {
+stories/skeletons-routes.stories.tsx: (14:0)
+&gt; 14 | const meta = {
      | ^
 
 ./stories/skeletons-routes.stories.tsx:
@@ -6297,7 +6409,6 @@ import { AccountSkeleton } from &#39;@/app/(main)/account/account-skeleton&#39;;
 import { AccountsSkeleton } from &#39;@/app/(main)/accounts/accounts-skeleton&#39;;
 import { PersonaPageSkeleton } from &#39;@/app/(main)/persona/persona-page-skeleton&#39;;
 import { PersonasPageSkeleton } from &#39;@/app/(main)/personas/page-skeleton&#39;;
-import { DetailSkeleton } from &#39;@/app/(main)/posts/[id]/detail-skeleton&#39;;
 import { PostDetailSkeleton } from &#39;@/app/(main)/posts/[id]/post-detail-skeleton&#39;;
 import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from &#39;@/app/(main)/posts/loading-skeleton&#39;;
 import { NewPostSkeleton } from &#39;@/app/(main)/posts/new/new-post-skeleton&#39;;
@@ -6319,7 +6430,6 @@ export const Account: Story = { render: () =&gt; &lt;AccountSkeleton /&gt; };
 export const Personas: Story = { render: () =&gt; &lt;PersonasPageSkeleton /&gt; };
 export const Persona: Story = { render: () =&gt; &lt;PersonaPageSkeleton /&gt; };
 export const PostDetail: Story = { render: () =&gt; &lt;PostDetailSkeleton /&gt; };
-export const PostDetailLegacyFrame: Story = { render: () =&gt; &lt;DetailSkeleton /&gt; };
 export const NewPost: Story = { render: () =&gt; &lt;NewPostSkeleton /&gt; };
 export const Review: Story = { render: () =&gt; &lt;ReviewSkeleton /&gt; };
 export const Scripts: Story = { render: () =&gt; &lt;ScriptsSkeleton /&gt; };
@@ -6360,7 +6470,6 @@ export const ScriptsList: Story = { render: () =&gt; &lt;ScriptsListSkeleton lab
                 <pre><code>import { AccountSkeleton } from '@/app/(main)/account/account-skeleton';
 import { AccountsSkeleton } from '@/app/(main)/accounts/accounts-skeleton';
 import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';
-import { DetailSkeleton } from '@/app/(main)/posts/[id]/detail-skeleton';
 import { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
 import { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';
 import { PersonaPageSkeleton } from '@/app/(main)/persona/persona-page-skeleton';
@@ -6419,16 +6528,6 @@ import { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts
               
               
               <pre><code>const PostDetail = () =&gt; &lt;PostDetailSkeleton /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Post Detail Legacy Frame</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const PostDetailLegacyFrame = () =&gt; &lt;DetailSkeleton /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -6596,7 +6695,7 @@ stories/accounts.stories.tsx: (8:0)
 ./stories/accounts.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
-import { AccountTitle } from &#39;@/app/(main)/account/account-title&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
 import { AccountsHeader } from &#39;@/app/(main)/accounts/accounts-header&#39;;
 import AccountCard from &#39;@/components/account-card&#39;;
 import { ACCOUNT_PROVIDERS, type AccountProvider } from &#39;@/lib/contracts/providers&#39;;
@@ -6614,8 +6713,8 @@ export const Header: StoryObj = {
 };
 
 export const AccountTitleStory: StoryObj = {
-  name: &#39;AccountTitle&#39;,
-  render: () =&gt; &lt;AccountTitle /&gt;,
+  name: &#39;PageHeader simple (account)&#39;,
+  render: () =&gt; &lt;PageHeader variant=&quot;simple&quot; title=&quot;Conta&quot; description=&quot;Dados da sua conta.&quot; /&gt;,
 };
 
 type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };
@@ -6666,7 +6765,7 @@ export const AccountCardStory: StoryObj&lt;AccountCardArgs&gt; = {
                 </div>
                 <pre><code>import AccountCard from '@/components/account-card';
 import { AccountsHeader } from '@/app/(main)/accounts/accounts-header';
-import { AccountTitle } from '@/app/(main)/account/account-title';</code></pre>
+import { PageHeader } from '@/components/ui/page-header';</code></pre>
               </div>
           
           
@@ -6682,12 +6781,12 @@ import { AccountTitle } from '@/app/(main)/account/account-title';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">AccountTitle</span>
+                <span class="ex-name">PageHeader simple (account)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const AccountTitleStory = () =&gt; &lt;AccountTitle /&gt;;</code></pre>
+              <pre><code>const AccountTitleStory = () =&gt; &lt;PageHeader variant=&quot;simple&quot; title=&quot;Conta&quot; description=&quot;Dados da sua conta.&quot; /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -7082,7 +7181,7 @@ import { MonthView } from '@/components/month-view';</code></pre>
       <div class="badges">
         <label for="c-error-2-skeletons-blocks-err" class="badge err as-toggle">API error</label>
         <label for="c-error-2-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-2-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-error-2-skeletons-blocks-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -7117,7 +7216,7 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import { BoneyardSkeleton } from &#39;@/components/ui/boneyard-skeleton&#39;;
 import { PageLoadingSkeleton } from &#39;@/components/ui/page-loading-skeleton&#39;;
-import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
+import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
 
 const SKELETON_BONES = [
   &#39;account&#39;,
@@ -7173,6 +7272,14 @@ export const Chips: StoryObj&lt;ChipsArgs&gt; = {
   args: { count: 4 },
   argTypes: { count: { control: { type: &#39;number&#39;, min: 0, max: 10, step: 1 } } },
   render: ({ count }) =&gt; &lt;SkeletonChips count={count} /&gt;,
+};
+
+export const Stack: StoryObj = {
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;SkeletonStack count={3} blockClassName=&quot;h-16 animate-pulse rounded-xl bg-sunken&quot; /&gt;
+    &lt;/div&gt;
+  ),
 };
 
 export const PageLoading: StoryObj = {
@@ -7234,7 +7341,13 @@ export const Boneyard: StoryObj&lt;BoneyardArgs&gt; = {
                 </div>
                 <pre><code>import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';
-import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '@/components/ui/skeleton-blocks';</code></pre>
+import {
+  SkeletonChips,
+  SkeletonField,
+  SkeletonParagraph,
+  SkeletonStack,
+  SkeletonTitle,
+} from '@/components/ui/skeleton-blocks';</code></pre>
               </div>
           
           
@@ -7290,6 +7403,20 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
               
               
               <pre><code>const Chips = ({ count }) =&gt; &lt;SkeletonChips count={count} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Stack</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Stack = () =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;SkeletonStack count={3} blockClassName=&quot;h-16 animate-pulse rounded-xl bg-sunken&quot; /&gt;
+  &lt;/div&gt;
+);</code></pre>
               
             </div>
             <div class="note ok">
@@ -7676,7 +7803,7 @@ const QUEUE = [
   &#39;(main) persona — editor legado em Pages/Persona editor&#39;,
   &#39;(main) metrics — folhas de gráfico e tabelas em Pages/Metrics&#39;,
   &#39;recipes e recipes/[slug] — hub e linhas em Pages/Recipes&#39;,
-  &#39;docs e help — DocArticle e DocsFrame em Pages/Docs e Help&#39;,
+  &#39;docs e help — DocArticle e PublicFrame em Pages/Docs e Help&#39;,
   &#39;oauth/consent, privacy e terms — Pages/Legal e Consent&#39;,
   &#39;componentes presos a dados/sessão — api-keys, app-shell, account-panel e calendário em Data-bound, com mocks dedicados de API e sessão&#39;,
 ];
@@ -8351,7 +8478,7 @@ stories/docs.stories.tsx: (10:0)
 ./stories/docs.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
-import DocsFrame from &#39;@/components/docs-frame&#39;;
+import { PublicFrame } from &#39;@/components/ui/public-frame&#39;;
 import { PUBLIC_PROVIDERS } from &#39;@/lib/contracts/providers&#39;;
 import DocArticle from &#39;@/components/ui/doc-article&#39;;
 import { docsIndex } from &#39;@/lib/docs/content/docs-index&#39;;
@@ -8416,12 +8543,12 @@ export const HelpIndex: StoryObj = {
 };
 
 export const Frame: StoryObj = {
-  name: &#39;DocsFrame&#39;,
+  name: &#39;PublicFrame (docs)&#39;,
   parameters: { layout: &#39;fullscreen&#39; },
   render: () =&gt; (
-    &lt;DocsFrame&gt;
+    &lt;PublicFrame&gt;
       &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo dentro do frame compartilhado de docs e help.&lt;/p&gt;
-    &lt;/DocsFrame&gt;
+    &lt;/PublicFrame&gt;
   ),
 };
 </code></pre></div>
@@ -8446,7 +8573,7 @@ export const Frame: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import DocArticle from '@/components/ui/doc-article';
-import DocsFrame from '@/components/docs-frame';</code></pre>
+import { PublicFrame } from '@/components/ui/public-frame';</code></pre>
               </div>
           
           
@@ -8494,15 +8621,15 @@ import DocsFrame from '@/components/docs-frame';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">DocsFrame</span>
+                <span class="ex-name">PublicFrame (docs)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const Frame = () =&gt; (
-  &lt;DocsFrame&gt;
+  &lt;PublicFrame&gt;
     &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo dentro do frame compartilhado de docs e help.&lt;/p&gt;
-  &lt;/DocsFrame&gt;
+  &lt;/PublicFrame&gt;
 );</code></pre>
               
             </div>
@@ -8554,8 +8681,8 @@ import DocsFrame from '@/components/docs-frame';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-form.stories.tsx: (13:0)
-&gt; 13 | const meta = {
+stories/ui-form.stories.tsx: (12:0)
+&gt; 12 | const meta = {
      | ^
 
 ./stories/ui-form.stories.tsx:
@@ -8563,8 +8690,7 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import { useState } from &#39;react&#39;;
 
 import { CheckboxTileGroup } from &#39;@/components/ui/checkbox&#39;;
-import { InlineFieldError, SectionDivider } from &#39;@/components/ui/form-field&#39;;
-import { Label } from &#39;@/components/ui/label&#39;;
+import { FieldLabel, InlineFieldError, SectionDivider } from &#39;@/components/ui/form-field&#39;;
 import { RadioCardGroup } from &#39;@/components/ui/radio-group&#39;;
 import { SelectField } from &#39;@/components/ui/select&#39;;
 import { Separator } from &#39;@/components/ui/separator&#39;;
@@ -8578,15 +8704,15 @@ const meta = {
 
 export default meta;
 
-export const LabelAndSwitch: StoryObj = {
-  name: &#39;Label + Switch&#39;,
+export const FieldLabelAndSwitch: StoryObj = {
+  name: &#39;FieldLabel + Switch&#39;,
   render: () =&gt; {
     function SwitchDemo() {
       const [on, setOn] = useState(true);
       return (
         &lt;div className=&quot;space-y-6&quot; style={{ maxWidth: 360 }}&gt;
           &lt;div className=&quot;flex items-center justify-between gap-3&quot;&gt;
-            &lt;Label htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/Label&gt;
+            &lt;FieldLabel htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/FieldLabel&gt;
             &lt;Switch id=&quot;demo-switch&quot; checked={on} onCheckedChange={setOn} aria-label=&quot;Publicar automaticamente&quot; /&gt;
           &lt;/div&gt;
           &lt;Separator /&gt;
@@ -8712,8 +8838,7 @@ export const TabsStory: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { CheckboxTileGroup } from '@/components/ui/checkbox';
-import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
-import { Label } from '@/components/ui/label';
+import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { RadioCardGroup } from '@/components/ui/radio-group';
 import { SelectField } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
@@ -8724,18 +8849,18 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Label + Switch</span>
+                <span class="ex-name">FieldLabel + Switch</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const LabelAndSwitch = () =&gt; {
+              <pre><code>const FieldLabelAndSwitch = () =&gt; {
   function SwitchDemo() {
     const [on, setOn] = useState(true);
     return (
       &lt;div className=&quot;space-y-6&quot; style={{ maxWidth: 360 }}&gt;
         &lt;div className=&quot;flex items-center justify-between gap-3&quot;&gt;
-          &lt;Label htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/Label&gt;
+          &lt;FieldLabel htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/FieldLabel&gt;
           &lt;Switch id=&quot;demo-switch&quot; checked={on} onCheckedChange={setOn} aria-label=&quot;Publicar automaticamente&quot; /&gt;
         &lt;/div&gt;
         &lt;Separator /&gt;
@@ -9630,8 +9755,8 @@ import { Suspense } from 'react';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/metrics.stories.tsx: (17:0)
-&gt; 17 | const meta = {
+stories/metrics.stories.tsx: (18:0)
+&gt; 18 | const meta = {
      | ^
 
 ./stories/metrics.stories.tsx:
@@ -9646,7 +9771,8 @@ import { MetricsLiveCard } from &#39;@/app/(main)/metrics/metrics-live-card&#39;
 import { ReconnectBanner } from &#39;@/app/(main)/metrics/metrics-performance&#39;;
 import { MetricsRow } from &#39;@/app/(main)/metrics/metrics-row&#39;;
 import { ChartState, TruncatedCaption } from &#39;@/app/(main)/metrics/metrics-charts-shared&#39;;
-import { MetricsStatePanel } from &#39;@/app/(main)/metrics/metrics-state-panel&#39;;
+import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
+import { AlertIcon, ChartIcon } from &#39;@/lib/ui&#39;;
 import { RetentionDropNote } from &#39;@/app/(main)/metrics/retention-drop-note&#39;;
 import { Button } from &#39;@/components/ui/button&#39;;
 import type { LiveCountView, MetricsRowView } from &#39;@/lib/metrics/metrics-query&#39;;
@@ -9658,16 +9784,16 @@ const meta = {
 
 export default meta;
 
-type PanelArgs = { tone: &#39;error&#39; | &#39;empty&#39;; message: string };
+type PanelArgs = { tone: &#39;error&#39; | &#39;default&#39;; message: string };
 export const StatePanel: StoryObj&lt;PanelArgs&gt; = {
-  name: &#39;MetricsStatePanel&#39;,
-  args: { tone: &#39;empty&#39;, message: &#39;Ainda não há métricas para este período.&#39; },
+  name: &#39;EmptyState (metrics)&#39;,
+  args: { tone: &#39;default&#39;, message: &#39;Ainda não há métricas para este período.&#39; },
   argTypes: {
-    tone: { control: &#39;select&#39;, options: [&#39;error&#39;, &#39;empty&#39;] },
+    tone: { control: &#39;select&#39;, options: [&#39;error&#39;, &#39;default&#39;] },
     message: { control: &#39;text&#39; },
   },
   render: ({ tone, message }) =&gt; (
-    &lt;MetricsStatePanel tone={tone} message={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
+    &lt;EmptyState tone={tone} icon={tone === &#39;error&#39; ? AlertIcon : ChartIcon} description={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
   ),
 };
 
@@ -9830,10 +9956,10 @@ export const ChartStates: StoryObj = {
                 <pre><code>import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';
 import { Button } from '@/components/ui/button';
 import { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';
+import { EmptyState } from '@/components/ui/empty-state';
 import { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';
 import { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';
 import { MetricsRow } from '@/app/(main)/metrics/metrics-row';
-import { MetricsStatePanel } from '@/app/(main)/metrics/metrics-state-panel';
 import { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';
 import { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';
 import { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';
@@ -9843,13 +9969,13 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">MetricsStatePanel</span>
+                <span class="ex-name">EmptyState (metrics)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const StatePanel = ({ tone, message }) =&gt; (
-  &lt;MetricsStatePanel tone={tone} message={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
+  &lt;EmptyState tone={tone} icon={tone === &#39;error&#39; ? AlertIcon : ChartIcon} description={message} action={tone === &#39;error&#39; ? &lt;Button size=&quot;sm&quot;&gt;Tentar de novo&lt;/Button&gt; : undefined} /&gt;
 );</code></pre>
               
             </div>
@@ -10517,16 +10643,18 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/persona.stories.tsx: (9:0)
-&gt; 9 | const meta = {
-    | ^
+stories/persona.stories.tsx: (11:0)
+&gt; 11 | const meta = {
+     | ^
 
 ./stories/persona.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import { FormProvider, useForm } from &#39;react-hook-form&#39;;
 
 import { PersonaPageError, PersonaNameField } from &#39;@/app/(main)/persona/persona-form-parts&#39;;
-import { PersonaHeader, PersonaPipelineTemplateField } from &#39;@/app/(main)/persona/persona-page-parts&#39;;
+import { PersonaPipelineTemplateField } from &#39;@/app/(main)/persona/persona-page-parts&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
+import { SparklesIcon } from &#39;@/lib/ui&#39;;
 import { PipelinePersonaChip } from &#39;@/app/(main)/persona/pipeline/pipeline-persona-chip&#39;;
 import { PipelineSavedChip } from &#39;@/app/(main)/persona/pipeline/pipeline-saved-chip&#39;;
 
@@ -10539,10 +10667,12 @@ export default meta;
 
 type HeaderArgs = { editing: boolean };
 export const Header: StoryObj&lt;HeaderArgs&gt; = {
-  name: &#39;PersonaHeader&#39;,
+  name: &#39;PageHeader accent (persona)&#39;,
   args: { editing: false },
   argTypes: { editing: { control: &#39;boolean&#39; } },
-  render: ({ editing }) =&gt; &lt;PersonaHeader editing={editing} /&gt;,
+  render: ({ editing }) =&gt; (
+    &lt;PageHeader variant=&quot;accent&quot; icon={&lt;SparklesIcon /&gt;} title={editing ? &#39;Editar persona&#39; : &#39;Nova persona&#39;} description=&quot;Identidade e contas da persona.&quot; /&gt;
+  ),
 };
 
 export const PipelineTemplateField: StoryObj = {
@@ -10625,21 +10755,25 @@ export const SavedChip: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { FormProvider } from 'react-hook-form';
-import { PersonaHeader, PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';
+import { PageHeader } from '@/components/ui/page-header';
 import { PersonaNameField, PersonaPageError } from '@/app/(main)/persona/persona-form-parts';
+import { PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';
 import { PipelinePersonaChip } from '@/app/(main)/persona/pipeline/pipeline-persona-chip';
-import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';</code></pre>
+import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';
+import { SparklesIcon } from '@/lib/ui';</code></pre>
               </div>
           
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PersonaHeader</span>
+                <span class="ex-name">PageHeader accent (persona)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const Header = ({ editing }) =&gt; &lt;PersonaHeader editing={editing} /&gt;;</code></pre>
+              <pre><code>const Header = ({ editing }) =&gt; (
+  &lt;PageHeader variant=&quot;accent&quot; icon={&lt;SparklesIcon /&gt;} title={editing ? &#39;Editar persona&#39; : &#39;Nova persona&#39;} description=&quot;Identidade e contas da persona.&quot; /&gt;
+);</code></pre>
               
             </div>
             <div class="note ok">
@@ -10762,22 +10896,19 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/personas.stories.tsx: (15:0)
-&gt; 15 | const meta = {
+stories/personas.stories.tsx: (12:0)
+&gt; 12 | const meta = {
      | ^
 
 ./stories/personas.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from &#39;@/app/(main)/personas/[id]/persona-kit&#39;;
-import {
-  PersonaCard,
-  PersonasEmptyState,
-  PersonasHeader,
-  PersonasList,
-  PersonasPageError,
-} from &#39;@/app/(main)/personas/personas-sections&#39;;
+import { PersonaCard, PersonasList } from &#39;@/app/(main)/personas/personas-sections&#39;;
+import { EmptyState as UiEmptyState } from &#39;@/components/ui/empty-state&#39;;
 import { DeletePersonaModal } from &#39;@/app/(main)/personas/delete-persona-modal&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
+import { SparklesIcon } from &#39;@/lib/ui&#39;;
 import type { PersonaRecord } from &#39;@/lib/persona-record&#39;;
 import { personaKitProgress } from &#39;@/lib/persona-kit&#39;;
 
@@ -10828,14 +10959,38 @@ const PROGRESS = personaKitProgress({
 const KIT_PERSONA = { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; };
 const KIT_PERSONAS = [KIT_PERSONA, { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; }];
 
-export const Header: StoryObj = { name: &#39;PersonasHeader&#39;, render: () =&gt; &lt;PersonasHeader /&gt; };
-export const EmptyState: StoryObj = { name: &#39;PersonasEmptyState&#39;, render: () =&gt; &lt;PersonasEmptyState /&gt; };
+export const Header: StoryObj = {
+  name: &#39;PageHeader accent (personas)&#39;,
+  render: () =&gt; &lt;PageHeader variant=&quot;accent&quot; icon={&lt;SparklesIcon /&gt;} title=&quot;Personas&quot; description=&quot;Suas personas de publicação.&quot; /&gt;,
+};
+export const EmptyState: StoryObj = {
+  name: &#39;EmptyState (personas)&#39;,
+  render: () =&gt; (
+    &lt;UiEmptyState
+      icon={SparklesIcon}
+      titleAs=&quot;h2&quot;
+      title=&quot;Você ainda não tem personas&quot;
+      description=&quot;Crie sua primeira persona para agrupar as contas em que ela publica.&quot;
+    /&gt;
+  ),
+};
 
 export const PageError: StoryObj = {
-  name: &#39;PersonasPageError&#39;,
+  name: &#39;EmptyState error (personas)&#39;,
   render: () =&gt; (
-    &lt;PersonasPageError
-      personasQuery={{ isFetching: false, refetch: () =&gt; undefined } as never}
+    &lt;UiEmptyState
+      tone=&quot;error&quot;
+      titleAs=&quot;h1&quot;
+      title=&quot;Não foi possível carregar suas personas.&quot;
+      description=&quot;Verifique sua conexão e tente novamente.&quot;
+      action={(
+        &lt;button
+          type=&quot;button&quot;
+          className=&quot;inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink&quot;
+        &gt;
+          Tentar novamente
+        &lt;/button&gt;
+      )}
     /&gt;
   ),
 };
@@ -10912,47 +11067,62 @@ export const KitStepAlert: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { DeletePersonaModal } from '@/app/(main)/personas/delete-persona-modal';
-import {
-  PersonaCard,
-  PersonasEmptyState,
-  PersonasHeader,
-  PersonasList,
-  PersonasPageError,
-} from '@/app/(main)/personas/personas-sections';
-import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';</code></pre>
+import { PageHeader } from '@/components/ui/page-header';
+import { PersonaCard, PersonasList } from '@/app/(main)/personas/personas-sections';
+import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';
+import { SparklesIcon } from '@/lib/ui';
+import { EmptyState as UiEmptyState } from '@/components/ui/empty-state';</code></pre>
               </div>
           
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PersonasHeader</span>
+                <span class="ex-name">PageHeader accent (personas)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const Header = () =&gt; &lt;PersonasHeader /&gt;;</code></pre>
+              <pre><code>const Header = () =&gt; &lt;PageHeader variant=&quot;accent&quot; icon={&lt;SparklesIcon /&gt;} title=&quot;Personas&quot; description=&quot;Suas personas de publicação.&quot; /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PersonasEmptyState</span>
+                <span class="ex-name">EmptyState (personas)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const EmptyState = () =&gt; &lt;PersonasEmptyState /&gt;;</code></pre>
+              <pre><code>const EmptyState = () =&gt; (
+  &lt;UiEmptyState
+    icon={SparklesIcon}
+    titleAs=&quot;h2&quot;
+    title=&quot;Você ainda não tem personas&quot;
+    description=&quot;Crie sua primeira persona para agrupar as contas em que ela publica.&quot;
+  /&gt;
+);</code></pre>
               
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PersonasPageError</span>
+                <span class="ex-name">EmptyState error (personas)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const PageError = () =&gt; (
-  &lt;PersonasPageError
-    personasQuery={{ isFetching: false, refetch: () =&gt; undefined } as never}
+  &lt;UiEmptyState
+    tone=&quot;error&quot;
+    titleAs=&quot;h1&quot;
+    title=&quot;Não foi possível carregar suas personas.&quot;
+    description=&quot;Verifique sua conexão e tente novamente.&quot;
+    action={(
+      &lt;button
+        type=&quot;button&quot;
+        className=&quot;inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink&quot;
+      &gt;
+        Tentar novamente
+      &lt;/button&gt;
+    )}
   /&gt;
 );</code></pre>
               
@@ -11085,8 +11255,8 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/posts.stories.tsx: (14:0)
-&gt; 14 | const meta = {
+stories/posts.stories.tsx: (16:0)
+&gt; 16 | const meta = {
      | ^
 
 ./stories/posts.stories.tsx:
@@ -11098,7 +11268,9 @@ import { MediaUnavailable } from &#39;@/app/(main)/posts/[id]/media-unavailable&
 import { PostIdSection } from &#39;@/app/(main)/posts/[id]/post-id-section&#39;;
 import { PublishedSuccess } from &#39;@/app/(main)/posts/[id]/published-success&#39;;
 import { CalendarLegend } from &#39;@/app/(main)/posts/calendar-legend&#39;;
-import { CalendarLoadErrorEmptyState } from &#39;@/app/(main)/posts/calendar-load-error-frame&#39;;
+import { TriangleAlert } from &#39;lucide-react&#39;;
+import { Button } from &#39;@/components/ui/button&#39;;
+import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
 import { NearDuplicateNote } from &#39;@/app/(main)/posts/new/near-duplicate-note&#39;;
 import { PublishAccountNotices } from &#39;@/app/(main)/posts/publish-user-notice&#39;;
 import { BackToPosts } from &#39;@/app/(main)/posts/scripts/back-to-posts&#39;;
@@ -11178,8 +11350,20 @@ export const CalendarLegendStory: StoryObj = {
 };
 
 export const CalendarLoadErrorStory: StoryObj = {
-  name: &#39;CalendarLoadErrorEmptyState&#39;,
-  render: () =&gt; &lt;CalendarLoadErrorEmptyState messageKey=&quot;posts.loadErrorCalendar&quot; onRetry={() =&gt; undefined} /&gt;,
+  name: &#39;EmptyState error (calendar)&#39;,
+  render: () =&gt; (
+    &lt;EmptyState
+      tone=&quot;error&quot;
+      icon={TriangleAlert}
+      title=&quot;Não foi possível carregar o calendário.&quot;
+      className=&quot;w-full max-w-lg&quot;
+      action={(
+        &lt;Button type=&quot;button&quot; variant=&quot;default&quot; className=&quot;min-h-10 px-6 font-semibold&quot;&gt;
+          Tentar de novo
+        &lt;/Button&gt;
+      )}
+    /&gt;
+  ),
 };
 
 export const PublishNoticesStory: StoryObj = {
@@ -11236,10 +11420,11 @@ export const NearDuplicateStory: StoryObj = {
                   <span class="ex-name">Imports</span>
                 </div>
                 <pre><code>import { BackToPosts } from '@/app/(main)/posts/scripts/back-to-posts';
+import { Button } from '@/components/ui/button';
 import { CalendarLegend } from '@/app/(main)/posts/calendar-legend';
-import { CalendarLoadErrorEmptyState } from '@/app/(main)/posts/calendar-load-error-frame';
 import { DetailHeader } from '@/app/(main)/posts/[id]/detail-header';
 import { DetailNotFound } from '@/app/(main)/posts/[id]/detail-not-found';
+import { EmptyState } from '@/components/ui/empty-state';
 import { MediaUnavailable } from '@/app/(main)/posts/[id]/media-unavailable';
 import { NearDuplicateNote } from '@/app/(main)/posts/new/near-duplicate-note';
 import { PostIdSection } from '@/app/(main)/posts/[id]/post-id-section';
@@ -11327,12 +11512,24 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">CalendarLoadErrorEmptyState</span>
+                <span class="ex-name">EmptyState error (calendar)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const CalendarLoadErrorStory = () =&gt; &lt;CalendarLoadErrorEmptyState messageKey=&quot;posts.loadErrorCalendar&quot; onRetry={() =&gt; undefined} /&gt;;</code></pre>
+              <pre><code>const CalendarLoadErrorStory = () =&gt; (
+  &lt;EmptyState
+    tone=&quot;error&quot;
+    icon={TriangleAlert}
+    title=&quot;Não foi possível carregar o calendário.&quot;
+    className=&quot;w-full max-w-lg&quot;
+    action={(
+      &lt;Button type=&quot;button&quot; variant=&quot;default&quot; className=&quot;min-h-10 px-6 font-semibold&quot;&gt;
+        Tentar de novo
+      &lt;/Button&gt;
+    )}
+  /&gt;
+);</code></pre>
               
             </div>
             <div class="note ok">
@@ -11442,7 +11639,7 @@ import { Badge } from &#39;@/components/ui/badge&#39;;
 import { Button } from &#39;@/components/ui/button&#39;;
 import { Card } from &#39;@/components/ui/card&#39;;
 import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
-import { Note, type NoteTone } from &#39;@/components/ui/note&#39;;
+import { Note, type NoteSize, type NoteTone } from &#39;@/components/ui/note&#39;;
 import { PageHeader } from &#39;@/components/ui/page-header&#39;;
 import { StatTile } from &#39;@/components/ui/stat-tile&#39;;
 import { ThemeToggle, type ThemeChoice } from &#39;@/components/ui/theme-toggle&#39;;
@@ -11491,13 +11688,13 @@ export const ButtonVariants: StoryObj = {
   ),
 };
 
-type BadgeArgs = {label: string; variant: &#39;default&#39; | &#39;secondary&#39; | &#39;destructive&#39; | &#39;outline&#39;};
+type BadgeArgs = {label: string; variant: &#39;default&#39; | &#39;secondary&#39; | &#39;destructive&#39; | &#39;outline&#39; | &#39;success&#39; | &#39;warning&#39; | &#39;danger&#39; | &#39;brand&#39; | &#39;info&#39; | &#39;accent&#39; | &#39;muted&#39; | &#39;dark&#39;};
 export const BadgeStory: StoryObj&lt;BadgeArgs&gt; = {
   name: &#39;Badge&#39;,
   args: { label: &#39;Beta&#39;, variant: &#39;default&#39; },
   argTypes: {
     label: { control: &#39;text&#39; },
-    variant: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;secondary&#39;, &#39;destructive&#39;, &#39;outline&#39;] },
+    variant: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;secondary&#39;, &#39;destructive&#39;, &#39;outline&#39;, &#39;success&#39;, &#39;warning&#39;, &#39;danger&#39;, &#39;brand&#39;, &#39;info&#39;, &#39;accent&#39;, &#39;muted&#39;, &#39;dark&#39;] },
   },
   render: ({ label, variant }) =&gt; &lt;Badge variant={variant}&gt;{label}&lt;/Badge&gt;,
 };
@@ -11505,18 +11702,23 @@ export const BadgeStory: StoryObj&lt;BadgeArgs&gt; = {
 export const CardStory: StoryObj = {
   name: &#39;Card&#39;,
   render: () =&gt; (
-    &lt;Card style={{ maxWidth: 420 }}&gt;
-      &lt;div className=&quot;flex flex-col space-y-1.5 p-6&quot;&gt;
-        &lt;h3 className=&quot;text-2xl font-semibold leading-none tracking-tight&quot;&gt;Persona&lt;/h3&gt;
+    &lt;div className=&quot;flex max-w-md flex-col gap-4&quot;&gt;
+      &lt;Card as=&quot;section&quot; className=&quot;space-y-1.5&quot;&gt;
+        &lt;h3 className=&quot;text-2xl leading-none font-semibold tracking-tight&quot;&gt;Persona&lt;/h3&gt;
         &lt;p className=&quot;text-sm text-muted-foreground&quot;&gt;Descrição do card em muted-foreground.&lt;/p&gt;
-      &lt;/div&gt;
-      &lt;div className=&quot;p-6 pt-0&quot;&gt;
         &lt;p className=&quot;text-sm&quot;&gt;Conteúdo&lt;/p&gt;
-      &lt;/div&gt;
-      &lt;div className=&quot;flex items-center p-6 pt-0&quot;&gt;
         &lt;Button size=&quot;sm&quot;&gt;Ação&lt;/Button&gt;
-      &lt;/div&gt;
-    &lt;/Card&gt;
+      &lt;/Card&gt;
+      &lt;Card padding=&quot;sm&quot;&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Padding sm&lt;/p&gt;
+      &lt;/Card&gt;
+      &lt;Card padding=&quot;lg&quot;&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Padding lg&lt;/p&gt;
+      &lt;/Card&gt;
+      &lt;Card variant=&quot;clipped&quot; padding=&quot;none&quot;&gt;
+        &lt;p className=&quot;p-4 text-sm&quot;&gt;Clipped, sem padding&lt;/p&gt;
+      &lt;/Card&gt;
+    &lt;/div&gt;
   ),
 };
 
@@ -11564,28 +11766,29 @@ export const EmptyStateStory: StoryObj = {
   ),
 };
 
-type NoteArgs = { title: string; message: string; tone: NoteTone; dismissible: boolean };
+type NoteArgs = { title: string; message: string; tone: NoteTone; size: NoteSize; dismissible: boolean };
 export const NoteStory: StoryObj&lt;NoteArgs&gt; = {
   name: &#39;Note&#39;,
-  args: { title: &#39;Aviso&#39;, message: &#39;Texto da nota.&#39;, tone: &#39;warning&#39;, dismissible: true },
+  args: { title: &#39;Aviso&#39;, message: &#39;Texto da nota.&#39;, tone: &#39;warning&#39;, size: &#39;default&#39;, dismissible: true },
   argTypes: {
     title: { control: &#39;text&#39; },
     message: { control: &#39;text&#39; },
     tone: { control: &#39;select&#39;, options: [&#39;warning&#39;, &#39;info&#39;] },
+    size: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;compact&#39;] },
     dismissible: { control: &#39;boolean&#39; },
   },
   render: (args) =&gt; &lt;NoteDemo {...args} /&gt;,
 };
 
-function NoteDemo({ title, message, tone, dismissible }: NoteArgs) {
+function NoteDemo({ title, message, tone, size, dismissible }: NoteArgs) {
   const [visible, setVisible] = useState(true);
   if (!visible) return null;
   return (
     &lt;div style={{ maxWidth: 560 }}&gt;
       {dismissible ? (
-        &lt;Note title={title} message={message} tone={tone} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
+        &lt;Note title={title} message={message} tone={tone} size={size} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
       ) : (
-        &lt;Note title={title} message={message} tone={tone} /&gt;
+        &lt;Note title={title} message={message} tone={tone} size={size} /&gt;
       )}
     &lt;/div&gt;
   );
@@ -11698,18 +11901,23 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
               
               
               <pre><code>const CardStory = () =&gt; (
-  &lt;Card style={{ maxWidth: 420 }}&gt;
-    &lt;div className=&quot;flex flex-col space-y-1.5 p-6&quot;&gt;
-      &lt;h3 className=&quot;text-2xl font-semibold leading-none tracking-tight&quot;&gt;Persona&lt;/h3&gt;
+  &lt;div className=&quot;flex max-w-md flex-col gap-4&quot;&gt;
+    &lt;Card as=&quot;section&quot; className=&quot;space-y-1.5&quot;&gt;
+      &lt;h3 className=&quot;text-2xl leading-none font-semibold tracking-tight&quot;&gt;Persona&lt;/h3&gt;
       &lt;p className=&quot;text-sm text-muted-foreground&quot;&gt;Descrição do card em muted-foreground.&lt;/p&gt;
-    &lt;/div&gt;
-    &lt;div className=&quot;p-6 pt-0&quot;&gt;
       &lt;p className=&quot;text-sm&quot;&gt;Conteúdo&lt;/p&gt;
-    &lt;/div&gt;
-    &lt;div className=&quot;flex items-center p-6 pt-0&quot;&gt;
       &lt;Button size=&quot;sm&quot;&gt;Ação&lt;/Button&gt;
-    &lt;/div&gt;
-  &lt;/Card&gt;
+    &lt;/Card&gt;
+    &lt;Card padding=&quot;sm&quot;&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Padding sm&lt;/p&gt;
+    &lt;/Card&gt;
+    &lt;Card padding=&quot;lg&quot;&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Padding lg&lt;/p&gt;
+    &lt;/Card&gt;
+    &lt;Card variant=&quot;clipped&quot; padding=&quot;none&quot;&gt;
+      &lt;p className=&quot;p-4 text-sm&quot;&gt;Clipped, sem padding&lt;/p&gt;
+    &lt;/Card&gt;
+  &lt;/div&gt;
 );</code></pre>
               
             </div>
@@ -11775,6 +11983,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   title=&quot;Aviso&quot;
   message=&quot;Texto da nota.&quot;
   tone=&quot;warning&quot;
+  size=&quot;default&quot;
   dismissible
 /&gt;;</code></pre>
               
@@ -11849,8 +12058,8 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/recipes.stories.tsx: (13:0)
-&gt; 13 | const meta = {
+stories/recipes.stories.tsx: (14:0)
+&gt; 14 | const meta = {
      | ^
 
 ./stories/recipes.stories.tsx:
@@ -11859,8 +12068,9 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import CopyPromptBlock from &#39;@/app/recipes/copy-prompt-block&#39;;
 import HubStep from &#39;@/app/recipes/components/hub-step&#39;;
 import PromptVersionRow from &#39;@/app/recipes/components/prompt-version-row&#39;;
-import PromptsHero from &#39;@/app/recipes/components/prompts-hero&#39;;
-import PublicPromptsFrame from &#39;@/app/recipes/components/public-prompts-frame&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
+import { ComposeIcon } from &#39;@/lib/ui&#39;;
+import { PublicFrame as UiPublicFrame } from &#39;@/components/ui/public-frame&#39;;
 import RoleSetupSection from &#39;@/app/recipes/components/role-setup-section&#39;;
 import SignInCta from &#39;@/app/recipes/components/sign-in-cta&#39;;
 import UserPromptRow from &#39;@/app/recipes/components/user-prompt-row&#39;;
@@ -11874,8 +12084,8 @@ const meta = {
 export default meta;
 
 export const Hero: StoryObj = {
-  name: &#39;PromptsHero&#39;,
-  render: () =&gt; &lt;PromptsHero title=&quot;Recipes&quot; subtitle=&quot;Prompts prontos para o seu agente&quot; /&gt;,
+  name: &#39;PageHeader dark (recipes)&#39;,
+  render: () =&gt; &lt;PageHeader variant=&quot;dark&quot; icon={&lt;ComposeIcon /&gt;} title=&quot;Recipes&quot; description=&quot;Prompts prontos para o seu agente&quot; /&gt;,
 };
 
 type HubStepArgs = { number: number; title: string; hint: string; highlighted: boolean; dimmed: boolean };
@@ -11921,12 +12131,12 @@ export const CopyPrompt: StoryObj = {
 };
 
 export const PublicFrame: StoryObj = {
-  name: &#39;PublicPromptsFrame&#39;,
+  name: &#39;PublicFrame (recipes)&#39;,
   parameters: { layout: &#39;fullscreen&#39; },
   render: () =&gt; (
-    &lt;PublicPromptsFrame&gt;
+    &lt;UiPublicFrame mainClassName=&quot;w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10&quot;&gt;
       &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo público do prompt.&lt;/p&gt;
-    &lt;/PublicPromptsFrame&gt;
+    &lt;/UiPublicFrame&gt;
   ),
 };
 
@@ -12003,13 +12213,14 @@ export const VersionRow: StoryObj = {
                 <div class="row">
                   <span class="ex-name">Imports</span>
                 </div>
-                <pre><code>import CopyPromptBlock from '@/app/recipes/copy-prompt-block';
+                <pre><code>import { ComposeIcon } from '@/lib/ui';
+import CopyPromptBlock from '@/app/recipes/copy-prompt-block';
 import HubStep from '@/app/recipes/components/hub-step';
-import PromptsHero from '@/app/recipes/components/prompts-hero';
+import { PageHeader } from '@/components/ui/page-header';
 import PromptVersionRow from '@/app/recipes/components/prompt-version-row';
-import PublicPromptsFrame from '@/app/recipes/components/public-prompts-frame';
 import RoleSetupSection from '@/app/recipes/components/role-setup-section';
 import SignInCta from '@/app/recipes/components/sign-in-cta';
+import { PublicFrame as UiPublicFrame } from '@/components/ui/public-frame';
 import UserPromptRow from '@/app/recipes/components/user-prompt-row';
 import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pre>
               </div>
@@ -12017,12 +12228,12 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PromptsHero</span>
+                <span class="ex-name">PageHeader dark (recipes)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const Hero = () =&gt; &lt;PromptsHero title=&quot;Recipes&quot; subtitle=&quot;Prompts prontos para o seu agente&quot; /&gt;;</code></pre>
+              <pre><code>const Hero = () =&gt; &lt;PageHeader variant=&quot;dark&quot; icon={&lt;ComposeIcon /&gt;} title=&quot;Recipes&quot; description=&quot;Prompts prontos para o seu agente&quot; /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -12085,15 +12296,15 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">PublicPromptsFrame</span>
+                <span class="ex-name">PublicFrame (recipes)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const PublicFrame = () =&gt; (
-  &lt;PublicPromptsFrame&gt;
+  &lt;UiPublicFrame mainClassName=&quot;w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10&quot;&gt;
     &lt;p className=&quot;text-sm text-ink-soft&quot;&gt;Conteúdo público do prompt.&lt;/p&gt;
-  &lt;/PublicPromptsFrame&gt;
+  &lt;/UiPublicFrame&gt;
 );</code></pre>
               
             </div>
@@ -12175,7 +12386,7 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
       <div class="badges">
         <label for="c-error-18-skeletons-routes-err" class="badge err as-toggle">API error</label>
         <label for="c-error-18-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-18-skeletons-routes-stories" class="badge ok as-toggle">16 stories</label>
+        <label for="c-error-18-skeletons-routes-stories" class="badge ok as-toggle">15 stories</label>
         
         
       </div>
@@ -12201,8 +12412,8 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/skeletons-routes.stories.tsx: (15:0)
-&gt; 15 | const meta = {
+stories/skeletons-routes.stories.tsx: (14:0)
+&gt; 14 | const meta = {
      | ^
 
 ./stories/skeletons-routes.stories.tsx:
@@ -12212,7 +12423,6 @@ import { AccountSkeleton } from &#39;@/app/(main)/account/account-skeleton&#39;;
 import { AccountsSkeleton } from &#39;@/app/(main)/accounts/accounts-skeleton&#39;;
 import { PersonaPageSkeleton } from &#39;@/app/(main)/persona/persona-page-skeleton&#39;;
 import { PersonasPageSkeleton } from &#39;@/app/(main)/personas/page-skeleton&#39;;
-import { DetailSkeleton } from &#39;@/app/(main)/posts/[id]/detail-skeleton&#39;;
 import { PostDetailSkeleton } from &#39;@/app/(main)/posts/[id]/post-detail-skeleton&#39;;
 import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from &#39;@/app/(main)/posts/loading-skeleton&#39;;
 import { NewPostSkeleton } from &#39;@/app/(main)/posts/new/new-post-skeleton&#39;;
@@ -12234,7 +12444,6 @@ export const Account: Story = { render: () =&gt; &lt;AccountSkeleton /&gt; };
 export const Personas: Story = { render: () =&gt; &lt;PersonasPageSkeleton /&gt; };
 export const Persona: Story = { render: () =&gt; &lt;PersonaPageSkeleton /&gt; };
 export const PostDetail: Story = { render: () =&gt; &lt;PostDetailSkeleton /&gt; };
-export const PostDetailLegacyFrame: Story = { render: () =&gt; &lt;DetailSkeleton /&gt; };
 export const NewPost: Story = { render: () =&gt; &lt;NewPostSkeleton /&gt; };
 export const Review: Story = { render: () =&gt; &lt;ReviewSkeleton /&gt; };
 export const Scripts: Story = { render: () =&gt; &lt;ScriptsSkeleton /&gt; };
@@ -12275,7 +12484,6 @@ export const ScriptsList: Story = { render: () =&gt; &lt;ScriptsListSkeleton lab
                 <pre><code>import { AccountSkeleton } from '@/app/(main)/account/account-skeleton';
 import { AccountsSkeleton } from '@/app/(main)/accounts/accounts-skeleton';
 import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';
-import { DetailSkeleton } from '@/app/(main)/posts/[id]/detail-skeleton';
 import { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
 import { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';
 import { PersonaPageSkeleton } from '@/app/(main)/persona/persona-page-skeleton';
@@ -12334,16 +12542,6 @@ import { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts
               
               
               <pre><code>const PostDetail = () =&gt; &lt;PostDetailSkeleton /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Post Detail Legacy Frame</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const PostDetailLegacyFrame = () =&gt; &lt;DetailSkeleton /&gt;;</code></pre>
               
             </div>
             <div class="note ok">

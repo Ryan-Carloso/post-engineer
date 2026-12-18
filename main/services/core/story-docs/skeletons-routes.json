@@ -4,7 +4,7 @@
       "id": "skeletons-routes",
       "name": "Routes",
       "path": "./stories/skeletons-routes.stories.tsx",
-      "import": "import { AccountSkeleton } from '@/app/(main)/account/account-skeleton';\nimport { AccountsSkeleton } from '@/app/(main)/accounts/accounts-skeleton';\nimport { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';\nimport { DetailSkeleton } from '@/app/(main)/posts/[id]/detail-skeleton';\nimport { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';\nimport { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';\nimport { PersonaPageSkeleton } from '@/app/(main)/persona/persona-page-skeleton';\nimport { PersonasPageSkeleton } from '@/app/(main)/personas/page-skeleton';\nimport { PostDetailSkeleton } from '@/app/(main)/posts/[id]/post-detail-skeleton';\nimport { RecipesSkeleton } from '@/app/recipes/recipes-skeleton';\nimport { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';",
+      "import": "import { AccountSkeleton } from '@/app/(main)/account/account-skeleton';\nimport { AccountsSkeleton } from '@/app/(main)/accounts/accounts-skeleton';\nimport { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';\nimport { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';\nimport { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';\nimport { PersonaPageSkeleton } from '@/app/(main)/persona/persona-page-skeleton';\nimport { PersonasPageSkeleton } from '@/app/(main)/personas/page-skeleton';\nimport { PostDetailSkeleton } from '@/app/(main)/posts/[id]/post-detail-skeleton';\nimport { RecipesSkeleton } from '@/app/recipes/recipes-skeleton';\nimport { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';",
       "stories": {
         "skeletons-routes--accounts": {
           "id": "skeletons-routes--accounts",
@@ -44,14 +44,6 @@
           "snippet": "const PostDetail = () => <PostDetailSkeleton />;",
           "template": [
             "const PostDetail = () => <PostDetailSkeleton />;"
-          ]
-        },
-        "skeletons-routes--post-detail-legacy-frame": {
-          "id": "skeletons-routes--post-detail-legacy-frame",
-          "name": "Post Detail Legacy Frame",
-          "snippet": "const PostDetailLegacyFrame = () => <DetailSkeleton />;",
-          "template": [
-            "const PostDetailLegacyFrame = () => <DetailSkeleton />;"
           ]
         },
         "skeletons-routes--new-post": {
