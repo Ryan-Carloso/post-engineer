@@ -234,14 +234,18 @@ describe('MyPromptsSection', () => {
     await screen.findByText('You have no prompts yet.');
     fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
     const cases = [
-      { label: 'GPT via remote MCP', option: 'gpt_remote_mcp', hint: 'post-engineer.com/mcp' },
-      { label: 'Claude Code', option: 'claude_code', hint: '.mcp.json' },
-      { label: 'Muse Code', option: 'muse_code', hint: 'connected in the workspace' },
-      { label: 'OpenCode', option: 'opencode', hint: 'opencode.json' },
-      { label: 'Any AI chat (paste manually)', option: 'any_chat', hint: 'no MCP at all' },
+      { label: 'GPT via remote MCP', option: 'gpt_remote_mcp', hint: 'post-engineer.com/mcp', tile: '#10a37f' },
+      { label: 'Claude Code', option: 'claude_code', hint: '.mcp.json', tile: '#d97757' },
+      { label: 'Muse Code', option: 'muse_code', hint: 'connected in the workspace', tile: '#171717' },
+      { label: 'OpenCode', option: 'opencode', hint: 'opencode.json', tile: '#2563eb' },
+      { label: 'Any AI chat (paste manually)', option: 'any_chat', hint: 'no MCP at all', tile: '#7c3aed' },
     ];
     for (const entry of cases) {
       expect(screen.queryByTestId(`user-prompt-target-hint-${entry.option}`)).not.toBeInTheDocument();
+      const card = screen.getByRole('radio', { name: entry.label });
+      expect(card.className).not.toContain('ring-brand');
+      expect(card.querySelector('svg')).not.toBeNull();
+      expect(card.firstElementChild?.className).toContain(entry.tile);
     }
     let previous: (typeof cases)[number] | null = null;
     for (const entry of cases) {
@@ -249,10 +253,13 @@ describe('MyPromptsSection', () => {
       expect(card).toHaveAttribute('aria-checked', 'false');
       fireEvent.click(card);
       expect(card).toHaveAttribute('aria-checked', 'true');
+      expect(card.className).toContain('ring-brand');
       expect(screen.getByTestId(`user-prompt-target-hint-${entry.option}`)).toHaveTextContent(entry.hint);
+      expect(screen.getByTestId(`user-prompt-target-hint-${entry.option}`).querySelector('svg')).not.toBeNull();
       if (previous !== null) {
         expect(screen.queryByTestId(`user-prompt-target-hint-${previous.option}`)).not.toBeInTheDocument();
         expect(screen.getByRole('radio', { name: previous.label })).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByRole('radio', { name: previous.label }).className).not.toContain('ring-brand');
       }
       fireEvent.click(card);
       expect(card).toHaveAttribute('aria-checked', 'true');
