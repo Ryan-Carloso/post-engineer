@@ -1,0 +1,133 @@
+{
+  "components": {
+    "skeletons-routes": {
+      "id": "skeletons-routes",
+      "name": "Routes",
+      "path": "./stories/skeletons-routes.stories.tsx",
+      "import": "import { AccountSkeleton } from '@/app/(main)/account/account-skeleton';\nimport { AccountsSkeleton } from '@/app/(main)/accounts/accounts-skeleton';\nimport { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';\nimport { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';\nimport { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';\nimport { PersonaPageSkeleton } from '@/app/(main)/persona/persona-page-skeleton';\nimport { PersonasPageSkeleton } from '@/app/(main)/personas/page-skeleton';\nimport { PostDetailSkeleton } from '@/app/(main)/posts/[id]/post-detail-skeleton';\nimport { RecipesSkeleton } from '@/app/recipes/recipes-skeleton';\nimport { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';",
+      "stories": {
+        "skeletons-routes--accounts": {
+          "id": "skeletons-routes--accounts",
+          "name": "Accounts",
+          "snippet": "const Accounts = () => <AccountsSkeleton />;",
+          "template": [
+            "const Accounts = () => <AccountsSkeleton />;"
+          ]
+        },
+        "skeletons-routes--account": {
+          "id": "skeletons-routes--account",
+          "name": "Account",
+          "snippet": "const Account = () => <AccountSkeleton />;",
+          "template": [
+            "const Account = () => <AccountSkeleton />;"
+          ]
+        },
+        "skeletons-routes--personas": {
+          "id": "skeletons-routes--personas",
+          "name": "Personas",
+          "snippet": "const Personas = () => <PersonasPageSkeleton />;",
+          "template": [
+            "const Personas = () => <PersonasPageSkeleton />;"
+          ]
+        },
+        "skeletons-routes--persona": {
+          "id": "skeletons-routes--persona",
+          "name": "Persona",
+          "snippet": "const Persona = () => <PersonaPageSkeleton />;",
+          "template": [
+            "const Persona = () => <PersonaPageSkeleton />;"
+          ]
+        },
+        "skeletons-routes--post-detail": {
+          "id": "skeletons-routes--post-detail",
+          "name": "Post Detail",
+          "snippet": "const PostDetail = () => <PostDetailSkeleton />;",
+          "template": [
+            "const PostDetail = () => <PostDetailSkeleton />;"
+          ]
+        },
+        "skeletons-routes--new-post": {
+          "id": "skeletons-routes--new-post",
+          "name": "New Post",
+          "snippet": "const NewPost = () => <NewPostSkeleton />;",
+          "template": [
+            "const NewPost = () => <NewPostSkeleton />;"
+          ]
+        },
+        "skeletons-routes--review": {
+          "id": "skeletons-routes--review",
+          "name": "Review",
+          "snippet": "const Review = () => <ReviewSkeleton />;",
+          "template": [
+            "const Review = () => <ReviewSkeleton />;"
+          ]
+        },
+        "skeletons-routes--scripts": {
+          "id": "skeletons-routes--scripts",
+          "name": "Scripts",
+          "snippet": "const Scripts = () => <ScriptsSkeleton />;",
+          "template": [
+            "const Scripts = () => <ScriptsSkeleton />;"
+          ]
+        },
+        "skeletons-routes--recipes": {
+          "id": "skeletons-routes--recipes",
+          "name": "Recipes",
+          "snippet": "const Recipes = () => <RecipesSkeleton />;",
+          "template": [
+            "const Recipes = () => <RecipesSkeleton />;"
+          ]
+        },
+        "skeletons-routes--posts-calendar": {
+          "id": "skeletons-routes--posts-calendar",
+          "name": "Posts Calendar",
+          "snippet": "const PostsCalendar = () => <CalendarLoadingSkeleton />;",
+          "template": [
+            "const PostsCalendar = () => <CalendarLoadingSkeleton />;"
+          ]
+        },
+        "skeletons-routes--day-cards": {
+          "id": "skeletons-routes--day-cards",
+          "name": "Day Cards",
+          "snippet": "const DayCards = () => <DayCardsSkeleton />;",
+          "template": [
+            "const DayCards = () => <DayCardsSkeleton />;"
+          ]
+        },
+        "skeletons-routes--day-posts": {
+          "id": "skeletons-routes--day-posts",
+          "name": "Day Posts",
+          "snippet": "const DayPosts = () => <DayPostsSkeleton />;",
+          "template": [
+            "const DayPosts = () => <DayPostsSkeleton />;"
+          ]
+        },
+        "skeletons-routes--gate-inbox": {
+          "id": "skeletons-routes--gate-inbox",
+          "name": "Gate Inbox",
+          "snippet": "const GateInbox = () => <GateSkeleton />;",
+          "template": [
+            "const GateInbox = () => <GateSkeleton />;"
+          ]
+        },
+        "skeletons-routes--review-deck": {
+          "id": "skeletons-routes--review-deck",
+          "name": "Review Deck",
+          "snippet": "const ReviewDeck = () => <ReviewDeckSkeleton />;",
+          "template": [
+            "const ReviewDeck = () => <ReviewDeckSkeleton />;"
+          ]
+        },
+        "skeletons-routes--scripts-list": {
+          "id": "skeletons-routes--scripts-list",
+          "name": "Scripts List",
+          "snippet": "const ScriptsList = () => <ScriptsListSkeleton label=\"Loading scripts\" />;",
+          "template": [
+            "const ScriptsList = () => <ScriptsListSkeleton label=\"Loading scripts\" />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

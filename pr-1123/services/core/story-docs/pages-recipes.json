@@ -1,0 +1,85 @@
+{
+  "components": {
+    "pages-recipes": {
+      "id": "pages-recipes",
+      "name": "Recipes",
+      "path": "./stories/recipes.stories.tsx",
+      "import": "import { ComposeIcon } from '@/lib/ui';\nimport CopyPromptBlock from '@/app/recipes/copy-prompt-block';\nimport HubStep from '@/app/recipes/components/hub-step';\nimport { PageHeader } from '@/components/ui/page-header';\nimport PromptVersionRow from '@/app/recipes/components/prompt-version-row';\nimport RoleSetupSection from '@/app/recipes/components/role-setup-section';\nimport SignInCta from '@/app/recipes/components/sign-in-cta';\nimport { PublicFrame as UiPublicFrame } from '@/components/ui/public-frame';\nimport UserPromptRow from '@/app/recipes/components/user-prompt-row';\nimport WhyMcpSection from '@/app/recipes/components/why-mcp-section';",
+      "stories": {
+        "pages-recipes--hero": {
+          "id": "pages-recipes--hero",
+          "name": "PageHeader dark (recipes)",
+          "snippet": "const Hero = () => <PageHeader variant=\"dark\" icon={<ComposeIcon />} title=\"Recipes\" description=\"Prompts prontos para o seu agente\" />;",
+          "template": [
+            "const Hero = () => <PageHeader variant=\"dark\" icon={<ComposeIcon />} title=\"Recipes\" description=\"Prompts prontos para o seu agente\" />;"
+          ]
+        },
+        "pages-recipes--hub-step-story": {
+          "id": "pages-recipes--hub-step-story",
+          "name": "HubStep",
+          "snippet": "const HubStepStory = ({ number, title, hint, highlighted, dimmed }) => (\n  <HubStep number={number} title={title} hint={hint} highlighted={highlighted} dimmed={dimmed}>\n    <p className=\"text-sm text-muted-text\">Conteúdo do passo.</p>\n  </HubStep>\n);",
+          "template": [
+            "const HubStepStory = ({ number, title, hint, highlighted, dimmed }) => (\n  <HubStep number={number} title={title} hint={hint} highlighted={highlighted} dimmed={dimmed}>\n    <p className=\"text-sm text-muted-text\">Conteúdo do passo.</p>\n  </HubStep>\n);"
+          ]
+        },
+        "pages-recipes--sign-in": {
+          "id": "pages-recipes--sign-in",
+          "name": "SignInCta",
+          "snippet": "const SignIn = () => <SignInCta label=\"Entrar\" hint=\"Entre para criar sua chave de API.\" />;",
+          "template": [
+            "const SignIn = () => <SignInCta label=\"Entrar\" hint=\"Entre para criar sua chave de API.\" />;"
+          ]
+        },
+        "pages-recipes--why-mcp": {
+          "id": "pages-recipes--why-mcp",
+          "name": "WhyMcpSection",
+          "snippet": "const WhyMcp = () => <WhyMcpSection />;",
+          "template": [
+            "const WhyMcp = () => <WhyMcpSection />;"
+          ]
+        },
+        "pages-recipes--role-setup": {
+          "id": "pages-recipes--role-setup",
+          "name": "RoleSetupSection",
+          "snippet": "const RoleSetup = () => <RoleSetupSection />;",
+          "template": [
+            "const RoleSetup = () => <RoleSetupSection />;"
+          ]
+        },
+        "pages-recipes--copy-prompt": {
+          "id": "pages-recipes--copy-prompt",
+          "name": "CopyPromptBlock",
+          "snippet": "const CopyPrompt = () => (\n  <div style={{ maxWidth: 720 }}>\n    <CopyPromptBlock prompt={'# Prompt de exemplo\\n\\nEscreva o roteiro do vídeo.'} />\n  </div>\n);",
+          "template": [
+            "const CopyPrompt = () => (\n  <div style={{ maxWidth: 720 }}>\n    <CopyPromptBlock prompt={'# Prompt de exemplo\\n\\nEscreva o roteiro do vídeo.'} />\n  </div>\n);"
+          ]
+        },
+        "pages-recipes--public-frame": {
+          "id": "pages-recipes--public-frame",
+          "name": "PublicFrame (recipes)",
+          "snippet": "const PublicFrame = () => (\n  <UiPublicFrame mainClassName=\"w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10\">\n    <p className=\"text-sm text-ink-soft\">Conteúdo público do prompt.</p>\n  </UiPublicFrame>\n);",
+          "template": [
+            "const PublicFrame = () => (\n  <UiPublicFrame mainClassName=\"w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10\">\n    <p className=\"text-sm text-ink-soft\">Conteúdo público do prompt.</p>\n  </UiPublicFrame>\n);"
+          ]
+        },
+        "pages-recipes--user-row": {
+          "id": "pages-recipes--user-row",
+          "name": "UserPromptRow",
+          "snippet": "const UserRow = ({ visibility, busy, copied }) => (\n  <ul style={{ maxWidth: 640 }}>\n    <UserPromptRow\n      prompt={{ slug: 'roteiro-myth', title: 'Roteiro myth', source: 'own', visibility, verified: true }}\n      busy={busy}\n      copied={copied}\n      onCopy={() => undefined}\n      onEdit={() => undefined}\n      onToggleVisibility={() => undefined}\n      onDelete={() => undefined}\n    />\n  </ul>\n);",
+          "template": [
+            "const UserRow = ({ visibility, busy, copied }) => (\n  <ul style={{ maxWidth: 640 }}>\n    <UserPromptRow\n      prompt={{ slug: 'roteiro-myth', title: 'Roteiro myth', source: 'own', visibility, verified: true }}\n      busy={busy}\n      copied={copied}\n      onCopy={() => undefined}\n      onEdit={() => undefined}\n      onToggleVisibility={() => undefined}\n      onDelete={() => undefined}\n    />\n  </ul>\n);"
+          ]
+        },
+        "pages-recipes--version-row": {
+          "id": "pages-recipes--version-row",
+          "name": "PromptVersionRow",
+          "snippet": "const VersionRow = () => (\n  <ul style={{ maxWidth: 640 }}>\n    <PromptVersionRow\n      slug=\"roteiro-myth\"\n      entry={{\n        versionId: '550e8400-e29b-41d4-a716-446655440000',\n        version: 1,\n        title: 'Roteiro myth',\n        createdAt: '2026-12-01T12:00:00.000Z',\n        preview: 'Escreva o roteiro...',\n        previewTruncated: false,\n        bodyLength: 22,\n        current: false,\n      }}\n      currentTitle=\"Roteiro myth\"\n      currentBody=\"Escreva o roteiro do vídeo.\"\n      currentKind=\"video\"\n      expanded={false}\n      disabled={false}\n      onToggle={() => undefined}\n      onRestore={() => undefined}\n      onCompare={() => undefined}\n    />\n  </ul>\n);",
+          "template": [
+            "const VersionRow = () => (\n  <ul style={{ maxWidth: 640 }}>\n    <PromptVersionRow\n      slug=\"roteiro-myth\"\n      entry={{\n        versionId: '550e8400-e29b-41d4-a716-446655440000',\n        version: 1,\n        title: 'Roteiro myth',\n        createdAt: '2026-12-01T12:00:00.000Z',\n        preview: 'Escreva o roteiro...',\n        previewTruncated: false,\n        bodyLength: 22,\n        current: false,\n      }}\n      currentTitle=\"Roteiro myth\"\n      currentBody=\"Escreva o roteiro do vídeo.\"\n      currentKind=\"video\"\n      expanded={false}\n      disabled={false}\n      onToggle={() => undefined}\n      onRestore={() => undefined}\n      onCompare={() => undefined}\n    />\n  </ul>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

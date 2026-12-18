@@ -1,0 +1,124 @@
+{
+  "components": {
+    "pages-posts": {
+      "id": "pages-posts",
+      "name": "Posts",
+      "path": "./stories/posts.stories.tsx",
+      "import": "import { BackToPosts } from '@/components/ui/back-to-posts';\nimport { Button } from '@/components/ui/button';\nimport { CalendarLegend } from '@/app/(main)/posts/calendar-legend';\nimport { DetailHeader } from '@/app/(main)/posts/[id]/detail-header';\nimport { DetailNotFound } from '@/app/(main)/posts/[id]/detail-not-found';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { MediaUnavailable } from '@/app/(main)/posts/[id]/media-unavailable';\nimport { NearDuplicateNote } from '@/app/(main)/posts/new/near-duplicate-note';\nimport { PostIdSection } from '@/app/(main)/posts/[id]/post-id-section';\nimport { PublishAccountNotices } from '@/app/(main)/posts/publish-user-notice';\nimport { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';",
+      "stories": {
+        "pages-posts--detail-header-story": {
+          "id": "pages-posts--detail-header-story",
+          "name": "DetailHeader",
+          "snippet": "const DetailHeaderStory = () => <DetailHeader\n  title=\"Vídeo da manhã\"\n  canEdit\n  statusLabel=\"Agendado\"\n  statusStyle=\"bg-success-soft text-success\"\n  celebrating={false}\n/>;",
+          "template": [
+            "const DetailHeaderStory = () => <DetailHeader",
+            {
+              "kind": "attr",
+              "arg": "title",
+              "text": "\n  title=\"Vídeo da manhã\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "canEdit",
+              "text": "\n  canEdit",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "statusLabel",
+              "text": "\n  statusLabel=\"Agendado\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "statusStyle",
+              "text": "\n  statusStyle=\"bg-success-soft text-success\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "celebrating",
+              "text": "\n  celebrating={false}",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "pages-posts--published-success-story": {
+          "id": "pages-posts--published-success-story",
+          "name": "PublishedSuccess",
+          "snippet": "const PublishedSuccessStory = () => (\n  <span className=\"relative inline-flex px-3 py-1 text-sm font-semibold text-success\">\n    Publicado\n    <PublishedSuccess />\n  </span>\n);",
+          "template": [
+            "const PublishedSuccessStory = () => (\n  <span className=\"relative inline-flex px-3 py-1 text-sm font-semibold text-success\">\n    Publicado\n    <PublishedSuccess />\n  </span>\n);"
+          ]
+        },
+        "pages-posts--detail-not-found-story": {
+          "id": "pages-posts--detail-not-found-story",
+          "name": "DetailNotFound",
+          "snippet": "const DetailNotFoundStory = ({ message, detail }) => (\n  <DetailNotFound\n    message={message === '' ? undefined : message}\n    detail={detail === '' ? undefined : detail}\n    onRetry={() => undefined}\n  />\n);",
+          "template": [
+            "const DetailNotFoundStory = ({ message, detail }) => (\n  <DetailNotFound\n    message={message === '' ? undefined : message}\n    detail={detail === '' ? undefined : detail}\n    onRetry={() => undefined}\n  />\n);"
+          ]
+        },
+        "pages-posts--post-id-section-story": {
+          "id": "pages-posts--post-id-section-story",
+          "name": "PostIdSection",
+          "snippet": "const PostIdSectionStory = () => <PostIdSection postId=\"550e8400-e29b-41d4-a716-446655440000\" />;",
+          "template": [
+            "const PostIdSectionStory = () => <PostIdSection postId=\"550e8400-e29b-41d4-a716-446655440000\" />;"
+          ]
+        },
+        "pages-posts--back-to-posts-story": {
+          "id": "pages-posts--back-to-posts-story",
+          "name": "BackToPosts (scripts)",
+          "snippet": "const BackToPostsStory = () => <BackToPosts label=\"Voltar para posts\" />;",
+          "template": [
+            "const BackToPostsStory = () => <BackToPosts label=\"Voltar para posts\" />;"
+          ]
+        },
+        "pages-posts--calendar-legend-story": {
+          "id": "pages-posts--calendar-legend-story",
+          "name": "CalendarLegend",
+          "snippet": "const CalendarLegendStory = () => <CalendarLegend />;",
+          "template": [
+            "const CalendarLegendStory = () => <CalendarLegend />;"
+          ]
+        },
+        "pages-posts--calendar-load-error-story": {
+          "id": "pages-posts--calendar-load-error-story",
+          "name": "EmptyState error (calendar)",
+          "snippet": "const CalendarLoadErrorStory = () => (\n  <EmptyState\n    tone=\"error\"\n    icon={TriangleAlert}\n    title=\"Não foi possível carregar o calendário.\"\n    className=\"w-full max-w-lg\"\n    action={(\n      <Button type=\"button\" variant=\"default\" className=\"min-h-10 px-6 font-semibold\">\n        Tentar de novo\n      </Button>\n    )}\n  />\n);",
+          "template": [
+            "const CalendarLoadErrorStory = () => (\n  <EmptyState\n    tone=\"error\"\n    icon={TriangleAlert}\n    title=\"Não foi possível carregar o calendário.\"\n    className=\"w-full max-w-lg\"\n    action={(\n      <Button type=\"button\" variant=\"default\" className=\"min-h-10 px-6 font-semibold\">\n        Tentar de novo\n      </Button>\n    )}\n  />\n);"
+          ]
+        },
+        "pages-posts--publish-notices-story": {
+          "id": "pages-posts--publish-notices-story",
+          "name": "PublishAccountNotices",
+          "snippet": "const PublishNoticesStory = () => (\n  <PublishAccountNotices\n    userNotices={[\n      { provider: 'youtube', accountId: 'acc-1', code: 'token_expired', requiresUser: true, notice: 'Reconectar o YouTube' },\n      { provider: 'bluesky', accountId: 'acc-2', code: 'publish_unknown', requiresUser: true, notice: 'Não sabemos se publicou' },\n    ]}\n  />\n);",
+          "template": [
+            "const PublishNoticesStory = () => (\n  <PublishAccountNotices\n    userNotices={[\n      { provider: 'youtube', accountId: 'acc-1', code: 'token_expired', requiresUser: true, notice: 'Reconectar o YouTube' },\n      { provider: 'bluesky', accountId: 'acc-2', code: 'publish_unknown', requiresUser: true, notice: 'Não sabemos se publicou' },\n    ]}\n  />\n);"
+          ]
+        },
+        "pages-posts--media-unavailable-story": {
+          "id": "pages-posts--media-unavailable-story",
+          "name": "MediaUnavailable",
+          "snippet": "const MediaUnavailableStory = ({ posterUrl }) => (\n  <div style={{ maxWidth: 480 }}>\n    <MediaUnavailable posterUrl={posterUrl === '' ? null : posterUrl} />\n  </div>\n);",
+          "template": [
+            "const MediaUnavailableStory = ({ posterUrl }) => (\n  <div style={{ maxWidth: 480 }}>\n    <MediaUnavailable posterUrl={posterUrl === '' ? null : posterUrl} />\n  </div>\n);"
+          ]
+        },
+        "pages-posts--near-duplicate-story": {
+          "id": "pages-posts--near-duplicate-story",
+          "name": "NearDuplicateNote",
+          "snippet": "const NearDuplicateStory = () => (\n  <div style={{ maxWidth: 520 }}>\n    <NearDuplicateNote similarPost={{ id: 'post-1', title: 'Vídeo da manhã', similarity: 0.92 }} />\n  </div>\n);",
+          "template": [
+            "const NearDuplicateStory = () => (\n  <div style={{ maxWidth: 520 }}>\n    <NearDuplicateNote similarPost={{ id: 'post-1', title: 'Vídeo da manhã', similarity: 0.92 }} />\n  </div>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
