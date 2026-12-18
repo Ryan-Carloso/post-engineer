@@ -83,8 +83,6 @@ export const accountsI18nEn = {
   disconnectCancel: 'Cancel',
   disconnectConfirm: 'Disconnect',
   disconnectError: 'Could not disconnect the account. Try again.',
-  memberBadge: 'Profile',
-  pageBadge: 'Page',
   instagram: 'Instagram:',
   subscribers: '{count} subscribers',
   views: '{count} views',

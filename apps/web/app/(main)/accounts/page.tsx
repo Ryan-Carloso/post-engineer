@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
+import { Note } from '@/components/ui/note';
 import { AccountsSkeleton } from './accounts-skeleton';
 import { useSocialAccountsQuery } from '@/lib/api';
 import { useAccountListErrorTelemetry } from '@/lib/account-card-telemetry';
@@ -25,18 +26,21 @@ import {
 import { ThreespeakAccountsSection } from './threespeak-accounts-section';
 import { TelegramAccountsSection } from './telegram-accounts-section';
 
-export function MetaRestrictedNotice(): ReactNode {
+function MetaRestrictedNotice(): ReactNode {
   const { t } = useI18n();
   return (
-    <div data-testid="meta-restricted-notice" className="rounded-2xl bg-warning-soft px-4 py-3 ring-1 ring-hairline">
-      <p className="text-sm font-semibold text-warning">{t('accounts.metaRestrictedTitle')}</p>
-      <p className="mt-1 text-sm text-ink-soft">
-        {t('accounts.metaRestrictedHint')}{' '}
-        <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
-          WhatsApp
-        </a>
-      </p>
-    </div>
+    <Note
+      testId="meta-restricted-notice"
+      title={t('accounts.metaRestrictedTitle')}
+      message={
+        <>
+          {t('accounts.metaRestrictedHint')}{' '}
+          <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
+            WhatsApp
+          </a>
+        </>
+      }
+    />
   );
 }
 

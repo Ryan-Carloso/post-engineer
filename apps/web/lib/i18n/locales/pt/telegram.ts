@@ -24,7 +24,5 @@ export const telegramStrings = {
     telegramErrorIsChannel: 'Esse chat é um canal, não um grupo. Escolha Canal acima e tente de novo.',
     telegramErrorNotMember: 'O bot ainda não está nesse chat. Adicione-o no Telegram primeiro e tente de novo.',
     telegramErrorCannotPost: 'O bot ainda não pode publicar lá. Torne-o administrador com permissão de publicar (canal) ou deixe-o enviar mensagens (grupo).',
-    telegramChannelBadge: 'Canal',
-    telegramGroupBadge: 'Grupo',
   },
 };

@@ -287,9 +287,11 @@ describe('Accounts — UI', () => {
 
     cy.contains('section', 'LinkedIn').scrollIntoView().within(() => {
       cy.contains('h3', 'Ada Lovelace').should('exist');
-      cy.contains('Perfil').should('exist');
       cy.contains('h3', 'Acme').should('exist');
-      cy.contains('Página').should('exist');
+    });
+    cy.contains('section', 'LinkedIn').then(($section) => {
+      expect($section.text()).to.not.contain('Perfil');
+      expect($section.text()).to.not.contain('Página');
     });
     cy.contains('section', 'Threads').scrollIntoView().within(() => {
       cy.contains('h3', 'ana.threads').should('exist');

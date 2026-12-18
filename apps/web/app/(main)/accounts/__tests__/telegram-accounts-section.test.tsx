@@ -26,6 +26,7 @@ vi.mock('@/lib/session-expiry', async (importOriginal) => ({
 }));
 
 import { TelegramAccountsSection } from '../telegram-accounts-section';
+import { useDisconnectAccountMutation } from '@/lib/api';
 import { useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
@@ -149,7 +150,7 @@ describe('TelegramAccountsSection', () => {
     expect(await screen.findByTestId('telegram-connect-error')).toHaveTextContent('accounts.telegramConnectError');
   });
 
-  it('lists each chat with its kind badge and reconnects with the stored chat and kind', () => {
+  it('lists each chat without a kind badge and reconnects with the stored chat and kind', () => {
     accounts([
       { provider: 'telegram', recordId: 'r1', providerAccountId: '-1001', accountName: 'News', chatType: 'channel', connectedAt: 0, lastUsed: 0 },
       { provider: 'telegram', recordId: 'r2', providerAccountId: '-1002', accountName: null, chatType: 'supergroup', connectedAt: 0, lastUsed: 0, status: 'error' },
@@ -157,10 +158,34 @@ describe('TelegramAccountsSection', () => {
     render(<TelegramAccountsSection />);
     expect(screen.getByText('News')).toBeInTheDocument();
     expect(screen.getByText('-1002')).toBeInTheDocument();
-    expect(screen.getByText('accounts.telegramChannelBadge')).toBeInTheDocument();
-    expect(screen.getByText('accounts.telegramGroupBadge')).toBeInTheDocument();
+    expect(screen.queryByText('accounts.telegramChannelBadge')).toBeNull();
+    expect(screen.queryByText('accounts.telegramGroupBadge')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /reconnect/i }));
     expect(screen.getByTestId('telegram-handle-input')).toHaveValue('-1002');
     expect(screen.getByTestId('telegram-kind-group')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('reconnects a broken channel with the stored chat and channel kind', () => {
+    accounts([
+      { provider: 'telegram', recordId: 'r3', providerAccountId: '-1003', accountName: 'Alerts', chatType: 'channel', connectedAt: 0, lastUsed: 0, status: 'error' },
+    ]);
+    render(<TelegramAccountsSection />);
+    fireEvent.click(screen.getByRole('button', { name: /reconnect/i }));
+    expect(screen.getByTestId('telegram-handle-input')).toHaveValue('-1003');
+    expect(screen.getByTestId('telegram-kind-channel')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('disconnects a chat after confirmation', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ success: true });
+    vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
+    accounts([
+      { provider: 'telegram', recordId: 'r1', providerAccountId: '-1001', accountName: 'News', chatType: 'channel', connectedAt: 0, lastUsed: 0 },
+    ]);
+    render(<TelegramAccountsSection />);
+    fireEvent.click(screen.getByTestId('telegram-disconnect-button'));
+    expect(await screen.findByTestId('confirm-dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ providerAccountId: '-1001' }));
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
   });
 });

@@ -27,22 +27,22 @@ export function TelegramAccountsSection(): ReactNode {
       labelKey="accounts.telegramLabel"
       descriptionKey="accounts.telegramDescription"
       query={query}
-      renderAccount={(account, onDisconnect) => (
-        <div key={account.recordId} className="relative">
+      renderAccount={(account, onDisconnect) => {
+        const name = storedName(account);
+        const card = (
           <AccountCard
+            key={account.recordId}
             type="telegram"
-            name={storedName(account)}
+            name={name}
             labelOrigin={storedLabelOrigin(account)}
             error={account.status === 'error'}
             onReconnect={() => { setKind(account.chatType === 'channel' ? 'channel' : 'group'); keys.show(account.providerAccountId); }}
             showDisconnect
-            onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))}
+            onDisconnect={() => onDisconnect(account.providerAccountId, name)}
           />
-          <span className="absolute top-2 right-2 rounded border border-info/30 bg-info-soft px-1.5 py-0.5 text-[10px] font-semibold text-info">
-            {t(account.chatType === 'channel' ? 'accounts.telegramChannelBadge' : 'accounts.telegramGroupBadge')}
-          </span>
-        </div>
-      )}
+        );
+        return card;
+      }}
       onConnect={() => keys.show()}
       dialog={keys.open ? (
         <KeyConnectDialog
