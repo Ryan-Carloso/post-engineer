@@ -620,13 +620,13 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">19/19 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">19/19 infos</a><span class="filter-pill ok" aria-disabled="true">152 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">19/19 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">19/19 infos</a><span class="filter-pill ok" aria-disabled="true">153 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.4s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.2s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -648,7 +648,7 @@
       <div class="badges">
         <label for="c-0-pages-accounts-err" class="badge err as-toggle">API error</label>
         <label for="c-0-pages-accounts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-0-pages-accounts-stories" class="badge ok as-toggle">7 stories</label>
+        <label for="c-0-pages-accounts-stories" class="badge ok as-toggle">3 stories</label>
         
         
       </div>
@@ -674,18 +674,15 @@
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/accounts.stories.tsx: (11:0)
-&gt; 11 | const meta = {
-     | ^
+stories/accounts.stories.tsx: (8:0)
+&gt; 8 | const meta = {
+    | ^
 
 ./stories/accounts.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import { AccountTitle } from &#39;@/app/(main)/account/account-title&#39;;
 import { AccountsHeader } from &#39;@/app/(main)/accounts/accounts-header&#39;;
-import { LinkedinAccountCard } from &#39;@/app/(main)/accounts/linkedin-account-card&#39;;
-import { MetaRestrictedNotice } from &#39;@/app/(main)/accounts/page&#39;;
-import { ProviderAccountsSection } from &#39;@/app/(main)/accounts/provider-accounts-section&#39;;
 import AccountCard from &#39;@/components/account-card&#39;;
 import { ACCOUNT_PROVIDERS, type AccountProvider } from &#39;@/lib/contracts/providers&#39;;
 
@@ -696,11 +693,6 @@ const meta = {
 
 export default meta;
 
-export const MetaNotice: StoryObj = {
-  name: &#39;MetaRestrictedNotice&#39;,
-  render: () =&gt; &lt;MetaRestrictedNotice /&gt;,
-};
-
 export const Header: StoryObj = {
   name: &#39;AccountsHeader&#39;,
   render: () =&gt; &lt;AccountsHeader /&gt;,
@@ -709,29 +701,6 @@ export const Header: StoryObj = {
 export const AccountTitleStory: StoryObj = {
   name: &#39;AccountTitle&#39;,
   render: () =&gt; &lt;AccountTitle /&gt;,
-};
-
-type LinkedinCardArgs = { name: string; isOrganization: boolean; error: boolean };
-export const LinkedinCard: StoryObj&lt;LinkedinCardArgs&gt; = {
-  name: &#39;LinkedinAccountCard&#39;,
-  args: { name: &#39;Minha Página&#39;, isOrganization: true, error: false },
-  argTypes: {
-    name: { control: &#39;text&#39; },
-    isOrganization: { control: &#39;boolean&#39; },
-    error: { control: &#39;boolean&#39; },
-  },
-  render: ({ name, isOrganization, error }) =&gt; (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;LinkedinAccountCard
-        name={name}
-        isOrganization={isOrganization}
-        error={error}
-        showDisconnect
-        onDisconnect={() =&gt; undefined}
-        onReconnect={() =&gt; undefined}
-      /&gt;
-    &lt;/div&gt;
-  ),
 };
 
 type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };
@@ -759,46 +728,6 @@ export const AccountCardStory: StoryObj&lt;AccountCardArgs&gt; = {
     &lt;/div&gt;
   ),
 };
-
-export const ProviderSection: StoryObj = {
-  name: &#39;ProviderAccountsSection&#39;,
-  render: () =&gt; (
-    &lt;ProviderAccountsSection
-      provider=&quot;youtube&quot;
-      labelKey=&quot;accounts.youtubeLabel&quot;
-      descriptionKey=&quot;accounts.youtubeDescription&quot;
-      query={{
-        data: {
-          accounts: [
-            { recordId: &#39;rec-1&#39;, providerAccountId: &#39;chan-1&#39;, accountName: &#39;Meu Canal&#39;, status: &#39;ok&#39; },
-            { recordId: &#39;rec-2&#39;, providerAccountId: &#39;chan-2&#39;, accountName: &#39;Canal reserva&#39;, status: &#39;error&#39; },
-          ],
-        },
-        isLoading: false,
-        error: null,
-        refetch: () =&gt; undefined,
-      }}
-      renderAccount={(account) =&gt; (
-        &lt;AccountCard key={account.recordId} type=&quot;youtube&quot; name={account.accountName ?? account.providerAccountId} error={account.status === &#39;error&#39;} /&gt;
-      )}
-      onConnect={() =&gt; undefined}
-    /&gt;
-  ),
-};
-
-export const ProviderSectionEmpty: StoryObj = {
-  name: &#39;ProviderAccountsSection empty&#39;,
-  render: () =&gt; (
-    &lt;ProviderAccountsSection
-      provider=&quot;bluesky&quot;
-      labelKey=&quot;accounts.blueskyLabel&quot;
-      descriptionKey=&quot;accounts.blueskyDescription&quot;
-      query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () =&gt; undefined }}
-      renderAccount={() =&gt; null}
-      onConnect={() =&gt; undefined}
-    /&gt;
-  ),
-};
 </code></pre></div>
     </div>
         </div>
@@ -822,23 +751,10 @@ export const ProviderSectionEmpty: StoryObj = {
                 </div>
                 <pre><code>import AccountCard from '@/components/account-card';
 import { AccountsHeader } from '@/app/(main)/accounts/accounts-header';
-import { AccountTitle } from '@/app/(main)/account/account-title';
-import { LinkedinAccountCard } from '@/app/(main)/accounts/linkedin-account-card';
-import { MetaRestrictedNotice } from '@/app/(main)/accounts/page';
-import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts-section';</code></pre>
+import { AccountTitle } from '@/app/(main)/account/account-title';</code></pre>
               </div>
           
           
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">MetaRestrictedNotice</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const MetaNotice = () =&gt; &lt;MetaRestrictedNotice /&gt;;</code></pre>
-              
-            </div>
             <div class="note ok">
               <div class="row">
                 <span class="ex-name">AccountsHeader</span>
@@ -861,27 +777,6 @@ import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">LinkedinAccountCard</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const LinkedinCard = ({ name, isOrganization, error }) =&gt; (
-  &lt;div style={{ maxWidth: 480 }}&gt;
-    &lt;LinkedinAccountCard
-      name={name}
-      isOrganization={isOrganization}
-      error={error}
-      showDisconnect
-      onDisconnect={() =&gt; undefined}
-      onReconnect={() =&gt; undefined}
-    /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
                 <span class="ex-name">AccountCard</span>
                 <span class="badge ok">story ok</span>
               </div>
@@ -900,56 +795,6 @@ import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts
       onReconnect={() =&gt; undefined}
     /&gt;
   &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">ProviderAccountsSection</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const ProviderSection = () =&gt; (
-  &lt;ProviderAccountsSection
-    provider=&quot;youtube&quot;
-    labelKey=&quot;accounts.youtubeLabel&quot;
-    descriptionKey=&quot;accounts.youtubeDescription&quot;
-    query={{
-      data: {
-        accounts: [
-          { recordId: &#39;rec-1&#39;, providerAccountId: &#39;chan-1&#39;, accountName: &#39;Meu Canal&#39;, status: &#39;ok&#39; },
-          { recordId: &#39;rec-2&#39;, providerAccountId: &#39;chan-2&#39;, accountName: &#39;Canal reserva&#39;, status: &#39;error&#39; },
-        ],
-      },
-      isLoading: false,
-      error: null,
-      refetch: () =&gt; undefined,
-    }}
-    renderAccount={(account) =&gt; (
-      &lt;AccountCard key={account.recordId} type=&quot;youtube&quot; name={account.accountName ?? account.providerAccountId} error={account.status === &#39;error&#39;} /&gt;
-    )}
-    onConnect={() =&gt; undefined}
-  /&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">ProviderAccountsSection empty</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const ProviderSectionEmpty = () =&gt; (
-  &lt;ProviderAccountsSection
-    provider=&quot;bluesky&quot;
-    labelKey=&quot;accounts.blueskyLabel&quot;
-    descriptionKey=&quot;accounts.blueskyDescription&quot;
-    query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () =&gt; undefined }}
-    renderAccount={() =&gt; null}
-    onConnect={() =&gt; undefined}
-  /&gt;
 );</code></pre>
               
             </div>
@@ -5642,7 +5487,7 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
       <div class="badges">
         <label for="c-16-ui-primitives-err" class="badge err as-toggle">API error</label>
         <label for="c-16-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-16-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-16-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -5668,8 +5513,8 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-primitives.stories.tsx: (14:0)
-&gt; 14 | const meta = {
+stories/ui-primitives.stories.tsx: (15:0)
+&gt; 15 | const meta = {
      | ^
 
 ./stories/ui-primitives.stories.tsx:
@@ -5682,6 +5527,7 @@ import { Badge } from &#39;@/components/ui/badge&#39;;
 import { Button } from &#39;@/components/ui/button&#39;;
 import { Card } from &#39;@/components/ui/card&#39;;
 import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
+import { Note, type NoteTone } from &#39;@/components/ui/note&#39;;
 import { PageHeader } from &#39;@/components/ui/page-header&#39;;
 import { StatTile } from &#39;@/components/ui/stat-tile&#39;;
 import { ThemeToggle, type ThemeChoice } from &#39;@/components/ui/theme-toggle&#39;;
@@ -5803,6 +5649,33 @@ export const EmptyStateStory: StoryObj = {
   ),
 };
 
+type NoteArgs = { title: string; message: string; tone: NoteTone; dismissible: boolean };
+export const NoteStory: StoryObj&lt;NoteArgs&gt; = {
+  name: &#39;Note&#39;,
+  args: { title: &#39;Aviso&#39;, message: &#39;Texto da nota.&#39;, tone: &#39;warning&#39;, dismissible: true },
+  argTypes: {
+    title: { control: &#39;text&#39; },
+    message: { control: &#39;text&#39; },
+    tone: { control: &#39;select&#39;, options: [&#39;warning&#39;, &#39;info&#39;] },
+    dismissible: { control: &#39;boolean&#39; },
+  },
+  render: (args) =&gt; &lt;NoteDemo {...args} /&gt;,
+};
+
+function NoteDemo({ title, message, tone, dismissible }: NoteArgs) {
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
+  return (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      {dismissible ? (
+        &lt;Note title={title} message={message} tone={tone} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
+      ) : (
+        &lt;Note title={title} message={message} tone={tone} /&gt;
+      )}
+    &lt;/div&gt;
+  );
+}
+
 export const PageHeaderStory: StoryObj = {
   name: &#39;PageHeader&#39;,
   render: () =&gt; (
@@ -5851,6 +5724,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Note } from '@/components/ui/note';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatTile } from '@/components/ui/stat-tile';
 import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
@@ -5973,6 +5847,21 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     action={&lt;Button size=&quot;sm&quot;&gt;Novo post&lt;/Button&gt;}
   /&gt;
 );</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Note</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const NoteStory = () =&gt; &lt;NoteDemo
+  title=&quot;Aviso&quot;
+  message=&quot;Texto da nota.&quot;
+  tone=&quot;warning&quot;
+  dismissible
+/&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -6371,7 +6260,7 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
       <div class="badges">
         <label for="c-18-skeletons-routes-err" class="badge err as-toggle">API error</label>
         <label for="c-18-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-18-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-18-skeletons-routes-stories" class="badge ok as-toggle">16 stories</label>
         
         
       </div>
@@ -6410,10 +6299,10 @@ import { PersonaPageSkeleton } from &#39;@/app/(main)/persona/persona-page-skele
 import { PersonasPageSkeleton } from &#39;@/app/(main)/personas/page-skeleton&#39;;
 import { DetailSkeleton } from &#39;@/app/(main)/posts/[id]/detail-skeleton&#39;;
 import { PostDetailSkeleton } from &#39;@/app/(main)/posts/[id]/post-detail-skeleton&#39;;
-import { CalendarLoadingSkeleton, DayCardsSkeleton } from &#39;@/app/(main)/posts/loading-skeleton&#39;;
+import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from &#39;@/app/(main)/posts/loading-skeleton&#39;;
 import { NewPostSkeleton } from &#39;@/app/(main)/posts/new/new-post-skeleton&#39;;
-import { ReviewSkeleton } from &#39;@/app/(main)/posts/review/review-skeleton&#39;;
-import { ScriptsSkeleton } from &#39;@/app/(main)/posts/scripts/scripts-skeleton&#39;;
+import { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from &#39;@/app/(main)/posts/review/review-skeleton&#39;;
+import { ScriptsListSkeleton, ScriptsSkeleton } from &#39;@/app/(main)/posts/scripts/scripts-skeleton&#39;;
 import { RecipesSkeleton } from &#39;@/app/recipes/recipes-skeleton&#39;;
 
 const meta = {
@@ -6436,19 +6325,17 @@ export const Review: Story = { render: () =&gt; &lt;ReviewSkeleton /&gt; };
 export const Scripts: Story = { render: () =&gt; &lt;ScriptsSkeleton /&gt; };
 export const Recipes: Story = { render: () =&gt; &lt;RecipesSkeleton /&gt; };
 
-type CalendarArgs = { weeks: number };
-export const PostsCalendar: StoryObj&lt;CalendarArgs&gt; = {
-  args: { weeks: 6 },
-  argTypes: { weeks: { control: { type: &#39;number&#39;, min: 1, max: 6, step: 1 } } },
-  render: ({ weeks }) =&gt; &lt;CalendarLoadingSkeleton weeks={weeks} /&gt;,
-};
+export const PostsCalendar: Story = { render: () =&gt; &lt;CalendarLoadingSkeleton /&gt; };
 
-type DayCardsArgs = { count: number };
-export const DayCards: StoryObj&lt;DayCardsArgs&gt; = {
-  args: { count: 4 },
-  argTypes: { count: { control: { type: &#39;number&#39;, min: 1, max: 8, step: 1 } } },
-  render: ({ count }) =&gt; &lt;DayCardsSkeleton count={count} /&gt;,
-};
+export const DayCards: Story = { render: () =&gt; &lt;DayCardsSkeleton /&gt; };
+
+export const DayPosts: Story = { render: () =&gt; &lt;DayPostsSkeleton /&gt; };
+
+export const GateInbox: Story = { render: () =&gt; &lt;GateSkeleton /&gt; };
+
+export const ReviewDeck: Story = { render: () =&gt; &lt;ReviewDeckSkeleton /&gt; };
+
+export const ScriptsList: Story = { render: () =&gt; &lt;ScriptsListSkeleton label=&quot;Loading scripts&quot; /&gt; };
 </code></pre></div>
     </div>
         </div>
@@ -6472,15 +6359,15 @@ export const DayCards: StoryObj&lt;DayCardsArgs&gt; = {
                 </div>
                 <pre><code>import { AccountSkeleton } from '@/app/(main)/account/account-skeleton';
 import { AccountsSkeleton } from '@/app/(main)/accounts/accounts-skeleton';
-import { CalendarLoadingSkeleton, DayCardsSkeleton } from '@/app/(main)/posts/loading-skeleton';
+import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';
 import { DetailSkeleton } from '@/app/(main)/posts/[id]/detail-skeleton';
+import { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
 import { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';
 import { PersonaPageSkeleton } from '@/app/(main)/persona/persona-page-skeleton';
 import { PersonasPageSkeleton } from '@/app/(main)/personas/page-skeleton';
 import { PostDetailSkeleton } from '@/app/(main)/posts/[id]/post-detail-skeleton';
 import { RecipesSkeleton } from '@/app/recipes/recipes-skeleton';
-import { ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
-import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</code></pre>
+import { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</code></pre>
               </div>
           
           
@@ -6591,7 +6478,7 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
               </div>
               
               
-              <pre><code>const PostsCalendar = ({ weeks }) =&gt; &lt;CalendarLoadingSkeleton weeks={weeks} /&gt;;</code></pre>
+              <pre><code>const PostsCalendar = () =&gt; &lt;CalendarLoadingSkeleton /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -6601,7 +6488,47 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
               </div>
               
               
-              <pre><code>const DayCards = ({ count }) =&gt; &lt;DayCardsSkeleton count={count} /&gt;;</code></pre>
+              <pre><code>const DayCards = () =&gt; &lt;DayCardsSkeleton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Day Posts</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DayPosts = () =&gt; &lt;DayPostsSkeleton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Gate Inbox</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const GateInbox = () =&gt; &lt;GateSkeleton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Review Deck</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ReviewDeck = () =&gt; &lt;ReviewDeckSkeleton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Scripts List</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ScriptsList = () =&gt; &lt;ScriptsListSkeleton label=&quot;Loading scripts&quot; /&gt;;</code></pre>
               
             </div>
         </div>
@@ -6636,7 +6563,7 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
       <div class="badges">
         <label for="c-error-0-pages-accounts-err" class="badge err as-toggle">API error</label>
         <label for="c-error-0-pages-accounts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-0-pages-accounts-stories" class="badge ok as-toggle">7 stories</label>
+        <label for="c-error-0-pages-accounts-stories" class="badge ok as-toggle">3 stories</label>
         
         
       </div>
@@ -6662,18 +6589,15 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/accounts.stories.tsx: (11:0)
-&gt; 11 | const meta = {
-     | ^
+stories/accounts.stories.tsx: (8:0)
+&gt; 8 | const meta = {
+    | ^
 
 ./stories/accounts.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import { AccountTitle } from &#39;@/app/(main)/account/account-title&#39;;
 import { AccountsHeader } from &#39;@/app/(main)/accounts/accounts-header&#39;;
-import { LinkedinAccountCard } from &#39;@/app/(main)/accounts/linkedin-account-card&#39;;
-import { MetaRestrictedNotice } from &#39;@/app/(main)/accounts/page&#39;;
-import { ProviderAccountsSection } from &#39;@/app/(main)/accounts/provider-accounts-section&#39;;
 import AccountCard from &#39;@/components/account-card&#39;;
 import { ACCOUNT_PROVIDERS, type AccountProvider } from &#39;@/lib/contracts/providers&#39;;
 
@@ -6684,11 +6608,6 @@ const meta = {
 
 export default meta;
 
-export const MetaNotice: StoryObj = {
-  name: &#39;MetaRestrictedNotice&#39;,
-  render: () =&gt; &lt;MetaRestrictedNotice /&gt;,
-};
-
 export const Header: StoryObj = {
   name: &#39;AccountsHeader&#39;,
   render: () =&gt; &lt;AccountsHeader /&gt;,
@@ -6697,29 +6616,6 @@ export const Header: StoryObj = {
 export const AccountTitleStory: StoryObj = {
   name: &#39;AccountTitle&#39;,
   render: () =&gt; &lt;AccountTitle /&gt;,
-};
-
-type LinkedinCardArgs = { name: string; isOrganization: boolean; error: boolean };
-export const LinkedinCard: StoryObj&lt;LinkedinCardArgs&gt; = {
-  name: &#39;LinkedinAccountCard&#39;,
-  args: { name: &#39;Minha Página&#39;, isOrganization: true, error: false },
-  argTypes: {
-    name: { control: &#39;text&#39; },
-    isOrganization: { control: &#39;boolean&#39; },
-    error: { control: &#39;boolean&#39; },
-  },
-  render: ({ name, isOrganization, error }) =&gt; (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;LinkedinAccountCard
-        name={name}
-        isOrganization={isOrganization}
-        error={error}
-        showDisconnect
-        onDisconnect={() =&gt; undefined}
-        onReconnect={() =&gt; undefined}
-      /&gt;
-    &lt;/div&gt;
-  ),
 };
 
 type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };
@@ -6747,46 +6643,6 @@ export const AccountCardStory: StoryObj&lt;AccountCardArgs&gt; = {
     &lt;/div&gt;
   ),
 };
-
-export const ProviderSection: StoryObj = {
-  name: &#39;ProviderAccountsSection&#39;,
-  render: () =&gt; (
-    &lt;ProviderAccountsSection
-      provider=&quot;youtube&quot;
-      labelKey=&quot;accounts.youtubeLabel&quot;
-      descriptionKey=&quot;accounts.youtubeDescription&quot;
-      query={{
-        data: {
-          accounts: [
-            { recordId: &#39;rec-1&#39;, providerAccountId: &#39;chan-1&#39;, accountName: &#39;Meu Canal&#39;, status: &#39;ok&#39; },
-            { recordId: &#39;rec-2&#39;, providerAccountId: &#39;chan-2&#39;, accountName: &#39;Canal reserva&#39;, status: &#39;error&#39; },
-          ],
-        },
-        isLoading: false,
-        error: null,
-        refetch: () =&gt; undefined,
-      }}
-      renderAccount={(account) =&gt; (
-        &lt;AccountCard key={account.recordId} type=&quot;youtube&quot; name={account.accountName ?? account.providerAccountId} error={account.status === &#39;error&#39;} /&gt;
-      )}
-      onConnect={() =&gt; undefined}
-    /&gt;
-  ),
-};
-
-export const ProviderSectionEmpty: StoryObj = {
-  name: &#39;ProviderAccountsSection empty&#39;,
-  render: () =&gt; (
-    &lt;ProviderAccountsSection
-      provider=&quot;bluesky&quot;
-      labelKey=&quot;accounts.blueskyLabel&quot;
-      descriptionKey=&quot;accounts.blueskyDescription&quot;
-      query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () =&gt; undefined }}
-      renderAccount={() =&gt; null}
-      onConnect={() =&gt; undefined}
-    /&gt;
-  ),
-};
 </code></pre></div>
     </div>
         </div>
@@ -6810,23 +6666,10 @@ export const ProviderSectionEmpty: StoryObj = {
                 </div>
                 <pre><code>import AccountCard from '@/components/account-card';
 import { AccountsHeader } from '@/app/(main)/accounts/accounts-header';
-import { AccountTitle } from '@/app/(main)/account/account-title';
-import { LinkedinAccountCard } from '@/app/(main)/accounts/linkedin-account-card';
-import { MetaRestrictedNotice } from '@/app/(main)/accounts/page';
-import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts-section';</code></pre>
+import { AccountTitle } from '@/app/(main)/account/account-title';</code></pre>
               </div>
           
           
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">MetaRestrictedNotice</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const MetaNotice = () =&gt; &lt;MetaRestrictedNotice /&gt;;</code></pre>
-              
-            </div>
             <div class="note ok">
               <div class="row">
                 <span class="ex-name">AccountsHeader</span>
@@ -6849,27 +6692,6 @@ import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">LinkedinAccountCard</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const LinkedinCard = ({ name, isOrganization, error }) =&gt; (
-  &lt;div style={{ maxWidth: 480 }}&gt;
-    &lt;LinkedinAccountCard
-      name={name}
-      isOrganization={isOrganization}
-      error={error}
-      showDisconnect
-      onDisconnect={() =&gt; undefined}
-      onReconnect={() =&gt; undefined}
-    /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
                 <span class="ex-name">AccountCard</span>
                 <span class="badge ok">story ok</span>
               </div>
@@ -6888,56 +6710,6 @@ import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts
       onReconnect={() =&gt; undefined}
     /&gt;
   &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">ProviderAccountsSection</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const ProviderSection = () =&gt; (
-  &lt;ProviderAccountsSection
-    provider=&quot;youtube&quot;
-    labelKey=&quot;accounts.youtubeLabel&quot;
-    descriptionKey=&quot;accounts.youtubeDescription&quot;
-    query={{
-      data: {
-        accounts: [
-          { recordId: &#39;rec-1&#39;, providerAccountId: &#39;chan-1&#39;, accountName: &#39;Meu Canal&#39;, status: &#39;ok&#39; },
-          { recordId: &#39;rec-2&#39;, providerAccountId: &#39;chan-2&#39;, accountName: &#39;Canal reserva&#39;, status: &#39;error&#39; },
-        ],
-      },
-      isLoading: false,
-      error: null,
-      refetch: () =&gt; undefined,
-    }}
-    renderAccount={(account) =&gt; (
-      &lt;AccountCard key={account.recordId} type=&quot;youtube&quot; name={account.accountName ?? account.providerAccountId} error={account.status === &#39;error&#39;} /&gt;
-    )}
-    onConnect={() =&gt; undefined}
-  /&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">ProviderAccountsSection empty</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const ProviderSectionEmpty = () =&gt; (
-  &lt;ProviderAccountsSection
-    provider=&quot;bluesky&quot;
-    labelKey=&quot;accounts.blueskyLabel&quot;
-    descriptionKey=&quot;accounts.blueskyDescription&quot;
-    query={{ data: { accounts: [] }, isLoading: false, error: null, refetch: () =&gt; undefined }}
-    renderAccount={() =&gt; null}
-    onConnect={() =&gt; undefined}
-  /&gt;
 );</code></pre>
               
             </div>
@@ -11630,7 +11402,7 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
       <div class="badges">
         <label for="c-error-16-ui-primitives-err" class="badge err as-toggle">API error</label>
         <label for="c-error-16-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-16-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-error-16-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -11656,8 +11428,8 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-primitives.stories.tsx: (14:0)
-&gt; 14 | const meta = {
+stories/ui-primitives.stories.tsx: (15:0)
+&gt; 15 | const meta = {
      | ^
 
 ./stories/ui-primitives.stories.tsx:
@@ -11670,6 +11442,7 @@ import { Badge } from &#39;@/components/ui/badge&#39;;
 import { Button } from &#39;@/components/ui/button&#39;;
 import { Card } from &#39;@/components/ui/card&#39;;
 import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
+import { Note, type NoteTone } from &#39;@/components/ui/note&#39;;
 import { PageHeader } from &#39;@/components/ui/page-header&#39;;
 import { StatTile } from &#39;@/components/ui/stat-tile&#39;;
 import { ThemeToggle, type ThemeChoice } from &#39;@/components/ui/theme-toggle&#39;;
@@ -11791,6 +11564,33 @@ export const EmptyStateStory: StoryObj = {
   ),
 };
 
+type NoteArgs = { title: string; message: string; tone: NoteTone; dismissible: boolean };
+export const NoteStory: StoryObj&lt;NoteArgs&gt; = {
+  name: &#39;Note&#39;,
+  args: { title: &#39;Aviso&#39;, message: &#39;Texto da nota.&#39;, tone: &#39;warning&#39;, dismissible: true },
+  argTypes: {
+    title: { control: &#39;text&#39; },
+    message: { control: &#39;text&#39; },
+    tone: { control: &#39;select&#39;, options: [&#39;warning&#39;, &#39;info&#39;] },
+    dismissible: { control: &#39;boolean&#39; },
+  },
+  render: (args) =&gt; &lt;NoteDemo {...args} /&gt;,
+};
+
+function NoteDemo({ title, message, tone, dismissible }: NoteArgs) {
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
+  return (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      {dismissible ? (
+        &lt;Note title={title} message={message} tone={tone} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
+      ) : (
+        &lt;Note title={title} message={message} tone={tone} /&gt;
+      )}
+    &lt;/div&gt;
+  );
+}
+
 export const PageHeaderStory: StoryObj = {
   name: &#39;PageHeader&#39;,
   render: () =&gt; (
@@ -11839,6 +11639,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Note } from '@/components/ui/note';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatTile } from '@/components/ui/stat-tile';
 import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
@@ -11961,6 +11762,21 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     action={&lt;Button size=&quot;sm&quot;&gt;Novo post&lt;/Button&gt;}
   /&gt;
 );</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Note</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const NoteStory = () =&gt; &lt;NoteDemo
+  title=&quot;Aviso&quot;
+  message=&quot;Texto da nota.&quot;
+  tone=&quot;warning&quot;
+  dismissible
+/&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -12359,7 +12175,7 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
       <div class="badges">
         <label for="c-error-18-skeletons-routes-err" class="badge err as-toggle">API error</label>
         <label for="c-error-18-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-18-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-error-18-skeletons-routes-stories" class="badge ok as-toggle">16 stories</label>
         
         
       </div>
@@ -12398,10 +12214,10 @@ import { PersonaPageSkeleton } from &#39;@/app/(main)/persona/persona-page-skele
 import { PersonasPageSkeleton } from &#39;@/app/(main)/personas/page-skeleton&#39;;
 import { DetailSkeleton } from &#39;@/app/(main)/posts/[id]/detail-skeleton&#39;;
 import { PostDetailSkeleton } from &#39;@/app/(main)/posts/[id]/post-detail-skeleton&#39;;
-import { CalendarLoadingSkeleton, DayCardsSkeleton } from &#39;@/app/(main)/posts/loading-skeleton&#39;;
+import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from &#39;@/app/(main)/posts/loading-skeleton&#39;;
 import { NewPostSkeleton } from &#39;@/app/(main)/posts/new/new-post-skeleton&#39;;
-import { ReviewSkeleton } from &#39;@/app/(main)/posts/review/review-skeleton&#39;;
-import { ScriptsSkeleton } from &#39;@/app/(main)/posts/scripts/scripts-skeleton&#39;;
+import { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from &#39;@/app/(main)/posts/review/review-skeleton&#39;;
+import { ScriptsListSkeleton, ScriptsSkeleton } from &#39;@/app/(main)/posts/scripts/scripts-skeleton&#39;;
 import { RecipesSkeleton } from &#39;@/app/recipes/recipes-skeleton&#39;;
 
 const meta = {
@@ -12424,19 +12240,17 @@ export const Review: Story = { render: () =&gt; &lt;ReviewSkeleton /&gt; };
 export const Scripts: Story = { render: () =&gt; &lt;ScriptsSkeleton /&gt; };
 export const Recipes: Story = { render: () =&gt; &lt;RecipesSkeleton /&gt; };
 
-type CalendarArgs = { weeks: number };
-export const PostsCalendar: StoryObj&lt;CalendarArgs&gt; = {
-  args: { weeks: 6 },
-  argTypes: { weeks: { control: { type: &#39;number&#39;, min: 1, max: 6, step: 1 } } },
-  render: ({ weeks }) =&gt; &lt;CalendarLoadingSkeleton weeks={weeks} /&gt;,
-};
+export const PostsCalendar: Story = { render: () =&gt; &lt;CalendarLoadingSkeleton /&gt; };
 
-type DayCardsArgs = { count: number };
-export const DayCards: StoryObj&lt;DayCardsArgs&gt; = {
-  args: { count: 4 },
-  argTypes: { count: { control: { type: &#39;number&#39;, min: 1, max: 8, step: 1 } } },
-  render: ({ count }) =&gt; &lt;DayCardsSkeleton count={count} /&gt;,
-};
+export const DayCards: Story = { render: () =&gt; &lt;DayCardsSkeleton /&gt; };
+
+export const DayPosts: Story = { render: () =&gt; &lt;DayPostsSkeleton /&gt; };
+
+export const GateInbox: Story = { render: () =&gt; &lt;GateSkeleton /&gt; };
+
+export const ReviewDeck: Story = { render: () =&gt; &lt;ReviewDeckSkeleton /&gt; };
+
+export const ScriptsList: Story = { render: () =&gt; &lt;ScriptsListSkeleton label=&quot;Loading scripts&quot; /&gt; };
 </code></pre></div>
     </div>
         </div>
@@ -12460,15 +12274,15 @@ export const DayCards: StoryObj&lt;DayCardsArgs&gt; = {
                 </div>
                 <pre><code>import { AccountSkeleton } from '@/app/(main)/account/account-skeleton';
 import { AccountsSkeleton } from '@/app/(main)/accounts/accounts-skeleton';
-import { CalendarLoadingSkeleton, DayCardsSkeleton } from '@/app/(main)/posts/loading-skeleton';
+import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';
 import { DetailSkeleton } from '@/app/(main)/posts/[id]/detail-skeleton';
+import { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
 import { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';
 import { PersonaPageSkeleton } from '@/app/(main)/persona/persona-page-skeleton';
 import { PersonasPageSkeleton } from '@/app/(main)/personas/page-skeleton';
 import { PostDetailSkeleton } from '@/app/(main)/posts/[id]/post-detail-skeleton';
 import { RecipesSkeleton } from '@/app/recipes/recipes-skeleton';
-import { ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
-import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</code></pre>
+import { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</code></pre>
               </div>
           
           
@@ -12579,7 +12393,7 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
               </div>
               
               
-              <pre><code>const PostsCalendar = ({ weeks }) =&gt; &lt;CalendarLoadingSkeleton weeks={weeks} /&gt;;</code></pre>
+              <pre><code>const PostsCalendar = () =&gt; &lt;CalendarLoadingSkeleton /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -12589,7 +12403,47 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
               </div>
               
               
-              <pre><code>const DayCards = ({ count }) =&gt; &lt;DayCardsSkeleton count={count} /&gt;;</code></pre>
+              <pre><code>const DayCards = () =&gt; &lt;DayCardsSkeleton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Day Posts</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DayPosts = () =&gt; &lt;DayPostsSkeleton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Gate Inbox</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const GateInbox = () =&gt; &lt;GateSkeleton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Review Deck</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ReviewDeck = () =&gt; &lt;ReviewDeckSkeleton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Scripts List</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ScriptsList = () =&gt; &lt;ScriptsListSkeleton label=&quot;Loading scripts&quot; /&gt;;</code></pre>
               
             </div>
         </div>
