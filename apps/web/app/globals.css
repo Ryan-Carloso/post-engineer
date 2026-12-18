@@ -24,6 +24,11 @@
   --destructive-hover: #a1250f;
   --code: #101728;
   --code-text: #8a94a8;
+  --code-foreground: #dbe4f6;
+  --code-success: #6ee7aa;
+  --code-warning: #f5d489;
+  --code-danger: #f87171;
+  --code-info: #8cb4ff;
   --border: #d8e0e7;
   --input: #d7e2ea;
   --ring: #2e6bff;
@@ -101,6 +106,11 @@
   --destructive-hover: #ffb3a8;
   --code: #070b14;
   --code-text: #9aa9bd;
+  --code-foreground: #dbe4f6;
+  --code-success: #6ee7aa;
+  --code-warning: #f5d489;
+  --code-danger: #f87171;
+  --code-info: #8cb4ff;
   --border: #2a3850;
   --input: #2a3850;
   --ring: #6e9bff;
@@ -180,6 +190,11 @@
   --color-destructive-hover: var(--destructive-hover);
   --color-code: var(--code);
   --color-code-text: var(--code-text);
+  --color-code-foreground: var(--code-foreground);
+  --color-code-success: var(--code-success);
+  --color-code-warning: var(--code-warning);
+  --color-code-danger: var(--code-danger);
+  --color-code-info: var(--code-info);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

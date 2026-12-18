@@ -9,7 +9,7 @@ const PLAIN_TITLE = 'text-[26px] leading-tight font-semibold tracking-[-0.025em]
 const PLAIN_DESCRIPTION = 'mt-1.5 max-w-2xl text-sm leading-snug text-muted-foreground';
 const DARK_ROOT = 'flex items-center gap-4 py-1 lg:py-2';
 const DARK_TILE =
-  'flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#17191c] text-white shadow-[0_8px_18px_rgba(16,23,40,0.14)] [&>svg]:size-6';
+  'flex size-12 shrink-0 items-center justify-center rounded-2xl bg-code text-code-foreground shadow-[0_8px_18px_rgba(16,23,40,0.14)] [&>svg]:size-6';
 const DARK_TITLE = 'text-2xl font-bold tracking-[-0.035em] text-ink';
 const DARK_DESCRIPTION = 'mt-0.5 text-sm text-muted-text lg:text-base';
 const ACCENT_ROOT = 'flex items-center gap-3';

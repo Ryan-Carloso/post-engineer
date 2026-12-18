@@ -22,25 +22,25 @@ export function AccountsHeader(): React.ReactElement {
   const status = refreshStatus(mutation);
   const refreshColumn = (
     <div className="flex w-full flex-col items-start gap-1 sm:w-auto sm:items-end">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => mutation.mutate()}
-          disabled={status === 'pending'}
-          data-testid="accounts-refresh-profiles"
-        >
-          <RefreshCw aria-hidden="true" className={cn(status === 'pending' && 'animate-spin')} />
-          {t(status === 'pending' ? 'accounts.refreshingProfiles' : 'accounts.refreshProfiles')}
-        </Button>
-        <p
-          role="status"
-          aria-live="polite"
-          className={cn('text-xs empty:hidden', status === 'error' ? 'text-destructive' : 'text-muted-text')}
-        >
-          {status === 'done' && t('accounts.refreshProfilesDone')}
-          {status === 'error' && t('accounts.refreshProfilesError')}
-        </p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => mutation.mutate()}
+        disabled={status === 'pending'}
+        data-testid="accounts-refresh-profiles"
+      >
+        <RefreshCw aria-hidden="true" className={cn(status === 'pending' && 'animate-spin')} />
+        {t(status === 'pending' ? 'accounts.refreshingProfiles' : 'accounts.refreshProfiles')}
+      </Button>
+      <p
+        role="status"
+        aria-live="polite"
+        className={cn('text-xs empty:hidden', status === 'error' ? 'text-destructive' : 'text-muted-text')}
+      >
+        {status === 'done' && t('accounts.refreshProfilesDone')}
+        {status === 'error' && t('accounts.refreshProfilesError')}
+      </p>
     </div>
   );
   return (

@@ -32,7 +32,7 @@ describe('Badge', () => {
     expect(screen.getByText('Agendado')).toHaveClass('bg-info-soft', 'text-primary');
     expect(screen.getByText('Decisão')).toHaveClass('bg-accent/10', 'text-accent');
     expect(screen.getByText('Nota')).toHaveClass('bg-sunken', 'text-ink-soft');
-    expect(screen.getByText('Gate')).toHaveClass('bg-[#0c1122]/80', 'text-[#dbe4f6]');
+    expect(screen.getByText('Gate')).toHaveClass('bg-code/80', 'text-code-foreground');
   });
 
   it('keeps data attributes and merges a layout className', () => {
