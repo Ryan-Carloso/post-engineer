@@ -3,8 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import Landing from '@/app/landing/page';
 import { LANDING_FAQ_ENTRIES } from '@/app/landing/faq-entries';
-import { enDictionary } from '@/lib/i18n/en';
-import { ptDictionary } from '@/lib/i18n/pt';
+import { enDictionary, ptDictionary } from '@/lib/i18n';
 import { META_PROVIDERS, PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 

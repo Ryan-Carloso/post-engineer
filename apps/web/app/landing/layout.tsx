@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ptDictionary } from '@/lib/i18n/pt';
+import { ptDictionary } from '@/lib/i18n';
 import {
   LANDING_DESCRIPTION,
   LANDING_TITLE,

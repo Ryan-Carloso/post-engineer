@@ -1,0 +1,20 @@
+export const personaKitStrings = {
+  personaKit: {
+    back: 'Personas',
+    switchPersona: 'Switch persona',
+    progress: '{done} of {total} steps',
+    stepsLabel: 'Kit steps',
+    stepIdentidade: 'Identity',
+    stepPersonalidade: 'Personality',
+    stepRoteiros: 'Scripts',
+    stepPipeline: 'Pipeline',
+    stepContas: 'Accounts',
+    stepResultados: 'Results',
+    saved: 'Changes saved.',
+    needsAccount: 'Pick at least one account in the Accounts step before saving.',
+    goToContas: 'Go to Accounts',
+    goToIdentidade: 'Go to Identity',
+    notFound: 'Persona not found.',
+    openPrompts: 'Open prompts',
+  },
+};

@@ -6,7 +6,8 @@ import {
 } from '@/lib/contracts/persona-pipeline-templates';
 import type { PipelineNode, PipelineRoutine } from '@/lib/contracts/persona-pipeline';
 import type { PromptKind } from '@/lib/contracts/prompts';
-import { personaPipelineStrings } from '@/lib/i18n/persona-pipeline-i18n';
+import { personaPipelineStrings as personaPipelineStringsEn } from '@/lib/i18n/locales/en/persona-pipeline';
+import { personaPipelineStrings as personaPipelineStringsPt } from '@/lib/i18n/locales/pt/persona-pipeline';
 import type { Locale } from '@/lib/i18n/types';
 
 export interface StepRecipeContext {
@@ -29,10 +30,10 @@ export interface SetupRecipeInput {
   locale: Locale;
 }
 
-type RecipeStrings = { [Key in keyof (typeof personaPipelineStrings)['en']['personaPipeline']]: string };
+type RecipeStrings = { [Key in keyof (typeof personaPipelineStringsEn)['personaPipeline']]: string };
 
 function stringsFor(locale: Locale): RecipeStrings {
-  return personaPipelineStrings[locale].personaPipeline;
+  return locale === 'en' ? personaPipelineStringsEn.personaPipeline : personaPipelineStringsPt.personaPipeline;
 }
 
 function fill(template: string, values: Record<string, string>): string {

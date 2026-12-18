@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { enDictionary } from '@/lib/i18n/en';
-import { ptDictionary } from '@/lib/i18n/pt';
-import { postsCalendarStrings } from '@/lib/i18n/posts-calendar-i18n';
+import { enDictionary, ptDictionary } from '@/lib/i18n';
+import { postsCalendarStrings as postsCalendarStringsEn } from '@/lib/i18n/locales/en/posts-calendar';
+import { postsCalendarStrings as postsCalendarStringsPt } from '@/lib/i18n/locales/pt/posts-calendar';
 import { calendarGroupOf, slotDisplayStatus } from '../status';
 
 describe('posts status mapping', () => {
@@ -33,11 +33,11 @@ describe('posts status mapping', () => {
 
 
   it('names awaiting approval the same way in Portuguese and English', () => {
-    expect(postsCalendarStrings.pt.posts.groupAwaitingApproval).toBe(ptDictionary.posts.statusAwaitingApproval);
-    expect(postsCalendarStrings.pt.posts.groupAwaitingApproval).toBe('Aguardando aprovação');
-    expect(postsCalendarStrings.pt.posts.calendarLegend).toBe('Legenda do calendário');
-    expect(postsCalendarStrings.en.posts.groupAwaitingApproval).toBe(enDictionary.posts.statusAwaitingApproval);
-    expect(postsCalendarStrings.en.posts.groupAwaitingApproval).toBe('Awaiting approval');
-    expect(postsCalendarStrings.en.posts.calendarLegend).toBe('Calendar legend');
+    expect(postsCalendarStringsPt.posts.groupAwaitingApproval).toBe(ptDictionary.posts.statusAwaitingApproval);
+    expect(postsCalendarStringsPt.posts.groupAwaitingApproval).toBe('Aguardando aprovação');
+    expect(postsCalendarStringsPt.posts.calendarLegend).toBe('Legenda do calendário');
+    expect(postsCalendarStringsEn.posts.groupAwaitingApproval).toBe(enDictionary.posts.statusAwaitingApproval);
+    expect(postsCalendarStringsEn.posts.groupAwaitingApproval).toBe('Awaiting approval');
+    expect(postsCalendarStringsEn.posts.calendarLegend).toBe('Calendar legend');
   });
 });

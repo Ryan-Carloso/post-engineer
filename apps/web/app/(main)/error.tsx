@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { logClientError } from "@/lib/client-logger";
 import { useI18n } from "@/lib/i18n/provider";
-import { stringsForLocale } from "@/lib/i18n/error-i18n";
+import { stringsForLocale } from "@/lib/i18n/error";
 
 export default function SegmentError({
   error,

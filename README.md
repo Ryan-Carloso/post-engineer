@@ -43,6 +43,52 @@ Work a step with `pipeline_posts_write` (`claim`, then `submit` with the claim t
   capabilities to AI agents (Claude, Cursor, Codex, OpenCode): upload and
   publish media, schedule posts, manage personas and read metrics.
 
+## Repository layout
+
+This is a pnpm/Nx monorepo — the web app and the MCP server live together:
+
+```text
+apps/web/       Next.js 15 dashboard, API routes and the publish scheduler (TypeScript)
+apps/mcp/       MCP server for AI agents (npm package: post-engineer-mcp)
+```
+
+The web app owns authentication, personas, scheduling, uploads, OAuth, the
+beta access gate, the API and publishing: an in-process scheduler claims each due
+slot in Postgres and publishes it through the same upload core the API uses.
+The MCP server talks to the web API with a user API key. Postgres (via
+Supabase) is the system of record: personas, schedules, uploads, OAuth tokens
+(encrypted at rest) and API keys.
+
+## Prerequisites
+
+- **Node.js** 20+ and **pnpm** 10 (`npm install -g pnpm` or via corepack)
+- **Docker** (local development)
+
+## Local development
+
+```bash
+git clone https://github.com/Ryan-Carloso/post-engineer.git
+cd post-engineer
+pnpm install && pnpm dev:setup && pnpm dev:web
+```
+
+That is the whole local setup: Node 22+, pnpm 10, and Docker. `pnpm dev:setup`
+starts a local Supabase and S3 storage (SeaweedFS), writes `apps/web/.env`, and creates a test
+user. The dashboard is at http://localhost:3434.
+
+## Checks
+
+```bash
+pnpm test
+pnpm lint
+pnpm typecheck
+pnpm build
+pnpm graph
+```
+
+Per-app details: [apps/web/README.md](apps/web/README.md),
+[apps/mcp/README.md](apps/mcp/README.md).
+
 ## Support & Contact
 
 Questions, get in touch:
@@ -57,6 +103,58 @@ locally with `pnpm storybook:web` (port 6006), or browse the published build:
 
 - `main`: https://ryan-carloso.github.io/post-engineer/main/
 - Pull request: `https://ryan-carloso.github.io/post-engineer/pr-<number>/`
+
+## MCP server
+
+The MCP server ([`apps/mcp/`](apps/mcp/), npm package
+[`post-engineer-mcp`](https://www.npmjs.com/package/post-engineer-mcp)) lets AI
+agents upload and publish media, schedule posts, manage personas and read
+metrics on your account. You don't need to clone this repo to use it against the
+hosted platform:
+
+```json
+{
+  "mcpServers": {
+    "post-engineer": {
+      "command": "npx",
+      "args": ["-y", "post-engineer-mcp@latest"],
+      "env": {
+        "POST_ENGINEER_API_KEY": "<MY_API_KEY>"
+      }
+    }
+  }
+}
+```
+
+That is the Claude Desktop, Claude Code (`.mcp.json`) and Cursor shape;
+OpenCode uses `mcp` with a `command` array and `environment` (see
+[apps/mcp/README.md](apps/mcp/README.md#opencode)). Agents that support remote
+MCP servers can connect to `https://post-engineer.com/mcp` with OAuth sign-in
+instead, no install needed; that sign-in reaches every persona of the account,
+including personas created later. To limit an agent to some personas, use an
+API key that selects them.
+
+Generate `<MY_API_KEY>` at
+[post-engineer.com/recipes](https://post-engineer.com/recipes). The
+`@latest` tag matters: `npx` reuses its cached copy without checking for
+updates. To point the
+server at a different deployment instead, set
+`POST_ENGINEER_API_URL` (see [apps/mcp/README.md](apps/mcp/README.md) for the
+full tool list, OpenCode timeout tips, and local development).
+
+## External services you must key yourself
+
+| Service | Required? | What for | Where to get it |
+|---|---|---|---|
+| Supabase | **Yes** | Postgres, auth, storage | [supabase.com](https://supabase.com) or self-hosted |
+| Google OAuth app | For YouTube publishing | OAuth client id/secret | Google Cloud Console |
+| Instagram (Meta) app | For Instagram publishing | OAuth client id/secret | developers.facebook.com |
+| LinkedIn app | For LinkedIn publishing | OAuth client id/secret | developer.linkedin.com |
+| `TOKEN_ENCRYPTION_KEY` | **Yes** | Encrypts OAuth tokens at rest | Generate yourself (`openssl rand -base64 32`) |
+| `MCP_OAUTH_PRIVATE_KEY_PEM` | For MCP server OAuth | Signs MCP tokens | Generate yourself (P-256 PKCS8) |
+| PostHog | Optional | Error tracking + product analytics | `NEXT_PUBLIC_POSTHOG_KEY` (browser), `POSTHOG_API_KEY` (server), `NEXT_PUBLIC_POSTHOG_HOST` — see `apps/web/.env.example` |
+| Discord webhook | Optional | Publish scheduler notifications | Discord channel settings |
+| `OPENCODE_GO_API_KEY` | CI only | OpenCode code-review workflow | Not a runtime dependency |
 
 ## License
 

@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isVendoredCalendarCN } from '../file-size/vendored-calendarcn.mjs';
-import { isVendoredUiDiff } from '../file-size/vendored-uidiff.mjs';
 import { languageOf } from './languages.mjs';
 import { findComments, lineOf } from './scan.mjs';
 import { stripComments } from './strip.mjs';
@@ -17,7 +16,6 @@ export const isSource = (file) => languageOf(file) !== null;
 
 export function isExempt(p) {
   if (isVendoredCalendarCN(p)) return true;
-  if (isVendoredUiDiff(p)) return true;
   if (/\.gen\.[^.]+$/.test(p)) return true;
   if (p.endsWith('next-env.d.ts')) return true;
   return p.split('/').includes('node_modules');

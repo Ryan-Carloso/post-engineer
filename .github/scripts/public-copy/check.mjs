@@ -6,15 +6,14 @@ import { FEATURE_I18N_KEYS, extractBlock, renderReadmeBlock } from './copy.mjs';
 
 export const FILES = {
   readmeEn: 'README.md',
-  readmePt: 'README.pt-BR.md',
   landing: 'apps/web/app/landing/sections.tsx',
   hero: 'apps/web/app/landing/persona-mockup.tsx',
   comparison: 'apps/web/app/landing/comparison.tsx',
-  landingEn: 'apps/web/lib/i18n/en.ts',
-  landingPt: 'apps/web/lib/i18n/pt.ts',
+  landingEn: 'apps/web/lib/i18n/locales/en/home.ts',
+  landingPt: 'apps/web/lib/i18n/locales/pt/home.ts',
   accounts: 'apps/web/app/(main)/accounts/page.tsx',
-  accountsEn: 'apps/web/lib/i18n/accounts-i18n-en.ts',
-  accountsPt: 'apps/web/lib/i18n/accounts-i18n-pt.ts',
+  accountsEn: 'apps/web/lib/i18n/locales/en/accounts.ts',
+  accountsPt: 'apps/web/lib/i18n/locales/pt/accounts.ts',
   agents: 'AGENTS.md',
 };
 
@@ -22,7 +21,7 @@ export function checkContents(files, { features, metaProviders }) {
   const violations = [];
   const fail = (file, message) => violations.push({ file, message });
 
-  for (const [key, locale] of [['readmeEn', 'en'], ['readmePt', 'pt']]) {
+  for (const [key, locale] of [['readmeEn', 'en']]) {
     const block = extractBlock(files[key] ?? '', locale);
     if (block === null) fail(FILES[key], 'missing public-copy block; run node .github/scripts/public-copy/generate.mjs');
     else if (block !== renderReadmeBlock(locale, features)) fail(FILES[key], 'generated block drifts from copy.mjs; run node .github/scripts/public-copy/generate.mjs');
