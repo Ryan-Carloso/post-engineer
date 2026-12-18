@@ -42,7 +42,7 @@ Paste the exit code. If you cannot run a command, the grade for that area is `ne
 - Bugfix: the assertion fails against the parent and passes against HEAD. Paste both.
 - Pure function (scrubbing, parsing, normalization): a property. Generate inputs in the existing runner. Do not add Hypothesis or fast-check as a dependency for one test. State the property in words ("scrub is idempotent", "encode then decode returns the input").
 - Rewrite that should keep behavior: a differential. Run the old function and the new one on the same inputs. List any approved differences.
-- User-visible flow: end to end. For web UI, follow the preview-ui skill. Do not schedule a real post and do not spend tokens to take a screenshot.
+- User-visible flow: end to end. For web UI, drive the screen in the browser preview. Do not schedule a real post and do not spend tokens to take a screenshot.
 
 4. Grade every triggered area in the base rubric. Use `pass`, `fail`, or `needs-human`. A `pass` without a command excerpt or a `path:line` quote is not a pass. Mark bugs that predate the diff as `pre-existing` and do not fail the author for them.
 5. Post a new comment that starts with `<!-- verification-verdict -->`.

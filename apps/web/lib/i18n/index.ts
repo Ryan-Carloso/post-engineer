@@ -1,236 +1,178 @@
-import { ptDictionary as basePtDictionary, type Dictionary as BaseDictionary } from './pt';
-import { enDictionary as baseEnDictionary } from './en';
-import { publishingAccountsStrings } from './publishing-accounts';
-import { metricsStrings } from './metrics-i18n';
-import { metricsCoverageStrings } from './metrics-coverage-i18n';
-import { metricsFiltersStrings } from './metrics-filters-i18n';
-import { metricsChartsStrings } from './metrics-charts-i18n';
-import { experimentsStrings } from './experiments-i18n';
-import { threadsStrings } from './threads-i18n';
-import { facebookStrings } from './facebook-i18n';
-import { pinterestStrings } from './pinterest-i18n';
-import { fanvueStrings } from './fanvue-i18n';
-import { kickStrings } from './kick-i18n';
-import { rumbleStrings } from './rumble-i18n';
-import { telegramStrings } from './telegram-i18n';
-import { promptsStrings } from './nav-prompts-i18n';
-import { personaBoundAccountsStrings } from './persona-bound-accounts-i18n';
-import { personaLayoutHintStrings } from './persona-layout-hint-i18n';
-import { pricingContactStrings } from './pricing-contact-i18n';
-import { themeStrings } from './theme-i18n';
-import { githubStarStrings } from './github-star-i18n';
-import { postsCalendarStrings } from './posts-calendar-i18n';
-import { approvalReviewStrings } from './approval-review-i18n';
-import { postComposerStrings } from './post-composer-i18n';
-import { onboardingStrings } from './onboarding-i18n';
-import { userPromptsStrings } from './user-prompts-i18n';
-import { personaIdentityCardStrings } from './persona-identity-card-i18n';
-import { personaBibleStrings } from './persona-bible-i18n';
-import { personaMemoryStrings } from './persona-memory-i18n';
-import { personaPipelineStrings } from './persona-pipeline-i18n';
-import { personaKitStrings } from './persona-kit-i18n';
-import { notFoundStrings } from './not-found-i18n';
-import { accessStrings } from './access-i18n';
-import { videoScriptsStrings } from './video-scripts-i18n';
-import { pipelineStrings } from './pipeline-i18n';
-import { pipelineGateStrings } from './pipeline-gate-i18n';
+import { nav as navEn } from './locales/en/common';
+import { footer as footerEn } from './locales/en/common';
+import { login as loginEn } from './locales/en/auth';
+import { oauth as oauthEn } from './locales/en/auth';
+import { posts as postsEn } from './locales/en/posts';
+import { publishing as publishingEn } from './locales/en/publishing';
+import { persona as personaEn } from './locales/en/persona';
+import { personas as personasEn } from './locales/en/personas';
+import { landing as landingEn } from './locales/en/home';
+import { pricing as pricingEn } from './locales/en/home';
+import { apiKeys as apiKeysEn } from './locales/en/api-keys';
+import { accountI18nEn } from './locales/en/account';
+import { accountsI18nEn } from './locales/en/accounts';
+import { legalI18nEn } from './locales/en/legal';
+import { recipesI18nEn } from './locales/en/recipes';
+import { publishingAccountsStrings as publishingAccountsStringsEn } from './locales/en/publishing-accounts';
+import { metricsStrings as metricsStringsEn } from './locales/en/metrics';
+import { metricsCoverageStrings as metricsCoverageStringsEn } from './locales/en/metrics-coverage';
+import { metricsFiltersStrings as metricsFiltersStringsEn } from './locales/en/metrics-filters';
+import { metricsChartsStrings as metricsChartsStringsEn } from './locales/en/metrics-charts';
+import { experimentsStrings as experimentsStringsEn } from './locales/en/experiments';
+import { threadsStrings as threadsStringsEn } from './locales/en/threads';
+import { facebookStrings as facebookStringsEn } from './locales/en/facebook';
+import { pinterestStrings as pinterestStringsEn } from './locales/en/pinterest';
+import { fanvueStrings as fanvueStringsEn } from './locales/en/fanvue';
+import { kickStrings as kickStringsEn } from './locales/en/kick';
+import { rumbleStrings as rumbleStringsEn } from './locales/en/rumble';
+import { telegramStrings as telegramStringsEn } from './locales/en/telegram';
+import { promptsStrings as promptsStringsEn } from './locales/en/nav-prompts';
+import { personaBoundAccountsStrings as personaBoundAccountsStringsEn } from './locales/en/persona-bound-accounts';
+import { personaLayoutHintStrings as personaLayoutHintStringsEn } from './locales/en/persona-layout-hint';
+import { pricingContactStrings as pricingContactStringsEn } from './locales/en/pricing-contact';
+import { themeStrings as themeStringsEn } from './locales/en/theme';
+import { githubStarStrings as githubStarStringsEn } from './locales/en/github-star';
+import { postsCalendarStrings as postsCalendarStringsEn } from './locales/en/posts-calendar';
+import { approvalReviewStrings as approvalReviewStringsEn } from './locales/en/approval-review';
+import { postComposerStrings as postComposerStringsEn } from './locales/en/post-composer';
+import { onboardingStrings as onboardingStringsEn } from './locales/en/onboarding';
+import { userPromptsStrings as userPromptsStringsEn } from './locales/en/user-prompts';
+import { personaIdentityCardStrings as personaIdentityCardStringsEn } from './locales/en/persona-identity-card';
+import { personaBibleStrings as personaBibleStringsEn } from './locales/en/persona-bible';
+import { personaMemoryStrings as personaMemoryStringsEn } from './locales/en/persona-memory';
+import { personaPipelineStrings as personaPipelineStringsEn } from './locales/en/persona-pipeline';
+import { personaKitStrings as personaKitStringsEn } from './locales/en/persona-kit';
+import { notFoundStrings as notFoundStringsEn } from './locales/en/not-found';
+import { accessStrings as accessStringsEn } from './locales/en/access';
+import { videoScriptsStrings as videoScriptsStringsEn } from './locales/en/video-scripts';
+import { pipelineStrings as pipelineStringsEn } from './locales/en/pipeline';
+import { pipelineGateStrings as pipelineGateStringsEn } from './locales/en/pipeline-gate';
+import { nav as navPt } from './locales/pt/common';
+import { footer as footerPt } from './locales/pt/common';
+import { login as loginPt } from './locales/pt/auth';
+import { oauth as oauthPt } from './locales/pt/auth';
+import { posts as postsPt } from './locales/pt/posts';
+import { publishing as publishingPt } from './locales/pt/publishing';
+import { persona as personaPt } from './locales/pt/persona';
+import { personas as personasPt } from './locales/pt/personas';
+import { landing as landingPt } from './locales/pt/home';
+import { pricing as pricingPt } from './locales/pt/home';
+import { apiKeys as apiKeysPt } from './locales/pt/api-keys';
+import { accountI18nPt } from './locales/pt/account';
+import { accountsI18nPt } from './locales/pt/accounts';
+import { legalI18nPt } from './locales/pt/legal';
+import { recipesI18nPt } from './locales/pt/recipes';
+import { publishingAccountsStrings as publishingAccountsStringsPt } from './locales/pt/publishing-accounts';
+import { metricsStrings as metricsStringsPt } from './locales/pt/metrics';
+import { metricsCoverageStrings as metricsCoverageStringsPt } from './locales/pt/metrics-coverage';
+import { metricsFiltersStrings as metricsFiltersStringsPt } from './locales/pt/metrics-filters';
+import { metricsChartsStrings as metricsChartsStringsPt } from './locales/pt/metrics-charts';
+import { experimentsStrings as experimentsStringsPt } from './locales/pt/experiments';
+import { threadsStrings as threadsStringsPt } from './locales/pt/threads';
+import { facebookStrings as facebookStringsPt } from './locales/pt/facebook';
+import { pinterestStrings as pinterestStringsPt } from './locales/pt/pinterest';
+import { fanvueStrings as fanvueStringsPt } from './locales/pt/fanvue';
+import { kickStrings as kickStringsPt } from './locales/pt/kick';
+import { rumbleStrings as rumbleStringsPt } from './locales/pt/rumble';
+import { telegramStrings as telegramStringsPt } from './locales/pt/telegram';
+import { promptsStrings as promptsStringsPt } from './locales/pt/nav-prompts';
+import { personaBoundAccountsStrings as personaBoundAccountsStringsPt } from './locales/pt/persona-bound-accounts';
+import { personaLayoutHintStrings as personaLayoutHintStringsPt } from './locales/pt/persona-layout-hint';
+import { pricingContactStrings as pricingContactStringsPt } from './locales/pt/pricing-contact';
+import { themeStrings as themeStringsPt } from './locales/pt/theme';
+import { githubStarStrings as githubStarStringsPt } from './locales/pt/github-star';
+import { postsCalendarStrings as postsCalendarStringsPt } from './locales/pt/posts-calendar';
+import { approvalReviewStrings as approvalReviewStringsPt } from './locales/pt/approval-review';
+import { postComposerStrings as postComposerStringsPt } from './locales/pt/post-composer';
+import { onboardingStrings as onboardingStringsPt } from './locales/pt/onboarding';
+import { userPromptsStrings as userPromptsStringsPt } from './locales/pt/user-prompts';
+import { personaIdentityCardStrings as personaIdentityCardStringsPt } from './locales/pt/persona-identity-card';
+import { personaBibleStrings as personaBibleStringsPt } from './locales/pt/persona-bible';
+import { personaMemoryStrings as personaMemoryStringsPt } from './locales/pt/persona-memory';
+import { personaPipelineStrings as personaPipelineStringsPt } from './locales/pt/persona-pipeline';
+import { personaKitStrings as personaKitStringsPt } from './locales/pt/persona-kit';
+import { notFoundStrings as notFoundStringsPt } from './locales/pt/not-found';
+import { accessStrings as accessStringsPt } from './locales/pt/access';
+import { videoScriptsStrings as videoScriptsStringsPt } from './locales/pt/video-scripts';
+import { pipelineStrings as pipelineStringsPt } from './locales/pt/pipeline';
+import { pipelineGateStrings as pipelineGateStringsPt } from './locales/pt/pipeline-gate';
 import type { Locale } from './types';
 
 export const ptDictionary = {
-  ...basePtDictionary,
-  apiKeys: basePtDictionary.apiKeys,
-  persona: { ...basePtDictionary.persona, ...publishingAccountsStrings.pt.persona },
-  nav: { ...basePtDictionary.nav, ...metricsStrings.pt.nav, ...promptsStrings.pt.nav },
-  metrics: { ...metricsStrings.pt.metrics, ...metricsCoverageStrings.pt.metrics, ...metricsFiltersStrings.pt.metrics, ...metricsChartsStrings.pt.metrics },
-  experiments: experimentsStrings.pt.experiments,
-  postPrompt: experimentsStrings.pt.postPrompt,
-  accounts: { ...basePtDictionary.accounts, ...threadsStrings.pt.accounts, ...facebookStrings.pt.accounts, ...pinterestStrings.pt.accounts, ...fanvueStrings.pt.accounts, ...kickStrings.pt.accounts, ...rumbleStrings.pt.accounts, ...telegramStrings.pt.accounts },
-  posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts, ...approvalReviewStrings.pt.posts, ...pipelineStrings.pt.posts, ...pipelineGateStrings.pt.posts },
-  composer: postComposerStrings.pt.composer,
-  personas: { ...basePtDictionary.personas, ...personaLayoutHintStrings.pt.personas, ...personaBoundAccountsStrings.pt.personas },
-  landing: { ...basePtDictionary.landing, ...pricingContactStrings.pt.landing },
-  theme: themeStrings.pt.theme,
-  githubStar: githubStarStrings.pt.githubStar,
-  onboarding: onboardingStrings.pt.onboarding,
-  userPrompts: userPromptsStrings.pt.userPrompts,
-  identityCard: personaIdentityCardStrings.pt.identityCard,
-  personaBible: personaBibleStrings.pt.personaBible,
-  personaMemory: personaMemoryStrings.pt.personaMemory,
-  personaPipeline: personaPipelineStrings.pt.personaPipeline,
-  personaKit: personaKitStrings.pt.personaKit,
-  notFound: notFoundStrings.pt.notFound,
-  access: accessStrings.pt.access,
-  scripts: videoScriptsStrings.pt.scripts,
+  nav: { ...navPt, ...metricsStringsPt.nav, ...promptsStringsPt.nav },
+  account: { ...accountI18nPt },
+  posts: { ...postsPt, ...postsCalendarStringsPt.posts, ...approvalReviewStringsPt.posts, ...pipelineStringsPt.posts, ...pipelineGateStringsPt.posts },
+  publishing: publishingPt,
+  accounts: { ...accountsI18nPt, ...threadsStringsPt.accounts, ...facebookStringsPt.accounts, ...pinterestStringsPt.accounts, ...fanvueStringsPt.accounts, ...kickStringsPt.accounts, ...rumbleStringsPt.accounts, ...telegramStringsPt.accounts },
+  login: loginPt,
+  oauth: oauthPt,
+  apiKeys: apiKeysPt,
+  persona: { ...personaPt, ...publishingAccountsStringsPt.persona },
+  personas: { ...personasPt, ...personaLayoutHintStringsPt.personas, ...personaBoundAccountsStringsPt.personas },
+  pricing: pricingPt,
+  landing: { ...landingPt, ...pricingContactStringsPt.landing },
+  footer: footerPt,
+  recipes: { ...recipesI18nPt },
+  legal: { ...legalI18nPt },
+  metrics: { ...metricsStringsPt.metrics, ...metricsCoverageStringsPt.metrics, ...metricsFiltersStringsPt.metrics, ...metricsChartsStringsPt.metrics },
+  experiments: experimentsStringsPt.experiments,
+  postPrompt: experimentsStringsPt.postPrompt,
+  composer: postComposerStringsPt.composer,
+  theme: themeStringsPt.theme,
+  githubStar: githubStarStringsPt.githubStar,
+  onboarding: onboardingStringsPt.onboarding,
+  userPrompts: userPromptsStringsPt.userPrompts,
+  identityCard: personaIdentityCardStringsPt.identityCard,
+  personaBible: personaBibleStringsPt.personaBible,
+  personaMemory: personaMemoryStringsPt.personaMemory,
+  personaPipeline: personaPipelineStringsPt.personaPipeline,
+  personaKit: personaKitStringsPt.personaKit,
+  notFound: notFoundStringsPt.notFound,
+  access: accessStringsPt.access,
+  scripts: videoScriptsStringsPt.scripts,
 };
 
 export const enDictionary = {
-  ...baseEnDictionary,
-  apiKeys: baseEnDictionary.apiKeys,
-  persona: { ...baseEnDictionary.persona, ...publishingAccountsStrings.en.persona },
-  nav: { ...baseEnDictionary.nav, ...metricsStrings.en.nav, ...promptsStrings.en.nav },
-  metrics: { ...metricsStrings.en.metrics, ...metricsCoverageStrings.en.metrics, ...metricsFiltersStrings.en.metrics, ...metricsChartsStrings.en.metrics },
-  experiments: experimentsStrings.en.experiments,
-  postPrompt: experimentsStrings.en.postPrompt,
-  accounts: { ...baseEnDictionary.accounts, ...threadsStrings.en.accounts, ...facebookStrings.en.accounts, ...pinterestStrings.en.accounts, ...fanvueStrings.en.accounts, ...kickStrings.en.accounts, ...rumbleStrings.en.accounts, ...telegramStrings.en.accounts },
-  posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts, ...approvalReviewStrings.en.posts, ...pipelineStrings.en.posts, ...pipelineGateStrings.en.posts },
-  composer: postComposerStrings.en.composer,
-  personas: { ...baseEnDictionary.personas, ...personaLayoutHintStrings.en.personas, ...personaBoundAccountsStrings.en.personas },
-  landing: { ...baseEnDictionary.landing, ...pricingContactStrings.en.landing },
-  theme: themeStrings.en.theme,
-  githubStar: githubStarStrings.en.githubStar,
-  onboarding: onboardingStrings.en.onboarding,
-  userPrompts: userPromptsStrings.en.userPrompts,
-  identityCard: personaIdentityCardStrings.en.identityCard,
-  personaBible: personaBibleStrings.en.personaBible,
-  personaMemory: personaMemoryStrings.en.personaMemory,
-  personaPipeline: personaPipelineStrings.en.personaPipeline,
-  personaKit: personaKitStrings.en.personaKit,
-  notFound: notFoundStrings.en.notFound,
-  access: accessStrings.en.access,
-  scripts: videoScriptsStrings.en.scripts,
+  nav: { ...navEn, ...metricsStringsEn.nav, ...promptsStringsEn.nav },
+  account: { ...accountI18nEn },
+  posts: { ...postsEn, ...postsCalendarStringsEn.posts, ...approvalReviewStringsEn.posts, ...pipelineStringsEn.posts, ...pipelineGateStringsEn.posts },
+  publishing: publishingEn,
+  accounts: { ...accountsI18nEn, ...threadsStringsEn.accounts, ...facebookStringsEn.accounts, ...pinterestStringsEn.accounts, ...fanvueStringsEn.accounts, ...kickStringsEn.accounts, ...rumbleStringsEn.accounts, ...telegramStringsEn.accounts },
+  login: loginEn,
+  oauth: oauthEn,
+  apiKeys: apiKeysEn,
+  persona: { ...personaEn, ...publishingAccountsStringsEn.persona },
+  personas: { ...personasEn, ...personaLayoutHintStringsEn.personas, ...personaBoundAccountsStringsEn.personas },
+  pricing: pricingEn,
+  landing: { ...landingEn, ...pricingContactStringsEn.landing },
+  footer: footerEn,
+  recipes: { ...recipesI18nEn },
+  legal: { ...legalI18nEn },
+  metrics: { ...metricsStringsEn.metrics, ...metricsCoverageStringsEn.metrics, ...metricsFiltersStringsEn.metrics, ...metricsChartsStringsEn.metrics },
+  experiments: experimentsStringsEn.experiments,
+  postPrompt: experimentsStringsEn.postPrompt,
+  composer: postComposerStringsEn.composer,
+  theme: themeStringsEn.theme,
+  githubStar: githubStarStringsEn.githubStar,
+  onboarding: onboardingStringsEn.onboarding,
+  userPrompts: userPromptsStringsEn.userPrompts,
+  identityCard: personaIdentityCardStringsEn.identityCard,
+  personaBible: personaBibleStringsEn.personaBible,
+  personaMemory: personaMemoryStringsEn.personaMemory,
+  personaPipeline: personaPipelineStringsEn.personaPipeline,
+  personaKit: personaKitStringsEn.personaKit,
+  notFound: notFoundStringsEn.notFound,
+  access: accessStringsEn.access,
+  scripts: videoScriptsStringsEn.scripts,
 };
 
-type PublishingAccountsKeys = typeof publishingAccountsStrings.en;
-type MetricsKeys = typeof metricsStrings.en;
-type ExperimentsKeys = typeof experimentsStrings.en;
-type MetricsCoverageKeys = typeof metricsCoverageStrings.en;
-type MetricsFiltersKeys = typeof metricsFiltersStrings.en;
-type MetricsChartsKeys = typeof metricsChartsStrings.en;
-type ThreadsKeys = typeof threadsStrings.en & typeof facebookStrings.en & typeof pinterestStrings.en & typeof fanvueStrings.en & typeof kickStrings.en & typeof rumbleStrings.en & typeof telegramStrings.en;
-type PromptsKeys = typeof promptsStrings.en;
-type PersonaLayoutHintKeys = typeof personaLayoutHintStrings.en;
-type PersonaBoundAccountsKeys = typeof personaBoundAccountsStrings.en;
-type PricingContactKeys = typeof pricingContactStrings.en;
-type ThemeKeys = typeof themeStrings.en;
-type GithubStarKeys = typeof githubStarStrings.en;
-type PostsCalendarKeys = typeof postsCalendarStrings.en;
-type ApprovalReviewKeys = typeof approvalReviewStrings.en;
-type PostComposerKeys = typeof postComposerStrings.en;
-type OnboardingKeys = typeof onboardingStrings.en;
-type UserPromptsKeys = typeof userPromptsStrings.en;
-type IdentityCardKeys = typeof personaIdentityCardStrings.en;
-type PersonaBibleKeys = typeof personaBibleStrings.en;
-type PersonaMemoryKeys = typeof personaMemoryStrings.en;
-type PersonaPipelineKeys = typeof personaPipelineStrings.en;
-type PersonaKitKeys = typeof personaKitStrings.en;
-type NotFoundKeys = typeof notFoundStrings.en;
-type AccessKeys = typeof accessStrings.en;
-type VideoScriptsKeys = typeof videoScriptsStrings.en;
-type PipelineKeys = typeof pipelineStrings.en;
-type PipelineGateKeys = typeof pipelineGateStrings.en;
-export type Dictionary = BaseDictionary & {
-  [Section in keyof GithubStarKeys]: {
-    [Key in keyof GithubStarKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof ThreadsKeys]: {
-    [Key in keyof ThreadsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PublishingAccountsKeys]: {
-    [Key in keyof PublishingAccountsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof MetricsKeys]: {
-    [Key in keyof MetricsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof ExperimentsKeys]: {
-    [Key in keyof ExperimentsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof MetricsCoverageKeys]: {
-    [Key in keyof MetricsCoverageKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof MetricsFiltersKeys]: {
-    [Key in keyof MetricsFiltersKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof MetricsChartsKeys]: {
-    [Key in keyof MetricsChartsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PromptsKeys]: {
-    [Key in keyof PromptsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PersonaLayoutHintKeys]: {
-    [Key in keyof PersonaLayoutHintKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PersonaBoundAccountsKeys]: {
-    [Key in keyof PersonaBoundAccountsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PricingContactKeys]: {
-    [Key in keyof PricingContactKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PostsCalendarKeys]: {
-    [Key in keyof PostsCalendarKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof ApprovalReviewKeys]: {
-    [Key in keyof ApprovalReviewKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PostComposerKeys]: {
-    [Key in keyof PostComposerKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof OnboardingKeys]: {
-    [Key in keyof OnboardingKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof UserPromptsKeys]: {
-    [Key in keyof UserPromptsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof IdentityCardKeys]: {
-    [Key in keyof IdentityCardKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PersonaBibleKeys]: {
-    [Key in keyof PersonaBibleKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PersonaMemoryKeys]: {
-    [Key in keyof PersonaMemoryKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PersonaPipelineKeys]: {
-    [Key in keyof PersonaPipelineKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PersonaKitKeys]: {
-    [Key in keyof PersonaKitKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof NotFoundKeys]: {
-    [Key in keyof NotFoundKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof AccessKeys]: {
-    [Key in keyof AccessKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof VideoScriptsKeys]: {
-    [Key in keyof VideoScriptsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PipelineKeys]: {
-    [Key in keyof PipelineKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof ThemeKeys]: {
-    [Key in keyof ThemeKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof PipelineGateKeys]: {
-    [Key in keyof PipelineGateKeys[Section]]: string;
-  };
-};
+type DeepStrings<T> = T extends readonly string[]
+  ? string[]
+  : T extends object
+    ? { [Key in keyof T]: DeepStrings<T[Key]> }
+    : string;
+
+export type Dictionary = DeepStrings<typeof ptDictionary>;
 
 export type { Locale } from './types';
 
