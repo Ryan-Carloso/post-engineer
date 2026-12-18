@@ -53,7 +53,12 @@ function route(url: string, method: string): Response | null {
       createdAt: new Date().toISOString(),
     });
   }
-  if (path.startsWith('/api/api-keys/') && (method === 'DELETE' || method === 'PATCH')) {
+  if (path.startsWith('/api/api-keys/') && method === 'PATCH') {
+    const id = path.slice('/api/api-keys/'.length);
+    const existing = STORY_API_KEYS.find((key) => key.id === id) ?? STORY_API_KEYS[0];
+    return jsonResponse({ success: true, key: existing });
+  }
+  if (path.startsWith('/api/api-keys/') && method === 'DELETE') {
     return jsonResponse({ success: true });
   }
   if (path === '/api/persona/list' && method === 'GET') {
