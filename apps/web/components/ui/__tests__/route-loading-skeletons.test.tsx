@@ -11,7 +11,7 @@ import ScriptsLoading from '@/app/(main)/posts/scripts/loading';
 import RecipesLoading from '@/app/recipes/loading';
 import PostsLoading from '@/app/(main)/posts/loading';
 import { I18nProvider } from '@/lib/i18n/provider';
-import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '../skeleton-blocks';
+import { SkeletonField, SkeletonParagraph, SkeletonTitle } from '../skeleton-blocks';
 
 const CASES: Array<{ name: string; route: string; Loading: () => React.JSX.Element }> = [
   { name: 'accounts', route: 'accounts', Loading: AccountsLoading },
@@ -71,21 +71,17 @@ describe('skeleton blocks', () => {
     ]);
   });
 
-  it('draws fields and chips at the asked width and count', () => {
+  it('draws fields at the asked width', () => {
     const { container } = render(
       <div>
         <SkeletonField />
         <SkeletonField wide />
-        <SkeletonChips count={3} />
       </div>,
     );
     const blocks = [...container.querySelectorAll('.skeleton-shimmer')].map((el) => el.className);
     expect(blocks).toEqual([
       'skeleton-shimmer h-10 rounded-lg w-32',
       'skeleton-shimmer h-10 rounded-lg w-full',
-      'skeleton-shimmer h-6 w-20 rounded-full',
-      'skeleton-shimmer h-6 w-20 rounded-full',
-      'skeleton-shimmer h-6 w-20 rounded-full',
     ]);
   });
 });

@@ -16,7 +16,7 @@ export default function ScriptsPage() {
         <PageHeader
           title={t('scripts.title')}
           description={t('scripts.subtitle')}
-          actions={<BackToPosts label={t('scripts.back')} />}
+          actions={<BackToPosts label={t('scripts.back')} testId="scripts-back" />}
           className="mb-6"
         />
         <ScriptsList />

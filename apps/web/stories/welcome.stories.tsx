@@ -24,7 +24,7 @@ const QUEUE = [
 const COVERED = [
   'Skeletons: blocos, PageLoading, Boneyard e todas as rotas',
   'UI primitives: Button, Badge, Card, Avatar, StatTile, EmptyState, PageHeader, ThemeToggle',
-  'UI form: Label, Switch, CheckboxTileGroup, RadioCardGroup, SelectField, Separator, Tabs',
+  'UI form: Label, Switch, SelectField, Separator, Tabs',
   'UI overlays: Dialog, Popover, Sheet, DropdownMenu, ConfirmDialog, SidePanel, Calendar, Command',
   'UI data: BetaUsageCard, CommunityLinks, AgentLogos, AppLogo, VersionBadge, WhatsApp, Pricing, TextDiff, Retention, ScriptReview, ApiKeyCreated, McpDocs',
   'Components: ProviderIcon, ProviderBrandIcon, PersonaAvatar, CalendarLoadingBar, ThemeSwitcher, SiteFooter, NotFoundView',

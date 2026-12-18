@@ -24,7 +24,7 @@ Route-level `loading.tsx` files are a separate, legitimate surface: they
 render the route skeleton for the page shell (account, accounts, persona,
 personas, posts, post detail, new post, review, scripts, recipes) composed
 from the generic blocks in `components/ui/skeleton-blocks.tsx`
-(`SkeletonTitle`, `SkeletonParagraph`, `SkeletonField`, `SkeletonChips`) and
+(`SkeletonTitle`, `SkeletonParagraph`, `SkeletonField`) and
 `PageLoadingSkeleton`. `BoneyardSkeleton` wraps the same route skeletons with
 captured bone snapshots.
 
