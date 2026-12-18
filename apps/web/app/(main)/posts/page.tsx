@@ -274,7 +274,7 @@ export default function PostsPage() {
   const dayEmptyState = <DayEmptyState reason={emptyReason} monthLabel={monthLabel} onClearFilters={handleClearFilters} />;
   const dayCards = (
     <DayPosts
-      pending={dayCardsPending}
+      isLoading={dayCardsPending}
       slots={selectedSlots}
       joins={joins}
       hasAccess={hasAccess}
@@ -283,8 +283,6 @@ export default function PostsPage() {
       onRetryAccounts={joins.refetch}
     />
   );
-  const monthWeeks = gridDays.filter((week) => week.some((day) => day.inMonth)).length;
-
   return (
     <div>
       <PageHeader
@@ -305,7 +303,7 @@ export default function PostsPage() {
 
       <div className="mt-4 sm:mt-6">
         <div className="min-w-0 flex-1">
-          <BoneyardSkeleton name="posts-calendar" loading={rangeQuery.isLoading} fallback={<CalendarLoadingSkeleton weeks={monthWeeks} />}>
+          <BoneyardSkeleton name="posts-calendar" loading={rangeQuery.isLoading} fallback={<CalendarLoadingSkeleton />}>
             {rangeQuery.isLoading ? null : (
               <div className="flex flex-col">
                 <div className="min-w-0">
@@ -368,7 +366,7 @@ export default function PostsPage() {
                             </>
                           )}
                         </h2>
-                        <div className="mt-3">{emptyStatePending ? <DayCardsSkeleton count={1} /> : dayCards}</div>
+                        <div className="mt-3">{emptyStatePending ? <DayCardsSkeleton /> : dayCards}</div>
                       </>
                     )}
                   </section>

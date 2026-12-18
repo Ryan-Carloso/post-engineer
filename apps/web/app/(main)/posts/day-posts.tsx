@@ -3,10 +3,11 @@
 import type { ReactNode } from 'react';
 import type { ScheduledSlot } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
+import { DayPostsSkeleton } from './loading-skeleton';
 import { SlotCard, type PostJoins } from './post-joins';
 
 export function DayPosts({
-  pending,
+  isLoading,
   slots,
   joins,
   hasAccess,
@@ -14,7 +15,7 @@ export function DayPosts({
   accountsError = false,
   onRetryAccounts,
 }: {
-  pending: boolean;
+  isLoading: boolean;
   slots: ScheduledSlot[];
   joins: PostJoins;
   hasAccess: boolean;
@@ -23,16 +24,7 @@ export function DayPosts({
   onRetryAccounts?: () => void;
 }) {
   const { t } = useI18n();
-  if (pending) {
-    return (
-      <div role="status" aria-busy="true" className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
-        <span className="sr-only">{t('posts.loadingPosts')}</span>
-        {[0, 1].map((index) => (
-          <div key={index} className="skeleton-shimmer h-32 rounded-xl" />
-        ))}
-      </div>
-    );
-  }
+  if (isLoading) return <DayPostsSkeleton />;
   if (slots.length === 0) return <>{empty}</>;
   return (
     <div className="space-y-2">

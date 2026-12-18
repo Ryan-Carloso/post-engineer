@@ -29,6 +29,18 @@ export function SkeletonField({ wide = false }: { wide?: boolean }): React.JSX.E
   return <div className={`${SHIMMER} h-10 rounded-lg ${wide ? 'w-full' : 'w-32'}`} />;
 }
 
+export function PersonaAvatarImageSkeleton(): React.JSX.Element {
+  return <span data-testid="persona-avatar-skeleton" className="skeleton-shimmer absolute inset-0" />;
+}
+
+export function SocialAccountsSkeleton(): React.JSX.Element {
+  return (
+    <div aria-busy="true" aria-live="polite" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      {[0, 1, 2, 3].map((item) => <div key={item} className="rounded-xl border border-line bg-card p-4"><div className="skeleton-shimmer h-12 rounded-full" /></div>)}
+    </div>
+  );
+}
+
 export function SkeletonChips({ count }: { count: number }): React.JSX.Element {
   return (
     <div className="flex flex-wrap gap-2">

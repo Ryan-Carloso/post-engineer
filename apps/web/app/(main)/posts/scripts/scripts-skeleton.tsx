@@ -21,3 +21,12 @@ export function ScriptsSkeleton(): React.JSX.Element {
     </div>
   );
 }
+
+export function ScriptsListSkeleton({ label }: { label: string }): React.JSX.Element {
+  return (
+    <div aria-busy="true" aria-label={label} data-testid="scripts-loading" className="space-y-3">
+      <div className="skeleton-shimmer h-48 w-full rounded-2xl" />
+      <div className="skeleton-shimmer h-48 w-full rounded-2xl" />
+    </div>
+  );
+}
