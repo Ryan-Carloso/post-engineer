@@ -21,12 +21,18 @@ function providerCodeOf(error: unknown): number | undefined {
   return typeof code === 'number' ? code : undefined;
 }
 
+export function firstCommentFailureDetail(error: unknown): { status: number | undefined; reason: string | undefined } {
+  const status = httpStatusOf(error);
+  const reason = reasonOf(error);
+  return { status, reason };
+}
+
 export function classifyFirstCommentError(provider: CommentProvider, error: unknown): FirstCommentWarningCode {
   if (provider === 'telegram') return 'FIRST_COMMENT_FAILED';
-  const status = httpStatusOf(error);
+  const { status, reason } = firstCommentFailureDetail(error);
   if (status === 401) return 'FIRST_COMMENT_RECONNECT_REQUIRED';
-  const reason = reasonOf(error);
   if (reason !== undefined && SCOPE_REASONS.has(reason)) return 'FIRST_COMMENT_RECONNECT_REQUIRED';
+  if (provider === 'youtube' && status === 403 && reason === 'forbidden') return 'FIRST_COMMENT_RECONNECT_REQUIRED';
   if (provider === 'youtube') return 'FIRST_COMMENT_FAILED';
   if (status === 403) return 'FIRST_COMMENT_RECONNECT_REQUIRED';
   const providerCode = providerCodeOf(error);

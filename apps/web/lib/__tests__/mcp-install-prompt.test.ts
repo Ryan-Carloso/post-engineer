@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInstallPrompt } from '../mcp-install-prompt';
+import { buildAgentSetupPrompt, buildInstallPrompt, REMOTE_MCP_URL, type AgentSetupPromptId } from '../mcp-install-prompt';
 
 describe('buildInstallPrompt', () => {
   it('pins the full install prompt in each locale (agent-facing contract)', () => {
@@ -186,6 +186,39 @@ describe('buildInstallPrompt', () => {
       for (const line of packageLines) {
         expect(line, `${locale} prompt npx package`).toContain('"post-engineer-mcp@latest"]');
       }
+    }
+  });
+});
+
+
+describe('buildAgentSetupPrompt', () => {
+  const AGENT_IDS: AgentSetupPromptId[] = ['claude_code', 'muse_code', 'opencode', 'other_local'];
+
+  it.each(['en', 'pt'] as const)('returns a pinned, placeholder-only prompt for every local agent in %s', (locale) => {
+    const placeholder = locale === 'en' ? '<MY_API_KEY>' : '<MINHA_API_KEY>';
+    for (const id of AGENT_IDS) {
+      const prompt = buildAgentSetupPrompt(locale, id);
+      expect(prompt.length, `${locale} ${id} non-empty`).toBeGreaterThan(0);
+      expect(prompt, `${locale} ${id} pinned package`).toContain('post-engineer-mcp@latest');
+      expect(prompt, `${locale} ${id} placeholder`).toContain(placeholder);
+      expect(prompt, `${locale} ${id} never a real key`).not.toContain('pe_live_');
+      expect(prompt, `${locale} ${id} lists accounts and personas after connecting`).toContain('accounts (action: list)');
+      expect(prompt, `${locale} ${id} lists personas after connecting`).toContain('personas (action: list)');
+    }
+  });
+
+  it('uses each agent config format', () => {
+    expect(buildAgentSetupPrompt('en', 'claude_code')).toContain('.mcp.json');
+    expect(buildAgentSetupPrompt('pt', 'claude_code')).toContain('.mcp.json');
+    expect(buildAgentSetupPrompt('en', 'opencode')).toContain('opencode.json');
+    expect(buildAgentSetupPrompt('pt', 'opencode')).toContain('"timeout": 30000');
+    expect(buildAgentSetupPrompt('en', 'other_local')).toContain('"mcpServers"');
+    expect(buildAgentSetupPrompt('pt', 'muse_code')).toContain('POST_ENGINEER_API_KEY');
+  });
+
+  it('keeps the remote URL single-sourced in the full prompt', () => {
+    for (const locale of ['en', 'pt'] as const) {
+      expect(buildInstallPrompt(locale)).toContain(REMOTE_MCP_URL);
     }
   });
 });

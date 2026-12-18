@@ -1,8 +1,8 @@
-import { PiOpenAiLogo } from 'react-icons/pi';
-import { SiClaudecode, SiCursor, SiOpencode } from 'react-icons/si';
+import { PiDevicesFill, PiOpenAiLogo } from 'react-icons/pi';
+import { SiClaudecode, SiCursor, SiMeta, SiOpencode, SiX } from 'react-icons/si';
 import { cn } from '@/lib/utils';
 
-export type AgentId = 'claude' | 'openai' | 'opencode' | 'cursor';
+export type AgentId = 'claude' | 'openai' | 'opencode' | 'cursor' | 'muse' | 'grok' | 'other';
 
 const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> = {
   claude: {
@@ -11,7 +11,7 @@ const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> =
   },
   openai: {
     Icon: () => <PiOpenAiLogo className="size-[62%]" />,
-    tile: 'border-line bg-[#f7f5f2] text-[#D97757]',
+    tile: 'border-line bg-[#f7f5f2] text-[#10a37f]',
   },
   opencode: {
     Icon: () => <SiOpencode className="size-[62%]" />,
@@ -21,7 +21,28 @@ const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> =
     Icon: () => <SiCursor className="size-[62%]" />,
     tile: 'border-line bg-card text-ink',
   },
+  muse: {
+    Icon: () => <SiMeta className="size-[62%]" />,
+    tile: 'border-line bg-[#f7f5f2] text-[#0082fb]',
+  },
+  grok: {
+    Icon: () => <SiX className="size-[62%]" />,
+    tile: 'border-line bg-card text-ink',
+  },
+  other: {
+    Icon: () => <PiDevicesFill className="size-[62%]" />,
+    tile: 'border-line bg-card text-ink-soft',
+  },
 };
+
+export function AgentIcon({ id, className }: { id: AgentId; className?: string }): React.JSX.Element {
+  const { Icon, tile } = AGENTS[id];
+  return (
+    <span data-agent-icon={id} className={cn('flex items-center justify-center', tile, className)}>
+      <Icon />
+    </span>
+  );
+}
 
 export default function AgentLogos({
   agents,

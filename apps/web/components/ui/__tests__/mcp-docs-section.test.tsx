@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import McpDocsSection from '@/components/ui/mcp-docs-section';
-import { buildInstallPrompt } from '@/lib/mcp-install-prompt';
+import { buildAgentSetupPrompt, buildInstallPrompt } from '@/lib/mcp-install-prompt';
 
 let mockLocale: 'en' | 'pt' = 'en';
 
@@ -16,7 +16,24 @@ vi.mock('@/lib/i18n/provider', () => {
     'apiKeys.docsCopied': 'Copied!',
     'apiKeys.toolsTitle': 'Available tools',
     'apiKeys.toolsSubtitle': 'Tools your agent gets.',
-    'apiKeys.docsSecurityNote': 'Keep your key secret.',
+    'apiKeys.agentSetupLabel': 'Where will you use the MCP?',
+    'apiKeys.agentSetupGptRemoteMcp': 'GPT (remote MCP)',
+    'apiKeys.agentSetupClaudeCode': 'Claude Code',
+    'apiKeys.agentSetupMuseCode': 'Muse Code',
+    'apiKeys.agentSetupOpencode': 'OpenCode',
+    'apiKeys.agentSetupHintClaudeCode': 'claude code setup .mcp.json from_file',
+    'apiKeys.agentSetupHintMuseCode': 'muse code setup workspace POST_ENGINEER_API_KEY',
+    'apiKeys.agentSetupHintOpencode': 'opencode setup opencode.json 30000',
+    'apiKeys.agentSetupGrokRemoteMcp': 'Grok (remote MCP)',
+    'apiKeys.agentSetupOtherLocal': 'Other local agent',
+    'apiKeys.agentSetupPromptTitle': 'Prompt for this agent',
+    'apiKeys.agentSetupCopyUrl': 'Copy URL',
+    'apiKeys.agentSetupGptStepAdd': 'gpt add connector',
+    'apiKeys.agentSetupGrokStepAdd': 'grok add connector',
+    'apiKeys.agentSetupStepSignIn': 'sign in with OAuth',
+    'apiKeys.agentSetupStepAsk': 'ask in chat',
+    'apiKeys.agentSetupRemoteNote': 'every persona, signed upload',
+    'apiKeys.agentSetupHintOtherLocal': 'other local setup mcpServers',
   };
   return {
     useI18n: () => ({
@@ -44,13 +61,12 @@ describe('McpDocsSection', () => {
     vi.unstubAllEnvs();
   });
 
-  it('renders the install prompt, tools, security note, and help link', () => {
+  it('renders the install prompt, tools, and help link', () => {
     render(<McpDocsSection />);
 
     expect(screen.getByText('Install prompt')).toBeInTheDocument();
     expect(screen.getByText('Available tools')).toBeInTheDocument();
     expect(screen.getByText('Tools your agent gets.')).toBeInTheDocument();
-    expect(screen.getByText('Keep your key secret.')).toBeInTheDocument();
     expect(screen.getByTestId('copy-mcp-prompt-btn')).toHaveTextContent('Copy prompt');
     const help = screen.getByRole('link', { name: 'Need help?' });
     expect(help).toHaveAttribute('href', expect.stringContaining('https://wa.me/351962248268'));
@@ -157,6 +173,89 @@ describe('McpDocsSection', () => {
     ]) {
       expect(within(grid).getByText(descKey)).toBeInTheDocument();
     }
+  });
+
+  it('lets the user pick exactly one agent and shows only its setup explanation with its real icon', () => {
+    render(<McpDocsSection />);
+    expect(screen.getByText('Where will you use the MCP?')).toBeInTheDocument();
+    const cases = [
+      { label: 'GPT (remote MCP)', option: 'gpt_remote_mcp', agent: 'openai', hint: 'gpt add connector', prompt: null },
+      { label: 'Grok (remote MCP)', option: 'grok_remote_mcp', agent: 'grok', hint: 'grok add connector', prompt: null },
+      { label: 'Claude Code', option: 'claude_code', agent: 'claude', hint: '.mcp.json', prompt: '.mcp.json' },
+      { label: 'Muse Code', option: 'muse_code', agent: 'muse', hint: 'workspace', prompt: 'POST_ENGINEER_API_KEY' },
+      { label: 'OpenCode', option: 'opencode', agent: 'opencode', hint: 'opencode.json', prompt: '"timeout": 30000' },
+      { label: 'Other local agent', option: 'other_local', agent: 'other', hint: 'other local setup', prompt: 'mcpServers' },
+    ] as const;
+    for (const entry of cases) {
+      expect(screen.queryByTestId(`mcp-agent-setup-hint-${entry.option}`)).not.toBeInTheDocument();
+      const card = screen.getByTestId(`mcp-agent-setup-${entry.option}`);
+      expect(card).toBe(screen.getByRole('radio', { name: entry.label }));
+      expect(card.className).toContain('border-line');
+      expect(card.className).not.toContain('ring-brand');
+      expect(card.querySelector('svg')).not.toBeNull();
+      expect(card.querySelector(`[data-agent-icon="${entry.agent}"]`)).not.toBeNull();
+      expect(card.firstElementChild).toHaveAttribute('data-agent-icon', entry.agent);
+    }
+    let previous: (typeof cases)[number] | null = null;
+    for (const entry of cases) {
+      const card = screen.getByRole('radio', { name: entry.label });
+      expect(card).toHaveAttribute('aria-checked', 'false');
+      fireEvent.click(card);
+      expect(card).toHaveAttribute('aria-checked', 'true');
+      expect(card.className).toContain('ring-brand');
+      const hint = screen.getByTestId(`mcp-agent-setup-hint-${entry.option}`);
+      expect(hint).toHaveTextContent(entry.hint);
+      expect(screen.queryAllByTestId('mcp-install-prompt')).toHaveLength(entry.prompt === null ? 0 : 1);
+      if (entry.prompt === null) {
+        expect(screen.queryByTestId('copy-mcp-prompt-btn')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('mcp-prompt-key-note')).not.toBeInTheDocument();
+        expect(hint).toHaveTextContent('https://post-engineer.com/mcp');
+        expect(within(hint).getAllByRole('listitem').map((item) => item.textContent)).toEqual([entry.hint, 'sign in with OAuth', 'ask in chat']);
+        expect(hint).toHaveTextContent('every persona, signed upload');
+      } else {
+        const agentPrompt = screen.getByTestId('mcp-install-prompt');
+        expect(agentPrompt.textContent).toBe(buildAgentSetupPrompt('en', entry.option));
+        expect(agentPrompt).toHaveTextContent(entry.prompt);
+        expect(agentPrompt).toHaveTextContent('post-engineer-mcp@latest');
+        expect(agentPrompt).not.toHaveTextContent('pe_live_');
+        expect(screen.getByTestId('copy-mcp-prompt-btn')).toBeInTheDocument();
+        expect(screen.getByText('Prompt for this agent')).toBeInTheDocument();
+        expect(screen.queryByText('Install prompt')).not.toBeInTheDocument();
+      }
+      if (previous !== null) {
+        expect(screen.queryByTestId(`mcp-agent-setup-hint-${previous.option}`)).not.toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: previous.label })).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByRole('radio', { name: previous.label }).className).not.toContain('ring-brand');
+      }
+      fireEvent.click(card);
+      expect(card).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId(`mcp-agent-setup-hint-${entry.option}`)).toBeInTheDocument();
+      previous = entry;
+    }
+    expect(screen.getByTestId('mcp-install-prompt').textContent).toBe(buildAgentSetupPrompt('en', 'other_local'));
+  });
+
+  it('copies the remote URL and counts it as the setup step being done', async () => {
+    const onPromptCopied = vi.fn();
+    render(<McpDocsSection onPromptCopied={onPromptCopied} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Grok (remote MCP)' }));
+    expect(screen.getByTestId('copy-mcp-url-btn')).toHaveTextContent('Copy URL');
+    fireEvent.click(screen.getByTestId('copy-mcp-url-btn'));
+    expect(window.navigator.clipboard.writeText).toHaveBeenLastCalledWith('https://post-engineer.com/mcp');
+    await waitFor(() => expect(screen.getByTestId('copy-mcp-url-btn')).toHaveTextContent('Copied!'));
+    expect(onPromptCopied).toHaveBeenCalledTimes(1);
+  });
+
+  it('copies only the selected local agent prompt, in its own config format', async () => {
+    render(<McpDocsSection />);
+    fireEvent.click(screen.getByRole('radio', { name: 'OpenCode' }));
+    expect(screen.getAllByTestId('mcp-install-prompt')).toHaveLength(1);
+    expect(screen.getByTestId('mcp-install-prompt').textContent).toBe(buildAgentSetupPrompt('en', 'opencode'));
+    fireEvent.click(screen.getByTestId('copy-mcp-prompt-btn'));
+    expect(window.navigator.clipboard.writeText).toHaveBeenLastCalledWith(buildAgentSetupPrompt('en', 'opencode'));
+    await waitFor(() => expect(screen.getByTestId('copy-mcp-prompt-btn')).toHaveTextContent('Copied!'));
+    expect(screen.getByTestId('mcp-install-prompt')).toHaveTextContent('"command": ["npx", "-y", "post-engineer-mcp@latest"]');
+    expect(screen.getByTestId('mcp-install-prompt')).not.toHaveTextContent('mcpServers');
   });
 
   it('shows and copies the localized prompt with the placeholder when there is no key', async () => {

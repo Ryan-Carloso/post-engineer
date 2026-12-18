@@ -1,13 +1,14 @@
 'use client';
 
-import type { ComponentType, ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
-import { buildInstallPrompt } from '@/lib/mcp-install-prompt';
+import { buildAgentSetupPrompt, buildInstallPrompt, REMOTE_MCP_URL, type AgentSetupPromptId } from '@/lib/mcp-install-prompt';
 import { useCopyText } from '@/lib/use-copy-text';
 import { whatsappUrl } from '@/lib/public-links';
 import { Button } from '@/components/ui/button';
-import { Note } from '@/components/ui/note';
+import { AgentIcon, type AgentId } from '@/components/ui/agent-logos';
+import { cn } from '@/lib/utils';
 import {
   AccountsIcon,
   CalendarIcon,
@@ -56,36 +57,118 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'live_write', actions: ['create', 'end', 'pairing_code'], descKey: 'apiKeys.toolDescLiveWrite', Icon: GlobeIcon },
 ];
 
+interface McpAgentOption {
+  id: string;
+  agent: AgentId;
+  labelKey: TranslationKey;
+  setup: { kind: 'local'; promptId: AgentSetupPromptId; hintKey: TranslationKey } | { kind: 'remote'; addStepKey: TranslationKey };
+}
+
+const MCP_AGENT_OPTIONS: readonly McpAgentOption[] = [
+  { id: 'gpt_remote_mcp', agent: 'openai', labelKey: 'apiKeys.agentSetupGptRemoteMcp', setup: { kind: 'remote', addStepKey: 'apiKeys.agentSetupGptStepAdd' } },
+  { id: 'grok_remote_mcp', agent: 'grok', labelKey: 'apiKeys.agentSetupGrokRemoteMcp', setup: { kind: 'remote', addStepKey: 'apiKeys.agentSetupGrokStepAdd' } },
+  { id: 'claude_code', agent: 'claude', labelKey: 'apiKeys.agentSetupClaudeCode', setup: { kind: 'local', promptId: 'claude_code', hintKey: 'apiKeys.agentSetupHintClaudeCode' } },
+  { id: 'muse_code', agent: 'muse', labelKey: 'apiKeys.agentSetupMuseCode', setup: { kind: 'local', promptId: 'muse_code', hintKey: 'apiKeys.agentSetupHintMuseCode' } },
+  { id: 'opencode', agent: 'opencode', labelKey: 'apiKeys.agentSetupOpencode', setup: { kind: 'local', promptId: 'opencode', hintKey: 'apiKeys.agentSetupHintOpencode' } },
+  { id: 'other_local', agent: 'other', labelKey: 'apiKeys.agentSetupOtherLocal', setup: { kind: 'local', promptId: 'other_local', hintKey: 'apiKeys.agentSetupHintOtherLocal' } },
+];
+
 export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: () => void }): ReactNode {
   const { t, locale } = useI18n();
   const { copied, copy } = useCopyText(onPromptCopied);
-  const prompt = buildInstallPrompt(locale);
+  const [agentSetup, setAgentSetup] = useState<string>('');
+  const { copied: urlCopied, copy: copyUrl } = useCopyText(onPromptCopied);
   const helpHref = whatsappUrl(t('apiKeys.docsHelpMessage'));
+  const selectedAgent = MCP_AGENT_OPTIONS.find((option) => option.id === agentSetup);
+  const setup = selectedAgent?.setup;
+  const promptText =
+    setup?.kind === 'local' ? buildAgentSetupPrompt(locale, setup.promptId) : setup === undefined ? buildInstallPrompt(locale) : '';
+  const promptTitleKey: TranslationKey = setup === undefined ? 'apiKeys.installPromptTitle' : 'apiKeys.agentSetupPromptTitle';
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(16,23,40,0.02)]">
-      <div className="p-4 lg:p-6">
-        <div className="overflow-hidden rounded-xl bg-code shadow-[0_8px_24px_rgba(16,23,40,0.25)]">
-          <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-            <span className="text-xs font-semibold text-code-text">{t('apiKeys.installPromptTitle')}</span>
-            <Button
-              type="button"
-              data-testid="copy-mcp-prompt-btn"
-              onClick={() => copy(prompt)}
-              className="h-auto rounded-lg bg-card px-5 py-2.5 text-sm font-bold text-ink shadow-md transition-colors hover:bg-surface"
-            >
-              {copied ? t('apiKeys.docsCopied') : t('apiKeys.copyPrompt')}
-            </Button>
+      <div className="flex flex-col gap-4 p-4 lg:p-6">
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-bold text-ink">{t('apiKeys.agentSetupLabel')}</span>
+          <div role="radiogroup" aria-label={t('apiKeys.agentSetupLabel')} className="flex flex-wrap gap-2">
+            {MCP_AGENT_OPTIONS.map((option) => {
+              const selected = option.id === agentSetup;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  data-testid={`mcp-agent-setup-${option.id}`}
+                  onClick={() => setAgentSetup(option.id)}
+                  className={cn(
+                    'flex items-center gap-2 rounded-full border py-1.5 pr-3.5 pl-1.5 text-sm font-semibold text-ink transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                    selected ? 'border-brand bg-surface ring-1 ring-brand' : 'border-line hover:bg-surface',
+                  )}
+                >
+                  <AgentIcon id={option.agent} className="size-7 rounded-full border" />
+                  {t(option.labelKey)}
+                </button>
+              );
+            })}
           </div>
-          <pre
-            data-testid="mcp-install-prompt"
-            className="max-h-80 overflow-auto p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
-          >
-            {prompt}
-          </pre>
         </div>
+        {setup?.kind === 'remote' ? (
+          <div data-testid={`mcp-agent-setup-hint-${agentSetup}`} className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 rounded-lg border border-line bg-card px-3 py-2 font-mono text-sm break-all text-ink select-all">
+                {REMOTE_MCP_URL}
+              </code>
+              <Button
+                type="button"
+                data-testid="copy-mcp-url-btn"
+                onClick={() => copyUrl(REMOTE_MCP_URL)}
+                className="h-auto rounded-lg px-4 py-2 text-sm font-bold"
+              >
+                {urlCopied ? t('apiKeys.docsCopied') : t('apiKeys.agentSetupCopyUrl')}
+              </Button>
+            </div>
+            <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-ink">
+              <li>{t(setup.addStepKey)}</li>
+              <li>{t('apiKeys.agentSetupStepSignIn')}</li>
+              <li>{t('apiKeys.agentSetupStepAsk')}</li>
+            </ol>
+            <p className="text-xs leading-5 text-muted-text">{t('apiKeys.agentSetupRemoteNote')}</p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {setup === undefined ? null : (
+              <p data-testid={`mcp-agent-setup-hint-${agentSetup}`} className="text-sm text-ink-soft">
+                {t(setup.hintKey)}
+              </p>
+            )}
+            <div className="overflow-hidden rounded-xl bg-code shadow-[0_8px_24px_rgba(16,23,40,0.25)]">
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+                <span className="text-xs font-semibold text-code-text">{t(promptTitleKey)}</span>
+                <Button
+                  type="button"
+                  data-testid="copy-mcp-prompt-btn"
+                  onClick={() => copy(promptText)}
+                  className="h-auto rounded-lg bg-card px-5 py-2.5 text-sm font-bold text-ink shadow-md transition-colors hover:bg-surface"
+                >
+                  {copied ? t('apiKeys.docsCopied') : t('apiKeys.copyPrompt')}
+                </Button>
+              </div>
+              <pre
+                data-testid="mcp-install-prompt"
+                className="max-h-80 overflow-auto p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
+              >
+                {promptText}
+              </pre>
+            </div>
+            <p data-testid="mcp-prompt-key-note" className="flex items-start gap-2 text-xs leading-5 text-muted-text [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0">
+              <KeyIcon />
+              {t('apiKeys.promptKeyNote')}
+            </p>
+          </div>
+        )}
 
-        <details data-testid="mcp-tools" className="group mt-6">
+        <details data-testid="mcp-tools" className="group border-t border-line pt-4">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none [&::-webkit-details-marker]:hidden">
             <div className="flex min-w-0 items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink [&>svg]:size-5">
@@ -124,16 +207,12 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
           </div>
         </details>
 
-        <Note size="compact" testId="mcp-prompt-key-note" className="mt-5" message={t('apiKeys.promptKeyNote')} />
-
-        <Note size="compact" className="mt-3" message={t('apiKeys.docsSecurityNote')} />
-
         <a
           href={helpHref}
           target="_blank"
           rel="noopener noreferrer"
           data-testid="mcp-docs-help-cta"
-          className="mt-4 inline-flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-surface"
+          className="inline-flex items-center gap-2 self-start text-sm font-semibold text-muted-text transition-colors hover:text-ink"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
