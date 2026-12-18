@@ -242,9 +242,13 @@ describe('MyPromptsSection', () => {
     ];
     for (const entry of cases) {
       expect(screen.queryByTestId(`user-prompt-target-hint-${entry.option}`)).not.toBeInTheDocument();
-      const card = screen.getByRole('radio', { name: entry.label });
+      const card = screen.getByTestId(`user-prompt-target-${entry.option}`);
+      expect(card).toBe(screen.getByRole('radio', { name: entry.label }));
+      expect(card.className).toContain('overflow-hidden');
+      expect(card.className).toContain('border-line');
       expect(card.className).not.toContain('ring-brand');
       expect(card.querySelector('svg')).not.toBeNull();
+      expect(card.firstElementChild?.className).toContain('text-white');
       expect(card.firstElementChild?.className).toContain(entry.tile);
     }
     let previous: (typeof cases)[number] | null = null;
@@ -256,6 +260,8 @@ describe('MyPromptsSection', () => {
       expect(card.className).toContain('ring-brand');
       expect(screen.getByTestId(`user-prompt-target-hint-${entry.option}`)).toHaveTextContent(entry.hint);
       expect(screen.getByTestId(`user-prompt-target-hint-${entry.option}`).querySelector('svg')).not.toBeNull();
+      expect(screen.getByTestId(`user-prompt-target-hint-${entry.option}`).firstElementChild?.className).toContain('text-white');
+      expect(screen.getByTestId(`user-prompt-target-hint-${entry.option}`).firstElementChild?.className).toContain(entry.tile);
       if (previous !== null) {
         expect(screen.queryByTestId(`user-prompt-target-hint-${previous.option}`)).not.toBeInTheDocument();
         expect(screen.getByRole('radio', { name: previous.label })).toHaveAttribute('aria-checked', 'false');
