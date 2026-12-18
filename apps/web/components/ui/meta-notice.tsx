@@ -1,30 +1,26 @@
 import { Note } from '@/components/ui/note';
+import { whatsappUrl } from '@/lib/public-links';
 
-export function MetaNotice({
-  title,
-  hint,
-  linkLabel,
-  href,
-  testId,
-}: {
+interface MetaNoticeProps {
   title?: string;
-  hint: string;
-  linkLabel: string;
-  href: string;
+  message: string;
+  linkLabel?: string;
   testId?: string;
-}) {
+}
+
+export function MetaNotice({ title, message, linkLabel = 'WhatsApp', testId }: MetaNoticeProps) {
   return (
     <Note
       testId={testId}
       title={title}
-      message={
+      message={(
         <>
-          {hint}{' '}
-          <a href={href} target="_blank" rel="noreferrer" className="font-semibold underline">
+          {message}{' '}
+          <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
             {linkLabel}
           </a>
         </>
-      }
+      )}
     />
   );
 }

@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { enDictionary } from '@/lib/i18n';
 import { PERSONA_MEMORY_MAX_PER_PERSONA } from '@/lib/contracts/persona-memory';
-import { PersonaMemorySection } from '../persona-memory-section';
+import { PersonaMemorySection } from '../persona-sections';
 import { chooseOption } from '@/test/choose-option';
 
 vi.mock('@/lib/i18n/provider', () => ({

@@ -22,6 +22,7 @@ function renderSection(locale: 'en' | 'pt', error: { message: string } | null) {
     <I18nProvider>
       <ProviderAccountsSection
         provider="youtube"
+        icon={<span data-testid="provider-icon" />}
         labelKey="accounts.youtubeLabel"
         descriptionKey="accounts.youtubeDescription"
         query={{ data: undefined, isLoading: false, error, refetch }}

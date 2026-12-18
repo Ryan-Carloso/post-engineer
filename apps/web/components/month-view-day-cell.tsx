@@ -21,8 +21,7 @@ import {
 import { EventDetailPopover } from "./event-detail-popover";
 import { getEventDetailsTriggerProps } from "./calendar-event-item";
 import { useCalendarConfig } from "./calendar-provider";
-import { MonthViewEventItem } from "./month-view-event-item";
-import { MonthViewEventBar } from "./month-view-event-bar";
+import { MonthViewEvent } from "./month-view-event-item";
 
 export interface MonthViewDayCellProps {
   date: Date;
@@ -242,9 +241,9 @@ export function MonthViewDayCell({
                       className="relative px-0.5"
                       style={{ width: `${slot.colSpan * 100}%`, zIndex: 1 }}
                     >
-                      <MonthViewEventBar
+                      <MonthViewEvent
+                        variant="bar"
                         event={slot.event}
-                        colSpan={slot.colSpan}
                         roundedLeft={slot.roundedLeft}
                         roundedRight={slot.roundedRight}
                         isSelected={
@@ -265,9 +264,9 @@ export function MonthViewDayCell({
                 }
                 return (
                   <div key={`${slot.event.id}-${index}`} className="px-0.5">
-                    <MonthViewEventBar
+                    <MonthViewEvent
+                      variant="bar"
                       event={slot.event}
-                      colSpan={slot.colSpan}
                       roundedLeft={slot.roundedLeft}
                       roundedRight={slot.roundedRight}
                       isSelected={selectedEventId === slot.event.id}
@@ -311,7 +310,8 @@ export function MonthViewDayCell({
         {eventSlots.map((slot, index) => {
           if (slot.type === "event-item") {
             const itemEl = (
-              <MonthViewEventItem
+              <MonthViewEvent
+                variant="item"
                 key={`${slot.event.id}-${index}`}
                 event={slot.event}
                 isSelected={selectedEventId === slot.event.id}

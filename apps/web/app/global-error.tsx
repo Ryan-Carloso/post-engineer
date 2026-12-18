@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { ErrorScreen } from "@/components/ui/error-screen";
-import { logClientError } from "@/lib/client-logger";
 import type { Locale } from "@/lib/i18n/types";
 import { DEFAULT_LOCALE, STORAGE_KEY } from "@/lib/i18n/types";
 
@@ -23,25 +22,15 @@ function readLocale(): Locale {
 
 const subscribe = (): (() => void) => () => undefined;
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
+export default function GlobalError(props: {
   error: Error & { digest?: string };
   reset: () => void;
 }): React.JSX.Element {
   const locale = useSyncExternalStore(subscribe, readLocale, () => DEFAULT_LOCALE);
-
-  useEffect(() => {
-    logClientError("React render error (global-error boundary)", error, {
-      digest: error.digest,
-    });
-  }, [error]);
-
   return (
     <html lang={locale === "pt" ? "pt-BR" : "en"}>
-      <body className="flex min-h-dvh items-center justify-center p-8">
-        <ErrorScreen error={error} reset={reset} locale={locale} />
+      <body>
+        <ErrorScreen {...props} locale={locale} boundary="global" className="min-h-dvh" />
       </body>
     </html>
   );

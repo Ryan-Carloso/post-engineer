@@ -11,6 +11,7 @@ import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
+import { useSignedIn } from '@/components/session-gate';
 
 const DOCS_HREF = '/api-documentation.txt';
 
@@ -20,7 +21,9 @@ const STEPS: ReadonlyArray<{ title: TranslationKey; body: TranslationKey }> = [
   { title: 'notFound.stepScheduleTitle', body: 'notFound.stepScheduleBody' },
 ];
 
-export function NotFoundView({ signedIn }: { signedIn: boolean }) {
+export function NotFoundView({ signedIn: signedInProp }: { signedIn?: boolean }) {
+  const contextSignedIn = useSignedIn();
+  const signedIn = signedInProp ?? contextSignedIn;
   const { t } = useI18n();
   const { copied, failed, copy } = useCopyText();
   const prompt = t('notFound.agentPrompt');

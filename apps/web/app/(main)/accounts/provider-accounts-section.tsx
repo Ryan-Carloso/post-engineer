@@ -2,13 +2,12 @@
 
 import type { ReactNode } from 'react';
 import SocialAccountsSection from '@/components/ui/social-accounts-section';
-import { ProviderBrandIcon } from '@/components/provider-brand-icon';
 import type { AccountProvider } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { connectedLabel, errorLabel, useDisconnectFlow } from './accounts-section-helpers';
 
-interface AccountListQuery<Account> {
+export interface AccountListQuery<Account> {
   data?: { accounts: Account[] };
   isLoading: boolean;
   error: { message: string } | null;
@@ -31,6 +30,7 @@ export function storedLabelOrigin(account: StoredNameAccount): 'stored' | 'provi
 
 interface ProviderAccountsSectionProps<Account> {
   provider: AccountProvider;
+  icon: ReactNode;
   labelKey: TranslationKey;
   descriptionKey: TranslationKey;
   query: AccountListQuery<Account>;
@@ -44,6 +44,7 @@ interface ProviderAccountsSectionProps<Account> {
 
 export function ProviderAccountsSection<Account extends { status?: string }>({
   provider,
+  icon,
   labelKey,
   descriptionKey,
   query,
@@ -60,7 +61,7 @@ export function ProviderAccountsSection<Account extends { status?: string }>({
   const errorCount = accounts.filter((account) => account.status === 'error').length;
   return (
     <SocialAccountsSection
-      icon={<ProviderBrandIcon provider={provider} />}
+      icon={icon}
       label={t(labelKey)}
       description={t(descriptionKey)}
       connectedLabel={connectedLabel(t, accounts.length)}

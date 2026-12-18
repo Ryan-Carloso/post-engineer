@@ -10,8 +10,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useSessionQuery } from '@/lib/api';
 import { useMounted } from '@/hooks/use-mounted';
 import { useI18n } from '@/lib/i18n/provider';
-import VersionBadge from '@/components/ui/version-badge';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
+import VersionBadge from '@/components/ui/version-badge';
 import { shouldSendTelemetry } from '@/lib/posthog-config';
 import { KeyIcon, ProfileIcon } from '@/lib/ui';
 import posthog from 'posthog-js';
@@ -251,7 +251,7 @@ export function AccountPanel({
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'}>
       <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1"><LocaleSwitcher className="justify-center" /></div>
+        <div className="min-w-0 flex-1"><LocaleSwitcher className="justify-center md:justify-start" buttonClassName="flex-1 md:flex-none" /></div>
         <ThemeSwitcher className="shrink-0" />
       </div>
       {showVersionBadge && (

@@ -3,12 +3,8 @@
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { PanelDescription, PanelTitle } from "@/components/ui/panel";
 import { useCalendarSeriesScope } from "./calendar-provider";
 import {
   EVENT_DETAIL_ACCENT_BG_CLASS,
@@ -142,12 +138,12 @@ export function EventSeriesScopeDialog() {
           if (e.key !== "Tab") e.stopPropagation();
         }}
       >
-        <DialogTitle className="text-base font-medium">
+        <PanelTitle className="text-base font-medium">
           {shown ? `${SERIES_SCOPE_TITLES[shown.action]} “${shown.title}”` : ""}
-        </DialogTitle>
-        <DialogDescription className="sr-only">
+        </PanelTitle>
+        <PanelDescription className="sr-only">
           Choose which events of the series the change applies to
-        </DialogDescription>
+        </PanelDescription>
         <div
           role="radiogroup"
           aria-label="Apply to"

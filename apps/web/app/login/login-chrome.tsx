@@ -4,9 +4,9 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import ThemeSwitcher from '@/components/theme-switcher';
+import { useI18n } from '@/lib/i18n/provider';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 import { LegalLinks } from '@/components/ui/legal-links';
-import { useI18n } from '@/lib/i18n/provider';
 import { BoltIcon } from '@/lib/ui';
 import AppLogo from '@/components/ui/app-logo';
 import { ArrowRight, CalendarDays, ChartBar } from 'lucide-react';
@@ -167,9 +167,7 @@ export const LoginBottomBar = () => {
   return (
     <div className="flex flex-col items-center gap-3 px-8 pb-7 text-xs text-faint sm:flex-row sm:justify-between">
       <p>{t('footer.rights', { year: new Date().getFullYear() })}</p>
-      <div className="flex items-center gap-5">
-        <LegalLinks />
-      </div>
+      <LegalLinks className="gap-5" />
     </div>
   );
 };

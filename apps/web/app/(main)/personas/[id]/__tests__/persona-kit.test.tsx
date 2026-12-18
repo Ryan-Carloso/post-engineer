@@ -54,9 +54,11 @@ vi.mock('@/components/ui/select', () => ({
 vi.mock('@/components/persona-avatar', () => ({ default: ({ name }: { name: string }) => <span>{name}</span> }));
 vi.mock('../../../persona/persona-form-sync', () => ({ PersonaFormSync: () => null }));
 vi.mock('../../../persona/persona-page-skeleton', () => ({ PersonaPageSkeleton: () => <p>skeleton</p> }));
-vi.mock('../../../persona/persona-identity-card-section', () => ({ PersonaIdentityCardSection: () => <section data-testid="identity-section" /> }));
-vi.mock('../../../persona/persona-bible-section', () => ({ PersonaBibleSection: () => <section data-testid="bible-section" /> }));
-vi.mock('../../../persona/persona-memory-section', () => ({ PersonaMemorySection: () => <section data-testid="memory-section" /> }));
+vi.mock('../../../persona/persona-sections', () => ({
+  PersonaIdentityCardSection: () => <section data-testid="identity-section" />,
+  PersonaBibleSection: () => <section data-testid="bible-section" />,
+  PersonaMemorySection: () => <section data-testid="memory-section" />,
+}));
 vi.mock('../../../persona/persona-preferences-section', () => ({ PersonaPreferencesSection: () => null }));
 vi.mock('../../../persona/persona-publishing-accounts-section', () => ({
   PersonaPublishingAccountsSection: () => <section data-testid="accounts-section" />,

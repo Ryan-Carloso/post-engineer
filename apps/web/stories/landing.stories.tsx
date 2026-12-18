@@ -6,7 +6,7 @@ import { LandingDifferentiators, LandingPlatforms } from '@/app/landing/sections
 import { LandingFaq } from '@/app/landing/faq';
 import { LandingFinalCta } from '@/app/landing/final-cta';
 import { LandingHeader } from '@/app/landing/header';
-import { LocaleSwitcher as SharedLocaleSwitcher } from '@/components/ui/locale-switcher';
+import { LocaleSwitcher as LocaleSwitcherComponent } from '@/components/ui/locale-switcher';
 import { LandingHero } from '@/app/landing/hero';
 import { LandingHowItWorks } from '@/app/landing/how-it-works';
 import { PersonaMockup } from '@/app/landing/persona-mockup';
@@ -24,7 +24,7 @@ type Story = StoryObj;
 
 export const Page: Story = { name: 'LandingPage', render: () => <LandingPage /> };
 export const Header: Story = { render: () => <LandingHeader /> };
-export const LocaleSwitcher: Story = { render: () => <SharedLocaleSwitcher /> };
+export const LocaleSwitcher: Story = { render: () => <LocaleSwitcherComponent /> };
 export const Hero: Story = { render: () => <LandingHero /> };
 export const PersonaMockupStory: Story = { name: 'PersonaMockup', render: () => <PersonaMockup /> };
 export const Platforms: Story = { render: () => <LandingPlatforms /> };

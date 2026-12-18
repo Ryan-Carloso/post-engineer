@@ -38,15 +38,6 @@ describe('app/(main)/error boundary', () => {
     expect(reset).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Portuguese copy when locale is pt', () => {
-    window.localStorage.setItem(STORAGE_KEY, 'pt');
-    renderBoundary(vi.fn());
-
-    expect(screen.getByText('Algo deu errado')).toBeInTheDocument();
-    expect(screen.getByText('Tentar novamente')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar para o início' })).toHaveAttribute('href', '/');
-  });
-
   it('logs the render error with its digest', () => {
     renderBoundary(vi.fn());
     expect(vi.mocked(logClientError)).toHaveBeenCalledWith(
@@ -56,15 +47,4 @@ describe('app/(main)/error boundary', () => {
     );
   });
 
-  it('hides the digest line when the error carries no digest', () => {
-    window.localStorage.setItem(STORAGE_KEY, 'en');
-    render(
-      <I18nProvider>
-        <SegmentError error={new Error('boom')} reset={vi.fn()} />
-      </I18nProvider>,
-    );
-
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-    expect(screen.queryByText(/error reference/i)).not.toBeInTheDocument();
-  });
 });

@@ -12,9 +12,9 @@ vi.mock('@/lib/self-hosted', () => ({
   isSelfHosted: () => true,
 }));
 
-vi.mock('../viewer-gate', () => ({
-  default: ({ selfHosted, children }: { selfHosted: boolean; children: React.ReactNode }) => (
-    <div data-testid="viewer-gate" data-self-hosted={String(selfHosted)}>
+vi.mock('@/components/session-gate', () => ({
+  SessionGate: ({ selfHosted, children }: { selfHosted: boolean; children: React.ReactNode }) => (
+    <div data-testid="session-gate" data-self-hosted={String(selfHosted)}>
       {children}
     </div>
   ),
@@ -24,9 +24,9 @@ import RecipesLayout from '../layout';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 describe('/recipes layout', () => {
-  it('renders the client viewer gate with the self-hosted flag', () => {
+  it('renders the client session gate with the self-hosted flag', () => {
     render(<RecipesLayout><p>content</p></RecipesLayout>);
-    const gate = screen.getByTestId('viewer-gate');
+    const gate = screen.getByTestId('session-gate');
     expect(gate).toHaveAttribute('data-self-hosted', 'true');
     expect(gate).toContainElement(screen.getByText('content'));
   });

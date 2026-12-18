@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { ArrowLeft, Check, Circle, Star, TriangleAlert } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
@@ -15,6 +14,7 @@ import { usePersonasQuery } from '@/lib/api';
 import { personaKitHref } from '@/lib/persona-kit';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
 import { NEW_POST_HREF } from './day-section';
+import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
 
 export function WizardFooter({ children, showBack = true }: { children: ReactNode; showBack?: boolean }) {
   const { t } = useI18n();
@@ -62,10 +62,10 @@ export function WizardWelcomeStep() {
   const next = useOnboardingWizardStore((s) => s.next);
   return (
     <>
-      <DialogHeader>
-        <DialogTitle className="text-2xl">{t('onboarding.step1Title')}</DialogTitle>
-        <DialogDescription className="text-base leading-6">{t('onboarding.step1Body')}</DialogDescription>
-      </DialogHeader>
+      <PanelHeader>
+        <PanelTitle className="text-2xl">{t('onboarding.step1Title')}</PanelTitle>
+        <PanelDescription className="text-base leading-6">{t('onboarding.step1Body')}</PanelDescription>
+      </PanelHeader>
       <div className="rounded-xl border border-line bg-card px-4 py-3">
         <p className="font-semibold text-ink">{t('onboarding.step1AgentTitle')}</p>
         <p className="mt-1 text-sm leading-5 text-muted-text">{t('onboarding.step1AgentBody')}</p>
@@ -92,10 +92,10 @@ export function WizardFirstPostStep() {
   ];
   return (
     <>
-      <DialogHeader>
-        <DialogTitle className="text-2xl">{t('onboarding.step3Title')}</DialogTitle>
-        <DialogDescription className="text-base leading-6">{t('onboarding.step3Body')}</DialogDescription>
-      </DialogHeader>
+      <PanelHeader>
+        <PanelTitle className="text-2xl">{t('onboarding.step3Title')}</PanelTitle>
+        <PanelDescription className="text-base leading-6">{t('onboarding.step3Body')}</PanelDescription>
+      </PanelHeader>
       <ol className="grid gap-3">
         {items.map((item, index) => (
           <li key={item} className="flex items-center gap-3 text-base text-ink">
@@ -131,10 +131,10 @@ export function WizardAgentStep() {
   const items = [t('onboarding.step4Can1'), t('onboarding.step4Can2'), t('onboarding.step4Can3')];
   return (
     <>
-      <DialogHeader>
-        <DialogTitle className="text-2xl">{t('onboarding.step4Title')}</DialogTitle>
-        <DialogDescription className="text-base leading-6">{t('onboarding.step4Body')}</DialogDescription>
-      </DialogHeader>
+      <PanelHeader>
+        <PanelTitle className="text-2xl">{t('onboarding.step4Title')}</PanelTitle>
+        <PanelDescription className="text-base leading-6">{t('onboarding.step4Body')}</PanelDescription>
+      </PanelHeader>
       <ul className="grid gap-2 rounded-xl border border-line bg-card px-4 py-3 text-base text-ink">
         {items.map((item) => (
           <li key={item} className="flex items-center gap-2">
@@ -188,23 +188,23 @@ export function WizardFinishStep() {
 
   if (accountsQuery.isPending) {
     return (
-      <DialogHeader>
-        <DialogTitle className="text-2xl">{t('onboarding.step5Title')}</DialogTitle>
-        <DialogDescription className="text-base leading-6" role="status">
+      <PanelHeader>
+        <PanelTitle className="text-2xl">{t('onboarding.step5Title')}</PanelTitle>
+        <PanelDescription className="text-base leading-6" role="status">
           {t('onboarding.step2Loading')}
-        </DialogDescription>
-      </DialogHeader>
+        </PanelDescription>
+      </PanelHeader>
     );
   }
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle className="text-2xl" data-testid="onboarding-finish-title">
+      <PanelHeader>
+        <PanelTitle className="text-2xl" data-testid="onboarding-finish-title">
           {t('onboarding.step5Title')}
-        </DialogTitle>
-        <DialogDescription className="text-base leading-6">{t('onboarding.step5Body')}</DialogDescription>
-      </DialogHeader>
+        </PanelTitle>
+        <PanelDescription className="text-base leading-6">{t('onboarding.step5Body')}</PanelDescription>
+      </PanelHeader>
       <ul className="grid gap-2 text-sm">
         {hasAccount ? (
           <li className="flex items-center gap-1.5 rounded-xl bg-success-soft px-3 py-2 font-semibold text-success">

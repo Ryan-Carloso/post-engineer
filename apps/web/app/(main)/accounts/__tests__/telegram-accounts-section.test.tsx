@@ -25,7 +25,7 @@ vi.mock('@/lib/session-expiry', async (importOriginal) => ({
   notifyIfSessionExpired: vi.fn(),
 }));
 
-import { TelegramAccountsSection } from '../telegram-accounts-section';
+import { TelegramAccountsSection } from '../provider-sections';
 import { useDisconnectAccountMutation } from '@/lib/api';
 import { useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';

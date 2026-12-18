@@ -24,21 +24,25 @@ vi.mock('@/components/site-footer', () => ({
   default: () => <div data-testid="site-footer" />,
 }));
 
-import ViewerGate from '../viewer-gate';
-import { useSignedIn } from '../viewer-context';
+vi.mock('@/lib/self-hosted', () => ({
+  isSelfHosted: () => true,
+}));
+
+import RecipesLayout from '../layout';
+import { useSignedIn } from '@/components/session-gate';
 
 function Probe(): React.ReactElement {
   return <p>{useSignedIn() ? 'signed-in' : 'signed-out'}</p>;
 }
 
-describe('/recipes viewer gate', () => {
+describe('/recipes session gate', () => {
   beforeEach(() => {
     getClaims.mockReset();
   });
 
   it('starts on the public frame before the browser client answers', () => {
     getClaims.mockReturnValue(new Promise(() => {}));
-    render(<ViewerGate selfHosted={false}><p>content</p></ViewerGate>);
+    render(<RecipesLayout><p>content</p></RecipesLayout>);
     expect(screen.getByTestId('site-footer')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Post Engineer' })).toHaveAttribute('href', '/');
     expect(screen.queryByTestId('app-shell')).not.toBeInTheDocument();
@@ -46,7 +50,7 @@ describe('/recipes viewer gate', () => {
 
   it('switches a visitor with claims to the AppShell and keeps the self-hosted flag', async () => {
     getClaims.mockResolvedValue({ data: claimsFor('u1'), error: null });
-    render(<ViewerGate selfHosted><Probe /></ViewerGate>);
+    render(<RecipesLayout><Probe /></RecipesLayout>);
     const shell = await screen.findByTestId('app-shell');
     expect(shell).toHaveAttribute('data-self-hosted', 'true');
     expect(shell).toContainElement(screen.getByText('signed-in'));
@@ -58,7 +62,7 @@ describe('/recipes viewer gate', () => {
       data: null,
       error: { name: 'AuthSessionMissingError', message: 'Auth session missing!' },
     });
-    render(<ViewerGate selfHosted={false}><Probe /></ViewerGate>);
+    render(<RecipesLayout><Probe /></RecipesLayout>);
     await act(async () => {});
     expect(screen.getByText('signed-out')).toBeInTheDocument();
     expect(screen.getByTestId('site-footer')).toBeInTheDocument();
@@ -67,7 +71,7 @@ describe('/recipes viewer gate', () => {
 
   it('treats verified claims with an empty subject as signed out', async () => {
     getClaims.mockResolvedValue({ data: claimsFor(''), error: null });
-    render(<ViewerGate selfHosted={false}><Probe /></ViewerGate>);
+    render(<RecipesLayout><Probe /></RecipesLayout>);
     await act(async () => {});
     expect(screen.getByText('signed-out')).toBeInTheDocument();
     expect(screen.queryByTestId('app-shell')).not.toBeInTheDocument();
@@ -76,7 +80,7 @@ describe('/recipes viewer gate', () => {
   it('treats a visitor with no session cookie as signed out without logging', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     getClaims.mockResolvedValue({ data: null, error: null });
-    render(<ViewerGate selfHosted={false}><Probe /></ViewerGate>);
+    render(<RecipesLayout><Probe /></RecipesLayout>);
     await act(async () => {});
     expect(screen.getByText('signed-out')).toBeInTheDocument();
     expect(consoleError).not.toHaveBeenCalled();
@@ -89,11 +93,12 @@ describe('/recipes viewer gate', () => {
       data: claimsFor('u1'),
       error: { name: 'AuthApiError', message: 'boom' },
     });
-    render(<ViewerGate selfHosted={false}><Probe /></ViewerGate>);
+    render(<RecipesLayout><Probe /></RecipesLayout>);
     await act(async () => {});
     expect(screen.getByText('signed-out')).toBeInTheDocument();
-    expect(consoleError).toHaveBeenCalledWith('[recipes] getClaims failed, rendering public frame', {
-      message: 'boom',
+    expect(consoleError).toHaveBeenCalledWith('[recipes] getClaims failed, rendering signed out', {
+      name: 'AuthApiError',
+      status: null,
     });
     consoleError.mockRestore();
   });
@@ -102,10 +107,10 @@ describe('/recipes viewer gate', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const failure = new Error('network down');
     getClaims.mockRejectedValue(failure);
-    render(<ViewerGate selfHosted={false}><Probe /></ViewerGate>);
+    render(<RecipesLayout><Probe /></RecipesLayout>);
     await act(async () => {});
     expect(screen.getByText('signed-out')).toBeInTheDocument();
-    expect(consoleError).toHaveBeenCalledWith('[recipes] getClaims threw, rendering public frame', failure);
+    expect(consoleError).toHaveBeenCalledWith('[recipes] getClaims failed, rendering signed out', { name: 'Error', status: null });
     consoleError.mockRestore();
   });
 });

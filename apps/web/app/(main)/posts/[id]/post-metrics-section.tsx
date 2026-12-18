@@ -9,8 +9,8 @@ import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import type { AccountCardData } from './account-cards';
 import { MetricsRow } from '../../metrics/metrics-row';
+import { LiveCountList } from '../../metrics/live-count-list';
 import { SectionLabel } from '@/components/ui/section-label';
-import { LiveCountRow } from '@/components/ui/live-count-row';
 
 const WINDOW_LABEL_KEY = {
   '3d': 'posts.metricsRange3d',
@@ -104,37 +104,6 @@ const MetricsDayPills = ({
   );
 };
 
-const LiveCountList = ({
-  live,
-  accountName,
-  formatNumber,
-  formatDate,
-}: {
-  live: LiveCountView[];
-  accountName: (accountId: string) => string | null;
-  formatNumber: (value: number) => string;
-  formatDate: (iso: string) => string;
-}) => {
-  const { t } = useI18n();
-  if (live.length === 0) return null;
-  return (
-    <div className="mt-3">
-      <SectionLabel>{t('posts.metricsLive')}</SectionLabel>
-      <ul className="mt-2 divide-y divide-line rounded-xl border border-input px-3.5">
-        {live.map((entry) => (
-          <LiveCountRow
-            key={`${entry.provider}:${entry.externalId}`}
-            label={accountName(entry.accountId) ?? PROVIDER_LABELS[entry.provider]}
-            subLabel={entry.fetchedAt === null ? t('posts.metricsLiveUnread') : t('posts.metricsLiveRead', { date: formatDate(entry.fetchedAt) })}
-            viewsText={entry.views === null ? '—' : formatNumber(entry.views)}
-            perDayText={entry.viewsPerDay !== null ? t('posts.metricsLivePerDay', { count: formatNumber(entry.viewsPerDay) }) : null}
-          />
-        ))}
-      </ul>
-    </div>
-  );
-};
-
 const WINDOW_HOURS: Record<MetricsWindow, number> = {
   '3d': 72,
   '7d': 168,
@@ -184,7 +153,22 @@ export function PostMetricsSection({
   return (
     <section aria-label={t('posts.metricsTitle')} className="mt-6">
       <SectionLabel as="h2">{t('posts.metricsTitle')}</SectionLabel>
-      <LiveCountList live={live} accountName={accountName} formatNumber={formatNumber} formatDate={formatDate} />
+      {live.length > 0 && (
+        <div className="mt-3">
+          <SectionLabel>{t('posts.metricsLive')}</SectionLabel>
+          <LiveCountList
+            className="mt-2 rounded-xl border border-input px-3.5"
+            live={live}
+            label={(entry) => accountName(entry.accountId) ?? PROVIDER_LABELS[entry.provider]}
+            formatNumber={formatNumber}
+            formatDate={formatDate}
+            unreadLabel={t('posts.metricsLiveUnread')}
+            readLabel={(date) => t('posts.metricsLiveRead', { date })}
+            perDayLabel={(count) => t('posts.metricsLivePerDay', { count })}
+            missingViewsLabel="—"
+          />
+        </div>
+      )}
       <div className="mt-3">
         <MetricsDayPills
           windows={windows.map((window) => window.window)}
