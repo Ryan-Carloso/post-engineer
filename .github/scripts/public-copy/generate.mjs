@@ -8,7 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const { PUBLIC_FEATURES } = await import(pathToFileURL(join(root, 'shared/contracts/public-features.ts')).href);
 assertPublicFeatures([...PUBLIC_FEATURES]);
 
-for (const [file, locale] of [['README.md', 'en'], ['README.pt-BR.md', 'pt']]) {
+for (const [file, locale] of [['README.md', 'en']]) {
   const path = join(root, file);
   const text = readFileSync(path, 'utf8');
   const block = renderReadmeBlock(locale, [...PUBLIC_FEATURES]);

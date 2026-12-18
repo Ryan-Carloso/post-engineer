@@ -33,7 +33,6 @@ describe('beta copy that cannot interpolate the constants', () => {
   const posts = betaMonthlyPostLimitLabel();
   const expectations: ReadonlyArray<readonly [string, string]> = [
     ['README.md', `the first ${seats} accounts get in automatically`],
-    ['README.pt-BR.md', `as ${seats} primeiras contas entram automaticamente no`],
     ['apps/mcp/README.md', `the first ${seats} accounts are admitted automatically`],
     ['apps/mcp/src/server-instructions.ts', `the first ${seats} accounts are admitted at signup`],
     ['apps/mcp/src/intent-content.ts', `the first ${seats} accounts are admitted at signup`],
