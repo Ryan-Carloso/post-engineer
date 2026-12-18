@@ -81,7 +81,8 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
   const helpHref = whatsappUrl(t('apiKeys.docsHelpMessage'));
   const selectedAgent = MCP_AGENT_OPTIONS.find((option) => option.id === agentSetup);
   const setup = selectedAgent?.setup;
-  const promptText = setup?.kind === 'local' ? buildAgentSetupPrompt(locale, setup.promptId) : buildInstallPrompt(locale);
+  const promptText =
+    setup?.kind === 'local' ? buildAgentSetupPrompt(locale, setup.promptId) : setup === undefined ? buildInstallPrompt(locale) : '';
   const promptTitleKey: TranslationKey = setup === undefined ? 'apiKeys.installPromptTitle' : 'apiKeys.agentSetupPromptTitle';
 
   return (
