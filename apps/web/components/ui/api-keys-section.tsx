@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { KeyIcon, SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
+import { EmptyState } from '@/components/ui/empty-state';
 
 export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => void }): ReactNode {
   const { t } = useI18n();
@@ -166,27 +167,30 @@ function ApiKeysListBody(props: {
   }
   if (props.failed) {
     return (
-      <div className="py-4">
-        <p role="alert" className="text-sm text-destructive">{t('apiKeys.loadError')}</p>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="mt-3"
-          data-testid="api-keys-retry"
-          onClick={props.onRetry}
-        >
-          {t('apiKeys.retry')}
-        </Button>
-      </div>
+      <EmptyState
+        tone="error"
+        description={t('apiKeys.loadError')}
+        action={(
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="api-keys-retry"
+            onClick={props.onRetry}
+          >
+            {t('apiKeys.retry')}
+          </Button>
+        )}
+      />
     );
   }
   if (props.keys.length === 0) {
     return (
-      <div data-testid="api-keys-empty-state" className="rounded-xl border border-dashed border-line px-6 py-8 text-center">
-        <p className="text-sm font-bold text-ink">{t('apiKeys.emptyTitle')}</p>
-        <p className="mt-1 text-sm text-muted-text">{t('apiKeys.emptyDesc')}</p>
-      </div>
+      <EmptyState
+        testId="api-keys-empty-state"
+        title={t('apiKeys.emptyTitle')}
+        description={t('apiKeys.emptyDesc')}
+      />
     );
   }
   return (

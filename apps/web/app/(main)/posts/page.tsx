@@ -9,7 +9,6 @@ import { useAccessQuery } from '@/lib/access-query';
 import { slotDisplayStatus } from './status';
 import { cn } from '@/lib/utils';
 import { slotToCalendarEvent } from './calendar-adapter';
-import { CalendarUnavailableFrame, CalendarLoadErrorEmptyState } from './calendar-load-error-frame';
 import {
   FIRST_WEEKDAY,
   INTL_TAG,
@@ -30,6 +29,9 @@ import { PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins } from
 import { PostsCalendar } from './calendar-provider';
 import { useMonthPrefetch } from './use-month-prefetch';
 import { PageHeader } from '@/components/ui/page-header';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Button } from '@/components/ui/button';
+import { TriangleAlert } from 'lucide-react';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { SidePanel } from '@/components/ui/side-panel';
 import { OnboardingWizard, OnboardingWizardButton } from './onboarding-wizard';
@@ -312,9 +314,30 @@ export default function PostsPage() {
                   )}
                   {isError ? (
                     <div data-calendar-card className="relative max-w-full min-w-0 rounded-xl border border-line bg-card p-2 sm:p-3">
-                      <CalendarUnavailableFrame>
-                        <CalendarLoadErrorEmptyState messageKey={loadErrorKey} onRetry={handleRefresh} />
-                      </CalendarUnavailableFrame>
+                      <div
+                        data-calendar-unavailable-frame
+                        data-calendar-load-error
+                        className="flex w-full flex-col items-center justify-center px-4 py-10 text-center sm:px-6"
+                      >
+                        <EmptyState
+                          tone="error"
+                          icon={TriangleAlert}
+                          title={t(loadErrorKey)}
+                          data-calendar-load-error-empty
+                          className="w-full max-w-lg"
+                          action={(
+                            <Button
+                              type="button"
+                              variant="default"
+                              data-load-error-retry
+                              className="min-h-10 px-6 font-semibold"
+                              onClick={handleRefresh}
+                            >
+                              {t('posts.loadErrorRetry')}
+                            </Button>
+                          )}
+                        />
+                      </div>
                     </div>
                   ) : (
                     <PostsCalendar

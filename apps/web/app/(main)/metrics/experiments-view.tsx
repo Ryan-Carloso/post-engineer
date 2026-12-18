@@ -87,6 +87,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
         <div className="flex items-center justify-center py-20 text-muted-text"><SpinnerIcon /></div>
       ) : failed || result === undefined || !result.success ? (
         <EmptyState
+          tone="error"
           icon={AlertTriangle}
           title={t('experiments.title')}
           description={t('experiments.loadError')}

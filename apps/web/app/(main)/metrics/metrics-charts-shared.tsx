@@ -3,6 +3,7 @@
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
 import { SectionCaption } from '@/components/ui/section-header';
+import { EmptyState } from '@/components/ui/empty-state';
 import { AlertIcon, ChartIcon, SpinnerIcon } from '@/lib/ui';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/providers/registry';
@@ -73,24 +74,20 @@ export function ChartState({ isLoading, isError, isEmpty, onRetry, children }: {
   }
   if (isError) {
     return (
-      <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-        <span className="flex size-11 items-center justify-center rounded-full bg-destructive-soft text-destructive [&>svg]:size-5"><AlertIcon /></span>
-        <p className="max-w-md text-sm text-ink-soft">{t('metrics.loadError')}</p>
-        {onRetry !== undefined && (
+      <EmptyState
+        tone="error"
+        icon={AlertIcon}
+        description={t('metrics.loadError')}
+        action={onRetry !== undefined ? (
           <Button type="button" size="sm" variant="outline" data-testid="metrics-charts-retry" onClick={onRetry}>
             {t('metrics.retry')}
           </Button>
-        )}
-      </div>
+        ) : undefined}
+      />
     );
   }
   if (isEmpty) {
-    return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-        <span className="flex size-11 items-center justify-center rounded-full bg-card text-muted-text shadow-sm [&>svg]:size-5"><ChartIcon /></span>
-        <p className="max-w-md text-sm text-ink-soft">{t('metrics.chartsEmpty')}</p>
-      </div>
-    );
+    return <EmptyState icon={ChartIcon} description={t('metrics.chartsEmpty')} />;
   }
   return <>{children}</>;
 }

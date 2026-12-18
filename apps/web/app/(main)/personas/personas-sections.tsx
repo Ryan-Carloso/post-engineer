@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
-import { usePersonaListQuery, type PersonaRecord } from '@/lib/api';
+import type { PersonaRecord } from '@/lib/api';
 import { DeletePersonaModal } from './delete-persona-modal';
 import PersonaAvatar from '@/components/persona-avatar';
 import { ProviderIcon } from '@/components/provider-icon';
@@ -11,54 +11,7 @@ import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
 import { useI18n } from '@/lib/i18n/provider';
 import { personaKitHref } from '@/lib/persona-kit';
-import { SparklesIcon, PlusIcon, TrashIcon } from '@/lib/ui';
-
-export const PersonasEmptyState = () => {
-  const { t } = useI18n();
-  return (
-    <div className="rounded-2xl border border-dashed border-line bg-linear-to-b from-card to-surface px-6 py-14 text-center shadow-sm">
-      <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-accent/10 text-accent">
-        <SparklesIcon />
-      </span>
-      <h2 className="mt-5 text-base font-semibold text-ink">{t('personas.emptyTitle')}</h2>
-      <p className="mx-auto mt-3 max-w-sm text-sm leading-5 text-muted-text">
-        {t('personas.emptyHint')}
-      </p>
-      <div className="mt-7">
-        <Link
-          href="/persona"
-          className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink shadow-sm transition-all hover:bg-accent-hover hover:shadow-md [&_svg]:size-4"
-        >
-          <PlusIcon />
-          {t('personas.createFirst')}
-        </Link>
-      </div>
-    </div>
-  );
-};
-
-export const PersonasPageError = ({
-  personasQuery,
-}: {
-  personasQuery: ReturnType<typeof usePersonaListQuery>;
-}) => {
-  const { t } = useI18n();
-
-  return (
-    <section className="rounded-2xl border border-destructive/30 bg-card p-6 text-center sm:p-8">
-      <h1 className="text-xl font-semibold text-ink">{t('personas.loadError')}</h1>
-      <p className="mt-2 text-sm text-muted-text">{t('personas.loadErrorHint')}</p>
-      <button
-        type="button"
-        disabled={personasQuery.isFetching}
-        onClick={() => void personasQuery.refetch()}
-        className="mt-5 inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink disabled:opacity-60"
-      >
-        {t('personas.tryAgain')}
-      </button>
-    </section>
-  );
-};
+import { PlusIcon, TrashIcon } from '@/lib/ui';
 
 export const PersonasList = ({ personas }: { personas: PersonaRecord[] }) => {
   const { t } = useI18n();

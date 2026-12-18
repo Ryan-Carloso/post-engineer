@@ -1,12 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';
-import {
-  PersonaCard,
-  PersonasEmptyState,
-  PersonasList,
-  PersonasPageError,
-} from '@/app/(main)/personas/personas-sections';
+import { PersonaCard, PersonasList } from '@/app/(main)/personas/personas-sections';
+import { EmptyState as UiEmptyState } from '@/components/ui/empty-state';
 import { DeletePersonaModal } from '@/app/(main)/personas/delete-persona-modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { SparklesIcon } from '@/lib/ui';
@@ -64,13 +60,34 @@ export const Header: StoryObj = {
   name: 'PageHeader accent (personas)',
   render: () => <PageHeader variant="accent" icon={<SparklesIcon />} title="Personas" description="Suas personas de publicação." />,
 };
-export const EmptyState: StoryObj = { name: 'PersonasEmptyState', render: () => <PersonasEmptyState /> };
+export const EmptyState: StoryObj = {
+  name: 'EmptyState (personas)',
+  render: () => (
+    <UiEmptyState
+      icon={SparklesIcon}
+      titleAs="h2"
+      title="Você ainda não tem personas"
+      description="Crie sua primeira persona para agrupar as contas em que ela publica."
+    />
+  ),
+};
 
 export const PageError: StoryObj = {
-  name: 'PersonasPageError',
+  name: 'EmptyState error (personas)',
   render: () => (
-    <PersonasPageError
-      personasQuery={{ isFetching: false, refetch: () => undefined } as never}
+    <UiEmptyState
+      tone="error"
+      titleAs="h1"
+      title="Não foi possível carregar suas personas."
+      description="Verifique sua conexão e tente novamente."
+      action={(
+        <button
+          type="button"
+          className="inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink"
+        >
+          Tentar novamente
+        </button>
+      )}
     />
   ),
 };

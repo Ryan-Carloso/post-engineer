@@ -6,7 +6,8 @@ import { useMounted } from '@/hooks/use-mounted';
 import { usePersonasQuery, useSocialAccountsQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
-import { SpinnerIcon } from '@/lib/ui';
+import { AlertIcon, ChartIcon, SpinnerIcon } from '@/lib/ui';
+import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CARD_CLASS, StatTile } from '@/components/ui/stat-tile';
@@ -36,7 +37,6 @@ import {
   type MetricsFilterPatch,
 } from './metrics-filters';
 import { Last24hView } from './last-24h-view';
-import { MetricsStatePanel } from './metrics-state-panel';
 
 type MetricsPeriod = 'last24h' | MetricsWindow;
 
@@ -393,9 +393,10 @@ function LifeWindowListBody({ model }: { model: PerformanceModel }): React.React
   }
   if (model.failed) {
     return (
-      <MetricsStatePanel
+      <EmptyState
         tone="error"
-        message={model.t('metrics.loadError')}
+        icon={AlertIcon}
+        description={model.t('metrics.loadError')}
         action={(
           <button
             type="button"
@@ -412,7 +413,7 @@ function LifeWindowListBody({ model }: { model: PerformanceModel }): React.React
   }
   if (model.rows.length === 0) {
     const key = model.filtered ? 'metrics.emptyFiltered' : 'metrics.empty';
-    return <MetricsStatePanel tone="empty" message={model.t(key)} />;
+    return <EmptyState icon={ChartIcon} description={model.t(key)} />;
   }
   return (
     <ul className="divide-y divide-hairline">
