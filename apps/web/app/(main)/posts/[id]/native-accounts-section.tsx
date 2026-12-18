@@ -6,6 +6,7 @@ import { formatDateTime } from '@/lib/format-datetime';
 import { useI18n } from '@/lib/i18n/provider';
 import type { NativeAccountSummary } from '@/lib/native/accounts';
 import { nativeEventTimes } from '@/lib/native/types';
+import { SectionLabel } from '@/components/ui/section-label';
 
 type StatusKey =
   | 'posts.nativeScheduled'
@@ -129,7 +130,7 @@ export const NativeAccountsSection = ({
 
   return (
     <section aria-label={t('posts.nativeAccountsLabel')} data-testid="native-accounts-section" className="mt-6">
-      <p className="text-xs font-semibold text-muted-foreground">{t('posts.nativeAccountsLabel')}</p>
+      <SectionLabel>{t('posts.nativeAccountsLabel')}</SectionLabel>
       <ul className="mt-3 space-y-3">
         {nativeAccounts.map((account) => (
           <NativeAccountRow

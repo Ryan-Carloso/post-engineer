@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select';
-import { INPUT_CLASS, SECTION_LABEL_CLASS } from '@/lib/ui';
+import { INPUT_CLASS } from '@/lib/ui';
+import { SectionLabel } from '@/components/ui/section-label';
 import { PROMPT_KINDS, USER_PROMPT_LIMITS, type PromptKind } from '@/lib/contracts/prompts';
 import type { TranslationKey } from '@/lib/i18n';
 import type { PromptDraft } from '@/lib/user-prompts-client';
@@ -64,7 +65,7 @@ export default function UserPromptForm({
         {t(mode === 'new' ? 'userPrompts.formTitleNew' : 'userPrompts.formTitleEdit')}
       </h3>
       <label className="block">
-        <span className={SECTION_LABEL_CLASS}>{t('userPrompts.titleLabel')}</span>
+        <SectionLabel as="span">{t('userPrompts.titleLabel')}</SectionLabel>
         <input
           ref={firstField}
           value={draft.title}
@@ -75,7 +76,7 @@ export default function UserPromptForm({
         />
       </label>
       <label className="block">
-        <span className={SECTION_LABEL_CLASS}>{t('userPrompts.promptLabel')}</span>
+        <SectionLabel as="span">{t('userPrompts.promptLabel')}</SectionLabel>
         <textarea
           value={draft.prompt}
           onChange={field('prompt')}
@@ -86,7 +87,7 @@ export default function UserPromptForm({
         />
       </label>
       <label className="block">
-        <span className={SECTION_LABEL_CLASS}>{t('userPrompts.kindLabel')}</span>
+        <SectionLabel as="span">{t('userPrompts.kindLabel')}</SectionLabel>
         <SelectField
           value={draft.kind === '' ? null : draft.kind}
           onValueChange={(value) => setDraft((current) => ({ ...current, kind: value as PromptKind }))}
@@ -98,7 +99,7 @@ export default function UserPromptForm({
         />
       </label>
       <fieldset className="flex flex-col gap-2" disabled={pending}>
-        <legend className={SECTION_LABEL_CLASS}>{t('userPrompts.visibilityLabel')}</legend>
+        <SectionLabel as="legend">{t('userPrompts.visibilityLabel')}</SectionLabel>
         {(['private', 'public'] as const).map((visibility) => (
           <label key={visibility} className="flex items-center gap-2 text-sm text-ink">
             <input

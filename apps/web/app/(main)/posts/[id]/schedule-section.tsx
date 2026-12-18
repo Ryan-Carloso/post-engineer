@@ -3,6 +3,7 @@
 import { useI18n } from '@/lib/i18n/provider';
 import type { ScheduledSlot, SlotDetailPayload } from '@/lib/api';
 import { formatDateTime } from '@/lib/format-datetime';
+import { SectionLabel } from '@/components/ui/section-label';
 
 export const ScheduleSection = ({
   slot,
@@ -21,18 +22,16 @@ export const ScheduleSection = ({
   if (publishedAt === null && publishMode === 'asap') {
     return (
       <section aria-label={t('posts.scheduleLabel')} className="mt-6">
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {t('posts.asapLabel')}
-        </p>
+        <SectionLabel>{t('posts.asapLabel')}</SectionLabel>
         <p className="mt-1 text-sm leading-6 text-primary">{t('posts.asapHint')}</p>
       </section>
     );
   }
   return (
     <section aria-label={t('posts.scheduleLabel')} className="mt-6">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <SectionLabel>
         {publishedAt ? t('posts.publishedOnLabel') : t('posts.scheduledForLabel')}
-      </p>
+      </SectionLabel>
       <p className="mt-1 text-sm font-semibold text-primary">
         {formatDateTime(shownAt, locale, timezone)}{' '}
         <span className="font-normal text-muted-foreground">({timezone})</span>

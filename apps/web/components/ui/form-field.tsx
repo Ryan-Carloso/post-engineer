@@ -1,11 +1,11 @@
 'use client';
 
-import { SECTION_LABEL_CLASS } from '@/lib/ui';
+import { SectionLabel } from '@/components/ui/section-label';
 
 export function SectionDivider({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3">
-      <span className={SECTION_LABEL_CLASS}>{label}</span>
+      <SectionLabel as="span">{label}</SectionLabel>
       <span className="h-px flex-1 bg-sunken" />
     </div>
   );

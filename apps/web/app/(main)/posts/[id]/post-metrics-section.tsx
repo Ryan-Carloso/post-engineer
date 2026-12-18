@@ -9,6 +9,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import type { AccountCardData } from './account-cards';
 import { MetricsRow } from '../../metrics/metrics-row';
+import { SectionLabel } from '@/components/ui/section-label';
 
 const WINDOW_LABEL_KEY = {
   '3d': 'posts.metricsRange3d',
@@ -117,7 +118,7 @@ const LiveCountList = ({
   if (live.length === 0) return null;
   return (
     <div className="mt-3">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.metricsLive')}</p>
+      <SectionLabel>{t('posts.metricsLive')}</SectionLabel>
       <ul className="mt-2 divide-y divide-line rounded-xl border border-input px-3.5">
         {live.map((entry) => (
           <li key={`${entry.provider}:${entry.externalId}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
@@ -192,7 +193,7 @@ export function PostMetricsSection({
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(`${date}T12:00:00.000Z`));
   return (
     <section aria-label={t('posts.metricsTitle')} className="mt-6">
-      <h2 className="text-xs font-semibold text-muted-foreground">{t('posts.metricsTitle')}</h2>
+      <SectionLabel as="h2">{t('posts.metricsTitle')}</SectionLabel>
       <LiveCountList live={live} accountName={accountName} formatNumber={formatNumber} formatDate={formatDate} />
       <div className="mt-3">
         <MetricsDayPills
@@ -258,9 +259,7 @@ export function PostMetricsSection({
       )}
       {showDaily && chartPoints.length === 0 && (
         <div className="mt-3">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            {t('posts.metricsDaily')}
-          </p>
+          <SectionLabel>{t('posts.metricsDaily')}</SectionLabel>
           <ul className="mt-2 divide-y divide-line rounded-xl border border-input px-3.5">
             {latestDaily.map((entry) => (
               <li key={`${entry.provider}:${entry.externalId}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">

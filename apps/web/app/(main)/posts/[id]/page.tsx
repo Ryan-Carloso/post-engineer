@@ -30,6 +30,7 @@ import type { PostPromptFacts } from '@/lib/slot-detail';
 import { usePostAccountCards, type AccountCardData } from './account-cards';
 import type { PublishLink } from '@/lib/publish-links';
 import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
+import { SectionLabel } from '@/components/ui/section-label';
 import { useI18n } from '@/lib/i18n/provider';
 import { useAccessQuery } from '@/lib/access-query';
 import { scrubSecretValues } from '@/lib/scrub-error-text';
@@ -225,7 +226,7 @@ export const SlotDetail = ({
     : null;
   const actionsNode = publishLinks.length > 0 ? (
     <section aria-label={t('posts.actionsLabel')}>
-      <p className="text-xs font-semibold text-muted-foreground">{t('posts.actionsLabel')}</p>
+      <SectionLabel>{t('posts.actionsLabel')}</SectionLabel>
       <div className="mt-3 grid gap-2">
         {publishLinks.map((link) => (
           <a key={`${link.provider}:${link.url}`} href={link.url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-secondary px-4 py-2.5 text-center text-sm font-bold text-primary hover:bg-sunken">
@@ -250,7 +251,7 @@ export const SlotDetail = ({
   );
   const technicalNode = (
     <details className="mt-6">
-      <summary className="cursor-pointer text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.technicalTitle')}</summary>
+      <SectionLabel as="summary" className="cursor-pointer">{t('posts.technicalTitle')}</SectionLabel>
       <PostIdSection postId={slot.id} />
     </details>
   );
@@ -270,7 +271,7 @@ export const SlotDetail = ({
   const promptNode = <PromptSection prompt={prompt} />;
   const detailsNode = (
     <section aria-label={t('posts.detailsCardTitle')}>
-      <p className="text-xs font-semibold text-muted-foreground">{t('posts.detailsCardTitle')}</p>
+      <SectionLabel>{t('posts.detailsCardTitle')}</SectionLabel>
       <dl className="mt-3 space-y-3 text-sm">
         <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">{t('posts.personaRow')}</dt><dd className="font-bold text-primary">{personaName}</dd></div>
         <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">{t('posts.stateRow')}</dt><dd className="font-bold text-primary">{statusLabel}</dd></div>

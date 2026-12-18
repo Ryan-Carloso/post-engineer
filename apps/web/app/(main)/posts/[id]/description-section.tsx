@@ -1,6 +1,7 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/provider';
+import { SectionLabel } from '@/components/ui/section-label';
 
 export const DescriptionSection = ({ description }: { description: string | null }) => {
   const { t } = useI18n();
@@ -8,7 +9,7 @@ export const DescriptionSection = ({ description }: { description: string | null
 
   return (
     <section aria-label={t('posts.descriptionLabel')} className="mt-6">
-      <p className="text-xs font-semibold text-muted-foreground">{t('posts.descriptionLabel')}</p>
+      <SectionLabel>{t('posts.descriptionLabel')}</SectionLabel>
       <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap break-words text-primary">
         {text ?? t('posts.descriptionNone')}
       </p>

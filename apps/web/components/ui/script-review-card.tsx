@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { ScriptListenControls, type ScriptListenProps } from '@/components/ui/script-listen-controls';
 import { VIDEO_SCRIPT_NOTE_MAX, type VideoScript } from '@/lib/contracts/video-scripts';
 import { useI18n } from '@/lib/i18n/provider';
-import { INPUT_CLASS, SECTION_LABEL_CLASS } from '@/lib/ui';
+import { INPUT_CLASS } from '@/lib/ui';
+import { SectionLabel } from '@/components/ui/section-label';
 import { cn } from '@/lib/utils';
 import type { ScriptDecision } from '@/lib/video-scripts-client';
 
@@ -49,17 +50,17 @@ export function ScriptReviewCard({
       <ScriptListenControls listen={listen} disabled={pending} />
 
       <section className="space-y-1">
-        <h3 className={SECTION_LABEL_CLASS}>{t('scripts.hook')}</h3>
+        <SectionLabel as="h3">{t('scripts.hook')}</SectionLabel>
         <p className="text-sm font-semibold text-ink">{script.hook}</p>
       </section>
 
       <section className="space-y-1">
-        <h3 className={SECTION_LABEL_CLASS}>{t('scripts.body')}</h3>
+        <SectionLabel as="h3">{t('scripts.body')}</SectionLabel>
         <p className="max-h-64 overflow-y-auto pr-1 text-sm leading-relaxed whitespace-pre-line text-ink">{script.body}</p>
       </section>
 
       <section className="space-y-2" data-testid="script-sources">
-        <h3 className={SECTION_LABEL_CLASS}>{t('scripts.sources', { count: script.sources.length })}</h3>
+        <SectionLabel as="h3">{t('scripts.sources', { count: script.sources.length })}</SectionLabel>
         <p
           data-testid={verified ? 'script-sources-verified' : 'script-sources-missing'}
           className={cn(

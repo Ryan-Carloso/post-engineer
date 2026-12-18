@@ -2,6 +2,7 @@
 
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
+import { SectionLabel } from '@/components/ui/section-label';
 
 export const PostIdSection = ({ postId }: { postId: string }) => {
   const { t } = useI18n();
@@ -9,7 +10,7 @@ export const PostIdSection = ({ postId }: { postId: string }) => {
 
   return (
     <section aria-label={t('posts.postIdLabel')} className="mt-6">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.postIdLabel')}</p>
+      <SectionLabel>{t('posts.postIdLabel')}</SectionLabel>
       <div className="mt-2 flex items-center gap-2">
         <code className="min-w-0 flex-1 truncate rounded-xl border border-input bg-secondary px-3 py-2 font-mono text-sm text-primary">
           {postId}

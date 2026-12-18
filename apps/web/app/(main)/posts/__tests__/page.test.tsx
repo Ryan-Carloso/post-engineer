@@ -60,7 +60,6 @@ vi.mock('@/lib/logger', () => ({
 vi.mock('@/lib/ui', () => ({
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
   ImageIcon: () => <span data-testid="icon-image" />,
-  SECTION_LABEL_CLASS: 'section-label',
 }));
 
 vi.mock('@/lib/i18n/provider', () => {
