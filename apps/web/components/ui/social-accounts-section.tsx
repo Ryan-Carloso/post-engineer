@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { SocialAccountsSkeleton } from '@/components/ui/skeleton-blocks';
 import { SpinnerIcon } from '@/lib/ui';
+import { SectionHeader } from '@/components/ui/section-header';
 
 export interface SocialAccountsSectionProps {
   icon: ReactNode;
@@ -53,13 +54,16 @@ export default function SocialAccountsSection({
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card shadow-[0_4px_12px_rgba(16,23,40,0.06)]">
             {icon}
           </span>
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-2">
-              <h2 className="text-lg font-bold tracking-tight text-ink">{label}</h2>
-              <span className="text-sm font-medium text-faint">({count})</span>
-            </div>
-            <p className="text-sm leading-5 text-muted-text">{description}</p>
-          </div>
+          <SectionHeader
+            size="lg"
+            title={
+              <>
+                {label} <span className="text-sm font-medium text-faint">({count})</span>
+              </>
+            }
+            description={description}
+            className="min-w-0"
+          />
         </div>
         <div className="hidden shrink-0 items-center gap-2 sm:flex">
           <span className="flex items-center gap-2 rounded-full bg-success-soft px-3 py-1.5 text-xs font-semibold text-success">

@@ -16,6 +16,7 @@ import ApiKeysTable from '@/components/ui/api-keys-table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { KeyIcon, SpinnerIcon } from '@/lib/ui';
+import { SectionHeader } from '@/components/ui/section-header';
 
 export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => void }): ReactNode {
   const { t } = useI18n();
@@ -43,10 +44,12 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
         <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card shadow-[0_4px_12px_rgba(16,23,40,0.06)]">
           <KeyIcon />
         </span>
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold tracking-tight text-ink">{t('apiKeys.title')}</h2>
-          <p className="text-sm leading-5 text-muted-text">{t('apiKeys.subtitle')}</p>
-        </div>
+        <SectionHeader
+          size="lg"
+          title={t('apiKeys.title')}
+          description={t('apiKeys.subtitle')}
+          className="min-w-0"
+        />
       </div>
       <div className="p-4 pt-0 lg:p-6 lg:pt-0">
         {created === null ? (
