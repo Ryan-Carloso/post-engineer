@@ -9,9 +9,9 @@ import type { TranslationKey } from '@/lib/i18n';
 import { AlertIcon, ChartIcon } from '@/lib/ui';
 import { LoadingCenter } from '@/components/ui/loading-center';
 import { EmptyState } from '@/components/ui/empty-state';
-import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { CARD_CLASS, StatTile } from '@/components/ui/stat-tile';
+import { Card } from '@/components/ui/card';
+import { StatTile } from '@/components/ui/stat-tile';
 import { PROVIDER_LABELS, accountOption } from '@/lib/account-options';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
 import {
@@ -253,7 +253,7 @@ export function MetricsPerformance({ personaId }: { personaId: string }): React.
 
 function PerformanceToolbar({ model }: { model: PerformanceModel }): React.ReactElement {
   return (
-    <section className={cn(CARD_CLASS, 'flex flex-col gap-4 p-4 lg:p-5')}>
+    <Card as="section" padding="lg" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <Tabs
           className="w-full sm:w-auto"
@@ -283,7 +283,7 @@ function PerformanceToolbar({ model }: { model: PerformanceModel }): React.React
           onClearAll={() => applyMetricFilters(model.setQuery, EMPTY_FILTERS)}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -375,7 +375,7 @@ function LifeWindowTotals({ model }: { model: PerformanceModel }): React.ReactEl
 
 function LifeWindowList({ model }: { model: PerformanceModel }): React.ReactElement {
   return (
-    <section className={cn(CARD_CLASS, 'p-4 lg:p-6')}>
+    <Card as="section" padding="lg">
       <h2 className="mb-2 text-lg font-semibold tracking-[-0.02em] text-ink">{model.t('metrics.tableTitle')}</h2>
       {model.asOf !== null && (
         <p className="mb-2 text-xs text-muted-text">{model.t('metrics.asOf', { date: model.formatDateTime(model.asOf) })}</p>
@@ -384,7 +384,7 @@ function LifeWindowList({ model }: { model: PerformanceModel }): React.ReactElem
       {model.data !== null && model.data.truncated && (
         <p className="mt-3 text-xs text-muted-text">{model.t('metrics.truncated', { limit: METRICS_ROW_LIMIT })}</p>
       )}
-    </section>
+    </Card>
   );
 }
 

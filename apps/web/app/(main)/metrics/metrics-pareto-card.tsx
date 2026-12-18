@@ -2,11 +2,12 @@
 
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SectionCaption, SectionHeader } from '@/components/ui/section-header';
 import { useI18n } from '@/lib/i18n/provider';
 import type { FailureCategory, FailurePeriod, PublishFailureBar } from '@/lib/metrics/metrics-query';
-import { CARD_CLASS, ChartState, formatBarEndValue, providerLabel, useChartFormatters } from './metrics-charts-shared';
+import { ChartState, formatBarEndValue, providerLabel, useChartFormatters } from './metrics-charts-shared';
 
 export interface PublishFailuresCardData {
   bars: PublishFailureBar[];
@@ -66,7 +67,7 @@ export function MetricsParetoCard({ data }: { data: PublishFailuresCardData | un
   };
   const crossing = paretoData.find((bar) => bar.cumulativePct >= 80);
   return (
-    <section className={CARD_CLASS} aria-label={t('metrics.chartsParetoTitle')}>
+    <Card as="section" padding="lg" aria-label={t('metrics.chartsParetoTitle')}>
       <SectionHeader
         size="card"
         title={t('metrics.chartsParetoTitle')}
@@ -174,6 +175,6 @@ export function MetricsParetoCard({ data }: { data: PublishFailuresCardData | un
       {failures.truncated && (
         <SectionCaption>{t('metrics.chartsParetoTruncated')}</SectionCaption>
       )}
-    </section>
+    </Card>
   );
 }

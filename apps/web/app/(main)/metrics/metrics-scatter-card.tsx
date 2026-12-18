@@ -4,11 +4,12 @@ import { useMemo } from 'react';
 import { CartesianGrid, ReferenceLine, Scatter, ScatterChart, XAxis, YAxis, ZAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
 import { useI18n } from '@/lib/i18n/provider';
+import { Card } from '@/components/ui/card';
 import { SectionCaption, SectionHeader } from '@/components/ui/section-header';
 import { METRICS_ROW_LIMIT, type MetricsRowView } from '@/lib/metrics/metrics-query';
 import { scatterViewsEngagement, type ScatterPoint } from '@/lib/metrics/metrics-chart-data';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
-import { CARD_CLASS, ChartState, TruncatedCaption, providerLabel, useChartFormatters } from './metrics-charts-shared';
+import { ChartState, TruncatedCaption, providerLabel, useChartFormatters } from './metrics-charts-shared';
 
 export function withoutScatterDataKey(count: number): 'metrics.chartsWithoutScatterDataOne' | 'metrics.chartsWithoutScatterData' {
   return count === 1 ? 'metrics.chartsWithoutScatterDataOne' : 'metrics.chartsWithoutScatterData';
@@ -98,7 +99,7 @@ export function MetricsScatterCard({ rows, isLoading, isError, truncated, rowTit
   const medianViews = scatter.medianViews;
   const medianRate = scatter.medianEngagementRate;
   return (
-    <section className={CARD_CLASS} aria-label={t('metrics.chartsScatterTitle')}>
+    <Card as="section" padding="lg" aria-label={t('metrics.chartsScatterTitle')}>
       <SectionHeader size="card" title={t('metrics.chartsScatterTitle')} />
       <ChartState isLoading={isLoading} isError={isError} isEmpty={scatter.points.length === 0}>
         <>
@@ -199,6 +200,6 @@ export function MetricsScatterCard({ rows, isLoading, isError, truncated, rowTit
         </SectionCaption>
       )}
       <TruncatedCaption truncated={truncated} limit={METRICS_ROW_LIMIT} />
-    </section>
+    </Card>
   );
 }

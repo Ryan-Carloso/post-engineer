@@ -10,7 +10,6 @@ import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/providers/registry';
 import type { ChartMetric } from '@/lib/metrics/metrics-chart-data';
 
-export const CARD_CLASS = 'rounded-2xl border border-hairline bg-card p-4 shadow-[0_8px_24px_rgba(20,32,51,0.04)] lg:p-5';
 
 export type MetricLabelKey = 'metrics.chartsMetricViews' | 'metrics.chartsMetricEngagement' | 'metrics.chartsMetricLikes' | 'metrics.chartsMetricComments';
 

@@ -1,6 +1,5 @@
+import { Card } from './card';
 import { cn } from '@/lib/utils';
-
-export const CARD_CLASS = 'rounded-2xl border border-hairline bg-card shadow-[0_8px_24px_rgba(20,32,51,0.04)]';
 
 const SPARKLINE_WIDTH = 100;
 const SPARKLINE_HEIGHT = 32;
@@ -46,7 +45,7 @@ export function StatTile({
 }): React.ReactElement {
   const sparkline = series !== undefined && series.length >= 3 ? sparklinePaths(series) : null;
   return (
-    <div className={cn(CARD_CLASS, 'p-4')}>
+    <Card padding="sm">
       <p className="text-xs font-semibold text-muted-text">{label}</p>
       <p className="mt-1 truncate text-2xl font-bold tracking-[-0.03em] text-ink">{value}</p>
       {sparkline !== null && (
@@ -69,6 +68,6 @@ export function StatTile({
         </svg>
       )}
       {hint !== undefined && <p className={cn('text-xs text-muted-text tabular-nums', sparkline !== null && 'mt-1')}>{hint}</p>}
-    </div>
+    </Card>
   );
 }

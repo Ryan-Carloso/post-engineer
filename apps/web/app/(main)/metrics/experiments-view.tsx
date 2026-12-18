@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, FlaskConical } from 'lucide-react';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { accountOption } from '@/lib/account-options';
@@ -23,7 +24,6 @@ import { cn } from '@/lib/utils';
 type AccountView = PromptComparisonResponse['accounts'][number];
 type PromptView = AccountView['prompts'][number];
 
-const CARD_CLASS = 'rounded-2xl border border-hairline bg-card shadow-[0_8px_24px_rgba(20,32,51,0.04)]';
 
 const WINDOW_LABEL_KEYS: Record<MetricsWindow, TranslationKey> = {
   '3d': 'experiments.window3d',
@@ -66,7 +66,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
 
   return (
     <div className="flex flex-col gap-5 lg:gap-6">
-      <section className={cn(CARD_CLASS, 'flex flex-col gap-3 p-4 lg:p-5')}>
+      <Card as="section" padding="lg" className="flex flex-col gap-3">
         <Tabs
           value={window}
           onValueChange={(value) => {
@@ -81,7 +81,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
           </TabsList>
         </Tabs>
         <p className="text-xs text-muted-text">{t('experiments.howItWorks', { min: MIN_COMPARED_VIDEOS, recommended: RECOMMENDED_VIDEOS_PER_PROMPT })}</p>
-      </section>
+      </Card>
 
       {query.isLoading ? (
         <LoadingCenter />
@@ -130,7 +130,7 @@ export function AccountCard({ account, accountLabel, formatNumber }: {
 }): React.ReactElement {
   const { t } = useI18n();
   return (
-    <section className={cn(CARD_CLASS, 'flex flex-col gap-3 p-4 lg:p-5')} aria-label={accountLabel}>
+    <Card as="section" padding="lg" className="flex flex-col gap-3" aria-label={accountLabel}>
       <header className="flex items-center gap-3">
         {isSocialProvider(account.provider) && (
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sunken"><ProviderIcon provider={account.provider} /></span>
@@ -150,7 +150,7 @@ export function AccountCard({ account, accountLabel, formatNumber }: {
           <PromptRow key={prompt.versionId ?? 'none'} prompt={prompt} baselineViews={account.baselineViews} formatNumber={formatNumber} />
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 

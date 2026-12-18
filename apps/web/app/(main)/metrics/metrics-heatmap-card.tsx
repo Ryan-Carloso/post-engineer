@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
+import { Card } from '@/components/ui/card';
 import { SectionCaption, SectionHeader } from '@/components/ui/section-header';
 import { METRICS_ROW_LIMIT, type MetricsRowView } from '@/lib/metrics/metrics-query';
 import {
@@ -11,7 +12,6 @@ import {
   type ChartMetric,
 } from '@/lib/metrics/metrics-chart-data';
 import {
-  CARD_CLASS,
   ChartState,
   METRIC_LABEL_KEYS,
   TruncatedCaption,
@@ -56,7 +56,7 @@ export function MetricsHeatmapCard({ rows, metric, isLoading, isError, truncated
     `${String(band * 3).padStart(2, '0')}–${String(band * 3 + 3).padStart(2, '0')}`;
   const metricLabel = t(METRIC_LABEL_KEYS[metric]);
   return (
-    <section className={CARD_CLASS} aria-label={t('metrics.chartsHeatmapTitle')}>
+    <Card as="section" padding="lg" aria-label={t('metrics.chartsHeatmapTitle')}>
       <SectionHeader
         size="card"
         title={t('metrics.chartsHeatmapTitle')}
@@ -162,6 +162,6 @@ export function MetricsHeatmapCard({ rows, metric, isLoading, isError, truncated
         </SectionCaption>
       )}
       <TruncatedCaption truncated={truncated} limit={METRICS_ROW_LIMIT} />
-    </section>
+    </Card>
   );
 }

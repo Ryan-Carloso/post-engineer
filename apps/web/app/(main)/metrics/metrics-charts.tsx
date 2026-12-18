@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SectionCaption, SectionHeader } from '@/components/ui/section-header';
 import { useI18n } from '@/lib/i18n/provider';
@@ -19,7 +20,6 @@ import {
   type ChartMetric,
 } from '@/lib/metrics/metrics-chart-data';
 import {
-  CARD_CLASS,
   ChartState,
   METRIC_LABEL_KEYS,
   TruncatedCaption,
@@ -130,7 +130,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
 
   return (
     <div className="flex flex-col gap-4">
-      <section className={CARD_CLASS} aria-label={t('metrics.chartsOverTimeTitle')}>
+      <Card as="section" padding="lg" aria-label={t('metrics.chartsOverTimeTitle')}>
         <SectionHeader
           size="card"
           title={t('metrics.chartsOverTimeTitle')}
@@ -167,9 +167,9 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
           ...(overTime.withoutPublishDate > 0 ? [t(withoutPublishDateKey(overTime.withoutPublishDate), { count: overTime.withoutPublishDate })] : []),
           ...(overTime.withoutMetricValue > 0 ? [t(withoutMetricKey(overTime.withoutMetricValue), { count: overTime.withoutMetricValue, metric: t(metricLabelKey[metric]).toLowerCase() })] : []),
         ])}
-      </section>
+      </Card>
 
-      <section className={CARD_CLASS} aria-label={t('metrics.chartsBreakdownTitle')}>
+      <Card as="section" padding="lg" aria-label={t('metrics.chartsBreakdownTitle')}>
         <SectionHeader
           size="card"
           title={t('metrics.chartsBreakdownTitle')}
@@ -216,9 +216,9 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
           </ChartContainer>
         </ChartState>
         {footnotes(withoutViews > 0 ? [t(withoutViewsKey(withoutViews), { count: withoutViews })] : [])}
-      </section>
+      </Card>
 
-      <section className={CARD_CLASS} aria-label={t('metrics.chartsTopTitle')}>
+      <Card as="section" padding="lg" aria-label={t('metrics.chartsTopTitle')}>
         <SectionHeader size="card" title={t('metrics.chartsTopTitle')} />
         <ChartState isLoading={isLoading} isError={isError} isEmpty={topData.length === 0} onRetry={onRetry}>
           <ChartContainer config={topConfig} className="aspect-auto h-72 w-full">
@@ -255,7 +255,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
           </ChartContainer>
         </ChartState>
         {footnotes(withoutViews > 0 ? [t(withoutViewsKey(withoutViews), { count: withoutViews })] : [])}
-      </section>
+      </Card>
 
       <MetricsScatterCard
         rows={rows}

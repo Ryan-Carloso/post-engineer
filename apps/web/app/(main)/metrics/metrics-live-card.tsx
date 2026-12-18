@@ -2,9 +2,8 @@
 
 import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS } from '@/lib/account-options';
-import { CARD_CLASS } from '@/components/ui/stat-tile';
+import { Card } from '@/components/ui/card';
 import { SectionCaption } from '@/components/ui/section-header';
-import { cn } from '@/lib/utils';
 import type { LiveCountView } from '@/lib/metrics/metrics-query';
 
 const LIVE_SHOWN = 10;
@@ -28,7 +27,7 @@ export function MetricsLiveCard({
   if (live.length === 0) return null;
   const shown = [...live].sort(byViews).slice(0, LIVE_SHOWN);
   return (
-    <section className={cn(CARD_CLASS, 'p-4 lg:p-6')} aria-label={t('metrics.liveTitle')}>
+    <Card as="section" padding="lg" aria-label={t('metrics.liveTitle')}>
       <h2 className="text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.liveTitle')}</h2>
       <SectionCaption>{t('metrics.liveCaption')}</SectionCaption>
       <ul className="mt-3 divide-y divide-hairline">
@@ -55,6 +54,6 @@ export function MetricsLiveCard({
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

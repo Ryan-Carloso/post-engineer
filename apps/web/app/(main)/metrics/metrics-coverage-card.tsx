@@ -6,6 +6,7 @@ import { ProviderIcon } from '@/components/provider-icon';
 import { Bar, BarChart, ChartContainer, XAxis, YAxis, type ChartConfig } from '@/components/ui/chart';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import {
   coverageBarRows,
   COVERAGE_SEGMENTS,
@@ -86,7 +87,7 @@ export function MetricsCoverageCard({
     publishFailed: { label: t(SEGMENT_LABELS.publishFailed), color: SEGMENT_COLORS.publishFailed },
   };
   return (
-    <section className="rounded-2xl border border-hairline bg-card p-4 shadow-[0_8px_24px_rgba(20,32,51,0.04)] lg:p-6">
+    <Card as="section" padding="lg">
       <h2 className="text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.coverageTitle')}</h2>
       <p className="mt-0.5 text-sm text-muted-text">
         {t('metrics.coverageSummary', { count: items.length, window })}
@@ -151,7 +152,7 @@ export function MetricsCoverageCard({
       {truncated && (
         <p className="mt-3 text-xs text-muted-text">{t('metrics.truncated', { limit: METRICS_ROW_LIMIT })}</p>
       )}
-    </section>
+    </Card>
   );
 }
 
