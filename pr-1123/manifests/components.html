@@ -626,7 +626,7 @@
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.4s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.3s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -2887,7 +2887,7 @@ import { LandingDifferentiators, LandingPlatforms } from &#39;@/app/landing/sect
 import { LandingFaq } from &#39;@/app/landing/faq&#39;;
 import { LandingFinalCta } from &#39;@/app/landing/final-cta&#39;;
 import { LandingHeader } from &#39;@/app/landing/header&#39;;
-import { LocaleSwitcher as SharedLocaleSwitcher } from &#39;@/components/ui/locale-switcher&#39;;
+import { LocaleSwitcher as LocaleSwitcherComponent } from &#39;@/components/ui/locale-switcher&#39;;
 import { LandingHero } from &#39;@/app/landing/hero&#39;;
 import { LandingHowItWorks } from &#39;@/app/landing/how-it-works&#39;;
 import { PersonaMockup } from &#39;@/app/landing/persona-mockup&#39;;
@@ -2905,7 +2905,7 @@ type Story = StoryObj;
 
 export const Page: Story = { name: &#39;LandingPage&#39;, render: () =&gt; &lt;LandingPage /&gt; };
 export const Header: Story = { render: () =&gt; &lt;LandingHeader /&gt; };
-export const LocaleSwitcher: Story = { render: () =&gt; &lt;SharedLocaleSwitcher /&gt; };
+export const LocaleSwitcher: Story = { render: () =&gt; &lt;LocaleSwitcherComponent /&gt; };
 export const Hero: Story = { render: () =&gt; &lt;LandingHero /&gt; };
 export const PersonaMockupStory: Story = { name: &#39;PersonaMockup&#39;, render: () =&gt; &lt;PersonaMockup /&gt; };
 export const Platforms: Story = { render: () =&gt; &lt;LandingPlatforms /&gt; };
@@ -2946,8 +2946,8 @@ import { LandingHero } from '@/app/landing/hero';
 import { LandingHowItWorks } from '@/app/landing/how-it-works';
 import LandingPage from '@/app/landing/page';
 import { LandingPricing } from '@/app/landing/pricing-section';
-import { PersonaMockup } from '@/app/landing/persona-mockup';
-import { LocaleSwitcher as SharedLocaleSwitcher } from '@/components/ui/locale-switcher';</code></pre>
+import { LocaleSwitcher as LocaleSwitcherComponent } from '@/components/ui/locale-switcher';
+import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
               </div>
           
           
@@ -2978,7 +2978,7 @@ import { LocaleSwitcher as SharedLocaleSwitcher } from '@/components/ui/locale-s
               </div>
               
               
-              <pre><code>const LocaleSwitcher = () =&gt; &lt;SharedLocaleSwitcher /&gt;;</code></pre>
+              <pre><code>const LocaleSwitcher = () =&gt; &lt;LocaleSwitcherComponent /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -3608,7 +3608,7 @@ import { PromptViewsPlot } from &#39;@/app/(main)/metrics/experiments-dot-plot&#
 import { AccountCard as ExperimentsAccountCard, PromptRow } from &#39;@/app/(main)/metrics/experiments-view&#39;;
 import { MetricsViewToggle } from &#39;@/app/(main)/metrics/metrics-charts&#39;;
 import { ActiveFilterChips } from &#39;@/app/(main)/metrics/metrics-filters&#39;;
-import { MetricsLiveCard } from &#39;@/app/(main)/metrics/metrics-live-card&#39;;
+import { LiveCountList } from &#39;@/app/(main)/metrics/live-count-list&#39;;
 import { ReconnectBanner } from &#39;@/app/(main)/metrics/metrics-performance&#39;;
 import { MetricsRow } from &#39;@/app/(main)/metrics/metrics-row&#39;;
 import { ChartState, TruncatedCaption } from &#39;@/app/(main)/metrics/metrics-charts-shared&#39;;
@@ -3679,14 +3679,18 @@ const LIVE: LiveCountView[] = [
 ];
 
 export const LiveCard: StoryObj = {
-  name: &#39;MetricsLiveCard&#39;,
+  name: &#39;LiveCountList&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 560 }}&gt;
-      &lt;MetricsLiveCard
+      &lt;LiveCountList
         live={LIVE}
-        accountLabel={(id) =&gt; (id === &#39;UC1&#39; ? &#39;Chan One&#39; : &#39;@conta&#39;)}
+        label={(entry) =&gt; (entry.accountId === &#39;UC1&#39; ? &#39;YouTube · Chan One&#39; : &#39;Instagram · @conta&#39;)}
         formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
-        formatDateTime={(iso) =&gt; iso.slice(0, 10)}
+        formatDate={(iso) =&gt; iso.slice(0, 10)}
+        unreadLabel=&quot;Unread&quot;
+        readLabel={(date) =&gt; `Read ${date}`}
+        perDayLabel={(count) =&gt; `${count}/day`}
+        missingViewsLabel=&quot;Not reported&quot;
       /&gt;
     &lt;/div&gt;
   ),
@@ -3799,7 +3803,7 @@ import { Button } from '@/components/ui/button';
 import { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';
 import { EmptyState } from '@/components/ui/empty-state';
 import { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';
-import { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';
+import { LiveCountList } from '@/app/(main)/metrics/live-count-list';
 import { MetricsRow } from '@/app/(main)/metrics/metrics-row';
 import { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';
 import { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';
@@ -3856,18 +3860,22 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">MetricsLiveCard</span>
+                <span class="ex-name">LiveCountList</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const LiveCard = () =&gt; (
   &lt;div style={{ maxWidth: 560 }}&gt;
-    &lt;MetricsLiveCard
+    &lt;LiveCountList
       live={LIVE}
-      accountLabel={(id) =&gt; (id === &#39;UC1&#39; ? &#39;Chan One&#39; : &#39;@conta&#39;)}
+      label={(entry) =&gt; (entry.accountId === &#39;UC1&#39; ? &#39;YouTube · Chan One&#39; : &#39;Instagram · @conta&#39;)}
       formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
-      formatDateTime={(iso) =&gt; iso.slice(0, 10)}
+      formatDate={(iso) =&gt; iso.slice(0, 10)}
+      unreadLabel=&quot;Unread&quot;
+      readLabel={(date) =&gt; `Read ${date}`}
+      perDayLabel={(count) =&gt; `${count}/day`}
+      missingViewsLabel=&quot;Not reported&quot;
     /&gt;
   &lt;/div&gt;
 );</code></pre>
@@ -4019,8 +4027,8 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-overlays.stories.tsx: (21:0)
-&gt; 21 | const meta = {
+stories/ui-overlays.stories.tsx: (22:0)
+&gt; 22 | const meta = {
      | ^
 
 ./stories/ui-overlays.stories.tsx:
@@ -4031,7 +4039,7 @@ import { Button } from &#39;@/components/ui/button&#39;;
 import { Calendar } from &#39;@/components/ui/calendar&#39;;
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from &#39;@/components/ui/command&#39;;
 import ConfirmDialog from &#39;@/components/ui/confirm-dialog&#39;;
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from &#39;@/components/ui/dialog&#39;;
+import { Dialog, DialogContent } from &#39;@/components/ui/dialog&#39;;
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -4041,8 +4049,9 @@ import {
   DropdownMenuTrigger,
 } from &#39;@/components/ui/dropdown-menu&#39;;
 import { Popover, PopoverContent, PopoverTrigger } from &#39;@/components/ui/popover&#39;;
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from &#39;@/components/ui/sheet&#39;;
+import { Sheet, SheetContent, SheetTrigger } from &#39;@/components/ui/sheet&#39;;
 import { SidePanel } from &#39;@/components/ui/side-panel&#39;;
+import { PanelDescription, PanelHeader, PanelTitle } from &#39;@/components/ui/panel&#39;;
 
 const meta = {
   title: &#39;UI/Overlays&#39;,
@@ -4063,10 +4072,10 @@ export const DialogStory: StoryObj = {
           &lt;/Button&gt;
           &lt;Dialog open={open} onOpenChange={setOpen}&gt;
             &lt;DialogContent&gt;
-              &lt;DialogHeader&gt;
-                &lt;DialogTitle&gt;Confirmar ação&lt;/DialogTitle&gt;
-                &lt;DialogDescription&gt;Descrição do dialog em muted-foreground.&lt;/DialogDescription&gt;
-              &lt;/DialogHeader&gt;
+              &lt;PanelHeader&gt;
+                &lt;PanelTitle&gt;Confirmar ação&lt;/PanelTitle&gt;
+                &lt;PanelDescription&gt;Descrição do dialog em muted-foreground.&lt;/PanelDescription&gt;
+              &lt;/PanelHeader&gt;
               &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do dialog.&lt;/p&gt;
             &lt;/DialogContent&gt;
           &lt;/Dialog&gt;
@@ -4100,10 +4109,10 @@ export const SheetStory: StoryObj = {
         &lt;Button variant=&quot;outline&quot;&gt;Abrir sheet&lt;/Button&gt;
       &lt;/SheetTrigger&gt;
       &lt;SheetContent&gt;
-        &lt;SheetHeader&gt;
-          &lt;SheetTitle&gt;Sheet&lt;/SheetTitle&gt;
-          &lt;SheetDescription&gt;Painel lateral do sheet.&lt;/SheetDescription&gt;
-        &lt;/SheetHeader&gt;
+        &lt;PanelHeader&gt;
+          &lt;PanelTitle&gt;Sheet&lt;/PanelTitle&gt;
+          &lt;PanelDescription&gt;Painel lateral do sheet.&lt;/PanelDescription&gt;
+        &lt;/PanelHeader&gt;
         &lt;p className=&quot;px-4 text-sm&quot;&gt;Conteúdo do sheet.&lt;/p&gt;
       &lt;/SheetContent&gt;
     &lt;/Sheet&gt;
@@ -4232,7 +4241,7 @@ export const CommandStory: StoryObj = {
 import { Calendar } from '@/components/ui/calendar';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -4241,8 +4250,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { SidePanel } from '@/components/ui/side-panel';</code></pre>
               </div>
           
@@ -4264,10 +4274,10 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
         &lt;/Button&gt;
         &lt;Dialog open={open} onOpenChange={setOpen}&gt;
           &lt;DialogContent&gt;
-            &lt;DialogHeader&gt;
-              &lt;DialogTitle&gt;Confirmar ação&lt;/DialogTitle&gt;
-              &lt;DialogDescription&gt;Descrição do dialog em muted-foreground.&lt;/DialogDescription&gt;
-            &lt;/DialogHeader&gt;
+            &lt;PanelHeader&gt;
+              &lt;PanelTitle&gt;Confirmar ação&lt;/PanelTitle&gt;
+              &lt;PanelDescription&gt;Descrição do dialog em muted-foreground.&lt;/PanelDescription&gt;
+            &lt;/PanelHeader&gt;
             &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do dialog.&lt;/p&gt;
           &lt;/DialogContent&gt;
         &lt;/Dialog&gt;
@@ -4311,10 +4321,10 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
       &lt;Button variant=&quot;outline&quot;&gt;Abrir sheet&lt;/Button&gt;
     &lt;/SheetTrigger&gt;
     &lt;SheetContent&gt;
-      &lt;SheetHeader&gt;
-        &lt;SheetTitle&gt;Sheet&lt;/SheetTitle&gt;
-        &lt;SheetDescription&gt;Painel lateral do sheet.&lt;/SheetDescription&gt;
-      &lt;/SheetHeader&gt;
+      &lt;PanelHeader&gt;
+        &lt;PanelTitle&gt;Sheet&lt;/PanelTitle&gt;
+        &lt;PanelDescription&gt;Painel lateral do sheet.&lt;/PanelDescription&gt;
+      &lt;/PanelHeader&gt;
       &lt;p className=&quot;px-4 text-sm&quot;&gt;Conteúdo do sheet.&lt;/p&gt;
     &lt;/SheetContent&gt;
   &lt;/Sheet&gt;
@@ -8756,7 +8766,7 @@ import { LandingDifferentiators, LandingPlatforms } from &#39;@/app/landing/sect
 import { LandingFaq } from &#39;@/app/landing/faq&#39;;
 import { LandingFinalCta } from &#39;@/app/landing/final-cta&#39;;
 import { LandingHeader } from &#39;@/app/landing/header&#39;;
-import { LocaleSwitcher as SharedLocaleSwitcher } from &#39;@/components/ui/locale-switcher&#39;;
+import { LocaleSwitcher as LocaleSwitcherComponent } from &#39;@/components/ui/locale-switcher&#39;;
 import { LandingHero } from &#39;@/app/landing/hero&#39;;
 import { LandingHowItWorks } from &#39;@/app/landing/how-it-works&#39;;
 import { PersonaMockup } from &#39;@/app/landing/persona-mockup&#39;;
@@ -8774,7 +8784,7 @@ type Story = StoryObj;
 
 export const Page: Story = { name: &#39;LandingPage&#39;, render: () =&gt; &lt;LandingPage /&gt; };
 export const Header: Story = { render: () =&gt; &lt;LandingHeader /&gt; };
-export const LocaleSwitcher: Story = { render: () =&gt; &lt;SharedLocaleSwitcher /&gt; };
+export const LocaleSwitcher: Story = { render: () =&gt; &lt;LocaleSwitcherComponent /&gt; };
 export const Hero: Story = { render: () =&gt; &lt;LandingHero /&gt; };
 export const PersonaMockupStory: Story = { name: &#39;PersonaMockup&#39;, render: () =&gt; &lt;PersonaMockup /&gt; };
 export const Platforms: Story = { render: () =&gt; &lt;LandingPlatforms /&gt; };
@@ -8815,8 +8825,8 @@ import { LandingHero } from '@/app/landing/hero';
 import { LandingHowItWorks } from '@/app/landing/how-it-works';
 import LandingPage from '@/app/landing/page';
 import { LandingPricing } from '@/app/landing/pricing-section';
-import { PersonaMockup } from '@/app/landing/persona-mockup';
-import { LocaleSwitcher as SharedLocaleSwitcher } from '@/components/ui/locale-switcher';</code></pre>
+import { LocaleSwitcher as LocaleSwitcherComponent } from '@/components/ui/locale-switcher';
+import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
               </div>
           
           
@@ -8847,7 +8857,7 @@ import { LocaleSwitcher as SharedLocaleSwitcher } from '@/components/ui/locale-s
               </div>
               
               
-              <pre><code>const LocaleSwitcher = () =&gt; &lt;SharedLocaleSwitcher /&gt;;</code></pre>
+              <pre><code>const LocaleSwitcher = () =&gt; &lt;LocaleSwitcherComponent /&gt;;</code></pre>
               
             </div>
             <div class="note ok">
@@ -9477,7 +9487,7 @@ import { PromptViewsPlot } from &#39;@/app/(main)/metrics/experiments-dot-plot&#
 import { AccountCard as ExperimentsAccountCard, PromptRow } from &#39;@/app/(main)/metrics/experiments-view&#39;;
 import { MetricsViewToggle } from &#39;@/app/(main)/metrics/metrics-charts&#39;;
 import { ActiveFilterChips } from &#39;@/app/(main)/metrics/metrics-filters&#39;;
-import { MetricsLiveCard } from &#39;@/app/(main)/metrics/metrics-live-card&#39;;
+import { LiveCountList } from &#39;@/app/(main)/metrics/live-count-list&#39;;
 import { ReconnectBanner } from &#39;@/app/(main)/metrics/metrics-performance&#39;;
 import { MetricsRow } from &#39;@/app/(main)/metrics/metrics-row&#39;;
 import { ChartState, TruncatedCaption } from &#39;@/app/(main)/metrics/metrics-charts-shared&#39;;
@@ -9548,14 +9558,18 @@ const LIVE: LiveCountView[] = [
 ];
 
 export const LiveCard: StoryObj = {
-  name: &#39;MetricsLiveCard&#39;,
+  name: &#39;LiveCountList&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 560 }}&gt;
-      &lt;MetricsLiveCard
+      &lt;LiveCountList
         live={LIVE}
-        accountLabel={(id) =&gt; (id === &#39;UC1&#39; ? &#39;Chan One&#39; : &#39;@conta&#39;)}
+        label={(entry) =&gt; (entry.accountId === &#39;UC1&#39; ? &#39;YouTube · Chan One&#39; : &#39;Instagram · @conta&#39;)}
         formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
-        formatDateTime={(iso) =&gt; iso.slice(0, 10)}
+        formatDate={(iso) =&gt; iso.slice(0, 10)}
+        unreadLabel=&quot;Unread&quot;
+        readLabel={(date) =&gt; `Read ${date}`}
+        perDayLabel={(count) =&gt; `${count}/day`}
+        missingViewsLabel=&quot;Not reported&quot;
       /&gt;
     &lt;/div&gt;
   ),
@@ -9668,7 +9682,7 @@ import { Button } from '@/components/ui/button';
 import { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';
 import { EmptyState } from '@/components/ui/empty-state';
 import { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';
-import { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';
+import { LiveCountList } from '@/app/(main)/metrics/live-count-list';
 import { MetricsRow } from '@/app/(main)/metrics/metrics-row';
 import { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';
 import { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';
@@ -9725,18 +9739,22 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">MetricsLiveCard</span>
+                <span class="ex-name">LiveCountList</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const LiveCard = () =&gt; (
   &lt;div style={{ maxWidth: 560 }}&gt;
-    &lt;MetricsLiveCard
+    &lt;LiveCountList
       live={LIVE}
-      accountLabel={(id) =&gt; (id === &#39;UC1&#39; ? &#39;Chan One&#39; : &#39;@conta&#39;)}
+      label={(entry) =&gt; (entry.accountId === &#39;UC1&#39; ? &#39;YouTube · Chan One&#39; : &#39;Instagram · @conta&#39;)}
       formatNumber={(value) =&gt; value.toLocaleString(&#39;pt-BR&#39;)}
-      formatDateTime={(iso) =&gt; iso.slice(0, 10)}
+      formatDate={(iso) =&gt; iso.slice(0, 10)}
+      unreadLabel=&quot;Unread&quot;
+      readLabel={(date) =&gt; `Read ${date}`}
+      perDayLabel={(count) =&gt; `${count}/day`}
+      missingViewsLabel=&quot;Not reported&quot;
     /&gt;
   &lt;/div&gt;
 );</code></pre>
@@ -9888,8 +9906,8 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-overlays.stories.tsx: (21:0)
-&gt; 21 | const meta = {
+stories/ui-overlays.stories.tsx: (22:0)
+&gt; 22 | const meta = {
      | ^
 
 ./stories/ui-overlays.stories.tsx:
@@ -9900,7 +9918,7 @@ import { Button } from &#39;@/components/ui/button&#39;;
 import { Calendar } from &#39;@/components/ui/calendar&#39;;
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from &#39;@/components/ui/command&#39;;
 import ConfirmDialog from &#39;@/components/ui/confirm-dialog&#39;;
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from &#39;@/components/ui/dialog&#39;;
+import { Dialog, DialogContent } from &#39;@/components/ui/dialog&#39;;
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9910,8 +9928,9 @@ import {
   DropdownMenuTrigger,
 } from &#39;@/components/ui/dropdown-menu&#39;;
 import { Popover, PopoverContent, PopoverTrigger } from &#39;@/components/ui/popover&#39;;
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from &#39;@/components/ui/sheet&#39;;
+import { Sheet, SheetContent, SheetTrigger } from &#39;@/components/ui/sheet&#39;;
 import { SidePanel } from &#39;@/components/ui/side-panel&#39;;
+import { PanelDescription, PanelHeader, PanelTitle } from &#39;@/components/ui/panel&#39;;
 
 const meta = {
   title: &#39;UI/Overlays&#39;,
@@ -9932,10 +9951,10 @@ export const DialogStory: StoryObj = {
           &lt;/Button&gt;
           &lt;Dialog open={open} onOpenChange={setOpen}&gt;
             &lt;DialogContent&gt;
-              &lt;DialogHeader&gt;
-                &lt;DialogTitle&gt;Confirmar ação&lt;/DialogTitle&gt;
-                &lt;DialogDescription&gt;Descrição do dialog em muted-foreground.&lt;/DialogDescription&gt;
-              &lt;/DialogHeader&gt;
+              &lt;PanelHeader&gt;
+                &lt;PanelTitle&gt;Confirmar ação&lt;/PanelTitle&gt;
+                &lt;PanelDescription&gt;Descrição do dialog em muted-foreground.&lt;/PanelDescription&gt;
+              &lt;/PanelHeader&gt;
               &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do dialog.&lt;/p&gt;
             &lt;/DialogContent&gt;
           &lt;/Dialog&gt;
@@ -9969,10 +9988,10 @@ export const SheetStory: StoryObj = {
         &lt;Button variant=&quot;outline&quot;&gt;Abrir sheet&lt;/Button&gt;
       &lt;/SheetTrigger&gt;
       &lt;SheetContent&gt;
-        &lt;SheetHeader&gt;
-          &lt;SheetTitle&gt;Sheet&lt;/SheetTitle&gt;
-          &lt;SheetDescription&gt;Painel lateral do sheet.&lt;/SheetDescription&gt;
-        &lt;/SheetHeader&gt;
+        &lt;PanelHeader&gt;
+          &lt;PanelTitle&gt;Sheet&lt;/PanelTitle&gt;
+          &lt;PanelDescription&gt;Painel lateral do sheet.&lt;/PanelDescription&gt;
+        &lt;/PanelHeader&gt;
         &lt;p className=&quot;px-4 text-sm&quot;&gt;Conteúdo do sheet.&lt;/p&gt;
       &lt;/SheetContent&gt;
     &lt;/Sheet&gt;
@@ -10101,7 +10120,7 @@ export const CommandStory: StoryObj = {
 import { Calendar } from '@/components/ui/calendar';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10110,8 +10129,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { SidePanel } from '@/components/ui/side-panel';</code></pre>
               </div>
           
@@ -10133,10 +10153,10 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
         &lt;/Button&gt;
         &lt;Dialog open={open} onOpenChange={setOpen}&gt;
           &lt;DialogContent&gt;
-            &lt;DialogHeader&gt;
-              &lt;DialogTitle&gt;Confirmar ação&lt;/DialogTitle&gt;
-              &lt;DialogDescription&gt;Descrição do dialog em muted-foreground.&lt;/DialogDescription&gt;
-            &lt;/DialogHeader&gt;
+            &lt;PanelHeader&gt;
+              &lt;PanelTitle&gt;Confirmar ação&lt;/PanelTitle&gt;
+              &lt;PanelDescription&gt;Descrição do dialog em muted-foreground.&lt;/PanelDescription&gt;
+            &lt;/PanelHeader&gt;
             &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do dialog.&lt;/p&gt;
           &lt;/DialogContent&gt;
         &lt;/Dialog&gt;
@@ -10180,10 +10200,10 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
       &lt;Button variant=&quot;outline&quot;&gt;Abrir sheet&lt;/Button&gt;
     &lt;/SheetTrigger&gt;
     &lt;SheetContent&gt;
-      &lt;SheetHeader&gt;
-        &lt;SheetTitle&gt;Sheet&lt;/SheetTitle&gt;
-        &lt;SheetDescription&gt;Painel lateral do sheet.&lt;/SheetDescription&gt;
-      &lt;/SheetHeader&gt;
+      &lt;PanelHeader&gt;
+        &lt;PanelTitle&gt;Sheet&lt;/PanelTitle&gt;
+        &lt;PanelDescription&gt;Painel lateral do sheet.&lt;/PanelDescription&gt;
+      &lt;/PanelHeader&gt;
       &lt;p className=&quot;px-4 text-sm&quot;&gt;Conteúdo do sheet.&lt;/p&gt;
     &lt;/SheetContent&gt;
   &lt;/Sheet&gt;

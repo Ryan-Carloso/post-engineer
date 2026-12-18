@@ -4,7 +4,7 @@
       "id": "pages-landing",
       "name": "Landing",
       "path": "./stories/landing.stories.tsx",
-      "import": "import { LandingComparison } from '@/app/landing/comparison';\nimport { LandingDifferentiators, LandingPlatforms, LandingSections } from '@/app/landing/sections';\nimport { LandingFaq } from '@/app/landing/faq';\nimport { LandingFinalCta } from '@/app/landing/final-cta';\nimport { LandingHeader } from '@/app/landing/header';\nimport { LandingHero } from '@/app/landing/hero';\nimport { LandingHowItWorks } from '@/app/landing/how-it-works';\nimport LandingPage from '@/app/landing/page';\nimport { LandingPricing } from '@/app/landing/pricing-section';\nimport { PersonaMockup } from '@/app/landing/persona-mockup';\nimport { LocaleSwitcher as SharedLocaleSwitcher } from '@/components/ui/locale-switcher';",
+      "import": "import { LandingComparison } from '@/app/landing/comparison';\nimport { LandingDifferentiators, LandingPlatforms, LandingSections } from '@/app/landing/sections';\nimport { LandingFaq } from '@/app/landing/faq';\nimport { LandingFinalCta } from '@/app/landing/final-cta';\nimport { LandingHeader } from '@/app/landing/header';\nimport { LandingHero } from '@/app/landing/hero';\nimport { LandingHowItWorks } from '@/app/landing/how-it-works';\nimport LandingPage from '@/app/landing/page';\nimport { LandingPricing } from '@/app/landing/pricing-section';\nimport { LocaleSwitcher as LocaleSwitcherComponent } from '@/components/ui/locale-switcher';\nimport { PersonaMockup } from '@/app/landing/persona-mockup';",
       "stories": {
         "pages-landing--page": {
           "id": "pages-landing--page",
@@ -25,9 +25,9 @@
         "pages-landing--locale-switcher": {
           "id": "pages-landing--locale-switcher",
           "name": "Locale Switcher",
-          "snippet": "const LocaleSwitcher = () => <SharedLocaleSwitcher />;",
+          "snippet": "const LocaleSwitcher = () => <LocaleSwitcherComponent />;",
           "template": [
-            "const LocaleSwitcher = () => <SharedLocaleSwitcher />;"
+            "const LocaleSwitcher = () => <LocaleSwitcherComponent />;"
           ]
         },
         "pages-landing--hero": {
