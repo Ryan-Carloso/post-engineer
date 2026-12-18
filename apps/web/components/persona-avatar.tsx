@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { ImageIcon } from '@/lib/ui';
 import { logger } from '@/lib/logger';
 import { describeImageSource } from '@/lib/image-source';
+import { PersonaAvatarImageSkeleton } from '@/components/ui/skeleton-blocks';
 
 export interface PersonaAvatarProps {
   avatarUrl?: string;
@@ -80,7 +81,7 @@ export default function PersonaAvatar({
       {imageUrl && !imageFailed ? (
         <>
           {imageLoading ? (
-            <span data-testid="persona-avatar-skeleton" className="skeleton-shimmer absolute inset-0" />
+            <PersonaAvatarImageSkeleton />
           ) : null}
           <Image
             src={imageUrl}
