@@ -1,6 +1,8 @@
 import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
 import type { Locale } from '@/lib/i18n/types';
 
+export const REMOTE_MCP_URL = 'https://post-engineer.com/mcp';
+
 const OAUTH_NETWORKS = OAUTH_CONNECT_PROVIDERS.join('/');
 const DIRECT_NETWORKS = DIRECT_CONNECT_PROVIDERS.slice(0, -1).join(', ');
 const LAST_DIRECT_NETWORK = DIRECT_CONNECT_PROVIDERS[DIRECT_CONNECT_PROVIDERS.length - 1];
