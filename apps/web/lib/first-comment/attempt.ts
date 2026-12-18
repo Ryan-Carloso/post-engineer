@@ -2,7 +2,7 @@ import { checkFirstComment, FIRST_COMMENT_FIELD, type FirstCommentWarningCode } 
 import type { CommentProvider } from '@/lib/contracts/providers';
 import { logger } from '@/lib/logger';
 import { redactCredentialFragments } from '@/lib/scrub';
-import { classifyFirstCommentError } from './classify';
+import { classifyFirstCommentError, firstCommentFailureDetail } from './classify';
 import { exceedsFirstCommentLimit } from './limits';
 
 export type FirstCommentRun = (text: string) => Promise<'posted' | 'unsupported_chat'>;
@@ -39,10 +39,13 @@ export async function attemptFirstComment(
     return {};
   } catch (error) {
     const code = classifyFirstCommentError(provider, error);
+    const { status, reason } = firstCommentFailureDetail(error);
     logger.warn('upload-content: first comment failed, the post stays published', {
       provider,
       accountId,
       code,
+      status,
+      reason,
       error: messageOf(error),
     });
     return { warnings: [code] };
