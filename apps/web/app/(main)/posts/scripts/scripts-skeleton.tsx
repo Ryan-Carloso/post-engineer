@@ -1,7 +1,5 @@
 import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '@/components/ui/skeleton-blocks';
 
-const SHIMMER = 'skeleton-shimmer';
-
 const ROW_COUNT = 4;
 
 export function ScriptsSkeleton(): React.JSX.Element {
