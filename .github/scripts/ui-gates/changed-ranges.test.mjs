@@ -36,22 +36,22 @@ index 1111111..2222222 100644
 @@ -10,0 +11,${lines} @@
 ${'+const line = 1;\n'.repeat(lines)}`;
 
-const I18N_DIFF = [hunk('apps/web/lib/i18n/en.ts', 1), hunk('apps/web/lib/i18n/pt.ts', 1)].join('');
+const I18N_DIFF = [hunk('apps/web/lib/i18n/locales/en/home.ts', 1), hunk('apps/web/lib/i18n/locales/pt/home.ts', 1)].join('');
 
 describe('isI18nStringTablePath', () => {
-  it('matches the copy tables: the two root dictionaries and the -i18n files', () => {
-    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/en.ts'), true);
-    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/pt.ts'), true);
-    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/accounts-i18n-pt.ts'), true);
-    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/access-i18n.ts'), true);
-    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/mcp-tools-i18n-pt.ts'), true);
+  it('matches the copy tables: the per-locale feature files', () => {
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/locales/en/home.ts'), true);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/locales/pt/home.ts'), true);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/locales/pt/accounts.ts'), true);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/locales/en/access.ts'), true);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/locales/pt/mcp-tools.ts'), true);
   });
 
   it('leaves the code modules of the same directory in scope', () => {
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/index.ts'), false);
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/types.ts'), false);
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/provider.tsx'), false);
-    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/publishing-accounts.ts'), false);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/error.ts'), false);
   });
 
   it('matches nothing outside the i18n directory', () => {
@@ -66,25 +66,25 @@ describe('isI18nStringTablePath', () => {
 describe('parseChangedRanges — i18n copy tables', () => {
   it('keeps every path: the parser stays faithful to the diff', () => {
     const diff = [
-      hunk('apps/web/lib/i18n/en.ts', 1),
-      hunk('apps/web/lib/i18n/metrics-i18n.ts', 1),
+      hunk('apps/web/lib/i18n/locales/en/home.ts', 1),
+      hunk('apps/web/lib/i18n/locales/en/metrics.ts', 1),
       hunk('apps/web/lib/i18n/provider.tsx', 1),
-      hunk('apps/web/lib/i18n/publishing-accounts.ts', 1),
+      hunk('apps/web/lib/i18n/locales/en/publishing-accounts.ts', 1),
       hunk('apps/web/app/login/page.tsx', 1),
     ].join('');
     const paths = parseChangedRanges(diff).map((entry) => entry.path);
     assert.deepEqual(paths, [
-      'apps/web/lib/i18n/en.ts',
-      'apps/web/lib/i18n/metrics-i18n.ts',
+      'apps/web/lib/i18n/locales/en/home.ts',
+      'apps/web/lib/i18n/locales/en/metrics.ts',
       'apps/web/lib/i18n/provider.tsx',
-      'apps/web/lib/i18n/publishing-accounts.ts',
+      'apps/web/lib/i18n/locales/en/publishing-accounts.ts',
       'apps/web/app/login/page.tsx',
     ]);
   });
 
   it('the mutate list drops the copy tables and keeps the code modules', () => {
     const runGit = () => [
-      hunk('apps/web/lib/i18n/en.ts', 1),
+      hunk('apps/web/lib/i18n/locales/en/home.ts', 1),
       hunk('apps/web/lib/i18n/provider.tsx', 1),
       hunk('apps/web/app/login/page.tsx', 1),
     ].join('');
@@ -322,7 +322,7 @@ describe('runForScope — the scope the mutation job calls', () => {
   };
 
   it('drops the copy tables and keeps the code modules', async () => {
-    const diff = [hunk('apps/web/lib/i18n/en.ts', 1), hunk('apps/web/app/login/page.tsx', 1)].join('');
+    const diff = [hunk('apps/web/lib/i18n/locales/en/home.ts', 1), hunk('apps/web/app/login/page.tsx', 1)].join('');
     const result = await runForScope({
       base: 'origin/main',
       head: 'HEAD',

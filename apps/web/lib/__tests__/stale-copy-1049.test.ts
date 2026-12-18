@@ -13,7 +13,7 @@ function readRepoFile(relative: string): string {
 
 const STALE_PHRASES: ReadonlyArray<{ file: string; phrases: readonly string[] }> = [
   {
-    file: 'apps/web/lib/i18n/en.ts',
+    file: 'apps/web/lib/i18n/locales/en/home.ts',
     phrases: [
       'In approval mode',
       'whatever the agent prepares waits for you',
@@ -21,28 +21,35 @@ const STALE_PHRASES: ReadonlyArray<{ file: string; phrases: readonly string[] }>
     ],
   },
   {
-    file: 'apps/web/lib/i18n/pt.ts',
+    file: 'apps/web/lib/i18n/locales/pt/home.ts',
     phrases: ['No modo de aprovação, o que o agente prepara', 'um humano aprova antes de agendar'],
   },
   {
-    file: 'apps/web/lib/i18n/onboarding-i18n.ts',
+    file: 'apps/web/lib/i18n/locales/en/onboarding.ts',
     phrases: [
       'With approval on for the key',
       'nothing publishes until you approve',
-      'Com aprovação ligada na chave',
     ],
   },
   {
-    file: 'apps/web/lib/i18n/api-keys-i18n-en.ts',
+    file: 'apps/web/lib/i18n/locales/pt/onboarding.ts',
+    phrases: ['Com aprovação ligada na chave'],
+  },
+  {
+    file: 'apps/web/lib/i18n/locales/en/api-keys.ts',
     phrases: ['whether publishing needs your approval', 'personas and approval mode'],
   },
   {
-    file: 'apps/web/lib/i18n/api-keys-i18n-pt.ts',
+    file: 'apps/web/lib/i18n/locales/pt/api-keys.ts',
     phrases: ['se publicar precisa da sua aprovação', 'Edite as personas e o modo de aprovação'],
   },
   {
-    file: 'apps/web/lib/i18n/approval-review-i18n.ts',
-    phrases: ['created with an API key in approval mode', 'criados por chave de API em modo de aprovação'],
+    file: 'apps/web/lib/i18n/locales/en/approval-review.ts',
+    phrases: ['created with an API key in approval mode'],
+  },
+  {
+    file: 'apps/web/lib/i18n/locales/pt/approval-review.ts',
+    phrases: ['criados por chave de API em modo de aprovação'],
   },
   {
     file: 'apps/web/lib/mcp-install-prompt.ts',

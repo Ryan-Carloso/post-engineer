@@ -25,6 +25,25 @@ describe('i18n dictionaries', () => {
   });
 
 
+  it('keeps the same interpolation placeholders in every key of both locales', () => {
+    const placeholdersOf = (value: unknown): string[] => {
+      if (typeof value === 'string') {
+        return [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+      }
+      if (Array.isArray(value)) {
+        return value.flatMap((item) => placeholdersOf(item)).sort();
+      }
+      return [];
+    };
+    for (const section of Object.keys(ptDictionary) as Array<keyof typeof ptDictionary>) {
+      const ptSection = ptDictionary[section] as Record<string, unknown>;
+      const enSection = enDictionary[section] as unknown as Record<string, unknown>;
+      for (const key of Object.keys(ptSection)) {
+        expect(placeholdersOf(enSection[key]), `en ${String(section)}.${key}`).toEqual(placeholdersOf(ptSection[key]));
+      }
+    }
+  });
+
   it('sends metrics readers to the networks destination by its nav name in both locales', () => {
     for (const dictionary of [ptDictionary, enDictionary]) {
       const destination = dictionary.nav.accounts;

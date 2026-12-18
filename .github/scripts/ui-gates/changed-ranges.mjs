@@ -15,9 +15,7 @@ function arg(name) {
 
 export function isI18nStringTablePath(repoPath) {
   if (!repoPath.startsWith('apps/web/lib/i18n/')) return false;
-  const name = repoPath.slice('apps/web/lib/i18n/'.length);
-  if (name.includes('/')) return false;
-  return name === 'en.ts' || name === 'pt.ts' || /-i18n(-[a-z]{2})?\.ts$/.test(name);
+  return /^apps\/web\/lib\/i18n\/locales\/(en|pt)\/[^/]+\.ts$/.test(repoPath);
 }
 
 export function isTestishPath(repoPath) {
