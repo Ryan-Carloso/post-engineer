@@ -9,7 +9,7 @@ import { signWakeup } from './signing';
 
 export const RECORD_STORAGE_KEY = 'wakeup';
 
-export interface ScheduledWakeup {
+interface ScheduledWakeup {
   key: string;
   at: number;
   version: number;

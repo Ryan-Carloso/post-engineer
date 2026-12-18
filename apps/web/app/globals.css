@@ -235,14 +235,6 @@
   --color-event-red-bg: var(--event-red-bg);
   --color-event-red-border: var(--event-red-border);
   --color-event-red: var(--event-red);
-  @keyframes column-highlight-fade {
-  from {
-    background-color: #602c2b;
-    }
-  to {
-    background-color: transparent;
-    }
-  }
   @keyframes calendar-loading-slide {
   from {
     transform: translateX(-100%);
@@ -332,10 +324,6 @@ input {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
-  .column-highlight {
-    animation: none;
-    background-color: #602c2b;
-  }
   .calendar-loading-bar {
     width: 100%;
     opacity: 0.5;
@@ -383,16 +371,6 @@ input {
   .published-success-dot { animation: none; }
 }
 
-@utility scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-  .column-highlight {
-    animation: column-highlight-fade 2s ease-out forwards;
-}
   .calendar-loading-bar {
     width: 33.333%;
     animation: calendar-loading-slide 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
