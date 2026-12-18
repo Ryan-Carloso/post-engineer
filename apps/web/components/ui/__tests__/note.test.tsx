@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import { TriangleAlert } from 'lucide-react';
+
 import { Note } from '../note';
 
 describe('Note', () => {
@@ -37,5 +39,25 @@ describe('Note', () => {
     render(<Note title="Aviso" message="Texto." onDismiss={onDismiss} dismissLabel="Fechar" />);
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it('renders the compact warning shell used by docs and composer notes', () => {
+    render(<Note size="compact" message="Nota compacta." testId="note" className="mt-5" />);
+    const note = screen.getByTestId('note');
+    expect(note.className).toContain('rounded-xl');
+    expect(note.className).toContain('border-warning/30');
+    expect(note.className).toContain('p-3');
+    expect(note.className).toContain('text-xs');
+    expect(note.className).toContain('mt-5');
+    expect(screen.getByText('Nota compacta.')).toBeTruthy();
+  });
+
+  it('renders a compact note with a leading icon', () => {
+    const { container } = render(
+      <Note size="compact" icon={TriangleAlert} message="Quase duplicado." testId="note" className="mt-4" />,
+    );
+    expect(screen.getByTestId('note').className).toContain('flex');
+    expect(container.querySelector('svg')).not.toBeNull();
+    expect(screen.getByText('Quase duplicado.')).toBeTruthy();
   });
 });

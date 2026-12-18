@@ -7,6 +7,7 @@ import { buildInstallPrompt } from '@/lib/mcp-install-prompt';
 import { useCopyText } from '@/lib/use-copy-text';
 import { whatsappUrl } from '@/lib/public-links';
 import { Button } from '@/components/ui/button';
+import { Note } from '@/components/ui/note';
 import {
   AccountsIcon,
   CalendarIcon,
@@ -123,13 +124,9 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
           </div>
         </details>
 
-        <p data-testid="mcp-prompt-key-note" className="mt-5 rounded-xl border border-warning/30 bg-warning-soft p-3 text-xs leading-5 text-warning">
-          {t('apiKeys.promptKeyNote')}
-        </p>
+        <Note size="compact" testId="mcp-prompt-key-note" className="mt-5" message={t('apiKeys.promptKeyNote')} />
 
-        <p className="mt-3 rounded-xl border border-warning/30 bg-warning-soft p-3 text-xs leading-5 text-warning">
-          {t('apiKeys.docsSecurityNote')}
-        </p>
+        <Note size="compact" className="mt-3" message={t('apiKeys.docsSecurityNote')} />
 
         <a
           href={helpHref}
