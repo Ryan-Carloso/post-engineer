@@ -3,10 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
 const getClaims = vi.hoisted(() => vi.fn());
+const createSupabaseClient = vi.hoisted(() => vi.fn());
 
-vi.mock('@/lib/supabase/client', () => ({
-  createSupabaseClient: () => ({ auth: { getClaims } }),
-}));
+vi.mock('@/lib/supabase/client', () => ({ createSupabaseClient }));
 
 vi.mock('@/components/ui/app-shell', () => ({
   AppShell: ({ children, selfHosted }: { children: React.ReactNode; selfHosted: boolean }) => (
@@ -31,6 +30,8 @@ import NotFound, { metadata } from '../not-found';
 describe('app/not-found', () => {
   beforeEach(() => {
     getClaims.mockReset();
+    createSupabaseClient.mockReset();
+    createSupabaseClient.mockImplementation(() => ({ auth: { getClaims } }));
   });
 
   it('renders the signed-out 404 view without a shell when there is no session', async () => {
@@ -120,6 +121,63 @@ describe('app/not-found', () => {
     await waitFor(() => {
       expect(screen.getByTestId('app-shell')).toHaveAttribute('data-self-hosted', 'true');
     });
+  });
+
+  it('renders signed out and warns when getClaims rejects with a transient error', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    getClaims.mockRejectedValue({ name: 'AuthRetryableFetchError', message: 'secret', status: 503 });
+    render(<NotFound />);
+
+    await waitFor(() => {
+      expect(warnSpy).toHaveBeenCalledWith('[not-found] getClaims failed, rendering signed out', {
+        name: 'AuthRetryableFetchError',
+        status: 503,
+      });
+    });
+    expect(screen.getByTestId('not-found-view')).toHaveAttribute('data-signed-in', 'false');
+    expect(screen.queryByTestId('app-shell')).toBeNull();
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
+  it('does not log when getClaims rejects after unmount', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const deferred = Promise.withResolvers<never>();
+    getClaims.mockReturnValue(deferred.promise);
+    const { unmount } = render(<NotFound />);
+    unmount();
+    deferred.reject({ name: 'AuthApiError', message: 'late', status: 400 });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
+  it('renders signed out when creating the supabase client throws synchronously', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    createSupabaseClient.mockImplementation(() => {
+      throw new Error('missing env secret');
+    });
+    render(<NotFound />);
+
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith('[not-found] getClaims failed, rendering signed out', {
+        name: 'Error',
+        status: null,
+      });
+    });
+    expect(screen.getByTestId('not-found-view')).toHaveAttribute('data-signed-in', 'false');
+    expect(screen.queryByTestId('app-shell')).toBeNull();
+    expect(warnSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
   });
 
   it('keeps the 404 page out of search indexes', () => {

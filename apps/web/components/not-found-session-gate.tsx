@@ -11,15 +11,18 @@ export function NotFoundSessionGate({ selfHosted }: { selfHosted: boolean }): Re
 
   useEffect(() => {
     let cancelled = false;
-    createSupabaseClient()
-      .auth.getClaims()
-      .then(({ data, error }) => {
+    const loadSession = async (): Promise<void> => {
+      try {
+        const { data, error } = await createSupabaseClient().auth.getClaims();
         if (cancelled) return;
         if (error !== null && error.name !== 'AuthSessionMissingError') logSessionError('[not-found]', error);
         const subject: unknown = data?.claims.sub;
         setSignedIn(error === null && typeof subject === 'string' && subject.length > 0);
-      })
-      .catch((error: unknown) => logSessionError('[not-found]', error));
+      } catch (error: unknown) {
+        if (!cancelled) logSessionError('[not-found]', error);
+      }
+    };
+    void loadSession();
     return () => {
       cancelled = true;
     };
