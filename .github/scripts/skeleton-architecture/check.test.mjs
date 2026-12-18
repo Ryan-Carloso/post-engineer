@@ -83,6 +83,7 @@ describe('rule 1: skeleton components take no state-context props', () => {
       'export const DaySkeleton = forwardRef<HTMLDivElement, Props>(({ providerId }, ref) => null);',
       'export const DaySkeleton = memo(function DaySkeleton({ personaId }: { personaId: string }) { return null; });',
       'export const DaySkeleton = memo<Props>(({ selectedDay }) => null);',
+      'export function PostSkeleton<T extends Record<string, unknown>>({ accountId }: { accountId: string }) { return null; }',
     ];
     for (const form of forms) {
       assert.equal(at('apps/web/app/(main)/posts/loading-skeleton.tsx', form).length, 1, form);
