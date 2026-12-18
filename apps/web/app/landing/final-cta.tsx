@@ -4,16 +4,17 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/provider';
+import { LandingSectionHeading } from './section-heading';
 
 export function LandingFinalCta(): ReactNode {
   const { t } = useI18n();
   return (
     <section className="px-5 py-20">
       <div className="mx-auto max-w-5xl rounded-[32px] bg-brand-soft px-6 py-14 text-center ring-1 ring-hairline">
-        <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-          {t('landing.ctaFinalTitle')}
-        </h2>
-        <p className="mx-auto mt-3 max-w-xl text-muted-text">{t('landing.ctaFinalSubtitle')}</p>
+        <LandingSectionHeading
+          title={t('landing.ctaFinalTitle')}
+          description={t('landing.ctaFinalSubtitle')}
+        />
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             href="/login"

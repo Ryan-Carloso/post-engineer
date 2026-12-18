@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Link2, Send, User } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/provider';
+import { LandingSectionHeading } from './section-heading';
 
 const HOW_STEPS = [
   { title: 'how1Title', hint: 'how1Hint', icon: <User className="size-5 text-muted-text" /> },
@@ -15,15 +16,11 @@ export function LandingHowItWorks(): ReactNode {
   return (
     <section id="how" className="scroll-mt-24 bg-linear-to-b from-sunken to-surface py-20">
       <div className="mx-auto max-w-6xl px-5">
-        <div className="text-center">
-          <span className="inline-flex rounded-full bg-brand-soft px-4 py-1.5 text-xs font-semibold tracking-wide text-destructive uppercase">
-            {t('landing.howBadge')}
-          </span>
-          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-            {t('landing.howTitle')}
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-muted-text">{t('landing.howSubtitle')}</p>
-        </div>
+        <LandingSectionHeading
+          eyebrow={t('landing.howBadge')}
+          title={t('landing.howTitle')}
+          description={t('landing.howSubtitle')}
+        />
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {HOW_STEPS.map((step, index) => (
             <div

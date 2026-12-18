@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
+import { LandingSectionHeading } from './section-heading';
 
 const COMPETITORS = [
   { label: 'Postiz', href: 'https://postiz.com/pricing' },
@@ -39,17 +40,11 @@ export function LandingComparison(): ReactNode {
   return (
     <section id="compare" className="scroll-mt-24 bg-card py-20">
       <div className="mx-auto max-w-6xl px-5">
-        <div className="text-center">
-          <span className="inline-flex rounded-full bg-brand-soft px-4 py-1.5 text-xs font-semibold tracking-wide text-destructive uppercase">
-            {t('landing.comparisonBadge')}
-          </span>
-          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-            {t('landing.comparisonTitle')}
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-muted-text">
-            {t('landing.comparisonSubtitle')}
-          </p>
-        </div>
+        <LandingSectionHeading
+          eyebrow={t('landing.comparisonBadge')}
+          title={t('landing.comparisonTitle')}
+          description={t('landing.comparisonSubtitle')}
+        />
         <p className="mt-8 text-center text-xs text-faint sm:hidden">
           {t('landing.comparisonSwipe')}
         </p>

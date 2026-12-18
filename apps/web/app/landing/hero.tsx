@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/provider';
 import { PersonaMockup } from './persona-mockup';
+import { LandingEyebrow } from './section-heading';
 
 const CHECKS = ['check1', 'check2', 'check3'] as const;
 
@@ -14,9 +15,7 @@ export function LandingHero(): ReactNode {
     <section className="relative overflow-hidden bg-linear-to-b from-card to-surface">
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 lg:grid-cols-2 lg:py-24">
         <div>
-          <span className="inline-flex rounded-full bg-brand-soft px-4 py-1.5 text-xs font-semibold text-destructive">
-            {t('landing.badge')}
-          </span>
+          <LandingEyebrow>{t('landing.badge')}</LandingEyebrow>
           <h1 className="leading-1.1 mt-5 text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">
             {t('landing.title')}
           </h1>
