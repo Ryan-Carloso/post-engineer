@@ -620,13 +620,13 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">17/17 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">17/17 infos</a><span class="filter-pill ok" aria-disabled="true">143 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">19/19 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">19/19 infos</a><span class="filter-pill ok" aria-disabled="true">152 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.3s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.7s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -959,6 +959,353 @@ import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts
   </div>
 </article>
 <article
+  id="data-bound-api-keys-e-sessão"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="APIkeysesessão">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> APIkeysesessão</h2>
+      <div class="badges">
+        <label for="c-1-data-bound-api-keys-e-sess-o-err" class="badge err as-toggle">API error</label>
+        <label for="c-1-data-bound-api-keys-e-sess-o-info" class="badge info as-toggle">1 info</label>
+        <label for="c-1-data-bound-api-keys-e-sess-o-stories" class="badge ok as-toggle">6 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/data-bound.stories.tsx">data-bound-api-keys-e-sessão · ./stories/data-bound.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-1-data-bound-api-keys-e-sess-o-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-1-data-bound-api-keys-e-sess-o-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-1-data-bound-api-keys-e-sess-o-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/data-bound.stories.tsx: (16:0)
+&gt; 16 | const meta = {
+     | ^
+
+./stories/data-bound.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useQueryClient } from &#39;@tanstack/react-query&#39;;
+import { useState, type ReactNode } from &#39;react&#39;;
+
+import { CalendarProvider } from &#39;@/components/calendar-provider&#39;;
+import { MonthView } from &#39;@/components/month-view&#39;;
+import ApiKeyPermissionsForm from &#39;@/components/ui/api-key-permissions-form&#39;;
+import ApiKeysSection from &#39;@/components/ui/api-keys-section&#39;;
+import ApiKeysTable from &#39;@/components/ui/api-keys-table&#39;;
+import { AccountPanel } from &#39;@/components/ui/account-panel&#39;;
+import { AppShell } from &#39;@/components/ui/app-shell&#39;;
+import type { ApiKeyItem } from &#39;@/lib/api-keys-client&#39;;
+import type { CalendarEvent } from &#39;@/components/calendar-types&#39;;
+import { ptBR } from &#39;date-fns/locale&#39;;
+
+const meta = {
+  title: &#39;Data-bound/API keys e sessão&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const PERSONAS = [
+  { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; },
+  { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; },
+];
+
+const KEYS: ApiKeyItem[] = [
+  {
+    id: &#39;key-1&#39;, name: &#39;Deploy&#39;, keyPrefix: &#39;pe_live_ab12&#39;, personaIds: [&#39;persona-ana&#39;],
+    createdAt: &#39;2026-12-01T12:00:00.000Z&#39;, lastUsedAt: &#39;2026-12-10T12:00:00.000Z&#39;, revokedAt: null,
+  },
+  {
+    id: &#39;key-2&#39;, name: &#39;Todas as personas&#39;, keyPrefix: &#39;pe_live_cd34&#39;, personaIds: null,
+    createdAt: &#39;2026-12-02T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
+  },
+  {
+    id: &#39;key-3&#39;, name: &#39;Nenhuma persona&#39;, keyPrefix: &#39;pe_live_ef56&#39;, personaIds: [],
+    createdAt: &#39;2026-12-03T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
+  },
+  {
+    id: &#39;key-4&#39;, name: &#39;Revogada&#39;, keyPrefix: &#39;pe_live_gh78&#39;, personaIds: [&#39;persona-bea&#39;],
+    createdAt: &#39;2026-11-01T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: &#39;2026-12-05T12:00:00.000Z&#39;,
+  },
+];
+
+export const ApiKeysSectionStory: StoryObj = {
+  name: &#39;ApiKeysSection (API mock)&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;ApiKeysSection onKeyCreated={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const ApiKeysTableStory: StoryObj = {
+  name: &#39;ApiKeysTable&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type FormArgs = { mode: &#39;create&#39; | &#39;edit&#39;; pending: boolean; failed: boolean };
+export const PermissionsForm: StoryObj&lt;FormArgs&gt; = {
+  name: &#39;ApiKeyPermissionsForm&#39;,
+  args: { mode: &#39;create&#39;, pending: false, failed: false },
+  argTypes: {
+    mode: { control: &#39;select&#39;, options: [&#39;create&#39;, &#39;edit&#39;] },
+    pending: { control: &#39;boolean&#39; },
+    failed: { control: &#39;boolean&#39; },
+  },
+  render: ({ mode, pending, failed }) =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;ApiKeyPermissionsForm
+        mode={mode}
+        personas={PERSONAS}
+        personasLoading={false}
+        personasLoadFailed={false}
+        initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
+        initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
+        pending={pending}
+        failed={failed}
+        onSubmit={() =&gt; undefined}
+        onCancel={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const SESSION_USER = {
+  id: &#39;user-storybook&#39;,
+  email: &#39;voce@exemplo.com&#39;,
+  user_metadata: { name: &#39;Ana Criadora&#39;, avatar_url: &#39;https://avatars.githubusercontent.com/u/1?v=4&#39; },
+};
+
+function WithMockSession({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  useState(() =&gt; {
+    queryClient.setQueryData([&#39;session&#39;], SESSION_USER);
+    return true;
+  });
+  return &lt;&gt;{children}&lt;/&gt;;
+}
+
+type PanelArgs = { compact: boolean; showVersionBadge: boolean; hideSidebarApiKeysRow: boolean };
+export const AccountPanelStory: StoryObj&lt;PanelArgs&gt; = {
+  name: &#39;AccountPanel (sessão mock)&#39;,
+  args: { compact: false, showVersionBadge: true, hideSidebarApiKeysRow: false },
+  argTypes: {
+    compact: { control: &#39;boolean&#39; },
+    showVersionBadge: { control: &#39;boolean&#39; },
+    hideSidebarApiKeysRow: { control: &#39;boolean&#39; },
+  },
+  render: ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+    &lt;WithMockSession&gt;
+      &lt;div style={{ maxWidth: 360 }}&gt;
+        &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+      &lt;/div&gt;
+    &lt;/WithMockSession&gt;
+  ),
+};
+
+export const AppShellStory: StoryObj = {
+  name: &#39;AppShell (sessão + gate mock)&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; (
+    &lt;WithMockSession&gt;
+      &lt;AppShell&gt;
+        &lt;div className=&quot;space-y-3&quot;&gt;
+          &lt;h1 className=&quot;text-2xl font-bold tracking-tight text-ink&quot;&gt;Conteúdo da página&lt;/h1&gt;
+          &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Sidebar, navegação mobile e painel de conta com mocks dedicados.&lt;/p&gt;
+        &lt;/div&gt;
+      &lt;/AppShell&gt;
+    &lt;/WithMockSession&gt;
+  ),
+};
+
+function dayAt(offsetDays: number, hour: number): Date {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  date.setHours(hour, 0, 0, 0);
+  return date;
+}
+
+const EVENTS: CalendarEvent[] = [
+  { id: &#39;evt-1&#39;, title: &#39;Vídeo da manhã&#39;, start: dayAt(0, 10), end: dayAt(0, 11) },
+  { id: &#39;evt-2&#39;, title: &#39;Revisão com Ana&#39;, start: dayAt(2, 14), end: dayAt(2, 15), statusNote: &#39;Aguardando aprovação&#39; },
+  { id: &#39;evt-3&#39;, title: &#39;Post agendado&#39;, start: dayAt(5, 9), end: dayAt(5, 10) },
+];
+
+export const CalendarMonth: StoryObj = {
+  name: &#39;Calendar provider + MonthView&#39;,
+  parameters: { layout: &#39;padded&#39; },
+  render: () =&gt; (
+    &lt;CalendarProvider events={EVENTS} view=&quot;month&quot; date={new Date()} locale={ptBR} hourCycle={24} createEvent={() =&gt; null}&gt;
+      &lt;MonthView showEventPopover={false} /&gt;
+    &lt;/CalendarProvider&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { AccountPanel } from '@/components/ui/account-panel';
+import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
+import ApiKeysSection from '@/components/ui/api-keys-section';
+import ApiKeysTable from '@/components/ui/api-keys-table';
+import { AppShell } from '@/components/ui/app-shell';
+import { CalendarProvider } from '@/components/calendar-provider';
+import { MonthView } from '@/components/month-view';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeysSection (API mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeysSectionStory = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;ApiKeysSection onKeyCreated={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeysTable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeysTableStory = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeyPermissionsForm</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PermissionsForm = ({ mode, pending, failed }) =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;ApiKeyPermissionsForm
+      mode={mode}
+      personas={PERSONAS}
+      personasLoading={false}
+      personasLoadFailed={false}
+      initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
+      initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
+      pending={pending}
+      failed={failed}
+      onSubmit={() =&gt; undefined}
+      onCancel={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountPanel (sessão mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountPanelStory = ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+  &lt;WithMockSession&gt;
+    &lt;div style={{ maxWidth: 360 }}&gt;
+      &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+    &lt;/div&gt;
+  &lt;/WithMockSession&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AppShell (sessão + gate mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AppShellStory = () =&gt; (
+  &lt;WithMockSession&gt;
+    &lt;AppShell&gt;
+      &lt;div className=&quot;space-y-3&quot;&gt;
+        &lt;h1 className=&quot;text-2xl font-bold tracking-tight text-ink&quot;&gt;Conteúdo da página&lt;/h1&gt;
+        &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Sidebar, navegação mobile e painel de conta com mocks dedicados.&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/AppShell&gt;
+  &lt;/WithMockSession&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Calendar provider + MonthView</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CalendarMonth = () =&gt; (
+  &lt;CalendarProvider events={EVENTS} view=&quot;month&quot; date={new Date()} locale={ptBR} hourCycle={24} createEvent={() =&gt; null}&gt;
+    &lt;MonthView showEventPopover={false} /&gt;
+  &lt;/CalendarProvider&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
   id="skeletons-blocks"
   class="card 
   has-error
@@ -973,9 +1320,9 @@ import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Blocks</h2>
       <div class="badges">
-        <label for="c-1-skeletons-blocks-err" class="badge err as-toggle">API error</label>
-        <label for="c-1-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-1-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-2-skeletons-blocks-err" class="badge err as-toggle">API error</label>
+        <label for="c-2-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
+        <label for="c-2-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -987,9 +1334,9 @@ import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-1-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-1-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-1-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-2-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-2-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-2-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -1253,9 +1600,9 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Components</h2>
       <div class="badges">
-        <label for="c-2-components-err" class="badge err as-toggle">API error</label>
-        <label for="c-2-components-info" class="badge info as-toggle">1 info</label>
-        <label for="c-2-components-stories" class="badge ok as-toggle">7 stories</label>
+        <label for="c-3-components-err" class="badge err as-toggle">API error</label>
+        <label for="c-3-components-info" class="badge info as-toggle">1 info</label>
+        <label for="c-3-components-stories" class="badge ok as-toggle">7 stories</label>
         
         
       </div>
@@ -1267,9 +1614,9 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-2-components-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-2-components-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-2-components-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-3-components-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-3-components-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-3-components-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -1518,9 +1865,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Coverage</h2>
       <div class="badges">
-        <label for="c-3-welcome-coverage-err" class="badge err as-toggle">API error</label>
-        <label for="c-3-welcome-coverage-info" class="badge info as-toggle">2 infos</label>
-        <label for="c-3-welcome-coverage-stories" class="badge ok as-toggle">1 story</label>
+        <label for="c-4-welcome-coverage-err" class="badge err as-toggle">API error</label>
+        <label for="c-4-welcome-coverage-info" class="badge info as-toggle">2 infos</label>
+        <label for="c-4-welcome-coverage-stories" class="badge ok as-toggle">1 story</label>
         
         
       </div>
@@ -1532,9 +1879,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-3-welcome-coverage-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-3-welcome-coverage-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-3-welcome-coverage-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-4-welcome-coverage-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-4-welcome-coverage-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-4-welcome-coverage-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -1561,16 +1908,17 @@ const meta = {
 export default meta;
 
 const QUEUE = [
-  &#39;landing — extrair seções inline de app/landing/page.tsx&#39;,
-  &#39;login — página e estados de erro&#39;,
-  &#39;(main) posts — calendário, posts/new, posts/[id], posts/review, posts/scripts&#39;,
-  &#39;(main) accounts e account — seções por provedor&#39;,
-  &#39;(main) personas e personas/[id]/[step] — editor e pipeline&#39;,
-  &#39;(main) persona — editor legado&#39;,
-  &#39;(main) metrics — dashboard e gráficos&#39;,
-  &#39;recipes e recipes/[slug]&#39;,
-  &#39;docs e help — DocArticle&#39;,
-  &#39;oauth/consent, privacy e terms — LegalPage&#39;,
+  &#39;landing — seções extraídas e stories em Pages/Landing&#39;,
+  &#39;login — chrome, OAuth e senha em Pages/Login&#39;,
+  &#39;(main) posts — detalhe extraído e avisos em Pages/Posts&#39;,
+  &#39;(main) accounts e account — seções por provedor em Pages/Accounts&#39;,
+  &#39;(main) personas e personas/[id]/[step] — lista e kit em Pages/Personas&#39;,
+  &#39;(main) persona — editor legado em Pages/Persona editor&#39;,
+  &#39;(main) metrics — folhas de gráfico e tabelas em Pages/Metrics&#39;,
+  &#39;recipes e recipes/[slug] — hub e linhas em Pages/Recipes&#39;,
+  &#39;docs e help — DocArticle e DocsFrame em Pages/Docs e Help&#39;,
+  &#39;oauth/consent, privacy e terms — Pages/Legal e Consent&#39;,
+  &#39;componentes presos a dados/sessão — api-keys, app-shell, account-panel e calendário em Data-bound, com mocks dedicados de API e sessão&#39;,
 ];
 
 const COVERED = [
@@ -1605,14 +1953,14 @@ export const Coverage: StoryObj = {
         &lt;/ul&gt;
       &lt;/div&gt;
       &lt;div&gt;
-        &lt;h2 className=&quot;text-base font-semibold text-primary&quot;&gt;Fila: um PR por página&lt;/h2&gt;
+        &lt;h2 className=&quot;text-base font-semibold text-primary&quot;&gt;Um PR por página&lt;/h2&gt;
         &lt;ol className=&quot;mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground&quot;&gt;
           {QUEUE.map((item) =&gt; (
             &lt;li key={item}&gt;{item}&lt;/li&gt;
           ))}
         &lt;/ol&gt;
         &lt;p className=&quot;mt-2 text-sm text-muted-text&quot;&gt;
-          Cada PR de página extrai as peças inline para componentes nomeados, adiciona as stories delas e mantém o
+          Cada PR de página extraiu as peças inline para componentes nomeados, adicionou as stories delas e manteve o
           comportamento igual, com testes verdes.
         &lt;/p&gt;
       &lt;/div&gt;
@@ -1671,14 +2019,14 @@ export const Coverage: StoryObj = {
       &lt;/ul&gt;
     &lt;/div&gt;
     &lt;div&gt;
-      &lt;h2 className=&quot;text-base font-semibold text-primary&quot;&gt;Fila: um PR por página&lt;/h2&gt;
+      &lt;h2 className=&quot;text-base font-semibold text-primary&quot;&gt;Um PR por página&lt;/h2&gt;
       &lt;ol className=&quot;mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground&quot;&gt;
         {QUEUE.map((item) =&gt; (
           &lt;li key={item}&gt;{item}&lt;/li&gt;
         ))}
       &lt;/ol&gt;
       &lt;p className=&quot;mt-2 text-sm text-muted-text&quot;&gt;
-        Cada PR de página extrai as peças inline para componentes nomeados, adiciona as stories delas e mantém o
+        Cada PR de página extraiu as peças inline para componentes nomeados, adicionou as stories delas e manteve o
         comportamento igual, com testes verdes.
       &lt;/p&gt;
     &lt;/div&gt;
@@ -1706,9 +2054,9 @@ export const Coverage: StoryObj = {
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Data</h2>
       <div class="badges">
-        <label for="c-4-ui-data-err" class="badge err as-toggle">API error</label>
-        <label for="c-4-ui-data-info" class="badge info as-toggle">1 info</label>
-        <label for="c-4-ui-data-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-5-ui-data-err" class="badge err as-toggle">API error</label>
+        <label for="c-5-ui-data-info" class="badge info as-toggle">1 info</label>
+        <label for="c-5-ui-data-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -1720,9 +2068,9 @@ export const Coverage: StoryObj = {
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-4-ui-data-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-4-ui-data-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-4-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-5-ui-data-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-5-ui-data-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-5-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2208,9 +2556,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
     <div class="title">
       <h2><span class="status-dot dot-err"></span> DocseHelp</h2>
       <div class="badges">
-        <label for="c-5-pages-docs-e-help-err" class="badge err as-toggle">API error</label>
-        <label for="c-5-pages-docs-e-help-info" class="badge info as-toggle">1 info</label>
-        <label for="c-5-pages-docs-e-help-stories" class="badge ok as-toggle">4 stories</label>
+        <label for="c-6-pages-docs-e-help-err" class="badge err as-toggle">API error</label>
+        <label for="c-6-pages-docs-e-help-info" class="badge info as-toggle">1 info</label>
+        <label for="c-6-pages-docs-e-help-stories" class="badge ok as-toggle">4 stories</label>
         
         
       </div>
@@ -2222,9 +2570,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-5-pages-docs-e-help-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-5-pages-docs-e-help-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-5-pages-docs-e-help-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-6-pages-docs-e-help-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-6-pages-docs-e-help-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-6-pages-docs-e-help-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2418,9 +2766,9 @@ import DocsFrame from '@/components/docs-frame';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Form</h2>
       <div class="badges">
-        <label for="c-6-ui-form-err" class="badge err as-toggle">API error</label>
-        <label for="c-6-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-6-ui-form-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-7-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-7-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-7-ui-form-stories" class="badge ok as-toggle">5 stories</label>
         
         
       </div>
@@ -2432,9 +2780,9 @@ import DocsFrame from '@/components/docs-frame';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-6-ui-form-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-6-ui-form-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-6-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-7-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-7-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-7-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2772,9 +3120,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Landing</h2>
       <div class="badges">
-        <label for="c-7-pages-landing-err" class="badge err as-toggle">API error</label>
-        <label for="c-7-pages-landing-info" class="badge info as-toggle">1 info</label>
-        <label for="c-7-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-8-pages-landing-err" class="badge err as-toggle">API error</label>
+        <label for="c-8-pages-landing-info" class="badge info as-toggle">1 info</label>
+        <label for="c-8-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -2786,9 +3134,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-7-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-7-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-7-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-8-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-8-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-8-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3013,6 +3361,165 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
   </div>
 </article>
 <article
+  id="pages-legal-e-consent"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="LegaleConsent">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> LegaleConsent</h2>
+      <div class="badges">
+        <label for="c-9-pages-legal-e-consent-err" class="badge err as-toggle">API error</label>
+        <label for="c-9-pages-legal-e-consent-info" class="badge info as-toggle">1 info</label>
+        <label for="c-9-pages-legal-e-consent-stories" class="badge ok as-toggle">3 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/legal.stories.tsx">pages-legal-e-consent · ./stories/legal.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-9-pages-legal-e-consent-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-9-pages-legal-e-consent-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-9-pages-legal-e-consent-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/legal.stories.tsx: (6:0)
+&gt; 6 | const meta = {
+    | ^
+
+./stories/legal.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import { OAuthConsentCard } from &#39;@/app/oauth/consent/consent-card&#39;;
+import LegalPage from &#39;@/components/legal-page&#39;;
+
+const meta = {
+  title: &#39;Pages/Legal e Consent&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+type ConsentArgs = { displayName: string; email: string; scopeCount: number };
+export const Consent: StoryObj&lt;ConsentArgs&gt; = {
+  name: &#39;OAuthConsentCard&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  args: { displayName: &#39;Meu App&#39;, email: &#39;voce@exemplo.com&#39;, scopeCount: 2 },
+  argTypes: {
+    displayName: { control: &#39;text&#39; },
+    email: { control: &#39;text&#39; },
+    scopeCount: { control: { type: &#39;number&#39;, min: 0, max: 4, step: 1 } },
+  },
+  render: ({ displayName, email, scopeCount }) =&gt; (
+    &lt;OAuthConsentCard
+      token=&quot;token-de-exemplo&quot;
+      displayName={displayName}
+      email={email}
+      scopes={[&#39;personas:read&#39;, &#39;posts:publish&#39;, &#39;posts:schedule&#39;, &#39;accounts:read&#39;].slice(0, scopeCount)}
+    /&gt;
+  ),
+};
+
+export const Privacy: StoryObj = {
+  name: &#39;Privacy (LegalPage)&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; &lt;LegalPage titleKey=&quot;legal.privacyTitle&quot; updatedKey=&quot;legal.privacyUpdated&quot; bodyKey=&quot;legal.privacyBody&quot; /&gt;,
+};
+
+export const Terms: StoryObj = {
+  name: &#39;Terms (LegalPage)&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; &lt;LegalPage titleKey=&quot;legal.termsTitle&quot; updatedKey=&quot;legal.termsUpdated&quot; bodyKey=&quot;legal.termsBody&quot; /&gt;,
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import LegalPage from '@/components/legal-page';
+import { OAuthConsentCard } from '@/app/oauth/consent/consent-card';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">OAuthConsentCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Consent = ({ displayName, email, scopeCount }) =&gt; (
+  &lt;OAuthConsentCard
+    token=&quot;token-de-exemplo&quot;
+    displayName={displayName}
+    email={email}
+    scopes={[&#39;personas:read&#39;, &#39;posts:publish&#39;, &#39;posts:schedule&#39;, &#39;accounts:read&#39;].slice(0, scopeCount)}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Privacy (LegalPage)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Privacy = () =&gt; &lt;LegalPage titleKey=&quot;legal.privacyTitle&quot; updatedKey=&quot;legal.privacyUpdated&quot; bodyKey=&quot;legal.privacyBody&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Terms (LegalPage)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Terms = () =&gt; &lt;LegalPage titleKey=&quot;legal.termsTitle&quot; updatedKey=&quot;legal.termsUpdated&quot; bodyKey=&quot;legal.termsBody&quot; /&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
   id="pages-login"
   class="card 
   has-error
@@ -3027,9 +3534,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Login</h2>
       <div class="badges">
-        <label for="c-8-pages-login-err" class="badge err as-toggle">API error</label>
-        <label for="c-8-pages-login-info" class="badge info as-toggle">1 info</label>
-        <label for="c-8-pages-login-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-10-pages-login-err" class="badge err as-toggle">API error</label>
+        <label for="c-10-pages-login-info" class="badge info as-toggle">1 info</label>
+        <label for="c-10-pages-login-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -3041,9 +3548,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-8-pages-login-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-8-pages-login-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-8-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-10-pages-login-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-10-pages-login-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-10-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3335,9 +3842,9 @@ import { Suspense } from 'react';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Metrics</h2>
       <div class="badges">
-        <label for="c-9-pages-metrics-err" class="badge err as-toggle">API error</label>
-        <label for="c-9-pages-metrics-info" class="badge info as-toggle">1 info</label>
-        <label for="c-9-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
+        <label for="c-11-pages-metrics-err" class="badge err as-toggle">API error</label>
+        <label for="c-11-pages-metrics-info" class="badge info as-toggle">1 info</label>
+        <label for="c-11-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
         
         
       </div>
@@ -3349,9 +3856,9 @@ import { Suspense } from 'react';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-9-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-9-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-9-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-11-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-11-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-11-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3757,9 +4264,9 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-10-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-10-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-10-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-12-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-12-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-12-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -3771,9 +4278,9 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-10-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-10-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-10-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-12-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-12-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-12-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4222,9 +4729,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personaeditor</h2>
       <div class="badges">
-        <label for="c-11-pages-persona-editor-err" class="badge err as-toggle">API error</label>
-        <label for="c-11-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
-        <label for="c-11-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
+        <label for="c-13-pages-persona-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-13-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-13-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
         
         
       </div>
@@ -4236,9 +4743,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-11-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-11-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-11-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-13-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-13-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-13-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4467,9 +4974,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personas</h2>
       <div class="badges">
-        <label for="c-12-pages-personas-err" class="badge err as-toggle">API error</label>
-        <label for="c-12-pages-personas-info" class="badge info as-toggle">1 info</label>
-        <label for="c-12-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-14-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-14-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-14-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -4481,9 +4988,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-12-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-12-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-12-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-14-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-14-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-14-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4790,9 +5297,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-13-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-13-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-13-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-15-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-15-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-15-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -4804,9 +5311,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-13-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-13-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-13-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-15-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-15-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-15-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -5133,9 +5640,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-14-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-14-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-14-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-16-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-16-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-16-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -5147,9 +5654,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-14-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-14-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-14-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-16-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-16-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-16-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -5510,9 +6017,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Recipes</h2>
       <div class="badges">
-        <label for="c-15-pages-recipes-err" class="badge err as-toggle">API error</label>
-        <label for="c-15-pages-recipes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-15-pages-recipes-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-17-pages-recipes-err" class="badge err as-toggle">API error</label>
+        <label for="c-17-pages-recipes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-17-pages-recipes-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -5524,9 +6031,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-15-pages-recipes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-15-pages-recipes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-15-pages-recipes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-17-pages-recipes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-17-pages-recipes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-17-pages-recipes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -5862,9 +6369,9 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-16-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-16-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-16-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-18-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-18-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-18-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -5876,9 +6383,9 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-16-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-16-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-16-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-18-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-18-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-18-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -6109,7 +6616,7 @@ import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';</
           <label for="no-component-found-toggle" class="group-header">
             <span class="caret">▸</span>
             <span class="group-title">No component found</span>
-            <span class="group-count">17</span>
+            <span class="group-count">19</span>
           </label>
           <div class="group-cards">
 <article
@@ -6449,14 +6956,361 @@ import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts
   
   no-doc-error"
   role="listitem"
+  aria-label="APIkeysesessão">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> APIkeysesessão</h2>
+      <div class="badges">
+        <label for="c-error-1-data-bound-api-keys-e-sess-o-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-1-data-bound-api-keys-e-sess-o-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-1-data-bound-api-keys-e-sess-o-stories" class="badge ok as-toggle">6 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/data-bound.stories.tsx">data-bound-api-keys-e-sessão · ./stories/data-bound.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-1-data-bound-api-keys-e-sess-o-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-1-data-bound-api-keys-e-sess-o-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-1-data-bound-api-keys-e-sess-o-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/data-bound.stories.tsx: (16:0)
+&gt; 16 | const meta = {
+     | ^
+
+./stories/data-bound.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useQueryClient } from &#39;@tanstack/react-query&#39;;
+import { useState, type ReactNode } from &#39;react&#39;;
+
+import { CalendarProvider } from &#39;@/components/calendar-provider&#39;;
+import { MonthView } from &#39;@/components/month-view&#39;;
+import ApiKeyPermissionsForm from &#39;@/components/ui/api-key-permissions-form&#39;;
+import ApiKeysSection from &#39;@/components/ui/api-keys-section&#39;;
+import ApiKeysTable from &#39;@/components/ui/api-keys-table&#39;;
+import { AccountPanel } from &#39;@/components/ui/account-panel&#39;;
+import { AppShell } from &#39;@/components/ui/app-shell&#39;;
+import type { ApiKeyItem } from &#39;@/lib/api-keys-client&#39;;
+import type { CalendarEvent } from &#39;@/components/calendar-types&#39;;
+import { ptBR } from &#39;date-fns/locale&#39;;
+
+const meta = {
+  title: &#39;Data-bound/API keys e sessão&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const PERSONAS = [
+  { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; },
+  { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; },
+];
+
+const KEYS: ApiKeyItem[] = [
+  {
+    id: &#39;key-1&#39;, name: &#39;Deploy&#39;, keyPrefix: &#39;pe_live_ab12&#39;, personaIds: [&#39;persona-ana&#39;],
+    createdAt: &#39;2026-12-01T12:00:00.000Z&#39;, lastUsedAt: &#39;2026-12-10T12:00:00.000Z&#39;, revokedAt: null,
+  },
+  {
+    id: &#39;key-2&#39;, name: &#39;Todas as personas&#39;, keyPrefix: &#39;pe_live_cd34&#39;, personaIds: null,
+    createdAt: &#39;2026-12-02T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
+  },
+  {
+    id: &#39;key-3&#39;, name: &#39;Nenhuma persona&#39;, keyPrefix: &#39;pe_live_ef56&#39;, personaIds: [],
+    createdAt: &#39;2026-12-03T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
+  },
+  {
+    id: &#39;key-4&#39;, name: &#39;Revogada&#39;, keyPrefix: &#39;pe_live_gh78&#39;, personaIds: [&#39;persona-bea&#39;],
+    createdAt: &#39;2026-11-01T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: &#39;2026-12-05T12:00:00.000Z&#39;,
+  },
+];
+
+export const ApiKeysSectionStory: StoryObj = {
+  name: &#39;ApiKeysSection (API mock)&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;ApiKeysSection onKeyCreated={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const ApiKeysTableStory: StoryObj = {
+  name: &#39;ApiKeysTable&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type FormArgs = { mode: &#39;create&#39; | &#39;edit&#39;; pending: boolean; failed: boolean };
+export const PermissionsForm: StoryObj&lt;FormArgs&gt; = {
+  name: &#39;ApiKeyPermissionsForm&#39;,
+  args: { mode: &#39;create&#39;, pending: false, failed: false },
+  argTypes: {
+    mode: { control: &#39;select&#39;, options: [&#39;create&#39;, &#39;edit&#39;] },
+    pending: { control: &#39;boolean&#39; },
+    failed: { control: &#39;boolean&#39; },
+  },
+  render: ({ mode, pending, failed }) =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;ApiKeyPermissionsForm
+        mode={mode}
+        personas={PERSONAS}
+        personasLoading={false}
+        personasLoadFailed={false}
+        initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
+        initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
+        pending={pending}
+        failed={failed}
+        onSubmit={() =&gt; undefined}
+        onCancel={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const SESSION_USER = {
+  id: &#39;user-storybook&#39;,
+  email: &#39;voce@exemplo.com&#39;,
+  user_metadata: { name: &#39;Ana Criadora&#39;, avatar_url: &#39;https://avatars.githubusercontent.com/u/1?v=4&#39; },
+};
+
+function WithMockSession({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  useState(() =&gt; {
+    queryClient.setQueryData([&#39;session&#39;], SESSION_USER);
+    return true;
+  });
+  return &lt;&gt;{children}&lt;/&gt;;
+}
+
+type PanelArgs = { compact: boolean; showVersionBadge: boolean; hideSidebarApiKeysRow: boolean };
+export const AccountPanelStory: StoryObj&lt;PanelArgs&gt; = {
+  name: &#39;AccountPanel (sessão mock)&#39;,
+  args: { compact: false, showVersionBadge: true, hideSidebarApiKeysRow: false },
+  argTypes: {
+    compact: { control: &#39;boolean&#39; },
+    showVersionBadge: { control: &#39;boolean&#39; },
+    hideSidebarApiKeysRow: { control: &#39;boolean&#39; },
+  },
+  render: ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+    &lt;WithMockSession&gt;
+      &lt;div style={{ maxWidth: 360 }}&gt;
+        &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+      &lt;/div&gt;
+    &lt;/WithMockSession&gt;
+  ),
+};
+
+export const AppShellStory: StoryObj = {
+  name: &#39;AppShell (sessão + gate mock)&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; (
+    &lt;WithMockSession&gt;
+      &lt;AppShell&gt;
+        &lt;div className=&quot;space-y-3&quot;&gt;
+          &lt;h1 className=&quot;text-2xl font-bold tracking-tight text-ink&quot;&gt;Conteúdo da página&lt;/h1&gt;
+          &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Sidebar, navegação mobile e painel de conta com mocks dedicados.&lt;/p&gt;
+        &lt;/div&gt;
+      &lt;/AppShell&gt;
+    &lt;/WithMockSession&gt;
+  ),
+};
+
+function dayAt(offsetDays: number, hour: number): Date {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  date.setHours(hour, 0, 0, 0);
+  return date;
+}
+
+const EVENTS: CalendarEvent[] = [
+  { id: &#39;evt-1&#39;, title: &#39;Vídeo da manhã&#39;, start: dayAt(0, 10), end: dayAt(0, 11) },
+  { id: &#39;evt-2&#39;, title: &#39;Revisão com Ana&#39;, start: dayAt(2, 14), end: dayAt(2, 15), statusNote: &#39;Aguardando aprovação&#39; },
+  { id: &#39;evt-3&#39;, title: &#39;Post agendado&#39;, start: dayAt(5, 9), end: dayAt(5, 10) },
+];
+
+export const CalendarMonth: StoryObj = {
+  name: &#39;Calendar provider + MonthView&#39;,
+  parameters: { layout: &#39;padded&#39; },
+  render: () =&gt; (
+    &lt;CalendarProvider events={EVENTS} view=&quot;month&quot; date={new Date()} locale={ptBR} hourCycle={24} createEvent={() =&gt; null}&gt;
+      &lt;MonthView showEventPopover={false} /&gt;
+    &lt;/CalendarProvider&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { AccountPanel } from '@/components/ui/account-panel';
+import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
+import ApiKeysSection from '@/components/ui/api-keys-section';
+import ApiKeysTable from '@/components/ui/api-keys-table';
+import { AppShell } from '@/components/ui/app-shell';
+import { CalendarProvider } from '@/components/calendar-provider';
+import { MonthView } from '@/components/month-view';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeysSection (API mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeysSectionStory = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;ApiKeysSection onKeyCreated={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeysTable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeysTableStory = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeyPermissionsForm</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PermissionsForm = ({ mode, pending, failed }) =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;ApiKeyPermissionsForm
+      mode={mode}
+      personas={PERSONAS}
+      personasLoading={false}
+      personasLoadFailed={false}
+      initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
+      initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
+      pending={pending}
+      failed={failed}
+      onSubmit={() =&gt; undefined}
+      onCancel={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountPanel (sessão mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountPanelStory = ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+  &lt;WithMockSession&gt;
+    &lt;div style={{ maxWidth: 360 }}&gt;
+      &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+    &lt;/div&gt;
+  &lt;/WithMockSession&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AppShell (sessão + gate mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AppShellStory = () =&gt; (
+  &lt;WithMockSession&gt;
+    &lt;AppShell&gt;
+      &lt;div className=&quot;space-y-3&quot;&gt;
+        &lt;h1 className=&quot;text-2xl font-bold tracking-tight text-ink&quot;&gt;Conteúdo da página&lt;/h1&gt;
+        &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Sidebar, navegação mobile e painel de conta com mocks dedicados.&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/AppShell&gt;
+  &lt;/WithMockSession&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Calendar provider + MonthView</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CalendarMonth = () =&gt; (
+  &lt;CalendarProvider events={EVENTS} view=&quot;month&quot; date={new Date()} locale={ptBR} hourCycle={24} createEvent={() =&gt; null}&gt;
+    &lt;MonthView showEventPopover={false} /&gt;
+  &lt;/CalendarProvider&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
   aria-label="Blocks">
   <div class="head">
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Blocks</h2>
       <div class="badges">
-        <label for="c-error-1-skeletons-blocks-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-1-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-1-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-error-2-skeletons-blocks-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-2-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-2-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -6468,9 +7322,9 @@ import { ProviderAccountsSection } from '@/app/(main)/accounts/provider-accounts
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-1-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-1-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-1-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-2-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-2-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-2-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -6734,9 +7588,9 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Components</h2>
       <div class="badges">
-        <label for="c-error-2-components-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-2-components-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-2-components-stories" class="badge ok as-toggle">7 stories</label>
+        <label for="c-error-3-components-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-3-components-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-3-components-stories" class="badge ok as-toggle">7 stories</label>
         
         
       </div>
@@ -6748,9 +7602,9 @@ import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-2-components-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-2-components-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-2-components-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-3-components-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-3-components-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-3-components-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -6999,9 +7853,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Coverage</h2>
       <div class="badges">
-        <label for="c-error-3-welcome-coverage-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-3-welcome-coverage-info" class="badge info as-toggle">2 infos</label>
-        <label for="c-error-3-welcome-coverage-stories" class="badge ok as-toggle">1 story</label>
+        <label for="c-error-4-welcome-coverage-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-4-welcome-coverage-info" class="badge info as-toggle">2 infos</label>
+        <label for="c-error-4-welcome-coverage-stories" class="badge ok as-toggle">1 story</label>
         
         
       </div>
@@ -7013,9 +7867,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-3-welcome-coverage-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-3-welcome-coverage-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-3-welcome-coverage-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-4-welcome-coverage-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-4-welcome-coverage-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-4-welcome-coverage-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -7042,16 +7896,17 @@ const meta = {
 export default meta;
 
 const QUEUE = [
-  &#39;landing — extrair seções inline de app/landing/page.tsx&#39;,
-  &#39;login — página e estados de erro&#39;,
-  &#39;(main) posts — calendário, posts/new, posts/[id], posts/review, posts/scripts&#39;,
-  &#39;(main) accounts e account — seções por provedor&#39;,
-  &#39;(main) personas e personas/[id]/[step] — editor e pipeline&#39;,
-  &#39;(main) persona — editor legado&#39;,
-  &#39;(main) metrics — dashboard e gráficos&#39;,
-  &#39;recipes e recipes/[slug]&#39;,
-  &#39;docs e help — DocArticle&#39;,
-  &#39;oauth/consent, privacy e terms — LegalPage&#39;,
+  &#39;landing — seções extraídas e stories em Pages/Landing&#39;,
+  &#39;login — chrome, OAuth e senha em Pages/Login&#39;,
+  &#39;(main) posts — detalhe extraído e avisos em Pages/Posts&#39;,
+  &#39;(main) accounts e account — seções por provedor em Pages/Accounts&#39;,
+  &#39;(main) personas e personas/[id]/[step] — lista e kit em Pages/Personas&#39;,
+  &#39;(main) persona — editor legado em Pages/Persona editor&#39;,
+  &#39;(main) metrics — folhas de gráfico e tabelas em Pages/Metrics&#39;,
+  &#39;recipes e recipes/[slug] — hub e linhas em Pages/Recipes&#39;,
+  &#39;docs e help — DocArticle e DocsFrame em Pages/Docs e Help&#39;,
+  &#39;oauth/consent, privacy e terms — Pages/Legal e Consent&#39;,
+  &#39;componentes presos a dados/sessão — api-keys, app-shell, account-panel e calendário em Data-bound, com mocks dedicados de API e sessão&#39;,
 ];
 
 const COVERED = [
@@ -7086,14 +7941,14 @@ export const Coverage: StoryObj = {
         &lt;/ul&gt;
       &lt;/div&gt;
       &lt;div&gt;
-        &lt;h2 className=&quot;text-base font-semibold text-primary&quot;&gt;Fila: um PR por página&lt;/h2&gt;
+        &lt;h2 className=&quot;text-base font-semibold text-primary&quot;&gt;Um PR por página&lt;/h2&gt;
         &lt;ol className=&quot;mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground&quot;&gt;
           {QUEUE.map((item) =&gt; (
             &lt;li key={item}&gt;{item}&lt;/li&gt;
           ))}
         &lt;/ol&gt;
         &lt;p className=&quot;mt-2 text-sm text-muted-text&quot;&gt;
-          Cada PR de página extrai as peças inline para componentes nomeados, adiciona as stories delas e mantém o
+          Cada PR de página extraiu as peças inline para componentes nomeados, adicionou as stories delas e manteve o
           comportamento igual, com testes verdes.
         &lt;/p&gt;
       &lt;/div&gt;
@@ -7152,14 +8007,14 @@ export const Coverage: StoryObj = {
       &lt;/ul&gt;
     &lt;/div&gt;
     &lt;div&gt;
-      &lt;h2 className=&quot;text-base font-semibold text-primary&quot;&gt;Fila: um PR por página&lt;/h2&gt;
+      &lt;h2 className=&quot;text-base font-semibold text-primary&quot;&gt;Um PR por página&lt;/h2&gt;
       &lt;ol className=&quot;mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground&quot;&gt;
         {QUEUE.map((item) =&gt; (
           &lt;li key={item}&gt;{item}&lt;/li&gt;
         ))}
       &lt;/ol&gt;
       &lt;p className=&quot;mt-2 text-sm text-muted-text&quot;&gt;
-        Cada PR de página extrai as peças inline para componentes nomeados, adiciona as stories delas e mantém o
+        Cada PR de página extraiu as peças inline para componentes nomeados, adicionou as stories delas e manteve o
         comportamento igual, com testes verdes.
       &lt;/p&gt;
     &lt;/div&gt;
@@ -7187,9 +8042,9 @@ export const Coverage: StoryObj = {
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Data</h2>
       <div class="badges">
-        <label for="c-error-4-ui-data-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-4-ui-data-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-4-ui-data-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-error-5-ui-data-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-5-ui-data-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-5-ui-data-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -7201,9 +8056,9 @@ export const Coverage: StoryObj = {
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-4-ui-data-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-4-ui-data-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-4-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-5-ui-data-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-5-ui-data-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-5-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -7689,9 +8544,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
     <div class="title">
       <h2><span class="status-dot dot-err"></span> DocseHelp</h2>
       <div class="badges">
-        <label for="c-error-5-pages-docs-e-help-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-5-pages-docs-e-help-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-5-pages-docs-e-help-stories" class="badge ok as-toggle">4 stories</label>
+        <label for="c-error-6-pages-docs-e-help-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-6-pages-docs-e-help-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-6-pages-docs-e-help-stories" class="badge ok as-toggle">4 stories</label>
         
         
       </div>
@@ -7703,9 +8558,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-5-pages-docs-e-help-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-5-pages-docs-e-help-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-5-pages-docs-e-help-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-6-pages-docs-e-help-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-6-pages-docs-e-help-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-6-pages-docs-e-help-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -7899,9 +8754,9 @@ import DocsFrame from '@/components/docs-frame';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Form</h2>
       <div class="badges">
-        <label for="c-error-6-ui-form-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-6-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-6-ui-form-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-error-7-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-7-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-7-ui-form-stories" class="badge ok as-toggle">5 stories</label>
         
         
       </div>
@@ -7913,9 +8768,9 @@ import DocsFrame from '@/components/docs-frame';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-6-ui-form-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-6-ui-form-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-6-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-7-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-7-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-7-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8253,9 +9108,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Landing</h2>
       <div class="badges">
-        <label for="c-error-7-pages-landing-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-7-pages-landing-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-7-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-error-8-pages-landing-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-8-pages-landing-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-8-pages-landing-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -8267,9 +9122,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-7-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-7-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-7-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-8-pages-landing-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-8-pages-landing-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-8-pages-landing-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8503,14 +9358,173 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
   
   no-doc-error"
   role="listitem"
+  aria-label="LegaleConsent">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> LegaleConsent</h2>
+      <div class="badges">
+        <label for="c-error-9-pages-legal-e-consent-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-9-pages-legal-e-consent-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-9-pages-legal-e-consent-stories" class="badge ok as-toggle">3 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/legal.stories.tsx">pages-legal-e-consent · ./stories/legal.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-9-pages-legal-e-consent-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-9-pages-legal-e-consent-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-9-pages-legal-e-consent-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/legal.stories.tsx: (6:0)
+&gt; 6 | const meta = {
+    | ^
+
+./stories/legal.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import { OAuthConsentCard } from &#39;@/app/oauth/consent/consent-card&#39;;
+import LegalPage from &#39;@/components/legal-page&#39;;
+
+const meta = {
+  title: &#39;Pages/Legal e Consent&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+type ConsentArgs = { displayName: string; email: string; scopeCount: number };
+export const Consent: StoryObj&lt;ConsentArgs&gt; = {
+  name: &#39;OAuthConsentCard&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  args: { displayName: &#39;Meu App&#39;, email: &#39;voce@exemplo.com&#39;, scopeCount: 2 },
+  argTypes: {
+    displayName: { control: &#39;text&#39; },
+    email: { control: &#39;text&#39; },
+    scopeCount: { control: { type: &#39;number&#39;, min: 0, max: 4, step: 1 } },
+  },
+  render: ({ displayName, email, scopeCount }) =&gt; (
+    &lt;OAuthConsentCard
+      token=&quot;token-de-exemplo&quot;
+      displayName={displayName}
+      email={email}
+      scopes={[&#39;personas:read&#39;, &#39;posts:publish&#39;, &#39;posts:schedule&#39;, &#39;accounts:read&#39;].slice(0, scopeCount)}
+    /&gt;
+  ),
+};
+
+export const Privacy: StoryObj = {
+  name: &#39;Privacy (LegalPage)&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; &lt;LegalPage titleKey=&quot;legal.privacyTitle&quot; updatedKey=&quot;legal.privacyUpdated&quot; bodyKey=&quot;legal.privacyBody&quot; /&gt;,
+};
+
+export const Terms: StoryObj = {
+  name: &#39;Terms (LegalPage)&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; &lt;LegalPage titleKey=&quot;legal.termsTitle&quot; updatedKey=&quot;legal.termsUpdated&quot; bodyKey=&quot;legal.termsBody&quot; /&gt;,
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import LegalPage from '@/components/legal-page';
+import { OAuthConsentCard } from '@/app/oauth/consent/consent-card';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">OAuthConsentCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Consent = ({ displayName, email, scopeCount }) =&gt; (
+  &lt;OAuthConsentCard
+    token=&quot;token-de-exemplo&quot;
+    displayName={displayName}
+    email={email}
+    scopes={[&#39;personas:read&#39;, &#39;posts:publish&#39;, &#39;posts:schedule&#39;, &#39;accounts:read&#39;].slice(0, scopeCount)}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Privacy (LegalPage)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Privacy = () =&gt; &lt;LegalPage titleKey=&quot;legal.privacyTitle&quot; updatedKey=&quot;legal.privacyUpdated&quot; bodyKey=&quot;legal.privacyBody&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Terms (LegalPage)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Terms = () =&gt; &lt;LegalPage titleKey=&quot;legal.termsTitle&quot; updatedKey=&quot;legal.termsUpdated&quot; bodyKey=&quot;legal.termsBody&quot; /&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
   aria-label="Login">
   <div class="head">
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Login</h2>
       <div class="badges">
-        <label for="c-error-8-pages-login-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-8-pages-login-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-8-pages-login-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-10-pages-login-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-10-pages-login-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-10-pages-login-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -8522,9 +9536,9 @@ import { PersonaMockup } from '@/app/landing/persona-mockup';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-8-pages-login-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-8-pages-login-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-8-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-10-pages-login-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-10-pages-login-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-10-pages-login-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -8816,9 +9830,9 @@ import { Suspense } from 'react';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Metrics</h2>
       <div class="badges">
-        <label for="c-error-9-pages-metrics-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-9-pages-metrics-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-9-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
+        <label for="c-error-11-pages-metrics-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-11-pages-metrics-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-11-pages-metrics-stories" class="badge ok as-toggle">11 stories</label>
         
         
       </div>
@@ -8830,9 +9844,9 @@ import { Suspense } from 'react';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-9-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-9-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-9-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-11-pages-metrics-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-11-pages-metrics-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-11-pages-metrics-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -9238,9 +10252,9 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-error-10-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-10-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-10-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-error-12-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-12-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-12-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -9252,9 +10266,9 @@ import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-10-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-10-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-10-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-12-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-12-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-12-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -9703,9 +10717,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personaeditor</h2>
       <div class="badges">
-        <label for="c-error-11-pages-persona-editor-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-11-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-11-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
+        <label for="c-error-13-pages-persona-editor-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-13-pages-persona-editor-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-13-pages-persona-editor-stories" class="badge ok as-toggle">6 stories</label>
         
         
       </div>
@@ -9717,9 +10731,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-11-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-11-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-11-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-13-pages-persona-editor-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-13-pages-persona-editor-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-13-pages-persona-editor-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -9948,9 +10962,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Personas</h2>
       <div class="badges">
-        <label for="c-error-12-pages-personas-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-12-pages-personas-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-12-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-14-pages-personas-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-14-pages-personas-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-14-pages-personas-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -9962,9 +10976,9 @@ import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-12-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-12-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-12-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-14-pages-personas-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-14-pages-personas-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-14-pages-personas-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -10271,9 +11285,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Posts</h2>
       <div class="badges">
-        <label for="c-error-13-pages-posts-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-13-pages-posts-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-13-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-15-pages-posts-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-15-pages-posts-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-15-pages-posts-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -10285,9 +11299,9 @@ import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(m
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-13-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-13-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-13-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-15-pages-posts-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-15-pages-posts-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-15-pages-posts-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -10614,9 +11628,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-error-14-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-14-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-14-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-error-16-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-16-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-16-ui-primitives-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -10628,9 +11642,9 @@ import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';</c
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-14-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-14-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-14-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-16-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-16-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-16-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -10991,9 +12005,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Recipes</h2>
       <div class="badges">
-        <label for="c-error-15-pages-recipes-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-15-pages-recipes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-15-pages-recipes-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-error-17-pages-recipes-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-17-pages-recipes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-17-pages-recipes-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -11005,9 +12019,9 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-15-pages-recipes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-15-pages-recipes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-15-pages-recipes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-17-pages-recipes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-17-pages-recipes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-17-pages-recipes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -11343,9 +12357,9 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Routes</h2>
       <div class="badges">
-        <label for="c-error-16-skeletons-routes-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-16-skeletons-routes-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-16-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
+        <label for="c-error-18-skeletons-routes-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-18-skeletons-routes-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-18-skeletons-routes-stories" class="badge ok as-toggle">12 stories</label>
         
         
       </div>
@@ -11357,9 +12371,9 @@ import WhyMcpSection from '@/app/recipes/components/why-mcp-section';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-16-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-16-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-16-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-18-skeletons-routes-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-18-skeletons-routes-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-18-skeletons-routes-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
