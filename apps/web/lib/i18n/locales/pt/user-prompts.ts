@@ -34,23 +34,23 @@ export const userPromptsStrings = {
     kindFilterLabel: 'Filtrar por tipo',
     kindFilterAll: 'Todos os tipos',
     targetLabel: 'Onde você vai usar',
-      targetLocalNote: 'Só nesta tela, nunca é salvo. Escolha um agente para ver onde ele roda o prompt.',
-      targetGptRemoteMcp: 'GPT via MCP remoto',
-      targetClaudeCode: 'Claude Code',
-      targetMuseCode: 'Muse Code',
-      targetOpencode: 'OpenCode',
-      targetAnyChat: 'Qualquer chat de IA (colar manualmente)',
-      targetHintGptRemoteMcp:
+    targetLocalNote: 'Só nesta tela, nunca é salvo. Escolha um agente para ver onde ele roda o prompt.',
+    targetGptRemoteMcp: 'GPT via MCP remoto',
+    targetClaudeCode: 'Claude Code',
+    targetMuseCode: 'Muse Code',
+    targetOpencode: 'OpenCode',
+    targetAnyChat: 'Qualquer chat de IA (colar manualmente)',
+    targetHintGptRemoteMcp:
         'Como funciona no GPT remoto: conecte o conector Post Engineer no ChatGPT apontando para post-engineer.com/mcp e faça login OAuth uma vez. Depois cole este prompt na conversa (ou peça pelo nome): o GPT busca o texto com a tool prompts, segue os passos um a um e chama as outras tools do MCP para publicar, agendar e medir. Tudo roda no servidor, sem instalar nada e sem acesso aos arquivos deste computador: vídeo e imagem entram por upload assinado, e o login alcança todas as suas personas, inclusive as que criar depois. Escreva o prompt chamando cada action pelo nome, como prompts (action: get).',
-      targetHintClaudeCode:
+    targetHintClaudeCode:
         'Como funciona no Claude Code: você roda o prompt no terminal, dentro da pasta do projeto. O Claude Code sobe o servidor MCP local (npx post-engineer-mcp) com a API key configurada no .mcp.json do projeto, busca o prompt com prompts (action: get) e executa os passos chamando as tools. Por ser local, ele também lê e escreve arquivos do projeto: o prompt pode apontar para um arquivo de mídia específico, gravar o roteiro num arquivo e publicar esse arquivo direto.',
-      targetHintMuseCode:
+    targetHintMuseCode:
         'Como funciona no Muse: você cola o prompt como tarefa para o agente local, com o MCP do Post Engineer conectado no workspace. O Muse busca o prompt, roda os passos no seu computador chamando as tools e pode usar arquivos locais da pasta de trabalho (vídeo, imagem, avatar) direto nas actions locais, sem upload assinado. Bom para prompts que dependem de arquivos que já estão nesta máquina.',
-      targetHintOpencode:
+    targetHintOpencode:
         'Como funciona no OpenCode: o MCP é declarado no opencode.json do projeto (type local, command como array com npx, a API key em environment e timeout de 30s para o primeiro download). Você roda o prompt numa sessão do OpenCode dentro da pasta do projeto: o agente busca o prompt com prompts (action: get), chama as tools do MCP local e lê e escreve arquivos do projeto como qualquer agente local.',
-      targetHintAnyChat:
+    targetHintAnyChat:
         'Como funciona num chat comum: você copia este prompt e cola na conversa de qualquer IA, sem MCP nenhum. A IA só enxerga o texto colado e o que você anexar: ela não busca o prompt salvo, não lê suas personas nem publica nada sozinha. Serve para gerar texto (roteiro, legenda, ideia) que você depois revisa e publica você mesmo.',
-      compareKind: 'O tipo mudou: {from} para {to}',
+    compareKind: 'O tipo mudou: {from} para {to}',
     restoreKindBody: 'Também restaura o tipo: {kind}.',
     publicWarning: 'Um prompt público é visível para todo mundo, inclusive quem não tem conta. Não coloque segredos nele.',
     save: 'Salvar',
