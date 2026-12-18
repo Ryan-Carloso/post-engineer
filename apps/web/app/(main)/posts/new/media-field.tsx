@@ -6,6 +6,7 @@ import { Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { FieldHint, InlineFieldError } from '@/components/ui/form-field';
+import { Card } from '@/components/ui/card';
 import { useI18n } from '@/lib/i18n/provider';
 import { UploadIcon, formatFileSize } from '@/lib/ui';
 import type { ComposerMediaKind, MediaContentType } from '@/lib/post-composer/compose';
@@ -44,8 +45,7 @@ export function MediaField({
   };
 
   return (
-    <section
-      className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
+    <Card as="section"
       onDragOver={(event) => {
         if (disabled) return;
         event.preventDefault();
@@ -153,6 +153,6 @@ export function MediaField({
 
       {issue !== null && <InlineFieldError message={issue} />}
       {error !== null && <InlineFieldError message={error} />}
-    </section>
+    </Card>
   );
 }

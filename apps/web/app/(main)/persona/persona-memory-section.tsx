@@ -23,6 +23,7 @@ import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/fo
 import { SelectField } from '@/components/ui/select';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 const KIND_LABELS: Record<PersonaMemoryKind, TranslationKey> = {
   learning: 'personaMemory.kindLearning',
@@ -41,10 +42,9 @@ export function PersonaMemorySection({ personaId }: { personaId: string | null }
   const query = usePersonaMemoriesQuery(personaId);
 
   return (
-    <section
+    <Card as="section"
       data-error-field="persona-memory"
       data-testid="persona-memory"
-      className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
     >
       <SectionDivider label={t('personaMemory.sectionLabel')} />
       <div className="mt-4 space-y-4">
@@ -70,7 +70,7 @@ export function PersonaMemorySection({ personaId }: { personaId: string | null }
         ) : null}
         {personaId !== null && query.isSuccess ? <PersonaMemoryBody personaId={personaId} list={query.data} /> : null}
       </div>
-    </section>
+    </Card>
   );
 }
 

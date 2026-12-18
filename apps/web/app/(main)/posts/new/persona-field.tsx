@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { SelectField } from '@/components/ui/select';
 import { DashedNotice } from '@/components/ui/note';
 import { FieldHint, FieldLabel } from '@/components/ui/form-field';
+import { Card } from '@/components/ui/card';
 import type { PersonaRecord } from '@/lib/persona-record';
 import { personaKitHref } from '@/lib/persona-kit';
 
@@ -32,7 +33,7 @@ export function PersonaField({
   const empty = boundCount === 0;
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-5 shadow-sm" data-testid="composer-persona">
+    <Card as="section" data-testid="composer-persona">
       <FieldLabel htmlFor="composer-persona">
         {t('composer.personaLabel')}
       </FieldLabel>
@@ -76,6 +77,6 @@ export function PersonaField({
           </Link>
         </DashedNotice>
       ) : null}
-    </section>
+    </Card>
   );
 }

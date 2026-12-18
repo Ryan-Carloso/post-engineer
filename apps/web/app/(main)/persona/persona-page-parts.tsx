@@ -6,6 +6,7 @@ import { usePersonaStore } from '@/lib/store';
 import { PIPELINE_TEMPLATE_SLUGS, type PipelineTemplateSlug } from '@/lib/contracts/persona-pipeline-templates';
 import type { TranslationKey } from '@/lib/i18n';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
 
 const TEMPLATE_NAME_KEYS: Record<PipelineTemplateSlug, TranslationKey> = {
   default: 'personaPipeline.templateNameDefault',
@@ -24,7 +25,7 @@ export const PersonaPipelineTemplateField = () => {
   const pipelineTemplate = usePersonaStore((s) => s.pipelineTemplate);
   const setPipelineTemplate = usePersonaStore((s) => s.setPipelineTemplate);
   return (
-    <section className="space-y-4 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
+    <Card as="section" className="space-y-4">
       <SectionHeader
         title={t('personaPipeline.templateLabel')}
         titleAs="label"
@@ -47,7 +48,7 @@ export const PersonaPipelineTemplateField = () => {
           }))}
         />
       </div>
-    </section>
+    </Card>
   );
 };
 

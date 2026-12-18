@@ -10,6 +10,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import { FieldHint, FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SelectField } from '@/components/ui/select';
+import { Card } from '@/components/ui/card';
 import {
   DESCRIPTION_MAX_LENGTH,
   TITLE_MAX_LENGTH,
@@ -58,7 +59,7 @@ export function PostFields({
   const firstCommentIssue = issueFor('firstComment');
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6" data-testid="composer-fields">
+    <Card as="section" data-testid="composer-fields">
       <h2 className="text-base font-semibold text-ink">{t('composer.fieldsLabel')}</h2>
 
       <div className="mt-4 space-y-4">
@@ -207,6 +208,6 @@ export function PostFields({
           </div>
         ) : null}
       </div>
-    </section>
+    </Card>
   );
 }

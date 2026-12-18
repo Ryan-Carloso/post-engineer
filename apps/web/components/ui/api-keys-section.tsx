@@ -20,6 +20,7 @@ import { KeyIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingCenter } from '@/components/ui/loading-center';
+import { Card } from '@/components/ui/card';
 
 export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => void }): ReactNode {
   const { t } = useI18n();
@@ -42,7 +43,7 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(16,23,40,0.02)]">
+    <Card as="section" variant="clipped" padding="none">
       <div className="flex min-w-0 items-center gap-3.5 p-4 lg:p-6">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card shadow-[0_4px_12px_rgba(16,23,40,0.06)]">
           <KeyIcon />
@@ -147,7 +148,7 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
           </div>
         </details>
       </div>
-    </section>
+    </Card>
   );
 }
 

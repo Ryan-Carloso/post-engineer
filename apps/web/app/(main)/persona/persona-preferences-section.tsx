@@ -5,6 +5,7 @@ import { usePersonaStore } from '@/lib/store';
 import { useI18n } from '@/lib/i18n/provider';
 import { SectionDivider } from '@/components/ui/form-field';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
 
 const PersonaAiLabelField = () => {
   const aiLabel = usePersonaStore((s) => s.aiLabel);
@@ -33,9 +34,9 @@ export function PersonaPreferencesSection() {
   return (
     <section>
       <SectionDivider label={t('personas.preferencesLabel')} />
-      <div className="mt-4 space-y-5 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
+      <Card className="mt-4 space-y-5">
         <PersonaAiLabelField />
-      </div>
+      </Card>
     </section>
   );
 }

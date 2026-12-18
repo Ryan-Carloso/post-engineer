@@ -10,6 +10,7 @@ import { cardToText } from '@/lib/persona-identity-card-form';
 import { IDENTITY_CARD_MAX_BYTES } from '@/lib/contracts/persona-identity-card';
 import { FieldHint, FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
 
 export function PersonaIdentityCardSection({ personaId }: { personaId: string | null }) {
   const { t } = useI18n();
@@ -29,10 +30,9 @@ export function PersonaIdentityCardSection({ personaId }: { personaId: string | 
 
   const disabled = isSubmitting || (personaId !== null && storedText === null && !query.isError) || query.isError;
   return (
-    <section
+    <Card as="section"
       data-error-field="identity-card"
       data-testid="persona-identity-card"
-      className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
     >
       <SectionDivider label={t('identityCard.sectionLabel')} />
       <div className="mt-4 space-y-4">
@@ -72,6 +72,6 @@ export function PersonaIdentityCardSection({ personaId }: { personaId: string | 
         </FieldLabel>
         <FieldHint className="mt-0">{t('identityCard.descriptionHint')}</FieldHint>
       </div>
-    </section>
+    </Card>
   );
 }

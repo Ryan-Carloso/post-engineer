@@ -26,6 +26,7 @@ import {
 } from '@/lib/persona-kit';
 import PersonaAvatar from '@/components/persona-avatar';
 import { SelectField } from '@/components/ui/select';
+import { Card } from '@/components/ui/card';
 import { PersonaFormSync } from '../../persona/persona-form-sync';
 import { PersonaPageSkeleton } from '../../persona/persona-page-skeleton';
 import { PersonaIdentityCardSection } from '../../persona/persona-identity-card-section';
@@ -96,10 +97,10 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
         <PersonaKitHeader persona={editingPersona} personas={personasQuery.data ?? []} step={step} progress={progress} />
         {step !== 'pipeline' ? <PersonaKitSteps personaId={personaId} step={step} progress={progress} /> : null}
         <div hidden={step !== 'identidade'} className="space-y-5">
-          <section className="space-y-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
+          <Card as="section" className="space-y-6">
             <PersonaNameField />
             <PersonaAvatarSection />
-          </section>
+          </Card>
           <PersonaIdentityCardSection personaId={personaId} />
           <PersonaMemorySection key={`memory-${personaId}`} personaId={personaId} />
           <PersonaPreferencesSection />
@@ -161,6 +162,48 @@ export function PersonaKitHeader({
   const router = useRouter();
   const hue = personaKitHue(persona.id);
   const done = personaKitDoneCount(progress);
+  const headerContent = (
+    <>
+      {step === 'pipeline' ? null : (
+        <div
+          aria-hidden="true"
+          data-testid="persona-kit-cover"
+          className="h-20 sm:h-24"
+          style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 62%), hsl(${(hue + 40) % 360} 70% 48%))` }}
+        />
+      )}
+      <div className={step === 'pipeline' ? 'flex flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6' : '-mt-9 flex flex-wrap items-start gap-3 px-4 pb-4 sm:px-6'}>
+        <span className="rounded-full border-4 border-card bg-card">
+          <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={step === 'pipeline' ? 40 : 64} />
+        </span>
+        <div className={step === 'pipeline' ? 'min-w-0 flex-1' : 'min-w-0 flex-1 pt-11'}>
+          <h1 className={step === 'pipeline' ? 'truncate text-base font-semibold tracking-tight text-ink' : 'truncate text-xl font-semibold tracking-tight text-ink'} data-testid="persona-kit-name">
+            {persona.name}
+          </h1>
+          <p className={step === 'pipeline' ? 'text-xs text-muted-text' : 'text-sm text-muted-text'} data-testid="persona-kit-progress">
+            {t('personaKit.progress', { done: String(done), total: String(PERSONA_KIT_STEPS.length) })}
+          </p>
+        </div>
+        {step === 'pipeline' ? (
+          <div className="ml-auto w-full shrink-0 lg:w-auto">
+            <PersonaKitSteps personaId={persona.id} step={step} progress={progress} inline />
+          </div>
+        ) : null}
+        {personas.length > 1 ? (
+          <div className="w-full sm:w-56 sm:self-end">
+            <SelectField
+              aria-label={t('personaKit.switchPersona')}
+              data-testid="persona-kit-switch"
+              value={persona.id}
+              options={personas.map((item) => ({ value: item.id, label: item.name }))}
+              onValueChange={(next) => router.push(personaKitHref(next, step))}
+              className="min-h-11"
+            />
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
 
   return (
     <div className="space-y-2">
@@ -168,46 +211,13 @@ export function PersonaKitHeader({
         <span aria-hidden="true">←</span>
         {t('personaKit.back')}
       </Link>
-      <header className={step === 'pipeline' ? '' : 'overflow-hidden rounded-2xl border border-line bg-card shadow-sm'}>
-        {step === 'pipeline' ? null : (
-          <div
-            aria-hidden="true"
-            data-testid="persona-kit-cover"
-            className="h-20 sm:h-24"
-            style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 62%), hsl(${(hue + 40) % 360} 70% 48%))` }}
-          />
-        )}
-        <div className={step === 'pipeline' ? 'flex flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6' : '-mt-9 flex flex-wrap items-start gap-3 px-4 pb-4 sm:px-6'}>
-          <span className="rounded-full border-4 border-card bg-card">
-            <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={step === 'pipeline' ? 40 : 64} />
-          </span>
-          <div className={step === 'pipeline' ? 'min-w-0 flex-1' : 'min-w-0 flex-1 pt-11'}>
-            <h1 className={step === 'pipeline' ? 'truncate text-base font-semibold tracking-tight text-ink' : 'truncate text-xl font-semibold tracking-tight text-ink'} data-testid="persona-kit-name">
-              {persona.name}
-            </h1>
-            <p className={step === 'pipeline' ? 'text-xs text-muted-text' : 'text-sm text-muted-text'} data-testid="persona-kit-progress">
-              {t('personaKit.progress', { done: String(done), total: String(PERSONA_KIT_STEPS.length) })}
-            </p>
-          </div>
-          {step === 'pipeline' ? (
-            <div className="ml-auto w-full shrink-0 lg:w-auto">
-              <PersonaKitSteps personaId={persona.id} step={step} progress={progress} inline />
-            </div>
-          ) : null}
-          {personas.length > 1 ? (
-            <div className="w-full sm:w-56 sm:self-end">
-              <SelectField
-                aria-label={t('personaKit.switchPersona')}
-                data-testid="persona-kit-switch"
-                value={persona.id}
-                options={personas.map((item) => ({ value: item.id, label: item.name }))}
-                onValueChange={(next) => router.push(personaKitHref(next, step))}
-                className="min-h-11"
-              />
-            </div>
-          ) : null}
-        </div>
-      </header>
+      {step === 'pipeline' ? (
+        <header>{headerContent}</header>
+      ) : (
+        <Card as="header" variant="clipped" padding="none">
+          {headerContent}
+        </Card>
+      )}
     </div>
   );
 }

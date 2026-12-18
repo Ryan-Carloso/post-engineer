@@ -6,6 +6,7 @@ import AppLogo from '@/components/ui/app-logo';
 import { Button } from '@/components/ui/button';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
@@ -69,7 +70,7 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
         )}
       </div>
       {signedIn ? null : <p className="text-xs leading-5 text-muted-text">{t('notFound.betaNote')}</p>}
-      <section className="flex w-full flex-col gap-3 rounded-2xl border border-line bg-card p-4 text-left sm:p-5">
+      <Card as="section" padding="sm" className="flex w-full flex-col gap-3 text-left">
         <div className="flex flex-col gap-1">
           <h2 className="text-sm font-semibold text-ink">{t('notFound.agentHeading')}</h2>
           <p className="text-sm leading-5 text-muted-text">{t('notFound.agentHint')}</p>
@@ -86,7 +87,7 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
             <InlineFieldError className="mt-0" message={t('notFound.copyFailed')} />
           ) : null}
         </div>
-      </section>
+      </Card>
     </div>
   );
 }

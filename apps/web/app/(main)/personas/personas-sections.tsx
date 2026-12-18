@@ -13,6 +13,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { personaKitHref } from '@/lib/persona-kit';
 import { PlusIcon, TrashIcon } from '@/lib/ui';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 export const PersonasList = ({ personas }: { personas: PersonaRecord[] }) => {
   const { t } = useI18n();
@@ -20,7 +21,7 @@ export const PersonasList = ({ personas }: { personas: PersonaRecord[] }) => {
   const [deletingPersona, setDeletingPersona] = useState<PersonaRecord | null>(null);
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
+    <Card as="section">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {personas.map((persona) => (
           <PersonaCard key={persona.id} persona={persona} onDeleteRequest={setDeletingPersona} />
@@ -42,7 +43,7 @@ export const PersonasList = ({ personas }: { personas: PersonaRecord[] }) => {
           void queryClient.refetchQueries({ queryKey: ['persona-list'] });
         }}
       />
-    </section>
+    </Card>
   );
 };
 

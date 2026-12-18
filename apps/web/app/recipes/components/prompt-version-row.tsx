@@ -7,6 +7,7 @@ import { SpinnerIcon } from '@/lib/ui';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
 import { SectionCaption } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
 import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
@@ -82,7 +83,7 @@ export default function PromptVersionRow({
   }
 
   return (
-    <li data-testid={`prompt-version-${entry.version}`} className="rounded-2xl border border-hairline bg-card p-4">
+    <Card as="li" data-testid={`prompt-version-${entry.version}`} padding="sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-bold text-ink">{t('userPrompts.versionLabel', { version: entry.version })}</span>
@@ -140,6 +141,6 @@ export default function PromptVersionRow({
           {entry.previewTruncated ? '…' : ''}
         </p>
       )}
-    </li>
+    </Card>
   );
 }

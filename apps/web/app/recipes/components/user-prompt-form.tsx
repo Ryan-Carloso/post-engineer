@@ -7,6 +7,7 @@ import { InlineFieldError } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SectionLabel } from '@/components/ui/section-label';
+import { Card } from '@/components/ui/card';
 import { PROMPT_KINDS, USER_PROMPT_LIMITS, type PromptKind } from '@/lib/contracts/prompts';
 import type { TranslationKey } from '@/lib/i18n';
 import type { PromptDraft } from '@/lib/user-prompts-client';
@@ -57,10 +58,10 @@ export default function UserPromptForm({
   };
 
   return (
-    <form
+    <Card as="form" padding="sm"
       onSubmit={submit}
       data-testid="user-prompt-form"
-      className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-4 sm:p-5"
+      className="flex flex-col gap-4"
     >
       <h3 className="text-base font-bold tracking-tight text-ink">
         {t(mode === 'new' ? 'userPrompts.formTitleNew' : 'userPrompts.formTitleEdit')}
@@ -139,6 +140,6 @@ export default function UserPromptForm({
           {t('userPrompts.cancel')}
         </Button>
       </div>
-    </form>
+    </Card>
   );
 }

@@ -4,6 +4,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { FieldHint, FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SelectField } from '@/components/ui/select';
+import { Card } from '@/components/ui/card';
 import {
   SCHEDULE_MAX_AHEAD_DAYS,
   SCHEDULE_MIN_ADVANCE_HOURS,
@@ -39,7 +40,7 @@ export function WhenField({
   const zones = timezones.includes(timezone) ? timezones : [timezone, ...timezones];
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-5 shadow-sm" data-testid="composer-when">
+    <Card as="section" data-testid="composer-when">
       <h2 className="text-xs font-medium text-ink-soft">{t('composer.whenLabel')}</h2>
       <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('composer.whenLabel')}>
         {(['asap', 'scheduled'] as const).map((option) => {
@@ -106,6 +107,6 @@ export function WhenField({
           ))}
         </div>
       ) : null}
-    </section>
+    </Card>
   );
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { KeyIcon } from '@/lib/ui';
+import { Card } from '@/components/ui/card';
 
 const SIGN_IN_HREF = '/login?next=/recipes';
 
@@ -11,7 +12,7 @@ export default function SignInCta({
   hint: string;
 }): React.ReactElement {
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-4 sm:flex-row sm:items-center sm:justify-between lg:p-6">
+    <Card padding="lg" className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3.5">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card shadow-[0_4px_12px_rgba(16,23,40,0.06)]">
           <KeyIcon />
@@ -25,6 +26,6 @@ export default function SignInCta({
       >
         {label}
       </Link>
-    </div>
+    </Card>
   );
 }

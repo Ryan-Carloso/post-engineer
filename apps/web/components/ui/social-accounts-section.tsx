@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { SocialAccountsSkeleton } from '@/components/ui/skeleton-blocks';
 import { SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
 
 export interface SocialAccountsSectionProps {
   icon: ReactNode;
@@ -50,7 +51,7 @@ export default function SocialAccountsSection({
   const unavailableId = useId();
   const unavailable = unavailableMessage !== null && unavailableMessage !== '';
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(16,23,40,0.02)]">
+    <Card as="section" variant="clipped" padding="none">
       <div className="flex items-center justify-between gap-4 p-4 lg:p-6">
         <div className="flex min-w-0 items-center gap-3.5">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card shadow-[0_4px_12px_rgba(16,23,40,0.06)]">
@@ -118,7 +119,7 @@ export default function SocialAccountsSection({
         <InlineFieldError className="mt-0 px-4 pb-4 lg:px-6 lg:pb-6" data-testid="disconnect-error" message={disconnectError} />
       ) : null}
       {dialog}
-    </section>
+    </Card>
   );
 }
 

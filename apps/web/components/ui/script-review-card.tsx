@@ -10,6 +10,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SectionLabel } from '@/components/ui/section-label';
 import { FieldLabel } from '@/components/ui/form-field';
+import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { ScriptDecision } from '@/lib/video-scripts-client';
 
@@ -38,10 +39,10 @@ export function ScriptReviewCard({
   const decide = (decision: ScriptDecision) => onDecide(decision, trimmed.length > 0 ? trimmed : null);
 
   return (
-    <article
+    <Card as="article" padding="sm"
       data-testid="script-review-card"
       data-script-id={script.id}
-      className="space-y-4 rounded-2xl border border-line bg-card p-4 shadow-[0_10px_30px_rgba(13,43,69,0.06)] sm:p-5"
+      className="space-y-4"
     >
       <header className="space-y-1">
         <p className="text-xs font-semibold text-muted-foreground">{personaName}</p>
@@ -140,6 +141,6 @@ export function ScriptReviewCard({
           {t('scripts.approve')}
         </Button>
       </div>
-    </article>
+    </Card>
   );
 }

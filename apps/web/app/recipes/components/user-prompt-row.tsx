@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
 import { SectionCaption } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { legacyPromptKind } from '@/lib/contracts/prompts';
 import type { PromptSummary } from '@/lib/user-prompts-types';
@@ -36,9 +37,9 @@ export default function UserPromptRow({
   const isPublic = prompt.visibility === 'public';
 
   return (
-    <li
+    <Card as="li" padding="sm"
       data-testid={`user-prompt-${prompt.slug}`}
-      className="flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4 sm:p-5"
+      className="flex flex-col gap-3"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
@@ -83,6 +84,6 @@ export default function UserPromptRow({
           </Button>
         )}
       </div>
-    </li>
+    </Card>
   );
 }

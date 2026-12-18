@@ -6,6 +6,7 @@ import { LANGUAGE_TAGS } from '@/lib/relative-time';
 import { cn } from '@/lib/utils';
 import { CommunityLinks } from '@/components/ui/community-links';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 export type BetaUsageState =
   | { kind: 'admitted'; published: number; limit: number | null; resetsAt: Date }
@@ -82,7 +83,7 @@ function WaitingNotice() {
 
 export function BetaUsageCard({ state, whatsappUrl, discordUrl, githubUrl }: BetaUsageCardProps) {
   return (
-    <section data-testid="beta-usage-card" className="rounded-2xl border border-hairline bg-surface p-3">
+    <Card as="section" data-testid="beta-usage-card" padding="sm">
       {state.kind === 'admitted' && <AdmittedUsage published={state.published} limit={state.limit} resetsAt={state.resetsAt} />}
       {state.kind === 'waiting' && <WaitingNotice />}
       <CommunityLinks
@@ -91,6 +92,6 @@ export function BetaUsageCard({ state, whatsappUrl, discordUrl, githubUrl }: Bet
         githubUrl={githubUrl}
         className="mt-3 border-t border-hairline pt-3"
       />
-    </section>
+    </Card>
   );
 }

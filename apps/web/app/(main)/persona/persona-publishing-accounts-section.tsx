@@ -23,6 +23,7 @@ import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SkeletonStack } from '@/components/ui/skeleton-blocks';
+import { Card } from '@/components/ui/card';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { emptyPersonaDefaultAccounts, totalBoundAccounts, samePublishingAccounts, prunePublishingAccounts } from '@/lib/persona-publishing-accounts';
@@ -357,7 +358,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   return (
     <section data-error-field="accounts">
       <SectionDivider label={t('persona.publishingAccountsLabel')} />
-      <div className="mt-4 space-y-5 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
+      <Card className="mt-4 space-y-5">
         <p className="text-sm text-muted-text">{t('persona.publishingAccountsHint')}</p>
         {mustSelectError ? <InlineFieldError message={t('publishing.mustSelectAccount')} /> : null}
         {loading ? (
@@ -411,7 +412,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
             </div>
           </>
         )}
-      </div>
+      </Card>
     </section>
   );
 }

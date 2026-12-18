@@ -26,6 +26,7 @@ import {
 } from '@/lib/persona-bible-form';
 import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
 
 type Status = { kind: 'idle' } | { kind: 'saved' } | { kind: 'error'; message: string };
 
@@ -44,10 +45,9 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
 
   return (
-    <section
+    <Card as="section"
       data-error-field="persona-bible"
       data-testid="persona-bible"
-      className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
     >
       <SectionDivider label={t('personaBible.sectionLabel')} />
       <div className="mt-4 space-y-4">
@@ -82,7 +82,7 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
         ) : null}
         {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
       </div>
-    </section>
+    </Card>
   );
 }
 
