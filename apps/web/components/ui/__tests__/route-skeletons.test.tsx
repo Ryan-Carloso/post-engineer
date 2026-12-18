@@ -15,7 +15,7 @@ const CASES: Array<{ route: string; Skeleton: () => React.JSX.Element; shimmers:
   { route: 'accounts', Skeleton: AccountsSkeleton, shimmers: 41, rootClass: 'mx-auto flex w-full max-w-375 flex-col gap-5 lg:gap-6' },
   { route: 'account', Skeleton: AccountSkeleton, shimmers: 10, rootClass: 'mx-auto w-full max-w-2xl' },
   { route: 'personas', Skeleton: PersonasPageSkeleton, shimmers: 17, rootClass: 'space-y-8' },
-  { route: 'post-detail', Skeleton: PostDetailSkeleton, shimmers: 12, rootClass: 'mx-auto w-full max-w-4xl space-y-6' },
+  { route: 'post-detail', Skeleton: PostDetailSkeleton, shimmers: 11, rootClass: 'mx-auto max-w-6xl' },
   { route: 'new-post', Skeleton: NewPostSkeleton, shimmers: 17, rootClass: 'mx-auto flex w-full max-w-6xl flex-col gap-5' },
   { route: 'posts-review', Skeleton: ReviewSkeleton, shimmers: 8, rootClass: 'mx-auto max-w-6xl space-y-6 pb-24 md:pb-0' },
   { route: 'posts-scripts', Skeleton: ScriptsSkeleton, shimmers: 11, rootClass: 'mx-auto max-w-3xl space-y-6 pb-24 md:pb-0' },

@@ -41,7 +41,7 @@ import { FirstCommentSection } from './first-comment-section';
 import { ApprovalSection } from './approval-section';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { DescriptionSection } from './description-section';
-import { DetailSkeleton } from './detail-skeleton';
+import { PostDetailSkeleton } from './post-detail-skeleton';
 import { NativeAccountsSection } from './native-accounts-section';
 import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
 
@@ -82,7 +82,7 @@ export default function PostDetailPage() {
   const personaName = slotDetail?.persona?.name
     ?? (personaMissing ? t('posts.noPersona') : t('posts.personaFallback'));
 
-  if (isLoading) return <BoneyardSkeleton name="post-detail" loading fallback={<DetailSkeleton />} />;
+  if (isLoading) return <BoneyardSkeleton name="post-detail" loading fallback={<PostDetailSkeleton />} />;
 
   const loadError = postQuery.isError
     ? (postQuery.error instanceof Error ? postQuery.error.message : null)
@@ -103,7 +103,7 @@ export default function PostDetailPage() {
   const statusView = detailStatusView(slot?.status, slot?.dispatch?.nativeYouTubeAt, slotDetail?.schedule.timezone, hasAccess, locale, t);
 
   return (
-    <BoneyardSkeleton name="post-detail" loading={false} fallback={<DetailSkeleton />}>
+    <BoneyardSkeleton name="post-detail" loading={false} fallback={<PostDetailSkeleton />}>
       <div className="mx-auto max-w-6xl">
         <DetailHeader
           title={personaName}
