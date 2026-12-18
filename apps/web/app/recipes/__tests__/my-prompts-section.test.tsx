@@ -229,6 +229,38 @@ describe('MyPromptsSection', () => {
     });
   });
 
+  it('selects exactly one agent card at a time and shows only its explanation', async () => {
+    renderSection();
+    await screen.findByText('You have no prompts yet.');
+    fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
+    const cases = [
+      { label: 'GPT via remote MCP', option: 'gpt_remote_mcp', hint: 'post-engineer.com/mcp' },
+      { label: 'Claude Code', option: 'claude_code', hint: '.mcp.json' },
+      { label: 'Muse Code', option: 'muse_code', hint: 'connected in the workspace' },
+      { label: 'OpenCode', option: 'opencode', hint: 'opencode.json' },
+      { label: 'Any AI chat (paste manually)', option: 'any_chat', hint: 'no MCP at all' },
+    ];
+    for (const entry of cases) {
+      expect(screen.queryByTestId(`user-prompt-target-hint-${entry.option}`)).not.toBeInTheDocument();
+    }
+    let previous: (typeof cases)[number] | null = null;
+    for (const entry of cases) {
+      const card = screen.getByRole('radio', { name: entry.label });
+      expect(card).toHaveAttribute('aria-checked', 'false');
+      fireEvent.click(card);
+      expect(card).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId(`user-prompt-target-hint-${entry.option}`)).toHaveTextContent(entry.hint);
+      if (previous !== null) {
+        expect(screen.queryByTestId(`user-prompt-target-hint-${previous.option}`)).not.toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: previous.label })).toHaveAttribute('aria-checked', 'false');
+      }
+      fireEvent.click(card);
+      expect(card).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId(`user-prompt-target-hint-${entry.option}`)).toBeInTheDocument();
+      previous = entry;
+    }
+  });
+
   it('filters the list by kind through the API query parameter', async () => {
     stored = [own('scripty', 'private', { kind: 'script' }), own('vid', 'private', { kind: 'video' })];
     renderSection();
