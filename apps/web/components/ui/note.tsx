@@ -44,7 +44,7 @@ export function Note({
   const toneClasses = TONE_CLASSES[tone];
   const compact = size === 'compact';
   const iconLayoutClass = Icon ? 'flex items-start gap-2' : undefined;
-  const compactShellClass = cn('rounded-xl border p-3 text-xs leading-5', toneClasses.compactShell, iconLayoutClass, className);
+  const compactShellClass = cn('relative rounded-xl border p-3 text-xs leading-5', toneClasses.compactShell, iconLayoutClass, className);
   const defaultShellClass = cn('relative rounded-2xl px-4 py-3 ring-1 ring-hairline', toneClasses.shell, iconLayoutClass, className);
   const shellClass = compact ? compactShellClass : defaultShellClass;
   const dismissPaddingClass = onDismiss ? 'pr-8' : undefined;

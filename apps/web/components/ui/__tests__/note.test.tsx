@@ -60,4 +60,12 @@ describe('Note', () => {
     expect(container.querySelector('svg')).not.toBeNull();
     expect(screen.getByText('Quase duplicado.')).toBeTruthy();
   });
+
+  it('keeps the dismiss button anchored on a compact note', () => {
+    const onDismiss = vi.fn();
+    render(<Note size="compact" message="Fecha-me." testId="note" onDismiss={onDismiss} dismissLabel="Fechar" />);
+    expect(screen.getByTestId('note').className).toContain('relative');
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
 });
