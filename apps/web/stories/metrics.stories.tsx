@@ -5,7 +5,7 @@ import { PromptViewsPlot } from '@/app/(main)/metrics/experiments-dot-plot';
 import { AccountCard as ExperimentsAccountCard, PromptRow } from '@/app/(main)/metrics/experiments-view';
 import { MetricsViewToggle } from '@/app/(main)/metrics/metrics-charts';
 import { ActiveFilterChips } from '@/app/(main)/metrics/metrics-filters';
-import { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';
+import { LiveCountList } from '@/app/(main)/metrics/live-count-list';
 import { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';
 import { MetricsRow } from '@/app/(main)/metrics/metrics-row';
 import { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';
@@ -76,14 +76,18 @@ const LIVE: LiveCountView[] = [
 ];
 
 export const LiveCard: StoryObj = {
-  name: 'MetricsLiveCard',
+  name: 'LiveCountList',
   render: () => (
     <div style={{ maxWidth: 560 }}>
-      <MetricsLiveCard
+      <LiveCountList
         live={LIVE}
-        accountLabel={(id) => (id === 'UC1' ? 'Chan One' : '@conta')}
+        label={(entry) => (entry.accountId === 'UC1' ? 'YouTube · Chan One' : 'Instagram · @conta')}
         formatNumber={(value) => value.toLocaleString('pt-BR')}
-        formatDateTime={(iso) => iso.slice(0, 10)}
+        formatDate={(iso) => iso.slice(0, 10)}
+        unreadLabel="Unread"
+        readLabel={(date) => `Read ${date}`}
+        perDayLabel={(count) => `${count}/day`}
+        missingViewsLabel="Not reported"
       />
     </div>
   ),

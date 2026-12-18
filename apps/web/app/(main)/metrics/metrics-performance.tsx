@@ -30,7 +30,8 @@ import type { FailurePeriod } from '@/lib/metrics/metrics-query';
 import { MetricsRow } from './metrics-row';
 import { MetricsCharts, MetricsViewToggle, readMetricsView, rowElementId, writeMetricsView, type MetricsView } from './metrics-charts';
 import { MetricsCoverageCard } from './metrics-coverage-card';
-import { MetricsLiveCard } from './metrics-live-card';
+import { LiveCountList } from './live-count-list';
+import { SectionCaption } from '@/components/ui/section-header';
 import {
   ActiveFilterChips,
   EMPTY_FILTERS,
@@ -306,16 +307,29 @@ function Last24hSection({ model }: { model: PerformanceModel }): React.ReactElem
 }
 
 function LifeWindowSection({ model }: { model: PerformanceModel }): React.ReactElement {
+  const { t } = useI18n();
   return (
     <>
       {model.needsReconnect && <ReconnectBanner />}
       {model.rows.length > 0 && <LifeWindowTotals model={model} />}
-      <MetricsLiveCard
-        live={model.live}
-        accountLabel={(id) => model.accountLabels.get(id) ?? id}
-        formatNumber={model.formatNumber}
-        formatDateTime={model.formatDateTime}
-      />
+      {model.live.length > 0 && (
+        <Card as="section" padding="lg" aria-label={t('metrics.liveTitle')}>
+          <h2 className="text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.liveTitle')}</h2>
+          <SectionCaption>{t('metrics.liveCaption')}</SectionCaption>
+          <LiveCountList
+            className="mt-3"
+            limit={10}
+            live={model.live}
+            label={(entry) => `${PROVIDER_LABELS[entry.provider]} · ${model.accountLabels.get(entry.accountId) ?? entry.accountId}`}
+            formatNumber={model.formatNumber}
+            formatDate={model.formatDateTime}
+            unreadLabel={t('metrics.liveUnread')}
+            readLabel={(date) => t('metrics.liveRead', { date })}
+            perDayLabel={(count) => t('metrics.livePerDay', { count })}
+            missingViewsLabel={t('metrics.notReported')}
+          />
+        </Card>
+      )}
       {model.effectiveView === 'chart' ? <LifeWindowCharts model={model} /> : <LifeWindowList model={model} />}
       {model.data !== null && (
         <MetricsCoverageCard
