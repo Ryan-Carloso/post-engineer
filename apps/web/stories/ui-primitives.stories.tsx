@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Note, type NoteTone } from '@/components/ui/note';
+import { Note, type NoteSize, type NoteTone } from '@/components/ui/note';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatTile } from '@/components/ui/stat-tile';
 import { ThemeToggle, type ThemeChoice } from '@/components/ui/theme-toggle';
@@ -129,28 +129,29 @@ export const EmptyStateStory: StoryObj = {
   ),
 };
 
-type NoteArgs = { title: string; message: string; tone: NoteTone; dismissible: boolean };
+type NoteArgs = { title: string; message: string; tone: NoteTone; size: NoteSize; dismissible: boolean };
 export const NoteStory: StoryObj<NoteArgs> = {
   name: 'Note',
-  args: { title: 'Aviso', message: 'Texto da nota.', tone: 'warning', dismissible: true },
+  args: { title: 'Aviso', message: 'Texto da nota.', tone: 'warning', size: 'default', dismissible: true },
   argTypes: {
     title: { control: 'text' },
     message: { control: 'text' },
     tone: { control: 'select', options: ['warning', 'info'] },
+    size: { control: 'select', options: ['default', 'compact'] },
     dismissible: { control: 'boolean' },
   },
   render: (args) => <NoteDemo {...args} />,
 };
 
-function NoteDemo({ title, message, tone, dismissible }: NoteArgs) {
+function NoteDemo({ title, message, tone, size, dismissible }: NoteArgs) {
   const [visible, setVisible] = useState(true);
   if (!visible) return null;
   return (
     <div style={{ maxWidth: 560 }}>
       {dismissible ? (
-        <Note title={title} message={message} tone={tone} onDismiss={() => setVisible(false)} dismissLabel="Fechar" />
+        <Note title={title} message={message} tone={tone} size={size} onDismiss={() => setVisible(false)} dismissLabel="Fechar" />
       ) : (
-        <Note title={title} message={message} tone={tone} />
+        <Note title={title} message={message} tone={tone} size={size} />
       )}
     </div>
   );
