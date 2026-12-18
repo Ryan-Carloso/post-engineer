@@ -1,6 +1,8 @@
 import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
 import type { Locale } from '@/lib/i18n/types';
 
+export const REMOTE_MCP_URL = 'https://post-engineer.com/mcp';
+
 const OAUTH_NETWORKS = OAUTH_CONNECT_PROVIDERS.join('/');
 const DIRECT_NETWORKS = DIRECT_CONNECT_PROVIDERS.slice(0, -1).join(', ');
 const LAST_DIRECT_NETWORK = DIRECT_CONNECT_PROVIDERS[DIRECT_CONNECT_PROVIDERS.length - 1];
@@ -39,7 +41,7 @@ const EN_LINES: readonly string[] = [
   '2. Never paste my API key into this chat and never ask me for it. Tell me to replace <MY_API_KEY> in the POST_ENGINEER_API_KEY environment variable myself, or to load it from my vault or secret store. No repository clone or local build is required. The @latest tag forces npx to fetch the newest version instead of reusing a stale cached copy.',
   '',
   'Remote (hosted) option — no local install needed:',
-  'If your agent supports remote MCP servers (for example ChatGPT), connect it to https://post-engineer.com/mcp instead of the npx command above. It serves the same 25 tools over Streamable HTTP with OAuth sign-in — sign in to Post Engineer when prompted. The OAuth sign-in reaches every persona of my account, including the ones I create later: it has no persona selection. To limit an agent to some personas, use the npx server with an API key that selects those personas instead. The actions that read a file from your own machine (publish_video from_file, and a local imagePath or avatarPath) are not available remotely: upload a video or image with publish_video create_upload (PUT the bytes to its signed URL), then complete_upload, then publish_upload or publish_existing.',
+  `If your agent supports remote MCP servers (for example ChatGPT), connect it to ${REMOTE_MCP_URL} instead of the npx command above. It serves the same 25 tools over Streamable HTTP with OAuth sign-in — sign in to Post Engineer when prompted. The OAuth sign-in reaches every persona of my account, including the ones I create later: it has no persona selection. To limit an agent to some personas, use the npx server with an API key that selects those personas instead. The actions that read a file from your own machine (publish_video from_file, and a local imagePath or avatarPath) are not available remotely: upload a video or image with publish_video create_upload (PUT the bytes to its signed URL), then complete_upload, then publish_upload or publish_existing.`,
   '',
   'Available tools after connecting (25 tools; every one takes an "action"; persona and account fields accept a name or an id). Post Engineer does not generate video: I make the media with my own tools, and these tools upload, publish, schedule and measure it:',
   '- publish_video: publish media I made: from_file (a local .mp4/.mov, max 200 MB, published now), create_upload, complete_upload and publish_upload (a signed upload, video or JPEG/PNG: the bytes never pass through the server; published now), and publish_existing (a completed upload, or a local image, to every network of its accounts in one call, with mode asap or scheduled at publishAt 3h-30d ahead; a scheduled post accepts a promptVersionId for experiments; a YouTube video accepts a thumbnailUploadId, a JPEG/PNG upload up to 2 MB, as its custom thumbnail). Every publish action requires a persona (publish_existing takes persona by name or id; from_file and publish_upload take personaId), target accounts must be bound to that persona, and a firstComment is required on comment networks. YouTube needs title, description, tags and privacyStatus; Rumble and Fanvue title and description; the other networks a caption. Publishing needs an active account: the first 30 accounts are admitted at signup, and while the account has no active access window (seats taken, revoked or ended), the call fails with BETA_ACCESS_REQUIRED and names the Discord invite.',
@@ -111,7 +113,7 @@ const PT_LINES: readonly string[] = [
   '2. Nunca cole minha API key neste chat e nunca peça que eu a envie. Diga-me para substituir <MINHA_API_KEY> na variável de ambiente POST_ENGINEER_API_KEY eu mesmo, ou para carregá-la do meu cofre de segredos. Não é necessário clonar o repositório nem fazer build local. A tag @latest força o npx a baixar a versão mais nova em vez de reutilizar uma cópia antiga em cache.',
   '',
   'Opção remota (hospedada) — sem instalação local:',
-  'Se o seu agente suporta servidores MCP remotos (por exemplo, ChatGPT), conecte-o a https://post-engineer.com/mcp em vez do comando npx acima. Ele serve as mesmas 25 tools por Streamable HTTP com login OAuth — faça login no Post Engineer quando solicitado. O login OAuth acessa todas as personas da minha conta, inclusive as que eu criar depois: ele não tem seleção de personas. Para limitar um agente a algumas personas, use o servidor npx com uma API key que seleciona essas personas. As actions que leem um arquivo da sua máquina (publish_video from_file, e um imagePath ou avatarPath local) não estão disponíveis remotamente: envie um vídeo ou imagem com publish_video create_upload (PUT dos bytes na signed URL), depois complete_upload, depois publish_upload ou publish_existing.',
+  `Se o seu agente suporta servidores MCP remotos (por exemplo, ChatGPT), conecte-o a ${REMOTE_MCP_URL} em vez do comando npx acima. Ele serve as mesmas 25 tools por Streamable HTTP com login OAuth — faça login no Post Engineer quando solicitado. O login OAuth acessa todas as personas da minha conta, inclusive as que eu criar depois: ele não tem seleção de personas. Para limitar um agente a algumas personas, use o servidor npx com uma API key que seleciona essas personas. As actions que leem um arquivo da sua máquina (publish_video from_file, e um imagePath ou avatarPath local) não estão disponíveis remotamente: envie um vídeo ou imagem com publish_video create_upload (PUT dos bytes na signed URL), depois complete_upload, depois publish_upload ou publish_existing.`,
   '',
   'Tools disponíveis após conectar (25 tools; todas recebem um "action"; os campos de persona e de conta aceitam um nome ou um id). O Post Engineer não gera vídeo: eu faço a mídia com minhas próprias ferramentas, e estas tools enviam, publicam, agendam e medem:',
   '- publish_video: publicar a mídia que eu fiz: from_file (um .mp4/.mov local, máx 200 MB, publicado na hora), create_upload, complete_upload e publish_upload (um upload assinado, vídeo ou JPEG/PNG: os bytes nunca passam pelo servidor; publicado na hora), e publish_existing (um upload concluído, ou uma imagem local, para todas as redes das contas em uma chamada, com mode asap ou scheduled em publishAt de 3h a 30d à frente; um post agendado aceita um promptVersionId para experimentos; um vídeo do YouTube aceita um thumbnailUploadId, um upload JPEG/PNG de até 2 MB, como miniatura personalizada). Toda action de publicação exige uma persona (publish_existing recebe persona por nome ou id; from_file e publish_upload recebem personaId), as contas de destino precisam estar ligadas a essa persona, e um firstComment é obrigatório nas redes com comentários. YouTube exige title, description, tags e privacyStatus; Rumble e Fanvue title e description; as demais redes uma caption. Publicar exige conta ativa: as 30 primeiras contas entram no cadastro, e enquanto a conta não tiver uma janela de acesso ativa (vagas esgotadas, revogada ou encerrada), a chamada falha com BETA_ACCESS_REQUIRED e mostra o convite do Discord.',
@@ -156,6 +158,127 @@ const PROMPT_LINES: Record<Locale, readonly string[]> = {
 
 export function buildInstallPrompt(locale: Locale): string {
   return PROMPT_LINES[locale].join('\n');
+}
+
+export type AgentSetupPromptId = 'claude_code' | 'muse_code' | 'opencode' | 'other_local';
+
+const AGENT_SETUP_PROMPTS: Record<Locale, Record<AgentSetupPromptId, readonly string[]>> = {
+  en: {
+    claude_code: [
+      'Set up the Post Engineer MCP server in my project, in the .mcp.json file:',
+      '',
+      '{',
+      '  "mcpServers": {',
+      '    "post-engineer": {',
+      '      "command": "npx",',
+      '      "args": ["-y", "post-engineer-mcp@latest"],',
+      '      "env": { "POST_ENGINEER_API_KEY": "<MY_API_KEY>" }',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'I replace <MY_API_KEY> with my key myself. Never ask me for the key in this chat and never paste it here. After connecting, list my accounts and personas with accounts (action: list) and personas (action: list), and show them to me.',
+    ],
+    muse_code: [
+      'Add the Post Engineer MCP server to this workspace MCP configuration:',
+      '- command: npx',
+      '- args: ["-y", "post-engineer-mcp@latest"]',
+      '- environment variable POST_ENGINEER_API_KEY: <MY_API_KEY>',
+      '',
+      'I replace <MY_API_KEY> with my key myself, outside the chat. Never ask me for the key here. After connecting, list my accounts and personas with accounts (action: list) and personas (action: list), and show them to me.',
+    ],
+    opencode: [
+      'Add the Post Engineer MCP server to the project opencode.json:',
+      '',
+      '{',
+      '  "mcp": {',
+      '    "post-engineer": {',
+      '      "type": "local",',
+      '      "command": ["npx", "-y", "post-engineer-mcp@latest"],',
+      '      "environment": { "POST_ENGINEER_API_KEY": "<MY_API_KEY>" },',
+      '      "timeout": 30000',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'I replace <MY_API_KEY> with my key myself. Never ask me for the key in this chat and never paste it here. After connecting, list my accounts and personas with accounts (action: list) and personas (action: list), and show them to me.',
+    ],
+    other_local: [
+      'Add the Post Engineer MCP server to my agent with the mcpServers format:',
+      '',
+      '{',
+      '  "mcpServers": {',
+      '    "post-engineer": {',
+      '      "command": "npx",',
+      '      "args": ["-y", "post-engineer-mcp@latest"],',
+      '      "env": { "POST_ENGINEER_API_KEY": "<MY_API_KEY>" }',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'I replace <MY_API_KEY> with my key myself, outside the chat. Never ask me for the key here. After connecting, list my accounts and personas with accounts (action: list) and personas (action: list), and show them to me.',
+    ],
+  },
+  pt: {
+    claude_code: [
+      'Configure o servidor MCP do Post Engineer no meu projeto, no arquivo .mcp.json:',
+      '',
+      '{',
+      '  "mcpServers": {',
+      '    "post-engineer": {',
+      '      "command": "npx",',
+      '      "args": ["-y", "post-engineer-mcp@latest"],',
+      '      "env": { "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>" }',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'Eu substituo <MINHA_API_KEY> pela minha key eu mesmo. Nunca peça a key neste chat e nunca a cole aqui. Depois de conectar, liste minhas contas e personas com accounts (action: list) e personas (action: list), e mostre-as para mim.',
+    ],
+    muse_code: [
+      'Adicione o servidor MCP do Post Engineer à configuração MCP deste workspace:',
+      '- command: npx',
+      '- args: ["-y", "post-engineer-mcp@latest"]',
+      '- variável de ambiente POST_ENGINEER_API_KEY: <MINHA_API_KEY>',
+      '',
+      'Eu substituo <MINHA_API_KEY> pela minha key eu mesmo, fora do chat. Nunca peça a key aqui. Depois de conectar, liste minhas contas e personas com accounts (action: list) e personas (action: list), e mostre-as para mim.',
+    ],
+    opencode: [
+      'Adicione o servidor MCP do Post Engineer ao opencode.json do projeto:',
+      '',
+      '{',
+      '  "mcp": {',
+      '    "post-engineer": {',
+      '      "type": "local",',
+      '      "command": ["npx", "-y", "post-engineer-mcp@latest"],',
+      '      "environment": { "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>" },',
+      '      "timeout": 30000',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'Eu substituo <MINHA_API_KEY> pela minha key eu mesmo. Nunca peça a key neste chat e nunca a cole aqui. Depois de conectar, liste minhas contas e personas com accounts (action: list) e personas (action: list), e mostre-as para mim.',
+    ],
+    other_local: [
+      'Adicione o servidor MCP do Post Engineer ao meu agente com o formato mcpServers:',
+      '',
+      '{',
+      '  "mcpServers": {',
+      '    "post-engineer": {',
+      '      "command": "npx",',
+      '      "args": ["-y", "post-engineer-mcp@latest"],',
+      '      "env": { "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>" }',
+      '    }',
+      '  }',
+      '}',
+      '',
+      'Eu substituo <MINHA_API_KEY> pela minha key eu mesmo, fora do chat. Nunca peça a key aqui. Depois de conectar, liste minhas contas e personas com accounts (action: list) e personas (action: list), e mostre-as para mim.',
+    ],
+  },
+};
+
+export function buildAgentSetupPrompt(locale: Locale, id: AgentSetupPromptId): string {
+  return AGENT_SETUP_PROMPTS[locale][id].join('\n');
 }
 
 export function buildMcpInstallSnippet(locale: Locale): string {
