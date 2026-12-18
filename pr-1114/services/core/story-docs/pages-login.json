@@ -1,0 +1,93 @@
+{
+  "components": {
+    "pages-login": {
+      "id": "pages-login",
+      "name": "Login",
+      "path": "./stories/login.stories.tsx",
+      "import": "import {\n  LoginAgreeNote,\n  LoginAuthNotice,\n  LoginBottomBar,\n  LoginCard,\n  LoginCardHeader,\n  LoginHero,\n  LoginPasswordDisclosure,\n  LoginTopBar,\n} from '@/app/login/login-chrome';\nimport LoginPage from '@/app/login/page';\nimport { OAuthLogin } from '@/app/login/oauth-login';\nimport { PasswordLogin } from '@/app/login/password-login';\nimport { Suspense } from 'react';",
+      "stories": {
+        "pages-login--page": {
+          "id": "pages-login--page",
+          "name": "LoginPage",
+          "snippet": "const Page = () => <LoginPage />;",
+          "template": [
+            "const Page = () => <LoginPage />;"
+          ]
+        },
+        "pages-login--hero": {
+          "id": "pages-login--hero",
+          "name": "Hero",
+          "snippet": "const Hero = () => <LoginHero />;",
+          "template": [
+            "const Hero = () => <LoginHero />;"
+          ]
+        },
+        "pages-login--top-bar": {
+          "id": "pages-login--top-bar",
+          "name": "Top Bar",
+          "snippet": "const TopBar = () => <LoginTopBar />;",
+          "template": [
+            "const TopBar = () => <LoginTopBar />;"
+          ]
+        },
+        "pages-login--card-header": {
+          "id": "pages-login--card-header",
+          "name": "Card Header",
+          "snippet": "const CardHeader = () => (\n  <div style={{ maxWidth: 448 }}>\n    <LoginCard>\n      <LoginCardHeader />\n      <LoginAgreeNote />\n    </LoginCard>\n  </div>\n);",
+          "template": [
+            "const CardHeader = () => (\n  <div style={{ maxWidth: 448 }}>\n    <LoginCard>\n      <LoginCardHeader />\n      <LoginAgreeNote />\n    </LoginCard>\n  </div>\n);"
+          ]
+        },
+        "pages-login--auth-notice": {
+          "id": "pages-login--auth-notice",
+          "name": "Auth Notice",
+          "snippet": "const AuthNotice = () => (\n  <div style={{ maxWidth: 448 }}>\n    <LoginAuthNotice />\n    <p className=\"text-sm text-muted-text\">Sem parâmetro de erro na URL, o aviso não aparece.</p>\n  </div>\n);",
+          "template": [
+            "const AuthNotice = () => (\n  <div style={{ maxWidth: 448 }}>\n    <LoginAuthNotice />\n    <p className=\"text-sm text-muted-text\">Sem parâmetro de erro na URL, o aviso não aparece.</p>\n  </div>\n);"
+          ]
+        },
+        "pages-login--agree-note": {
+          "id": "pages-login--agree-note",
+          "name": "Agree Note",
+          "snippet": "const AgreeNote = () => (\n  <div style={{ maxWidth: 448 }}>\n    <LoginAgreeNote />\n  </div>\n);",
+          "template": [
+            "const AgreeNote = () => (\n  <div style={{ maxWidth: 448 }}>\n    <LoginAgreeNote />\n  </div>\n);"
+          ]
+        },
+        "pages-login--bottom-bar": {
+          "id": "pages-login--bottom-bar",
+          "name": "Bottom Bar",
+          "snippet": "const BottomBar = () => <LoginBottomBar />;",
+          "template": [
+            "const BottomBar = () => <LoginBottomBar />;"
+          ]
+        },
+        "pages-login--o-auth": {
+          "id": "pages-login--o-auth",
+          "name": "OAuthLogin",
+          "snippet": "const OAuth = () => (\n  <div style={{ maxWidth: 448 }}>\n    <OAuthLogin />\n  </div>\n);",
+          "template": [
+            "const OAuth = () => (\n  <div style={{ maxWidth: 448 }}>\n    <OAuthLogin />\n  </div>\n);"
+          ]
+        },
+        "pages-login--password": {
+          "id": "pages-login--password",
+          "name": "PasswordLogin",
+          "snippet": "const Password = () => (\n  <div style={{ maxWidth: 448 }}>\n    <PasswordLogin />\n  </div>\n);",
+          "template": [
+            "const Password = () => (\n  <div style={{ maxWidth: 448 }}>\n    <PasswordLogin />\n  </div>\n);"
+          ]
+        },
+        "pages-login--password-disclosure": {
+          "id": "pages-login--password-disclosure",
+          "name": "LoginPasswordDisclosure",
+          "snippet": "const PasswordDisclosure = () => (\n  <div style={{ maxWidth: 448 }}>\n    <LoginPasswordDisclosure>\n      <Suspense fallback={null}>\n        <PasswordLogin />\n      </Suspense>\n    </LoginPasswordDisclosure>\n  </div>\n);",
+          "template": [
+            "const PasswordDisclosure = () => (\n  <div style={{ maxWidth: 448 }}>\n    <LoginPasswordDisclosure>\n      <Suspense fallback={null}>\n        <PasswordLogin />\n      </Suspense>\n    </LoginPasswordDisclosure>\n  </div>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
