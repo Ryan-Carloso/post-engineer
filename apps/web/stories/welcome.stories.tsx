@@ -16,7 +16,7 @@ const QUEUE = [
   '(main) persona — editor legado em Pages/Persona editor',
   '(main) metrics — folhas de gráfico e tabelas em Pages/Metrics',
   'recipes e recipes/[slug] — hub e linhas em Pages/Recipes',
-  'docs e help — DocArticle e DocsFrame em Pages/Docs e Help',
+  'docs e help — DocArticle e PublicFrame em Pages/Docs e Help',
   'oauth/consent, privacy e terms — Pages/Legal e Consent',
   'componentes presos a dados/sessão — api-keys, app-shell, account-panel e calendário em Data-bound, com mocks dedicados de API e sessão',
 ];

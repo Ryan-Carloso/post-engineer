@@ -5,6 +5,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { useRescheduleSlotMutation } from '@/lib/api-slot-reschedule';
 import type { SlotDetailPayload } from '@/lib/api';
 import { RescheduleEditor } from '../reschedule-editor';
+import { SectionLabel } from '@/components/ui/section-label';
 
 export const RescheduleSection = ({
   slot,
@@ -44,9 +45,7 @@ export const RescheduleSection = ({
 
   return (
     <section className="mt-6">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {t('posts.reschedule')}
-      </p>
+      <SectionLabel>{t('posts.reschedule')}</SectionLabel>
       {failed && !editing && <p className="mt-2 text-xs text-muted-foreground">{t('posts.rescheduleFailedHint')}</p>}
       {editing ? (
         <RescheduleEditor

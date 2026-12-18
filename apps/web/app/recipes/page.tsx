@@ -5,7 +5,8 @@ import { useI18n } from '@/lib/i18n/provider';
 import ApiKeysSection from '@/components/ui/api-keys-section';
 import McpDocsSection from '@/components/ui/mcp-docs-section';
 import { useSignedIn } from './viewer-context';
-import PromptsHero from './components/prompts-hero';
+import { PageHeader } from '@/components/ui/page-header';
+import { ComposeIcon } from '@/lib/ui';
 import HubStep from './components/hub-step';
 import SignInCta from './components/sign-in-cta';
 import MyPromptsSection from './components/my-prompts-section';
@@ -45,7 +46,7 @@ export default function RecipesPage() {
   return (
     <BoneyardSkeleton name="recipes" loading={false} fallback={<RecipesSkeleton />}>
       <div className="mx-auto flex w-full max-w-375 flex-col gap-8 lg:gap-10">
-        <PromptsHero title={t('recipes.title')} subtitle={t('recipes.subtitle')} />
+        <PageHeader variant="dark" icon={<ComposeIcon />} title={t('recipes.title')} description={t('recipes.subtitle')} />
         <WhyMcpSection />
         <HubStep number={1} title={t('recipes.stepKeyTitle')} hint={t('recipes.stepKeyHint')}>
           {signedIn ? (

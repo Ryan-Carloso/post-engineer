@@ -3,8 +3,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import CopyPromptBlock from '@/app/recipes/copy-prompt-block';
 import HubStep from '@/app/recipes/components/hub-step';
 import PromptVersionRow from '@/app/recipes/components/prompt-version-row';
-import PromptsHero from '@/app/recipes/components/prompts-hero';
-import PublicPromptsFrame from '@/app/recipes/components/public-prompts-frame';
+import { PageHeader } from '@/components/ui/page-header';
+import { ComposeIcon } from '@/lib/ui';
+import { PublicFrame as UiPublicFrame } from '@/components/ui/public-frame';
 import RoleSetupSection from '@/app/recipes/components/role-setup-section';
 import SignInCta from '@/app/recipes/components/sign-in-cta';
 import UserPromptRow from '@/app/recipes/components/user-prompt-row';
@@ -18,8 +19,8 @@ const meta = {
 export default meta;
 
 export const Hero: StoryObj = {
-  name: 'PromptsHero',
-  render: () => <PromptsHero title="Recipes" subtitle="Prompts prontos para o seu agente" />,
+  name: 'PageHeader dark (recipes)',
+  render: () => <PageHeader variant="dark" icon={<ComposeIcon />} title="Recipes" description="Prompts prontos para o seu agente" />,
 };
 
 type HubStepArgs = { number: number; title: string; hint: string; highlighted: boolean; dimmed: boolean };
@@ -65,12 +66,12 @@ export const CopyPrompt: StoryObj = {
 };
 
 export const PublicFrame: StoryObj = {
-  name: 'PublicPromptsFrame',
+  name: 'PublicFrame (recipes)',
   parameters: { layout: 'fullscreen' },
   render: () => (
-    <PublicPromptsFrame>
+    <UiPublicFrame mainClassName="w-full flex-1 px-4 pt-6 pb-16 sm:px-6 md:px-8 md:pt-10 lg:px-10">
       <p className="text-sm text-ink-soft">Conteúdo público do prompt.</p>
-    </PublicPromptsFrame>
+    </UiPublicFrame>
   ),
 };
 

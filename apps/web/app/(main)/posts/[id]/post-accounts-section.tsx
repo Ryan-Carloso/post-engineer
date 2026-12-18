@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import type { PublishLink } from '@/lib/publish-links';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import type { AccountCardData } from './account-cards';
+import { SectionLabel } from '@/components/ui/section-label';
 
 export interface ProviderAccountGroup {
   provider: SocialProvider;
@@ -39,9 +40,7 @@ export function PostAccountsSection({
   groups.sort((a, b) => SOCIAL_PROVIDERS.indexOf(a.provider) - SOCIAL_PROVIDERS.indexOf(b.provider));
   return (
     <section aria-label={t('posts.accountsLabel')} className="mt-6">
-      <p className="text-xs font-semibold text-muted-foreground">
-        {t('posts.accountLabel')}
-      </p>
+      <SectionLabel>{t('posts.accountLabel')}</SectionLabel>
       <div className="mt-3 space-y-4">
         {groups.map((group) => {
           const label = t(PROVIDER_BRANDS[group.provider].labelKey);

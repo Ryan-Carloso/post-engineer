@@ -1,6 +1,8 @@
 'use client';
 
 import ThemeSwitcher from '@/components/theme-switcher';
+import { InlineFieldError } from '@/components/ui/form-field';
+import { ModalShell } from '@/components/ui/modal-shell';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -138,44 +140,11 @@ function SignOutAllButton() {
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const dialogRef = useRef<HTMLDivElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!confirming) return;
-    cancelButtonRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !pending) {
-        setConfirming(false);
-        return;
-      }
-      if (event.key === 'Tab' && dialogRef.current) {
-        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled])',
-        );
-        if (focusables.length === 0) {
-          event.preventDefault();
-          return;
-        }
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (!dialogRef.current.contains(document.activeElement)) {
-          event.preventDefault();
-          (event.shiftKey ? last : first)?.focus();
-          return;
-        }
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirming, pending]);
+    if (confirming) cancelButtonRef.current?.focus();
+  }, [confirming]);
 
   const handleConfirm = async () => {
     setPending(true);
@@ -216,53 +185,45 @@ function SignOutAllButton() {
         {t('account.signOutAllDevices')}
       </button>
       {confirming && (
-        <div
+        <ModalShell
           role="alertdialog"
-          aria-modal="true"
           aria-labelledby="sign-out-all-title"
           aria-describedby="sign-out-all-desc"
           data-testid="sign-out-all-dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-4"
+          onEscapeClose={pending ? undefined : () => setConfirming(false)}
+          className="max-w-md"
         >
-          <div ref={dialogRef} className="w-full max-w-md rounded-2xl bg-card p-6 shadow-xl">
-            <h2 id="sign-out-all-title" className="text-lg font-semibold text-ink">
-              {t('account.signOutAllDevicesTitle')}
-            </h2>
-            <p id="sign-out-all-desc" className="mt-1 text-sm leading-6 text-muted-text">
-              {t('account.signOutAllDevicesDesc')}
-            </p>
-            {failed && (
-              <p
-                role="alert"
-                data-testid="sign-out-all-error"
-                className="mt-3 text-sm font-medium text-destructive"
-              >
-                {t('account.signOutAllDevicesError')}
-              </p>
-            )}
-            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <button
-                ref={cancelButtonRef}
-                type="button"
-                onClick={() => setConfirming(false)}
-                disabled={pending}
-                data-testid="sign-out-all-cancel"
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-2.5 text-sm font-semibold text-ink-soft transition-colors hover:bg-surface disabled:opacity-50"
-              >
-                {t('account.signOutAllDevicesCancel')}
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirm}
-                disabled={pending}
-                data-testid="sign-out-all-confirm"
-                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
-              >
-                {t('account.signOutAllDevicesConfirm')}
-              </button>
-            </div>
+          <h2 id="sign-out-all-title" className="text-lg font-semibold text-ink">
+            {t('account.signOutAllDevicesTitle')}
+          </h2>
+          <p id="sign-out-all-desc" className="mt-1 text-sm leading-6 text-muted-text">
+            {t('account.signOutAllDevicesDesc')}
+          </p>
+          {failed && (
+            <InlineFieldError className="mt-3" data-testid="sign-out-all-error" message={t('account.signOutAllDevicesError')} />
+          )}
+          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              ref={cancelButtonRef}
+              type="button"
+              onClick={() => setConfirming(false)}
+              disabled={pending}
+              data-testid="sign-out-all-cancel"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-2.5 text-sm font-semibold text-ink-soft transition-colors hover:bg-surface disabled:opacity-50"
+            >
+              {t('account.signOutAllDevicesCancel')}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              disabled={pending}
+              data-testid="sign-out-all-confirm"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
+            >
+              {t('account.signOutAllDevicesConfirm')}
+            </button>
           </div>
-        </div>
+        </ModalShell>
       )}
     </>
   );

@@ -3,7 +3,9 @@
 import { useMemo, useState } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SectionCaption, SectionHeader } from '@/components/ui/section-header';
 import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/providers/registry';
@@ -18,7 +20,6 @@ import {
   type ChartMetric,
 } from '@/lib/metrics/metrics-chart-data';
 import {
-  CARD_CLASS,
   ChartState,
   METRIC_LABEL_KEYS,
   TruncatedCaption,
@@ -121,7 +122,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
   const footnotes = (extra: string[]): React.ReactNode => (
     <>
       {extra.map((caption) => (
-        <p key={caption} className="mt-1 text-xs text-muted-text">{caption}</p>
+        <SectionCaption key={caption}>{caption}</SectionCaption>
       ))}
       <TruncatedCaption truncated={truncated} limit={METRICS_ROW_LIMIT} />
     </>
@@ -129,23 +130,26 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
 
   return (
     <div className="flex flex-col gap-4">
-      <section className={CARD_CLASS} aria-label={t('metrics.chartsOverTimeTitle')}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">{t('metrics.chartsOverTimeTitle')}</h2>
-          <Tabs
-            value={metric}
-            onValueChange={(next) => {
-              if (next === 'views' || next === 'engagement' || next === 'likes' || next === 'comments') setMetric(next);
-            }}
-          >
-            <TabsList className="h-auto flex-wrap">
-              <TabsTrigger value="views">{t('metrics.chartsMetricViews')}</TabsTrigger>
-              <TabsTrigger value="engagement">{t('metrics.chartsMetricEngagement')}</TabsTrigger>
-              <TabsTrigger value="likes">{t('metrics.chartsMetricLikes')}</TabsTrigger>
-              <TabsTrigger value="comments">{t('metrics.chartsMetricComments')}</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
+      <Card as="section" padding="lg" aria-label={t('metrics.chartsOverTimeTitle')}>
+        <SectionHeader
+          size="card"
+          title={t('metrics.chartsOverTimeTitle')}
+          actions={
+            <Tabs
+              value={metric}
+              onValueChange={(next) => {
+                if (next === 'views' || next === 'engagement' || next === 'likes' || next === 'comments') setMetric(next);
+              }}
+            >
+              <TabsList className="h-auto flex-wrap">
+                <TabsTrigger value="views">{t('metrics.chartsMetricViews')}</TabsTrigger>
+                <TabsTrigger value="engagement">{t('metrics.chartsMetricEngagement')}</TabsTrigger>
+                <TabsTrigger value="likes">{t('metrics.chartsMetricLikes')}</TabsTrigger>
+                <TabsTrigger value="comments">{t('metrics.chartsMetricComments')}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          }
+        />
         <ChartState isLoading={isLoading} isError={isError} isEmpty={overTime.points.length === 0} onRetry={onRetry}>
           <ChartContainer config={overTimeConfig} className="aspect-auto h-52 w-full">
             <AreaChart data={overTime.points} margin={{ left: 0, right: 12, top: 8, bottom: 0 }}>
@@ -163,23 +167,26 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
           ...(overTime.withoutPublishDate > 0 ? [t(withoutPublishDateKey(overTime.withoutPublishDate), { count: overTime.withoutPublishDate })] : []),
           ...(overTime.withoutMetricValue > 0 ? [t(withoutMetricKey(overTime.withoutMetricValue), { count: overTime.withoutMetricValue, metric: t(metricLabelKey[metric]).toLowerCase() })] : []),
         ])}
-      </section>
+      </Card>
 
-      <section className={CARD_CLASS} aria-label={t('metrics.chartsBreakdownTitle')}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">{t('metrics.chartsBreakdownTitle')}</h2>
-          <Tabs
-            value={breakdownGroup}
-            onValueChange={(next) => {
-              if (next === 'provider' || next === 'persona') setBreakdownGroup(next);
-            }}
-          >
-            <TabsList>
-              <TabsTrigger value="provider">{t('metrics.chartsByNetwork')}</TabsTrigger>
-              <TabsTrigger value="persona">{t('metrics.chartsByPersona')}</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
+      <Card as="section" padding="lg" aria-label={t('metrics.chartsBreakdownTitle')}>
+        <SectionHeader
+          size="card"
+          title={t('metrics.chartsBreakdownTitle')}
+          actions={
+            <Tabs
+              value={breakdownGroup}
+              onValueChange={(next) => {
+                if (next === 'provider' || next === 'persona') setBreakdownGroup(next);
+              }}
+            >
+              <TabsList>
+                <TabsTrigger value="provider">{t('metrics.chartsByNetwork')}</TabsTrigger>
+                <TabsTrigger value="persona">{t('metrics.chartsByPersona')}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          }
+        />
         <ChartState isLoading={isLoading} isError={isError} isEmpty={breakdown.length === 0} onRetry={onRetry}>
           <ChartContainer config={breakdownConfig} className="aspect-auto h-64 w-full">
             <BarChart
@@ -209,10 +216,10 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
           </ChartContainer>
         </ChartState>
         {footnotes(withoutViews > 0 ? [t(withoutViewsKey(withoutViews), { count: withoutViews })] : [])}
-      </section>
+      </Card>
 
-      <section className={CARD_CLASS} aria-label={t('metrics.chartsTopTitle')}>
-        <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">{t('metrics.chartsTopTitle')}</h2>
+      <Card as="section" padding="lg" aria-label={t('metrics.chartsTopTitle')}>
+        <SectionHeader size="card" title={t('metrics.chartsTopTitle')} />
         <ChartState isLoading={isLoading} isError={isError} isEmpty={topData.length === 0} onRetry={onRetry}>
           <ChartContainer config={topConfig} className="aspect-auto h-72 w-full">
             <BarChart
@@ -248,7 +255,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
           </ChartContainer>
         </ChartState>
         {footnotes(withoutViews > 0 ? [t(withoutViewsKey(withoutViews), { count: withoutViews })] : [])}
-      </section>
+      </Card>
 
       <MetricsScatterCard
         rows={rows}

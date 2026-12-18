@@ -3,6 +3,7 @@
 import { Handle, NodeResizeControl, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Check, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 import type { PipelineNodeType } from '@/lib/contracts/persona-pipeline';
 import { PipelineAddMenu } from './pipeline-add-menu';
 import { PIPELINE_NODE_HEX, PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from './pipeline-node-meta';
@@ -85,14 +86,9 @@ function RemoveButton({ id, data }: { id: string; data: PipelineFlowData }) {
 
 function GatePill({ label }: { label: string }) {
   return (
-    <span
-      className={cn(
-        'shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold',
-        'border border-[rgba(234,179,8,0.3)] bg-[rgba(234,179,8,0.1)] text-[#f5d489]',
-      )}
-    >
+    <Badge variant="dark-warning" className="shrink-0">
       {label}
-    </span>
+    </Badge>
   );
 }
 
@@ -104,12 +100,9 @@ function StepHeader({ id, data }: { id: string; data: PipelineFlowData }) {
         <p className="truncate text-sm font-semibold text-[#f8fafc]">{data.title}</p>
       </div>
       {data.nodeType === 'review' && data.externalLabel !== undefined ? (
-        <span
-          data-testid={`pipeline-node-external-${id}`}
-          className="shrink-0 rounded-full border border-[rgba(34,211,238,0.3)] bg-[rgba(34,211,238,0.1)] px-2 py-0.5 text-[10px] font-semibold text-[#7dd3e8]"
-        >
+        <Badge variant="dark-info" data-testid={`pipeline-node-external-${id}`} className="shrink-0">
           {data.externalLabel}
-        </span>
+        </Badge>
       ) : null}
     </div>
   );
@@ -181,7 +174,7 @@ function NodeFooter({ data }: { data: PipelineFlowData }) {
       <span className="min-w-0 truncate text-xs text-[#a5b3c9]">{data.routineLabel}</span>
       <div className="flex shrink-0 items-center gap-1.5 text-xs">
         {data.claimed > 0 ? (
-          <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">{data.claimedLabel}</span>
+          <Badge variant="warning">{data.claimedLabel}</Badge>
         ) : null}
         <span className="max-w-36 truncate font-semibold" style={{ color: PIPELINE_NODE_HEX[data.nodeType] }}>{data.botRole}</span>
         <span className="text-[#98a2b3]">{data.readyLabel}</span>

@@ -6,7 +6,9 @@ import { MediaUnavailable } from '@/app/(main)/posts/[id]/media-unavailable';
 import { PostIdSection } from '@/app/(main)/posts/[id]/post-id-section';
 import { PublishedSuccess } from '@/app/(main)/posts/[id]/published-success';
 import { CalendarLegend } from '@/app/(main)/posts/calendar-legend';
-import { CalendarLoadErrorEmptyState } from '@/app/(main)/posts/calendar-load-error-frame';
+import { TriangleAlert } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { NearDuplicateNote } from '@/app/(main)/posts/new/near-duplicate-note';
 import { PublishAccountNotices } from '@/app/(main)/posts/publish-user-notice';
 import { BackToPosts } from '@/app/(main)/posts/scripts/back-to-posts';
@@ -86,8 +88,20 @@ export const CalendarLegendStory: StoryObj = {
 };
 
 export const CalendarLoadErrorStory: StoryObj = {
-  name: 'CalendarLoadErrorEmptyState',
-  render: () => <CalendarLoadErrorEmptyState messageKey="posts.loadErrorCalendar" onRetry={() => undefined} />,
+  name: 'EmptyState error (calendar)',
+  render: () => (
+    <EmptyState
+      tone="error"
+      icon={TriangleAlert}
+      title="Não foi possível carregar o calendário."
+      className="w-full max-w-lg"
+      action={(
+        <Button type="button" variant="default" className="min-h-10 px-6 font-semibold">
+          Tentar de novo
+        </Button>
+      )}
+    />
+  ),
 };
 
 export const PublishNoticesStory: StoryObj = {

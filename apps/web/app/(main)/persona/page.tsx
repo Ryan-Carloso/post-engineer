@@ -17,7 +17,11 @@ import {
   PersonaPageError,
   usePersonaEditForm,
 } from './persona-form-parts';
-import { PersonaHeader, PersonaPipelineTemplateField } from './persona-page-parts';
+import { PersonaPipelineTemplateField } from './persona-page-parts';
+import { PageHeader } from '@/components/ui/page-header';
+import { Card } from '@/components/ui/card';
+import { useI18n } from '@/lib/i18n/provider';
+import { SparklesIcon } from '@/lib/ui';
 
 export default function PersonaPage() {
   return (
@@ -28,6 +32,7 @@ export default function PersonaPage() {
 }
 
 const PersonaPageContent = () => {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const editId = searchParams.get('edit');
@@ -50,12 +55,12 @@ const PersonaPageContent = () => {
     <FormProvider {...methods}>
       <PersonaFormSync />
       <div className="space-y-8">
-        <PersonaHeader editing={Boolean(editId)} />
+        <PageHeader variant="accent" icon={<SparklesIcon />} title={t(editId ? 'personas.editTitle' : 'persona.title')} description={t(editId ? 'personas.editSubtitle' : 'persona.subtitle')} />
         <div className="space-y-5">
-          <section className="space-y-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
+          <Card as="section" className="space-y-6">
             <PersonaNameField />
             <PersonaAvatarSection />
-          </section>
+          </Card>
           <PersonaIdentityCardSection personaId={editingPersonaId} />
           <PersonaMemorySection key={`memory-${editingPersonaId ?? 'new'}`} personaId={editingPersonaId} />
           <PersonaPreferencesSection />

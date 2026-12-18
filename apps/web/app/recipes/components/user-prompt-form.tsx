@@ -3,8 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
-import { INPUT_CLASS, SECTION_LABEL_CLASS } from '@/lib/ui';
+import { INPUT_CLASS } from '@/lib/ui';
+import { SectionLabel } from '@/components/ui/section-label';
+import { Card } from '@/components/ui/card';
 import { PROMPT_KINDS, USER_PROMPT_LIMITS, type PromptKind } from '@/lib/contracts/prompts';
 import type { TranslationKey } from '@/lib/i18n';
 import type { PromptDraft } from '@/lib/user-prompts-client';
@@ -55,16 +58,16 @@ export default function UserPromptForm({
   };
 
   return (
-    <form
+    <Card as="form" padding="sm"
       onSubmit={submit}
       data-testid="user-prompt-form"
-      className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-4 sm:p-5"
+      className="flex flex-col gap-4"
     >
       <h3 className="text-base font-bold tracking-tight text-ink">
         {t(mode === 'new' ? 'userPrompts.formTitleNew' : 'userPrompts.formTitleEdit')}
       </h3>
       <label className="block">
-        <span className={SECTION_LABEL_CLASS}>{t('userPrompts.titleLabel')}</span>
+        <SectionLabel as="span">{t('userPrompts.titleLabel')}</SectionLabel>
         <input
           ref={firstField}
           value={draft.title}
@@ -75,7 +78,7 @@ export default function UserPromptForm({
         />
       </label>
       <label className="block">
-        <span className={SECTION_LABEL_CLASS}>{t('userPrompts.promptLabel')}</span>
+        <SectionLabel as="span">{t('userPrompts.promptLabel')}</SectionLabel>
         <textarea
           value={draft.prompt}
           onChange={field('prompt')}
@@ -86,7 +89,7 @@ export default function UserPromptForm({
         />
       </label>
       <label className="block">
-        <span className={SECTION_LABEL_CLASS}>{t('userPrompts.kindLabel')}</span>
+        <SectionLabel as="span">{t('userPrompts.kindLabel')}</SectionLabel>
         <SelectField
           value={draft.kind === '' ? null : draft.kind}
           onValueChange={(value) => setDraft((current) => ({ ...current, kind: value as PromptKind }))}
@@ -98,7 +101,7 @@ export default function UserPromptForm({
         />
       </label>
       <fieldset className="flex flex-col gap-2" disabled={pending}>
-        <legend className={SECTION_LABEL_CLASS}>{t('userPrompts.visibilityLabel')}</legend>
+        <SectionLabel as="legend">{t('userPrompts.visibilityLabel')}</SectionLabel>
         {(['private', 'public'] as const).map((visibility) => (
           <label key={visibility} className="flex items-center gap-2 text-sm text-ink">
             <input
@@ -118,9 +121,7 @@ export default function UserPromptForm({
         ) : null}
       </fieldset>
       {errorMessage === null ? null : (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {errorMessage}
-        </p>
+        <InlineFieldError className="mt-0" message={errorMessage} />
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button
@@ -139,6 +140,6 @@ export default function UserPromptForm({
           {t('userPrompts.cancel')}
         </Button>
       </div>
-    </form>
+    </Card>
   );
 }

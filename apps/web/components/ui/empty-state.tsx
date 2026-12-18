@@ -1,37 +1,71 @@
-import type { ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { ComponentType, ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
+
+export type EmptyStateTone = 'default' | 'error';
+export type EmptyStateTitleElement = 'p' | 'h1' | 'h2';
+
+const TONE_CLASSES: Record<EmptyStateTone, { icon: string; role?: 'alert' }> = {
+  default: { icon: 'bg-sunken text-muted-text' },
+  error: { icon: 'bg-destructive-soft text-destructive', role: 'alert' },
+};
+
+const TITLE_CLASSES: Record<EmptyStateTitleElement, string> = {
+  p: 'text-sm font-semibold text-primary',
+  h2: 'text-sm font-semibold text-primary',
+  h1: 'text-xl font-semibold text-ink',
+};
 
 export function EmptyState({
   icon: Icon,
   title,
+  titleAs: Title = 'p',
   description,
+  tone = 'default',
   action,
   compact = false,
   className,
+  testId,
+  ...dataAttributes
 }: {
-  icon: LucideIcon;
-  title: string;
-  description: string;
+  icon?: ComponentType;
+  title?: string;
+  titleAs?: EmptyStateTitleElement;
+  description?: string;
+  tone?: EmptyStateTone;
   action?: ReactNode;
   compact?: boolean;
   className?: string;
-}) {
+  testId?: string;
+} & Record<`data-${string}`, string | boolean | undefined>) {
+  const toneClasses = TONE_CLASSES[tone];
   return (
     <div
+      {...dataAttributes}
       data-empty-state
+      data-testid={testId}
+      role={toneClasses.role}
       className={cn(
         'flex flex-col items-center rounded-xl border border-dashed border-line bg-card text-center',
         compact ? 'gap-1.5 px-4 py-6' : 'gap-2 px-6 py-10',
         className,
       )}
     >
-      <span className="flex size-10 items-center justify-center rounded-full bg-sunken text-muted-text">
-        <Icon className="size-5" aria-hidden />
-      </span>
-      <p className="text-sm font-semibold text-primary">{title}</p>
-      <p className="max-w-md text-sm text-muted-foreground">{description}</p>
+      {Icon !== undefined && (
+        <span
+          aria-hidden
+          className={cn(
+            'flex size-10 items-center justify-center rounded-full [&>svg]:size-5',
+            toneClasses.icon,
+          )}
+        >
+          <Icon />
+        </span>
+      )}
+      {title !== undefined && <Title className={TITLE_CLASSES[Title]}>{title}</Title>}
+      {description !== undefined && (
+        <p className="max-w-md text-sm text-muted-foreground">{description}</p>
+      )}
       {action !== undefined && <div className="mt-2 w-full min-w-0">{action}</div>}
     </div>
   );

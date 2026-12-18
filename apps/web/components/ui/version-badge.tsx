@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { formatBuildInfo, parseBuildInfo } from '@/lib/version';
 import { fetchVersionBadgeBody, VERSION_BADGE_FALLBACK_LABEL } from '@/lib/version-badge-fetch';
+import { Badge } from '@/components/ui/badge';
 
 export default function VersionBadge() {
   const [label, setLabel] = useState(VERSION_BADGE_FALLBACK_LABEL);
@@ -24,11 +25,8 @@ export default function VersionBadge() {
   }, []);
 
   return (
-    <span
-      data-testid="version-badge"
-      className="ml-1 inline-block rounded-full bg-brand/10 px-2 py-0.5 align-middle text-[11px] font-bold tracking-normal text-brand"
-    >
+    <Badge variant="brand" data-testid="version-badge" className="ml-1 align-middle">
       {label}
-    </span>
+    </Badge>
   );
 }

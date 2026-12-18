@@ -4,8 +4,9 @@ import { useI18n } from '@/lib/i18n/provider';
 
 const SHAPE = 'animate-pulse bg-line';
 
-function LoadingLabel() {
+function LoadingLabel({ srOnly = false }: { srOnly?: boolean }) {
   const { t } = useI18n();
+  if (srOnly) return <span className="sr-only">{t('posts.loadingPosts')}</span>;
   return <p className="mb-3 text-sm font-medium text-muted-foreground">{t('posts.loadingPosts')}</p>;
 }
 
@@ -68,15 +69,10 @@ export function CalendarLoadingSkeleton() {
   );
 }
 
-function DayPostsLoadingLabel() {
-  const { t } = useI18n();
-  return <span className="sr-only">{t('posts.loadingPosts')}</span>;
-}
-
 export function DayPostsSkeleton() {
   return (
     <div role="status" aria-busy="true" className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
-      <DayPostsLoadingLabel />
+      <LoadingLabel srOnly />
       {[0, 1].map((index) => (
         <div key={index} className="skeleton-shimmer h-32 rounded-xl" />
       ))}

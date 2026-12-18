@@ -78,6 +78,7 @@ export function ReviewDeck({ joins }: { joins: PostJoins }) {
         <ReviewDeckSkeleton />
       ) : review.isError || joins.isError || joins.accountsError ? (
         <EmptyState
+          tone="error"
           icon={Inbox}
           title={t('posts.loadError')}
           description={t('posts.subtitleLoadError')}

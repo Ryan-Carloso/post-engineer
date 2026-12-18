@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
+import { Badge } from '@/components/ui/badge';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ProviderIcon } from '@/components/provider-icon';
 import { ERROR_CODES } from '@/lib/error-codes';
@@ -50,6 +52,18 @@ function isMetaProvider(provider: SocialProvider): boolean {
 function providerHintKey(provider: SocialProvider): TranslationKey {
   if (isMetaProvider(provider)) return 'onboarding.step2AskHint';
   return isOAuthProvider(provider) ? 'onboarding.step2OAuthHint' : 'onboarding.step2KeyHint';
+}
+
+function MetaNotice() {
+  const { t } = useI18n();
+  return (
+    <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
+      {t('onboarding.step2MetaNotice')}{' '}
+      <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
+        {t('onboarding.step2MetaLink')}
+      </a>
+    </p>
+  );
 }
 
 export function WizardConnectStep() {
@@ -108,12 +122,7 @@ export function WizardConnectStep() {
         </Button>
         {showMore ? (
           <>
-            <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
-              {t('onboarding.step2MetaNotice')}{' '}
-              <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
-                {t('onboarding.step2MetaLink')}
-              </a>
-            </p>
+            <MetaNotice />
             {MORE_PROVIDERS.map((provider) => (
               <ProviderRow key={provider} provider={provider} connected={connected.has(provider)} onSelect={setSelected} />
             ))}
@@ -160,10 +169,10 @@ function ProviderRow({
         <span className="block text-xs text-muted-text">{t(providerHintKey(provider))}</span>
       </span>
       {connected ? (
-        <span className="flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
+        <Badge variant="success" className="shrink-0 gap-1">
           <Check className="size-3.5" aria-hidden />
           {t('onboarding.connected')}
-        </span>
+        </Badge>
       ) : (
         <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
       )}
@@ -181,12 +190,7 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
   let connectView: ReactNode;
   if (isMetaProvider(provider)) {
     connectView = (
-      <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
-        {t('onboarding.step2MetaNotice')}{' '}
-        <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
-          {t('onboarding.step2MetaLink')}
-        </a>
-      </p>
+      <MetaNotice />
     );
   } else if (isOAuthProvider(provider)) {
     connectView = <OAuthConnectView provider={provider} connected={connected} />;
@@ -217,9 +221,7 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
         <DialogDescription className="text-base leading-6">{t(PROVIDER_DESCRIPTIONS[provider])}</DialogDescription>
       </DialogHeader>
       {accountsQuery.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('accounts.loadError')}
-        </p>
+        <InlineFieldError className="mt-0" message={t('accounts.loadError')} />
       ) : null}
       {connectView}
       <WizardFooter showBack={false}>
@@ -258,9 +260,7 @@ function OAuthConnectView({ provider, connected }: { provider: OAuthProvider; co
         {t(connected ? 'accounts.connectAnother' : 'accounts.connectFirst')}
       </Button>
       {oauth.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {oauth.error}
-        </p>
+        <InlineFieldError className="mt-0" message={oauth.error} />
       ) : null}
       {connected ? (
         <p className="flex items-center gap-1.5 text-sm font-semibold text-success">
@@ -370,7 +370,7 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
     >
       <p className="text-sm leading-5 text-muted-text">{t(config.hintKey)}</p>
       {provider === 'telegram' ? <TelegramSetupGuide kind={chatKind} onKindChange={setChatKind} /> : null}
-      <label className="text-sm font-medium text-ink-soft">
+      <FieldLabel>
         {t(config.handleLabelKey)}
         <input
           data-testid={`${provider}-handle-input`}
@@ -381,8 +381,8 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
           required
           className={cn(INPUT_CLASS, 'min-h-12 text-base')}
         />
-      </label>
-      <label className="text-sm font-medium text-ink-soft">
+      </FieldLabel>
+      <FieldLabel>
         {t(config.passwordLabelKey)}
         <input
           data-testid={`${provider}-password-input`}
@@ -393,7 +393,7 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
           required
           className={cn(INPUT_CLASS, 'min-h-12 text-base')}
         />
-      </label>
+      </FieldLabel>
       <Button
         type="submit"
         size="lg"
@@ -404,9 +404,7 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
         {t(config.submitLabelKey)}
       </Button>
       {error ? (
-        <p role="alert" data-testid={`${provider}-connect-error`} className="text-sm text-destructive">
-          {error}
-        </p>
+        <InlineFieldError className="mt-0" data-testid={`${provider}-connect-error`} message={error} />
       ) : null}
       {connected ? (
         <p className="flex items-center gap-1.5 text-sm font-semibold text-success">

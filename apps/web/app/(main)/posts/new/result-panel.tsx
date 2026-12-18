@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { CalendarCheck2, CircleAlert, CircleCheck, Clock3 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { SectionCaption } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
@@ -48,7 +50,7 @@ export function ResultPanel({
               })}
             </p>
             {result.replayed ? (
-              <p className="mt-1 text-xs text-muted-text">{t('composer.resultReplayed')}</p>
+              <SectionCaption>{t('composer.resultReplayed')}</SectionCaption>
             ) : null}
           </div>
         </div>
@@ -72,8 +74,7 @@ export function ResultPanel({
 
   if (result.mode === 'queued') {
     return (
-      <section
-        className="rounded-2xl border border-line bg-card p-6"
+      <Card as="section"
         data-testid="composer-result"
       >
         <div className="flex items-start gap-3">
@@ -82,7 +83,7 @@ export function ResultPanel({
             <h2 className="text-base font-semibold text-ink">{t('composer.successQueuedTitle')}</h2>
             <p className="mt-1 text-sm text-ink-soft">{t('composer.successQueuedBody')}</p>
             {result.replayed ? (
-              <p className="mt-1 text-xs text-muted-text">{t('composer.resultReplayed')}</p>
+              <SectionCaption>{t('composer.resultReplayed')}</SectionCaption>
             ) : null}
           </div>
         </div>
@@ -95,13 +96,12 @@ export function ResultPanel({
             {t('composer.successAgain')}
           </Button>
         </div>
-      </section>
+      </Card>
     );
   }
 
   return (
-    <section
-      className="rounded-2xl border border-line bg-card p-6"
+    <Card as="section"
       data-testid="composer-result"
     >
       <div className="flex items-start gap-3">
@@ -115,7 +115,7 @@ export function ResultPanel({
             {result.success ? t('composer.successAsapTitle') : t('composer.successPartialTitle')}
           </h2>
           {result.replayed ? (
-            <p className="mt-1 text-xs text-muted-text">{t('composer.resultReplayed')}</p>
+            <SectionCaption>{t('composer.resultReplayed')}</SectionCaption>
           ) : null}
         </div>
       </div>
@@ -173,6 +173,6 @@ export function ResultPanel({
           {t('composer.successAgain')}
         </Button>
       </div>
-    </section>
+    </Card>
   );
 }

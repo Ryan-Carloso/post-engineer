@@ -36,6 +36,17 @@ describe('KeyConnectDialog', () => {
     expect(screen.getByTestId('test-connect-button')).toBeInTheDocument();
   });
 
+  it('closes on backdrop mousedown and Escape, but not on inner mousedown', () => {
+    const props = renderDialog();
+    const dialog = screen.getByRole('dialog', { name: 'Connect your account' });
+    fireEvent.mouseDown(screen.getByTestId('test-handle-input'));
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.mouseDown(dialog.parentElement as HTMLElement);
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(props.onClose).toHaveBeenCalledTimes(2);
+  });
+
   it('disables submit until both fields are non-blank', () => {
     renderDialog();
     expect(screen.getByTestId('test-connect-button')).toBeDisabled();

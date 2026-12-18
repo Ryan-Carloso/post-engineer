@@ -9,6 +9,7 @@ import type { ReviewDecision } from '@/lib/approval-review';
 import { useI18n } from '@/lib/i18n/provider';
 import { useRescheduleSlotMutation } from '@/lib/api-slot-reschedule';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { ProviderIcon } from '@/components/provider-icon';
 import { cn } from '@/lib/utils';
 import { formatDate, formatTime } from '../post-card';
@@ -205,14 +206,9 @@ export function ReviewCard({
         </div>
         <div className="space-y-2 p-4">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <span
-              className={cn(
-                'inline-flex items-center gap-1 rounded-full px-2 py-0.5',
-                asap ? 'bg-warning-soft text-warning' : 'bg-info-soft text-primary',
-              )}
-            >
+            <Badge variant={asap ? 'warning' : 'info'} className="gap-1">
               {asap ? t('posts.reviewAsapBadge') : t('posts.reviewScheduledBadge')}
-            </span>
+            </Badge>
             <span className="text-muted-foreground">{when}</span>
           </div>
           <h2 className="text-base leading-snug font-bold text-primary">{title}</h2>

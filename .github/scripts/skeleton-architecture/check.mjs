@@ -77,12 +77,12 @@ function balancedParams(text, openIndex) {
 }
 
 function* skeletonExports(text) {
-  for (const match of text.matchAll(/export\s+function\s+(\w*Skeleton\w*)\s*\(/gs)) {
+  for (const match of text.matchAll(/export\s+(?:default\s+)?function\s+(\w*Skeleton\w*)\s*(?:<[^;]*?>)?\s*\(/gs)) {
     const openIndex = match.index + match[0].length - 1;
     yield { name: match[1], params: balancedParams(text, openIndex), index: match.index };
   }
   for (const match of text.matchAll(
-    /export\s+const\s+(\w*Skeleton\w*)(?:\s*:\s*[^\n=;]+)?\s*=\s*(?:(?:memo|forwardRef)\s*\(\s*)?\(/gs,
+    /export\s+const\s+(\w*Skeleton\w*)(?:\s*:\s*[^\n=;]+)?\s*=\s*(?:(?:memo|forwardRef)\s*(?:<[^;]*?>)?\s*)?\(/gs,
   )) {
     const openIndex = match.index + match[0].length - 1;
     yield { name: match[1], params: balancedParams(text, openIndex), index: match.index };

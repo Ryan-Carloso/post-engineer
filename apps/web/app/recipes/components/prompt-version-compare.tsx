@@ -7,6 +7,8 @@ import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { diffText, type TextDiff } from '@/lib/text-diff';
 import { SelectField } from '@/components/ui/select';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
+import { Card } from '@/components/ui/card';
 import { SpinnerIcon } from '@/lib/ui';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
@@ -84,9 +86,7 @@ export default function PromptVersionCompare({
   let content: React.ReactNode;
   if (error !== null) {
     content = (
-      <p role="alert" data-testid="prompt-version-compare-error" className="text-sm text-destructive">
-        {t(error instanceof PromptVersionReadError ? promptFailureKey(error.failure) : 'userPrompts.errorGeneric')}
-      </p>
+      <InlineFieldError className="mt-0" data-testid="prompt-version-compare-error" message={t(error instanceof PromptVersionReadError ? promptFailureKey(error.failure) : 'userPrompts.errorGeneric')} />
     );
   } else if (diff === null) {
     content = (
@@ -118,9 +118,9 @@ export default function PromptVersionCompare({
 
   const select = (id: string, label: TranslationKey, value: number, update: (version: number) => void) => (
     <div className="min-w-0 flex-1">
-      <label htmlFor={id} className="block text-xs font-medium text-ink-soft">
+      <FieldLabel htmlFor={id}>
         {t(label)}
-      </label>
+      </FieldLabel>
       <SelectField
         id={id}
         data-testid={id}
@@ -136,7 +136,7 @@ export default function PromptVersionCompare({
   );
 
   return (
-    <div ref={panel} data-testid="prompt-version-compare" className="mt-4 flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4">
+    <Card ref={panel} data-testid="prompt-version-compare" padding="sm" className="mt-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-ink">{t('userPrompts.compareTitle', { from: pair.from, to: pair.to })}</h3>
         <button
@@ -153,6 +153,6 @@ export default function PromptVersionCompare({
         {select('prompt-version-compare-to', 'userPrompts.compareTo', pair.to, (version) => onChange({ ...pair, to: version }))}
       </div>
       {content}
-    </div>
+    </Card>
   );
 }

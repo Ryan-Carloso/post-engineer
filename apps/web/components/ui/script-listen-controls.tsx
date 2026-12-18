@@ -3,6 +3,7 @@
 import { Square, Volume2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { useI18n } from '@/lib/i18n/provider';
 import type { SpeechLanguageOption } from '@/lib/use-script-speech';
@@ -59,9 +60,7 @@ export function ScriptListenControls({
         )}
       </div>
       {listen.failed && (
-        <p role="alert" data-testid="script-listen-error" className="text-xs text-destructive">
-          {t('scripts.listenError')}
-        </p>
+        <InlineFieldError className="mt-0" data-testid="script-listen-error" message={t('scripts.listenError')} />
       )}
     </div>
   );

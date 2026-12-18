@@ -10,12 +10,17 @@ import {
   useUpdateApiKeyMutation,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
+import { InlineFieldError } from '@/components/ui/form-field';
 import ApiKeyCreatedCard from '@/components/ui/api-key-created-card';
 import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
 import ApiKeysTable from '@/components/ui/api-keys-table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { KeyIcon, SpinnerIcon } from '@/lib/ui';
+import { KeyIcon } from '@/lib/ui';
+import { SectionHeader } from '@/components/ui/section-header';
+import { EmptyState } from '@/components/ui/empty-state';
+import { LoadingCenter } from '@/components/ui/loading-center';
+import { Card } from '@/components/ui/card';
 
 export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => void }): ReactNode {
   const { t } = useI18n();
@@ -38,15 +43,17 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(16,23,40,0.02)]">
+    <Card as="section" variant="clipped" padding="none">
       <div className="flex min-w-0 items-center gap-3.5 p-4 lg:p-6">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card shadow-[0_4px_12px_rgba(16,23,40,0.06)]">
           <KeyIcon />
         </span>
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold tracking-tight text-ink">{t('apiKeys.title')}</h2>
-          <p className="text-sm leading-5 text-muted-text">{t('apiKeys.subtitle')}</p>
-        </div>
+        <SectionHeader
+          size="lg"
+          title={t('apiKeys.title')}
+          description={t('apiKeys.subtitle')}
+          className="min-w-0"
+        />
       </div>
       <div className="p-4 pt-0 lg:p-6 lg:pt-0">
         {created === null ? (
@@ -117,7 +124,7 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
           </summary>
           <div className="mt-4">
             {revokeMutation.isError ? (
-              <p role="alert" data-testid="revoke-api-key-error" className="mb-3 text-sm text-destructive">{t('apiKeys.revokeError')}</p>
+              <InlineFieldError className="mt-0 mb-3" data-testid="revoke-api-key-error" message={t('apiKeys.revokeError')} />
             ) : null}
             <ApiKeysListBody
               loading={query.isLoading}
@@ -141,7 +148,7 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
           </div>
         </details>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -159,31 +166,34 @@ function ApiKeysListBody(props: {
 }): ReactNode {
   const { t } = useI18n();
   if (props.loading) {
-    return <div className="flex justify-center py-6 text-faint"><SpinnerIcon /></div>;
+    return <LoadingCenter className="py-6 text-faint" />;
   }
   if (props.failed) {
     return (
-      <div className="py-4">
-        <p role="alert" className="text-sm text-destructive">{t('apiKeys.loadError')}</p>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="mt-3"
-          data-testid="api-keys-retry"
-          onClick={props.onRetry}
-        >
-          {t('apiKeys.retry')}
-        </Button>
-      </div>
+      <EmptyState
+        tone="error"
+        description={t('apiKeys.loadError')}
+        action={(
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="api-keys-retry"
+            onClick={props.onRetry}
+          >
+            {t('apiKeys.retry')}
+          </Button>
+        )}
+      />
     );
   }
   if (props.keys.length === 0) {
     return (
-      <div data-testid="api-keys-empty-state" className="rounded-xl border border-dashed border-line px-6 py-8 text-center">
-        <p className="text-sm font-bold text-ink">{t('apiKeys.emptyTitle')}</p>
-        <p className="mt-1 text-sm text-muted-text">{t('apiKeys.emptyDesc')}</p>
-      </div>
+      <EmptyState
+        testId="api-keys-empty-state"
+        title={t('apiKeys.emptyTitle')}
+        description={t('apiKeys.emptyDesc')}
+      />
     );
   }
   return (

@@ -4,6 +4,9 @@ import Link from 'next/link';
 
 import { useI18n } from '@/lib/i18n/provider';
 import { SelectField } from '@/components/ui/select';
+import { DashedNotice } from '@/components/ui/note';
+import { FieldHint, FieldLabel } from '@/components/ui/form-field';
+import { Card } from '@/components/ui/card';
 import type { PersonaRecord } from '@/lib/persona-record';
 import { personaKitHref } from '@/lib/persona-kit';
 
@@ -30,10 +33,10 @@ export function PersonaField({
   const empty = boundCount === 0;
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-5 shadow-sm" data-testid="composer-persona">
-      <label htmlFor="composer-persona" className="block text-xs font-medium text-ink-soft">
+    <Card as="section" data-testid="composer-persona">
+      <FieldLabel htmlFor="composer-persona">
         {t('composer.personaLabel')}
-      </label>
+      </FieldLabel>
       <SelectField
         id="composer-persona"
         value={value ?? ''}
@@ -45,9 +48,9 @@ export function PersonaField({
         ]}
         className="mt-1.5"
       />
-      <p className="mt-1 text-[11px] text-muted-text">{t('composer.personaHint')}</p>
+      <FieldHint>{t('composer.personaHint')}</FieldHint>
       {error ? (
-        <div className="mt-2 rounded-xl border border-dashed border-line bg-surface px-3 py-2.5">
+        <DashedNotice className="mt-2">
           <p role="alert" data-testid="composer-persona-error" className="text-xs font-medium text-destructive">
             {t('composer.personaLoadError')}
           </p>
@@ -61,10 +64,10 @@ export function PersonaField({
               {t('composer.retry')}
             </button>
           )}
-        </div>
+        </DashedNotice>
       ) : null}
       {empty ? (
-        <div className="mt-2 rounded-xl border border-dashed border-line bg-surface px-3 py-2.5">
+        <DashedNotice className="mt-2">
           <p className="text-xs font-medium text-destructive">{t('composer.personaNoBound')}</p>
           <Link
             href={value ? personaKitHref(value, 'contas') : '/personas'}
@@ -72,8 +75,8 @@ export function PersonaField({
           >
             {t('composer.personaNoBoundAction')}
           </Link>
-        </div>
+        </DashedNotice>
       ) : null}
-    </section>
+    </Card>
   );
 }

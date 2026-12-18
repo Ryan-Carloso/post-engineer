@@ -19,8 +19,11 @@ import {
   usePersonaMemoriesQuery,
   type PersonaMemoryList,
 } from '@/lib/persona-memory-api';
-import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
+import { SectionHeader } from '@/components/ui/section-header';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 const KIND_LABELS: Record<PersonaMemoryKind, TranslationKey> = {
   learning: 'personaMemory.kindLearning',
@@ -28,10 +31,10 @@ const KIND_LABELS: Record<PersonaMemoryKind, TranslationKey> = {
   note: 'personaMemory.kindNote',
 };
 
-const KIND_BADGES: Record<PersonaMemoryKind, string> = {
-  learning: 'bg-success/10 text-success',
-  decision: 'bg-accent/10 text-accent',
-  note: 'bg-line text-ink-soft',
+const KIND_BADGE_VARIANTS: Record<PersonaMemoryKind, 'success' | 'accent' | 'muted'> = {
+  learning: 'success',
+  decision: 'accent',
+  note: 'muted',
 };
 
 export function PersonaMemorySection({ personaId }: { personaId: string | null }) {
@@ -39,17 +42,13 @@ export function PersonaMemorySection({ personaId }: { personaId: string | null }
   const query = usePersonaMemoriesQuery(personaId);
 
   return (
-    <section
+    <Card as="section"
       data-error-field="persona-memory"
       data-testid="persona-memory"
-      className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6"
     >
       <SectionDivider label={t('personaMemory.sectionLabel')} />
       <div className="mt-4 space-y-4">
-        <div>
-          <h2 className="text-sm font-semibold text-ink">{t('personaMemory.title')}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-text">{t('personaMemory.note')}</p>
-        </div>
+        <SectionHeader title={t('personaMemory.title')} description={t('personaMemory.note')} />
         {personaId === null ? (
           <p className="text-sm text-muted-text" data-testid="persona-memory-save-first">{t('personaMemory.saveFirst')}</p>
         ) : null}
@@ -71,7 +70,7 @@ export function PersonaMemorySection({ personaId }: { personaId: string | null }
         ) : null}
         {personaId !== null && query.isSuccess ? <PersonaMemoryBody personaId={personaId} list={query.data} /> : null}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -131,7 +130,7 @@ function PersonaMemoryBody({ personaId, list }: { personaId: string; list: Perso
               onValueChange={(value) => setKind(value as PersonaMemoryKind)}
             />
           </div>
-          <label className="block text-sm font-medium text-ink-soft">
+          <FieldLabel>
             {t('personaMemory.contentLabel')}
             <textarea
               className={cn(INPUT_CLASS, 'min-h-20 resize-y text-sm leading-5')}
@@ -142,7 +141,7 @@ function PersonaMemoryBody({ personaId, list }: { personaId: string; list: Perso
               data-testid="persona-memory-content"
               onChange={(event) => setContent(event.target.value)}
             />
-          </label>
+          </FieldLabel>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex items-center gap-2 text-sm text-ink-soft">
@@ -203,7 +202,7 @@ function PersonaMemoryItem({ memory, busy, onPin, onDelete }: PersonaMemoryItemP
   return (
     <li className="rounded-xl border border-line p-3" data-testid={`persona-memory-item-${memory.id}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', KIND_BADGES[memory.kind])}>{t(KIND_LABELS[memory.kind])}</span>
+        <Badge variant={KIND_BADGE_VARIANTS[memory.kind]}>{t(KIND_LABELS[memory.kind])}</Badge>
         {memory.pinned ? <span className="text-xs font-semibold text-accent">{t('personaMemory.pinned')}</span> : null}
         <span className="text-xs text-muted-text">{t('personaMemory.meta', { source: memory.source, date })}</span>
       </div>

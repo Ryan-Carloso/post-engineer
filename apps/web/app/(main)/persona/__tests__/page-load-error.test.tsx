@@ -26,7 +26,6 @@ vi.mock('@/lib/ui', () => ({
   UploadIcon: () => <span data-testid="icon-upload" />,
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
   SparklesIcon: () => <span data-testid="icon-sparkles" />,
-  SECTION_LABEL_CLASS: '',
   INPUT_CLASS: '',
   formatFileSize: (v: number) => `${v} B`,
 }));

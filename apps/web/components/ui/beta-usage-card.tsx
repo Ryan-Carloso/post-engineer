@@ -5,6 +5,8 @@ import { betaMonthlyPostLimitLabel } from '@/lib/beta-limits';
 import { LANGUAGE_TAGS } from '@/lib/relative-time';
 import { cn } from '@/lib/utils';
 import { CommunityLinks } from '@/components/ui/community-links';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 export type BetaUsageState =
   | { kind: 'admitted'; published: number; limit: number | null; resetsAt: Date }
@@ -30,10 +32,10 @@ function AdmittedUsage({ published, limit, resetsAt }: { published: number; limi
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-bold tracking-wide text-brand uppercase">
+        <Badge variant="brand" className="gap-1.5">
           <span className="size-1.5 rounded-full bg-brand" aria-hidden />
           {t('access.usageBadge')}
-        </span>
+        </Badge>
         <span data-testid="beta-usage-count" className="text-xs font-bold text-ink tabular-nums">
           {shown}/{label}
         </span>
@@ -70,10 +72,10 @@ function WaitingNotice() {
   const { t } = useI18n();
   return (
     <>
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold tracking-wide text-warning uppercase">
+      <Badge variant="warning" className="gap-1.5">
         <span className="size-1.5 rounded-full bg-warning" aria-hidden />
         {t('access.betaFullBadge')}
-      </span>
+      </Badge>
       <p className="mt-2 text-xs leading-snug text-muted-text">{t('access.betaFullText')}</p>
     </>
   );
@@ -81,7 +83,7 @@ function WaitingNotice() {
 
 export function BetaUsageCard({ state, whatsappUrl, discordUrl, githubUrl }: BetaUsageCardProps) {
   return (
-    <section data-testid="beta-usage-card" className="rounded-2xl border border-hairline bg-surface p-3">
+    <Card as="section" data-testid="beta-usage-card" padding="sm">
       {state.kind === 'admitted' && <AdmittedUsage published={state.published} limit={state.limit} resetsAt={state.resetsAt} />}
       {state.kind === 'waiting' && <WaitingNotice />}
       <CommunityLinks
@@ -90,6 +92,6 @@ export function BetaUsageCard({ state, whatsappUrl, discordUrl, githubUrl }: Bet
         githubUrl={githubUrl}
         className="mt-3 border-t border-hairline pt-3"
       />
-    </section>
+    </Card>
   );
 }

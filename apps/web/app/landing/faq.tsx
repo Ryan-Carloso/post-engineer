@@ -4,15 +4,14 @@ import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/provider';
 import { LANDING_FAQ_ENTRIES } from './faq-entries';
+import { LandingSectionHeading } from './section-heading';
 
 export function LandingFaq(): ReactNode {
   const { t } = useI18n();
   return (
     <section id="faq" className="scroll-mt-24 bg-card py-20">
       <div className="mx-auto max-w-3xl px-5">
-        <h2 className="text-center text-3xl font-extrabold tracking-tight text-ink">
-          {t('landing.faqTitle')}
-        </h2>
+        <LandingSectionHeading title={t('landing.faqTitle')} />
         <div className="mt-10 space-y-3">
           {LANDING_FAQ_ENTRIES.map((entry) => (
             <details

@@ -6,6 +6,7 @@ import { logClientError } from '@/lib/client-logger';
 import { safeNext } from '@/lib/login-redirect';
 import { useI18n } from '@/lib/i18n/provider';
 import { createSupabaseClient } from '@/lib/supabase/client';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 
 export function PasswordLogin(): ReactElement {
   const { t } = useI18n();
@@ -40,9 +41,9 @@ export function PasswordLogin(): ReactElement {
 
   return (
     <form className="mt-4 grid gap-3" onSubmit={(event) => void onSubmit(event)}>
-      <label htmlFor={emailId} className="text-sm font-medium text-ink-soft">
+      <FieldLabel htmlFor={emailId}>
         {t('login.emailLabel')}
-      </label>
+      </FieldLabel>
       <input
         id={emailId}
         type="email"
@@ -52,9 +53,9 @@ export function PasswordLogin(): ReactElement {
         onChange={(event) => setEmail(event.target.value)}
         className="w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10"
       />
-      <label htmlFor={passwordId} className="text-sm font-medium text-ink-soft">
+      <FieldLabel htmlFor={passwordId}>
         {t('login.passwordLabel')}
-      </label>
+      </FieldLabel>
       <input
         id={passwordId}
         type="password"
@@ -65,9 +66,7 @@ export function PasswordLogin(): ReactElement {
         className="w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10"
       />
       {error !== null ? (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {error}
-        </p>
+        <InlineFieldError className="mt-0" message={error} />
       ) : null}
       <button
         type="submit"

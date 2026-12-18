@@ -8,6 +8,7 @@ import { useCopyText } from '@/lib/use-copy-text';
 import { whatsappUrl } from '@/lib/public-links';
 import { Button } from '@/components/ui/button';
 import { AgentIcon, type AgentId } from '@/components/ui/agent-logos';
+import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import {
   AccountsIcon,
@@ -86,7 +87,7 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
   const promptTitleKey: TranslationKey = setup === undefined ? 'apiKeys.installPromptTitle' : 'apiKeys.agentSetupPromptTitle';
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(16,23,40,0.02)]">
+    <Card as="section" variant="clipped" padding="none">
       <div className="flex flex-col gap-4 p-4 lg:p-6">
         <div className="flex flex-col gap-2">
           <span className="text-sm font-bold text-ink">{t('apiKeys.agentSetupLabel')}</span>
@@ -220,6 +221,6 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
           {t('apiKeys.needHelp')}
         </a>
       </div>
-    </section>
+    </Card>
   );
 }

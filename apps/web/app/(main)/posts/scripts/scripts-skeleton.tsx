@@ -1,6 +1,4 @@
-import { SkeletonParagraph, SkeletonTitle } from '@/components/ui/skeleton-blocks';
-
-const SHIMMER = 'skeleton-shimmer';
+import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '@/components/ui/skeleton-blocks';
 
 const ROW_COUNT = 4;
 
@@ -9,7 +7,7 @@ export function ScriptsSkeleton(): React.JSX.Element {
     <div data-route-loading="posts-scripts" aria-busy="true" aria-live="polite" className="mx-auto max-w-3xl space-y-6 pb-24 md:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SkeletonTitle />
-        <div className={`${SHIMMER} h-10 w-32 rounded-lg`} />
+        <SkeletonField />
       </div>
       <div className="space-y-3">
         {Array.from({ length: ROW_COUNT }, (_, index) => (
@@ -23,10 +21,5 @@ export function ScriptsSkeleton(): React.JSX.Element {
 }
 
 export function ScriptsListSkeleton({ label }: { label: string }): React.JSX.Element {
-  return (
-    <div aria-busy="true" aria-label={label} data-testid="scripts-loading" className="space-y-3">
-      <div className="skeleton-shimmer h-48 w-full rounded-2xl" />
-      <div className="skeleton-shimmer h-48 w-full rounded-2xl" />
-    </div>
-  );
+  return <SkeletonStack count={2} blockClassName="skeleton-shimmer h-48 w-full rounded-2xl" testId="scripts-loading" label={label} />;
 }

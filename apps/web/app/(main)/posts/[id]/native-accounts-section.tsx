@@ -4,8 +4,10 @@ import { PROVIDER_LABELS } from '@/lib/account-options';
 import { useNativeResyncMutation } from '@/lib/api-native-resync';
 import { formatDateTime } from '@/lib/format-datetime';
 import { useI18n } from '@/lib/i18n/provider';
+import { InlineFieldError } from '@/components/ui/form-field';
 import type { NativeAccountSummary } from '@/lib/native/accounts';
 import { nativeEventTimes } from '@/lib/native/types';
+import { SectionLabel } from '@/components/ui/section-label';
 
 type StatusKey =
   | 'posts.nativeScheduled'
@@ -105,9 +107,7 @@ const NativeAccountActions = ({
         {resync.isPending ? t('posts.nativeResyncPending') : t('posts.nativeResync', { network })}
       </button>
       {resync.isError && (
-        <p role="alert" data-testid={`native-resync-error-${testId}`} className="mt-2 text-xs text-destructive">
-          {t('posts.nativeResyncError', { network })}
-        </p>
+        <InlineFieldError data-testid={`native-resync-error-${testId}`} message={t('posts.nativeResyncError', { network })} />
       )}
     </>
   );
@@ -129,7 +129,7 @@ export const NativeAccountsSection = ({
 
   return (
     <section aria-label={t('posts.nativeAccountsLabel')} data-testid="native-accounts-section" className="mt-6">
-      <p className="text-xs font-semibold text-muted-foreground">{t('posts.nativeAccountsLabel')}</p>
+      <SectionLabel>{t('posts.nativeAccountsLabel')}</SectionLabel>
       <ul className="mt-3 space-y-3">
         {nativeAccounts.map((account) => (
           <NativeAccountRow

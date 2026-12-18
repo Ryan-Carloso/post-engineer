@@ -76,7 +76,6 @@ vi.mock('@/lib/fanvue-accounts', () => ({
 
 vi.mock('@/lib/ui', () => ({
   INPUT_CLASS: 'input-class',
-  SECTION_LABEL_CLASS: 'section-label-class',
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
   ExternalLinkIcon: () => <span data-testid="icon-external-link" />,
   GoogleIcon: () => <span data-testid="icon-google" />,

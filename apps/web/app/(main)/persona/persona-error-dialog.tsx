@@ -3,6 +3,7 @@
 import { usePersonaStore } from '@/lib/store';
 import { useI18n } from '@/lib/i18n/provider';
 import { AlertIcon } from '@/lib/ui';
+import { ModalShell } from '@/components/ui/modal-shell';
 
 const CODE_KEYS = {
   PERSONA_NOT_FOUND: 'persona.errCodeNotFound',
@@ -29,34 +30,27 @@ export const PersonaErrorDialog = () => {
   else if (result.code !== undefined) message = t('persona.errServer');
 
   return (
-    <div
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="persona-error-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-4"
-    >
-      <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-xl">
-        <div className="flex items-start gap-3.5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
-            <AlertIcon />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 id="persona-error-dialog-title" className="text-lg font-semibold text-ink">
-              {t('persona.failed')}
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-muted-text">{message}</p>
-          </div>
-        </div>
-        <div className="mt-6 flex justify-end">
-          <button
-            type="button"
-            onClick={() => usePersonaStore.getState().setResult(null)}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink transition-colors hover:bg-accent-hover"
-          >
-            {t('persona.tryAgain')}
-          </button>
+    <ModalShell role="alertdialog" aria-labelledby="persona-error-dialog-title" className="max-w-md">
+      <div className="flex items-start gap-3.5">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
+          <AlertIcon />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id="persona-error-dialog-title" className="text-lg font-semibold text-ink">
+            {t('persona.failed')}
+          </h2>
+          <p className="mt-1 text-sm leading-6 text-muted-text">{message}</p>
         </div>
       </div>
-    </div>
+      <div className="mt-6 flex justify-end">
+        <button
+          type="button"
+          onClick={() => usePersonaStore.getState().setResult(null)}
+          className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink transition-colors hover:bg-accent-hover"
+        >
+          {t('persona.tryAgain')}
+        </button>
+      </div>
+    </ModalShell>
   );
 };

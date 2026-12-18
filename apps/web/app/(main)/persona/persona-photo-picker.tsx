@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useI18n } from '@/lib/i18n/provider';
 import { usePersonaStore } from '@/lib/store';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { ImageIcon, formatFileSize } from '@/lib/ui';
 
 const ALLOWED_PHOTO_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -91,7 +92,7 @@ export const PersonaPhotoPicker = () => {
           <span>{t('persona.photoUpload')}</span>
         </button>
       )}
-      {error ? <p role="alert" className="mt-2 text-sm text-destructive">{error}</p> : null}
+      {error ? <InlineFieldError message={error} /> : null}
       <p className="mt-3 text-sm leading-5 text-muted-text">{t('persona.photoHint')}</p>
     </div>
   );

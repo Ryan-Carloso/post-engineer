@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, FlaskConical } from 'lucide-react';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { accountOption } from '@/lib/account-options';
@@ -17,13 +18,12 @@ import { PromptViewsPlot } from './experiments-dot-plot';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { isSocialProvider } from '@/lib/providers/registry';
-import { SpinnerIcon } from '@/lib/ui';
+import { LoadingCenter } from '@/components/ui/loading-center';
 import { cn } from '@/lib/utils';
 
 type AccountView = PromptComparisonResponse['accounts'][number];
 type PromptView = AccountView['prompts'][number];
 
-const CARD_CLASS = 'rounded-2xl border border-hairline bg-card shadow-[0_8px_24px_rgba(20,32,51,0.04)]';
 
 const WINDOW_LABEL_KEYS: Record<MetricsWindow, TranslationKey> = {
   '3d': 'experiments.window3d',
@@ -38,10 +38,10 @@ const LABEL_KEYS: Record<PromptView['label'], TranslationKey> = {
   clear: 'experiments.labelClear',
 };
 
-function labelTone(prompt: PromptView): string {
-  if (prompt.label === 'clear') return prompt.direction === 'below' ? 'bg-destructive-soft text-destructive' : 'bg-success-soft text-success';
-  if (prompt.label === 'indicative') return 'bg-warning-soft text-warning';
-  return 'bg-surface text-muted-text';
+function labelVariant(prompt: PromptView): 'danger' | 'success' | 'warning' | 'muted' {
+  if (prompt.label === 'clear') return prompt.direction === 'below' ? 'danger' : 'success';
+  if (prompt.label === 'indicative') return 'warning';
+  return 'muted';
 }
 
 const SAMPLE_TONE: Record<SampleSizeTone, string> = {
@@ -66,7 +66,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
 
   return (
     <div className="flex flex-col gap-5 lg:gap-6">
-      <section className={cn(CARD_CLASS, 'flex flex-col gap-3 p-4 lg:p-5')}>
+      <Card as="section" padding="lg" className="flex flex-col gap-3">
         <Tabs
           value={window}
           onValueChange={(value) => {
@@ -81,12 +81,13 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
           </TabsList>
         </Tabs>
         <p className="text-xs text-muted-text">{t('experiments.howItWorks', { min: MIN_COMPARED_VIDEOS, recommended: RECOMMENDED_VIDEOS_PER_PROMPT })}</p>
-      </section>
+      </Card>
 
       {query.isLoading ? (
-        <div className="flex items-center justify-center py-20 text-muted-text"><SpinnerIcon /></div>
+        <LoadingCenter />
       ) : failed || result === undefined || !result.success ? (
         <EmptyState
+          tone="error"
           icon={AlertTriangle}
           title={t('experiments.title')}
           description={t('experiments.loadError')}
@@ -129,7 +130,7 @@ export function AccountCard({ account, accountLabel, formatNumber }: {
 }): React.ReactElement {
   const { t } = useI18n();
   return (
-    <section className={cn(CARD_CLASS, 'flex flex-col gap-3 p-4 lg:p-5')} aria-label={accountLabel}>
+    <Card as="section" padding="lg" className="flex flex-col gap-3" aria-label={accountLabel}>
       <header className="flex items-center gap-3">
         {isSocialProvider(account.provider) && (
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sunken"><ProviderIcon provider={account.provider} /></span>
@@ -149,7 +150,7 @@ export function AccountCard({ account, accountLabel, formatNumber }: {
           <PromptRow key={prompt.versionId ?? 'none'} prompt={prompt} baselineViews={account.baselineViews} formatNumber={formatNumber} />
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 
@@ -207,12 +208,13 @@ export function PromptRow({ prompt, baselineViews, formatNumber }: {
             </dd>
           </div>
         </dl>
-        <span
-          className={cn('rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap', labelTone(prompt))}
+        <Badge
+          variant={labelVariant(prompt)}
+          className="whitespace-nowrap"
           title={prompt.direction === null ? undefined : t(prompt.direction === 'above' ? 'experiments.above' : 'experiments.below')}
         >
           {t(LABEL_KEYS[prompt.label])}
-        </span>
+        </Badge>
       </div>
     </li>
   );

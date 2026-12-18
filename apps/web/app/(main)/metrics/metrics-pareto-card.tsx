@@ -2,10 +2,12 @@
 
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SectionCaption, SectionHeader } from '@/components/ui/section-header';
 import { useI18n } from '@/lib/i18n/provider';
 import type { FailureCategory, FailurePeriod, PublishFailureBar } from '@/lib/metrics/metrics-query';
-import { CARD_CLASS, ChartState, formatBarEndValue, providerLabel, useChartFormatters } from './metrics-charts-shared';
+import { ChartState, formatBarEndValue, providerLabel, useChartFormatters } from './metrics-charts-shared';
 
 export interface PublishFailuresCardData {
   bars: PublishFailureBar[];
@@ -65,21 +67,24 @@ export function MetricsParetoCard({ data }: { data: PublishFailuresCardData | un
   };
   const crossing = paretoData.find((bar) => bar.cumulativePct >= 80);
   return (
-    <section className={CARD_CLASS} aria-label={t('metrics.chartsParetoTitle')}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-base font-semibold tracking-[-0.02em] text-ink">{t('metrics.chartsParetoTitle')}</h2>
-        <Tabs
-          value={failures.period}
-          onValueChange={(next) => {
-            if (next === '7d' || next === '28d') failures.onPeriodChange(next);
-          }}
-        >
-          <TabsList aria-label={t('metrics.chartsParetoPeriod')}>
-            <TabsTrigger value="7d" aria-label={t('metrics.chartsParetoLast7d')}>7d</TabsTrigger>
-            <TabsTrigger value="28d" aria-label={t('metrics.chartsParetoLast28d')}>28d</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+    <Card as="section" padding="lg" aria-label={t('metrics.chartsParetoTitle')}>
+      <SectionHeader
+        size="card"
+        title={t('metrics.chartsParetoTitle')}
+        actions={
+          <Tabs
+            value={failures.period}
+            onValueChange={(next) => {
+              if (next === '7d' || next === '28d') failures.onPeriodChange(next);
+            }}
+          >
+            <TabsList aria-label={t('metrics.chartsParetoPeriod')}>
+              <TabsTrigger value="7d" aria-label={t('metrics.chartsParetoLast7d')}>7d</TabsTrigger>
+              <TabsTrigger value="28d" aria-label={t('metrics.chartsParetoLast28d')}>28d</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        }
+      />
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1" aria-label={t('metrics.chartsParetoTitle')}>
         <li className="flex items-center gap-1.5 text-xs text-ink-soft">
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: 'var(--chart-1)' }} />
@@ -165,11 +170,11 @@ export function MetricsParetoCard({ data }: { data: PublishFailuresCardData | un
         </ChartContainer>
       </ChartState>
       {crossing !== undefined && (
-        <p className="mt-1 text-xs text-muted-text">{t('metrics.chartsParetoCrossing', { label: crossing.label })}</p>
+        <SectionCaption>{t('metrics.chartsParetoCrossing', { label: crossing.label })}</SectionCaption>
       )}
       {failures.truncated && (
-        <p className="mt-1 text-xs text-muted-text">{t('metrics.chartsParetoTruncated')}</p>
+        <SectionCaption>{t('metrics.chartsParetoTruncated')}</SectionCaption>
       )}
-    </section>
+    </Card>
   );
 }

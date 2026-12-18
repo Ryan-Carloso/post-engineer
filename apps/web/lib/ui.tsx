@@ -3,9 +3,6 @@
 export const INPUT_CLASS =
   'mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink placeholder:text-faint transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10';
 
-export const SECTION_LABEL_CLASS =
-  'text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-text';
-
 export function formatCount(count?: string): string {
   if (!count) return '0';
   const num = Number.parseInt(count, 10);

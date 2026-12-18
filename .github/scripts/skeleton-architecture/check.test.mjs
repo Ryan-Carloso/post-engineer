@@ -76,6 +76,20 @@ describe('rule 1: skeleton components take no state-context props', () => {
     );
   });
 
+  it('sees default-export, generic, forwardRef and memo-function skeleton forms', () => {
+    const forms = [
+      'export default function DaySkeleton({ selectedDay }: { selectedDay: string }) { return null; }',
+      'export function DaySkeleton<T>({ accountId }: { accountId: string }) { return null; }',
+      'export const DaySkeleton = forwardRef<HTMLDivElement, Props>(({ providerId }, ref) => null);',
+      'export const DaySkeleton = memo(function DaySkeleton({ personaId }: { personaId: string }) { return null; });',
+      'export const DaySkeleton = memo<Props>(({ selectedDay }) => null);',
+      'export function PostSkeleton<T extends Record<string, unknown>>({ accountId }: { accountId: string }) { return null; }',
+    ];
+    for (const form of forms) {
+      assert.equal(at('apps/web/app/(main)/posts/loading-skeleton.tsx', form).length, 1, form);
+    }
+  });
+
   it('accepts fixed skeletons with a static label or quantity props on primitives', () => {
     assert.deepEqual(
       at('apps/web/app/(main)/posts/scripts/scripts-skeleton.tsx', 'export function ScriptsListSkeleton({ label }: { label: string }) { return null; }'),

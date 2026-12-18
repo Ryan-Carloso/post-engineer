@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '@/lib/i18n/provider';
 import { SpinnerIcon } from '@/lib/ui';
-import { cn } from '@/lib/utils';
 import { fetchPrompt, promptFailureKey } from '@/lib/user-prompts-client';
 import { userPromptDetailKey } from '@/lib/use-user-prompts';
 import { legacyPromptKind } from '@/lib/contracts/prompts';
@@ -12,6 +11,7 @@ import CopyPromptBlock from '../copy-prompt-block';
 import PromptPersonasSection from './prompt-personas-section';
 import PromptVersionHistory from './prompt-version-history';
 import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
+import { PromptSourceBadge } from './prompt-source-badge';
 
 export default function UserPromptDetail({ slug }: { slug: string }): React.ReactElement {
   const { t } = useI18n();
@@ -58,25 +58,7 @@ export default function UserPromptDetail({ slug }: { slug: string }): React.Reac
     <div data-testid={`user-prompt-detail-${prompt.slug}`}>
       {backLink}
       <div className="mt-10 flex flex-wrap items-center gap-2">
-        {prompt.source === 'community' ? (
-          <span
-            className={cn(
-              'rounded-full px-3 py-1 text-xs font-bold tracking-wider uppercase',
-              prompt.verified ? 'bg-success-soft text-success ring-1 ring-success/30' : 'bg-brand/10 text-brand',
-            )}
-          >
-            {t(prompt.verified ? 'userPrompts.verifiedBadge' : 'userPrompts.communityBadge')}
-          </span>
-        ) : (
-          <span
-            className={cn(
-              'rounded-full px-3 py-1 text-xs font-bold ring-1',
-              isPublic ? 'bg-success-soft text-success ring-success/30' : 'bg-surface text-ink-soft ring-line',
-            )}
-          >
-            {t(isPublic ? 'userPrompts.badgePublic' : 'userPrompts.badgePrivate')}
-          </span>
-        )}
+        <PromptSourceBadge slug={prompt.slug} source={prompt.source} verified={prompt.verified} isPublic={isPublic} />
         <span className="text-xs font-semibold text-muted-text">
           {t('userPrompts.versionLabel', { version: prompt.version })}
         </span>

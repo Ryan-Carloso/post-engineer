@@ -1,7 +1,12 @@
 import { useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
+import { Badge } from '@/components/ui/badge';
 import { SocialAccountsSkeleton } from '@/components/ui/skeleton-blocks';
 import { SpinnerIcon } from '@/lib/ui';
+import { SectionHeader } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
+import { ModalShell } from '@/components/ui/modal-shell';
 
 export interface SocialAccountsSectionProps {
   icon: ReactNode;
@@ -47,30 +52,33 @@ export default function SocialAccountsSection({
   const unavailableId = useId();
   const unavailable = unavailableMessage !== null && unavailableMessage !== '';
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(16,23,40,0.02)]">
+    <Card as="section" variant="clipped" padding="none">
       <div className="flex items-center justify-between gap-4 p-4 lg:p-6">
         <div className="flex min-w-0 items-center gap-3.5">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card shadow-[0_4px_12px_rgba(16,23,40,0.06)]">
             {icon}
           </span>
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-2">
-              <h2 className="text-lg font-bold tracking-tight text-ink">{label}</h2>
-              <span className="text-sm font-medium text-faint">({count})</span>
-            </div>
-            <p className="text-sm leading-5 text-muted-text">{description}</p>
-          </div>
+          <SectionHeader
+            size="lg"
+            title={
+              <>
+                {label} <span className="text-sm font-medium text-faint">({count})</span>
+              </>
+            }
+            description={description}
+            className="min-w-0"
+          />
         </div>
         <div className="hidden shrink-0 items-center gap-2 sm:flex">
-          <span className="flex items-center gap-2 rounded-full bg-success-soft px-3 py-1.5 text-xs font-semibold text-success">
+          <Badge variant="success" className="gap-2">
             <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />
             {connectedLabel}
-          </span>
+          </Badge>
           {errorLabel ? (
-            <span className="flex items-center gap-2 rounded-full bg-destructive-soft px-3 py-1.5 text-xs font-semibold text-destructive">
+            <Badge variant="danger" className="gap-2">
               <span aria-hidden="true" className="size-2 rounded-full bg-destructive" />
               {errorLabel}
-            </span>
+            </Badge>
           ) : null}
         </div>
       </div>
@@ -103,18 +111,16 @@ export default function SocialAccountsSection({
                   {unavailableMessage}
                 </p>
               ) : null}
-              {connectError ? <p className="text-sm text-destructive">{connectError}</p> : null}
+              {connectError ? <InlineFieldError className="mt-0" message={connectError} /> : null}
             </div>
           </div>
         )}
       </div>
       {disconnectError ? (
-        <p data-testid="disconnect-error" className="px-4 pb-4 text-sm text-destructive lg:px-6 lg:pb-6">
-          {disconnectError}
-        </p>
+        <InlineFieldError className="mt-0 px-4 pb-4 lg:px-6 lg:pb-6" data-testid="disconnect-error" message={disconnectError} />
       ) : null}
       {dialog}
-    </section>
+    </Card>
   );
 }
 
@@ -158,46 +164,43 @@ export function KeyConnectDialog({
   onClose,
 }: KeyConnectDialogProps): ReactNode {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/60 p-4" onMouseDown={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${idPrefix}-dialog-title`}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-6 shadow-2xl outline-none"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id={`${idPrefix}-dialog-title`} className="text-lg font-bold text-ink">{title}</h2>
-            <p className="mt-2 text-sm leading-5 text-muted-text">{hint}</p>
-          </div>
-          <button type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</button>
+    <ModalShell
+      aria-labelledby={`${idPrefix}-dialog-title`}
+      onEscapeClose={onClose}
+      onBackdropClose={onClose}
+      className="max-h-[90vh] max-w-md overflow-y-auto"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 id={`${idPrefix}-dialog-title`} className="text-lg font-bold text-ink">{title}</h2>
+          <p className="mt-2 text-sm leading-5 text-muted-text">{hint}</p>
         </div>
-        <div className="mt-5 grid gap-4">
-          {guide}
-          <label className="text-sm font-medium text-ink-soft">
-            {handleLabel}
-            <input data-testid={`${idPrefix}-handle-input`} type="text" value={handle} onChange={(event) => onHandleChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
-          </label>
-          <label className="text-sm font-medium text-ink-soft">
-            {passwordLabel}
-            <input data-testid={`${idPrefix}-password-input`} type="password" value={appPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
-          </label>
-          <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!handle.trim() || !appPassword.trim() || pending} className="w-full">
-            {submitLabel}
-          </Button>
-          {error ? <p data-testid={`${idPrefix}-connect-error`} className="text-sm text-destructive">{error}</p> : null}
-          <p className="text-xs leading-4 text-faint">{securityHint}</p>
-        </div>
+        <button type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</button>
       </div>
-    </div>
+      <div className="mt-5 grid gap-4">
+        {guide}
+        <FieldLabel>
+          {handleLabel}
+          <input data-testid={`${idPrefix}-handle-input`} type="text" value={handle} onChange={(event) => onHandleChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+        </FieldLabel>
+        <FieldLabel>
+          {passwordLabel}
+          <input data-testid={`${idPrefix}-password-input`} type="password" value={appPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+        </FieldLabel>
+        <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!handle.trim() || !appPassword.trim() || pending} className="w-full">
+          {submitLabel}
+        </Button>
+        {error ? <InlineFieldError className="mt-0" data-testid={`${idPrefix}-connect-error`} message={error} /> : null}
+        <p className="text-xs leading-4 text-faint">{securityHint}</p>
+      </div>
+    </ModalShell>
   );
 }
 
 function SocialAccountsLoadError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }): ReactNode {
   return (
     <div className="rounded-xl border border-destructive/30 bg-destructive-soft/50 p-5 text-center">
-      <p className="text-sm font-medium text-destructive">{message}</p>
+      <InlineFieldError className="mt-0" message={message} />
       <button type="button" onClick={onRetry} className="mt-3 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink-soft">{retryLabel}</button>
     </div>
   );

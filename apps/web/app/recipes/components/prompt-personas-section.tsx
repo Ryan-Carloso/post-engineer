@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/provider';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { CheckIcon, PlusIcon, SpinnerIcon } from '@/lib/ui';
 import { usePromptPersonasQuery, useSetPromptPersonasMutation } from '@/lib/use-user-prompts';
 import { cn } from '@/lib/utils';
+import { SectionHeader } from '@/components/ui/section-header';
 
 export default function PromptPersonasSection({ slug }: { slug: string }): React.ReactElement {
   const { t } = useI18n();
@@ -24,24 +26,25 @@ export default function PromptPersonasSection({ slug }: { slug: string }): React
 
   return (
     <section data-testid="prompt-personas-section" className="mt-10 border-t border-hairline pt-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold tracking-tight text-ink">{t('userPrompts.personasTitle')}</h2>
-        {linkedCount > 0 ? (
-          <span data-testid="prompt-personas-count" className="text-xs font-semibold text-muted-text">
-            {linkedCount}
-          </span>
-        ) : null}
-      </div>
-      <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">{t('userPrompts.personasHint')}</p>
+      <SectionHeader
+        size="lg"
+        title={t('userPrompts.personasTitle')}
+        description={t('userPrompts.personasHint')}
+        actions={
+          linkedCount > 0 ? (
+            <span data-testid="prompt-personas-count" className="text-xs font-semibold text-muted-text">
+              {linkedCount}
+            </span>
+          ) : null
+        }
+      />
 
       {query.isPending ? (
         <p className="mt-4 flex items-center gap-2 text-sm text-muted-text" data-testid="prompt-personas-loading">
           <SpinnerIcon />
         </p>
       ) : query.isError || personas === null ? (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {t('userPrompts.personasError')}
-        </p>
+        <InlineFieldError className="mt-4" message={t('userPrompts.personasError')} />
       ) : personas.length === 0 ? (
         <p className="mt-4 text-sm text-ink-soft">
           {t('userPrompts.personasEmpty')}{' '}
@@ -77,9 +80,7 @@ export default function PromptPersonasSection({ slug }: { slug: string }): React
       )}
 
       {mutation.isError || (mutation.data !== undefined && !mutation.data.success) ? (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {t('userPrompts.personasSaveError')}
-        </p>
+        <InlineFieldError className="mt-3" message={t('userPrompts.personasSaveError')} />
       ) : null}
     </section>
   );

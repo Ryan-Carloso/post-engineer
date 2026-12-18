@@ -22,6 +22,8 @@ import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { SkeletonStack } from '@/components/ui/skeleton-blocks';
+import { Card } from '@/components/ui/card';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { emptyPersonaDefaultAccounts, totalBoundAccounts, samePublishingAccounts, prunePublishingAccounts } from '@/lib/persona-publishing-accounts';
@@ -356,15 +358,11 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   return (
     <section data-error-field="accounts">
       <SectionDivider label={t('persona.publishingAccountsLabel')} />
-      <div className="mt-4 space-y-5 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
+      <Card className="mt-4 space-y-5">
         <p className="text-sm text-muted-text">{t('persona.publishingAccountsHint')}</p>
         {mustSelectError ? <InlineFieldError message={t('publishing.mustSelectAccount')} /> : null}
         {loading ? (
-          <div data-testid="publishing-accounts-loading" className="space-y-3" aria-busy="true">
-            {[0, 1, 2].map((index) => (
-              <div key={index} className="h-16 animate-pulse rounded-xl bg-sunken" />
-            ))}
-          </div>
+          <SkeletonStack count={3} blockClassName="h-16 animate-pulse rounded-xl bg-sunken" testId="publishing-accounts-loading" />
         ) : loadError !== null ? (
           <div>
             <InlineFieldError message={loadError} />
@@ -392,7 +390,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
                     <div className="flex items-center gap-2">
                       <ProviderIcon provider={provider} />
                       <p className="text-sm font-semibold text-ink">{label}</p>
-                      <Badge variant="secondary" className="text-[11px]">
+                      <Badge variant="secondary">
                         {cards.length}
                       </Badge>
                     </div>
@@ -414,7 +412,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
             </div>
           </>
         )}
-      </div>
+      </Card>
     </section>
   );
 }

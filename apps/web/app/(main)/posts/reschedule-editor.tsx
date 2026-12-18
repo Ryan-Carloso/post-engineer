@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { parseZonedDateTime, utcToZonedInputValue } from '@/lib/timezone';
 
 export function RescheduleEditor({
@@ -60,14 +61,10 @@ export function RescheduleEditor({
         className="w-full rounded-xl border border-input px-3 py-2 text-sm text-primary focus:border-primary focus:outline-none"
       />
       {invalid && (
-        <p className="mt-2 text-sm text-destructive" role="alert">
-          {t('posts.rescheduleInvalid')}
-        </p>
+        <InlineFieldError message={t('posts.rescheduleInvalid')} />
       )}
       {saveFailed && (
-        <p className="mt-2 text-sm text-destructive" role="alert">
-          {t('posts.rescheduleError')}
-        </p>
+        <InlineFieldError message={t('posts.rescheduleError')} />
       )}
       <div className="mt-2 flex gap-2">
         <button

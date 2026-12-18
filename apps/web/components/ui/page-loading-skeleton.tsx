@@ -1,3 +1,5 @@
+import { SkeletonField } from '@/components/ui/skeleton-blocks';
+
 const SHIMMER = 'skeleton-shimmer';
 
 const CARD_COUNT = 6;
@@ -10,7 +12,7 @@ export function PageLoadingSkeleton(): React.JSX.Element {
           <div className={`${SHIMMER} h-7 w-48 rounded`} />
           <div className={`${SHIMMER} h-4 w-72 max-w-full rounded`} />
         </div>
-        <div className={`${SHIMMER} h-10 w-32 rounded-lg`} />
+        <SkeletonField />
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: CARD_COUNT }, (_, index) => (

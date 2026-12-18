@@ -65,6 +65,7 @@ export function ScriptsList({ personaId }: { personaId?: string }) {
         <ScriptsListSkeleton label={t('scripts.loading')} />
       ) : drafts.isError ? (
         <EmptyState
+          tone="error"
           icon={FileText}
           title={t('scripts.loadError')}
           description={t('scripts.loadErrorBody')}

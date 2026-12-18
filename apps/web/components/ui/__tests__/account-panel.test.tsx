@@ -309,6 +309,18 @@ describe('AccountPanel', () => {
     expect(signOutMock).not.toHaveBeenCalled();
   });
 
+  it('focuses cancel on open and returns focus to the trigger on close', () => {
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    const trigger = screen.getByTestId('sign-out-all-button');
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(document.activeElement).toBe(screen.getByTestId('sign-out-all-cancel'));
+
+    fireEvent.click(screen.getByTestId('sign-out-all-cancel'));
+    expect(screen.queryByTestId('sign-out-all-dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('Escape does NOT close the dialog while the sign-out is pending', async () => {
     signOutMock.mockImplementationOnce(() => new Promise(() => {}));
     render(<AccountPanel />, { wrapper: createWrapper() });

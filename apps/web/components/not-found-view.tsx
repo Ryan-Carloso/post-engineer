@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 import AppLogo from '@/components/ui/app-logo';
 import { Button } from '@/components/ui/button';
+import { InlineFieldError } from '@/components/ui/form-field';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
@@ -27,7 +30,7 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
     <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-8 px-4 py-16 text-center">
       <div className="flex items-center gap-3">
         <AppLogo size={48} />
-        <p className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">404</p>
+        <Badge variant="brand">404</Badge>
       </div>
       <h1 className="text-2xl font-semibold text-balance text-ink sm:text-3xl">{t('notFound.title')}</h1>
       <p className="max-w-xl text-sm leading-6 text-muted-text">
@@ -67,7 +70,7 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
         )}
       </div>
       {signedIn ? null : <p className="text-xs leading-5 text-muted-text">{t('notFound.betaNote')}</p>}
-      <section className="flex w-full flex-col gap-3 rounded-2xl border border-line bg-card p-4 text-left sm:p-5">
+      <Card as="section" padding="sm" className="flex w-full flex-col gap-3 text-left">
         <div className="flex flex-col gap-1">
           <h2 className="text-sm font-semibold text-ink">{t('notFound.agentHeading')}</h2>
           <p className="text-sm leading-5 text-muted-text">{t('notFound.agentHint')}</p>
@@ -81,12 +84,10 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
             <span aria-live="polite">{copied ? t('notFound.copied') : t('notFound.copyForAgent')}</span>
           </Button>
           {failed ? (
-            <p role="alert" className="text-sm text-destructive">
-              {t('notFound.copyFailed')}
-            </p>
+            <InlineFieldError className="mt-0" message={t('notFound.copyFailed')} />
           ) : null}
         </div>
-      </section>
+      </Card>
     </div>
   );
 }

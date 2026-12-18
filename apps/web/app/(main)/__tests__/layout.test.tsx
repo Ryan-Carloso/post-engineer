@@ -42,7 +42,6 @@ vi.mock('@/lib/ui', () => ({
   CalendarIcon: () => <span data-testid="icon-calendar" />,
   SparklesIcon: () => <span data-testid="icon-sparkles" />,
   MicIcon: () => <span data-testid="icon-mic" />,
-  SECTION_LABEL_CLASS: '',
   INPUT_CLASS: '',
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
   CheckIcon: () => <span data-testid="icon-check" />,

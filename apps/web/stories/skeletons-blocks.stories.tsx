@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';
-import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '@/components/ui/skeleton-blocks';
+import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '@/components/ui/skeleton-blocks';
 
 const SKELETON_BONES = [
   'account',
@@ -58,6 +58,14 @@ export const Chips: StoryObj<ChipsArgs> = {
   args: { count: 4 },
   argTypes: { count: { control: { type: 'number', min: 0, max: 10, step: 1 } } },
   render: ({ count }) => <SkeletonChips count={count} />,
+};
+
+export const Stack: StoryObj = {
+  render: () => (
+    <div style={{ maxWidth: 480 }}>
+      <SkeletonStack count={3} blockClassName="h-16 animate-pulse rounded-xl bg-sunken" />
+    </div>
+  ),
 };
 
 export const PageLoading: StoryObj = {

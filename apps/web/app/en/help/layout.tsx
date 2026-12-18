@@ -1,5 +1,5 @@
-import DocsFrame from '@/components/docs-frame';
+import { PublicFrame } from '@/components/ui/public-frame';
 
 export default function EnHelpLayout({ children }: { children: React.ReactNode }) {
-  return <DocsFrame>{children}</DocsFrame>;
+  return <PublicFrame>{children}</PublicFrame>;
 }

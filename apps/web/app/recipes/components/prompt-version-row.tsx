@@ -4,6 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '@/lib/i18n/provider';
 import { formatVersionDate } from '@/lib/relative-time';
 import { SpinnerIcon } from '@/lib/ui';
+import { InlineFieldError } from '@/components/ui/form-field';
+import { Badge } from '@/components/ui/badge';
+import { SectionCaption } from '@/components/ui/section-header';
+import { Card } from '@/components/ui/card';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
 import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
@@ -58,9 +62,7 @@ export default function PromptVersionRow({
   if (expanded) {
     if (full.isError) {
       fullText = (
-        <p role="alert" data-testid={`prompt-version-full-error-${entry.version}`} className="mt-2 text-sm text-destructive">
-          {t(full.error instanceof PromptVersionReadError ? promptFailureKey(full.error.failure) : 'userPrompts.errorGeneric')}
-        </p>
+        <InlineFieldError data-testid={`prompt-version-full-error-${entry.version}`} message={t(full.error instanceof PromptVersionReadError ? promptFailureKey(full.error.failure) : 'userPrompts.errorGeneric')} />
       );
     } else if (full.data === undefined) {
       fullText = (
@@ -81,14 +83,12 @@ export default function PromptVersionRow({
   }
 
   return (
-    <li data-testid={`prompt-version-${entry.version}`} className="rounded-2xl border border-hairline bg-card p-4">
+    <Card as="li" data-testid={`prompt-version-${entry.version}`} padding="sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-bold text-ink">{t('userPrompts.versionLabel', { version: entry.version })}</span>
           {entry.current ? (
-            <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-bold text-success ring-1 ring-success/30">
-              {t('userPrompts.historyCurrent')}
-            </span>
+            <Badge variant="success">{t('userPrompts.historyCurrent')}</Badge>
           ) : null}
           <span className="text-xs text-muted-text">{formatVersionDate(entry.createdAt, locale)}</span>
           <span className="text-xs text-muted-text" data-testid={`prompt-version-kind-${entry.version}`}>
@@ -131,7 +131,7 @@ export default function PromptVersionRow({
         </div>
       </div>
       {entry.title !== currentTitle ? (
-        <p className="mt-1 text-xs text-muted-text">{t('userPrompts.historyTitleThen', { title: entry.title })}</p>
+        <SectionCaption>{t('userPrompts.historyTitleThen', { title: entry.title })}</SectionCaption>
       ) : null}
       {expanded ? (
         fullText
@@ -141,6 +141,6 @@ export default function PromptVersionRow({
           {entry.previewTruncated ? '…' : ''}
         </p>
       )}
-    </li>
+    </Card>
   );
 }

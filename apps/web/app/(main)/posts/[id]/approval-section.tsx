@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, TriangleAlert } from 'lucide-react';
+import { InlineFieldError } from '@/components/ui/form-field';
 import { useApproveSlotMutation } from '@/lib/api-approval';
 import { approveFailureKey } from '@/lib/approval-approve-error';
 import { isSlotExpired } from '@/lib/approval-queue';
@@ -47,9 +48,7 @@ export const ApprovalSection = ({
         </Button>
       </div>
       {approve.isError && (
-        <p className="mt-2 text-sm text-destructive" role="alert" data-testid="detail-approval-error">
-          {t(approveFailureKey(approve.error, 'detail'))}
-        </p>
+        <InlineFieldError data-testid="detail-approval-error" message={t(approveFailureKey(approve.error, 'detail'))} />
       )}
     </section>
   );

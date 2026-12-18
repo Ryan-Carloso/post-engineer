@@ -6,6 +6,7 @@ import { UserCheck } from 'lucide-react';
 import PersonaAvatar from '@/components/persona-avatar';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { FieldHint, FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { useI18n } from '@/lib/i18n/provider';
 import { INPUT_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -100,7 +101,7 @@ export default function ApiKeyPermissionsForm({
       }}
     >
       <div>
-        <label htmlFor="api-key-name-input" className="block text-xs font-medium text-ink-soft">{t('apiKeys.nameLabel')}</label>
+        <FieldLabel htmlFor="api-key-name-input">{t('apiKeys.nameLabel')}</FieldLabel>
         <input
           id="api-key-name-input"
           data-testid="api-key-name-input"
@@ -126,7 +127,7 @@ export default function ApiKeyPermissionsForm({
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-text">{t('apiKeys.personasLabel')}</p>
-          <p className="text-xs text-muted-text">{t('apiKeys.personasHelp')}</p>
+          <FieldHint className="mt-0">{t('apiKeys.personasHelp')}</FieldHint>
           {allPersonasToggle}
           <div data-testid="api-key-persona-list" className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
             {personas.map((persona) => {
@@ -166,9 +167,7 @@ export default function ApiKeyPermissionsForm({
         <span>{t('apiKeys.pipelineGateHint')}</span>
       </p>
       {failed ? (
-        <p role="alert" data-testid={mode === 'create' ? 'create-api-key-error' : 'edit-api-key-error'} className="text-sm text-destructive">
-          {t(mode === 'create' ? 'apiKeys.createError' : 'apiKeys.updateError')}
-        </p>
+        <InlineFieldError className="mt-0" data-testid={mode === 'create' ? 'create-api-key-error' : 'edit-api-key-error'} message={t(mode === 'create' ? 'apiKeys.createError' : 'apiKeys.updateError')} />
       ) : null}
       <div className="flex justify-end gap-2">
         <Button type="button" data-testid="api-key-cancel" disabled={pending} onClick={onCancel} className="rounded-lg border border-line bg-card px-4 py-2 text-sm font-semibold text-ink">

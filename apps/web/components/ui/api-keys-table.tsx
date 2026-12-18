@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { ApiKeyItem } from '@/lib/api-keys-client';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import type { PermissionPersona } from '@/components/ui/api-key-permissions-form';
 
 const MAX_VISIBLE_KEYS = 4;
@@ -76,8 +77,6 @@ export default function ApiKeysTable({
   };
   const lastUsedLabel = (key: ApiKeyItem): string =>
     key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString() : t('apiKeys.neverUsed');
-  const statusClass = (isRevoked: boolean): string =>
-    isRevoked ? 'bg-destructive-soft text-destructive' : 'bg-success-soft text-success';
 
   return (
     <>
@@ -105,12 +104,10 @@ export default function ApiKeysTable({
                 </td>
                 <td className="px-4 py-3.5 text-muted-text">{lastUsedLabel(key)}</td>
                 <td className="px-4 py-3.5">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(isRevoked)}`}
-                  >
+                  <Badge variant={isRevoked ? 'danger' : 'success'} className="gap-1.5">
                     <span className={`size-1.5 rounded-full ${isRevoked ? 'bg-red-500' : 'bg-emerald-500'}`} />
                     {isRevoked ? t('apiKeys.revoked') : t('apiKeys.active')}
-                  </span>
+                  </Badge>
                 </td>
                 <td className="px-4 py-3.5">
                   <KeyActions apiKey={key} busy={busy} onEdit={onEdit} onRevoke={onRevoke} compact={false} />
@@ -128,11 +125,9 @@ export default function ApiKeysTable({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-semibold text-ink">{key.name}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${statusClass(isRevoked)}`}
-                  >
+                  <Badge variant={isRevoked ? 'danger' : 'success'}>
                     {isRevoked ? t('apiKeys.revoked') : t('apiKeys.active')}
-                  </span>
+                  </Badge>
                 </div>
                 <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-text">
                   <span className="font-mono">{key.keyPrefix}</span>

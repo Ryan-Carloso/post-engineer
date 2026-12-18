@@ -9,7 +9,8 @@ import { MetricsLiveCard } from '@/app/(main)/metrics/metrics-live-card';
 import { ReconnectBanner } from '@/app/(main)/metrics/metrics-performance';
 import { MetricsRow } from '@/app/(main)/metrics/metrics-row';
 import { ChartState, TruncatedCaption } from '@/app/(main)/metrics/metrics-charts-shared';
-import { MetricsStatePanel } from '@/app/(main)/metrics/metrics-state-panel';
+import { EmptyState } from '@/components/ui/empty-state';
+import { AlertIcon, ChartIcon } from '@/lib/ui';
 import { RetentionDropNote } from '@/app/(main)/metrics/retention-drop-note';
 import { Button } from '@/components/ui/button';
 import type { LiveCountView, MetricsRowView } from '@/lib/metrics/metrics-query';
@@ -21,16 +22,16 @@ const meta = {
 
 export default meta;
 
-type PanelArgs = { tone: 'error' | 'empty'; message: string };
+type PanelArgs = { tone: 'error' | 'default'; message: string };
 export const StatePanel: StoryObj<PanelArgs> = {
-  name: 'MetricsStatePanel',
-  args: { tone: 'empty', message: 'Ainda não há métricas para este período.' },
+  name: 'EmptyState (metrics)',
+  args: { tone: 'default', message: 'Ainda não há métricas para este período.' },
   argTypes: {
-    tone: { control: 'select', options: ['error', 'empty'] },
+    tone: { control: 'select', options: ['error', 'default'] },
     message: { control: 'text' },
   },
   render: ({ tone, message }) => (
-    <MetricsStatePanel tone={tone} message={message} action={tone === 'error' ? <Button size="sm">Tentar de novo</Button> : undefined} />
+    <EmptyState tone={tone} icon={tone === 'error' ? AlertIcon : ChartIcon} description={message} action={tone === 'error' ? <Button size="sm">Tentar de novo</Button> : undefined} />
   ),
 };
 

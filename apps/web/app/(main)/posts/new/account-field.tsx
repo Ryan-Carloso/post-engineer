@@ -8,7 +8,9 @@ import { ProviderIcon } from '@/components/provider-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { InlineFieldError } from '@/components/ui/form-field';
+import { FieldHint, InlineFieldError } from '@/components/ui/form-field';
+import { SkeletonStack } from '@/components/ui/skeleton-blocks';
+import { Card } from '@/components/ui/card';
 import { PROVIDER_LABELS, type AccountOption } from '@/lib/account-options';
 import { IMAGE_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
@@ -60,18 +62,14 @@ export function AccountField({
   const total = groups.reduce((sum, group) => sum + group.accounts.length, 0);
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6" data-testid="composer-accounts">
+    <Card as="section" data-testid="composer-accounts">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-base font-semibold text-ink">{t('composer.accountsLabel')}</h2>
-        <p className="text-xs text-muted-text">{t('composer.accountsHint')}</p>
+        <FieldHint className="mt-0">{t('composer.accountsHint')}</FieldHint>
       </div>
 
       {loading ? (
-        <div className="mt-4 space-y-3" aria-busy="true">
-          {[0, 1, 2].map((index) => (
-            <div key={index} className="h-16 animate-pulse rounded-xl bg-sunken" />
-          ))}
-        </div>
+        <SkeletonStack count={3} blockClassName="h-16 animate-pulse rounded-xl bg-sunken" className="mt-4 space-y-3" />
       ) : error ? (
         <InlineFieldError message={t('composer.accountsLoadError')} />
       ) : total === 0 ? (
@@ -97,7 +95,7 @@ export function AccountField({
               <div className="flex items-center gap-2">
                 <ProviderIcon provider={provider} />
                 <p className="text-sm font-semibold text-ink">{PROVIDER_LABELS[provider]}</p>
-                <Badge variant="secondary" className="text-[11px]">
+                <Badge variant="secondary">
                   {providerAccounts.length}
                 </Badge>
               </div>
@@ -118,6 +116,6 @@ export function AccountField({
       )}
 
       {issue !== null && <InlineFieldError message={issue} />}
-    </section>
+    </Card>
   );
 }

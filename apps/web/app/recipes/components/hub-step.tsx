@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import { cn } from '@/lib/utils';
+import { SectionHeader } from '@/components/ui/section-header';
 
 export default function HubStep({
   number,
@@ -35,12 +36,13 @@ export default function HubStep({
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-bold text-on-ink">
           {number}
         </span>
-        <div className="min-w-0 pt-0.5">
-          <h2 id={`hub-step-${number}`} className="text-lg font-bold tracking-tight text-ink">
-            {title}
-          </h2>
-          <p className="mt-0.5 text-sm leading-6 text-muted-text">{hint}</p>
-        </div>
+        <SectionHeader
+          size="lg"
+          title={title}
+          titleId={`hub-step-${number}`}
+          description={hint}
+          className="min-w-0 pt-0.5"
+        />
       </div>
       {children}
     </section>

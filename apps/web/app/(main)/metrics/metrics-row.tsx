@@ -9,8 +9,7 @@ import { RetentionCurveChart } from '@/components/ui/retention-curve-chart';
 import type { MetricsRowView } from '@/lib/metrics/metrics-query';
 import { useRetentionCurveQuery } from '@/lib/metrics/metrics-dashboard';
 import { RetentionDropNote } from './retention-drop-note';
-
-const AMBER_CHIP = 'rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning';
+import { Badge } from '@/components/ui/badge';
 
 interface MetricsRowProps {
   row: MetricsRowView;
@@ -64,7 +63,7 @@ function RetentionLine({ row, formatNumber }: Pick<MetricsRowProps, 'row' | 'for
   if (row.analyticsStatus === 'scope_missing') {
     return (
       <p className="pl-13 text-xs text-muted-text">
-        — <span className={AMBER_CHIP}>{t('metrics.reconnectNeeded')}</span>
+        — <Badge variant="warning">{t('metrics.reconnectNeeded')}</Badge>
       </p>
     );
   }
@@ -84,7 +83,7 @@ function RetentionLine({ row, formatNumber }: Pick<MetricsRowProps, 'row' | 'for
             {row.stayedToWatchPct === null ? t('metrics.notReported') : `${formatNumber(row.stayedToWatchPct)}%`}
           </strong>
         </span>
-        {row.provisional && <span className={AMBER_CHIP} title={t('metrics.provisionalHint')}>{t('metrics.provisional')}</span>}
+        {row.provisional && <Badge variant="warning" title={t('metrics.provisionalHint')}>{t('metrics.provisional')}</Badge>}
         {isLongForm && (
           <button
             type="button"

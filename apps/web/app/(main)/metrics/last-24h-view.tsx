@@ -2,14 +2,15 @@
 
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
-import { SpinnerIcon } from '@/lib/ui';
-import { CARD_CLASS, StatTile } from '@/components/ui/stat-tile';
+import { AlertIcon, ChartIcon } from '@/lib/ui';
+import { LoadingCenter } from '@/components/ui/loading-center';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Card } from '@/components/ui/card';
+import { StatTile } from '@/components/ui/stat-tile';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { type Last24hResponse, type Last24hRowView, type MetricsRowView } from '@/lib/metrics/metrics-query';
 import { engagementOf, last24hTotals, skippedCount } from '@/lib/metrics/last-24h-query';
-import { cn } from '@/lib/utils';
 import { MetricsRow } from './metrics-row';
-import { MetricsStatePanel } from './metrics-state-panel';
 
 export interface Last24hViewProps {
   isLoading: boolean;
@@ -28,7 +29,7 @@ export interface Last24hViewProps {
 export function Last24hView(props: Last24hViewProps): React.ReactElement {
   if (props.isLoading) {
     return (
-      <div className="flex items-center justify-center py-20 text-muted-text"><SpinnerIcon /></div>
+      <LoadingCenter />
     );
   }
   if (props.failed || props.data === null) return <Last24hError onRetry={props.onRetry} retrying={props.retrying} />;
@@ -39,13 +40,14 @@ export function Last24hView(props: Last24hViewProps): React.ReactElement {
 function Last24hError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }): React.ReactElement {
   const { t } = useI18n();
   return (
-    <section className={cn(CARD_CLASS, 'p-4 lg:p-6')}>
-      <MetricsStatePanel
+    <Card as="section" padding="lg">
+      <EmptyState
         tone="error"
-        message={t('metrics.loadError')}
+        icon={AlertIcon}
+        description={t('metrics.loadError')}
         action={<RetryButton label={t('metrics.retry')} onRetry={onRetry} retrying={retrying} />}
       />
-    </section>
+    </Card>
   );
 }
 
@@ -66,12 +68,12 @@ function RetryButton({ label, onRetry, retrying }: { label: string; onRetry: () 
 function Last24hEmpty({ data, filtered, formatDateTime }: Last24hViewProps & { data: Last24hResponse }): React.ReactElement {
   const { t } = useI18n();
   return (
-    <section className={cn(CARD_CLASS, 'p-4 lg:p-6')}>
+    <Card as="section" padding="lg">
       <h2 className="mb-2 text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.tableTitle')}</h2>
       <AsOfLine asOf={data.asOf} formatDateTime={formatDateTime} />
-      <MetricsStatePanel tone="empty" message={emptyMessage(t, filtered, skippedCount(data.skipped))} />
+      <EmptyState icon={ChartIcon} description={emptyMessage(t, filtered, skippedCount(data.skipped))} />
       <Last24hNotes data={data} />
-    </section>
+    </Card>
   );
 }
 
@@ -107,7 +109,7 @@ function Last24hResults(props: Last24hViewProps & { data: Last24hResponse }): Re
         />
       </div>
       {partial && <p className="text-xs text-muted-text">{t('metrics.last24hPartial')}</p>}
-      <section className={cn(CARD_CLASS, 'p-4 lg:p-6')}>
+      <Card as="section" padding="lg">
         <h2 className="mb-2 text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.tableTitle')}</h2>
         <AsOfLine asOf={data.asOf} formatDateTime={formatDateTime} />
         <ul className="divide-y divide-hairline">
@@ -116,7 +118,7 @@ function Last24hResults(props: Last24hViewProps & { data: Last24hResponse }): Re
           ))}
         </ul>
         <Last24hNotes data={data} />
-      </section>
+      </Card>
     </>
   );
 }
