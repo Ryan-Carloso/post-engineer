@@ -11,13 +11,12 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
-  SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
 import type { MetricsQuery } from '@/lib/metrics/metrics-query';
 import { isSocialProvider } from '@/lib/providers/registry';
+import { PanelHeader, PanelFooter } from '@/components/ui/panel';
 
 const FILTER_ALL = 'all';
 
@@ -70,10 +69,10 @@ export function MetricsFilterSheet({
         </Button>
       </SheetTrigger>
       <SheetContent className="flex flex-col gap-4">
-        <SheetHeader>
+        <PanelHeader>
           <SheetTitle>{t('metrics.filtersTitle')}</SheetTitle>
           <SheetDescription>{t('metrics.filtersDescription')}</SheetDescription>
-        </SheetHeader>
+        </PanelHeader>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto">
           <FilterSelectField
             options={providerOptions}
@@ -85,14 +84,14 @@ export function MetricsFilterSheet({
             }))}
           />
         </div>
-        <SheetFooter>
+        <PanelFooter>
           <Button type="button" variant="outline" onClick={() => setDraft(EMPTY_FILTERS)}>
             {t('metrics.clearFilters')}
           </Button>
           <Button type="button" onClick={apply}>
             {t('metrics.filtersApply')}
           </Button>
-        </SheetFooter>
+        </PanelFooter>
       </SheetContent>
     </Sheet>
   );

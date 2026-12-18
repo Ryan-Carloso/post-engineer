@@ -19,7 +19,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -30,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCalendarConfig } from "./calendar-provider";
+import { PanelFooter } from '@/components/ui/panel';
 import {
   EVENT_DETAIL_ACCENT_BG_CLASS,
   EVENT_DETAIL_HOVER_BORDER_CLASS,
@@ -644,7 +644,7 @@ function CustomRecurrenceDialog({
           </div>
         </div>
 
-        <DialogFooter className="flex-row justify-end gap-2">
+        <PanelFooter className="flex-row justify-end gap-2">
           <button
             type="button"
             onClick={() => onOpenChange(false)}
@@ -662,7 +662,7 @@ function CustomRecurrenceDialog({
           >
             Done
           </button>
-        </DialogFooter>
+        </PanelFooter>
       </DialogContent>
     </Dialog>
   );

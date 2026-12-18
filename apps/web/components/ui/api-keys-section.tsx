@@ -14,13 +14,14 @@ import { InlineFieldError } from '@/components/ui/form-field';
 import ApiKeyCreatedCard from '@/components/ui/api-key-created-card';
 import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
 import ApiKeysTable from '@/components/ui/api-keys-table';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { KeyIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingCenter } from '@/components/ui/loading-center';
 import { Card } from '@/components/ui/card';
+import { PanelHeader } from '@/components/ui/panel';
 
 export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => void }): ReactNode {
   const { t } = useI18n();
@@ -84,10 +85,10 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
         </Dialog>
         <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) close(); }}>
           <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto border-line bg-card text-ink">
-            <DialogHeader>
+            <PanelHeader>
               <DialogTitle>{t(editing ? 'apiKeys.editTitle' : 'apiKeys.createTitle')}</DialogTitle>
               <DialogDescription>{t(editing ? 'apiKeys.editSubtitle' : 'apiKeys.createSubtitle')}</DialogDescription>
-            </DialogHeader>
+            </PanelHeader>
             <ApiKeyPermissionsForm
               key={editing?.id ?? 'create'}
               mode={editing ? 'edit' : 'create'}

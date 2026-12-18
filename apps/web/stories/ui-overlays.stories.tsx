@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,8 +15,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SidePanel } from '@/components/ui/side-panel';
+import { PanelHeader } from '@/components/ui/panel';
 
 const meta = {
   title: 'UI/Overlays',
@@ -37,10 +38,10 @@ export const DialogStory: StoryObj = {
           </Button>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent>
-              <DialogHeader>
+              <PanelHeader>
                 <DialogTitle>Confirmar ação</DialogTitle>
                 <DialogDescription>Descrição do dialog em muted-foreground.</DialogDescription>
-              </DialogHeader>
+              </PanelHeader>
               <p className="text-sm">Conteúdo do dialog.</p>
             </DialogContent>
           </Dialog>
@@ -74,10 +75,10 @@ export const SheetStory: StoryObj = {
         <Button variant="outline">Abrir sheet</Button>
       </SheetTrigger>
       <SheetContent>
-        <SheetHeader>
+        <PanelHeader>
           <SheetTitle>Sheet</SheetTitle>
           <SheetDescription>Painel lateral do sheet.</SheetDescription>
-        </SheetHeader>
+        </PanelHeader>
         <p className="px-4 text-sm">Conteúdo do sheet.</p>
       </SheetContent>
     </Sheet>
