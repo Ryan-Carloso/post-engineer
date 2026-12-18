@@ -206,20 +206,21 @@ describe('McpDocsSection', () => {
       expect(hint.querySelector('svg')).not.toBeNull();
       expect(hint.querySelector(`[data-agent-icon="${entry.agent}"]`)).not.toBeNull();
       expect(hint.querySelector(`[data-agent-icon="${entry.agent}"]`)?.parentElement?.className).toContain(entry.iconClass);
+      expect(screen.queryAllByTestId('mcp-install-prompt')).toHaveLength(entry.prompt === null ? 0 : 1);
       if (entry.prompt === null) {
-        expect(screen.queryByTestId(`mcp-agent-setup-prompt-${entry.option}`)).not.toBeInTheDocument();
-        expect(screen.queryByTestId(`mcp-agent-setup-copy-${entry.option}`)).not.toBeInTheDocument();
+        expect(screen.queryByTestId('copy-mcp-prompt-btn')).not.toBeInTheDocument();
       } else {
-        const agentPrompt = screen.getByTestId(`mcp-agent-setup-prompt-${entry.option}`);
+        const agentPrompt = screen.getByTestId('mcp-install-prompt');
         expect(agentPrompt.textContent).toBe(buildAgentSetupPrompt('en', entry.option));
         expect(agentPrompt).toHaveTextContent(entry.prompt);
         expect(agentPrompt).toHaveTextContent('post-engineer-mcp@latest');
         expect(agentPrompt).not.toHaveTextContent('pe_live_');
-        expect(screen.getByTestId(`mcp-agent-setup-copy-${entry.option}`)).toBeInTheDocument();
+        expect(screen.getByTestId('copy-mcp-prompt-btn')).toBeInTheDocument();
+        expect(screen.getByText('Prompt for this agent')).toBeInTheDocument();
+        expect(screen.queryByText('Install prompt')).not.toBeInTheDocument();
       }
       if (previous !== null) {
         expect(screen.queryByTestId(`mcp-agent-setup-hint-${previous.option}`)).not.toBeInTheDocument();
-        expect(screen.queryByTestId(`mcp-agent-setup-prompt-${previous.option}`)).not.toBeInTheDocument();
         expect(screen.getByRole('radio', { name: previous.label })).toHaveAttribute('aria-checked', 'false');
         expect(screen.getByRole('radio', { name: previous.label }).className).not.toContain('ring-brand');
       }
@@ -228,17 +229,19 @@ describe('McpDocsSection', () => {
       expect(screen.getByTestId(`mcp-agent-setup-hint-${entry.option}`)).toBeInTheDocument();
       previous = entry;
     }
-    expect(screen.getByTestId('mcp-install-prompt').textContent).toContain('<MY_API_KEY>');
+    expect(screen.getByTestId('mcp-install-prompt').textContent).toBe(buildAgentSetupPrompt('en', 'other_local'));
   });
 
   it('copies only the selected local agent prompt, in its own config format', async () => {
     render(<McpDocsSection />);
     fireEvent.click(screen.getByRole('radio', { name: 'OpenCode' }));
-    fireEvent.click(screen.getByTestId('mcp-agent-setup-copy-opencode'));
+    expect(screen.getAllByTestId('mcp-install-prompt')).toHaveLength(1);
+    expect(screen.getByTestId('mcp-install-prompt').textContent).toBe(buildAgentSetupPrompt('en', 'opencode'));
+    fireEvent.click(screen.getByTestId('copy-mcp-prompt-btn'));
     expect(window.navigator.clipboard.writeText).toHaveBeenLastCalledWith(buildAgentSetupPrompt('en', 'opencode'));
-    await waitFor(() => expect(screen.getByTestId('mcp-agent-setup-copy-opencode')).toHaveTextContent('Copied!'));
-    expect(screen.getByTestId('mcp-agent-setup-prompt-opencode')).toHaveTextContent('"command": ["npx", "-y", "post-engineer-mcp@latest"]');
-    expect(screen.getByTestId('mcp-agent-setup-prompt-opencode')).not.toHaveTextContent('mcpServers');
+    await waitFor(() => expect(screen.getByTestId('copy-mcp-prompt-btn')).toHaveTextContent('Copied!'));
+    expect(screen.getByTestId('mcp-install-prompt')).toHaveTextContent('"command": ["npx", "-y", "post-engineer-mcp@latest"]');
+    expect(screen.getByTestId('mcp-install-prompt')).not.toHaveTextContent('mcpServers');
   });
 
   it('shows and copies the localized prompt with the placeholder when there is no key', async () => {
