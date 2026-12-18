@@ -14,7 +14,7 @@ import {
   useThreespeakAccountsQuery,
   useYouTubeAccountsQuery,
 } from '@/lib/api';
-import type { AccountProvider, OAuthConnectProvider } from '@/lib/contracts/providers';
+import type { AccountProvider, DirectConnectProvider, OAuthConnectProvider } from '@/lib/contracts/providers';
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
@@ -139,7 +139,7 @@ export function KickAccountsSection(): ReactNode {
   return <StoredOAuthAccountsSection provider="kick" query={useKickAccountsQuery()} oauth={useKickOAuth()} />;
 }
 
-type KeyConnectPrefix = 'bluesky' | 'rumble' | 'threespeak' | 'telegram';
+type KeyConnectPrefix = Exclude<DirectConnectProvider, '3speak'> | 'threespeak';
 
 interface KeyConnectAccountsSectionProps<Account> {
   provider: AccountProvider;
