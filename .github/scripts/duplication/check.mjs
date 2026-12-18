@@ -6,10 +6,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VENDORED_CALENDARCN_FILES } from '../file-size/vendored-calendarcn.mjs';
-import { VENDORED_UIDIFF_FILES } from '../file-size/vendored-uidiff.mjs';
 
 export const CONFIG_PATH = '.jscpd.json';
-export const VENDORED_FILES = [...VENDORED_CALENDARCN_FILES, ...VENDORED_UIDIFF_FILES];
+export const VENDORED_FILES = [...VENDORED_CALENDARCN_FILES];
 
 export function buildConfig(root, base, outputDir) {
   return {
