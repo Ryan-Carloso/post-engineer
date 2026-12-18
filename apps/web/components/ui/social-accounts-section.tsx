@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { SocialAccountsSkeleton } from '@/components/ui/skeleton-blocks';
 import { SpinnerIcon } from '@/lib/ui';
 
 export interface SocialAccountsSectionProps {
@@ -189,14 +190,6 @@ export function KeyConnectDialog({
           <p className="text-xs leading-4 text-faint">{securityHint}</p>
         </div>
       </div>
-    </div>
-  );
-}
-
-function SocialAccountsSkeleton(): ReactNode {
-  return (
-    <div aria-busy="true" aria-live="polite" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-      {[0, 1, 2, 3].map((item) => <div key={item} className="rounded-xl border border-line bg-card p-4"><div className="skeleton-shimmer h-12 rounded-full" /></div>)}
     </div>
   );
 }

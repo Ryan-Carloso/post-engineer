@@ -9,10 +9,12 @@ function LoadingLabel() {
   return <p className="mb-3 text-sm font-medium text-muted-foreground">{t('posts.loadingPosts')}</p>;
 }
 
-export function DayCardsSkeleton({ count }: { count: number }) {
+const DAY_CARD_COUNT = 2;
+
+export function DayCardsSkeleton() {
   return (
     <div aria-hidden data-skeleton-day-cards className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
-      {Array.from({ length: Math.min(count, 4) }, (_, i) => (
+      {Array.from({ length: DAY_CARD_COUNT }, (_, i) => (
         <div key={`day-card-${i}`} data-skeleton-day-card className="h-20 rounded-xl border border-line bg-card p-3">
           <div className={`${SHAPE} h-4 w-2/3 rounded`} />
           <div className={`${SHAPE} mt-2 h-3 w-1/2 rounded`} />
@@ -22,7 +24,9 @@ export function DayCardsSkeleton({ count }: { count: number }) {
   );
 }
 
-export function CalendarLoadingSkeleton({ weeks }: { weeks: number }) {
+const CALENDAR_WEEKS = 6;
+
+export function CalendarLoadingSkeleton() {
   return (
     <div role="status" data-route-loading="posts-calendar">
       <LoadingLabel />
@@ -40,7 +44,7 @@ export function CalendarLoadingSkeleton({ weeks }: { weeks: number }) {
             {Array.from({ length: 7 }, (_, i) => (
               <div key={`weekday-${i}`} className={`h-4 rounded ${SHAPE}`} />
             ))}
-            {Array.from({ length: weeks * 7 }, (_, i) => (
+            {Array.from({ length: CALENDAR_WEEKS * 7 }, (_, i) => (
               <div
                 key={`day-${i}`}
                 data-skeleton-day
@@ -60,6 +64,22 @@ export function CalendarLoadingSkeleton({ weeks }: { weeks: number }) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function DayPostsLoadingLabel() {
+  const { t } = useI18n();
+  return <span className="sr-only">{t('posts.loadingPosts')}</span>;
+}
+
+export function DayPostsSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
+      <DayPostsLoadingLabel />
+      {[0, 1].map((index) => (
+        <div key={index} className="skeleton-shimmer h-32 rounded-xl" />
+      ))}
     </div>
   );
 }

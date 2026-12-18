@@ -6,10 +6,10 @@ import { PersonaPageSkeleton } from '@/app/(main)/persona/persona-page-skeleton'
 import { PersonasPageSkeleton } from '@/app/(main)/personas/page-skeleton';
 import { DetailSkeleton } from '@/app/(main)/posts/[id]/detail-skeleton';
 import { PostDetailSkeleton } from '@/app/(main)/posts/[id]/post-detail-skeleton';
-import { CalendarLoadingSkeleton, DayCardsSkeleton } from '@/app/(main)/posts/loading-skeleton';
+import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';
 import { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';
-import { ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
-import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';
+import { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
+import { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';
 import { RecipesSkeleton } from '@/app/recipes/recipes-skeleton';
 
 const meta = {
@@ -32,16 +32,14 @@ export const Review: Story = { render: () => <ReviewSkeleton /> };
 export const Scripts: Story = { render: () => <ScriptsSkeleton /> };
 export const Recipes: Story = { render: () => <RecipesSkeleton /> };
 
-type CalendarArgs = { weeks: number };
-export const PostsCalendar: StoryObj<CalendarArgs> = {
-  args: { weeks: 6 },
-  argTypes: { weeks: { control: { type: 'number', min: 1, max: 6, step: 1 } } },
-  render: ({ weeks }) => <CalendarLoadingSkeleton weeks={weeks} />,
-};
+export const PostsCalendar: Story = { render: () => <CalendarLoadingSkeleton /> };
 
-type DayCardsArgs = { count: number };
-export const DayCards: StoryObj<DayCardsArgs> = {
-  args: { count: 4 },
-  argTypes: { count: { control: { type: 'number', min: 1, max: 8, step: 1 } } },
-  render: ({ count }) => <DayCardsSkeleton count={count} />,
-};
+export const DayCards: Story = { render: () => <DayCardsSkeleton /> };
+
+export const DayPosts: Story = { render: () => <DayPostsSkeleton /> };
+
+export const GateInbox: Story = { render: () => <GateSkeleton /> };
+
+export const ReviewDeck: Story = { render: () => <ReviewDeckSkeleton /> };
+
+export const ScriptsList: Story = { render: () => <ScriptsListSkeleton label="Loading scripts" /> };

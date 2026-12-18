@@ -22,7 +22,7 @@ function renderStory(story: { render?: (args: never) => React.ReactNode }, args:
 }
 
 describe('storybook config', () => {
-  it('carrega as stories locais e usa o framework react-vite', () => {
+  it('loads the local stories and uses the react-vite framework', () => {
     const main = readFileSync(join(import.meta.dirname, '../../.storybook/main.ts'), 'utf8');
     expect(main).toContain('@storybook/react-vite');
     expect(main).toContain('../stories/**/*.stories.@(ts|tsx)');
@@ -30,7 +30,7 @@ describe('storybook config', () => {
   });
 });
 
-describe('todas as stories da fundação renderizam', () => {
+describe('all foundation stories render', () => {
   const modules = [
     ['skeletons-blocks', skeletonBlocks],
     ['skeletons-routes', skeletonRoutes],
@@ -54,46 +54,50 @@ describe('todas as stories da fundação renderizam', () => {
 });
 
 describe('skeleton stories', () => {
-  it('Title desenha blocos skeleton-shimmer', () => {
+  it('Title draws skeleton-shimmer blocks', () => {
     const { container } = render(<>{renderStory(Title as never, { icon: true })}</>);
     expect(container.querySelectorAll('.skeleton-shimmer').length).toBeGreaterThanOrEqual(3);
   });
 
-  it('PageLoading mantem a semântica aria-busy', () => {
+  it('PageLoading keeps the aria-busy semantics', () => {
     const { container } = render(<>{renderStory(PageLoading as never)}</>);
     expect(container.querySelector('[data-page-loading-skeleton]')).toHaveAttribute('aria-busy', 'true');
     expect(container.querySelectorAll('[data-skeleton-card]')).toHaveLength(6);
   });
 
-  it('Accounts desenha o fallback da rota', () => {
+  it('Accounts draws the route fallback', () => {
     const { container } = render(<>{renderStory(Accounts as never)}</>);
     expect(container.querySelector('[data-route-loading="accounts"]')).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('DayCards respeita o count do controle', () => {
-    const { container } = render(<>{renderStory(DayCards as never, { count: 2 })}</>);
+  it('DayCards renders the fixed two-card skeleton', () => {
+    const { container } = render(<>{renderStory(DayCards as never)}</>);
     expect(container.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(2);
   });
 });
 
-describe('api mocks dedicados', () => {
-  it('responde api-keys, personas e gate sem rede', async () => {
-    const { installStorybookApiMocks } = await import('../../.storybook/api-mocks');
+describe('dedicated api mocks', () => {
+  it('answers api-keys, personas and gate without network', async () => {
+    const { installStorybookApiMocks, uninstallStorybookApiMocks } = await import('../../.storybook/api-mocks');
     installStorybookApiMocks();
-    const keysRes = await fetch('/api/api-keys');
-    const keysBody = (await keysRes.json()) as { keys: unknown[] };
-    expect(keysBody.keys).toHaveLength(3);
-    const personasRes = await fetch('/api/persona/list');
-    const personasBody = (await personasRes.json()) as { personas: unknown[] };
-    expect(personasBody.personas).toHaveLength(2);
-    const gateRes = await fetch('/api/pipeline/items?gate=1');
-    const gateBody = (await gateRes.json()) as { items: unknown[] };
-    expect(gateBody.items).toHaveLength(2);
+    try {
+      const keysRes = await fetch('/api/api-keys');
+      const keysBody = (await keysRes.json()) as { keys: unknown[] };
+      expect(keysBody.keys).toHaveLength(3);
+      const personasRes = await fetch('/api/persona/list');
+      const personasBody = (await personasRes.json()) as { personas: unknown[] };
+      expect(personasBody.personas).toHaveLength(2);
+      const gateRes = await fetch('/api/pipeline/items?gate=1');
+      const gateBody = (await gateRes.json()) as { items: unknown[] };
+      expect(gateBody.items).toHaveLength(2);
+    } finally {
+      uninstallStorybookApiMocks();
+    }
   });
 });
 
 describe('ui stories', () => {
-  it('Button aplica a variante pelos args', () => {
+  it('Button applies the variant from args', () => {
     const { container } = render(
       <>{renderStory(ButtonStory as never, { label: 'Agendar', variant: 'destructive', size: 'sm', disabled: false })}</>,
     );
@@ -102,7 +106,7 @@ describe('ui stories', () => {
     expect(button?.className).toContain('bg-destructive');
   });
 
-  it('Landing extraída renderiza mockup e plataformas com i18n', () => {
+  it('extracted Landing renders mockup and platforms with i18n', () => {
     const mockup = render(
       <I18nProvider>{renderStory(PersonaMockupStory as never)}</I18nProvider>,
     );
@@ -113,7 +117,7 @@ describe('ui stories', () => {
     expect(platforms.container.textContent?.length).toBeGreaterThan(10);
   });
 
-  it('Posts extraídos renderizam header e not found', () => {
+  it('extracted Posts render header and not found', () => {
     const header = render(
       <I18nProvider>
         {renderStory(DetailHeaderStory as never, {
@@ -134,7 +138,7 @@ describe('ui stories', () => {
     expect(notFound.container).toHaveTextContent('Sumiu');
   });
 
-  it('Coverage lista a fila por página', () => {
+  it('Coverage lists the queue by page', () => {
     const { container } = render(<>{renderStory(Coverage as never)}</>);
     expect(container).toHaveTextContent('PR por página');
     expect(container).toHaveTextContent('landing');
