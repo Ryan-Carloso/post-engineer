@@ -7,7 +7,6 @@ import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
-import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ProviderIcon } from '@/components/provider-icon';
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
@@ -32,7 +31,7 @@ import { PROVIDER_LABELS } from '@/lib/account-options';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import { WizardFooter } from './onboarding-steps';
 import { CREDENTIAL_CONFIG, ONBOARDING_OAUTH_CONFIG, PROVIDER_DESCRIPTIONS, type CredentialProvider } from './onboarding-connect-config';
-import { PanelHeader } from '@/components/ui/panel';
+import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
 
 export { ONBOARDING_OAUTH_CONFIG } from './onboarding-connect-config';
 
@@ -71,8 +70,8 @@ export function WizardConnectStep() {
   return (
     <>
       <PanelHeader>
-        <DialogTitle className="text-2xl">{t('onboarding.step2Title')}</DialogTitle>
-        <DialogDescription className="text-base leading-6">{t('onboarding.step2Body')}</DialogDescription>
+        <PanelTitle className="text-2xl">{t('onboarding.step2Title')}</PanelTitle>
+        <PanelDescription className="text-base leading-6">{t('onboarding.step2Body')}</PanelDescription>
       </PanelHeader>
       {accountsQuery.isError ? (
         <div className="flex items-center justify-between gap-2 rounded-xl bg-sunken px-3 py-2 text-sm text-ink-soft">
@@ -205,9 +204,9 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
             <ProviderIcon provider={provider} />
           </span>
-          <DialogTitle className="text-xl">{PROVIDER_LABELS[provider]}</DialogTitle>
+          <PanelTitle className="text-xl">{PROVIDER_LABELS[provider]}</PanelTitle>
         </div>
-        <DialogDescription className="text-base leading-6">{t(PROVIDER_DESCRIPTIONS[provider])}</DialogDescription>
+        <PanelDescription className="text-base leading-6">{t(PROVIDER_DESCRIPTIONS[provider])}</PanelDescription>
       </PanelHeader>
       {accountsQuery.isError ? (
         <InlineFieldError className="mt-0" message={t('accounts.loadError')} />

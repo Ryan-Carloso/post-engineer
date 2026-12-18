@@ -15,12 +15,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { useHoverTooltip } from "@/hooks/use-hover-tooltip";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCalendarConfig } from "./calendar-provider";
-import { PanelFooter } from '@/components/ui/panel';
+import { PanelDescription, PanelFooter, PanelTitle } from '@/components/ui/panel';
 import {
   EVENT_DETAIL_ACCENT_BG_CLASS,
   EVENT_DETAIL_HOVER_BORDER_CLASS,
@@ -459,10 +454,10 @@ function CustomRecurrenceDialog({
         className="w-[434px] max-w-[calc(100vw-32px)] gap-5 rounded-xl border-[#E8E8E4] bg-white p-[27px] text-sm font-medium dark:border-[#303030] dark:bg-[#252525]"
         onKeyDown={stopEscapePropagation}
       >
-        <DialogTitle className="text-base font-medium">Repeat</DialogTitle>
-        <DialogDescription className="sr-only">
+        <PanelTitle className="text-base font-medium">Repeat</PanelTitle>
+        <PanelDescription className="sr-only">
           How often the event repeats and when it stops
-        </DialogDescription>
+        </PanelDescription>
 
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-2">

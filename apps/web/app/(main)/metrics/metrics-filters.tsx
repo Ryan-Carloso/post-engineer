@@ -7,16 +7,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FieldLabel } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import type { MetricsQuery } from '@/lib/metrics/metrics-query';
 import { isSocialProvider } from '@/lib/providers/registry';
-import { PanelHeader, PanelFooter } from '@/components/ui/panel';
+import { PanelDescription, PanelFooter, PanelHeader, PanelTitle } from '@/components/ui/panel';
 
 const FILTER_ALL = 'all';
 
@@ -70,8 +64,8 @@ export function MetricsFilterSheet({
       </SheetTrigger>
       <SheetContent className="flex flex-col gap-4">
         <PanelHeader>
-          <SheetTitle>{t('metrics.filtersTitle')}</SheetTitle>
-          <SheetDescription>{t('metrics.filtersDescription')}</SheetDescription>
+          <PanelTitle>{t('metrics.filtersTitle')}</PanelTitle>
+          <PanelDescription>{t('metrics.filtersDescription')}</PanelDescription>
         </PanelHeader>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto">
           <FilterSelectField

@@ -3,10 +3,9 @@
 import type { ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
-import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { CheckIcon } from '@/lib/ui';
-import { PanelHeader } from '@/components/ui/panel';
+import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
 
 export default function ApiKeyCreatedCard({
   name,
@@ -28,8 +27,8 @@ export default function ApiKeyCreatedCard({
         <div className="flex size-10 items-center justify-center rounded-full bg-success-soft text-success">
           <CheckIcon />
         </div>
-        <DialogTitle>{t('apiKeys.keyCreatedTitle')}</DialogTitle>
-        <DialogDescription>{t('apiKeys.keyCreatedSubtitle', { name })}</DialogDescription>
+        <PanelTitle>{t('apiKeys.keyCreatedTitle')}</PanelTitle>
+        <PanelDescription>{t('apiKeys.keyCreatedSubtitle', { name })}</PanelDescription>
       </PanelHeader>
       <div>
         <p className="mb-2 text-sm font-medium text-ink">{t('apiKeys.yourKey')}</p>
