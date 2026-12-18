@@ -25,7 +25,7 @@ Use the cheapest check that can still be wrong in an interesting way.
 | Check | Use it when | What "done" looks like |
 | --- | --- | --- |
 | Repro | A bugfix | The new test failed on the parent commit and passes on the head. Paste both outputs, or say why the parent run was impossible and grade `needs-human`. |
-| End to end | A user-visible flow (publish, schedule, login, billing screen) | The whole flow works. A unit test that mocks the flow does not satisfy this row. Web UI: drive the screen (preview-ui skill). Do not schedule a real post and do not spend tokens to take a screenshot. |
+| End to end | A user-visible flow (publish, schedule, login, billing screen) | The whole flow works. A unit test that mocks the flow does not satisfy this row. Web UI: drive the screen in the browser preview. Do not schedule a real post and do not spend tokens to take a screenshot. |
 | Property | A pure function: scrubbing, parsing, normalization, idempotent writes | A statement that should be unbreakable, plus generated inputs in the existing runner (vitest). Do not add Hypothesis or fast-check for a single test. Examples: scrub then scrub is stable; encode then decode returns the input. |
 | Differential | A rewrite that should keep behavior | Same inputs through the old and new code. List approved differences in the test. Random or fixture inputs, not one hand-picked happy path. |
 

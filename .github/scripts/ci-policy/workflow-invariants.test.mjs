@@ -93,6 +93,7 @@ describe('workflow hygiene', () => {
         'expiry-sync.yml',
         'file-size.yml',
         'frontend-ci.yml',
+        'i18n.yml',
         'main-ci-alert.yml',
         'mcp-surface.yml',
         'mcp-tool-guard.yml',

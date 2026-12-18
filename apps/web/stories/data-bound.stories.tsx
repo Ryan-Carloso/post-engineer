@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { CalendarProvider } from '@/components/calendar-provider';
 import { MonthView } from '@/components/month-view';
@@ -97,9 +97,10 @@ const SESSION_USER = {
 
 function WithMockSession({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  useEffect(() => {
+  useState(() => {
     queryClient.setQueryData(['session'], SESSION_USER);
-  }, [queryClient]);
+    return true;
+  });
   return <>{children}</>;
 }
 

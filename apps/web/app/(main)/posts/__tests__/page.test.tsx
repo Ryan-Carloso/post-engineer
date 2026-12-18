@@ -73,7 +73,8 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 import PostsPage from '../page';
-import { postsCalendarStrings } from '@/lib/i18n/posts-calendar-i18n';
+import { postsCalendarStrings as postsCalendarStringsEn } from '@/lib/i18n/locales/en/posts-calendar';
+import { postsCalendarStrings as postsCalendarStringsPt } from '@/lib/i18n/locales/pt/posts-calendar';
 import { useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
 import {
   useSchedulesQuery,
@@ -202,8 +203,8 @@ afterEach(() => {
 
 describe('posts calendar load failure copy', () => {
   it('uses a short subtitle distinct from the in-card alert sentence', () => {
-    expect(postsCalendarStrings.pt.posts.subtitleLoadError).not.toBe(postsCalendarStrings.pt.posts.loadErrorCalendar);
-    expect(postsCalendarStrings.en.posts.subtitleLoadError).not.toBe(postsCalendarStrings.en.posts.loadErrorCalendar);
+    expect(postsCalendarStringsPt.posts.subtitleLoadError).not.toBe(postsCalendarStringsPt.posts.loadErrorCalendar);
+    expect(postsCalendarStringsEn.posts.subtitleLoadError).not.toBe(postsCalendarStringsEn.posts.loadErrorCalendar);
   });
 });
 

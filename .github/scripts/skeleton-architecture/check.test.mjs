@@ -45,6 +45,37 @@ describe('rule 1: skeleton components take no state-context props', () => {
     );
   });
 
+  it('flags prefixed state-context props the docs promise to reject', () => {
+    const violations = at(
+      'apps/web/app/(main)/posts/loading-skeleton.tsx',
+      'export function DaySkeleton({ selectedFoo, personaSlug }: { selectedFoo: string; personaSlug: string }) { return null; }',
+    );
+    assert.deepEqual(
+      violations.map((violation) => violation.message),
+      [
+        'DaySkeleton takes state-context prop "selectedFoo"; fix the skeleton structure inside the component',
+        'DaySkeleton takes state-context prop "personaSlug"; fix the skeleton structure inside the component',
+      ],
+    );
+  });
+
+  it('sees past parenthesised defaults and memo wrappers', () => {
+    assert.equal(
+      at(
+        'apps/web/app/(main)/posts/loading-skeleton.tsx',
+        'export function DaySkeleton({ label = format(1), selectedDay }: { label?: string; selectedDay: string }) { return null; }',
+      ).length,
+      1,
+    );
+    assert.equal(
+      at(
+        'apps/web/app/(main)/posts/loading-skeleton.tsx',
+        'export const DaySkeleton = memo(({ accountSlug }: { accountSlug: string }) => null);',
+      ).length,
+      1,
+    );
+  });
+
   it('accepts fixed skeletons with a static label or quantity props on primitives', () => {
     assert.deepEqual(
       at('apps/web/app/(main)/posts/scripts/scripts-skeleton.tsx', 'export function ScriptsListSkeleton({ label }: { label: string }) { return null; }'),
@@ -99,6 +130,15 @@ describe('rule 3: stories pass no state-context props to skeletons', () => {
     );
     assert.equal(violations.length, 1);
     assert.match(violations[0].message, /passes state-context prop "persona"/);
+  });
+
+  it('flags prefixed state-context props in stories too', () => {
+    const violations = at(
+      'apps/web/stories/skeletons-routes.stories.tsx',
+      'const story = <DemoSkeleton selectedFoo="alpha" />;',
+    );
+    assert.equal(violations.length, 1);
+    assert.match(violations[0].message, /passes state-context prop "selectedFoo"/);
   });
 });
 

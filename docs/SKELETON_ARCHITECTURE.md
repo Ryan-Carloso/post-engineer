@@ -55,8 +55,13 @@ a state layout, and stay allowed.
 ## Limitations
 
 The checker is text-based, not AST-based: it sees exported `*Skeleton`
-function/const declarations and the `skeleton-shimmer` literal, not data flow.
-A skeleton sized through a local variable computed from state inside its own
-file would pass rule 1; review catches that case. `animate-pulse` is a stock
+function/const declarations (including `memo`/`forwardRef` wrappers and
+parenthesised defaults) and the `skeleton-shimmer` literal, not data flow.
+State-context props are matched exactly and by the `selected*`, `persona*`,
+`account*` and `provider*` prefixes, in declarations and in stories. A
+skeleton sized through a local variable computed from state inside its own
+file, or one whose props arrive only through a named interface type with no
+destructured names in the parameter list, would pass rule 1; review catches
+those cases. Only git-tracked files are scanned. `animate-pulse` is a stock
 Tailwind utility used by a few non-skeleton surfaces and is intentionally not
 covered: the rule governs this project's own skeleton class.

@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { logClientError } from "@/lib/client-logger";
-import { stringsForLocale } from "@/lib/i18n/error-i18n";
+import { stringsForLocale } from "@/lib/i18n/error";
 import type { Locale } from "@/lib/i18n/types";
 import { DEFAULT_LOCALE, STORAGE_KEY } from "@/lib/i18n/types";
 

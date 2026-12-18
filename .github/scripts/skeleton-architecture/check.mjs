@@ -29,9 +29,14 @@ const SHIMMER_EXEMPTIONS = new Set([
   'apps/web/cypress/capture-mode.ts',
 ]);
 
+const STATE_CONTEXT_PREFIXES = ['selected', 'persona', 'account', 'provider'];
+
 const SOURCE = /\.(ts|tsx)$/;
 const SKIPPED = /(^|\/)(__tests__|__mocks__|test|tests|spec|node_modules|cypress)(\/|$)/;
-const STORY_STATE_PROP_PATTERN = STATE_CONTEXT_PROPS.join('|');
+const STORY_STATE_PROP_PATTERN = [
+  ...STATE_CONTEXT_PROPS,
+  ...STATE_CONTEXT_PREFIXES.map((prefix) => `${prefix}\\w+`),
+].join('|');
 
 export function selectSources(paths) {
   return paths.filter(
@@ -47,16 +52,43 @@ function lineAt(text, index) {
   return text.slice(0, index).split('\n').length;
 }
 
+function isStateContextProp(name) {
+  return (
+    STATE_CONTEXT_PROPS.includes(name) ||
+    STATE_CONTEXT_PREFIXES.some((prefix) => name.startsWith(prefix) && name.length > prefix.length)
+  );
+}
+
 function statePropsIn(params) {
-  return STATE_CONTEXT_PROPS.filter((name) => new RegExp(`\\b${name}\\b`).test(params));
+  const identifiers = params.match(/[A-Za-z_$][\w$]*/g) ?? [];
+  return [...new Set(identifiers.filter(isStateContextProp))];
+}
+
+function balancedParams(text, openIndex) {
+  let depth = 0;
+  for (let index = openIndex; index < text.length; index += 1) {
+    if (text[index] === '(') depth += 1;
+    else if (text[index] === ')') {
+      depth -= 1;
+      if (depth === 0) return text.slice(openIndex + 1, index);
+    }
+  }
+  return text.slice(openIndex + 1);
 }
 
 function* skeletonExports(text) {
-  for (const match of text.matchAll(/export\s+function\s+(\w*Skeleton\w*)\s*\(([^)]*)\)/gs)) {
-    yield { name: match[1], params: match[2] ?? '', index: match.index };
+  for (const match of text.matchAll(/export\s+function\s+(\w*Skeleton\w*)\s*\(/gs)) {
+    const openIndex = match.index + match[0].length - 1;
+    yield { name: match[1], params: balancedParams(text, openIndex), index: match.index };
   }
-  for (const match of text.matchAll(/export\s+const\s+(\w*Skeleton\w*)(?:\s*:\s*[^\n=;]+)?\s*=\s*(?:\(([^)]*)\)|(\w+))\s*=>/gs)) {
-    yield { name: match[1], params: match[2] ?? match[3] ?? '', index: match.index };
+  for (const match of text.matchAll(
+    /export\s+const\s+(\w*Skeleton\w*)(?:\s*:\s*[^\n=;]+)?\s*=\s*(?:(?:memo|forwardRef)\s*\(\s*)?\(/gs,
+  )) {
+    const openIndex = match.index + match[0].length - 1;
+    yield { name: match[1], params: balancedParams(text, openIndex), index: match.index };
+  }
+  for (const match of text.matchAll(/export\s+const\s+(\w*Skeleton\w*)(?:\s*:\s*[^\n=;]+)?\s*=\s*(\w+)\s*=>/gs)) {
+    yield { name: match[1], params: match[2] ?? '', index: match.index };
   }
 }
 
@@ -93,7 +125,7 @@ export function findViolations(files) {
     }
 
     if (isStory) {
-      for (const match of text.matchAll(new RegExp(`<([A-Z]\\w*Skeleton\\w*)[^>]*?\\b(${STORY_STATE_PROP_PATTERN})\\s*=`, 'gs'))) {
+      for (const match of text.matchAll(new RegExp(`<([A-Z]\\w*Skeleton\\w*)[^>]*?(?<![-\\w])(${STORY_STATE_PROP_PATTERN})\\s*=`, 'gs'))) {
         violations.push({
           file: path,
           line: lineAt(text, match.index),
@@ -106,7 +138,7 @@ export function findViolations(files) {
 }
 
 export function run(root) {
-  const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+  const tracked = execFileSync('git', ['ls-files', '--cached'], {
     cwd: root,
     encoding: 'utf8',
   })
