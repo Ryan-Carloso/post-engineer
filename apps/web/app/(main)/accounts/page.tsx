@@ -6,24 +6,22 @@ import { MetaNotice } from '@/components/ui/meta-notice';
 import { AccountsSkeleton } from './accounts-skeleton';
 import { useSocialAccountsQuery } from '@/lib/api';
 import { useAccountListErrorTelemetry } from '@/lib/account-card-telemetry';
-import {
-  BlueskyAccountsSection,
-  RumbleAccountsSection,
-} from './credential-accounts-sections';
 import { AccountsHeader } from './accounts-header';
 import { useI18n } from '@/lib/i18n/provider';
 import {
+  BlueskyAccountsSection,
   FacebookAccountsSection,
   FanvueAccountsSection,
   InstagramAccountsSection,
   KickAccountsSection,
   LinkedinAccountsSection,
   PinterestAccountsSection,
+  RumbleAccountsSection,
+  TelegramAccountsSection,
   ThreadsAccountsSection,
+  ThreespeakAccountsSection,
   YoutubeAccountsSection,
 } from './provider-sections';
-import { ThreespeakAccountsSection } from './threespeak-accounts-section';
-import { TelegramAccountsSection } from './telegram-accounts-section';
 
 export default function AccountsPage(): ReactNode {
   const { t } = useI18n();

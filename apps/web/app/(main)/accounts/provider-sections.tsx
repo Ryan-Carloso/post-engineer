@@ -1,14 +1,24 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
+import { ProviderBrandIcon } from '@/components/provider-brand-icon';
+import { KeyConnectDialog } from '@/components/ui/social-accounts-section';
+import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import {
+  useBlueskyAccountsQuery,
+  useFacebookAccountsQuery,
   useInstagramAccountsQuery,
   useLinkedinAccountsQuery,
   useThreadsAccountsQuery,
-  useFacebookAccountsQuery,
+  useThreespeakAccountsQuery,
   useYouTubeAccountsQuery,
 } from '@/lib/api';
+import type { AccountProvider, OAuthConnectProvider } from '@/lib/contracts/providers';
+import { ERROR_CODES } from '@/lib/error-codes';
+import type { TranslationKey } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n/provider';
+import { useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useKickAccountsQuery } from '@/lib/kick-accounts';
@@ -21,8 +31,8 @@ import { useFacebookOAuth } from '@/lib/oauth/facebook-handler';
 import { usePinterestOAuth } from '@/lib/oauth/pinterest-handler';
 import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
 import { useKickOAuth } from '@/lib/oauth/kick-handler';
-import type { OAuthConnectProvider } from '@/lib/contracts/providers';
-import { ProviderAccountsSection, storedLabelOrigin, storedName, type StoredNameAccount } from './provider-accounts-section';
+import { ProviderAccountsSection, storedLabelOrigin, storedName, type AccountListQuery, type StoredNameAccount } from './provider-accounts-section';
+import { useKeyConnect } from './use-key-connect';
 import { useOAuthConnect } from './use-oauth-connect';
 
 export function YoutubeAccountsSection(): ReactNode {
@@ -33,6 +43,7 @@ export function YoutubeAccountsSection(): ReactNode {
   return (
     <ProviderAccountsSection
       provider="youtube"
+      icon={<ProviderBrandIcon provider="youtube" />}
       labelKey="accounts.youtubeLabel"
       descriptionKey="accounts.youtubeDescription"
       query={useYouTubeAccountsQuery()}
@@ -53,6 +64,7 @@ export function InstagramAccountsSection(): ReactNode {
   return (
     <ProviderAccountsSection
       provider="instagram"
+      icon={<ProviderBrandIcon provider="instagram" />}
       labelKey="accounts.instagramLabel"
       descriptionKey="accounts.instagramDescription"
       query={useInstagramAccountsQuery()}
@@ -71,6 +83,7 @@ export function LinkedinAccountsSection(): ReactNode {
   return (
     <ProviderAccountsSection
       provider="linkedin"
+      icon={<ProviderBrandIcon provider="linkedin" />}
       labelKey="accounts.linkedinLabel"
       descriptionKey="accounts.linkedinDescription"
       query={useLinkedinAccountsQuery()}
@@ -88,11 +101,12 @@ interface StoredOAuthAccount extends StoredNameAccount {
   profilePictureUrl?: string;
 }
 
-function StoredOAuthAccountsSection<Account extends StoredOAuthAccount>({ provider, query, oauth }: { provider: OAuthConnectProvider; query: Parameters<typeof ProviderAccountsSection<Account>>[0]['query']; oauth: { startOAuth: () => Promise<void>; error: string | null; isLoading: boolean } }): ReactNode {
+function StoredOAuthAccountsSection<Account extends StoredOAuthAccount>({ provider, query, oauth }: { provider: OAuthConnectProvider; query: AccountListQuery<Account>; oauth: { startOAuth: () => Promise<void>; error: string | null; isLoading: boolean } }): ReactNode {
   const connect = useOAuthConnect(provider, oauth);
   return (
     <ProviderAccountsSection
       provider={provider}
+      icon={<ProviderBrandIcon provider={provider} />}
       labelKey={`accounts.${provider}Label`}
       descriptionKey={`accounts.${provider}Description`}
       query={query}
@@ -123,4 +137,123 @@ export function FanvueAccountsSection(): ReactNode {
 
 export function KickAccountsSection(): ReactNode {
   return <StoredOAuthAccountsSection provider="kick" query={useKickAccountsQuery()} oauth={useKickOAuth()} />;
+}
+
+type KeyConnectPrefix = 'bluesky' | 'rumble' | 'threespeak' | 'telegram';
+
+interface KeyConnectAccountsSectionProps<Account> {
+  provider: AccountProvider;
+  icon: ReactNode;
+  prefix: KeyConnectPrefix;
+  query: AccountListQuery<Account>;
+  fields: (handle: string, secret: string) => Record<string, string>;
+  handleLabelKey: TranslationKey;
+  passwordLabelKey: TranslationKey;
+  rejectedMessage?: (code: unknown) => string;
+  guide?: ReactNode;
+  renderAccount: (account: Account, onDisconnect: (providerAccountId: string, label: string) => void, show: (handle?: string) => void) => ReactNode;
+}
+
+function KeyConnectAccountsSection<Account extends { status?: string }>(props: KeyConnectAccountsSectionProps<Account>): ReactNode {
+  const { t } = useI18n();
+  const keys = useKeyConnect({
+    endpoint: `/api/${props.prefix}-connect`,
+    fields: props.fields,
+    failureMessage: t(`accounts.${props.prefix}ConnectError`),
+    rejectedMessage: props.rejectedMessage,
+    onConnected: () => void props.query.refetch(),
+  });
+  return (
+    <ProviderAccountsSection
+      provider={props.provider}
+      icon={props.icon}
+      labelKey={`accounts.${props.prefix}Label`}
+      descriptionKey={`accounts.${props.prefix}Description`}
+      query={props.query}
+      renderAccount={(account, onDisconnect) => props.renderAccount(account, onDisconnect, keys.show)}
+      onConnect={() => keys.show()}
+      dialog={keys.open ? (
+        <KeyConnectDialog
+          idPrefix={props.prefix}
+          title={t(`accounts.${props.prefix}ConnectTitle`)}
+          hint={t(`accounts.${props.prefix}ConnectHint`)}
+          guide={props.guide}
+          handleLabel={t(props.handleLabelKey)}
+          passwordLabel={t(props.passwordLabelKey)}
+          submitLabel={t(`accounts.${props.prefix}Connect`)}
+          securityHint={t(`accounts.${props.prefix}SecurityHint`)}
+          closeLabel={t('accounts.closeDialog')}
+          {...keys.dialogProps}
+        />
+      ) : null}
+    />
+  );
+}
+
+export function BlueskyAccountsSection(): ReactNode {
+  return (
+    <KeyConnectAccountsSection
+      provider="bluesky"
+      icon={<ProviderBrandIcon provider="bluesky" />}
+      prefix="bluesky"
+      query={useBlueskyAccountsQuery()}
+      fields={(handle, appPassword) => ({ handle, appPassword })}
+      handleLabelKey="accounts.blueskyHandleLabel"
+      passwordLabelKey="accounts.blueskyPasswordLabel"
+      renderAccount={(account, onDisconnect, show) => <AccountCard key={account.recordId} type="bluesky" name={account.displayName ?? account.handle} thumbnail={account.avatar} error={account.status === 'error'} onReconnect={() => show(account.handle)} showDisconnect onDisconnect={() => onDisconnect(account.did, account.displayName ?? account.handle)} />}
+    />
+  );
+}
+
+export function RumbleAccountsSection(): ReactNode {
+  return (
+    <KeyConnectAccountsSection
+      provider="rumble"
+      icon={<ProviderBrandIcon provider="rumble" />}
+      prefix="rumble"
+      query={useRumbleAccountsQuery()}
+      fields={(channelId, accessToken) => ({ channelId, accessToken })}
+      handleLabelKey="accounts.rumbleChannelLabel"
+      passwordLabelKey="accounts.rumbleTokenLabel"
+      renderAccount={(account, onDisconnect, show) => <AccountCard key={account.recordId} type="rumble" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
+    />
+  );
+}
+
+export function ThreespeakAccountsSection(): ReactNode {
+  const { t } = useI18n();
+  return (
+    <KeyConnectAccountsSection
+      provider="3speak"
+      icon={<ProviderBrandIcon provider="3speak" />}
+      prefix="threespeak"
+      query={useThreespeakAccountsQuery()}
+      fields={(username, postingKey) => ({ username, postingKey })}
+      handleLabelKey="accounts.threespeakHandleLabel"
+      passwordLabelKey="accounts.threespeakPasswordLabel"
+      rejectedMessage={(code) => code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED
+        ? t('accounts.threespeakCredentialRejected')
+        : t('accounts.threespeakConnectError')}
+      renderAccount={(account, onDisconnect, show) => <AccountCard key={account.recordId} type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
+    />
+  );
+}
+
+export function TelegramAccountsSection(): ReactNode {
+  const { t } = useI18n();
+  const [kind, setKind] = useState<TelegramChatKind>('channel');
+  return (
+    <KeyConnectAccountsSection
+      provider="telegram"
+      icon={<ProviderBrandIcon provider="telegram" />}
+      prefix="telegram"
+      query={useTelegramAccountsQuery()}
+      fields={(chatId, botToken) => ({ chatId, botToken, chatType: kind })}
+      handleLabelKey="accounts.telegramChatLabel"
+      passwordLabelKey="accounts.telegramTokenLabel"
+      rejectedMessage={(code) => t(telegramConnectErrorKey(code, kind))}
+      guide={<TelegramSetupGuide kind={kind} onKindChange={setKind} />}
+      renderAccount={(account, onDisconnect, show) => <AccountCard key={account.recordId} type="telegram" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => { setKind(account.chatType === 'channel' ? 'channel' : 'group'); show(account.providerAccountId); }} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
+    />
+  );
 }
