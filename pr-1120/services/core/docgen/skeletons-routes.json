@@ -1,0 +1,14 @@
+{
+  "components": {
+    "skeletons-routes": {
+      "id": "skeletons-routes",
+      "path": "./stories/skeletons-routes.stories.tsx",
+      "name": "Routes",
+      "jsDocTags": {},
+      "error": {
+        "name": "No component found",
+        "message": "We could not detect the component from your story file. Specify meta.component.\nstories/skeletons-routes.stories.tsx: (15:0)\n> 15 | const meta = {\n     | ^\n\n./stories/skeletons-routes.stories.tsx:\nimport type { Meta, StoryObj } from '@storybook/react-vite';\n\nimport { AccountSkeleton } from '@/app/(main)/account/account-skeleton';\nimport { AccountsSkeleton } from '@/app/(main)/accounts/accounts-skeleton';\nimport { PersonaPageSkeleton } from '@/app/(main)/persona/persona-page-skeleton';\nimport { PersonasPageSkeleton } from '@/app/(main)/personas/page-skeleton';\nimport { DetailSkeleton } from '@/app/(main)/posts/[id]/detail-skeleton';\nimport { PostDetailSkeleton } from '@/app/(main)/posts/[id]/post-detail-skeleton';\nimport { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';\nimport { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';\nimport { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';\nimport { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';\nimport { RecipesSkeleton } from '@/app/recipes/recipes-skeleton';\n\nconst meta = {\n  title: 'Skeletons/Routes',\n  parameters: { layout: 'padded' },\n} satisfies Meta;\n\nexport default meta;\n\ntype Story = StoryObj;\n\nexport const Accounts: Story = { render: () => <AccountsSkeleton /> };\nexport const Account: Story = { render: () => <AccountSkeleton /> };\nexport const Personas: Story = { render: () => <PersonasPageSkeleton /> };\nexport const Persona: Story = { render: () => <PersonaPageSkeleton /> };\nexport const PostDetail: Story = { render: () => <PostDetailSkeleton /> };\nexport const PostDetailLegacyFrame: Story = { render: () => <DetailSkeleton /> };\nexport const NewPost: Story = { render: () => <NewPostSkeleton /> };\nexport const Review: Story = { render: () => <ReviewSkeleton /> };\nexport const Scripts: Story = { render: () => <ScriptsSkeleton /> };\nexport const Recipes: Story = { render: () => <RecipesSkeleton /> };\n\nexport const PostsCalendar: Story = { render: () => <CalendarLoadingSkeleton /> };\n\nexport const DayCards: Story = { render: () => <DayCardsSkeleton /> };\n\nexport const DayPosts: Story = { render: () => <DayPostsSkeleton /> };\n\nexport const GateInbox: Story = { render: () => <GateSkeleton /> };\n\nexport const ReviewDeck: Story = { render: () => <ReviewDeckSkeleton /> };\n\nexport const ScriptsList: Story = { render: () => <ScriptsListSkeleton label=\"Loading scripts\" /> };\n"
+      }
+    }
+  }
+}
