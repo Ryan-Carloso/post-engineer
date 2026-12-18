@@ -92,6 +92,14 @@ pnpm graph
 Detalhes por app: [apps/web/README.md](apps/web/README.md),
 [apps/mcp/README.md](apps/mcp/README.md).
 
+## Storybook
+
+As stories dos componentes ficam em [`apps/web/stories/`](apps/web/stories/). Rode
+localmente com `pnpm storybook:web` (porta 6006), ou navegue no build publicado:
+
+- `main`: https://ryan-carloso.github.io/post-engineer/main/
+- Pull request: `https://ryan-carloso.github.io/post-engineer/pr-<number>/`
+
 ## Servidor MCP
 
 O servidor MCP ([`apps/mcp/`](apps/mcp/), pacote npm

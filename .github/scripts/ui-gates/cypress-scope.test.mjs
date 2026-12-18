@@ -30,8 +30,8 @@ describe('matchesGlob', () => {
   });
 
   it('supports {a,b} alternation', () => {
-    assert.equal(matchesGlob('lib/i18n/pt.ts', 'lib/i18n/**/*.{ts,tsx}'), true);
-    assert.equal(matchesGlob('lib/i18n/pt.tsx', 'lib/i18n/**/*.{ts,tsx}'), true);
+    assert.equal(matchesGlob('lib/i18n/locales/pt/common.ts', 'lib/i18n/**/*.{ts,tsx}'), true);
+    assert.equal(matchesGlob('lib/i18n/locales/pt/common.tsx', 'lib/i18n/**/*.{ts,tsx}'), true);
     assert.equal(matchesGlob('lib/i18n/pt.js', 'lib/i18n/**/*.{ts,tsx}'), false);
   });
 });

@@ -1,0 +1,23 @@
+export const personaIdentityCardStrings = {
+  identityCard: {
+    sectionLabel: 'Cartão de identidade',
+    title: 'Traços fixos de rosto e corpo',
+    note: 'Opcional. A ferramenta de imagens do seu agente usa este cartão para manter o mesmo rosto e o mesmo corpo em cada foto nova; só a cena muda. É um conselho para essa ferramenta, não uma garantia.',
+    consent: 'Este cartão descreve traços físicos de uma pessoa real. Preencha só com o consentimento dela. Ele nunca aparece na lista de personas nem em páginas compartilhadas.',
+    descriptionLabel: 'Cartão de identidade (JSON)',
+    descriptionHint: 'Cole o cartão em JSON. O objeto opcional "defaults" nomeia um estilo de roupa. Um cartão salvo na versão 1 ou 2 também carrega como JSON, e texto simples é aceito como atalho para a versão 3.',
+    descriptionPlaceholder: '{"version": 3, "identity": {"description": "Olhos castanhos fundos, nariz reto, lábios cheios, rosto oval, cabelo escuro ondulado, corpo atlético."}, "defaults": {"style": "business"}}',
+    limitHint: 'A descrição tem no máximo 800 caracteres; o cartão inteiro, no máximo 4096 bytes.',
+    loading: 'Carregando o cartão de identidade...',
+    loadError: 'Não foi possível carregar o cartão de identidade.',
+    errNoTrait: 'O cartão precisa descrever ao menos um traço de rosto ou corpo.',
+    errDescriptionMissing: 'O cartão precisa de uma descrição.',
+    errOnePiece: 'Uma peça única não combina com parte de cima ou de baixo.',
+    errContent: 'Roupa de nudez ou sexualizada não é permitida.',
+    errOutfitIdentity: 'A roupa do cartão descreve só roupa. Coloque rosto, cabelo, pele e corpo na descrição.',
+    errField: 'Um valor passou do limite ou tem um caractere inválido. Encurte e tente de novo.',
+    errTooLarge: 'O cartão de identidade é grande demais para ser salvo. Encurte a descrição: acentos e caracteres não latinos ocupam mais espaço.',
+    errStyleOrOutfit: 'O objeto de padrões do cartão precisa nomear um estilo ou uma roupa.',
+    errGeneric: 'O cartão de identidade não é válido. Confira o JSON e tente de novo.',
+  },
+};
