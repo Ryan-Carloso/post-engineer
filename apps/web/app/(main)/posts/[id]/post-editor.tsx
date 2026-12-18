@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { RotateCcw, TriangleAlert } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { FieldHint } from '@/components/ui/form-field';
 import { useUpdateSlotMutation } from '@/lib/api';
 import { useRetrySlotMutation } from '@/lib/api-approval';
 import { useUpdateFirstCommentMutation } from '@/lib/api-first-comment';
@@ -141,7 +142,7 @@ const EditorField = ({
             : 'border-input focus:border-sky-400'
         }`}
       />
-      {hint !== undefined && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      {hint !== undefined && <FieldHint>{hint}</FieldHint>}
       {invalid && (
         <p id={errorId} className="mt-1 text-xs font-semibold text-destructive">
           {errorText}

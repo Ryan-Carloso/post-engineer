@@ -4,6 +4,7 @@ import Image from 'next/image';
 import type { PublishLink } from '@/lib/publish-links';
 import { youtubeThumbnailUrl } from '@/lib/publish-embed';
 import { useI18n } from '@/lib/i18n/provider';
+import { FieldHint } from '@/components/ui/form-field';
 
 export function YoutubeThumbnail({
   customThumbnailUrl,
@@ -31,7 +32,7 @@ export function YoutubeThumbnail({
           className="mx-auto aspect-video w-full max-w-2xl object-cover"
         />
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">{hint}</p>
+      <FieldHint className="mt-2">{hint}</FieldHint>
     </section>
   );
 }

@@ -8,7 +8,7 @@ import { usePersonaStore } from '@/lib/store';
 import { usePersonaIdentityCardQuery } from '@/lib/persona-identity-card-api';
 import { cardToText } from '@/lib/persona-identity-card-form';
 import { IDENTITY_CARD_MAX_BYTES } from '@/lib/contracts/persona-identity-card';
-import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { FieldHint, FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SectionHeader } from '@/components/ui/section-header';
 
 export function PersonaIdentityCardSection({ personaId }: { personaId: string | null }) {
@@ -58,7 +58,7 @@ export function PersonaIdentityCardSection({ personaId }: { personaId: string | 
         {personaId !== null && storedText === null && !query.isError ? (
           <p className="text-sm text-muted-text">{t('identityCard.loading')}</p>
         ) : null}
-        <label className="block text-sm font-medium text-ink-soft">
+        <FieldLabel>
           {t('identityCard.descriptionLabel')}
           <textarea
             className={cn(INPUT_CLASS, 'min-h-44 resize-y font-mono text-xs leading-5')}
@@ -69,8 +69,8 @@ export function PersonaIdentityCardSection({ personaId }: { personaId: string | 
             data-testid="identity-card-text"
             onChange={(event) => usePersonaStore.getState().setIdentityCardText(event.target.value)}
           />
-        </label>
-        <p className="text-xs leading-5 text-muted-text">{t('identityCard.descriptionHint')}</p>
+        </FieldLabel>
+        <FieldHint className="mt-0">{t('identityCard.descriptionHint')}</FieldHint>
       </div>
     </section>
   );

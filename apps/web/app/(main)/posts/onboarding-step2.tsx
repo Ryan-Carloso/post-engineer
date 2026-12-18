@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { FieldLabel } from '@/components/ui/form-field';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ProviderIcon } from '@/components/provider-icon';
 import { ERROR_CODES } from '@/lib/error-codes';
@@ -372,7 +373,7 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
     >
       <p className="text-sm leading-5 text-muted-text">{t(config.hintKey)}</p>
       {provider === 'telegram' ? <TelegramSetupGuide kind={chatKind} onKindChange={setChatKind} /> : null}
-      <label className="text-sm font-medium text-ink-soft">
+      <FieldLabel>
         {t(config.handleLabelKey)}
         <input
           data-testid={`${provider}-handle-input`}
@@ -383,8 +384,8 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
           required
           className={cn(INPUT_CLASS, 'min-h-12 text-base')}
         />
-      </label>
-      <label className="text-sm font-medium text-ink-soft">
+      </FieldLabel>
+      <FieldLabel>
         {t(config.passwordLabelKey)}
         <input
           data-testid={`${provider}-password-input`}
@@ -395,7 +396,7 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
           required
           className={cn(INPUT_CLASS, 'min-h-12 text-base')}
         />
-      </label>
+      </FieldLabel>
       <Button
         type="submit"
         size="lg"

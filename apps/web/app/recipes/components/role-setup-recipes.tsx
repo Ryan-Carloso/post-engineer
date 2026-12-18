@@ -6,6 +6,7 @@ import { usePersonasQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import { ROLE_DEFINITIONS, type PipelineRoleDefinition } from '@/lib/contracts/persona-pipeline-templates';
 import { SelectField } from '@/components/ui/select';
+import { FieldLabel } from '@/components/ui/form-field';
 import { buildMcpInstallSnippet } from '@/lib/mcp-install-prompt';
 import { buildSetupRecipe } from '@/lib/setup-recipe';
 import { useCopyText } from '@/lib/use-copy-text';
@@ -80,7 +81,7 @@ function RoleSetupRecipesInner() {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-medium text-ink">
+        <FieldLabel>
           {t('personaPipeline.setupRecipePersonaLabel')}
           <SelectField
             data-testid="role-recipe-persona"
@@ -90,8 +91,8 @@ function RoleSetupRecipesInner() {
             onValueChange={setPersonaId}
             options={personas.map((persona) => ({ value: persona.id, label: persona.name }))}
           />
-        </label>
-        <label className="block text-sm font-medium text-ink">
+        </FieldLabel>
+        <FieldLabel>
           {t('personaPipeline.setupRecipeRoleLabel')}
           <SelectField
             data-testid="role-recipe-role"
@@ -100,7 +101,7 @@ function RoleSetupRecipesInner() {
             onValueChange={setRole}
             options={ROLE_NAMES.map((name) => ({ value: name, label: t(ROLE_LABEL_KEYS[name]) }))}
           />
-        </label>
+        </FieldLabel>
       </div>
       {personas.length === 0 ? (
         <Link data-testid="role-recipe-create-persona" href="/personas" className="text-sm font-semibold text-brand underline">

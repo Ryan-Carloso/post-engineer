@@ -8,7 +8,7 @@ import { ProviderIcon } from '@/components/provider-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { InlineFieldError } from '@/components/ui/form-field';
+import { FieldHint, InlineFieldError } from '@/components/ui/form-field';
 import { SkeletonStack } from '@/components/ui/skeleton-blocks';
 import { PROVIDER_LABELS, type AccountOption } from '@/lib/account-options';
 import { IMAGE_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
@@ -64,7 +64,7 @@ export function AccountField({
     <section className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6" data-testid="composer-accounts">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-base font-semibold text-ink">{t('composer.accountsLabel')}</h2>
-        <p className="text-xs text-muted-text">{t('composer.accountsHint')}</p>
+        <FieldHint className="mt-0">{t('composer.accountsHint')}</FieldHint>
       </div>
 
       {loading ? (

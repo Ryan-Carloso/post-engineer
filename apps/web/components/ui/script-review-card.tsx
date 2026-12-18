@@ -9,6 +9,7 @@ import { VIDEO_SCRIPT_NOTE_MAX, type VideoScript } from '@/lib/contracts/video-s
 import { useI18n } from '@/lib/i18n/provider';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SectionLabel } from '@/components/ui/section-label';
+import { FieldLabel } from '@/components/ui/form-field';
 import { cn } from '@/lib/utils';
 import type { ScriptDecision } from '@/lib/video-scripts-client';
 
@@ -100,9 +101,9 @@ export function ScriptReviewCard({
       </section>
 
       <div>
-        <label htmlFor={noteId} className="text-xs font-semibold text-muted-foreground">
+        <FieldLabel htmlFor={noteId}>
           {t('scripts.noteLabel')}
-        </label>
+        </FieldLabel>
         <textarea
           id={noteId}
           data-testid="script-review-note"

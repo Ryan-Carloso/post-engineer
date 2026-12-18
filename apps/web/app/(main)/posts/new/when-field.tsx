@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/provider';
-import { InlineFieldError } from '@/components/ui/form-field';
+import { FieldHint, FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SelectField } from '@/components/ui/select';
 import {
@@ -68,9 +68,9 @@ export function WhenField({
       {mode === 'scheduled' ? (
         <div className="mt-4 space-y-3">
           <div>
-            <label htmlFor="composer-publish-at" className="block text-xs font-medium text-ink-soft">
+            <FieldLabel htmlFor="composer-publish-at">
               {t('composer.scheduleAtLabel')}
-            </label>
+            </FieldLabel>
             <input
               id="composer-publish-at"
               type="datetime-local"
@@ -83,9 +83,9 @@ export function WhenField({
             />
           </div>
           <div>
-            <label htmlFor="composer-timezone" className="block text-xs font-medium text-ink-soft">
+            <FieldLabel htmlFor="composer-timezone">
               {t('composer.scheduleTimezoneLabel')}
-            </label>
+            </FieldLabel>
             <SelectField
               id="composer-timezone"
               value={timezone}
@@ -95,12 +95,12 @@ export function WhenField({
               className="mt-1.5"
             />
           </div>
-          <p className="text-[11px] text-muted-text">
+          <FieldHint className="mt-0">
             {t('composer.scheduleWindowHint', {
               min: SCHEDULE_MIN_ADVANCE_HOURS,
               max: SCHEDULE_MAX_AHEAD_DAYS,
             })}
-          </p>
+          </FieldHint>
           {issues.map((message) => (
             <InlineFieldError key={message} message={message} />
           ))}

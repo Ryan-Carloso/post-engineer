@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
+import { FieldHint, FieldLabel } from '@/components/ui/form-field';
 import {
   deletePersona,
   fetchDeletePreview,
@@ -188,12 +189,9 @@ export function DeletePersonaModal({ persona, onClose, onDeleted }: DeletePerson
               <p className="mt-4 text-sm text-destructive">{t('personas.deleteDialogDeleteError')}</p>
             )}
 
-            <label
-              htmlFor="delete-persona-confirm-name"
-              className="mt-5 block text-sm font-medium text-ink-soft"
-            >
+            <FieldLabel htmlFor="delete-persona-confirm-name" className="mt-5">
               {t('personas.deleteDialogTypeName')}
-            </label>
+            </FieldLabel>
             <input
               ref={nameInputRef}
               id="delete-persona-confirm-name"
@@ -207,9 +205,9 @@ export function DeletePersonaModal({ persona, onClose, onDeleted }: DeletePerson
               className="mt-1.5 w-full rounded-lg border border-line px-3 py-2.5 text-sm text-ink placeholder:text-faint focus:border-destructive focus:outline-none"
             />
             {typedName !== '' && !nameMatches && (
-              <p id="delete-persona-name-hint" className="mt-1.5 text-xs text-muted-text">
+              <FieldHint id="delete-persona-name-hint">
                 {t('personas.deleteDialogNameMismatch')}
-              </p>
+              </FieldHint>
             )}
           </>
         )}

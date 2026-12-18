@@ -24,7 +24,7 @@ import {
   isListField,
   type PersonaBibleDraft,
 } from '@/lib/persona-bible-form';
-import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SectionHeader } from '@/components/ui/section-header';
 
 type Status = { kind: 'idle' } | { kind: 'saved' } | { kind: 'error'; message: string };
@@ -124,7 +124,7 @@ function PersonaBibleForm({ stored, mutation, status, onStatus }: PersonaBibleFo
           const list = isListField(field);
           const placeholder = PLACEHOLDERS[field];
           return (
-            <label key={field} className={cn('block text-sm font-medium text-ink-soft', !list && 'sm:col-span-2')}>
+            <FieldLabel key={field} className={cn(!list && 'sm:col-span-2')}>
               {t(`personaBible.${field}` as TranslationKey)}
               <textarea
                 className={cn(INPUT_CLASS, 'min-h-24 resize-y text-sm leading-5')}
@@ -140,7 +140,7 @@ function PersonaBibleForm({ stored, mutation, status, onStatus }: PersonaBibleFo
                 }}
               />
               {list ? <span className="mt-1 block text-xs font-normal text-muted-text">{t('personaBible.listHint')}</span> : null}
-            </label>
+            </FieldLabel>
           );
         })}
       </div>

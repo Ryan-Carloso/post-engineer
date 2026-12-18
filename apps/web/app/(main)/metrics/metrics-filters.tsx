@@ -5,7 +5,7 @@ import { SlidersHorizontal, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import { FieldLabel } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import {
   Sheet,
@@ -113,7 +113,7 @@ function FilterSelectField({ label, value, options, onChange }: FilterSelectFiel
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-1.5">
-      <Label>{label}</Label>
+      <FieldLabel>{label}</FieldLabel>
       <SelectField
         aria-label={label}
         value={value}

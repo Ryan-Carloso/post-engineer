@@ -7,7 +7,7 @@ import {
 } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
-import { InlineFieldError } from '@/components/ui/form-field';
+import { FieldHint, FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { INPUT_CLASS } from '@/lib/ui';
 import { SelectField } from '@/components/ui/select';
 import {
@@ -64,9 +64,9 @@ export function PostFields({
       <div className="mt-4 space-y-4">
         <div>
           <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor="composer-title" className="block text-xs font-medium text-ink-soft">
+            <FieldLabel htmlFor="composer-title">
               {t('composer.titleLabel')}
-            </label>
+            </FieldLabel>
             <span className="text-[11px] text-faint tabular-nums">
               {draft.title.length}/{TITLE_MAX_LENGTH}
             </span>
@@ -81,17 +81,17 @@ export function PostFields({
             className={INPUT_CLASS}
             placeholder={t('composer.titleLabel')}
           />
-          <p className="mt-1 text-[11px] text-muted-text">
+          <FieldHint>
             {t('composer.titleHint', { count: TITLE_MAX_LENGTH })}
-          </p>
+          </FieldHint>
           {issueFor('title') !== null && <InlineFieldError message={issueFor('title') ?? ''} />}
         </div>
 
         <div>
           <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor="composer-description" className="block text-xs font-medium text-ink-soft">
+            <FieldLabel htmlFor="composer-description">
               {t('composer.descriptionLabel')}
-            </label>
+            </FieldLabel>
             <span className="text-[11px] text-faint tabular-nums">
               {draft.description.length}/{DESCRIPTION_MAX_LENGTH}
             </span>
@@ -105,9 +105,9 @@ export function PostFields({
             onChange={(event) => onChange({ description: event.target.value })}
             className={INPUT_CLASS}
           />
-          <p className="mt-1 text-[11px] text-muted-text">
+          <FieldHint>
             {t('composer.descriptionHint', { count: DESCRIPTION_MAX_LENGTH })}
-          </p>
+          </FieldHint>
           {issueFor('description') !== null && (
             <InlineFieldError message={issueFor('description') ?? ''} />
           )}
@@ -115,9 +115,9 @@ export function PostFields({
 
         {draft.mode === 'asap' && caption ? (
           <div>
-            <label htmlFor="composer-caption" className="block text-xs font-medium text-ink-soft">
+            <FieldLabel htmlFor="composer-caption">
               {t('composer.captionLabel')}
-            </label>
+            </FieldLabel>
             <textarea
               id="composer-caption"
               rows={3}
@@ -126,16 +126,16 @@ export function PostFields({
               onChange={(event) => onChange({ caption: event.target.value })}
               className={INPUT_CLASS}
             />
-            <p className="mt-1 text-[11px] text-muted-text">{t('composer.captionHint')}</p>
+            <FieldHint>{t('composer.captionHint')}</FieldHint>
           </div>
         ) : null}
 
         {draft.mode === 'asap' && youtube ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="composer-tags" className="block text-xs font-medium text-ink-soft">
+              <FieldLabel htmlFor="composer-tags">
                 {t('composer.tagsLabel')}
-              </label>
+              </FieldLabel>
               <input
                 id="composer-tags"
                 type="text"
@@ -145,13 +145,13 @@ export function PostFields({
                 className={INPUT_CLASS}
                 placeholder={t('composer.tagsPlaceholder')}
               />
-              <p className="mt-1 text-[11px] text-muted-text">{t('composer.tagsHint')}</p>
+              <FieldHint>{t('composer.tagsHint')}</FieldHint>
               {issueFor('tags') !== null && <InlineFieldError message={issueFor('tags') ?? ''} />}
             </div>
             <div>
-              <label htmlFor="composer-privacy" className="block text-xs font-medium text-ink-soft">
+              <FieldLabel htmlFor="composer-privacy">
                 {t('composer.privacyLabel')}
-              </label>
+              </FieldLabel>
               <SelectField
                 id="composer-privacy"
                 value={draft.privacyStatus}
@@ -169,9 +169,9 @@ export function PostFields({
 
         {pinterest ? (
           <div>
-            <label htmlFor="composer-board" className="block text-xs font-medium text-ink-soft">
+            <FieldLabel htmlFor="composer-board">
               {t('composer.boardLabel')}
-            </label>
+            </FieldLabel>
             <SelectField
               id="composer-board"
               value={draft.pinterestBoardId === '' ? null : draft.pinterestBoardId}
@@ -181,7 +181,7 @@ export function PostFields({
               options={boards.map((board) => ({ value: board.id, label: board.name }))}
               className="mt-1.5"
             />
-            <p className="mt-1 text-[11px] text-muted-text">{t('composer.boardHint')}</p>
+            <FieldHint>{t('composer.boardHint')}</FieldHint>
             {boardsError ? <InlineFieldError message={t('composer.boardError')} /> : null}
             {issueFor('board') !== null && <InlineFieldError message={issueFor('board') ?? ''} />}
           </div>
@@ -189,9 +189,9 @@ export function PostFields({
 
         {firstComment ? (
           <div>
-            <label htmlFor="composer-first-comment" className="block text-xs font-medium text-ink-soft">
+            <FieldLabel htmlFor="composer-first-comment">
               {t('composer.firstCommentLabel')}
-            </label>
+            </FieldLabel>
             <textarea
               id="composer-first-comment"
               rows={2}
@@ -200,7 +200,7 @@ export function PostFields({
               onChange={(event) => onChange({ firstComment: event.target.value })}
               className={INPUT_CLASS}
             />
-            <p className="mt-1 text-[11px] text-muted-text">{t('composer.firstCommentHint')}</p>
+            <FieldHint>{t('composer.firstCommentHint')}</FieldHint>
             {firstCommentIssue !== null && (
               <InlineFieldError message={firstCommentIssue} />
             )}

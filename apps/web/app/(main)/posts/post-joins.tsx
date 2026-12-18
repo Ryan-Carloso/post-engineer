@@ -9,6 +9,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS, accountOption, type AccountOption } from '@/lib/account-options';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select';
+import { FieldLabel } from '@/components/ui/form-field';
 import { cn } from '@/lib/utils';
 import { resolveSlotAccounts } from './post-card';
 import { PostRow } from './post-row';
@@ -142,7 +143,7 @@ const TRIGGER_CLASS =
 const SELECT_DISABLED_CLASS = 'border-line bg-sunken/90 text-muted-foreground saturate-50';
 const SELECT_CHEVRON_HIDDEN_CLASS = '[&>svg]:hidden';
 const SELECT_ACTIVE_CLASS = 'border-primary bg-info-soft ring-1 ring-primary';
-const LABEL_CLASS = 'flex min-w-0 flex-col gap-1 text-xs font-semibold text-muted-foreground';
+const FILTER_FIELD_CLASS = 'flex min-w-0 flex-col gap-1';
 
 export function PostFiltersBar({
   filters,
@@ -163,8 +164,8 @@ export function PostFiltersBar({
       )}
       aria-disabled={unavailable ? true : undefined}
     >
-      <div className={LABEL_CLASS}>
-        <span>{t('posts.filterProvider')}</span>
+      <div className={FILTER_FIELD_CLASS}>
+        <FieldLabel htmlFor="posts-filter-provider">{t('posts.filterProvider')}</FieldLabel>
         <SelectField
           id="posts-filter-provider"
           aria-label={t('posts.filterProvider')}
@@ -186,8 +187,8 @@ export function PostFiltersBar({
           )}
         />
       </div>
-      <div className={LABEL_CLASS}>
-        <span>{t('posts.filterPersona')}</span>
+      <div className={FILTER_FIELD_CLASS}>
+        <FieldLabel htmlFor="posts-filter-persona">{t('posts.filterPersona')}</FieldLabel>
         <SelectField
           id="posts-filter-persona"
           aria-label={t('posts.filterPersona')}
@@ -207,8 +208,8 @@ export function PostFiltersBar({
           )}
         />
       </div>
-      <div className={cn(LABEL_CLASS, 'col-span-2 sm:col-span-1')}>
-        <span>{t('posts.filterStatus')}</span>
+      <div className={cn(FILTER_FIELD_CLASS, 'col-span-2 sm:col-span-1')}>
+        <FieldLabel htmlFor="posts-filter-status">{t('posts.filterStatus')}</FieldLabel>
         <SelectField
           id="posts-filter-status"
           aria-label={t('posts.filterStatus')}

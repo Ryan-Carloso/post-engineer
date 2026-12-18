@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { InlineFieldError } from '@/components/ui/form-field';
+import { FieldHint, InlineFieldError } from '@/components/ui/form-field';
 import { useI18n } from '@/lib/i18n/provider';
 import { UploadIcon, formatFileSize } from '@/lib/ui';
 import type { ComposerMediaKind, MediaContentType } from '@/lib/post-composer/compose';
@@ -59,7 +59,7 @@ export function MediaField({
     >
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-base font-semibold text-ink">{t('composer.mediaLabel')}</h2>
-        <p className="text-xs text-muted-text">{t('composer.mediaHint')}</p>
+        <FieldHint className="mt-0">{t('composer.mediaHint')}</FieldHint>
       </div>
 
       <input

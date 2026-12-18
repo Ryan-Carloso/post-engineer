@@ -2,8 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 
 import { CheckboxTileGroup } from '@/components/ui/checkbox';
-import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
-import { Label } from '@/components/ui/label';
+import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { RadioCardGroup } from '@/components/ui/radio-group';
 import { SelectField } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
@@ -17,15 +16,15 @@ const meta = {
 
 export default meta;
 
-export const LabelAndSwitch: StoryObj = {
-  name: 'Label + Switch',
+export const FieldLabelAndSwitch: StoryObj = {
+  name: 'FieldLabel + Switch',
   render: () => {
     function SwitchDemo() {
       const [on, setOn] = useState(true);
       return (
         <div className="space-y-6" style={{ maxWidth: 360 }}>
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="demo-switch">Publicar automaticamente</Label>
+            <FieldLabel htmlFor="demo-switch">Publicar automaticamente</FieldLabel>
             <Switch id="demo-switch" checked={on} onCheckedChange={setOn} aria-label="Publicar automaticamente" />
           </div>
           <Separator />

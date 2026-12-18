@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { diffText, type TextDiff } from '@/lib/text-diff';
 import { SelectField } from '@/components/ui/select';
+import { FieldLabel } from '@/components/ui/form-field';
 import { SpinnerIcon } from '@/lib/ui';
 import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
@@ -118,9 +119,9 @@ export default function PromptVersionCompare({
 
   const select = (id: string, label: TranslationKey, value: number, update: (version: number) => void) => (
     <div className="min-w-0 flex-1">
-      <label htmlFor={id} className="block text-xs font-medium text-ink-soft">
+      <FieldLabel htmlFor={id}>
         {t(label)}
-      </label>
+      </FieldLabel>
       <SelectField
         id={id}
         data-testid={id}

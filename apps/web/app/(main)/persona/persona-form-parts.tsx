@@ -10,7 +10,7 @@ import { personaFormSchema } from '@/lib/persona-schema';
 import { useI18n } from '@/lib/i18n/provider';
 import { PersonaErrorDialog } from './persona-error-dialog';
 import { PersonaPhotoPicker } from './persona-photo-picker';
-import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { AlertIcon, CheckIcon, SpinnerIcon, INPUT_CLASS } from '@/lib/ui';
 
 export function usePersonaEditForm(editingPersonaId: string | null) {
@@ -108,9 +108,9 @@ export const PersonaNameField = () => {
 
   return (
     <div>
-      <label htmlFor="persona-name" className="text-md block font-medium text-ink">
+      <FieldLabel htmlFor="persona-name">
         {t('persona.name')}
-      </label>
+      </FieldLabel>
       <input
         id="persona-name"
         data-error-field="name"

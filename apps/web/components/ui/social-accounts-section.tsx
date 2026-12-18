@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { FieldLabel } from '@/components/ui/form-field';
 import { SocialAccountsSkeleton } from '@/components/ui/skeleton-blocks';
 import { SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -179,14 +180,14 @@ export function KeyConnectDialog({
         </div>
         <div className="mt-5 grid gap-4">
           {guide}
-          <label className="text-sm font-medium text-ink-soft">
+          <FieldLabel>
             {handleLabel}
             <input data-testid={`${idPrefix}-handle-input`} type="text" value={handle} onChange={(event) => onHandleChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
-          </label>
-          <label className="text-sm font-medium text-ink-soft">
+          </FieldLabel>
+          <FieldLabel>
             {passwordLabel}
             <input data-testid={`${idPrefix}-password-input`} type="password" value={appPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
-          </label>
+          </FieldLabel>
           <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!handle.trim() || !appPassword.trim() || pending} className="w-full">
             {submitLabel}
           </Button>

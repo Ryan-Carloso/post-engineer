@@ -19,7 +19,7 @@ import {
   usePersonaMemoriesQuery,
   type PersonaMemoryList,
 } from '@/lib/persona-memory-api';
-import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { SectionHeader } from '@/components/ui/section-header';
 
@@ -129,7 +129,7 @@ function PersonaMemoryBody({ personaId, list }: { personaId: string; list: Perso
               onValueChange={(value) => setKind(value as PersonaMemoryKind)}
             />
           </div>
-          <label className="block text-sm font-medium text-ink-soft">
+          <FieldLabel>
             {t('personaMemory.contentLabel')}
             <textarea
               className={cn(INPUT_CLASS, 'min-h-20 resize-y text-sm leading-5')}
@@ -140,7 +140,7 @@ function PersonaMemoryBody({ personaId, list }: { personaId: string; list: Perso
               data-testid="persona-memory-content"
               onChange={(event) => setContent(event.target.value)}
             />
-          </label>
+          </FieldLabel>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex items-center gap-2 text-sm text-ink-soft">
