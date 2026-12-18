@@ -1,3 +1,5 @@
+'use client';
+
 import { OAUTH_PERSONA_SCOPE_NOTICE } from '@/lib/oauth/persona-scope-notice';
 
 export function OAuthConsentCard({
@@ -6,7 +8,7 @@ export function OAuthConsentCard({
   email,
   scopes,
 }: {
-  token: string | undefined;
+  token: string;
   displayName: string;
   email: string | undefined;
   scopes: string[];
@@ -19,7 +21,7 @@ export function OAuthConsentCard({
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-text">
           Este aplicativo quer agir no seu Post Engineer (criar personas, publicar e agendar
-          posts) com a sua conta <span className="font-medium text-ink">{email}</span>.
+          posts) com a sua conta <span className="font-medium text-ink">{email ?? 'conta desconhecida'}</span>.
         </p>
         <p
           data-testid="oauth-persona-scope-notice"
@@ -27,16 +29,20 @@ export function OAuthConsentCard({
         >
           {OAUTH_PERSONA_SCOPE_NOTICE}
         </p>
-        <ul className="mt-5 space-y-2">
-          {scopes.map((scope) => (
-            <li
-              key={scope}
-              className="rounded-xl bg-surface px-4 py-2.5 text-sm font-medium text-ink ring-1 ring-hairline"
-            >
-              <code>{scope}</code>
-            </li>
-          ))}
-        </ul>
+        {scopes.length > 0 ? (
+          <ul className="mt-5 space-y-2">
+            {scopes.map((scope) => (
+              <li
+                key={scope}
+                className="rounded-xl bg-surface px-4 py-2.5 text-sm font-medium text-ink ring-1 ring-hairline"
+              >
+                <code>{scope}</code>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-5 text-sm text-muted-text">Nenhum escopo solicitado</p>
+        )}
         <form method="POST" action="/oauth/approve" className="mt-7 flex flex-col gap-3">
           <input type="hidden" name="request" value={token} />
           <button
