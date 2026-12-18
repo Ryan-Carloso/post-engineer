@@ -620,13 +620,13 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">19/19 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">19/19 infos</a><span class="filter-pill ok" aria-disabled="true">153 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">19/19 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">19/19 infos</a><span class="filter-pill ok" aria-disabled="true">150 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.5s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.4s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -1167,7 +1167,7 @@ import { MonthView } from '@/components/month-view';</code></pre>
       <div class="badges">
         <label for="c-2-skeletons-blocks-err" class="badge err as-toggle">API error</label>
         <label for="c-2-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-2-skeletons-blocks-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-2-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -1202,7 +1202,7 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import { BoneyardSkeleton } from &#39;@/components/ui/boneyard-skeleton&#39;;
 import { PageLoadingSkeleton } from &#39;@/components/ui/page-loading-skeleton&#39;;
-import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
+import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
 
 const SKELETON_BONES = [
   &#39;account&#39;,
@@ -1253,13 +1253,6 @@ export const Field: StoryObj&lt;FieldArgs&gt; = {
   render: ({ wide }) =&gt; &lt;SkeletonField wide={wide} /&gt;,
 };
 
-type ChipsArgs = { count: number };
-export const Chips: StoryObj&lt;ChipsArgs&gt; = {
-  args: { count: 4 },
-  argTypes: { count: { control: { type: &#39;number&#39;, min: 0, max: 10, step: 1 } } },
-  render: ({ count }) =&gt; &lt;SkeletonChips count={count} /&gt;,
-};
-
 export const Stack: StoryObj = {
   render: () =&gt; (
     &lt;div style={{ maxWidth: 480 }}&gt;
@@ -1282,7 +1275,6 @@ export const ComposedPage: StoryObj = {
         &lt;SkeletonField /&gt;
         &lt;SkeletonField wide /&gt;
       &lt;/div&gt;
-      &lt;SkeletonChips count={5} /&gt;
       &lt;SkeletonParagraph lines={2} /&gt;
     &lt;/div&gt;
   ),
@@ -1327,13 +1319,7 @@ export const Boneyard: StoryObj&lt;BoneyardArgs&gt; = {
                 </div>
                 <pre><code>import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';
-import {
-  SkeletonChips,
-  SkeletonField,
-  SkeletonParagraph,
-  SkeletonStack,
-  SkeletonTitle,
-} from '@/components/ui/skeleton-blocks';</code></pre>
+import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '@/components/ui/skeleton-blocks';</code></pre>
               </div>
           
           
@@ -1383,16 +1369,6 @@ import {
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Chips</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Chips = ({ count }) =&gt; &lt;SkeletonChips count={count} /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
                 <span class="ex-name">Stack</span>
                 <span class="badge ok">story ok</span>
               </div>
@@ -1430,7 +1406,6 @@ import {
       &lt;SkeletonField /&gt;
       &lt;SkeletonField wide /&gt;
     &lt;/div&gt;
-    &lt;SkeletonChips count={5} /&gt;
     &lt;SkeletonParagraph lines={2} /&gt;
   &lt;/div&gt;
 );</code></pre>
@@ -1797,7 +1772,7 @@ const QUEUE = [
 const COVERED = [
   &#39;Skeletons: blocos, PageLoading, Boneyard e todas as rotas&#39;,
   &#39;UI primitives: Button, Badge, Card, Avatar, StatTile, EmptyState, PageHeader, ThemeToggle&#39;,
-  &#39;UI form: Label, Switch, CheckboxTileGroup, RadioCardGroup, SelectField, Separator, Tabs&#39;,
+  &#39;UI form: Label, Switch, SelectField, Separator, Tabs&#39;,
   &#39;UI overlays: Dialog, Popover, Sheet, DropdownMenu, ConfirmDialog, SidePanel, Calendar, Command&#39;,
   &#39;UI data: BetaUsageCard, CommunityLinks, AgentLogos, AppLogo, VersionBadge, WhatsApp, Pricing, TextDiff, Retention, ScriptReview, ApiKeyCreated, McpDocs&#39;,
   &#39;Components: ProviderIcon, ProviderBrandIcon, PersonaAvatar, CalendarLoadingBar, ThemeSwitcher, SiteFooter, NotFoundView&#39;,
@@ -2641,7 +2616,7 @@ import { PublicFrame } from '@/components/ui/public-frame';</code></pre>
       <div class="badges">
         <label for="c-7-ui-form-err" class="badge err as-toggle">API error</label>
         <label for="c-7-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-7-ui-form-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-7-ui-form-stories" class="badge ok as-toggle">3 stories</label>
         
         
       </div>
@@ -2667,17 +2642,15 @@ import { PublicFrame } from '@/components/ui/public-frame';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-form.stories.tsx: (12:0)
-&gt; 12 | const meta = {
+stories/ui-form.stories.tsx: (10:0)
+&gt; 10 | const meta = {
      | ^
 
 ./stories/ui-form.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import { useState } from &#39;react&#39;;
 
-import { CheckboxTileGroup } from &#39;@/components/ui/checkbox&#39;;
 import { FieldLabel, InlineFieldError, SectionDivider } from &#39;@/components/ui/form-field&#39;;
-import { RadioCardGroup } from &#39;@/components/ui/radio-group&#39;;
 import { SelectField } from &#39;@/components/ui/select&#39;;
 import { Separator } from &#39;@/components/ui/separator&#39;;
 import { Switch } from &#39;@/components/ui/switch&#39;;
@@ -2708,59 +2681,6 @@ export const FieldLabelAndSwitch: StoryObj = {
       );
     }
     return &lt;SwitchDemo /&gt;;
-  },
-};
-
-export const CheckboxTiles: StoryObj = {
-  name: &#39;CheckboxTileGroup&#39;,
-  render: () =&gt; {
-    function Demo() {
-      const [value, setValue] = useState&lt;string[]&gt;([&#39;youtube&#39;]);
-      return (
-        &lt;CheckboxTileGroup
-          name=&quot;providers&quot;
-          value={value}
-          onValueChange={setValue}
-          aria-label=&quot;Provedores&quot;
-          options={[
-            { value: &#39;youtube&#39;, label: &#39;YouTube&#39; },
-            { value: &#39;bluesky&#39;, label: &#39;Bluesky&#39; },
-            { value: &#39;linkedin&#39;, label: &#39;LinkedIn&#39; },
-          ]}
-        /&gt;
-      );
-    }
-    return (
-      &lt;div style={{ maxWidth: 480 }}&gt;
-        &lt;Demo /&gt;
-      &lt;/div&gt;
-    );
-  },
-};
-
-export const RadioCards: StoryObj = {
-  name: &#39;RadioCardGroup&#39;,
-  render: () =&gt; {
-    function Demo() {
-      const [value, setValue] = useState(&#39;agendar&#39;);
-      return (
-        &lt;RadioCardGroup
-          name=&quot;action&quot;
-          value={value}
-          onValueChange={setValue}
-          aria-label=&quot;Ação&quot;
-          options={[
-            { value: &#39;agendar&#39;, label: &#39;Agendar&#39;, hint: &#39;Entra na fila de publicação&#39; },
-            { value: &#39;rascunho&#39;, label: &#39;Rascunho&#39;, hint: &#39;Não publica&#39; },
-          ]}
-        /&gt;
-      );
-    }
-    return (
-      &lt;div style={{ maxWidth: 480 }}&gt;
-        &lt;Demo /&gt;
-      &lt;/div&gt;
-    );
   },
 };
 
@@ -2823,9 +2743,7 @@ export const TabsStory: StoryObj = {
                 <div class="row">
                   <span class="ex-name">Imports</span>
                 </div>
-                <pre><code>import { CheckboxTileGroup } from '@/components/ui/checkbox';
-import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
-import { RadioCardGroup } from '@/components/ui/radio-group';
+                <pre><code>import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
@@ -2856,69 +2774,6 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     );
   }
   return &lt;SwitchDemo /&gt;;
-};</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">CheckboxTileGroup</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const CheckboxTiles = () =&gt; {
-  function Demo() {
-    const [value, setValue] = useState&lt;string[]&gt;([&#39;youtube&#39;]);
-    return (
-      &lt;CheckboxTileGroup
-        name=&quot;providers&quot;
-        value={value}
-        onValueChange={setValue}
-        aria-label=&quot;Provedores&quot;
-        options={[
-          { value: &#39;youtube&#39;, label: &#39;YouTube&#39; },
-          { value: &#39;bluesky&#39;, label: &#39;Bluesky&#39; },
-          { value: &#39;linkedin&#39;, label: &#39;LinkedIn&#39; },
-        ]}
-      /&gt;
-    );
-  }
-  return (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;Demo /&gt;
-    &lt;/div&gt;
-  );
-};</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">RadioCardGroup</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const RadioCards = () =&gt; {
-  function Demo() {
-    const [value, setValue] = useState(&#39;agendar&#39;);
-    return (
-      &lt;RadioCardGroup
-        name=&quot;action&quot;
-        value={value}
-        onValueChange={setValue}
-        aria-label=&quot;Ação&quot;
-        options={[
-          { value: &#39;agendar&#39;, label: &#39;Agendar&#39;, hint: &#39;Entra na fila de publicação&#39; },
-          { value: &#39;rascunho&#39;, label: &#39;Rascunho&#39;, hint: &#39;Não publica&#39; },
-        ]}
-      /&gt;
-    );
-  }
-  return (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;Demo /&gt;
-    &lt;/div&gt;
-  );
 };</code></pre>
               
             </div>
@@ -7191,7 +7046,7 @@ import { MonthView } from '@/components/month-view';</code></pre>
       <div class="badges">
         <label for="c-error-2-skeletons-blocks-err" class="badge err as-toggle">API error</label>
         <label for="c-error-2-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-2-skeletons-blocks-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-error-2-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -7226,7 +7081,7 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 
 import { BoneyardSkeleton } from &#39;@/components/ui/boneyard-skeleton&#39;;
 import { PageLoadingSkeleton } from &#39;@/components/ui/page-loading-skeleton&#39;;
-import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
+import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
 
 const SKELETON_BONES = [
   &#39;account&#39;,
@@ -7277,13 +7132,6 @@ export const Field: StoryObj&lt;FieldArgs&gt; = {
   render: ({ wide }) =&gt; &lt;SkeletonField wide={wide} /&gt;,
 };
 
-type ChipsArgs = { count: number };
-export const Chips: StoryObj&lt;ChipsArgs&gt; = {
-  args: { count: 4 },
-  argTypes: { count: { control: { type: &#39;number&#39;, min: 0, max: 10, step: 1 } } },
-  render: ({ count }) =&gt; &lt;SkeletonChips count={count} /&gt;,
-};
-
 export const Stack: StoryObj = {
   render: () =&gt; (
     &lt;div style={{ maxWidth: 480 }}&gt;
@@ -7306,7 +7154,6 @@ export const ComposedPage: StoryObj = {
         &lt;SkeletonField /&gt;
         &lt;SkeletonField wide /&gt;
       &lt;/div&gt;
-      &lt;SkeletonChips count={5} /&gt;
       &lt;SkeletonParagraph lines={2} /&gt;
     &lt;/div&gt;
   ),
@@ -7351,13 +7198,7 @@ export const Boneyard: StoryObj&lt;BoneyardArgs&gt; = {
                 </div>
                 <pre><code>import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';
-import {
-  SkeletonChips,
-  SkeletonField,
-  SkeletonParagraph,
-  SkeletonStack,
-  SkeletonTitle,
-} from '@/components/ui/skeleton-blocks';</code></pre>
+import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '@/components/ui/skeleton-blocks';</code></pre>
               </div>
           
           
@@ -7407,16 +7248,6 @@ import {
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Chips</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Chips = ({ count }) =&gt; &lt;SkeletonChips count={count} /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
                 <span class="ex-name">Stack</span>
                 <span class="badge ok">story ok</span>
               </div>
@@ -7454,7 +7285,6 @@ import {
       &lt;SkeletonField /&gt;
       &lt;SkeletonField wide /&gt;
     &lt;/div&gt;
-    &lt;SkeletonChips count={5} /&gt;
     &lt;SkeletonParagraph lines={2} /&gt;
   &lt;/div&gt;
 );</code></pre>
@@ -7821,7 +7651,7 @@ const QUEUE = [
 const COVERED = [
   &#39;Skeletons: blocos, PageLoading, Boneyard e todas as rotas&#39;,
   &#39;UI primitives: Button, Badge, Card, Avatar, StatTile, EmptyState, PageHeader, ThemeToggle&#39;,
-  &#39;UI form: Label, Switch, CheckboxTileGroup, RadioCardGroup, SelectField, Separator, Tabs&#39;,
+  &#39;UI form: Label, Switch, SelectField, Separator, Tabs&#39;,
   &#39;UI overlays: Dialog, Popover, Sheet, DropdownMenu, ConfirmDialog, SidePanel, Calendar, Command&#39;,
   &#39;UI data: BetaUsageCard, CommunityLinks, AgentLogos, AppLogo, VersionBadge, WhatsApp, Pricing, TextDiff, Retention, ScriptReview, ApiKeyCreated, McpDocs&#39;,
   &#39;Components: ProviderIcon, ProviderBrandIcon, PersonaAvatar, CalendarLoadingBar, ThemeSwitcher, SiteFooter, NotFoundView&#39;,
@@ -8665,7 +8495,7 @@ import { PublicFrame } from '@/components/ui/public-frame';</code></pre>
       <div class="badges">
         <label for="c-error-7-ui-form-err" class="badge err as-toggle">API error</label>
         <label for="c-error-7-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-7-ui-form-stories" class="badge ok as-toggle">5 stories</label>
+        <label for="c-error-7-ui-form-stories" class="badge ok as-toggle">3 stories</label>
         
         
       </div>
@@ -8691,17 +8521,15 @@ import { PublicFrame } from '@/components/ui/public-frame';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/ui-form.stories.tsx: (12:0)
-&gt; 12 | const meta = {
+stories/ui-form.stories.tsx: (10:0)
+&gt; 10 | const meta = {
      | ^
 
 ./stories/ui-form.stories.tsx:
 import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import { useState } from &#39;react&#39;;
 
-import { CheckboxTileGroup } from &#39;@/components/ui/checkbox&#39;;
 import { FieldLabel, InlineFieldError, SectionDivider } from &#39;@/components/ui/form-field&#39;;
-import { RadioCardGroup } from &#39;@/components/ui/radio-group&#39;;
 import { SelectField } from &#39;@/components/ui/select&#39;;
 import { Separator } from &#39;@/components/ui/separator&#39;;
 import { Switch } from &#39;@/components/ui/switch&#39;;
@@ -8732,59 +8560,6 @@ export const FieldLabelAndSwitch: StoryObj = {
       );
     }
     return &lt;SwitchDemo /&gt;;
-  },
-};
-
-export const CheckboxTiles: StoryObj = {
-  name: &#39;CheckboxTileGroup&#39;,
-  render: () =&gt; {
-    function Demo() {
-      const [value, setValue] = useState&lt;string[]&gt;([&#39;youtube&#39;]);
-      return (
-        &lt;CheckboxTileGroup
-          name=&quot;providers&quot;
-          value={value}
-          onValueChange={setValue}
-          aria-label=&quot;Provedores&quot;
-          options={[
-            { value: &#39;youtube&#39;, label: &#39;YouTube&#39; },
-            { value: &#39;bluesky&#39;, label: &#39;Bluesky&#39; },
-            { value: &#39;linkedin&#39;, label: &#39;LinkedIn&#39; },
-          ]}
-        /&gt;
-      );
-    }
-    return (
-      &lt;div style={{ maxWidth: 480 }}&gt;
-        &lt;Demo /&gt;
-      &lt;/div&gt;
-    );
-  },
-};
-
-export const RadioCards: StoryObj = {
-  name: &#39;RadioCardGroup&#39;,
-  render: () =&gt; {
-    function Demo() {
-      const [value, setValue] = useState(&#39;agendar&#39;);
-      return (
-        &lt;RadioCardGroup
-          name=&quot;action&quot;
-          value={value}
-          onValueChange={setValue}
-          aria-label=&quot;Ação&quot;
-          options={[
-            { value: &#39;agendar&#39;, label: &#39;Agendar&#39;, hint: &#39;Entra na fila de publicação&#39; },
-            { value: &#39;rascunho&#39;, label: &#39;Rascunho&#39;, hint: &#39;Não publica&#39; },
-          ]}
-        /&gt;
-      );
-    }
-    return (
-      &lt;div style={{ maxWidth: 480 }}&gt;
-        &lt;Demo /&gt;
-      &lt;/div&gt;
-    );
   },
 };
 
@@ -8847,9 +8622,7 @@ export const TabsStory: StoryObj = {
                 <div class="row">
                   <span class="ex-name">Imports</span>
                 </div>
-                <pre><code>import { CheckboxTileGroup } from '@/components/ui/checkbox';
-import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
-import { RadioCardGroup } from '@/components/ui/radio-group';
+                <pre><code>import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
@@ -8880,69 +8653,6 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     );
   }
   return &lt;SwitchDemo /&gt;;
-};</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">CheckboxTileGroup</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const CheckboxTiles = () =&gt; {
-  function Demo() {
-    const [value, setValue] = useState&lt;string[]&gt;([&#39;youtube&#39;]);
-    return (
-      &lt;CheckboxTileGroup
-        name=&quot;providers&quot;
-        value={value}
-        onValueChange={setValue}
-        aria-label=&quot;Provedores&quot;
-        options={[
-          { value: &#39;youtube&#39;, label: &#39;YouTube&#39; },
-          { value: &#39;bluesky&#39;, label: &#39;Bluesky&#39; },
-          { value: &#39;linkedin&#39;, label: &#39;LinkedIn&#39; },
-        ]}
-      /&gt;
-    );
-  }
-  return (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;Demo /&gt;
-    &lt;/div&gt;
-  );
-};</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">RadioCardGroup</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const RadioCards = () =&gt; {
-  function Demo() {
-    const [value, setValue] = useState(&#39;agendar&#39;);
-    return (
-      &lt;RadioCardGroup
-        name=&quot;action&quot;
-        value={value}
-        onValueChange={setValue}
-        aria-label=&quot;Ação&quot;
-        options={[
-          { value: &#39;agendar&#39;, label: &#39;Agendar&#39;, hint: &#39;Entra na fila de publicação&#39; },
-          { value: &#39;rascunho&#39;, label: &#39;Rascunho&#39;, hint: &#39;Não publica&#39; },
-        ]}
-      /&gt;
-    );
-  }
-  return (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;Demo /&gt;
-    &lt;/div&gt;
-  );
 };</code></pre>
               
             </div>

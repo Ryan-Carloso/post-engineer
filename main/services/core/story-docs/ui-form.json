@@ -4,7 +4,7 @@
       "id": "ui-form",
       "name": "Form",
       "path": "./stories/ui-form.stories.tsx",
-      "import": "import { CheckboxTileGroup } from '@/components/ui/checkbox';\nimport { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';\nimport { RadioCardGroup } from '@/components/ui/radio-group';\nimport { SelectField } from '@/components/ui/select';\nimport { Separator } from '@/components/ui/separator';\nimport { Switch } from '@/components/ui/switch';\nimport { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';",
+      "import": "import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';\nimport { SelectField } from '@/components/ui/select';\nimport { Separator } from '@/components/ui/separator';\nimport { Switch } from '@/components/ui/switch';\nimport { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';",
       "stories": {
         "ui-form--field-label-and-switch": {
           "id": "ui-form--field-label-and-switch",
@@ -12,22 +12,6 @@
           "snippet": "const FieldLabelAndSwitch = () => {\n  function SwitchDemo() {\n    const [on, setOn] = useState(true);\n    return (\n      <div className=\"space-y-6\" style={{ maxWidth: 360 }}>\n        <div className=\"flex items-center justify-between gap-3\">\n          <FieldLabel htmlFor=\"demo-switch\">Publicar automaticamente</FieldLabel>\n          <Switch id=\"demo-switch\" checked={on} onCheckedChange={setOn} aria-label=\"Publicar automaticamente\" />\n        </div>\n        <Separator />\n        <SectionDivider label=\"Conta\" />\n        <InlineFieldError message=\"Campo obrigatório\" />\n      </div>\n    );\n  }\n  return <SwitchDemo />;\n};",
           "template": [
             "const FieldLabelAndSwitch = () => {\n  function SwitchDemo() {\n    const [on, setOn] = useState(true);\n    return (\n      <div className=\"space-y-6\" style={{ maxWidth: 360 }}>\n        <div className=\"flex items-center justify-between gap-3\">\n          <FieldLabel htmlFor=\"demo-switch\">Publicar automaticamente</FieldLabel>\n          <Switch id=\"demo-switch\" checked={on} onCheckedChange={setOn} aria-label=\"Publicar automaticamente\" />\n        </div>\n        <Separator />\n        <SectionDivider label=\"Conta\" />\n        <InlineFieldError message=\"Campo obrigatório\" />\n      </div>\n    );\n  }\n  return <SwitchDemo />;\n};"
-          ]
-        },
-        "ui-form--checkbox-tiles": {
-          "id": "ui-form--checkbox-tiles",
-          "name": "CheckboxTileGroup",
-          "snippet": "const CheckboxTiles = () => {\n  function Demo() {\n    const [value, setValue] = useState<string[]>(['youtube']);\n    return (\n      <CheckboxTileGroup\n        name=\"providers\"\n        value={value}\n        onValueChange={setValue}\n        aria-label=\"Provedores\"\n        options={[\n          { value: 'youtube', label: 'YouTube' },\n          { value: 'bluesky', label: 'Bluesky' },\n          { value: 'linkedin', label: 'LinkedIn' },\n        ]}\n      />\n    );\n  }\n  return (\n    <div style={{ maxWidth: 480 }}>\n      <Demo />\n    </div>\n  );\n};",
-          "template": [
-            "const CheckboxTiles = () => {\n  function Demo() {\n    const [value, setValue] = useState<string[]>(['youtube']);\n    return (\n      <CheckboxTileGroup\n        name=\"providers\"\n        value={value}\n        onValueChange={setValue}\n        aria-label=\"Provedores\"\n        options={[\n          { value: 'youtube', label: 'YouTube' },\n          { value: 'bluesky', label: 'Bluesky' },\n          { value: 'linkedin', label: 'LinkedIn' },\n        ]}\n      />\n    );\n  }\n  return (\n    <div style={{ maxWidth: 480 }}>\n      <Demo />\n    </div>\n  );\n};"
-          ]
-        },
-        "ui-form--radio-cards": {
-          "id": "ui-form--radio-cards",
-          "name": "RadioCardGroup",
-          "snippet": "const RadioCards = () => {\n  function Demo() {\n    const [value, setValue] = useState('agendar');\n    return (\n      <RadioCardGroup\n        name=\"action\"\n        value={value}\n        onValueChange={setValue}\n        aria-label=\"Ação\"\n        options={[\n          { value: 'agendar', label: 'Agendar', hint: 'Entra na fila de publicação' },\n          { value: 'rascunho', label: 'Rascunho', hint: 'Não publica' },\n        ]}\n      />\n    );\n  }\n  return (\n    <div style={{ maxWidth: 480 }}>\n      <Demo />\n    </div>\n  );\n};",
-          "template": [
-            "const RadioCards = () => {\n  function Demo() {\n    const [value, setValue] = useState('agendar');\n    return (\n      <RadioCardGroup\n        name=\"action\"\n        value={value}\n        onValueChange={setValue}\n        aria-label=\"Ação\"\n        options={[\n          { value: 'agendar', label: 'Agendar', hint: 'Entra na fila de publicação' },\n          { value: 'rascunho', label: 'Rascunho', hint: 'Não publica' },\n        ]}\n      />\n    );\n  }\n  return (\n    <div style={{ maxWidth: 480 }}>\n      <Demo />\n    </div>\n  );\n};"
           ]
         },
         "ui-form--select": {

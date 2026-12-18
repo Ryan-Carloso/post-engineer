@@ -4,7 +4,7 @@
       "id": "skeletons-blocks",
       "name": "Blocks",
       "path": "./stories/skeletons-blocks.stories.tsx",
-      "import": "import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';\nimport { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';\nimport {\n  SkeletonChips,\n  SkeletonField,\n  SkeletonParagraph,\n  SkeletonStack,\n  SkeletonTitle,\n} from '@/components/ui/skeleton-blocks';",
+      "import": "import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';\nimport { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';\nimport { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '@/components/ui/skeleton-blocks';",
       "stories": {
         "skeletons-blocks--title": {
           "id": "skeletons-blocks--title",
@@ -38,14 +38,6 @@
             "const Field = ({ wide }) => <SkeletonField wide={wide} />;"
           ]
         },
-        "skeletons-blocks--chips": {
-          "id": "skeletons-blocks--chips",
-          "name": "Chips",
-          "snippet": "const Chips = ({ count }) => <SkeletonChips count={count} />;",
-          "template": [
-            "const Chips = ({ count }) => <SkeletonChips count={count} />;"
-          ]
-        },
         "skeletons-blocks--stack": {
           "id": "skeletons-blocks--stack",
           "name": "Stack",
@@ -65,9 +57,9 @@
         "skeletons-blocks--composed-page": {
           "id": "skeletons-blocks--composed-page",
           "name": "Composed Page",
-          "snippet": "const ComposedPage = () => (\n  <div className=\"mx-auto w-full max-w-3xl space-y-6\">\n    <SkeletonTitle icon />\n    <SkeletonParagraph lines={3} />\n    <div className=\"flex flex-wrap gap-4\">\n      <SkeletonField />\n      <SkeletonField wide />\n    </div>\n    <SkeletonChips count={5} />\n    <SkeletonParagraph lines={2} />\n  </div>\n);",
+          "snippet": "const ComposedPage = () => (\n  <div className=\"mx-auto w-full max-w-3xl space-y-6\">\n    <SkeletonTitle icon />\n    <SkeletonParagraph lines={3} />\n    <div className=\"flex flex-wrap gap-4\">\n      <SkeletonField />\n      <SkeletonField wide />\n    </div>\n    <SkeletonParagraph lines={2} />\n  </div>\n);",
           "template": [
-            "const ComposedPage = () => (\n  <div className=\"mx-auto w-full max-w-3xl space-y-6\">\n    <SkeletonTitle icon />\n    <SkeletonParagraph lines={3} />\n    <div className=\"flex flex-wrap gap-4\">\n      <SkeletonField />\n      <SkeletonField wide />\n    </div>\n    <SkeletonChips count={5} />\n    <SkeletonParagraph lines={2} />\n  </div>\n);"
+            "const ComposedPage = () => (\n  <div className=\"mx-auto w-full max-w-3xl space-y-6\">\n    <SkeletonTitle icon />\n    <SkeletonParagraph lines={3} />\n    <div className=\"flex flex-wrap gap-4\">\n      <SkeletonField />\n      <SkeletonField wide />\n    </div>\n    <SkeletonParagraph lines={2} />\n  </div>\n);"
           ]
         },
         "skeletons-blocks--boneyard": {
