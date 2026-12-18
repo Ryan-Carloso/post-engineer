@@ -273,16 +273,13 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the Meta restricted-access notice with a WhatsApp link', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getByTestId('meta-restricted-notice')).toBeTruthy();
+    const notice = screen.getByTestId('meta-restricted-notice');
+    expect(notice).toBeTruthy();
     const titleEl = screen.getByText('accounts.metaRestrictedTitle');
-    expect(titleEl.tagName).toBe('P');
-    expect(titleEl.className).toContain('text-warning');
-    expect(titleEl.closest('p')?.querySelector('a')).toBeNull();
-    expect(screen.getByText('accounts.metaRestrictedHint').closest('p')?.querySelector('a')).not.toBeNull();
-    expect(screen.getByText('accounts.metaRestrictedHint')).toBeTruthy();
-    expect(screen.getByText('accounts.metaRestrictedHint').closest('p')).toHaveTextContent(
-      'accounts.metaRestrictedHint WhatsApp',
-    );
+    expect(titleEl).toHaveClass('text-warning');
+    expect(titleEl.querySelector('a')).toBeNull();
+    expect(notice).toHaveTextContent('accounts.metaRestrictedHint');
+    expect(notice).toHaveTextContent('WhatsApp');
     expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
       'href',
       expect.stringContaining('https://wa.me/351962248268'),

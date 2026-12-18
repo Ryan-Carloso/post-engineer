@@ -147,13 +147,11 @@ function NoteDemo({ title, message, tone, dismissible }: NoteArgs) {
   if (!visible) return null;
   return (
     <div style={{ maxWidth: 560 }}>
-      <Note
-        title={title}
-        message={message}
-        tone={tone}
-        onDismiss={dismissible ? () => setVisible(false) : undefined}
-        dismissLabel="Fechar"
-      />
+      {dismissible ? (
+        <Note title={title} message={message} tone={tone} onDismiss={() => setVisible(false)} dismissLabel="Fechar" />
+      ) : (
+        <Note title={title} message={message} tone={tone} />
+      )}
     </div>
   );
 }

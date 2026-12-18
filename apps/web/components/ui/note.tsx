@@ -21,10 +21,11 @@ export function Note({
   title?: string;
   message: ReactNode;
   tone?: NoteTone;
-  onDismiss?: () => void;
-  dismissLabel?: string;
   testId?: string;
-}) {
+} & (
+  | { onDismiss: () => void; dismissLabel: string }
+  | { onDismiss?: undefined; dismissLabel?: undefined }
+)) {
   const toneClasses = TONE_CLASSES[tone];
   return (
     <div
