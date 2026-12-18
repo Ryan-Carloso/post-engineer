@@ -1,1 +1,0 @@
-import"./providers-C3zoIRjw.js";import{o as s,_ as r,s as a,p as e}from"./metrics-nSQ7cQYV.js";import"./persona-pipeline-templates-CrEfI2Q3.js";const m=["true","false"],t=i=>e(o=>typeof o=="string"&&o.trim()===""?void 0:o,i.optional());s({name:t(a().trim().min(1)),aiLabel:t(r(m))});
