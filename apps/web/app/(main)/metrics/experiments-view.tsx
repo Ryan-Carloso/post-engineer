@@ -17,7 +17,7 @@ import { PromptViewsPlot } from './experiments-dot-plot';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { isSocialProvider } from '@/lib/providers/registry';
-import { SpinnerIcon } from '@/lib/ui';
+import { LoadingCenter } from '@/components/ui/loading-center';
 import { cn } from '@/lib/utils';
 
 type AccountView = PromptComparisonResponse['accounts'][number];
@@ -84,7 +84,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
       </section>
 
       {query.isLoading ? (
-        <div className="flex items-center justify-center py-20 text-muted-text"><SpinnerIcon /></div>
+        <LoadingCenter />
       ) : failed || result === undefined || !result.success ? (
         <EmptyState
           tone="error"

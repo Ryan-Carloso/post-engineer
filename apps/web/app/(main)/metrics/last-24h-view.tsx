@@ -2,7 +2,8 @@
 
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
-import { AlertIcon, ChartIcon, SpinnerIcon } from '@/lib/ui';
+import { AlertIcon, ChartIcon } from '@/lib/ui';
+import { LoadingCenter } from '@/components/ui/loading-center';
 import { EmptyState } from '@/components/ui/empty-state';
 import { CARD_CLASS, StatTile } from '@/components/ui/stat-tile';
 import { PROVIDER_LABELS } from '@/lib/account-options';
@@ -28,7 +29,7 @@ export interface Last24hViewProps {
 export function Last24hView(props: Last24hViewProps): React.ReactElement {
   if (props.isLoading) {
     return (
-      <div className="flex items-center justify-center py-20 text-muted-text"><SpinnerIcon /></div>
+      <LoadingCenter />
     );
   }
   if (props.failed || props.data === null) return <Last24hError onRetry={props.onRetry} retrying={props.retrying} />;

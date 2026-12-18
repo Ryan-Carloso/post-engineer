@@ -6,7 +6,8 @@ import { useMounted } from '@/hooks/use-mounted';
 import { usePersonasQuery, useSocialAccountsQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
-import { AlertIcon, ChartIcon, SpinnerIcon } from '@/lib/ui';
+import { AlertIcon, ChartIcon } from '@/lib/ui';
+import { LoadingCenter } from '@/components/ui/loading-center';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -389,7 +390,7 @@ function LifeWindowList({ model }: { model: PerformanceModel }): React.ReactElem
 
 function LifeWindowListBody({ model }: { model: PerformanceModel }): React.ReactElement {
   if (model.metricsQuery.isLoading) {
-    return <div className="flex items-center justify-center py-20 text-muted-text"><SpinnerIcon /></div>;
+    return <LoadingCenter />;
   }
   if (model.failed) {
     return (

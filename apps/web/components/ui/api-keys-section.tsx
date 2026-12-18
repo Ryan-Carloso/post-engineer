@@ -15,9 +15,10 @@ import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
 import ApiKeysTable from '@/components/ui/api-keys-table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { KeyIcon, SpinnerIcon } from '@/lib/ui';
+import { KeyIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
 import { EmptyState } from '@/components/ui/empty-state';
+import { LoadingCenter } from '@/components/ui/loading-center';
 
 export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => void }): ReactNode {
   const { t } = useI18n();
@@ -163,7 +164,7 @@ function ApiKeysListBody(props: {
 }): ReactNode {
   const { t } = useI18n();
   if (props.loading) {
-    return <div className="flex justify-center py-6 text-faint"><SpinnerIcon /></div>;
+    return <LoadingCenter className="py-6 text-faint" />;
   }
   if (props.failed) {
     return (
