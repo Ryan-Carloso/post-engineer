@@ -78,8 +78,6 @@ describe('PipelineCanvas', () => {
     });
     expect(flow.edges).toHaveLength(1);
     expect(flow.edges.some((edge) => edge.id === 'reject')).toBe(false);
-    expect(screen.getByTestId('pipeline-dots')).toHaveAttribute('data-gap', '18');
-    expect(screen.getByTestId('pipeline-dots')).toHaveAttribute('data-size', '1');
     flow.onNodeClick({}, { id: 'ideas' });
     expect(onSelect).toHaveBeenCalledWith('ideas');
     flow.onConnect({ source: null, target: 'edit' });

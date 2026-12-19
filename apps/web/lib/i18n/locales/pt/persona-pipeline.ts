@@ -116,6 +116,7 @@ export const personaPipelineStrings = {
     setupRecipeAskScheduleLine: 'Pergunte ao usuário o agendamento: diário em HH:MM ou acordar quando houver itens na fila. Crie a tarefa recorrente no agendador do seu cliente (Claude Code `/schedule` ou cron `claude -p`) — não há campo de agendamento aqui.',
     setupRecipeGateLine: 'Gates de aprovação humana neste pipeline são decididos só pelo dono no site.',
     setupRecipeMcpHeading: 'Configuração MCP:',
+    templateLabel: 'Modelo do pipeline',
     templateHint: 'Escolhe como as ideias fluem até à publicação. Podes alterar depois no editor do pipeline.',
     templateNameDefault: 'Padrão',
     templateNameAuto: 'Automático',
@@ -123,5 +124,6 @@ export const personaPipelineStrings = {
     templateDescDefault: 'Ideação, porteiro de aprovação da ideia, geração, porteiro de aprovação da edição, agendamento',
     templateDescAuto: 'Sem porteiros humanos: ideia, gerar, editar, agendar',
     templateDescReviewFirst: 'Aprova a ideia antes do gasto de geração, depois gerar, editar e agendar',
+    templateInvalid: 'Escolhe um modelo de pipeline.',
   },
 } as const;
