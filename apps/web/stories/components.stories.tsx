@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import AccountCard from '@/components/account-card';
 import { CalendarLoadingBar } from '@/components/calendar-loading-bar';
 import PersonaAvatar from '@/components/persona-avatar';
-import { ProviderBrandIcon } from '@/components/provider-brand-icon';
 import { ProviderIcon } from '@/components/provider-icon';
 import SiteFooter from '@/components/site-footer';
 import ThemeSwitcher from '@/components/theme-switcher';
@@ -21,26 +20,12 @@ const meta = {
 export default meta;
 
 export const ProviderIcons: StoryObj = {
-  name: 'ProviderIcon (catálogo)',
+  name: 'ProviderIcon',
   render: () => (
     <div className="flex flex-wrap gap-4">
       {SOCIAL_PROVIDERS.map((provider) => (
         <div key={provider} className="flex flex-col items-center gap-1">
           <ProviderIcon provider={provider} />
-          <span className="text-[10px] text-muted-text">{provider}</span>
-        </div>
-      ))}
-    </div>
-  ),
-};
-
-export const ProviderBrandIcons: StoryObj = {
-  name: 'ProviderBrandIcon (públicos)',
-  render: () => (
-    <div className="flex flex-wrap gap-4">
-      {PUBLIC_PROVIDERS.map((provider) => (
-        <div key={provider} className="flex flex-col items-center gap-1">
-          <ProviderBrandIcon provider={provider} />
           <span className="text-[10px] text-muted-text">{provider}</span>
         </div>
       ))}

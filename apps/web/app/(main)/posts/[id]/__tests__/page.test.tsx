@@ -78,8 +78,6 @@ vi.mock('@/lib/ui', () => ({
   INPUT_CLASS: 'input-class',
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
   ExternalLinkIcon: () => <span data-testid="icon-external-link" />,
-  GoogleIcon: () => <span data-testid="icon-google" />,
-  InstagramIcon: () => <span data-testid="icon-instagram" />,
 }));
 
 vi.mock('@/lib/i18n/provider', () => {

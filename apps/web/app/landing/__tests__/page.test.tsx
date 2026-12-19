@@ -5,7 +5,7 @@ import Landing from '@/app/landing/page';
 import { LANDING_FAQ_ENTRIES } from '@/app/landing/faq-entries';
 import { enDictionary, ptDictionary } from '@/lib/i18n';
 import { META_PROVIDERS, PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
-import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
+import { PROVIDER_LABEL_KEYS } from '@/components/provider-icon';
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: React.ComponentProps<'a'> & { href: string }) => (
@@ -39,10 +39,10 @@ describe('app/landing/page — Landing', () => {
   it('renders every public provider in the platform strip, without Meta providers', () => {
     render(<Landing />);
     for (const provider of PUBLIC_PROVIDERS) {
-      expect(screen.getByText(PROVIDER_BRANDS[provider].labelKey)).toBeInTheDocument();
+      expect(screen.getByText(PROVIDER_LABEL_KEYS[provider])).toBeInTheDocument();
     }
     for (const provider of META_PROVIDERS) {
-      expect(screen.queryByText(PROVIDER_BRANDS[provider].labelKey)).not.toBeInTheDocument();
+      expect(screen.queryByText(PROVIDER_LABEL_KEYS[provider])).not.toBeInTheDocument();
     }
     expect(screen.getByText('landing.metaNote')).toBeInTheDocument();
     const note = screen.getByText('landing.metaNote');

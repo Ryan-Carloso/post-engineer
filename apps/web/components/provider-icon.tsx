@@ -1,3 +1,4 @@
+import type { TranslationKey } from '@/lib/i18n';
 import type { AccountProvider } from '@/lib/providers/registry';
 
 interface ProviderGlyph {
@@ -79,6 +80,21 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
       'M21.9 4.6c.2-1-.6-1.7-1.5-1.3L2.7 10c-1 .4-1 1.8.2 2.1l4.4 1.4 1.7 5.3c.3.8 1.3 1 1.9.3l2.4-2.3 4.5 3.3c.8.6 2 .2 2.3-.8l2.6-14.7ZM8.5 12.6l9.5-6c.3-.2.6.2.3.4l-8 7.2-.3 3.2-1.5-4.8Z',
   },
 } satisfies Record<AccountProvider, ProviderGlyph>;
+
+export const PROVIDER_LABEL_KEYS = {
+  youtube: 'accounts.youtubeLabel',
+  instagram: 'accounts.instagramLabel',
+  bluesky: 'accounts.blueskyLabel',
+  linkedin: 'accounts.linkedinLabel',
+  threads: 'accounts.threadsLabel',
+  facebook: 'accounts.facebookLabel',
+  pinterest: 'accounts.pinterestLabel',
+  '3speak': 'accounts.threespeakLabel',
+  rumble: 'accounts.rumbleLabel',
+  fanvue: 'accounts.fanvueLabel',
+  kick: 'accounts.kickLabel',
+  telegram: 'accounts.telegramLabel',
+} satisfies Record<AccountProvider, TranslationKey>;
 
 export function ProviderIcon({ provider }: { provider: AccountProvider }) {
   const glyph = PROVIDER_GLYPHS[provider];

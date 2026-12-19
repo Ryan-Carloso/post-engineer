@@ -28,10 +28,9 @@ describe('Cypress CI screenshot mode', () => {
       scrollLeft,
     });
     const main = element('main', {}, 640, 12);
-    const nav = element('nav', {}, 120, 0);
-    const footer = element('div', { 'data-sidebar-footer': '' }, 80, 4);
+    const sidebar = element('div', { 'data-sidebar-scroll': '' }, 80, 4);
     const dialog = element('div', { role: 'dialog' }, 300, 0);
-    const elements = [main, nav, footer, dialog];
+    const elements = [main, sidebar, dialog];
     const matches = (candidate: (typeof elements)[number], part: string) => {
       const selector = part.trim();
       if (selector === '*') return true;
@@ -51,9 +50,8 @@ describe('Cypress CI screenshot mode', () => {
     expect(scrollToCalls).toEqual([[0, 0]]);
     expect(main.scrollTop).toBe(0);
     expect(main.scrollLeft).toBe(0);
-    expect(nav.scrollTop).toBe(0);
-    expect(footer.scrollTop).toBe(0);
-    expect(footer.scrollLeft).toBe(0);
+    expect(sidebar.scrollTop).toBe(0);
+    expect(sidebar.scrollLeft).toBe(0);
     expect(dialog.scrollTop).toBe(300);
   });
 

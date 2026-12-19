@@ -2,7 +2,14 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ACCOUNT_PROVIDERS } from '@/lib/providers/registry';
-import { ProviderIcon } from '@/components/provider-icon';
+import { dictionaries } from '@/lib/i18n';
+import { ProviderIcon, PROVIDER_LABEL_KEYS } from '@/components/provider-icon';
+
+function lookup(dictionary: unknown, key: string): unknown {
+  return key.split('.').reduce<unknown>((node, part) => (
+    typeof node === 'object' && node !== null ? Reflect.get(node, part) : undefined
+  ), dictionary);
+}
 
 describe('ProviderIcon', () => {
   it('renders a labelled glyph for every account provider in the registry', () => {
@@ -19,5 +26,11 @@ describe('ProviderIcon', () => {
     expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 
-
+  it('names every provider with a label that exists in both locales', () => {
+    for (const provider of ACCOUNT_PROVIDERS) {
+      const key = PROVIDER_LABEL_KEYS[provider];
+      expect(typeof lookup(dictionaries.en, key), `${provider} en`).toBe('string');
+      expect(typeof lookup(dictionaries.pt, key), `${provider} pt`).toBe('string');
+    }
+  });
 });
