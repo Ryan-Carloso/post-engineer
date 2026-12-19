@@ -5,20 +5,24 @@ import { calendarGroupOf, type CalendarGroup } from './status';
 const CALENDAR_GROUP_EVENT_COLOR: Record<CalendarGroup, EventColor> = {
   failed: 'red',
   published: 'green',
-  inProgress: 'blue',
   scheduled: 'gray',
-  expired: 'gray',
-  paused: 'gray',
 };
 
 export const CALENDAR_GROUP_BAR_CLASS: Record<CalendarGroup, string> = {
   failed: 'bg-event-red-border',
   published: 'bg-event-green-border',
-  inProgress: 'bg-event-blue-border',
   scheduled: 'bg-event-gray-border',
-  expired: 'bg-event-gray-border',
-  paused: 'bg-event-gray-border',
 };
+
+export interface CalendarEntryStyle {
+  color: EventColor;
+  barClass: string;
+}
+
+export function calendarEntryStyle(status: string): CalendarEntryStyle {
+  const group = calendarGroupOf(status);
+  return { color: CALENDAR_GROUP_EVENT_COLOR[group], barClass: CALENDAR_GROUP_BAR_CLASS[group] };
+}
 
 export type AdapterSlot = Pick<ScheduledSlot, 'id' | 'scheduleId' | 'slotAt' | 'title'> & { status: string };
 
@@ -29,7 +33,7 @@ export function slotToCalendarEvent(slot: AdapterSlot, titleFallback: string): D
     title: slot.title ?? titleFallback,
     start: at,
     end: at,
-    color: CALENDAR_GROUP_EVENT_COLOR[calendarGroupOf(slot.status)],
+    color: calendarEntryStyle(slot.status).color,
     calendarId: slot.scheduleId,
   };
 }

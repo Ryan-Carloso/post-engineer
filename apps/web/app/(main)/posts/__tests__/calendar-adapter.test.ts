@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { slotToCalendarEvent, slotsToCalendarEvents } from '../calendar-adapter';
+import { SCHEDULED_POST_STATUSES } from '@/lib/schedule-status';
+import { calendarEntryStyle, slotToCalendarEvent, slotsToCalendarEvents } from '../calendar-adapter';
 import type { ScheduledSlot } from '@/lib/api';
 
 type AdapterSlot = Pick<ScheduledSlot, 'id' | 'scheduleId' | 'slotAt' | 'title'> & { status: string };
@@ -38,13 +39,22 @@ describe('slotToCalendarEvent', () => {
   it.each([
     ['failed', 'red'],
     ['published', 'green'],
-    ['publishing', 'blue'],
+    ['publishing', 'gray'],
     ['ready', 'gray'],
-    ['expired', 'gray'],
-    ['paused', 'gray'],
+    ['expired', 'red'],
+    ['pending', 'gray'],
     ['unknown-status', 'gray'],
-  ] as const)('paints a %s slot %s', (status, color) => {
-    expect(slotToCalendarEvent(slot({ status }), 'Unknown title').color).toBe(color);
+  ] as const)('paints a %s slot %s by its state', (status, color) => {
+    const event = slotToCalendarEvent(slot({ status }), 'Unknown title');
+    expect(event.color).toBe(color);
+  });
+});
+
+describe('calendarEntryStyle', () => {
+  it('paints every status as scheduled, success or failed only', () => {
+    for (const status of [...SCHEDULED_POST_STATUSES, 'unknown-status']) {
+      expect(['gray', 'green', 'red']).toContain(calendarEntryStyle(status).color);
+    }
   });
 });
 

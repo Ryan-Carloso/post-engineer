@@ -1393,15 +1393,6 @@ describe('PostsPage access pause', () => {
     refetch: vi.fn(),
   });
 
-  it('labels a ready slot as paused when the account has no active access', async () => {
-    vi.mocked(useAccessQuery).mockReturnValue(access(false) as never);
-    renderPage();
-    await openDay('Saturday, June 1');
-    const badge = document.querySelector('[data-status="paused"]');
-    expect(badge).not.toBeNull();
-    expect(badge).toHaveTextContent('posts.groupPaused');
-  });
-
   it('keeps a ready slot scheduled while access is active', async () => {
     vi.mocked(useAccessQuery).mockReturnValue(access(true) as never);
     renderPage();

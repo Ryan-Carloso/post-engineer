@@ -89,7 +89,6 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 import DetailPage from '../page';
-import { enDictionary, ptDictionary } from '@/lib/i18n';
 import {
   usePostDetailQuery,
   useYouTubeAccountsQuery,
@@ -1065,11 +1064,11 @@ describe('PostDetailPage — post identity', () => {
 
 describe('PostDetailPage — status badge', () => {
   it.each([
-    ['ready', 'posts.statusScheduled', 'bg-warning-soft'],
-    ['publishing', 'posts.statusPublishing', 'bg-info-soft'],
-    ['published', 'posts.statusPublished', 'bg-success-soft'],
-    ['failed', 'posts.statusFailed', 'bg-destructive-soft'],
-    ['expired', 'posts.statusExpired', 'bg-line'],
+    ['ready', 'posts.groupScheduled', 'bg-line'],
+    ['publishing', 'posts.groupScheduled', 'bg-line'],
+    ['published', 'posts.groupPublished', 'bg-success-soft'],
+    ['failed', 'posts.groupFailed', 'bg-destructive-soft'],
+    ['expired', 'posts.groupFailed', 'bg-destructive-soft'],
   ] as const)('labels a %s slot with %s', (status, label, style) => {
     mockQueries({ slot: slotPayload({ id: 'u1', status }) });
     vi.mocked(useParams).mockReturnValue({ id: 'u1' });
@@ -1079,11 +1078,6 @@ describe('PostDetailPage — status badge', () => {
     expect(badge.className).toContain(style);
   });
 
-  it('calls a scheduled post Agendado/Scheduled, never Pronto/Ready', () => {
-    expect(ptDictionary.posts.statusScheduled).toBe('Agendado');
-    expect(enDictionary.posts.statusScheduled).toBe('Scheduled');
-    expect(ptDictionary.posts.statusPublished).toBe('Publicado');
-  });
 
   it('celebrates only the transition into published, then settles', () => {
     vi.useFakeTimers();

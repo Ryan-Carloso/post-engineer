@@ -1,12 +1,10 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import Link from 'next/link';
-import { ChevronLeft, Maximize2, Minimize2 } from 'lucide-react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PipelineSavedChip } from './pipeline-saved-chip';
 
-export type PipelineViewMode = 'free' | 'grid';
 
 const PIPELINE_STAGE_CSS = `
 [data-testid="pipeline-stage"] {
@@ -57,10 +55,6 @@ body:has([data-testid="pipeline-stage"][data-fullscreen="true"]) .z-50 {
 `;
 
 interface PipelineStageProps {
-  title: string;
-  subtitle: string;
-  backHref: string;
-  backLabel: string;
   versionLabel: string;
   saved: boolean;
   savedAt: number | null;
@@ -73,22 +67,13 @@ interface PipelineStageProps {
   savingLabel: string;
   pending: boolean;
   onSave: () => void;
-  personaSelector: ReactNode;
   fullscreenLabel: string;
   exitFullscreenLabel: string;
-  viewFreeLabel: string;
-  viewGridLabel: string;
-  viewMode: PipelineViewMode;
-  onViewModeChange: (mode: PipelineViewMode) => void;
   addMenu: ReactNode;
   children: ReactNode;
 }
 
 export function PipelineStage({
-  title,
-  subtitle,
-  backHref,
-  backLabel,
   versionLabel,
   saved,
   savedAt,
@@ -101,13 +86,8 @@ export function PipelineStage({
   savingLabel,
   pending,
   onSave,
-  personaSelector,
   fullscreenLabel,
   exitFullscreenLabel,
-  viewFreeLabel,
-  viewGridLabel,
-  viewMode,
-  onViewModeChange,
   addMenu,
   children,
 }: PipelineStageProps) {
@@ -146,33 +126,7 @@ export function PipelineStage({
         <div className="pointer-events-auto">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <Link
-                href={backHref}
-                data-testid="pipeline-back"
-                aria-label={backLabel}
-                title={backLabel}
-                className="grid size-7 shrink-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/80 text-[#a8b6dc] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc]"
-              >
-                <ChevronLeft className="size-4" aria-hidden />
-              </Link>
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-semibold text-[#f8fafc]" data-testid="pipeline-title">{title}</p>
-                <p className="text-xs leading-4 text-[#a8b6dc]">{subtitle}</p>
-              </div>
-              {personaSelector}
               {addMenu}
-              <button
-                type="button"
-                data-testid="pipeline-view-toggle"
-                aria-pressed={viewMode === 'grid'}
-                aria-label={`${viewFreeLabel} / ${viewGridLabel}`}
-                title={`${viewFreeLabel} / ${viewGridLabel}`}
-                onClick={() => onViewModeChange(viewMode === 'grid' ? 'free' : 'grid')}
-                className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border border-[#2a3850] bg-[#0c1122]/80 p-0.5 text-[11px] font-semibold text-[#8fa0bd]"
-              >
-                <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1.5', viewMode === 'free' && 'bg-[#26365a] text-[#f8fafc]')}>{viewFreeLabel}</span>
-                <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1.5', viewMode === 'grid' && 'bg-[#26365a] text-[#f8fafc]')}>{viewGridLabel}</span>
-              </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-1 text-[10px] text-[#a8b6dc]">

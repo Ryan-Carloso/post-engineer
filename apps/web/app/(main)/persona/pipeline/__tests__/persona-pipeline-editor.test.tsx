@@ -2,11 +2,9 @@ import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { enDictionary, ptDictionary } from '@/lib/i18n';
 import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
-import { PIPELINE_TEMPLATES } from '@/lib/contracts/persona-pipeline-templates';
 import { PersonaPipelineEditor } from '../persona-pipeline-editor';
 
 const locale = vi.hoisted(() => ({ value: 'en' as 'en' | 'pt' }));
@@ -83,14 +81,6 @@ function renderEditor() {
       <PersonaPipelineEditor personaId={PERSONA_ID} />
     </QueryClientProvider>,
   );
-}
-
-function shortGraph() {
-  const stored = defaultPersonaPipelineGraph();
-  return {
-    nodes: stored.nodes.filter((node) => node.id === 'ideas' || node.id === 'schedule'),
-    edges: [{ id: 'ideas-schedule', source: 'ideas', target: 'schedule', kind: 'forward' as const }],
-  };
 }
 
 describe('PersonaPipelineEditor', () => {
@@ -286,25 +276,21 @@ describe('PersonaPipelineEditor', () => {
     expect(saved.nodes.find((node) => node.id === 'ideas')?.position).toEqual({ x: 120, y: 80 });
   });
 
-  it('names the stage after the persona and keeps the canvas free of extra pills', async () => {
+  it('shows the canvas with no repeated title, view toggle or legend', async () => {
     renderEditor();
-    expect(await screen.findByTestId('pipeline-title')).toHaveTextContent('Pipeline · Ana');
-    expect(screen.queryByTestId('pipeline-palette')).toBeNull();
+    await screen.findByTestId('pipeline-save');
+    for (const testId of ['pipeline-title', 'pipeline-view-toggle', 'pipeline-legend', 'pipeline-approvals', 'pipeline-palette']) {
+      expect(screen.queryByTestId(testId)).toBeNull();
+    }
   });
 
-  it('puts the back link, the persona selector and the new step button in the header row', async () => {
+  it('puts the new step button in the header row without back link or persona selector', async () => {
     renderEditor();
-    const back = await screen.findByTestId('pipeline-back');
-    expect(back).toHaveAttribute('href', `/personas/${PERSONA_ID}/identidade`);
-    expect(back).toHaveAccessibleName(enDictionary.personaPipeline.back);
-    expect(screen.getByTestId('pipeline-persona-chip')).toHaveTextContent('Ana');
-    fireEvent.keyDown(screen.getByTestId('pipeline-persona-chip'), { key: 'Enter' });
-    expect(await screen.findByTestId(`pipeline-persona-option-${PERSONA_ID}`)).toHaveAttribute('href', `/personas/${PERSONA_ID}/pipeline`);
-    const addStep = screen.getByTestId('pipeline-add-step');
+    const addStep = await screen.findByTestId('pipeline-add-step');
     expect(addStep).toHaveTextContent(enDictionary.personaPipeline.addNew);
     expect(screen.getByTestId('pipeline-stage').querySelector('header')).toContainElement(addStep);
-    expect(screen.getByTestId('pipeline-stage').querySelector('header')).toContainElement(screen.getByTestId('pipeline-persona-chip'));
-    expect(screen.getByTestId('pipeline-stage').querySelector('header')).toContainElement(screen.getByTestId('pipeline-view-toggle'));
+    expect(screen.queryByTestId('pipeline-back')).toBeNull();
+    expect(screen.queryByTestId('pipeline-persona-chip')).toBeNull();
   });
 
   it('shows the saved stamp as relative time after a save', async () => {
@@ -320,12 +306,12 @@ describe('PersonaPipelineEditor', () => {
     renderEditor();
     const stage = await screen.findByTestId('pipeline-stage');
     const canvas = screen.getByTestId('pipeline-canvas');
-    const title = screen.getByTestId('pipeline-title');
+    const addStep = screen.getByTestId('pipeline-add-step');
     const spaceStyle = stage.querySelector('style');
     expect(spaceStyle?.textContent).toContain('background-color: #070914');
     expect(stage).toContainElement(canvas);
-    expect(stage).toContainElement(title);
-    expect(canvas).not.toContainElement(title);
+    expect(stage).toContainElement(addStep);
+    expect(canvas).not.toContainElement(addStep);
     expect(canvas.parentElement?.className).toContain('absolute inset-0');
   });
 
@@ -364,7 +350,7 @@ describe('PersonaPipelineEditor', () => {
     expect(label('edit-schedule')).toBeUndefined();
   });
 
-  it('shows the unsaved template banner and one-click save sends default/Pipeline/true', async () => {
+  it('saves an unsaved graph from the toolbar and shows no template row', async () => {
     const graph = defaultPersonaPipelineGraph();
     const bodies: Array<Record<string, unknown>> = [];
     vi.stubGlobal(
@@ -379,34 +365,12 @@ describe('PersonaPipelineEditor', () => {
       }),
     );
     renderEditor();
-    const banner = await screen.findByTestId('pipeline-unsaved-template');
-    expect(banner).toHaveTextContent(
-      enDictionary.personaPipeline.setupRecipeUnsavedTemplate.replace('{template}', 'default'),
-    );
-    fireEvent.click(screen.getByTestId('pipeline-save-template'));
+    fireEvent.click(await screen.findByTestId('pipeline-save'));
+    expect(screen.queryByTestId('pipeline-template-picker')).toBeNull();
+    expect(screen.queryByTestId('pipeline-unsaved-template')).toBeNull();
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toMatchObject({ pipeline: 'default', name: 'Pipeline', isDefault: true });
     expect(screen.getByTestId('pipeline-version')).toHaveTextContent('v1');
-  });
-
-  it('one-click template save keeps the loaded name and default flag', async () => {
-    const graph = defaultPersonaPipelineGraph();
-    const bodies: Array<Record<string, unknown>> = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.method === 'PUT') {
-          const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-          bodies.push(body);
-          return Response.json({ success: true, pipeline: body.pipeline, name: body.name, isDefault: body.isDefault, version: 1, nodes: body.nodes, edges: body.edges });
-        }
-        return Response.json({ success: true, pipeline: 'my-flow', name: 'My flow', isDefault: false, version: null, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
-      }),
-    );
-    renderEditor();
-    fireEvent.click(await screen.findByTestId('pipeline-save-template'));
-    await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toMatchObject({ pipeline: 'default', name: 'My flow', isDefault: false });
   });
 
   it('normal save always sends the loaded pipeline, name and isDefault', async () => {
@@ -429,68 +393,11 @@ describe('PersonaPipelineEditor', () => {
     expect(bodies[0]).toMatchObject({ pipeline: 'my-flow', name: 'My flow', isDefault: false });
   });
 
-  it('start-from-template picker replaces the local graph before saving', async () => {
-    const graph = shortGraph();
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, pipeline: 'my-flow', name: 'My flow', isDefault: false, version: 3, template: null, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} })));
-    renderEditor();
-    const picker = await screen.findByTestId('pipeline-template-picker');
-    expect(screen.queryByRole('button', { name: 'generate' })).toBeNull();
-    const user = userEvent.setup();
-    await user.click(picker);
-    await user.click(await screen.findByRole('option', { name: enDictionary.personaPipeline.templateNameDefault }));
-    expect(screen.getByRole('button', { name: 'generate' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'edit' })).toBeInTheDocument();
-    expect(await screen.findByTestId('pipeline-unsaved-template')).toHaveTextContent('default');
-  });
-
-  it('start-from-template on a saved pipeline sends the template name and stays unsaved until saved', async () => {
-    const graph = shortGraph();
-    const bodies: Array<Record<string, unknown>> = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.method === 'PUT') {
-          const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-          bodies.push(body);
-          return Response.json({ success: true, pipeline: body.pipeline, name: body.name, isDefault: body.isDefault, version: 4, nodes: body.nodes, edges: body.edges });
-        }
-        return Response.json({ success: true, pipeline: 'my-flow', name: 'My flow', isDefault: false, version: 3, template: null, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
-      }),
-    );
-    renderEditor();
-    expect(await screen.findByTestId('pipeline-version')).toHaveTextContent('v3');
-    const user = userEvent.setup();
-    await user.click(screen.getByTestId('pipeline-template-picker'));
-    await user.click(await screen.findByRole('option', { name: enDictionary.personaPipeline.templateNameDefault }));
-    expect(await screen.findByTestId('pipeline-unsaved-template')).toHaveTextContent('default');
-    expect(screen.getByTestId('pipeline-version')).toHaveTextContent(enDictionary.personaPipeline.unsaved);
-    fireEvent.click(screen.getByTestId('pipeline-save-template'));
-    await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toMatchObject({ pipeline: 'default', name: PIPELINE_TEMPLATES.default.name, isDefault: false });
-    await waitFor(() => expect(screen.getByTestId('pipeline-version')).toHaveTextContent('v4'));
-    expect(screen.getByTestId('pipeline-template-name')).toHaveTextContent('default');
-  });
-
   it('claimable steps show the connect-agent recipe', async () => {
     renderEditor();
     fireEvent.click(await screen.findByRole('button', { name: 'generate' }));
     const recipe = await screen.findByTestId('pipeline-step-recipe');
     expect(recipe).toHaveTextContent('pipeline_posts_write (action: claim)');
     expect(recipe).toHaveTextContent(PERSONA_ID);
-  });
-
-  it('switches between the free and grid canvas views', async () => {
-    renderEditor();
-    const toggle = await screen.findByTestId('pipeline-view-toggle');
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(toggle).toHaveTextContent(enDictionary.personaPipeline.viewGrid);
-    expect(screen.getByText(enDictionary.personaPipeline.viewGrid)).toHaveClass('bg-[#26365a]');
-    expect(screen.getByText(enDictionary.personaPipeline.viewFree)).not.toHaveClass('bg-[#26365a]');
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText(enDictionary.personaPipeline.viewFree)).toHaveClass('bg-[#26365a]');
-    expect(screen.getByText(enDictionary.personaPipeline.viewGrid)).not.toHaveClass('bg-[#26365a]');
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
   });
 });

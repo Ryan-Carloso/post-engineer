@@ -16,7 +16,6 @@ const pushMock = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: pushMock }) }));
 
 import { PostsCalendar } from '../calendar-provider';
-import { CALENDAR_GROUP_KEY, POST_STATUS_FILTER_ORDER } from '../status';
 import type { DetailedCalendarEvent } from '@/components/calendar-types';
 
 function calendarEvent(overrides: Partial<DetailedCalendarEvent> = {}): DetailedCalendarEvent {
@@ -100,15 +99,15 @@ describe('PostsCalendar', () => {
     renderCalendar({ events: [calendarEvent({ color: 'red' })] });
     const chip = screen.getByText('Morning post').closest('[data-event-id]');
     expect(chip?.querySelector('.bg-event-red-border')).not.toBeNull();
+    expect(chip).not.toHaveAttribute('data-awaiting-approval');
   });
 
-  it('lists every status in the calendar legend', () => {
+
+  it('lists the three states in the calendar legend', () => {
     renderCalendar();
     const legend = screen.getByRole('list', { name: 'posts.calendarLegend' });
     const labels = within(legend).getAllByRole('listitem').map((item) => item.textContent);
-    expect(labels).toEqual(POST_STATUS_FILTER_ORDER.map((group) => CALENDAR_GROUP_KEY[group]));
-    const published = within(legend).getByText('posts.groupPublished').closest('li');
-    expect(published?.querySelector('.bg-event-green-border')).not.toBeNull();
+    expect(labels).toEqual(['posts.groupPublished', 'posts.groupScheduled', 'posts.groupFailed']);
   });
 
   it('navigates to the post detail when its chip is clicked', () => {

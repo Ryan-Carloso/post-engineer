@@ -203,16 +203,18 @@ describe('usePostFilters passes', () => {
     expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
   });
 
-  it('filters by the status the card shows, so an inactive account reads as paused', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins(), false));
+  it('keeps failed and expired posts on the failed filter', () => {
+    const { result } = renderHook(() => usePostFilters(makeJoins()));
     act(() => {
-      result.current.setStatus('paused');
+      result.current.setStatus('failed');
     });
 
-    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(true);
-    expect(result.current.passes(makeSlot({ status: 'publishing' }))).toBe(true);
-    expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'failed' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'expired' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
   });
+
+
 
   it('combines the status filter with the provider and persona predicates', () => {
     const { result } = renderHook(() => usePostFilters(makeJoins()));
@@ -335,9 +337,6 @@ describe('PostFiltersBar', () => {
       'posts.groupPublished',
       'posts.groupScheduled',
       'posts.groupFailed',
-      'posts.groupInProgress',
-      'posts.groupExpired',
-      'posts.groupPaused',
     ]);
   });
 

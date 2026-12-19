@@ -108,11 +108,11 @@ describe('the YouTube schedule notice and the missing-alarm banner', () => {
   });
 
   it('uses the YouTube sentence as the status when a native time is known', () => {
-    const scheduled = detailStatusView('publishing', '2026-12-15T15:00:00.000Z', 'America/Sao_Paulo', true, 'pt', mockT);
+    const scheduled = detailStatusView('publishing', '2026-12-15T15:00:00.000Z', 'America/Sao_Paulo', 'pt', mockT);
     expect(scheduled.label).toBe('posts.nativeScheduled|YouTube|15 de dez. de 2026, 12:00');
-    expect(scheduled.style).toContain('bg-warning-soft');
-    const publishing = detailStatusView('publishing', null, 'America/Sao_Paulo', true, 'pt', mockT);
-    expect(publishing.label).toBe('posts.statusPublishing');
+    expect(scheduled.style).toContain('bg-line');
+    const publishing = detailStatusView('publishing', null, 'America/Sao_Paulo', 'pt', mockT);
+    expect(publishing.label).toBe('posts.groupScheduled');
   });
 });
 

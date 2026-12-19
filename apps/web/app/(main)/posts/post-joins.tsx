@@ -18,7 +18,6 @@ import {
   CALENDAR_GROUP_KEY,
   POST_STATUS_FILTER_ORDER,
   calendarGroupOf,
-  slotDisplayStatus,
   type PostStatusFilter,
 } from './status';
 
@@ -108,7 +107,7 @@ export interface PostFilters {
   passes: (slot: ScheduledSlot) => boolean;
 }
 
-export function usePostFilters(joins: PostJoins, hasAccess = true): PostFilters {
+export function usePostFilters(joins: PostJoins): PostFilters {
   const { scheduleById, personaNameById } = joins;
   const [provider, setProvider] = useState<ProviderFilter>('all');
   const [persona, setPersona] = useState<string>('all');
@@ -121,13 +120,13 @@ export function usePostFilters(joins: PostJoins, hasAccess = true): PostFilters 
     (slot: ScheduledSlot): boolean => {
       const schedule = scheduleById.get(slot.scheduleId);
       if (!schedule) return false;
-      if (status !== 'all' && calendarGroupOf(slotDisplayStatus(slot.status, hasAccess)) !== status) return false;
+      if (status !== 'all' && calendarGroupOf(slot.status) !== status) return false;
       if (provider !== 'all' && !schedule.providers.includes(provider)) return false;
       if (persona === POSTS_NO_PERSONA) return schedule.personaId === null;
       if (persona !== 'all' && schedule.personaId !== persona) return false;
       return true;
     },
-    [scheduleById, provider, persona, status, hasAccess],
+    [scheduleById, provider, persona, status],
   );
   const clear = useCallback(() => {
     setProvider('all');
@@ -241,7 +240,7 @@ export function PostFiltersBar({
   );
 }
 
-export function SlotCard({ slot, joins, timeOnly = false, hasAccess = true }: { slot: ScheduledSlot; joins: PostJoins; timeOnly?: boolean; hasAccess?: boolean }) {
+export function SlotCard({ slot, joins, timeOnly = false }: { slot: ScheduledSlot; joins: PostJoins; timeOnly?: boolean }) {
   const { t, locale } = useI18n();
   const schedule = joins.scheduleById.get(slot.scheduleId);
   const personaId = schedule?.personaId ?? null;
@@ -253,7 +252,6 @@ export function SlotCard({ slot, joins, timeOnly = false, hasAccess = true }: { 
       accounts={resolveSlotAccounts(schedule, joins.accountOptions)}
       locale={locale}
       timeOnly={timeOnly}
-      hasAccess={hasAccess}
     />
   );
 }
