@@ -4,7 +4,7 @@
       "id": "ui-primitives",
       "name": "Primitives",
       "path": "./stories/ui-primitives.stories.tsx",
-      "import": "import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';\nimport { Badge } from '@/components/ui/badge';\nimport { Button } from '@/components/ui/button';\nimport { Card } from '@/components/ui/card';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { Note } from '@/components/ui/note';\nimport { PageHeader } from '@/components/ui/page-header';\nimport { StatTile } from '@/components/ui/stat-tile';\nimport { ThemeToggle } from '@/components/ui/theme-toggle';",
+      "import": "import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';\nimport { Badge } from '@/components/ui/badge';\nimport { Button } from '@/components/ui/button';\nimport { Card } from '@/components/ui/card';\nimport { EmptyState } from '@/components/ui/empty-state';\nimport { Inbox } from 'lucide-react';\nimport { Note } from '@/components/ui/note';\nimport { PageHeader } from '@/components/ui/page-header';\nimport { StatTile } from '@/components/ui/stat-tile';\nimport { ThemeToggle } from '@/components/ui/theme-toggle';",
       "stories": {
         "ui-primitives--button-story": {
           "id": "ui-primitives--button-story",
@@ -118,9 +118,9 @@
         "ui-primitives--page-header-story": {
           "id": "ui-primitives--page-header-story",
           "name": "PageHeader",
-          "snippet": "const PageHeaderStory = () => (\n  <PageHeader title=\"Posts\" description=\"Tudo que está agendado, em revisão ou publicado.\" actions={<Button>Novo post</Button>} />\n);",
+          "snippet": "const PageHeaderStory = () => (\n  <div className=\"space-y-8\">\n    {(['plain', 'dark', 'accent', 'simple'] as const).map((variant) => (\n      <PageHeader\n        key={variant}\n        variant={variant}\n        icon={<Inbox />}\n        title=\"Posts\"\n        description=\"Tudo que está agendado, em revisão ou publicado.\"\n        actions={<Button>Novo post</Button>}\n      />\n    ))}\n  </div>\n);",
           "template": [
-            "const PageHeaderStory = () => (\n  <PageHeader title=\"Posts\" description=\"Tudo que está agendado, em revisão ou publicado.\" actions={<Button>Novo post</Button>} />\n);"
+            "const PageHeaderStory = () => (\n  <div className=\"space-y-8\">\n    {(['plain', 'dark', 'accent', 'simple'] as const).map((variant) => (\n      <PageHeader\n        key={variant}\n        variant={variant}\n        icon={<Inbox />}\n        title=\"Posts\"\n        description=\"Tudo que está agendado, em revisão ou publicado.\"\n        actions={<Button>Novo post</Button>}\n      />\n    ))}\n  </div>\n);"
           ]
         },
         "ui-primitives--theme-toggle-story": {

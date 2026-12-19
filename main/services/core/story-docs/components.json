@@ -4,22 +4,14 @@
       "id": "components",
       "name": "Components",
       "path": "./stories/components.stories.tsx",
-      "import": "import { CalendarLoadingBar } from '@/components/calendar-loading-bar';\nimport { NotFoundView } from '@/components/not-found-view';\nimport PersonaAvatar from '@/components/persona-avatar';\nimport { ProviderBrandIcon } from '@/components/provider-brand-icon';\nimport { ProviderIcon } from '@/components/provider-icon';\nimport SiteFooter from '@/components/site-footer';\nimport ThemeSwitcher from '@/components/theme-switcher';",
+      "import": "import AccountCard from '@/components/account-card';\nimport { BackToPosts } from '@/components/ui/back-to-posts';\nimport { CalendarLoadingBar } from '@/components/calendar-loading-bar';\nimport DocArticle from '@/components/ui/doc-article';\nimport { LocaleSwitcher } from '@/components/ui/locale-switcher';\nimport PersonaAvatar from '@/components/persona-avatar';\nimport { ProviderIcon } from '@/components/provider-icon';\nimport SiteFooter from '@/components/site-footer';\nimport ThemeSwitcher from '@/components/theme-switcher';",
       "stories": {
         "components--provider-icons": {
           "id": "components--provider-icons",
-          "name": "ProviderIcon (catálogo)",
+          "name": "ProviderIcon",
           "snippet": "const ProviderIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {SOCIAL_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);",
           "template": [
             "const ProviderIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {SOCIAL_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);"
-          ]
-        },
-        "components--provider-brand-icons": {
-          "id": "components--provider-brand-icons",
-          "name": "ProviderBrandIcon (públicos)",
-          "snippet": "const ProviderBrandIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {PUBLIC_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderBrandIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);",
-          "template": [
-            "const ProviderBrandIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {PUBLIC_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderBrandIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);"
           ]
         },
         "components--persona-avatar-story": {
@@ -54,12 +46,36 @@
             "const SiteFooterStory = () => <SiteFooter />;"
           ]
         },
-        "components--not-found-story": {
-          "id": "components--not-found-story",
-          "name": "NotFoundView",
-          "snippet": "const NotFoundStory = ({ signedIn }) => <NotFoundView signedIn={signedIn} />;",
+        "components--locale-switcher-story": {
+          "id": "components--locale-switcher-story",
+          "name": "LocaleSwitcher",
+          "snippet": "const LocaleSwitcherStory = () => <LocaleSwitcher />;",
           "template": [
-            "const NotFoundStory = ({ signedIn }) => <NotFoundView signedIn={signedIn} />;"
+            "const LocaleSwitcherStory = () => <LocaleSwitcher />;"
+          ]
+        },
+        "components--back-to-posts-story": {
+          "id": "components--back-to-posts-story",
+          "name": "BackToPosts",
+          "snippet": "const BackToPostsStory = () => <BackToPosts label=\"Voltar para posts\" />;",
+          "template": [
+            "const BackToPostsStory = () => <BackToPosts label=\"Voltar para posts\" />;"
+          ]
+        },
+        "components--account-card-story": {
+          "id": "components--account-card-story",
+          "name": "AccountCard",
+          "snippet": "const AccountCardStory = ({ name, type, selected, error }) => (\n  <div style={{ maxWidth: 480 }}>\n    <AccountCard\n      type={type}\n      name={name}\n      selected={selected}\n      error={error}\n      showDisconnect\n      onSelect={() => undefined}\n      onDisconnect={() => undefined}\n      onReconnect={() => undefined}\n    />\n  </div>\n);",
+          "template": [
+            "const AccountCardStory = ({ name, type, selected, error }) => (\n  <div style={{ maxWidth: 480 }}>\n    <AccountCard\n      type={type}\n      name={name}\n      selected={selected}\n      error={error}\n      showDisconnect\n      onSelect={() => undefined}\n      onDisconnect={() => undefined}\n      onReconnect={() => undefined}\n    />\n  </div>\n);"
+          ]
+        },
+        "components--doc-article-story": {
+          "id": "components--doc-article-story",
+          "name": "DocArticle",
+          "snippet": "const DocArticleStory = ({ locale }) => (\n  <div style={{ maxWidth: 768 }}>\n    <DocArticle page={ALL_BLOCKS} locale={locale} />\n  </div>\n);",
+          "template": [
+            "const DocArticleStory = ({ locale }) => (\n  <div style={{ maxWidth: 768 }}>\n    <DocArticle page={ALL_BLOCKS} locale={locale} />\n  </div>\n);"
           ]
         }
       }
