@@ -8,16 +8,16 @@ export const FEATURE_I18N_KEYS = {
 
 const README_FEATURES = {
   en: {
-    personas: '**Personas** — group the publishing accounts of one brand or character, with an optional identity card that renders image prompts for your own image tool.',
-    'persona-bible': '**Persona bible** — who the persona is (summary, tone, values, catchphrases, what to avoid, content pillars), editable in the dashboard and by agents through the MCP `persona_bible` tool, so every script sounds like the same character.',
-    'video-pipeline': '**Video pipelines** — a per-persona graph of bot roles (ideas, script, generate, edit, schedule) with a per-node queue, a human approval gate with reject-and-comment when the template has one, and a loop cap. Post Engineer orchestrates the stages; the bots make the media.',
-    approval: '**Pipeline gates** — a human approval step before scheduling holds publishing until the owner decides on the site; there is no approval mode on the API key.',
-    metrics: '**Metrics and experiments** — per-post views and engagement, YouTube retention, and prompt comparisons per account.',
+    personas: '**Personas** — one brand or character and its publishing accounts, with an optional identity card for your image prompts.',
+    'persona-bible': '**Persona bible** — tone, values and what to avoid, so every script sounds like the same character.',
+    'video-pipeline': '**Video pipelines** — bot roles (ideas, script, generate, edit, schedule) with a queue per step. Your bots make the media.',
+    approval: '**Pipeline gates** — optional human approval: nothing publishes until you approve it on the site.',
+    metrics: '**Metrics and experiments** — views, engagement, YouTube retention and prompt A/B tests per account.',
   },
 };
 
 const README_META_NOTE = {
-  en: '> **Instagram, Threads and Facebook:** Meta has not approved this site for production yet, so these are not self-serve. To get access, talk to us on [WhatsApp](https://wa.me/351962248268) and we enable it manually. They still appear on the connected-accounts page, marked with this restriction.',
+  en: '> **Instagram, Threads and Facebook** are not self-serve: Meta has not approved this site for production yet. Ask us on [WhatsApp](https://wa.me/351962248268) and we enable it manually.',
 };
 
 export const README_ANCHORS = {
@@ -30,9 +30,7 @@ export function assertPublicFeatures(features) {
 
 const README_PIPELINES_SECTION = {
   en: [
-    '**Pipelines** — every persona is born with a pipeline: pick a ready template (`default`, `auto` or `review-first`), one bot role per step with its own queue (ideator, generator, editor, publisher), and connect an agent to a step with the setup recipe from `/recipes`. A human gate, when the template has one, holds publishing before scheduling until the owner approves on the site; edit the graph any time in the persona kit.',
-    '',
-    'Work a step with `pipeline_posts_write` (`claim`, then `submit` with the claim token); items reach the start step with `pipeline_posts_write (action: enqueue)`, and `pipeline_posts (action: queue)` shows what waits without claiming it.',
+    '**Pipelines** — every persona is born with a pipeline (`default`, `auto` or `review-first`). Agents work each step with `pipeline_posts_write` (`claim`, then `submit` with the claim token); `pipeline_posts (action: queue)` shows what waits.',
   ],
 };
 

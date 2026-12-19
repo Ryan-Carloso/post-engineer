@@ -22,10 +22,10 @@ is. If that file points at a hosted Supabase, the command stops before it
 migrates or seeds anything.
 
 Then pick or open an issue describing the change. Small, focused changes are
-easier to review than large ones. The [README](README.md) covers OAuth apps
-and hosted services.
+easier to review than large ones.
 
-Every variable is described in [apps/web/ENV.md](apps/web/ENV.md).
+Every variable, including OAuth apps and hosted services, is described in
+[apps/web/ENV.md](apps/web/ENV.md).
 
 ## Branch and PR conventions
 

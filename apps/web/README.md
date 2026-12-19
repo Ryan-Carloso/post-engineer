@@ -22,8 +22,8 @@ pnpm dev           # next dev -p 3434
 ```
 
 Requires `apps/web/.env` (copy from `.env.example`) and a Supabase project
-with the database schema provisioned. See the root
-[README](../../README.md) for the full setup.
+with the database schema provisioned. See
+[CONTRIBUTING.md](../../CONTRIBUTING.md) for the full setup.
 
 ## Test / lint / typecheck
 
