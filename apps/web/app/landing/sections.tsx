@@ -49,7 +49,7 @@ export function LandingSections(): ReactNode {
   );
 }
 
-export function LandingPlatforms(): ReactNode {
+function LandingPlatforms(): ReactNode {
   const { t } = useI18n();
   return (
     <section className="border-y border-hairline bg-card py-10">
@@ -83,7 +83,7 @@ export function LandingPlatforms(): ReactNode {
   );
 }
 
-export function LandingDifferentiators(): ReactNode {
+function LandingDifferentiators(): ReactNode {
   const { t } = useI18n();
   return (
     <section id="features" className="scroll-mt-24 bg-card py-16">
