@@ -18,7 +18,7 @@ describe('persona kit steps', () => {
   });
 
   it('builds step links and defaults to pipeline', () => {
-    expect(personaKitHref('p-1')).toBe('/personas/p-1/pipeline');
+    expect(personaKitHref('p-1')).toBe('/personas/p-1');
     expect(personaKitHref('p 1', 'pipeline')).toBe('/personas/p%201/pipeline');
   });
 });

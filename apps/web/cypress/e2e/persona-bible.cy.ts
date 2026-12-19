@@ -55,7 +55,8 @@ function visitEdit(): void {
     }
   });
   cy.get('#persona-name', { timeout: 15_000 }).should('have.value', 'Ana Bible');
-  cy.get('[data-testid="persona-kit-personalidade"]').scrollIntoView();
+  cy.get('[data-testid="persona-kit"] header a').click();
+  cy.get('[data-testid="persona-kit-card-personalidade"]').click();
 }
 
 function field(name: string): Cypress.Chainable<JQuery<HTMLTextAreaElement>> {

@@ -9,14 +9,13 @@ export const PERSONA_KIT_STEPS = [
 
 export type PersonaKitStep = (typeof PERSONA_KIT_STEPS)[number];
 
-const DEFAULT_PERSONA_KIT_STEP: PersonaKitStep = 'pipeline';
-
 export function isPersonaKitStep(value: unknown): value is PersonaKitStep {
   return typeof value === 'string' && (PERSONA_KIT_STEPS as readonly string[]).includes(value);
 }
 
-export function personaKitHref(personaId: string, step: PersonaKitStep = DEFAULT_PERSONA_KIT_STEP): string {
-  return `/personas/${encodeURIComponent(personaId)}/${step}`;
+export function personaKitHref(personaId: string, step?: PersonaKitStep): string {
+  const hub = `/personas/${encodeURIComponent(personaId)}`;
+  return step === undefined ? hub : `${hub}/${step}`;
 }
 
 const PERSONA_ROUTE = new RegExp(`^/personas/([^/]+)/(?:edit|${PERSONA_KIT_STEPS.join('|')})$`);

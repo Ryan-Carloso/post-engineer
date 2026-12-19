@@ -130,7 +130,6 @@ describe('next.config redirects', () => {
       { source: '/posts/history', destination: '/posts', permanent: true },
       { source: '/experiments', destination: '/personas', permanent: false },
       { source: '/metrics', destination: '/personas', permanent: false },
-      { source: '/personas/:id', destination: '/personas/:id/pipeline', permanent: false },
       { source: '/personas/:id/edit', destination: '/personas/:id/identidade', permanent: false },
       {
         source: '/persona',

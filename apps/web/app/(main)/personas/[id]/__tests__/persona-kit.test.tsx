@@ -9,7 +9,9 @@ const navigation = vi.hoisted(() => ({ segment: 'identidade' as string | null })
 const queries = vi.hoisted(() => ({
   personas: { isError: false, isPending: false, isFetching: false, data: [] as unknown[], refetch: vi.fn() },
 }));
-const store = vi.hoisted(() => ({ state: { result: null as unknown } }));
+const store = vi.hoisted(() => ({ state: { result: null as unknown, publishingAccountsFailed: false } }));
+
+const form = vi.hoisted(() => ({ errors: {} as { name?: unknown } }));
 
 vi.mock('next/navigation', () => ({
   useSelectedLayoutSegment: () => navigation.segment,
@@ -53,6 +55,7 @@ vi.mock('../../../persona/persona-form-parts', () => ({
   }),
 }));
 vi.mock('react-hook-form', () => ({
+  useFormContext: () => ({ formState: { errors: form.errors } }),
   FormProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
@@ -66,41 +69,66 @@ vi.mock('../../../metrics/metrics-dashboard', () => ({
 import { PersonaKit } from '../persona-kit';
 
 describe('PersonaKit', () => {
-  const scrolled = vi.fn();
-
   beforeEach(() => {
-    navigation.segment = 'identidade';
+    navigation.segment = null;
     queries.personas = { isError: false, isPending: false, isFetching: false, data: [PERSONA], refetch: vi.fn() };
-    store.state = { result: null };
-    scrolled.mockReset();
-    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
-      scrolled(this.id);
-    };
+    store.state = { result: null, publishingAccountsFailed: false };
+    form.errors = {};
   });
 
-  it('shows everything about the persona on one full-screen page', () => {
+  it('offers one card per area on the hub and loads no area', () => {
     render(<PersonaKit personaId="p-1" />);
-    expect(screen.getByTestId('persona-kit')).toHaveClass('fixed', 'inset-0');
-    for (const testId of ['pipeline-section', 'identity-section', 'memory-section', 'bible-section', 'accounts-section', 'kit-scripts', 'kit-metrics']) {
-      expect(screen.getByTestId(testId)).toBeVisible();
+    for (const step of ['pipeline', 'contas', 'resultados', 'identidade', 'personalidade', 'roteiros']) {
+      expect(screen.getByTestId(`persona-kit-card-${step}`)).toHaveAttribute('href', `/personas/p-1/${step}`);
+    }
+    for (const testId of ['pipeline-section', 'identity-section', 'bible-section', 'accounts-section', 'kit-scripts', 'kit-metrics']) {
+      expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }
     expect(screen.getByTestId('persona-kit-name')).toHaveTextContent('Emma');
-    expect(screen.getByTestId('kit-submit')).toHaveTextContent('p-1');
     expect(screen.getByRole('link', { name: 'personaKit.back' })).toHaveAttribute('href', '/personas');
-    expect(screen.getByRole('link', { name: 'personaKit.openPrompts' })).toHaveAttribute('href', '/recipes');
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
-  it('scrolls to the section named in the address', () => {
+  it.each([
+    ['pipeline', 'pipeline-section'],
+    ['personalidade', 'bible-section'],
+    ['roteiros', 'kit-scripts'],
+    ['resultados', 'kit-metrics'],
+  ])('shows only the %s area, with a way back to the hub', (step, testId) => {
+    navigation.segment = step;
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId(testId)).toBeInTheDocument();
+    expect(screen.queryByTestId('persona-kit-card-pipeline')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('kit-submit')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Emma' })).toHaveAttribute('href', '/personas/p-1');
+  });
+
+  it('keeps the persona form mounted but shows only the current form area', () => {
+    navigation.segment = 'identidade';
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId('identity-section')).toBeVisible();
+    expect(screen.getByTestId('accounts-section')).not.toBeVisible();
+    expect(screen.getByTestId('kit-submit')).toHaveTextContent('p-1');
+  });
+
+  it('points to the accounts area when saving needs an account', () => {
+    navigation.segment = 'identidade';
+    store.state.result = { success: false, error: 'publishing.mustSelectAccount' };
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByRole('link', { name: 'personaKit.goToContas' })).toHaveAttribute('href', '/personas/p-1/contas');
+  });
+
+  it('points to the identity area from accounts when the name is rejected', () => {
     navigation.segment = 'contas';
+    form.errors = { name: { type: 'min' } };
     render(<PersonaKit personaId="p-1" />);
-    expect(scrolled).toHaveBeenCalledWith('persona-kit-contas');
+    expect(screen.getByRole('link', { name: 'personaKit.goToIdentidade' })).toHaveAttribute('href', '/personas/p-1/identidade');
   });
 
-  it('stays at the top on the pipeline address', () => {
-    navigation.segment = 'pipeline';
+  it('explains a disabled save on identity when the accounts failed to load', () => {
+    navigation.segment = 'identidade';
+    store.state.publishingAccountsFailed = true;
     render(<PersonaKit personaId="p-1" />);
-    expect(scrolled).not.toHaveBeenCalled();
+    expect(screen.getByTestId('persona-kit-accounts-failed')).toHaveTextContent('persona.publishingAccountsLoadError');
   });
 
   it('renders only the not-found child for an unknown step', () => {
@@ -112,6 +140,7 @@ describe('PersonaKit', () => {
   });
 
   it('confirms a saved edit instead of leaving the kit', () => {
+    navigation.segment = 'identidade';
     store.state.result = { success: true };
     render(<PersonaKit personaId="p-1" />);
     expect(screen.getByTestId('persona-kit-saved')).toHaveTextContent('personaKit.saved');

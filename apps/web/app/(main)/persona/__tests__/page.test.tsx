@@ -188,7 +188,7 @@ describe('app/(main)/persona/page — create', () => {
     expect(formData.get('name')).toBe('Ana');
     expect(JSON.parse(String(formData.get('publishingAccounts')))).toMatchObject({ youtube: ['yt-1'] });
     expect(formData.has('voiceId')).toBe(false);
-    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/personas/p-1/pipeline'));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/personas/p-1'));
   });
 
   it('goes to the persona list when the server answers without an id', async () => {

@@ -122,8 +122,8 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });
     const editLinks = screen.getAllByRole('link', { name: 'personas.details' });
     expect(editLinks).toHaveLength(2);
-    expect(editLinks[0].getAttribute('href')).toBe('/personas/p-1/pipeline');
-    expect(editLinks[1].getAttribute('href')).toBe('/personas/p-2/pipeline');
+    expect(editLinks[0].getAttribute('href')).toBe('/personas/p-1');
+    expect(editLinks[1].getAttribute('href')).toBe('/personas/p-2');
   });
 
   it('card has no edit or eye buttons (editing lives in details)', () => {

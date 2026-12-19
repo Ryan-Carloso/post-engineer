@@ -36,11 +36,11 @@ function visitKit(path: string): void {
       cy.visit(path);
     }
   });
-  cy.get('[data-testid="persona-kit-name"]', { timeout: 15_000 }).should('have.text', 'Emma Kit');
+  cy.get('[data-testid="persona-kit"]', { timeout: 15_000 }).should('contain', 'Emma Kit');
 }
 
-function section(name: (typeof STEPS)[number]): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy.get(`[data-testid="persona-kit-${name}"]`);
+function card(name: (typeof STEPS)[number]): Cypress.Chainable<JQuery<HTMLElement>> {
+  return cy.get(`[data-testid="persona-kit-card-${name}"]`);
 }
 
 for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 900 }]) {
@@ -51,15 +51,19 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       mockKit();
     });
 
-    it('shows every section on one full-screen page without horizontal scroll', () => {
+    it('opens on a hub and goes into one area at a time without horizontal scroll', () => {
       visitKit(`/personas/${PERSONA_ID}`);
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}/pipeline`);
-      for (const name of STEPS) section(name).should('exist');
-      cy.get('#persona-name').should('have.value', 'Emma Kit');
-      cy.get('[data-testid="persona-bible-summary"]').should('have.value', 'Coach de corrida');
+      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
+      for (const name of STEPS) card(name).should('be.visible');
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
       });
+      card('personalidade').click();
+      cy.get('[data-testid="persona-bible-summary"]').should('have.value', 'Coach de corrida');
+      cy.get('[data-testid="persona-kit"] header a').click();
+      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
+      card('identidade').click();
+      cy.get('#persona-name').should('have.value', 'Emma Kit');
     });
 
     it('redirects the old edit links into the kit', () => {

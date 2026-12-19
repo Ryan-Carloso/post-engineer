@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useEffect, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSelectedLayoutSegment } from 'next/navigation';
-import { FormProvider } from 'react-hook-form';
+import { FormProvider, useFormContext } from 'react-hook-form';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { usePersonaStore } from '@/lib/store';
-import { PERSONA_KIT_STEPS, isPersonaKitStep, type PersonaKitStep } from '@/lib/persona-kit';
+import { isPersonaKitStep, personaKitHref, type PersonaKitStep } from '@/lib/persona-kit';
 import PersonaAvatar from '@/components/persona-avatar';
 import { Card } from '@/components/ui/card';
 import { PersonaFormSync } from '../../persona/persona-form-sync';
@@ -27,20 +27,19 @@ import {
 import { MetricsDashboard } from '../../metrics/metrics-dashboard';
 import { ScriptsList } from '../../posts/scripts/scripts-list';
 
-function kitSectionId(step: PersonaKitStep): string {
-  return `persona-kit-${step}`;
-}
+const KIT_CARDS: readonly { step: PersonaKitStep; titleKey: TranslationKey; descriptionKey: TranslationKey }[] = [
+  { step: 'pipeline', titleKey: 'personaKit.stepPipeline', descriptionKey: 'personaKit.descPipeline' },
+  { step: 'contas', titleKey: 'personaKit.stepContas', descriptionKey: 'personaKit.descContas' },
+  { step: 'resultados', titleKey: 'personaKit.stepResultados', descriptionKey: 'personaKit.descResultados' },
+  { step: 'identidade', titleKey: 'personaKit.stepIdentidade', descriptionKey: 'personaKit.descIdentidade' },
+  { step: 'personalidade', titleKey: 'personaKit.stepPersonalidade', descriptionKey: 'personaKit.descPersonalidade' },
+  { step: 'roteiros', titleKey: 'personaKit.stepRoteiros', descriptionKey: 'personaKit.descRoteiros' },
+];
 
 export function PersonaKit({ personaId, children }: { personaId: string; children?: ReactNode }) {
   const segment = useSelectedLayoutSegment();
   const { methods, personasQuery, editingPersona } = usePersonaEditForm(personaId);
-  const loaded = Boolean(editingPersona);
   const { t } = useI18n();
-
-  useEffect(() => {
-    if (!loaded || !isPersonaKitStep(segment) || segment === PERSONA_KIT_STEPS[0]) return;
-    document.getElementById(kitSectionId(segment))?.scrollIntoView?.();
-  }, [loaded, segment]);
 
   if (segment !== null && !isPersonaKitStep(segment)) return <>{children}</>;
   if (personasQuery.isError) {
@@ -63,46 +62,31 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
     );
   }
 
+  const step = isPersonaKitStep(segment) ? segment : null;
+  const area = KIT_CARDS.find((card) => card.step === step);
+
   return (
     <FormProvider {...methods}>
       <PersonaFormSync />
       <div className="fixed inset-0 z-45 overflow-y-auto bg-surface" data-testid="persona-kit">
         <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-surface/95 px-4 py-2.5 backdrop-blur sm:px-6">
-          <Link href="/personas" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-text hover:text-ink">
+          <Link
+            href={step === null ? '/personas' : personaKitHref(personaId)}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-text hover:text-ink"
+          >
             <span aria-hidden="true">←</span>
-            {t('personaKit.back')}
+            {step === null ? t('personaKit.back') : editingPersona.name}
           </Link>
-          <PersonaAvatar name={editingPersona.name} avatarUrl={editingPersona.avatarUrl} photoUrl={editingPersona.photoUrl} size={40} />
+          {step === null ? (
+            <PersonaAvatar name={editingPersona.name} avatarUrl={editingPersona.avatarUrl} photoUrl={editingPersona.photoUrl} size={40} />
+          ) : null}
           <h1 className="min-w-0 truncate text-base font-semibold tracking-tight text-ink" data-testid="persona-kit-name">
-            {editingPersona.name}
+            {area === undefined ? editingPersona.name : t(area.titleKey)}
           </h1>
         </header>
-        <div className="space-y-10 px-4 pt-4 pb-24 sm:px-6 lg:px-10">
-          <PersonaKitSection step="pipeline" titleKey="personaKit.stepPipeline">
-            <PersonaPipelineEditor personaId={personaId} />
-          </PersonaKitSection>
-          <PersonaKitSection step="identidade" titleKey="personaKit.stepIdentidade">
-            <Card as="section" className="space-y-6">
-              <PersonaNameField />
-              <PersonaAvatarSection />
-            </Card>
-            <PersonaIdentityCardSection personaId={personaId} />
-            <PersonaMemorySection key={`memory-${personaId}`} personaId={personaId} />
-            <PersonaPreferencesSection />
-          </PersonaKitSection>
-          <PersonaKitSection step="personalidade" titleKey="personaKit.stepPersonalidade">
-            <PersonaBibleSection key={personaId} personaId={personaId} />
-          </PersonaKitSection>
-          <PersonaKitSection step="contas" titleKey="personaKit.stepContas">
-            <PersonaPublishingAccountsSection personaId={personaId} />
-            <PersonaKitSave personaId={personaId} />
-          </PersonaKitSection>
-          <PersonaKitSection step="roteiros" titleKey="personaKit.stepRoteiros">
-            <PersonaKitRoteiros key={personaId} personaId={personaId} />
-          </PersonaKitSection>
-          <PersonaKitSection step="resultados" titleKey="personaKit.stepResultados">
-            <MetricsDashboard key={personaId} personaId={personaId} />
-          </PersonaKitSection>
+        <div className="space-y-5 px-4 pt-4 pb-24 sm:px-6 lg:px-10">
+          {step === null ? <PersonaKitCards personaId={personaId} /> : null}
+          {step === null ? null : <PersonaKitArea personaId={personaId} step={step} />}
           {children}
         </div>
       </div>
@@ -110,19 +94,57 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
   );
 }
 
-function PersonaKitSection({ step, titleKey, children }: { step: PersonaKitStep; titleKey: TranslationKey; children: ReactNode }) {
-  const { t } = useI18n();
+function PersonaKitArea({ personaId, step }: { personaId: string; step: PersonaKitStep }) {
+  if (step === 'pipeline') return <PersonaPipelineEditor personaId={personaId} />;
+  if (step === 'personalidade') return <PersonaBibleSection key={personaId} personaId={personaId} />;
+  if (step === 'roteiros') return <PersonaKitRoteiros key={personaId} personaId={personaId} />;
+  if (step === 'resultados') return <MetricsDashboard key={personaId} personaId={personaId} />;
   return (
-    <section id={kitSectionId(step)} data-testid={kitSectionId(step)} aria-label={t(titleKey)} className="scroll-mt-20 space-y-5">
-      <h2 className="text-lg font-semibold tracking-tight text-ink">{t(titleKey)}</h2>
-      {children}
-    </section>
+    <>
+      <div hidden={step !== 'identidade'} className="space-y-5">
+        <Card as="section" className="space-y-6">
+          <PersonaNameField />
+          <PersonaAvatarSection />
+        </Card>
+        <PersonaIdentityCardSection personaId={personaId} />
+        <PersonaMemorySection key={`memory-${personaId}`} personaId={personaId} />
+        <PersonaPreferencesSection />
+      </div>
+      <div hidden={step !== 'contas'}>
+        <PersonaPublishingAccountsSection personaId={personaId} />
+      </div>
+      <PersonaKitSave personaId={personaId} step={step} />
+    </>
   );
 }
 
-function PersonaKitSave({ personaId }: { personaId: string }) {
+function PersonaKitCards({ personaId }: { personaId: string }) {
+  const { t } = useI18n();
+  return (
+    <ul className="mx-auto grid max-w-4xl gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+      {KIT_CARDS.map((card) => (
+        <li key={card.step}>
+          <Link
+            href={personaKitHref(personaId, card.step)}
+            data-testid={`persona-kit-card-${card.step}`}
+            className="flex h-full min-h-28 flex-col gap-1.5 rounded-2xl border border-line bg-card p-5 hover:border-accent hover:bg-muted"
+          >
+            <span className="text-base font-semibold text-ink">{t(card.titleKey)}</span>
+            <span className="text-sm text-muted-text">{t(card.descriptionKey)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PersonaKitSave({ personaId, step }: { personaId: string; step: PersonaKitStep }) {
   const { t } = useI18n();
   const result = usePersonaStore((s) => s.result);
+  const needsAccount = result !== null && !result.success && result.error === t('publishing.mustSelectAccount');
+  const { formState: { errors } } = useFormContext();
+  const needsName = Boolean(errors.name) || (result !== null && !result.success && result.error === t('persona.errName'));
+  const accountsFailed = usePersonaStore((s) => s.publishingAccountsFailed);
 
   return (
     <div className="space-y-4">
@@ -134,7 +156,42 @@ function PersonaKitSave({ personaId }: { personaId: string }) {
       ) : (
         <PersonaFeedback />
       )}
+      {needsAccount && step !== 'contas' ? (
+        <PersonaKitStepAlert
+          testId="persona-kit-needs-account"
+          message={t('personaKit.needsAccount')}
+          href={personaKitHref(personaId, 'contas')}
+          action={t('personaKit.goToContas')}
+        />
+      ) : null}
+      {needsName && step !== 'identidade' ? (
+        <PersonaKitStepAlert
+          testId="persona-kit-needs-name"
+          message={t('persona.errName')}
+          href={personaKitHref(personaId, 'identidade')}
+          action={t('personaKit.goToIdentidade')}
+        />
+      ) : null}
+      {accountsFailed && step !== 'contas' ? (
+        <PersonaKitStepAlert
+          testId="persona-kit-accounts-failed"
+          message={t('persona.publishingAccountsLoadError')}
+          href={personaKitHref(personaId, 'contas')}
+          action={t('personaKit.goToContas')}
+        />
+      ) : null}
     </div>
+  );
+}
+
+function PersonaKitStepAlert({ testId, message, href, action }: { testId: string; message: string; href: string; action: string }) {
+  return (
+    <p role="alert" data-testid={testId} className="text-center text-sm text-destructive">
+      {message}{' '}
+      <Link href={href} className="font-semibold underline">
+        {action}
+      </Link>
+    </p>
   );
 }
 
