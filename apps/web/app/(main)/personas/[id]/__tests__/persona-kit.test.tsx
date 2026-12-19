@@ -29,7 +29,7 @@ vi.mock('@/lib/store', () => ({
 }));
 vi.mock('@/components/persona-avatar', () => ({ default: ({ name }: { name: string }) => <span>{name}</span> }));
 vi.mock('../../../persona/persona-form-sync', () => ({ PersonaFormSync: () => null }));
-vi.mock('../../../persona/persona-page-skeleton', () => ({ PersonaPageSkeleton: () => <p>skeleton</p> }));
+vi.mock('@/components/ui/route-loading', () => ({ RouteLoading: () => <p>loading</p> }));
 vi.mock('../../../persona/persona-sections', () => ({
   PersonaIdentityCardSection: () => <section data-testid="identity-section" />,
   PersonaBibleSection: () => <section data-testid="bible-section" />,

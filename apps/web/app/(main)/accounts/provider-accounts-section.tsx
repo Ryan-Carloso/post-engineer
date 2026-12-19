@@ -75,6 +75,7 @@ export function ProviderAccountsSection<Account extends { status?: string }>({
       disconnectError={flow.disconnectError}
       connectDisabled={connectDisabled}
       unavailableMessage={unavailableMessage}
+      loadingLabel={t('accounts.loading')}
       retryLabel={t('accounts.tryAgain')}
       onConnect={onConnect}
       onRetry={() => void query.refetch()}

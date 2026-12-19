@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import type { ScheduledSlot } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
-import { DayPostsSkeleton } from './loading-skeleton';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { SlotCard, type PostJoins } from './post-joins';
 
 export function DayPosts({
@@ -22,7 +22,7 @@ export function DayPosts({
   onRetryAccounts?: () => void;
 }) {
   const { t } = useI18n();
-  if (isLoading) return <DayPostsSkeleton />;
+  if (isLoading) return <DeferredLoading loading label={t('posts.loadingPosts')} className="py-6" />;
   if (slots.length === 0) return <>{empty}</>;
   return (
     <div className="space-y-2">

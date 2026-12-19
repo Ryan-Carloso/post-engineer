@@ -82,10 +82,10 @@ describe('AccountField', () => {
     expect(screen.getByText('E2E Channel')).toBeInTheDocument();
   });
 
-  it('shows skeleton cards while loading', () => {
-    const { container } = renderField({ loading: true });
-    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(container.querySelectorAll('.animate-pulse')).toHaveLength(3);
+  it('shows a delayed loading status while loading', async () => {
+    renderField({ loading: true });
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(await screen.findByRole('status', { name: 'loading.page' })).toBeInTheDocument();
     expect(screen.queryByText('E2E Channel')).not.toBeInTheDocument();
   });
 

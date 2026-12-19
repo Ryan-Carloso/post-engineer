@@ -1,6 +1,5 @@
-import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
-import { RecipesSkeleton } from './recipes-skeleton';
+import { RouteLoading } from '@/components/ui/route-loading';
 
 export default function RecipesLoading(): React.JSX.Element {
-  return <BoneyardSkeleton name="recipes" loading fallback={<RecipesSkeleton />} />;
+  return <RouteLoading />;
 }

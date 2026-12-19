@@ -24,3 +24,7 @@ export const footer = {
   support: 'Support',
   rights: '© {year} Post Engineer. All rights reserved.',
 } as const;
+
+export const loading = {
+  page: 'Loading…',
+} as const;

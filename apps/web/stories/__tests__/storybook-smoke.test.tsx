@@ -2,10 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import * as skeletonBlocks from '../skeletons-blocks.stories';
 import * as components from '../components.stories';
 import * as uiPrimitives from '../ui-primitives.stories';
-import { PageLoading, Title } from '../skeletons-blocks.stories';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,7 +27,6 @@ describe('storybook config', () => {
 
 describe('all foundation stories render', () => {
   const modules = [
-    ['skeletons-blocks', skeletonBlocks],
     ['ui-primitives', uiPrimitives],
     ['components', components],
   ] as const;
@@ -48,20 +45,6 @@ describe('all foundation stories render', () => {
       });
     }
   }
-});
-
-describe('skeleton stories', () => {
-  it('Title draws skeleton-shimmer blocks', () => {
-    const { container } = render(<>{renderStory(Title as never, { icon: true })}</>);
-    expect(container.querySelectorAll('.skeleton-shimmer').length).toBeGreaterThanOrEqual(3);
-  });
-
-  it('PageLoading keeps the aria-busy semantics', () => {
-    const { container } = render(<>{renderStory(PageLoading as never)}</>);
-    expect(container.querySelector('[data-page-loading-skeleton]')).toHaveAttribute('aria-busy', 'true');
-    expect(container.querySelectorAll('[data-skeleton-card]')).toHaveLength(6);
-  });
-
 });
 
 describe('dedicated api mocks', () => {

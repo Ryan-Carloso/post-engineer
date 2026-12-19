@@ -12,6 +12,7 @@ export const accountsI18nEn = {
       'Uploading videos requires an authenticated Google account with upload permission.',
   connectGoogle: 'Connect with Google',
   connectInstagram: 'Connect with Instagram',
+  loading: 'Loading accounts…',
   loadError: 'We could not load the accounts.',
   tryAgain: 'Try again',
   starting: 'Starting…',

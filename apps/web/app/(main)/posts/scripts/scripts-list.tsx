@@ -9,7 +9,7 @@ import { usePersonasQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import { useScriptSpeech } from '@/lib/use-script-speech';
 import { useReadyScriptsQuery } from '@/lib/video-scripts-client';
-import { ScriptsListSkeleton } from './scripts-skeleton';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
 
 export function ScriptsList({ personaId }: { personaId?: string }) {
   const { t, locale } = useI18n();
@@ -24,7 +24,7 @@ export function ScriptsList({ personaId }: { personaId?: string }) {
   return (
     <>
       {ready.isLoading ? (
-        <ScriptsListSkeleton label={t('scripts.loading')} />
+        <DeferredLoading loading label={t('scripts.loading')} className="py-10" />
       ) : ready.isError ? (
         <EmptyState
           tone="error"

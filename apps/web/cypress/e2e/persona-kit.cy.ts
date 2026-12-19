@@ -126,7 +126,7 @@ describe('Personas list and create page', () => {
     cy.get('#persona-name').should('be.visible');
   });
 
-  it('shows a skeleton while loading, then an error with retry that recovers', () => {
+  it('shows a loading status while loading, then an error with retry that recovers', () => {
     let fail = true;
     cy.intercept('GET', '/api/persona/list', (req) => {
       if (fail) {
@@ -143,7 +143,7 @@ describe('Personas list and create page', () => {
     }).as('personaList');
 
     cy.visit('/personas');
-    cy.get('[aria-busy="true"]').should('exist');
+    cy.get('[role="status"]').should('exist');
     cy.wait('@personaList');
     cy.wait('@personaList');
     cy.contains('Não foi possível carregar suas personas.', { timeout: 15_000 }).should('be.visible');

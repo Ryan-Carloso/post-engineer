@@ -72,7 +72,7 @@ const eslintConfig = [
         'warn',
         {
           whitelist: [
-            'skeleton-shimmer',
+            'animate-fade-in',
             'published-success',
             'published-success-ring',
             'published-success-check',

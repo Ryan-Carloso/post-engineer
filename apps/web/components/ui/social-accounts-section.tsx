@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
-import { SocialAccountsSkeleton } from '@/components/ui/skeleton-blocks';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Card } from '@/components/ui/card';
@@ -23,6 +23,7 @@ export interface SocialAccountsSectionProps {
   disconnectError?: string | null;
   connectDisabled: boolean;
   unavailableMessage?: string | null;
+  loadingLabel: string;
   retryLabel: string;
   onConnect: () => void;
   onRetry: () => void;
@@ -44,6 +45,7 @@ export default function SocialAccountsSection({
   disconnectError,
   connectDisabled,
   unavailableMessage = null,
+  loadingLabel,
   retryLabel,
   onConnect,
   onRetry,
@@ -84,7 +86,7 @@ export default function SocialAccountsSection({
       </div>
       <div className="p-4 pt-0 lg:p-6 lg:pt-0">
         {isLoading ? (
-          <SocialAccountsSkeleton />
+          <DeferredLoading loading label={loadingLabel} className="py-6" />
         ) : loadError ? (
           <SocialAccountsLoadError message={loadError} retryLabel={retryLabel} onRetry={onRetry} />
         ) : (

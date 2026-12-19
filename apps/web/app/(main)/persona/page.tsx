@@ -6,7 +6,7 @@ import { FormProvider } from 'react-hook-form';
 import { PersonaIdentityCardSection, PersonaMemorySection } from './persona-sections';
 import { PersonaPreferencesSection } from './persona-preferences-section';
 import { PersonaPublishingAccountsSection } from './persona-publishing-accounts-section';
-import { PersonaPageSkeleton } from './persona-page-skeleton';
+import { RouteLoading } from '@/components/ui/route-loading';
 import { PersonaFormSync } from './persona-form-sync';
 import { PersonaSubmit, resolveEditingPersonaId } from './persona-submit';
 import {
@@ -23,7 +23,7 @@ import { SparklesIcon } from '@/lib/ui';
 
 export default function PersonaPage() {
   return (
-    <Suspense fallback={<PersonaPageSkeleton />}>
+    <Suspense fallback={<RouteLoading />}>
       <PersonaPageContent />
     </Suspense>
   );
@@ -46,7 +46,7 @@ const PersonaPageContent = () => {
   }
 
   if (editingPersonaId !== null && personasQuery.isPending) {
-    return <PersonaPageSkeleton />;
+    return <RouteLoading />;
   }
 
   return (

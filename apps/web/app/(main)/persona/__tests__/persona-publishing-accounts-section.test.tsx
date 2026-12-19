@@ -170,14 +170,15 @@ describe('PersonaPublishingAccountsSection', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<PersonaPublishingAccountsSection personaId="p-1" />);
     await waitFor(() => {
-      expect(screen.queryByTestId('publishing-accounts-loading')).not.toBeInTheDocument();
+      expect(screen.queryByRole('status', { name: 'loading.page' })).not.toBeInTheDocument();
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
-  it('shows a loading skeleton while the defaults load', () => {
+  it('shows a delayed loading status while the defaults load', async () => {
     mockFetchOnce(new Promise(() => {}));
     render(<PersonaPublishingAccountsSection personaId={PERSONA_ID} />);
-    expect(screen.getByTestId('publishing-accounts-loading')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(await screen.findByRole('status', { name: 'loading.page' })).toBeInTheDocument();
   });
 
   it('renders account groups with checkboxes initialized from the GET defaults', async () => {
@@ -274,7 +275,7 @@ describe('PersonaPublishingAccountsSection', () => {
   it('marks the draft unloaded while the stored binding loads', async () => {
     mockFetchOnce(new Promise(() => {}));
     render(<PersonaPublishingAccountsSection personaId={PERSONA_ID} />);
-    expect(screen.getByTestId('publishing-accounts-loading')).toBeInTheDocument();
+    expect(await screen.findByRole('status', { name: 'loading.page' })).toBeInTheDocument();
     await waitFor(() => {
       expect(usePersonaStore.getState().publishingAccountsLoaded).toBe(false);
     });
@@ -645,7 +646,7 @@ describe('PersonaPublishingAccountsSection — draft mode (issue #572)', () => {
     render(<PersonaPublishingAccountsSection />);
 
     expect(screen.getByText('Publishing accounts')).toBeInTheDocument();
-    expect(screen.queryByTestId('publishing-accounts-loading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'loading.page' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('publishing-accounts-save')).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getAllByTestId('account-card-select')).toHaveLength(5);

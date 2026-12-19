@@ -38,9 +38,8 @@ import { DetailHeader } from './detail-header';
 import { DetailNotFound } from './detail-not-found';
 import { PostIdSection } from './post-id-section';
 import { FirstCommentSection } from './first-comment-section';
-import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
+import { RouteLoading } from '@/components/ui/route-loading';
 import { DescriptionSection } from './description-section';
-import { PostDetailSkeleton } from './post-detail-skeleton';
 import { NativeAccountsSection } from './native-accounts-section';
 import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
 
@@ -79,7 +78,7 @@ export default function PostDetailPage() {
   const personaName = slotDetail?.persona?.name
     ?? (personaMissing ? t('posts.noPersona') : t('posts.personaFallback'));
 
-  if (isLoading) return <BoneyardSkeleton name="post-detail" loading fallback={<PostDetailSkeleton />} />;
+  if (isLoading) return <RouteLoading />;
 
   const loadError = postQuery.isError
     ? (postQuery.error instanceof Error ? postQuery.error.message : null)
@@ -100,37 +99,35 @@ export default function PostDetailPage() {
   const statusView = detailStatusView(slot?.status, slot?.dispatch?.nativeYouTubeAt, slotDetail?.schedule.timezone, locale, t);
 
   return (
-    <BoneyardSkeleton name="post-detail" loading={false} fallback={<PostDetailSkeleton />}>
-      <div className="mx-auto max-w-6xl">
-        <DetailHeader
-          title={personaName}
-          canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
+    <div className="mx-auto max-w-6xl">
+      <DetailHeader
+        title={personaName}
+        canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
+        statusLabel={statusView.label}
+        statusStyle={statusView.style}
+        celebrating={celebrating}
+        statusDetail={slot?.publishedAt ? `${t('posts.publishedAtLabel')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}` : null}
+      />
+      {slot && slotDetail && (
+        <SlotDetail
+          slot={slot}
+          accounts={accounts}
+          locale={locale}
+          timezone={slotDetail.schedule.timezone}
+          publishMode={slotDetail.schedule.publishMode}
+          publishLinks={slotDetail.slot.publishLinks ?? []}
+          prompt={slotDetail.prompt}
+          script={slotDetail.script}
+          metrics={slotDetail.metrics}
+          dailyMetrics={slotDetail.dailyMetrics}
+          live={slotDetail.live}
+          providers={slotDetail.schedule.providers}
+          nativeAccounts={slotDetail.nativeAccounts}
+          personaName={personaName}
           statusLabel={statusView.label}
-          statusStyle={statusView.style}
-          celebrating={celebrating}
-          statusDetail={slot?.publishedAt ? `${t('posts.publishedAtLabel')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}` : null}
         />
-        {slot && slotDetail && (
-          <SlotDetail
-            slot={slot}
-            accounts={accounts}
-            locale={locale}
-            timezone={slotDetail.schedule.timezone}
-            publishMode={slotDetail.schedule.publishMode}
-            publishLinks={slotDetail.slot.publishLinks ?? []}
-            prompt={slotDetail.prompt}
-            script={slotDetail.script}
-            metrics={slotDetail.metrics}
-            dailyMetrics={slotDetail.dailyMetrics}
-            live={slotDetail.live}
-            providers={slotDetail.schedule.providers}
-            nativeAccounts={slotDetail.nativeAccounts}
-            personaName={personaName}
-            statusLabel={statusView.label}
-          />
-        )}
-      </div>
-    </BoneyardSkeleton>
+      )}
+    </div>
   );
 }
 

@@ -11,7 +11,7 @@ import { isPersonaKitStep, personaKitHref, type PersonaKitStep } from '@/lib/per
 import PersonaAvatar from '@/components/persona-avatar';
 import { Card } from '@/components/ui/card';
 import { PersonaFormSync } from '../../persona/persona-form-sync';
-import { PersonaPageSkeleton } from '../../persona/persona-page-skeleton';
+import { RouteLoading } from '@/components/ui/route-loading';
 import { PersonaBibleSection, PersonaIdentityCardSection, PersonaMemorySection } from '../../persona/persona-sections';
 import { PersonaPreferencesSection } from '../../persona/persona-preferences-section';
 import { PersonaPublishingAccountsSection } from '../../persona/persona-publishing-accounts-section';
@@ -45,7 +45,7 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
   if (personasQuery.isError) {
     return <PersonaPageError onRetry={async () => { await personasQuery.refetch(); }} isRetrying={personasQuery.isFetching} />;
   }
-  if (personasQuery.isPending) return <PersonaPageSkeleton />;
+  if (personasQuery.isPending) return <RouteLoading />;
   if (!editingPersona) {
     return (
       <div className="py-16 text-center">

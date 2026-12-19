@@ -23,7 +23,6 @@ import {
 import { AccountEmptyState, DayEmptyState, NewPostButton } from './day-section';
 import { DayPosts } from './day-posts';
 import { postsLoadingState } from './loading-state';
-import { CalendarLoadingSkeleton, DayCardsSkeleton } from './loading-skeleton';
 import { PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins } from './post-joins';
 import { PostsCalendar } from './calendar-provider';
 import { useMonthPrefetch } from './use-month-prefetch';
@@ -31,7 +30,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { TriangleAlert } from 'lucide-react';
-import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { SidePanel } from '@/components/ui/side-panel';
 import { OnboardingWizard, OnboardingWizardButton } from './onboarding-wizard';
 const MOBILE_QUERY = '(max-width: 767px)';
@@ -192,7 +191,7 @@ export default function PostsPage() {
 
   const isLoading = rangeQuery.isLoading || joins.isLoading || (askHasAnyPost && hasAnyPostQuery.isLoading);
   const isError = rangeQuery.isError || joins.isError;
-  const { showPageSkeleton, rangePending, dayCardsPending } = postsLoadingState({
+  const { pageLoading, rangePending, dayCardsPending } = postsLoadingState({
     rangeIsLoading: rangeQuery.isLoading,
     rangeIsPlaceholder,
     joinsIsLoading: joins.isLoading,
@@ -201,7 +200,7 @@ export default function PostsPage() {
     accountsLoading: joins.accountsLoading,
     selectedSlotCount: selectedSlots.length,
   });
-  useMonthPrefetch(cursor.year, cursor.month, locale, !showPageSkeleton && !isError);
+  useMonthPrefetch(cursor.year, cursor.month, locale, !pageLoading && !isError);
   const isAccountEmpty = joinsReady && !isLoading && !isError && (joins.scheduleById.size === 0 || neverPosted);
   const loadErrorKey: TranslationKey = rangeQuery.isError ? 'posts.loadErrorCalendar' : 'posts.loadErrorSupporting';
   const handleSelect = useCallback((key: string) => {
@@ -292,104 +291,104 @@ export default function PostsPage() {
       />
       <PostFiltersBar
         filters={{ ...filters, clear: handleClearFilters, hasActiveFilter }}
-        disabled={showPageSkeleton || isAccountEmpty || isError || !joinsReady}
+        disabled={pageLoading || isAccountEmpty || isError || !joinsReady}
         unavailable={isError}
       />
 
       <div className="mt-4 sm:mt-6">
         <div className="min-w-0 flex-1">
-          <BoneyardSkeleton name="posts-calendar" loading={rangeQuery.isLoading} fallback={<CalendarLoadingSkeleton />}>
-            {rangeQuery.isLoading ? null : (
-              <div className="flex flex-col">
-                <div className="min-w-0">
-                  {rangeQuery.data?.truncated === true && (
-                    <p className="mb-3 text-xs text-muted-foreground">{t('posts.calendarTruncated', { count: RANGE_MAX_SLOTS })}</p>
-                  )}
-                  {isError ? (
-                    <div data-calendar-card className="relative max-w-full min-w-0 rounded-xl border border-line bg-card p-2 sm:p-3">
-                      <div
-                        data-calendar-unavailable-frame
-                        data-calendar-load-error
-                        className="flex w-full flex-col items-center justify-center px-4 py-10 text-center sm:px-6"
-                      >
-                        <EmptyState
-                          tone="error"
-                          icon={TriangleAlert}
-                          title={t(loadErrorKey)}
-                          data-calendar-load-error-empty
-                          className="w-full max-w-lg"
-                          action={(
-                            <Button
-                              type="button"
-                              variant="default"
-                              data-load-error-retry
-                              className="min-h-10 px-6 font-semibold"
-                              onClick={handleRefresh}
-                            >
-                              {t('posts.loadErrorRetry')}
-                            </Button>
-                          )}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <PostsCalendar
-                      events={calendarEvents}
-                      date={new Date(cursor.year, cursor.month, 1)}
-                      weekStartsOn={firstWeekday}
-                      locale={locale}
-                      loading={rangeQuery.isFetching}
-                      muted={isAccountEmpty}
-                      todayPressed={!isAccountEmpty && selectedKey === todayKey}
-                      onDateChange={handleCalendarDateChange}
-                      onSelectDay={handlePickDay}
-                      onMonthNavigate={handleMonthNavigate}
-                      onGoToToday={handleGoToToday}
-                    />
-                  )}
-                </div>
-                {!isError && monthNoteKey !== null && (
-                  <p role="status" className="-order-1 mb-3 text-sm font-medium text-muted-foreground">
-                    {t(monthNoteKey, { month: monthLabel })}
-                  </p>
+          <DeferredLoading loading={rangeQuery.isLoading} label={t('posts.loadingPosts')}>
+            <div className="flex flex-col">
+              <div className="min-w-0">
+                {rangeQuery.data?.truncated === true && (
+                  <p className="mb-3 text-xs text-muted-foreground">{t('posts.calendarTruncated', { count: RANGE_MAX_SLOTS })}</p>
                 )}
-                {!isError && showInlineSection ? (
-                  <section
-                    ref={daySectionRef}
-                    aria-live="polite"
-                    className={cn('min-w-0 scroll-mt-4', isMobile ? 'order-2 mt-4 pb-24' : '-order-1 mb-4')}
-                  >
-                    {isAccountEmpty ? (
-                      <>
-                        <h2 className="text-base font-bold tracking-[-0.01em] text-primary">
-                          {t('posts.calendarMonthHeading', { month: monthLabel })}
-                        </h2>
-                        <div className="mt-3">
-                          <AccountEmptyState />
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <h2 className="flex min-h-10 flex-col justify-center gap-0.5 text-base font-bold tracking-[-0.01em] text-primary">
-                          {selectedDayHeading === null ? (
-                            t('posts.calendarMonthHeading', { month: monthLabel })
-                          ) : (
-                            <>
-                              <span>{selectedDayHeading}</span>
-                              {selectedSlots.length > 0 && (
-                                <span className="text-sm font-semibold text-muted-foreground">{dayCount}</span>
-                              )}
-                            </>
-                          )}
-                        </h2>
-                        <div className="mt-3">{emptyStatePending ? <DayCardsSkeleton /> : dayCards}</div>
-                      </>
-                    )}
-                  </section>
-                ) : null}
+                {isError ? (
+                  <div data-calendar-card className="relative max-w-full min-w-0 rounded-xl border border-line bg-card p-2 sm:p-3">
+                    <div
+                      data-calendar-unavailable-frame
+                      data-calendar-load-error
+                      className="flex w-full flex-col items-center justify-center px-4 py-10 text-center sm:px-6"
+                    >
+                      <EmptyState
+                        tone="error"
+                        icon={TriangleAlert}
+                        title={t(loadErrorKey)}
+                        data-calendar-load-error-empty
+                        className="w-full max-w-lg"
+                        action={(
+                          <Button
+                            type="button"
+                            variant="default"
+                            data-load-error-retry
+                            className="min-h-10 px-6 font-semibold"
+                            onClick={handleRefresh}
+                          >
+                            {t('posts.loadErrorRetry')}
+                          </Button>
+                        )}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <PostsCalendar
+                    events={calendarEvents}
+                    date={new Date(cursor.year, cursor.month, 1)}
+                    weekStartsOn={firstWeekday}
+                    locale={locale}
+                    loading={rangeQuery.isFetching}
+                    muted={isAccountEmpty}
+                    todayPressed={!isAccountEmpty && selectedKey === todayKey}
+                    onDateChange={handleCalendarDateChange}
+                    onSelectDay={handlePickDay}
+                    onMonthNavigate={handleMonthNavigate}
+                    onGoToToday={handleGoToToday}
+                  />
+                )}
               </div>
-            )}
-          </BoneyardSkeleton>
+              {!isError && monthNoteKey !== null && (
+                <p role="status" className="-order-1 mb-3 text-sm font-medium text-muted-foreground">
+                  {t(monthNoteKey, { month: monthLabel })}
+                </p>
+              )}
+              {!isError && showInlineSection ? (
+                <section
+                  ref={daySectionRef}
+                  aria-live="polite"
+                  className={cn('min-w-0 scroll-mt-4', isMobile ? 'order-2 mt-4 pb-24' : '-order-1 mb-4')}
+                >
+                  {isAccountEmpty ? (
+                    <>
+                      <h2 className="text-base font-bold tracking-[-0.01em] text-primary">
+                        {t('posts.calendarMonthHeading', { month: monthLabel })}
+                      </h2>
+                      <div className="mt-3">
+                        <AccountEmptyState />
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <h2 className="flex min-h-10 flex-col justify-center gap-0.5 text-base font-bold tracking-[-0.01em] text-primary">
+                        {selectedDayHeading === null ? (
+                          t('posts.calendarMonthHeading', { month: monthLabel })
+                        ) : (
+                          <>
+                            <span>{selectedDayHeading}</span>
+                            {selectedSlots.length > 0 && (
+                              <span className="text-sm font-semibold text-muted-foreground">{dayCount}</span>
+                            )}
+                          </>
+                        )}
+                      </h2>
+                      <div className="mt-3">
+                        <DeferredLoading loading={emptyStatePending} label={t('posts.loadingPosts')} className="py-6">{dayCards}</DeferredLoading>
+                      </div>
+                    </>
+                  )}
+                </section>
+              ) : null}
+            </div>
+          </DeferredLoading>
         </div>
       </div>
       {!isMobile && !isError && selectedDayHeading !== null && (

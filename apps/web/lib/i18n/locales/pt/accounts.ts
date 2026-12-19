@@ -11,6 +11,7 @@ export const accountsI18nPt = {
   youtubeConnectHint: 'O envio de vídeos exige uma conta Google autenticada com permissão de upload.',
   connectGoogle: 'Conectar com o Google',
   connectInstagram: 'Conectar com o Instagram',
+  loading: 'Carregando contas…',
   loadError: 'Não foi possível carregar as contas.',
   tryAgain: 'Tentar novamente',
   starting: 'Iniciando…',
