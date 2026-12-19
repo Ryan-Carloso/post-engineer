@@ -44,14 +44,6 @@ const STALE_PHRASES: ReadonlyArray<{ file: string; phrases: readonly string[] }>
     phrases: ['se publicar precisa da sua aprovação', 'Edite as personas e o modo de aprovação'],
   },
   {
-    file: 'apps/web/lib/i18n/locales/en/approval-review.ts',
-    phrases: ['created with an API key in approval mode'],
-  },
-  {
-    file: 'apps/web/lib/i18n/locales/pt/approval-review.ts',
-    phrases: ['criados por chave de API em modo de aprovação'],
-  },
-  {
     file: 'apps/web/lib/mcp-install-prompt.ts',
     phrases: [
       'personas (action: create)',
@@ -92,7 +84,6 @@ describe('issue 1049 stale copy is gone', () => {
       expect(enDictionary.personaPipeline[key]).toBeTruthy();
       expect(ptDictionary.personaPipeline[key]).toBeTruthy();
     }
-    expect(enDictionary.personaPipeline.setupRecipeGateOwnerOnly).not.toContain('PIPELINE_GATE_OWNER_ONLY');
   });
 
   it('landing FAQ carries the pipeline entry in EN and PT', () => {
@@ -107,9 +98,9 @@ describe('issue 1049 stale copy is gone', () => {
   it('AGENTS.md carries the exact new sentences and not the old one', () => {
     const agents = readRepoFile('AGENTS.md');
     expect(agents).toContain(
-      'new personas are created with a saved template pipeline; a persona with no saved graph publishes freely until saved',
+      'Publishing is always automatic',
     );
-    expect(agents).not.toContain('; a persona with no saved graph publishes freely.');
+    expect(agents).not.toContain('human_approval');
     expect(agents).toContain('legacyPromptKind');
     expect(agents).toContain('legacyPipelineTemplate');
     expect(agents).toContain('2026-12-15');

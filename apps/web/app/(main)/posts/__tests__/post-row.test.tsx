@@ -88,7 +88,6 @@ describe('PostRow layout', () => {
 describe('PostRow status', () => {
   it.each([
     ['ready', 'posts.groupScheduled'],
-    ['awaiting_approval', 'posts.groupScheduled'],
     ['publishing', 'posts.groupScheduled'],
     ['published', 'posts.groupPublished'],
     ['failed', 'posts.groupFailed'],
@@ -125,4 +124,3 @@ describe('PostRow failure', () => {
     expect(screen.queryByText('posts.cardFailedPermanent')).not.toBeInTheDocument();
   });
 });
-

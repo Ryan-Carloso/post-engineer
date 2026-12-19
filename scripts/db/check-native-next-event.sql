@@ -124,8 +124,8 @@ set publish_not_before = '2030-01-01T10:20:00Z'
 where id = 'e0000000-0000-4000-8000-000000000001';
 select pg_temp.expect_value($$select (dispatch_at = '2030-01-01T10:20:00Z')::text from public.scheduled_posts where id = 'e0000000-0000-4000-8000-000000000001'$$, 'true', 'a retry floor after the publish time wins for an alarm account');
 
-update public.scheduled_posts set status = 'awaiting_approval', publish_not_before = null
+update public.scheduled_posts set status = 'cancelled', publish_not_before = null
 where id = 'e0000000-0000-4000-8000-000000000001';
-select pg_temp.expect_value($$select coalesce(dispatch_at::text, 'null') from public.scheduled_posts where id = 'e0000000-0000-4000-8000-000000000001'$$, 'null', 'a held slot has no wake-up');
+select pg_temp.expect_value($$select coalesce(dispatch_at::text, 'null') from public.scheduled_posts where id = 'e0000000-0000-4000-8000-000000000001'$$, 'null', 'a cancelled slot has no wake-up');
 
 rollback;

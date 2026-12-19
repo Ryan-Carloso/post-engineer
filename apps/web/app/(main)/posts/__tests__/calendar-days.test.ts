@@ -88,7 +88,6 @@ describe('calendar groups and day counts', () => {
   it('maps every real slot status to a group', () => {
     expect(calendarGroupOf('publishing')).toBe('scheduled');
     expect(calendarGroupOf('ready')).toBe('scheduled');
-    expect(calendarGroupOf('awaiting_approval')).toBe('scheduled');
     expect(calendarGroupOf('published')).toBe('published');
     expect(calendarGroupOf('failed')).toBe('failed');
   });

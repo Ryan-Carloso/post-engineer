@@ -136,7 +136,6 @@ export function buildSetupRecipe(input: SetupRecipeInput): string {
   }
 
   lines.push(fill(strings.setupRecipePromptsLine, { kind: input.promptKind }));
-  lines.push(strings.setupRecipeGateLine);
   lines.push('', strings.setupRecipeMcpHeading, input.mcpInstallSnippet);
   return lines.join('\n');
 }

@@ -41,8 +41,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 });
 
 const retrySlotState = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isError: false }));
-vi.mock('@/lib/api-approval', () => ({
-  useApproveSlotMutation: vi.fn(),
+vi.mock('@/lib/api-slot-retry', () => ({
   useRetrySlotMutation: () => retrySlotState,
   RETRY_SLOT_MUTATION_KEY: ['retry-slot'],
 }));
@@ -78,8 +77,6 @@ vi.mock('@/lib/ui', () => ({
   INPUT_CLASS: 'input-class',
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
   ExternalLinkIcon: () => <span data-testid="icon-external-link" />,
-  GoogleIcon: () => <span data-testid="icon-google" />,
-  InstagramIcon: () => <span data-testid="icon-instagram" />,
 }));
 
 vi.mock('@/lib/i18n/provider', () => {
@@ -105,7 +102,6 @@ import { useParams } from 'next/navigation';
 import { useI18n } from '@/lib/i18n/provider';
 import { useRescheduleSlotMutation } from '@/lib/api-slot-reschedule';
 import { useUpdateFirstCommentMutation } from '@/lib/api-first-comment';
-import { useApproveSlotMutation } from '@/lib/api-approval';
 
 const SLOT_SCHEDULE = {
   id: 's1',
@@ -244,13 +240,6 @@ function mockMutations() {
       options?.onSuccess?.();
     }),
     mutateAsync: vi.fn().mockResolvedValue(undefined),
-    isPending: false,
-    isError: false,
-    error: null,
-  } as never);
-  vi.mocked(useApproveSlotMutation).mockReturnValue({
-    mutate: vi.fn(),
-    mutateAsync: vi.fn().mockResolvedValue('ready'),
     isPending: false,
     isError: false,
     error: null,
@@ -515,7 +504,7 @@ describe('PostDetailPage', () => {
     mockQueries({
       slot: slotPayload({
         id: 'u1',
-        status: 'awaiting_approval',
+        status: 'ready',
         media: { kind: 'upload', url: 'https://signed.test/clip.mp4', contentType: 'video/mp4' },
         publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
       }),
@@ -840,64 +829,6 @@ describe('PostDetailPage', () => {
     expect(screen.queryByTestId('detail-header-edit')).not.toBeInTheDocument();
   });
 
-  it('offers delete but no edit on an awaiting_approval slot', () => {
-    mockQueries({
-      slot: slotPayload({ id: 'a1', status: 'awaiting_approval' }),
-    });
-    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
-    render(<DetailPage />);
-
-    expect(screen.queryByTestId('detail-header-edit')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
-  });
-
-  it('approves an awaiting_approval slot from the detail page', async () => {
-    mockQueries({
-      slot: slotPayload({ id: 'a1', status: 'awaiting_approval' }),
-    });
-    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
-    const user = userEvent.setup();
-    render(<DetailPage />);
-
-    expect(screen.getByRole('region', { name: 'posts.approvalTitle' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'posts.approvalApprove' }));
-
-    const mutate = vi.mocked(useApproveSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
-    expect(mutate).toHaveBeenCalledWith('a1');
-  });
-
-  it('shows no approve action on a slot that is not awaiting approval', () => {
-    render(<DetailPage />);
-
-    expect(screen.queryByRole('region', { name: 'posts.approvalTitle' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'posts.approvalApprove' })).not.toBeInTheDocument();
-  });
-
-  it('disables approve and explains the expired time on a past awaiting_approval slot', () => {
-    mockQueries({
-      slot: slotPayload({ id: 'a1', status: 'awaiting_approval', slotAt: '2020-01-01T10:00:00.000Z' }),
-    });
-    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
-    render(<DetailPage />);
-
-    expect(screen.getByTestId('detail-approval-expired')).toHaveTextContent('posts.approvalExpired');
-    expect(screen.getByRole('button', { name: 'posts.approvalApprove' })).toBeDisabled();
-  });
-
-  it('keeps a past ASAP hold approvable from the detail page', () => {
-    mockQueries({
-      slot: slotPayload(
-        { id: 'a1', status: 'awaiting_approval', slotAt: '2020-01-01T10:00:00.000Z' },
-        { schedule: { ...SLOT_SCHEDULE, publishMode: 'asap' } },
-      ),
-    });
-    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
-    render(<DetailPage />);
-
-    expect(screen.queryByTestId('detail-approval-expired')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.approvalApprove' })).toBeEnabled();
-  });
-
   it('does not offer reschedule on a failed slot whose media expired', () => {
     mockQueries({
       slot: slotPayload({ id: 'r2', status: 'failed', retry: 'media_expired' }),
@@ -1129,7 +1060,6 @@ describe('PostDetailPage — post identity', () => {
       vi.useRealTimers();
     }
   });
-
 });
 
 describe('PostDetailPage — status badge', () => {
@@ -1169,7 +1099,6 @@ describe('PostDetailPage — status badge', () => {
     render(<DetailPage />);
     expect(screen.queryByTestId('published-success')).toBeNull();
   });
-
 });
 
 describe('PostDetailPage — first comment', () => {

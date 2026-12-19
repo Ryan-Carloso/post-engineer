@@ -6,12 +6,11 @@ import {
   VIDEO_SCRIPT_IN_PRODUCTION,
   VIDEO_SCRIPT_LIFECYCLE,
   videoScriptReachableFrom,
-  type VideoScriptStatus,
 } from '@/lib/contracts/video-script-lifecycle';
 import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts-limits';
 
 const root = findRepoRoot(import.meta.url);
-const migration = readFileSync(join(root, 'supabase', 'migrations', '098_video-scripts.sql'), 'utf8');
+const migration = readFileSync(join(root, 'supabase', 'migrations', '146_remove-approval.sql'), 'utf8');
 
 function statusesAfter(marker: string): string[] {
   const from = migration.indexOf(marker);
@@ -22,48 +21,24 @@ function statusesAfter(marker: string): string[] {
 
 describe('video script statuses have one source', () => {
   it('matches the table check constraint exactly', () => {
-    expect([...statusesAfter("check (status in (")].sort()).toEqual([...VIDEO_SCRIPT_STATUSES].sort());
+    expect([...statusesAfter('check (status in (')].sort()).toEqual([...VIDEO_SCRIPT_STATUSES].sort());
   });
 
-  it('starts as a draft and ends as used', () => {
-    expect(VIDEO_SCRIPT_LIFECYCLE.initial).toBe('draft');
-    expect(VIDEO_SCRIPT_LIFECYCLE.terminals).toEqual(['used']);
-  });
-});
-
-describe('video script review matches review_video_script', () => {
-  it('approves only from draft or rejected', () => {
-    const approvable = statusesAfter("p_decision = 'approve' and script.status in (");
-    expect(approvable.sort()).toEqual(['draft', 'rejected']);
-    for (const status of approvable) {
-      expect(VIDEO_SCRIPT_LIFECYCLE.canTransition(status as VideoScriptStatus, 'approved')).toBe(true);
-    }
-  });
-
-  it('rejects only from draft or approved', () => {
-    const rejectable = statusesAfter("p_decision = 'reject' and script.status in (");
-    expect(rejectable.sort()).toEqual(['approved', 'draft']);
-    for (const status of rejectable) {
-      expect(VIDEO_SCRIPT_LIFECYCLE.canTransition(status as VideoScriptStatus, 'rejected')).toBe(true);
-    }
-  });
-
-  it('refuses a review decision the lifecycle does not declare', () => {
-    expect(VIDEO_SCRIPT_LIFECYCLE.canTransition('in_production', 'rejected')).toBe(false);
-    expect(VIDEO_SCRIPT_LIFECYCLE.canTransition('used', 'approved')).toBe(false);
-    expect(VIDEO_SCRIPT_LIFECYCLE.canTransition('draft', 'in_production')).toBe(false);
+  it('starts ready for a video and ends as used or discarded', () => {
+    expect(VIDEO_SCRIPT_LIFECYCLE.initial).toBe('ready');
+    expect(VIDEO_SCRIPT_LIFECYCLE.terminals).toEqual(['used', 'discarded']);
   });
 });
 
 describe('video script production moves', () => {
-  it('claims only an approved script', () => {
+  it('claims only a ready script', () => {
     expect(migration).toContain("set status = 'in_production'");
-    expect(migration).toContain("and script.status = 'approved'");
-    expect(VIDEO_SCRIPT_LIFECYCLE.previousStates('in_production')).toEqual(['approved']);
+    expect(migration).toContain("and script.status = 'ready'");
+    expect(VIDEO_SCRIPT_LIFECYCLE.previousStates('in_production')).toEqual(['ready']);
   });
 
-  it('releases an in-production script back to approved', () => {
-    expect(VIDEO_SCRIPT_LIFECYCLE.canTransition(VIDEO_SCRIPT_IN_PRODUCTION, 'approved')).toBe(true);
+  it('releases an in-production script back to the queue', () => {
+    expect(VIDEO_SCRIPT_LIFECYCLE.canTransition(VIDEO_SCRIPT_IN_PRODUCTION, 'ready')).toBe(true);
   });
 
   it('marks a script used only from production', () => {
@@ -80,8 +55,8 @@ describe('video script production moves', () => {
 
 describe('videoScriptReachableFrom', () => {
   it('reports where a script can go next', () => {
-    expect(videoScriptReachableFrom('draft')).toEqual(['approved', 'rejected']);
-    expect(videoScriptReachableFrom('rejected')).toEqual(['approved']);
+    expect(videoScriptReachableFrom('ready')).toEqual(['in_production']);
+    expect(videoScriptReachableFrom('discarded')).toEqual([]);
     expect(videoScriptReachableFrom('used')).toEqual([]);
   });
 

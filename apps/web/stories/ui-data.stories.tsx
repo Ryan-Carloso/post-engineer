@@ -9,7 +9,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import McpDocsSection from '@/components/ui/mcp-docs-section';
 import { PricingContactCard } from '@/components/ui/pricing-contact';
 import { RetentionCurveChart } from '@/components/ui/retention-curve-chart';
-import { ScriptReviewCard } from '@/components/ui/script-review-card';
+import { ScriptCard } from '@/components/ui/script-card';
 import TextDiffView from '@/components/ui/text-diff-view';
 import VersionBadge from '@/components/ui/version-badge';
 import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';
@@ -148,21 +148,19 @@ const SCRIPT: VideoScript = {
   scene: { outfit: { top: 'linho branco' }, lighting: 'soft_daylight', framing: 'waist_up' },
   sources: [{ url: 'https://news.example.com/sono', title: 'Estudo do sono', excerpt: 'adultos dormindo sete horas relatam' }],
   sourcesVerifiedAt: new Date(Date.now() - 60000).toISOString(),
-  status: 'draft',
-  reviewNote: null,
+  status: 'ready',
+  releaseNote: null,
   createdAt: new Date(Date.now() - 120000).toISOString(),
-  reviewedAt: null,
   claimedAt: null,
 };
 
-export const ScriptReviewStory: StoryObj = {
-  name: 'ScriptReviewCard',
+export const ScriptCardStory: StoryObj = {
+  name: 'ScriptCard',
   render: () => (
     <div style={{ maxWidth: 640 }}>
-      <ScriptReviewCard
+      <ScriptCard
         script={SCRIPT}
         personaName="Ana"
-        pending={false}
         listen={{
           languageOptions: [
             { value: 'pt-BR', label: 'Português (Brasil)' },
@@ -175,7 +173,6 @@ export const ScriptReviewStory: StoryObj = {
           onListen: () => undefined,
           onStop: () => undefined,
         }}
-        onDecide={() => undefined}
       />
     </div>
   ),

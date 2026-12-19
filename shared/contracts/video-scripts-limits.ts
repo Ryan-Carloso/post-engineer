@@ -1,5 +1,4 @@
-export const VIDEO_SCRIPT_STATUSES = ['draft', 'approved', 'rejected', 'in_production', 'used'] as const;
-export const VIDEO_SCRIPT_DECISIONS = ['approve', 'reject'] as const;
+export const VIDEO_SCRIPT_STATUSES = ['ready', 'in_production', 'used', 'discarded'] as const;
 
 export const VIDEO_SCRIPT_TITLE_MAX = 120;
 export const VIDEO_SCRIPT_HOOK_MAX = 300;

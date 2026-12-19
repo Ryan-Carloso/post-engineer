@@ -6,7 +6,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: () => serviceClient.current,
 }));
 
-import { listGateItemsForOwner, listItemsForOwner } from '@/lib/pipeline-items-list';
+import { listItemsForOwner } from '@/lib/pipeline-items-list';
 
 type Row = Record<string, unknown>;
 
@@ -93,8 +93,6 @@ function itemRow(overrides: Row = {}): Row {
     status: 'ready',
     claim_expires_at: null,
     claim_token: null,
-    loop_count: 0,
-    reject_comments: [],
     output: { text: 'hello' },
     created_at: '2025-01-01T00:00:00.000Z',
     user_id: 'user-1',
@@ -186,93 +184,3 @@ describe('listItemsForOwner', () => {
   });
 });
 
-const NOW = Date.parse('2026-01-02T00:00:00.000Z');
-
-function makeGateSupabase(rows: Row[], error: { message: string } | null = null) {
-  const rpc = vi.fn(async () => ({ data: error === null ? rows : null, error }));
-  serviceClient.current = { rpc } as unknown as SupabaseClient;
-  return rpc;
-}
-
-describe('listGateItemsForOwner', () => {
-  it('answers the gate items the exact-version rpc returns, with label and overdue', async () => {
-    const rpc = makeGateSupabase([
-      itemRow({
-        node_id: 'node-gate',
-        node_label: 'Revisão do dono',
-        created_at: '2025-12-31T20:00:00.000Z',
-        output: { text: 'ready text', links: ['https://x.invalid/a'] },
-      }),
-    ]);
-
-    const response = await listGateItemsForOwner('user-1', 50, ROUTE, NOW);
-    const body = await response.json();
-
-    expect(rpc).toHaveBeenCalledWith('list_gate_items', { p_user_id: 'user-1', p_limit: 50 });
-    expect(response.status).toBe(200);
-    expect(body.items).toHaveLength(1);
-    expect(body.items[0]).toMatchObject({
-      id: '33333333-3333-4333-8333-333333333333',
-      personaId: PERSONA,
-      pipelineSlug: 'default',
-      nodeId: 'node-gate',
-      nodeLabel: 'Revisão do dono',
-      overdue: true,
-      output: { text: 'ready text', links: ['https://x.invalid/a'] },
-    });
-  });
-
-  it('marks an item younger than a day as not overdue', async () => {
-    makeGateSupabase([itemRow({ node_id: 'node-gate', node_label: null, pipeline_slug: undefined, created_at: '2026-01-01T12:00:00.000Z' })]);
-
-    const response = await listGateItemsForOwner('user-1', 50, ROUTE, NOW);
-    const body = await response.json();
-
-    expect(body.items[0].overdue).toBe(false);
-    expect(body.items[0].nodeLabel).toBeNull();
-    expect(body.items[0].pipelineSlug).toBeNull();
-  });
-
-  it('pairs gate metadata with its own row when an unreadable row comes first', async () => {
-    makeGateSupabase([
-      { junk: true },
-      itemRow({
-        node_id: 'node-gate',
-        node_label: 'Revisão do dono',
-        pipeline_slug: 'promo',
-        created_at: '2026-01-01T12:00:00.000Z',
-      }),
-    ]);
-
-    const response = await listGateItemsForOwner('user-1', 50, ROUTE, NOW);
-    const body = await response.json();
-
-    expect(body.items).toHaveLength(1);
-    expect(body.items[0]).toMatchObject({
-      id: '33333333-3333-4333-8333-333333333333',
-      pipelineSlug: 'promo',
-      nodeLabel: 'Revisão do dono',
-      overdue: false,
-    });
-  });
-
-  it('answers nothing when no item waits at a gate', async () => {
-    makeGateSupabase([]);
-
-    const response = await listGateItemsForOwner('user-1', 50, ROUTE, NOW);
-    const body = await response.json();
-
-    expect(response.status).toBe(200);
-    expect(body.items).toEqual([]);
-  });
-
-  it('answers 500 when the gate rpc fails', async () => {
-    makeGateSupabase([], { message: 'items down' });
-
-    const response = await listGateItemsForOwner('user-1', 50, ROUTE, NOW);
-    const body = await response.json();
-
-    expect(response.status).toBe(500);
-    expect(body.error).toBe('Failed to load the pipeline items.');
-  });
-});

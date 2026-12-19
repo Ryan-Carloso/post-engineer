@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NotFoundView } from '@/components/not-found-view';
-import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
+import { PROVIDER_LABEL_KEYS } from '@/components/provider-icon';
 import { BETA_SEATS } from '@/lib/beta-limits';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import { dictionaries } from '@/lib/i18n';
@@ -35,7 +35,7 @@ const pt = notFoundStringsPt.notFound;
 const en = notFoundStringsEn.notFound;
 
 function networksLine(locale: 'en' | 'pt'): string {
-  return `${PUBLIC_PROVIDERS.map((provider) => dictionaries[locale].accounts[PROVIDER_BRANDS[provider].labelKey.slice('accounts.'.length) as keyof typeof dictionaries.pt.accounts]).join(', ')}.`;
+  return `${PUBLIC_PROVIDERS.map((provider) => dictionaries[locale].accounts[PROVIDER_LABEL_KEYS[provider].slice('accounts.'.length) as keyof typeof dictionaries.pt.accounts]).join(', ')}.`;
 }
 
 describe('NotFoundView', () => {

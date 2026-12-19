@@ -16,12 +16,10 @@ export const PIPELINE_NODE_TYPES = [
   'review',
   'edit',
   'custom',
-  'human_approval',
   'schedule',
 ] as const;
-const PIPELINE_EDGE_KINDS = ['forward', 'reject'] as const;
+const PIPELINE_EDGE_KINDS = ['forward'] as const;
 export const PIPELINE_ITEM_STATUSES = ['ready', 'claimed', 'done', 'failed'] as const;
-export const PIPELINE_DEFAULT_MAX_LOOPS = 3;
 const PIPELINE_MIN_NODES = 2;
 export const PIPELINE_DEFAULT_CLAIM_LEASE_MINUTES = 15;
 const PIPELINE_CLAIM_LEASE_MAX_MINUTES = 1440;
@@ -33,7 +31,6 @@ const PIPELINE_INSTRUCTIONS_MAX = 2000;
 const PIPELINE_ROUTINE_COUNT_MAX = 100;
 const ROUTINE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PIPELINE_OUTPUT_MAX = 20000;
-const PIPELINE_REJECT_COMMENT_MAX = 1000;
 export const PIPELINE_GRAPH_MAX_BYTES = 65536;
 export const PIPELINE_BODY_MAX_BYTES = 262144;
 
@@ -45,9 +42,7 @@ export type PipelineGraphIssue =
   | 'schedule_missing'
   | 'dangling_edge'
   | 'forward_cycle'
-  | 'unbounded_cycle'
   | 'parallel_branch'
-  | 'reject_target'
   | 'unreachable'
   | 'custom_label'
   | 'min_nodes'
@@ -75,8 +70,6 @@ export const PipelineNodeConfigSchema = z.strictObject({
   tool: plainText(0, PIPELINE_TOOL_MAX),
   claimLeaseMinutes: z.number().int().min(1).max(PIPELINE_CLAIM_LEASE_MAX_MINUTES),
   captions: z.boolean(),
-  rejectTargetId: nodeId.optional(),
-  maxLoops: z.number().int().min(1).max(20).optional(),
   label: plainText(1, PIPELINE_LABEL_MAX).optional(),
   instructions: plainText(0, PIPELINE_INSTRUCTIONS_MAX).optional(),
   routine: PipelineRoutineSchema.optional(),
@@ -137,8 +130,6 @@ export const PipelinePayloadListSchema = z.array(PipelinePayloadSchema).min(1).m
 
 export type PipelinePayload = z.infer<typeof PipelinePayloadSchema>;
 
-export const PipelineRejectCommentSchema = plainText(1, PIPELINE_REJECT_COMMENT_MAX);
-
 export type PipelineNode = z.infer<typeof PipelineNodeSchema>;
 type PipelineEdge = z.infer<typeof PipelineEdgeSchema>;
 export type PersonaPipelineGraph = z.infer<typeof PersonaPipelineGraphSchema>;
@@ -166,7 +157,6 @@ function directed(edges: readonly PipelineEdge[]): Directed {
   const forwardOut = new Map<string, string[]>();
   const forwardIn = new Map<string, string[]>();
   for (const edge of edges) {
-    if (edge.kind !== 'forward') continue;
     const out = forwardOut.get(edge.source) ?? [];
     out.push(edge.target);
     forwardOut.set(edge.source, out);
@@ -210,40 +200,6 @@ function walkForward(startId: string, forwardOut: Map<string, string[]>): { orde
   return { order };
 }
 
-function cycleMissesReject(nodeIds: readonly string[], edges: readonly PipelineEdge[]): boolean {
-  const adjacency = new Map<string, Array<{ target: string; kind: PipelineEdge['kind'] }>>();
-  for (const id of nodeIds) adjacency.set(id, []);
-  for (const edge of edges) adjacency.get(edge.source)?.push({ target: edge.target, kind: edge.kind });
-  const color = new Map<string, 'open' | 'done'>();
-  const stack: Array<{ id: string; kind: PipelineEdge['kind'] | null }> = [];
-
-  function visit(id: string): boolean {
-    color.set(id, 'open');
-    for (const next of adjacency.get(id) ?? []) {
-      stack.push({ id: next.target, kind: next.kind });
-      const state = color.get(next.target);
-      if (state === 'open') {
-        const start = stack.findIndex((frame) => frame.id === next.target);
-        const cycle = stack.slice(start);
-        if (cycle.every((frame) => frame.kind !== 'reject')) return true;
-      } else if (state !== 'done' && visit(next.target)) {
-        return true;
-      }
-      stack.pop();
-    }
-    color.set(id, 'done');
-    return false;
-  }
-
-  for (const id of nodeIds) {
-    if (color.has(id)) continue;
-    stack.push({ id, kind: null });
-    if (visit(id)) return true;
-    stack.pop();
-  }
-  return false;
-}
-
 function structuralIssue(graph: PersonaPipelineGraph): PipelineGraphIssue | null {
   const nodeIds = graph.nodes.map((node) => node.id);
   if (new Set(nodeIds).size !== nodeIds.length) return 'invalid';
@@ -276,43 +232,7 @@ function structuralIssue(graph: PersonaPipelineGraph): PipelineGraphIssue | null
   const terminal = graph.nodes.find((node) => node.id === walked.order[walked.order.length - 1]);
   if (schedules.length === 0 || terminal?.type !== 'schedule') return 'schedule_missing';
   if (schedules.some((node) => (forwardOut.get(node.id) ?? []).length > 0)) return 'schedule_missing';
-  const order = new Map(walked.order.map((id, index) => [id, index]));
-  for (const node of graph.nodes) {
-    const rejects = graph.edges.filter((edge) => edge.kind === 'reject' && edge.source === node.id);
-    if (node.type !== 'human_approval') {
-      if (node.config.rejectTargetId !== undefined || node.config.maxLoops !== undefined || rejects.length > 0) return 'reject_target';
-      continue;
-    }
-    if (node.config.rejectTargetId === undefined) {
-      if (rejects.length > 0 || node.config.maxLoops !== undefined) return 'reject_target';
-      continue;
-    }
-    const targetIndex = order.get(node.config.rejectTargetId);
-    const sourceIndex = order.get(node.id);
-    if (
-      rejects.length !== 1 ||
-      rejects[0]?.target !== node.config.rejectTargetId ||
-      targetIndex === undefined ||
-      sourceIndex === undefined ||
-      targetIndex >= sourceIndex
-    ) {
-      return 'reject_target';
-    }
-  }
-  if (cycleMissesReject(nodeIds, graph.edges)) return 'unbounded_cycle';
   return null;
-}
-
-function withLoopCaps(graph: PersonaPipelineGraph): PersonaPipelineGraph {
-  return {
-    nodes: graph.nodes.map((node) => {
-      if (node.type !== 'human_approval' || node.config.rejectTargetId === undefined || node.config.maxLoops !== undefined) {
-        return node;
-      }
-      return { ...node, config: { ...node.config, maxLoops: PIPELINE_DEFAULT_MAX_LOOPS } };
-    }),
-    edges: graph.edges,
-  };
 }
 
 function legacySingleSchedule(graph: PersonaPipelineGraph): boolean {
@@ -325,10 +245,10 @@ export function parsePersonaPipelineGraph(value: unknown, allowLegacySingleSched
   }
   const parsed = PersonaPipelineGraphSchema.safeParse(value);
   if (!parsed.success) return zodIssue(parsed.error);
-  if (allowLegacySingleSchedule && legacySingleSchedule(parsed.data)) return { ok: true, value: withLoopCaps(parsed.data) };
+  if (allowLegacySingleSchedule && legacySingleSchedule(parsed.data)) return { ok: true, value: parsed.data };
   const issue = structuralIssue(parsed.data);
   if (issue !== null) return graphError(issue);
-  return { ok: true, value: withLoopCaps(parsed.data) };
+  return { ok: true, value: parsed.data };
 }
 
 const PipelineItemSchema = z.object({
@@ -341,8 +261,6 @@ const PipelineItemSchema = z.object({
   status: z.enum(PIPELINE_ITEM_STATUSES),
   claimExpiresAt: z.string().nullable(),
   claimToken: z.string().uuid().nullable(),
-  loopCount: z.number().int(),
-  rejectComments: z.array(z.unknown()),
   output: z.unknown().nullable(),
   createdAt: z.string(),
 });

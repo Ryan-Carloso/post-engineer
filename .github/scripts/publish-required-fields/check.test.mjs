@@ -284,6 +284,6 @@ test('the repository passes with every exemption justified', () => {
   assert.ok(sinks.length >= 10);
   const insertFiles = sinks.filter((sink) => sink.kind === 'scheduled-posts-insert').map((sink) => sink.file);
   assert.ok(insertFiles.includes('apps/web/app/api/media/publish-existing/route.ts'));
-  assert.ok(insertFiles.includes('apps/web/app/api/media/publish-existing/asap-hold.ts'));
+  assert.ok(insertFiles.includes('apps/web/app/api/media/publish-existing/asap-queue.ts'));
   assert.ok(insertFiles.includes('apps/web/app/api/videos/publish-by-id/direct-slot.ts'));
 });

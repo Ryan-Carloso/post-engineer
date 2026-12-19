@@ -836,18 +836,12 @@
                 {
                     "name": "status",
                     "type": "text",
-                    "default": "'draft'::text",
+                    "default": "'ready'::text",
                     "notNull": true
                 },
                 {
-                    "name": "review_note",
+                    "name": "release_note",
                     "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "reviewed_at",
-                    "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
                 },
@@ -895,11 +889,11 @@
                 "video_scripts_hook_check": "CHECK (((char_length(hook) >= 1) AND (char_length(hook) <= 300)))",
                 "video_scripts_scene_check": "CHECK ((jsonb_typeof(scene) = 'object'::text))",
                 "video_scripts_title_check": "CHECK (((char_length(title) >= 1) AND (char_length(title) <= 120)))",
-                "video_scripts_status_check": "CHECK ((status = ANY (ARRAY['draft'::text, 'approved'::text, 'rejected'::text, 'in_production'::text, 'used'::text])))",
+                "video_scripts_status_check": "CHECK ((status = ANY (ARRAY['ready'::text, 'in_production'::text, 'used'::text, 'discarded'::text])))",
                 "video_scripts_sources_shape": "CHECK (((jsonb_typeof(sources) = 'array'::text) AND (jsonb_array_length(sources) <= 10)))",
                 "video_scripts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
-                "video_scripts_review_note_check": "CHECK (((review_note IS NULL) OR ((char_length(review_note) >= 1) AND (char_length(review_note) <= 1000))))",
                 "video_scripts_persona_card_check": "CHECK (((persona_card IS NULL) OR (jsonb_typeof(persona_card) = 'object'::text)))",
+                "video_scripts_release_note_check": "CHECK (((release_note IS NULL) OR ((char_length(release_note) >= 1) AND (char_length(release_note) <= 1000))))",
                 "video_scripts_prompt_version_id_fkey": "FOREIGN KEY (prompt_version_id) REFERENCES prompt_versions(id) ON DELETE SET NULL"
             }
         },
@@ -1330,12 +1324,6 @@
                     "notNull": false
                 },
                 {
-                    "name": "rejected_reason",
-                    "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
                     "name": "created_by_api_key_id",
                     "type": "uuid",
                     "default": null,
@@ -1393,18 +1381,17 @@
             },
             "constraints": {
                 "scheduled_posts_pkey": "PRIMARY KEY (id)",
-                "scheduled_posts_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'generating'::text, 'ready'::text, 'awaiting_approval'::text, 'publishing'::text, 'published'::text, 'failed'::text, 'expired'::text, 'cancelled'::text])))",
+                "scheduled_posts_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'generating'::text, 'ready'::text, 'publishing'::text, 'published'::text, 'failed'::text, 'expired'::text, 'cancelled'::text])))",
                 "scheduled_posts_script_id_fkey": "FOREIGN KEY (script_id) REFERENCES video_scripts(id) ON DELETE SET NULL",
                 "scheduled_posts_media_ref_check": "CHECK (((media_kind IS NULL) OR (media_ref IS NOT NULL)))",
                 "scheduled_posts_media_kind_check": "CHECK (((media_kind IS NULL) OR (media_kind = ANY (ARRAY['upload'::text, 'image'::text]))))",
                 "scheduled_posts_script_length_check": "CHECK (((script IS NULL) OR ((char_length(script) >= 1) AND (char_length(script) <= 20000))))",
                 "scheduled_posts_youtube_privacy_check": "CHECK (((youtube_privacy IS NULL) OR (youtube_privacy = ANY (ARRAY['public'::text, 'private'::text, 'unlisted'::text]))))",
                 "scheduled_posts_prompt_version_id_fkey": "FOREIGN KEY (prompt_version_id) REFERENCES prompt_versions(id) ON DELETE SET NULL",
-                "scheduled_posts_ready_description_check": "CHECK (((status <> ALL (ARRAY['ready'::text, 'awaiting_approval'::text, 'publishing'::text])) OR (char_length(btrim(COALESCE(description, ''::text))) > 0)))",
+                "scheduled_posts_ready_description_check": "CHECK (((status <> ALL (ARRAY['ready'::text, 'publishing'::text])) OR (char_length(btrim(COALESCE(description, ''::text))) > 0)))",
                 "scheduled_posts_created_by_api_key_id_fkey": "FOREIGN KEY (created_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
                 "scheduled_posts_first_comment_length_check": "CHECK (((first_comment IS NULL) OR ((char_length(first_comment) >= 1) AND (char_length(first_comment) <= 1000))))",
-                "scheduled_posts_updated_by_api_key_id_fkey": "FOREIGN KEY (updated_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
-                "scheduled_posts_rejected_reason_length_check": "CHECK (((rejected_reason IS NULL) OR ((char_length(rejected_reason) >= 1) AND (char_length(rejected_reason) <= 1000))))"
+                "scheduled_posts_updated_by_api_key_id_fkey": "FOREIGN KEY (updated_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL"
             }
         },
         "social_accounts": {
@@ -2265,18 +2252,6 @@
                     "notNull": false
                 },
                 {
-                    "name": "loop_count",
-                    "type": "integer",
-                    "default": "0",
-                    "notNull": true
-                },
-                {
-                    "name": "reject_comments",
-                    "type": "jsonb",
-                    "default": "'[]'::jsonb",
-                    "notNull": true
-                },
-                {
                     "name": "output",
                     "type": "jsonb",
                     "default": null,
@@ -2332,11 +2307,9 @@
                 "persona_pipeline_items_node_id_check": "CHECK (((char_length(node_id) >= 1) AND (char_length(node_id) <= 64)))",
                 "persona_pipeline_items_version_check": "CHECK ((pipeline_version >= 1))",
                 "persona_pipeline_items_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
-                "persona_pipeline_items_loop_count_check": "CHECK ((loop_count >= 0))",
                 "persona_pipeline_items_pipeline_id_fkey": "FOREIGN KEY (pipeline_id, persona_id, user_id) REFERENCES persona_pipelines(id, persona_id, user_id) ON DELETE CASCADE",
                 "persona_pipeline_items_output_object_check": "CHECK (((output IS NULL) OR (jsonb_typeof(output) = 'object'::text)))",
-                "persona_pipeline_items_parent_item_id_fkey": "FOREIGN KEY (parent_item_id, persona_id, user_id) REFERENCES persona_pipeline_items(id, persona_id, user_id) ON DELETE SET NULL (parent_item_id)",
-                "persona_pipeline_items_comments_array_check": "CHECK ((jsonb_typeof(reject_comments) = 'array'::text))"
+                "persona_pipeline_items_parent_item_id_fkey": "FOREIGN KEY (parent_item_id, persona_id, user_id) REFERENCES persona_pipeline_items(id, persona_id, user_id) ON DELETE SET NULL (parent_item_id)"
             }
         },
         "mcp_oauth_refresh_tokens": {

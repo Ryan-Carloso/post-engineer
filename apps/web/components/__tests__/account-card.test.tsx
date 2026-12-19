@@ -15,8 +15,6 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
-  GoogleIcon: () => React.createElement('span', { 'data-testid': 'google-icon' }, 'YT'),
-  InstagramIcon: () => React.createElement('span', { 'data-testid': 'instagram-icon' }, 'IG'),
   TrashIcon: () => React.createElement('span', { 'data-testid': 'trash-icon' }, '🗑'),
 }));
 

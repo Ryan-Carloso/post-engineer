@@ -1,6 +1,5 @@
 import {
   PIPELINE_DEFAULT_CLAIM_LEASE_MINUTES,
-  PIPELINE_DEFAULT_MAX_LOOPS,
   type PersonaPipelineGraph,
   type PipelineNode,
   type PipelineNodeType,
@@ -37,9 +36,7 @@ export function movePipelineNode(graph: PersonaPipelineGraph, id: string, positi
 }
 
 export function removePipelineEdge(graph: PersonaPipelineGraph, edgeId: string): PersonaPipelineGraph {
-  const removed = graph.edges.find((edge) => edge.id === edgeId);
-  if (removed === undefined) return graph;
-  if (removed.kind === 'reject') return setPipelineRejectTarget(graph, removed.source, null);
+  if (!graph.edges.some((edge) => edge.id === edgeId)) return graph;
   return { ...graph, edges: graph.edges.filter((edge) => edge.id !== edgeId) };
 }
 
@@ -80,7 +77,7 @@ function forwardLink(source: string, target: string): PipelineLink {
 }
 
 function insertionPoint(graph: PersonaPipelineGraph, anchorId: string | null, side: 'before' | 'after') {
-  const forward = graph.edges.filter((edge) => edge.kind === 'forward');
+  const forward = graph.edges;
   const selected = graph.nodes.find((node) => node.id === anchorId);
   const anchor = selected ?? graph.nodes.find((node) => node.type === 'schedule');
   const beforeAnchor = side === 'before' || selected === undefined || selected.type === 'schedule';
@@ -118,7 +115,7 @@ export function insertPipelineNode(
 }
 
 export function removePipelineNode(graph: PersonaPipelineGraph, id: string): PersonaPipelineGraph {
-  const forward = graph.edges.filter((edge) => edge.kind === 'forward');
+  const forward = graph.edges;
   const into = forward.filter((edge) => edge.target === id);
   const out = forward.filter((edge) => edge.source === id);
   const bridge =
@@ -126,13 +123,7 @@ export function removePipelineNode(graph: PersonaPipelineGraph, id: string): Per
       ? [forwardLink(into[0].source, out[0].target)]
       : [];
   return {
-    nodes: graph.nodes
-      .filter((node) => node.id !== id)
-      .map((node) => {
-        if (node.config.rejectTargetId !== id) return node;
-        const { rejectTargetId: _target, maxLoops: _loops, ...config } = node.config;
-        return { ...node, config };
-      }),
+    nodes: graph.nodes.filter((node) => node.id !== id),
     edges: [...graph.edges.filter((edge) => edge.source !== id && edge.target !== id), ...bridge],
   };
 }
@@ -148,28 +139,9 @@ export function updatePipelineNode(
   };
 }
 
-export function setPipelineRejectTarget(graph: PersonaPipelineGraph, sourceId: string, targetId: string | null): PersonaPipelineGraph {
-  const edges = graph.edges.filter((edge) => !(edge.kind === 'reject' && edge.source === sourceId));
-  const nodes = graph.nodes.map((node) => {
-    if (node.id !== sourceId) return node;
-    if (targetId === null) {
-      const { rejectTargetId: _target, maxLoops: _loops, ...config } = node.config;
-      return { ...node, config };
-    }
-    return {
-      ...node,
-      config: { ...node.config, rejectTargetId: targetId, maxLoops: node.config.maxLoops ?? PIPELINE_DEFAULT_MAX_LOOPS },
-    };
-  });
-  if (targetId !== null) {
-    edges.push({ id: `${sourceId}-${targetId}-reject`, source: sourceId, target: targetId, kind: 'reject' });
-  }
-  return { nodes, edges };
-}
-
 export function connectPipelineNodes(graph: PersonaPipelineGraph, source: string, target: string): PersonaPipelineGraph {
   if (source === target) return graph;
-  if (graph.edges.some((edge) => edge.kind === 'forward' && edge.source === source && edge.target === target)) return graph;
+  if (graph.edges.some((edge) => edge.source === source && edge.target === target)) return graph;
   return {
     ...graph,
     edges: [...graph.edges, { id: `${source}-${target}`, source, target, kind: 'forward' }],

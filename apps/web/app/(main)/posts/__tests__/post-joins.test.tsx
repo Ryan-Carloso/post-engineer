@@ -192,7 +192,7 @@ describe('usePostFilters passes', () => {
     expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
   });
 
-  it('keeps pending and ready on the scheduled filter and includes awaiting approval', () => {
+  it('keeps pending and ready on the scheduled filter and leaves published out', () => {
     const { result } = renderHook(() => usePostFilters(makeJoins()));
     act(() => {
       result.current.setStatus('scheduled');
@@ -200,7 +200,6 @@ describe('usePostFilters passes', () => {
 
     expect(result.current.passes(makeSlot({ status: 'pending' }))).toBe(true);
     expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(true);
-    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(true);
     expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
   });
 

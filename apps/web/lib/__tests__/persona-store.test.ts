@@ -32,22 +32,11 @@ describe('usePersonaStore', () => {
     expect([...formData.keys()].sort()).toEqual(['aiLabel', 'name', 'pipelineTemplate', 'publishingAccounts']);
   });
 
-  it('starts with the default pipeline template and sends it explicitly', () => {
-    expect(usePersonaStore.getState().pipelineTemplate).toBe('default');
-    const formData = usePersonaStore.getState().buildPersonaFormData();
-    expect(formData.get('pipelineTemplate')).toBe('default');
-  });
-
-  it('setPipelineTemplate changes the submitted template and resetForm restores default', () => {
-    usePersonaStore.getState().setPipelineTemplate('auto');
-    expect(usePersonaStore.getState().buildPersonaFormData().get('pipelineTemplate')).toBe('auto');
-    usePersonaStore.getState().resetForm();
-    expect(usePersonaStore.getState().pipelineTemplate).toBe('default');
+  it('sends the default pipeline template explicitly on create', () => {
     expect(usePersonaStore.getState().buildPersonaFormData().get('pipelineTemplate')).toBe('default');
   });
 
   it('buildPersonaEditFormData does not send a pipeline template', () => {
-    usePersonaStore.getState().setPipelineTemplate('review-first');
     const edit = usePersonaStore.getState().buildPersonaEditFormData();
     expect(edit.has('pipelineTemplate')).toBe(false);
   });

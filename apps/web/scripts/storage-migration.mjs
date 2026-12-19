@@ -11,7 +11,7 @@ needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, R2_ACCOUNT_ID, R2_ACC
 const COPIED_BUCKETS = ['personas', 'uploads', 'videos'];
 const ENGINE_ARCHIVE = /^[^/]+\/[^/]+\/[^/]+\/final-1\.mp4$/;
 const DIRECT_UPLOAD = /^[^/]+\/direct-uploads\/[^/]+$/;
-const LIVE_SLOT_STATUSES = ['pending', 'generating', 'ready', 'publishing', 'awaiting_approval'];
+const LIVE_SLOT_STATUSES = ['pending', 'generating', 'ready', 'publishing'];
 const PAGE_SIZE = 100;
 
 export function parseArgs(argv) {

@@ -77,7 +77,7 @@ describe('nearDuplicateCopyWarning', () => {
       ['select', 'id, title, description'],
       ['eq', 'user_id', USER_ID],
       ['in', 'schedule_id', ['sch-1', 'sch-2']],
-      ['in', 'status', ['pending', 'generating', 'ready', 'awaiting_approval', 'publishing', 'published']],
+      ['in', 'status', ['pending', 'generating', 'ready', 'publishing', 'published']],
       ['order', 'created_at', { ascending: false }],
       ['order', 'id', { ascending: false }],
       ['limit', NEAR_DUPLICATE_COPY_RECENT_POSTS],

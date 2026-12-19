@@ -15,8 +15,8 @@ describe('persona form fields', () => {
 
   it('create sends pipelineTemplate only when given', () => {
     const withTemplate = new FormData();
-    appendCreatePersonaFields(withTemplate, { name: 'Ava', accounts: {}, pipelineTemplate: 'auto' });
-    expect(withTemplate.get('pipelineTemplate')).toBe('auto');
+    appendCreatePersonaFields(withTemplate, { name: 'Ava', accounts: {}, pipelineTemplate: 'default' });
+    expect(withTemplate.get('pipelineTemplate')).toBe('default');
 
     const withoutTemplate = new FormData();
     appendCreatePersonaFields(withoutTemplate, { name: 'Ava', accounts: {} });

@@ -152,7 +152,6 @@ describe('ApiKeysSection permissions dialog', () => {
     fillName('  Integração  ');
     grantPersona('persona-a');
     expect(screen.getByTestId('api-key-persona-persona-a').className).toContain('border-brand');
-    expect(screen.getByTestId('api-key-pipeline-gate')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('submit-create-key-btn'));
     expect(mutate).toHaveBeenCalledWith(
       { name: 'Integração', personaIds: ['persona-a'] },
@@ -506,7 +505,7 @@ describe('ApiKeysSection permissions dialog', () => {
   });
 
   describe('edit', () => {
-    it('opens an edit form prefilled with the name, personas and mode of the key', () => {
+    it('opens an edit form prefilled with the name, personas of the key', () => {
       mockKeys([keyItem('key-1', 'Agente')]);
       render(<ApiKeysSection />);
       fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
@@ -514,7 +513,6 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.getByTestId('api-key-name-input')).toHaveValue('Agente');
       expect(screen.getByTestId('api-key-persona-check-persona-a')).toBeChecked();
       expect(screen.getByTestId('api-key-persona-check-persona-b')).toBeChecked();
-      expect(screen.getByTestId('api-key-pipeline-gate')).toBeInTheDocument();
     });
 
     it('opens the ticked personas of an unrestricted key', () => {
@@ -652,12 +650,6 @@ describe('ApiKeysSection persona scope details', () => {
       { name: 'Uma persona', personaIds: ['persona-b'] },
       expect.any(Object),
     );
-  });
-
-  it('shows the approval mode hint inside the dialog', () => {
-    render(<ApiKeysSection />);
-    openCreate();
-    expect(screen.getByTestId('api-key-pipeline-gate')).toHaveTextContent('apiKeys.pipelineGateHint');
   });
 
   it('labels a standard persona apart from an AI persona', () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { PROVIDER_BRANDS, ProviderBrandIcon } from '@/components/provider-brand-icon';
+import { PROVIDER_LABEL_KEYS, ProviderIcon } from '@/components/provider-icon';
 import { useI18n } from '@/lib/i18n/provider';
 import type { PublishLink } from '@/lib/publish-links';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
@@ -43,13 +43,13 @@ export function PostAccountsSection({
       <SectionLabel>{t('posts.accountLabel')}</SectionLabel>
       <div className="mt-3 space-y-4">
         {groups.map((group) => {
-          const label = t(PROVIDER_BRANDS[group.provider].labelKey);
+          const label = t(PROVIDER_LABEL_KEYS[group.provider]);
           return (
             <div key={group.provider} role="group" aria-label={label}>
               <div className="grid gap-3">
                 {group.accounts.map((account) => (
                   <div key={`${account.type}:${account.id}`} className="flex items-center gap-3">
-                    <ProviderBrandIcon provider={group.provider} />
+                    <ProviderIcon provider={group.provider} />
                     <div className="min-w-0">
                       <h3 className="text-base font-bold text-ink">{label}</h3>
                       <p className="wrap-break-word text-sm text-muted-foreground">{account.name}</p>
@@ -61,7 +61,7 @@ export function PostAccountsSection({
                 ))}
                 {group.accounts.length === 0 && (
                   <div className="flex items-center gap-3">
-                    <ProviderBrandIcon provider={group.provider} />
+                    <ProviderIcon provider={group.provider} />
                     <h3 className="text-base font-bold text-ink">{label}</h3>
                   </div>
                 )}

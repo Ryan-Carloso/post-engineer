@@ -58,12 +58,11 @@ function canvasProps(overrides: Partial<Parameters<typeof PipelineCanvas>[0]> = 
 }
 
 describe('PipelineCanvas', () => {
-  it('paints forward edges in blue, draws no reject edge and ignores a disabled drop', () => {
+  it('paints forward edges in blue, ignores a disabled drop', () => {
     const onConnect = vi.fn();
     const onSelect = vi.fn();
     const edges: Edge[] = [
       { id: 'forward', source: 'ideas', target: 'edit', data: { kind: 'forward', label: 'flows →', tone: 'flow', sourceType: 'ideas' } },
-      { id: 'reject', source: 'approve', target: 'edit', data: { kind: 'reject' } },
     ];
     const props = canvasProps({ edges, onSelect, onConnect });
     const { rerender } = render(<PipelineCanvas {...props} />);

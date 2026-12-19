@@ -472,10 +472,9 @@ describe('posts (action: list) names the persona and filters by it', () => {
     return {
       listPosts: vi.fn(async (_limit: number, personaId?: string) => ({
         success: true,
-        upcoming: personaId === undefined || personaId === 'per-1' ? [row('slot-1', 'sch-1', 'awaiting_approval')] : [],
+        upcoming: personaId === undefined || personaId === 'per-1' ? [row('slot-1', 'sch-1', 'publishing')] : [],
         recent: personaId === undefined || personaId === 'per-2' ? [row('slot-2', 'sch-2')] : [],
         hasAnyPost: personaId !== 'per-3',
-        awaitingCount: personaId === undefined || personaId === 'per-1' ? 1 : 0,
       })),
       listSchedules: vi.fn().mockResolvedValue({
         success: true,
@@ -506,14 +505,14 @@ describe('posts (action: list) names the persona and filters by it', () => {
     const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'ana' })));
     expect(listed.upcoming).toHaveLength(1);
     expect(listed.recent).toHaveLength(0);
-    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', rowsTotal: 1, awaitingCount: 1, hasAnyPost: true });
+    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', rowsTotal: 1, hasAnyPost: true });
   });
 
   it('accepts the persona id too', async () => {
     const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'per-2' })));
     expect(listed.upcoming).toHaveLength(0);
     expect(listed.recent).toHaveLength(1);
-    expect(listed).toMatchObject({ awaitingCount: 0, hasAnyPost: true });
+    expect(listed).toMatchObject({ hasAnyPost: true });
   });
 
   it('returns an empty list for a persona that exists but has no schedules', async () => {
@@ -522,7 +521,7 @@ describe('posts (action: list) names the persona and filters by it', () => {
     expect(listed.recent).toEqual([]);
     expect(listed).toMatchObject({
       persona: 'Cleo', personaId: 'per-3', rowsTotal: 0, upcomingTotal: 0, recentTotal: 0,
-      awaitingCount: 0, hasAnyPost: false,
+      hasAnyPost: false,
     });
   });
 
@@ -531,19 +530,18 @@ describe('posts (action: list) names the persona and filters by it', () => {
     expect(listed).toMatchObject({ upcomingTotal: 1, recentTotal: 0, rowsTotal: 1 });
   });
 
-  it('sends the persona to the API and keeps its uncapped counts, so the page cap cannot shrink them', async () => {
+  it('sends the persona to the API and keeps its uncapped existence flag, so the page cap cannot hide posts', async () => {
     const client = listClient();
     const listPosts = vi.fn().mockResolvedValue({
       success: true,
-      upcoming: [row('slot-1', 'sch-1', 'awaiting_approval')],
+      upcoming: [row('slot-1', 'sch-1', 'publishing')],
       recent: [],
       hasAnyPost: true,
-      awaitingCount: 7,
     });
     (client as unknown as { listPosts: unknown }).listPosts = listPosts;
     const listed = JSON.parse(textOf(await handleListPosts(client, { action: 'list', persona: 'Ana' })));
     expect(listPosts).toHaveBeenCalledWith(20, 'per-1');
-    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', awaitingCount: 7, hasAnyPost: true });
+    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', hasAnyPost: true });
   });
 
   it('fails with the names it knows when the persona does not exist', async () => {

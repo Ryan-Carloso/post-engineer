@@ -11,8 +11,6 @@ Components that genuinely need one, and own it internally as a named
 (`isLoading`, `pending` query state, image-load state):
 
 - `DayPosts` → `DayPostsSkeleton` (`posts/loading-skeleton.tsx`)
-- `ReviewDeck` → `ReviewDeckSkeleton`, `GateInbox` → `GateSkeleton`
-  (`posts/review/review-skeleton.tsx`)
 - `ScriptsList` → `ScriptsListSkeleton` (`posts/scripts/scripts-skeleton.tsx`)
 - `PersonaAvatar` → `PersonaAvatarImageSkeleton`, `SocialAccountsSection` →
   `SocialAccountsSkeleton` (`components/ui/skeleton-blocks.tsx`)
@@ -49,7 +47,7 @@ a state layout, and stay allowed.
    `cypress/capture-mode.ts`.
 3. Stories render skeleton components as-is; they never pass state-context
    props to them and never write shimmer markup. Storybook loading examples
-   live in `Skeletons/Routes` and `Skeletons/Blocks`, plus the `<Component>`
+   live in `Skeletons/Blocks`, plus the `<Component>`
    stories whose component owns its skeleton.
 
 ## Limitations

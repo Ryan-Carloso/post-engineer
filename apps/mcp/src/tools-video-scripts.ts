@@ -6,7 +6,6 @@ import {
   getVideoScript,
   listVideoScripts,
   releaseVideoScript,
-  reviewVideoScript,
 } from './client-video-scripts.js';
 import { SceneSchema } from './contracts/persona-identity-card.js';
 import {
@@ -62,7 +61,7 @@ export const CreateScriptShape = personaRefShape({
     .min(1)
     .max(VIDEO_SCRIPT_SOURCES_MAX)
     .describe(
-      `1-${VIDEO_SCRIPT_SOURCES_MAX} sources the script is built on. Every fact, number or quote in the script comes from one of them; never invent one. The user checks them before approving.`,
+      `1-${VIDEO_SCRIPT_SOURCES_MAX} sources the script is built on. Every fact, number or quote in the script comes from one of them; never invent one. The server checks each excerpt on its page.`,
     ),
   promptVersionId: z
     .string()
@@ -81,14 +80,6 @@ export const ListScriptsShape = optionalPersonaRefShape({
 
 export const GetScriptShape = { id: SCRIPT_ID };
 
-export const ReviewScriptShape = {
-  id: SCRIPT_ID,
-  decision: z
-    .enum(['reject'])
-    .describe('reject: it goes back to the writer with the note. Approval is the user\'s on the site; a key cannot approve.'),
-  note: NOTE,
-};
-
 export const NextScriptShape = optionalPersonaRefShape({});
 
 export const ReleaseScriptShape = { id: SCRIPT_ID, note: NOTE };
@@ -106,7 +97,7 @@ export async function handleCreateScript(
       'scripts_write',
       'create',
       () => createVideoScript(client, { personaId, title, hook, body, scene, sources, promptVersionId }),
-      'Script saved as a draft with its sources checked. The user reviews it and approves it on the site (Posts > Scripts)',
+      'Script saved with its sources checked. It is queued for the next video (scripts_write, action: next)',
     ),
   );
 }
@@ -124,18 +115,11 @@ export async function handleGetScript(client: PostEngineerClient, args: { id: st
   return handleLibraryCall('scripts', 'get', () => getVideoScript(client, args.id));
 }
 
-export async function handleReviewScript(
-  client: PostEngineerClient,
-  args: z.infer<z.ZodObject<typeof ReviewScriptShape>>,
-): Promise<McpToolResponse> {
-  return handleLibraryCall('scripts_write', 'review', () => reviewVideoScript(client, args.id, { decision: args.decision, note: args.note }));
-}
-
 export const NEXT_SCRIPT_TAKEN =
   'You now own this script (status in_production). Make the video from hook, body and scene; imagePrompt (when not null) is the prompt for your image tool. When you publish the video, pass this script id as scriptId to publish_video (action: publish_existing) so the post links back to it. If it is the wrong script or you cannot make it, call scripts_write (action: release, id, note) so it goes back to the queue.';
 
 export const NO_SCRIPT_WAITING =
-  'No approved script is waiting. Nothing was taken. Ask the user to approve a draft (scripts (action: list) with status draft), then call next again.';
+  'No script is waiting. Nothing was taken. Save one with scripts_write (action: create), then call next again.';
 
 export async function handleNextScript(
   client: PostEngineerClient,
@@ -159,6 +143,6 @@ export async function handleReleaseScript(
     'scripts_write',
     'release',
     () => releaseVideoScript(client, args.id, args.note),
-    'Script released: it is approved again and the next agent can take it',
+    'Script released: it is ready again and the next agent can take it',
   );
 }

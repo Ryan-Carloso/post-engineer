@@ -100,7 +100,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return routeErrorResponse(binding.status, binding.error, 'POST /api/persona', { code: binding.code, cause: binding.cause });
   }
 
-  const machine = auth.isApiKey === true || auth.isOAuth === true;
   let pipelineError: { code?: string; message?: string } | null = null;
   let pipelineCause: unknown = null;
   try {
@@ -112,7 +111,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
       p_is_default: true,
       p_nodes: template.graph.nodes,
       p_edges: template.graph.edges,
-      p_machine: machine,
     });
     pipelineError = result.error;
     pipelineCause = result.error;

@@ -92,12 +92,6 @@
   "apps/web/app/(main)/posts/new/post-composer.tsx": {
     "sonarjs/no-nested-conditional": 7
   },
-  "apps/web/app/(main)/posts/review/review-card.tsx": {
-    "sonarjs/no-nested-conditional": 1
-  },
-  "apps/web/app/(main)/posts/review/review-deck.tsx": {
-    "sonarjs/no-nested-conditional": 3
-  },
   "apps/web/app/(main)/posts/scripts/scripts-list.tsx": {
     "sonarjs/no-nested-conditional": 2
   },
@@ -130,7 +124,7 @@
     "sonarjs/no-nested-conditional": 3
   },
   "apps/web/app/api/schedule/status/__tests__/route.test.ts": {
-    "sonarjs/no-nested-conditional": 5
+    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/api/telegram-connect/route.ts": {
     "sonarjs/no-nested-conditional": 1

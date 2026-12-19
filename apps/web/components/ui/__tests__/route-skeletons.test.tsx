@@ -6,7 +6,6 @@ import { AccountSkeleton } from '@/app/(main)/account/account-skeleton';
 import { PersonasPageSkeleton } from '@/app/(main)/personas/page-skeleton';
 import { PostDetailSkeleton } from '@/app/(main)/posts/[id]/post-detail-skeleton';
 import { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';
-import { ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
 import { ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';
 import { RecipesSkeleton } from '@/app/recipes/recipes-skeleton';
 import { BoneyardSkeleton } from '../boneyard-skeleton';
@@ -17,7 +16,6 @@ const CASES: Array<{ route: string; Skeleton: () => React.JSX.Element; shimmers:
   { route: 'personas', Skeleton: PersonasPageSkeleton, shimmers: 17, rootClass: 'space-y-8' },
   { route: 'post-detail', Skeleton: PostDetailSkeleton, shimmers: 11, rootClass: 'mx-auto max-w-6xl' },
   { route: 'new-post', Skeleton: NewPostSkeleton, shimmers: 17, rootClass: 'mx-auto flex w-full max-w-6xl flex-col gap-5' },
-  { route: 'posts-review', Skeleton: ReviewSkeleton, shimmers: 8, rootClass: 'mx-auto max-w-6xl space-y-6 pb-24 md:pb-0' },
   { route: 'posts-scripts', Skeleton: ScriptsSkeleton, shimmers: 11, rootClass: 'mx-auto max-w-3xl space-y-6 pb-24 md:pb-0' },
   { route: 'recipes', Skeleton: RecipesSkeleton, shimmers: 15, rootClass: 'mx-auto flex w-full max-w-375 flex-col gap-8 lg:gap-10' },
 ];

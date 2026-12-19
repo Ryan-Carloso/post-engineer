@@ -16,10 +16,6 @@ import {
   eventColorStyles,
 } from "./calendar-event-item";
 import {
-  AWAITING_APPROVAL_TINT_CLASS,
-  eventStatusNote,
-} from "./event-status-mark";
-import {
   formatTime,
   getEventLabel,
   isDeclinedByViewer,
@@ -76,11 +72,6 @@ const selectedClassByVariant: Record<MonthViewEventVariant, string> = {
   item: "bg-accent",
 };
 
-const approvalClassByVariant: Record<MonthViewEventVariant, string> = {
-  bar: "",
-  item: AWAITING_APPROVAL_TINT_CLASS,
-};
-
 const placementByVariant = {
   bar: "month-bar",
   item: "month-item",
@@ -117,7 +108,6 @@ export function MonthViewEvent({
   const itemText = itemTextStyles[color];
   const isDeclined = isDeclinedByViewer(event);
   const showsDeclined = isDeclined && !isSelected;
-  const showsApproval = eventStatusNote(event).length > 0 && !isDeclined;
   const eventIsPast = useIsPast(event.end, timeZone);
   const startTimeLabel = isBar ? "" : formatTime(event.start, hourCycle, locale);
   const slotPaddingByVariant: Record<MonthViewEventVariant, string[]> = {
@@ -265,7 +255,6 @@ export function MonthViewEvent({
       aria-pressed={isSelected}
       {...(!isGhost && !isDragging && detailsTriggerProps)}
       data-event-id={isGhost || isDragging ? undefined : event.id}
-      data-awaiting-approval={showsApproval ? "true" : undefined}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       onPointerDown={handlePointerDown}
@@ -283,7 +272,6 @@ export function MonthViewEvent({
         isBar && showsDeclined && !roundedLeft && "border-l-0",
         isBar && showsDeclined && !roundedRight && "border-r-0",
         isSelected && cn(selectedClassByVariant[variant], "z-20"),
-        showsApproval && !isSelected && approvalClassByVariant[variant],
         eventIsPast && !isGhost && "opacity-70",
         isGhost && "opacity-30 pointer-events-none",
         className,

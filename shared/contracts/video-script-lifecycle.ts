@@ -4,15 +4,14 @@ import { VIDEO_SCRIPT_STATUSES } from './video-scripts-limits.js';
 export type VideoScriptStatus = (typeof VIDEO_SCRIPT_STATUSES)[number];
 
 export const VIDEO_SCRIPT_LIFECYCLE: StateMachine<VideoScriptStatus> = defineStateMachine({
-  initial: 'draft',
+  initial: 'ready',
   states: VIDEO_SCRIPT_STATUSES,
-  terminals: ['used'],
+  terminals: ['used', 'discarded'],
   transitions: {
-    draft: ['approved', 'rejected'],
-    approved: ['rejected', 'in_production'],
-    in_production: ['approved', 'used'],
-    rejected: ['approved'],
+    ready: ['in_production'],
+    in_production: ['ready', 'used'],
     used: [],
+    discarded: [],
   },
 });
 

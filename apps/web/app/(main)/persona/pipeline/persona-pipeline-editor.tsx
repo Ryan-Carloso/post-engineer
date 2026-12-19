@@ -12,8 +12,6 @@ import {
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { usePersonasQuery } from '@/lib/api';
-import { usePipelineGateQuery } from '@/lib/pipeline-gate';
-import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 import { matchPipelineTemplate } from '@/lib/contracts/persona-pipeline-templates';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation, type PipelineSaveInput, type PipelineSaveTarget } from '@/lib/persona-pipeline-api';
 import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, updatePipelineNode } from '@/lib/persona-pipeline-edit';
@@ -27,7 +25,6 @@ import { formatSince } from './pipeline-relative-time';
 const ROLE_KEY: Record<PipelineNodeType, TranslationKey> = {
   ideas: 'personaPipeline.roleIdeator',
   script: 'personaPipeline.roleScript',
-  human_approval: 'personaPipeline.roleHuman',
   generate: 'personaPipeline.roleGenerator',
   review: 'personaPipeline.roleReviewer',
   edit: 'personaPipeline.roleEditor',
@@ -41,16 +38,13 @@ const ISSUE_KEY: Record<PipelineGraphIssue, TranslationKey> = {
   schedule_missing: 'personaPipeline.issueSchedule',
   dangling_edge: 'personaPipeline.issueDangling',
   forward_cycle: 'personaPipeline.issueForwardCycle',
-  unbounded_cycle: 'personaPipeline.issueUnbounded',
   custom_label: 'personaPipeline.issueCustomLabel',
   parallel_branch: 'personaPipeline.issueParallel',
-  reject_target: 'personaPipeline.issueReject',
   unreachable: 'personaPipeline.issueUnreachable',
   min_nodes: 'personaPipeline.issueMinNodes',
   orphan_node: 'personaPipeline.issueOrphan',
 };
 
-const EMPTY_GATE_ITEMS: readonly PipelineGateItem[] = [];
 const SAVED_NOW_SECONDS = 5;
 
 
@@ -130,7 +124,6 @@ function PipelineForm({
   ) => void;
 }) {
   const { t } = useI18n();
-  const gate = usePipelineGateQuery();
   const [graph, setGraph] = useState<PersonaPipelineGraph>(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
@@ -152,15 +145,11 @@ function PipelineForm({
     setFitKey((current) => current + 1);
     setStatus('idle');
   };
-  const hasPrevious = new Set(graph.edges.filter((edge) => edge.kind === 'forward').map((edge) => edge.target));
+  const hasPrevious = new Set(graph.edges.map((edge) => edge.target));
   const parsed = parsePersonaPipelineGraph(graph);
-  const gateItems = gate.data === undefined ? EMPTY_GATE_ITEMS : gate.data;
   const flowNodes = buildPipelineFlowNodes({
     graph,
-    personaId,
-    pipelineSlug,
     counts,
-    gateItems,
     selectedId,
     pending,
     t,

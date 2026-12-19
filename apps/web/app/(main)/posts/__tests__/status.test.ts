@@ -11,7 +11,6 @@ describe('posts status mapping', () => {
     ['pending', 'scheduled'],
     ['generating', 'scheduled'],
     ['publishing', 'scheduled'],
-    ['awaiting_approval', 'scheduled'],
   ] as const)('shows %s as %s', (status, group) => {
     expect(calendarGroupOf(status)).toBe(group);
   });

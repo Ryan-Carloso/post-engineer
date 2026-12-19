@@ -123,7 +123,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
   );
 }
 
-export function AccountCard({ account, accountLabel, formatNumber }: {
+function AccountCard({ account, accountLabel, formatNumber }: {
   account: AccountView;
   accountLabel: string;
   formatNumber: (value: number, digits?: number) => string;
@@ -154,7 +154,7 @@ export function AccountCard({ account, accountLabel, formatNumber }: {
   );
 }
 
-export function PromptRow({ prompt, baselineViews, formatNumber }: {
+function PromptRow({ prompt, baselineViews, formatNumber }: {
   prompt: PromptView;
   baselineViews: number | null;
   formatNumber: (value: number, digits?: number) => string;

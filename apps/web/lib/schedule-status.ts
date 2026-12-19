@@ -40,7 +40,6 @@ interface ScheduleStatusPayload {
   upcoming?: SlotRow[];
   recent?: SlotRow[];
   hasAnyPost?: boolean;
-  awaitingCount?: number;
   hasPublishing?: boolean;
 }
 
@@ -64,7 +63,6 @@ export async function fetchScheduleStatus(limit?: number): Promise<{
   upcoming: ScheduledSlot[];
   recent: ScheduledSlot[];
   hasAnyPost: boolean;
-  awaitingCount?: number;
   hasPublishing?: boolean;
 }> {
   const url = typeof limit === 'number' ? `/api/schedule/status?limit=${limit}` : '/api/schedule/status';
@@ -77,7 +75,6 @@ export async function fetchScheduleStatus(limit?: number): Promise<{
     upcoming,
     recent,
     hasAnyPost: data.hasAnyPost ?? (upcoming.length > 0 || recent.length > 0),
-    awaitingCount: data.awaitingCount,
     hasPublishing: data.hasPublishing === true,
   };
 }

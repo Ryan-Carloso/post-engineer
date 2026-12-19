@@ -39,12 +39,12 @@ values
 
 select pg_temp.expect_value($$select public.claim_next_publish_slot(now(), interval '30 minutes')::text$$, null, 'no slot, no claim');
 
-select pg_temp.slot('10000000-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '51111111-1111-1111-1111-111111111111', 'awaiting_approval', now() - interval '1 hour', null);
+select pg_temp.slot('10000000-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '51111111-1111-1111-1111-111111111111', 'cancelled', now() - interval '1 hour', null);
 select pg_temp.slot('10000000-0000-0000-0000-000000000002', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '51111111-1111-1111-1111-111111111111', 'pending', now() - interval '1 hour', null);
 select pg_temp.slot('10000000-0000-0000-0000-000000000003', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '51111111-1111-1111-1111-111111111111', 'failed', now() - interval '1 hour', null);
 select pg_temp.slot('10000000-0000-0000-0000-000000000004', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '51111111-1111-1111-1111-111111111111', 'expired', now() - interval '1 hour', null);
 select pg_temp.slot('10000000-0000-0000-0000-000000000005', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '51111111-1111-1111-1111-111111111111', 'published', now() - interval '1 hour', null);
-select pg_temp.expect_value($$select public.claim_next_publish_slot(now(), interval '30 minutes')::text$$, null, 'awaiting_approval, pending, failed, expired and published slots are never claimed');
+select pg_temp.expect_value($$select public.claim_next_publish_slot(now(), interval '30 minutes')::text$$, null, 'cancelled, pending, failed, expired and published slots are never claimed');
 
 select pg_temp.slot('10000000-0000-0000-0000-000000000006', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '51111111-1111-1111-1111-111111111111', 'ready', now() + interval '1 hour', null);
 select pg_temp.expect_value($$select public.claim_next_publish_slot(now(), interval '30 minutes')::text$$, null, 'a ready slot that is not due is not claimed');

@@ -1,5 +1,5 @@
 export const TOOL_DESCRIPTIONS = [
-  ['personas', 'Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node and the matched template (default, auto or review-first).'],
+  ['personas', 'Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node and the matched template.'],
   ['personas_write', 'Create, update and delete personas (avatar, language, niche) and save a pipeline graph. Writes are previewed first, then confirmed. Personas are given by name or id.'],
   ['persona_media', 'A persona\'s identity card and the image prompts rendered from it, for your own image tool.'],
   ['persona_bible', 'Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona.'],
@@ -15,7 +15,7 @@ export const TOOL_DESCRIPTIONS = [
   ['posts', 'Your published and scheduled posts, read-only: list them with their status, links and media, or read one in full with its metrics.'],
   ['insights', 'Post metrics, the last-24-hours metrics, the YouTube retention curve and publish failures by network and category.'],
   ['scripts', 'Video scripts between a prompt and a video, read-only: list them and read one with its sources and scene.'],
-  ['scripts_write', 'Save a script draft for a persona with its outfit and sources, review it, take the next approved script to make the video, or give it back.'],
+  ['scripts_write', 'Save a script for a persona with its outfit and sources, take the next one to make the video, or give it back.'],
   ['experiments', 'Compare your prompts inside each publishing account: per account, each prompt version with its results.'],
   ['publish_video', 'Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time.'],
   ['prompts', 'The prompt library, read-only: list prompts (optionally filtered by kind: script, video, image or general) and read one by slug, read their version history, and see which personas use one.'],
@@ -23,7 +23,7 @@ export const TOOL_DESCRIPTIONS = [
   ['pipeline_posts', 'The persona pipeline queue, read-only: what waits on a pipeline (ready and claimed totals, oldest ready time) without claiming it.'],
   ['live', 'Your live multistream session, read-only: destination status, links and errors. Stream keys are never returned.'],
   ['live_write', 'Go live on YouTube, Facebook, Rumble and Kick at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result.'],
-  ['pipeline_posts_write', 'Work the persona pipeline: enqueue an item, claim the next one at a node and submit it. A human approval gate is decided by the owner on the site. A missing persona permission returns 403 and nothing moves.'],
+  ['pipeline_posts_write', 'Work the persona pipeline: enqueue an item, claim the next one at a node and submit it. A missing persona permission returns 403 and nothing moves.'],
 ];
 
 export const MORE_SECTION = [

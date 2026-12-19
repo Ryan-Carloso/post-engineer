@@ -11,7 +11,7 @@ import {
 } from '@/lib/contracts/persona-pipeline';
 import { parsePipelineTarget, pipelineCaller, readJsonObject, requirePersona, unknownField } from '@/lib/persona-pipeline-request';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { listGateItemsForOwner, listItemsForOwner } from '@/lib/pipeline-items-list';
+import { listItemsForOwner } from '@/lib/pipeline-items-list';
 import { isPipelineItemStatus } from '@/lib/pipeline-item-view';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { enqueueItem } from '@/lib/persona-pipeline-store';
@@ -68,14 +68,6 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.pipelineList, auth.userId);
   if (limited) return limited;
   const url = new URL(request.url);
-  const gate = queryValue(url, 'gate');
-  if (gate !== null && gate !== '1') {
-    return apiErrorResponse(400, 'gate takes the value 1.', {
-      route: GET_ROUTE,
-      code: ERROR_CODES.VALIDATION_FAILED,
-      field: 'gate',
-    });
-  }
   const rawLimit = queryValue(url, 'limit');
   const limit = rawLimit === null ? 50 : Number(rawLimit);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
@@ -85,7 +77,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
       field: 'limit',
     });
   }
-  const allowed = gate === null ? ['personaId', 'status', 'nodeId', 'limit'] : ['gate', 'limit'];
+  const allowed = ['personaId', 'status', 'nodeId', 'limit'];
   const extra = [...url.searchParams.keys()].find((key) => !allowed.includes(key));
   if (extra !== undefined) {
     return apiErrorResponse(400, 'query: unknown field', {
@@ -94,7 +86,6 @@ async function getHandler(request: Request): Promise<NextResponse> {
       field: extra,
     });
   }
-  if (gate === '1') return listGateItemsForOwner(auth.userId, limit, GET_ROUTE);
   const personaId = queryValue(url, 'personaId');
   if (personaId === null || !isUuid(personaId)) {
     return apiErrorResponse(400, 'personaId must be the id of a persona.', {

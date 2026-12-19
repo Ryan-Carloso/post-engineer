@@ -67,24 +67,22 @@ export function PipelineCanvas({
     const frame = requestAnimationFrame(() => void flow.current?.fitView({ duration: 200, padding }));
     return () => cancelAnimationFrame(frame);
   }, [fitKey, configOpen]);
-  const styled: Edge[] = edges
-    .filter((edge) => edge.data?.kind !== 'reject')
-    .map((edge) => {
-      const selected = edge.id === selectedEdgeId;
-      const width = selected ? 2.5 : 1.75;
-      const label = edgeLabel(edge);
-      return {
-        ...edge,
-        type: 'pipeline',
-        selected,
-        label: label.text,
-        style: { stroke: label.stroke, strokeWidth: width, opacity: 0.95 },
-        labelStyle: { fill: LABEL_FILL, fontSize: 10.5, fontWeight: 600 },
-        labelBgStyle: { fill: LABEL_BG, stroke: '#26324a', strokeWidth: 1 },
-        labelBgPadding: [8, 4] as [number, number],
-        labelBgBorderRadius: 999,
-      };
-    });
+  const styled: Edge[] = edges.map((edge) => {
+    const selected = edge.id === selectedEdgeId;
+    const width = selected ? 2.5 : 1.75;
+    const label = edgeLabel(edge);
+    return {
+      ...edge,
+      type: 'pipeline',
+      selected,
+      label: label.text,
+      style: { stroke: label.stroke, strokeWidth: width, opacity: 0.95 },
+      labelStyle: { fill: LABEL_FILL, fontSize: 10.5, fontWeight: 600 },
+      labelBgStyle: { fill: LABEL_BG, stroke: '#26324a', strokeWidth: 1 },
+      labelBgPadding: [8, 4] as [number, number],
+      labelBgBorderRadius: 999,
+    };
+  });
   return (
     <div className="relative size-full" data-testid="pipeline-canvas">
       {toolbar ? <div className="absolute top-3 left-3 z-10">{toolbar}</div> : null}

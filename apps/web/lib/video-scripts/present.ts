@@ -11,7 +11,7 @@ import { buildIdentityPrompt } from '@/lib/persona-identity-prompt';
 import { logger } from '@/lib/logger';
 
 export const VIDEO_SCRIPT_COLUMNS =
-  'id, persona_id, prompt_version_id, title, hook, body, scene, sources, sources_verified_at, status, review_note, created_at, reviewed_at, claimed_at';
+  'id, persona_id, prompt_version_id, title, hook, body, scene, sources, sources_verified_at, status, release_note, created_at, claimed_at';
 
 export const VIDEO_SCRIPT_DETAIL_COLUMNS = `${VIDEO_SCRIPT_COLUMNS}, persona_card`;
 
@@ -46,14 +46,12 @@ export function presentVideoScript(raw: unknown): VideoScript | null {
     return null;
   }
   const promptVersionId = nullableString(row.prompt_version_id);
-  const reviewNote = nullableString(row.review_note);
-  const reviewedAt = nullableString(row.reviewed_at);
+  const releaseNote = nullableString(row.release_note);
   const claimedAt = nullableString(row.claimed_at);
   const sourcesVerifiedAt = nullableString(row.sources_verified_at);
   if (
     promptVersionId === undefined ||
-    reviewNote === undefined ||
-    reviewedAt === undefined ||
+    releaseNote === undefined ||
     claimedAt === undefined ||
     sourcesVerifiedAt === undefined
   ) {
@@ -74,9 +72,8 @@ export function presentVideoScript(raw: unknown): VideoScript | null {
     sources: sources.data,
     sourcesVerifiedAt,
     status,
-    reviewNote,
+    releaseNote,
     createdAt,
-    reviewedAt,
     claimedAt,
   };
 }

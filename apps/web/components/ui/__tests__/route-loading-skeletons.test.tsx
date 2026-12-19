@@ -6,7 +6,6 @@ import AccountLoading from '@/app/(main)/account/loading';
 import PersonasLoading from '@/app/(main)/personas/loading';
 import PostDetailLoading from '@/app/(main)/posts/[id]/loading';
 import NewPostLoading from '@/app/(main)/posts/new/loading';
-import ReviewLoading from '@/app/(main)/posts/review/loading';
 import ScriptsLoading from '@/app/(main)/posts/scripts/loading';
 import RecipesLoading from '@/app/recipes/loading';
 import PostsLoading from '@/app/(main)/posts/loading';
@@ -19,7 +18,6 @@ const CASES: Array<{ name: string; route: string; Loading: () => React.JSX.Eleme
   { name: 'personas', route: 'personas', Loading: PersonasLoading },
   { name: 'post-detail', route: 'post-detail', Loading: PostDetailLoading },
   { name: 'new-post', route: 'new-post', Loading: NewPostLoading },
-  { name: 'posts-review', route: 'posts-review', Loading: ReviewLoading },
   { name: 'posts-scripts', route: 'posts-scripts', Loading: ScriptsLoading },
   { name: 'recipes', route: 'recipes', Loading: RecipesLoading },
   { name: 'posts-calendar', route: 'posts-calendar', Loading: PostsLoading },

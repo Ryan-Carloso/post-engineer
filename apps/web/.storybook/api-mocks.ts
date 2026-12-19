@@ -64,9 +64,6 @@ function route(url: string, method: string): Response | null {
   if (path === '/api/persona/list' && method === 'GET') {
     return jsonResponse({ authenticated: true, personas: STORY_PERSONAS });
   }
-  if (path === '/api/pipeline/items' && method === 'GET') {
-    return jsonResponse({ success: true, items: [{ id: 'gate-1' }, { id: 'gate-2' }] });
-  }
   return null;
 }
 

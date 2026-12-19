@@ -42,12 +42,11 @@ describe('slotToCalendarEvent', () => {
     ['publishing', 'gray'],
     ['ready', 'gray'],
     ['expired', 'red'],
-    ['awaiting_approval', 'gray'],
+    ['pending', 'gray'],
     ['unknown-status', 'gray'],
-  ] as const)('paints a %s slot %s without a status note', (status, color) => {
+  ] as const)('paints a %s slot %s by its state', (status, color) => {
     const event = slotToCalendarEvent(slot({ status }), 'Unknown title');
     expect(event.color).toBe(color);
-    expect(event.statusNote).toBeUndefined();
   });
 });
 
