@@ -85,7 +85,6 @@ export function calendarCounts(slots: Pick<ScheduledSlot, 'status'>[]): Record<C
     published: 0,
     failed: 0,
     inProgress: 0,
-    awaitingApproval: 0,
     scheduled: 0,
     expired: 0,
     paused: 0,

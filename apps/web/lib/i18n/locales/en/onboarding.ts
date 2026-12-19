@@ -36,7 +36,7 @@ export const onboardingStrings = {
     step3Cta: 'Create my first post',
     step3Skip: "I'll do it later",
     step4Title: 'Your agent through MCP',
-    step4Body: 'Your persona already has a pipeline: bots hand work from step to step in order, each step has a role you can connect an agent to, and you approve at the gate on the site when the pipeline has one before scheduling.',
+    step4Body: 'Your persona already has a pipeline: bots hand work from step to step in order, and each step has a role you can connect an agent to.',
     step4PipelineCta: 'Open my pipeline',
     step4Can1: 'schedule posts',
     step4Can2: 'compare prompts in A/B tests',
@@ -50,8 +50,7 @@ export const onboardingStrings = {
     step5AccountUnknown: "We couldn't check your accounts just now",
     step5NextPost: 'Next: create the first post',
     step5NextAgent: 'Optional: connect your agent through MCP',
-    step5ApprovalNote:
-      'A scheduled post publishes at its scheduled time. If your persona pipeline has an approval gate before scheduling, you approve on the site; there is no approval mode on the key.',
+    step5PublishNote: 'A scheduled post publishes on its own at its scheduled time.',
     step5OpenSource: 'It is open source. Like it? Star it on GitHub.',
     step5ConnectAccount: 'Connect an account now',
     step5DoLater: 'Close for now',

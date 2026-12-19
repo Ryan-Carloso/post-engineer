@@ -134,7 +134,7 @@ describe('McpDocsSection', () => {
       posts: 'list · get',
       insights: 'post_metrics · last_day · retention_curve · publish_failures',
       scripts: 'list · get',
-      scripts_write: 'create · review · next · release',
+      scripts_write: 'create · next · release',
       experiments: 'results',
       prompts: 'list · get · versions · personas',
       prompts_write: 'create · update · delete · restore · link_personas',

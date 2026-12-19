@@ -91,7 +91,6 @@ describe('PipelineFlowCard', () => {
     expect(PIPELINE_NODE_STRIPE).toEqual({
       ideas: 'bg-[#60a5fa]',
       script: 'bg-[#34d399]',
-      human_approval: 'bg-[#eab308]',
       generate: 'bg-[#a78bfa]',
       review: 'bg-[#22d3ee]',
       edit: 'bg-[#fb923c]',
@@ -133,79 +132,11 @@ describe('PipelineFlowCard', () => {
     expect(onCardClick).not.toHaveBeenCalled();
   });
 
-  it('renders human approval as an amber gate card with an approve pill', () => {
-    const Card = pipelineNodeTypes.pipeline;
-    const { rerender } = render(
-      <Card
-        {...cardProps({
-          nodeType: 'human_approval',
-          title: 'Human approval',
-          botRole: 'Human',
-          gateLabel: 'gate',
-          gateApproveLabel: 'approve',
-          gateScheduled: false,
-          gateRejectHint: 'rejects → Ideas',
-          routineLabel: 'routine · queue',
-        })}
-      />,
-    );
-    const card = screen.getByTestId('pipeline-node-human_approval');
-    expect(card).toHaveAttribute('data-gate', 'true');
-    expect(card.className).toContain('border-[rgba(234,179,8,0.45)]');
-    expect(screen.getByText('gate')).toBeInTheDocument();
-    expect(screen.getByText('approve')).toBeInTheDocument();
-    expect(screen.getByText('rejects → Ideas')).toBeInTheDocument();
-    expect(screen.getByText('routine · queue')).toBeInTheDocument();
-
-    rerender(
-      <Card
-        {...cardProps({
-          nodeType: 'human_approval',
-          title: 'Human approval',
-          botRole: 'Human',
-          gateLabel: 'gate',
-          gateApproveLabel: 'approve · schedule',
-          gateScheduled: true,
-        })}
-      />,
-    );
-    expect(screen.getByText('approve · schedule')).toBeInTheDocument();
-  });
-
   it('shows the instructions excerpt and routine line', () => {
     const Card = pipelineNodeTypes.pipeline;
     render(<Card {...cardProps({ instructions: 'Three hooks per day', routineLabel: 'routine · daily 09:00' })} />);
     expect(screen.getByText('Three hooks per day')).toBeInTheDocument();
     expect(screen.getByText('routine · daily 09:00')).toBeInTheDocument();
-  });
-
-  it('renders the parked gate items with their marks and the tally', () => {
-    const Card = pipelineNodeTypes.pipeline;
-    render(
-      <Card
-        {...cardProps({
-          nodeType: 'human_approval',
-          title: 'Human approval',
-          botRole: 'Human',
-          gateLabel: 'gate',
-          gateApproveLabel: 'approve',
-          gateScheduled: false,
-          gateRejectHint: '✓ continues · ✕ discards',
-          gateSummary: '1 approved · 1 discarded',
-          gateLines: [
-            { key: 'one', text: 'Rotina de sono em 3 passos', mark: 'check' },
-            { key: 'two', text: 'Conta genérica', mark: 'cross' },
-          ],
-        })}
-      />,
-    );
-    expect(screen.getByTestId('pipeline-node-gate-summary-human_approval')).toHaveTextContent('1 approved · 1 discarded');
-    const items = screen.getByTestId('pipeline-node-gate-items-human_approval');
-    expect(items).toHaveTextContent('Rotina de sono em 3 passos');
-    expect(items).toHaveTextContent('Conta genérica');
-    expect(items.querySelectorAll('svg')).toHaveLength(2);
-    expect(items.querySelectorAll('[class*="text-[#6ee7aa]"]')).toHaveLength(1);
-    expect(items.querySelectorAll('[class*="text-[#f87171]"]')).toHaveLength(1);
   });
 
   it('fills every card with a tint of its own step colour', () => {
@@ -216,8 +147,6 @@ describe('PipelineFlowCard', () => {
     expect(screen.getByTestId('pipeline-node-ideas').className).toContain(PIPELINE_NODE_TINT.ideas.fill);
     rerender(<Card {...cardProps({ nodeType: 'schedule', title: 'Publish' })} />);
     expect(screen.getByTestId('pipeline-node-schedule').className).toContain(PIPELINE_NODE_TINT.schedule.fill);
-    rerender(<Card {...cardProps({ nodeType: 'human_approval', title: 'Human approval', gateLabel: 'gate' })} />);
-    expect(screen.getByTestId('pipeline-node-human_approval').className).toContain(PIPELINE_NODE_TINT.human_approval.fill);
   });
 });
 
@@ -226,7 +155,6 @@ describe('pipeline node meta records', () => {
     expect(PIPELINE_NODE_HEX).toEqual({
       ideas: '#60a5fa',
       script: '#34d399',
-      human_approval: '#eab308',
       generate: '#a78bfa',
       review: '#22d3ee',
       edit: '#fb923c',
@@ -239,7 +167,6 @@ describe('pipeline node meta records', () => {
     expect(PIPELINE_NODE_STRIPE).toEqual({
       ideas: 'bg-[#60a5fa]',
       script: 'bg-[#34d399]',
-      human_approval: 'bg-[#eab308]',
       generate: 'bg-[#a78bfa]',
       review: 'bg-[#22d3ee]',
       edit: 'bg-[#fb923c]',
@@ -259,11 +186,6 @@ describe('pipeline node meta records', () => {
         border: 'border-[rgba(52,211,153,0.45)]',
         glow: 'shadow-[0_18px_40px_-24px_rgba(52,211,153,0.05)]',
         fill: 'bg-[#08201a]',
-      },
-      human_approval: {
-        border: 'border-[rgba(234,179,8,0.45)]',
-        glow: 'shadow-[0_0_0_1px_rgba(234,179,8,0.03),0_14px_36px_-20px_rgba(234,179,8,0.05)]',
-        fill: 'bg-[linear-gradient(180deg,rgba(58,44,10,0.72),#120e05_70%)]',
       },
       generate: {
         border: 'border-[#4c3a75]',

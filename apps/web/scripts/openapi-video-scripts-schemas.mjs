@@ -1,6 +1,5 @@
 import {
   VIDEO_SCRIPT_BODY_MAX,
-  VIDEO_SCRIPT_DECISIONS,
   VIDEO_SCRIPT_HOOK_MAX,
   VIDEO_SCRIPT_LIST_LIMIT,
   VIDEO_SCRIPT_NOTE_MAX,
@@ -23,9 +22,8 @@ export function videoScriptOperationSchemas({ success, object, str }) {
     body: str,
     scene,
     status: { type: 'string', enum: [...VIDEO_SCRIPT_STATUSES] },
-    reviewNote: { type: 'string', nullable: true },
+    releaseNote: { type: 'string', nullable: true },
     createdAt: { type: 'string', format: 'date-time' },
-    reviewedAt: nullableTime,
     claimedAt: nullableTime,
   };
   const script = object(scriptFields, Object.keys(scriptFields));
@@ -35,7 +33,7 @@ export function videoScriptOperationSchemas({ success, object, str }) {
       imagePrompt: {
         type: 'string',
         nullable: true,
-        description: 'The image prompt from the persona identity card copied at approval plus the scene. null before approval or when the persona has no card.',
+        description: 'The image prompt from the persona identity card copied when the script is taken plus the scene. null before then or when the persona has no card.',
       },
     },
     [...Object.keys(scriptFields), 'imagePrompt'],
@@ -49,7 +47,7 @@ export function videoScriptOperationSchemas({ success, object, str }) {
       extraResponses: { 403: 'personaId is outside the scope of the API key.' },
     },
     'POST /api/scripts': {
-      description: 'Saves a video script as a draft for one persona. The owner approves or rejects it before an agent can take it.',
+      description: 'Saves a video script for one persona. It is ready for an agent to take right away.',
       request: {
         ...object(
           {
@@ -72,23 +70,14 @@ export function videoScriptOperationSchemas({ success, object, str }) {
       response: success({ script: detail }),
       extraResponses: notFound,
     },
-    'POST /api/scripts/[id]/review': {
-      description: 'approve moves a draft or rejected script to approved and copies the persona identity card into it; reject moves a draft or approved script to rejected.',
-      request: {
-        ...object({ decision: { type: 'string', enum: [...VIDEO_SCRIPT_DECISIONS] }, note }, ['decision']),
-        additionalProperties: false,
-      },
-      response: success({ script }),
-      extraResponses: { ...notFound, ...conflict },
-    },
     'POST /api/scripts/[id]/release': {
-      description: 'Gives an in-production script back: it is approved again and the next agent can take it.',
+      description: 'Gives an in-production script back: it is ready again and the next agent can take it.',
       request: { ...object({ note }), additionalProperties: false },
       response: success({ script }),
       extraResponses: { ...notFound, ...conflict },
     },
     'POST /api/scripts/claim': {
-      description: 'Takes the oldest approved script (optionally of one persona) and moves it to in_production. Two callers never get the same script. script is null when none is waiting.',
+      description: 'Takes the oldest ready script (optionally of one persona) and moves it to in_production. Two callers never get the same script. script is null when none is waiting.',
       request: { ...object({ personaId: uuid }), additionalProperties: false },
       response: success({ script: { ...detail, nullable: true } }),
       extraResponses: { 403: 'personaId is outside the scope of the API key.' },

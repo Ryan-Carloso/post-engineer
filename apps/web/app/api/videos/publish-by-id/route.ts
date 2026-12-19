@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { ERROR_CODES } from '@/lib/error-codes';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -11,7 +10,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
-import { gateFailureExtra, pipelineHoldsPublish, resolveDirectPublishGate, resolveLegacyPublishGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolveDirectPublishGate, resolveLegacyPublishGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { parsePublishBody } from '@/lib/videos/publish-uploaded';
@@ -65,12 +64,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
         route: ROUTE,
         code: gate.failure.code,
         extra: gateFailureExtra(gate.failure),
-      });
-    }
-    if (await pipelineHoldsPublish(supabase, auth.userId, input.personaId)) {
-      return apiErrorResponse(403, 'This persona holds publishing at a gate: approve the item on the site.', {
-        route: ROUTE,
-        code: ERROR_CODES.PIPELINE_GATE_OWNER_ONLY,
       });
     }
     const binding = await validateDirectPersonaBinding(supabase, auth.userId, input.personaId, input.provider, input.accountIds);

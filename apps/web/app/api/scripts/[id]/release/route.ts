@@ -35,8 +35,8 @@ async function postHandler(request: Request, context: { params: Promise<{ id: st
     .from('video_scripts')
     .update(
       note === undefined
-        ? { status: 'approved', claimed_at: null }
-        : { status: 'approved', claimed_at: null, review_note: note },
+        ? { status: 'ready', claimed_at: null }
+        : { status: 'ready', claimed_at: null, release_note: note },
     )
     .eq('id', scriptId)
     .eq('user_id', caller.userId)

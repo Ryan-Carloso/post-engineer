@@ -28,7 +28,7 @@ function scriptClient(catalogFails = false): { client: PostEngineerClient; reque
       return CATALOG;
     }
     if (path === '/api/scripts') {
-      return { success: true, script: { id: '11111111-1111-4111-8111-111111111111', personaId: PERSONA_ID, promptVersionId: VERSION_ID, title: 't', hook: 'h', body: 'b', scene: SCENE, sources: SOURCES, sourcesVerifiedAt: '2026-11-29T00:00:00.000Z', status: 'draft', reviewNote: null, createdAt: '2026-11-29T00:00:00.000Z', reviewedAt: null, claimedAt: null } };
+      return { success: true, script: { id: '11111111-1111-4111-8111-111111111111', personaId: PERSONA_ID, promptVersionId: VERSION_ID, title: 't', hook: 'h', body: 'b', scene: SCENE, sources: SOURCES, sourcesVerifiedAt: '2026-11-29T00:00:00.000Z', status: 'ready', releaseNote: null, createdAt: '2026-11-29T00:00:00.000Z', claimedAt: null } };
     }
     throw new Error(`unexpected ${path}`);
   });

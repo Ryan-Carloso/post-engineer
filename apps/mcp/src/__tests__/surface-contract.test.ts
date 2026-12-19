@@ -128,7 +128,7 @@ describe('the registered surface', () => {
         ['accounts', 'disconnect', 'accounts_write'],
         ['schedules', 'cancel', 'schedules_write'],
         ['prompts', 'update', 'prompts_write'],
-        ['scripts', 'review', 'scripts_write'],
+        ['scripts', 'release', 'scripts_write'],
         ['pipeline_posts', 'claim', 'pipeline_posts_write'],
         ['persona_memory', 'add', 'persona_memory_write'],
         ['persona_bible', 'set', 'persona_bible_write'],

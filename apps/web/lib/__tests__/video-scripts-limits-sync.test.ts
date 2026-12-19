@@ -22,7 +22,7 @@ describe('video_scripts checks match the script contract', () => {
     ['video_scripts_title_check', 'title', VIDEO_SCRIPT_TITLE_MAX],
     ['video_scripts_hook_check', 'hook', VIDEO_SCRIPT_HOOK_MAX],
     ['video_scripts_body_check', 'body', VIDEO_SCRIPT_BODY_MAX],
-    ['video_scripts_review_note_check', 'review_note', VIDEO_SCRIPT_NOTE_MAX],
+    ['video_scripts_release_note_check', 'release_note', VIDEO_SCRIPT_NOTE_MAX],
   ])('%s caps %s at the contract limit', (constraint, column, max) => {
     expect(checks[constraint]).toContain(`char_length(${column}) <= ${max}`);
   });

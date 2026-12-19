@@ -48,7 +48,7 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'posts', actions: ['list', 'get'], descKey: 'apiKeys.toolDescPosts', Icon: ExternalLinkIcon },
   { id: 'insights', actions: ['post_metrics', 'last_day', 'retention_curve', 'publish_failures'], descKey: 'apiKeys.toolDescInsights', Icon: HistoryIcon },
   { id: 'scripts', actions: ['list', 'get'], descKey: 'apiKeys.toolDescScripts', Icon: ComposeIcon },
-  { id: 'scripts_write', actions: ['create', 'review', 'next', 'release'], descKey: 'apiKeys.toolDescScriptsWrite', Icon: ComposeIcon },
+  { id: 'scripts_write', actions: ['create', 'next', 'release'], descKey: 'apiKeys.toolDescScriptsWrite', Icon: ComposeIcon },
   { id: 'experiments', actions: ['results'], descKey: 'apiKeys.toolDescExperiments', Icon: ComposeIcon },
   { id: 'prompts', actions: ['list', 'get', 'versions', 'personas'], descKey: 'apiKeys.toolDescPrompts', Icon: GlobeIcon },
   { id: 'prompts_write', actions: ['create', 'update', 'delete', 'restore', 'link_personas'], descKey: 'apiKeys.toolDescPromptsWrite', Icon: GlobeIcon },

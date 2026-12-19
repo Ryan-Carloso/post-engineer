@@ -18,7 +18,6 @@ const CALENDAR_GROUPS: readonly CalendarGroup[] = [
   'expired',
   'paused',
   'inProgress',
-  'awaitingApproval',
   'scheduled',
 ];
 

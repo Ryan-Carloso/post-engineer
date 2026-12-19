@@ -34,14 +34,10 @@ function isSlot(value: unknown): value is { id: string; slotAt: string; status: 
 }
 
 function narrowAsapSlot(value: Record<string, unknown>): PublishExistingResult | null {
-  const queued = value.status === 'queued';
-  if (!queued && value.approvalRequired !== true && value.approvalRequired !== false) return null;
+  if (value.status !== 'queued') return null;
   if (!isSlot(value.slot)) throw new Error('Malformed publish-existing response from the API.');
   const slot = { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status };
-  const common = { mode: 'asap' as const, success: true as const, replayed: value.replayed === true, slot, ...warningsField(value.warnings) };
-  if (queued) return { ...common, held: false, queued: true };
-  if (value.approvalRequired === true) return { ...common, held: true, approvalRequired: true };
-  return { ...common, held: false, approvalRequired: false };
+  return { mode: 'asap', success: true, replayed: value.replayed === true, slot, queued: true, ...warningsField(value.warnings) };
 }
 
 function narrowPublishExistingResult(value: unknown): PublishExistingResult {
@@ -92,7 +88,6 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
     mode: 'asap',
     success: value.success === true,
     replayed: value.replayed === true,
-    held: false,
     mediaKind: value.mediaKind as 'upload' | 'image',
     publishes,
     logId: value.logId,

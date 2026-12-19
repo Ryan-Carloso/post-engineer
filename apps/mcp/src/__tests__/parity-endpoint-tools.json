@@ -283,12 +283,6 @@
       "action": "get"
     }
   ],
-  "POST /api/scripts/[id]/review": [
-    {
-      "tool": "scripts_write",
-      "action": "review"
-    }
-  ],
   "POST /api/scripts/[id]/release": [
     {
       "tool": "scripts_write",

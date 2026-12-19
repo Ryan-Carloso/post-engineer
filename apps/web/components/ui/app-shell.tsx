@@ -8,8 +8,6 @@ import { LegalLinks } from '@/components/ui/legal-links';
 import VersionBadge from '@/components/ui/version-badge';
 import AppLogo from '@/components/ui/app-logo';
 import { BetaUsage } from '@/components/beta-usage';
-import { useMounted } from '@/hooks/use-mounted';
-import { GATE_LIST_LIMIT, usePipelineGateQuery } from '@/lib/pipeline-gate';
 import {
   AccountsIcon,
   CalendarIcon,
@@ -55,9 +53,6 @@ export function AppShell({ children, selfHosted = false }: { children: React.Rea
 const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
   const pathname = usePathname();
   const { t } = useI18n();
-  const mounted = useMounted();
-  const gate = usePipelineGateQuery();
-  const attention = gate.data === undefined ? 0 : gate.data.length;
 
   const navItems: Array<NavItem> = [
     { href: '/posts', labelKey: 'nav.posts', hintKey: 'nav.postsHint', icon: CalendarIcon },
@@ -89,7 +84,6 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
               key={item.href}
               item={item}
               isActive={isNavActive(item.href, pathname)}
-              badgeCount={item.href === '/posts' && mounted ? attention : 0}
             />
           ))}
         </nav>
@@ -104,15 +98,13 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
   );
 };
 
-const SidebarTab = ({ item, isActive, badgeCount }: { item: NavItem; isActive: boolean; badgeCount: number }) => {
+const SidebarTab = ({ item, isActive }: { item: NavItem; isActive: boolean }) => {
   const { t } = useI18n();
   const Icon = item.icon;
-  const badgeLabel = badgeCount >= GATE_LIST_LIMIT ? `${GATE_LIST_LIMIT}+` : String(badgeCount);
   return (
     <Link
       href={item.href}
       title={t(item.labelKey)}
-      aria-label={badgeCount > 0 ? t('posts.pipelineNavBadge', { count: badgeCount }) : undefined}
       className={`group relative flex items-center gap-3 rounded-[20px] px-4 transition-colors lg:gap-4 lg:rounded-[20px] lg:px-5 ${
         isActive
           ? 'bg-brand-soft text-ink'
@@ -123,14 +115,6 @@ const SidebarTab = ({ item, isActive, badgeCount }: { item: NavItem; isActive: b
         <Icon />
       </span>
       <span className="hidden min-w-0 text-[16px] leading-snug font-medium tracking-[-0.02em] md:block lg:text-[18px]">{t(item.labelKey)}</span>
-      {badgeCount > 0 && (
-        <span
-          data-testid="nav-posts-approval-badge"
-          className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-warning-soft px-1.5 text-xs font-bold text-warning tabular-nums"
-        >
-          {badgeLabel}
-        </span>
-      )}
     </Link>
   );
 };
@@ -154,9 +138,6 @@ const MOBILE_TAB_CLASS = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1
 const MobileNavigation = () => {
   const { t } = useI18n();
   const pathname = usePathname();
-  const mounted = useMounted();
-  const gate = usePipelineGateQuery();
-  const attention = gate.data === undefined ? 0 : gate.data.length;
 
   const tabs: Array<{
     href: string;
@@ -175,27 +156,15 @@ const MobileNavigation = () => {
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = isNavActive(tab.href, pathname);
-        const tabBadgeCount = tab.href === '/posts' && mounted ? attention : 0;
-        const tabBadgeLabel =
-          tabBadgeCount >= GATE_LIST_LIMIT ? `${GATE_LIST_LIMIT}+` : String(tabBadgeCount);
         return (
           <Link
             key={tab.href}
             href={tab.href}
             aria-current={isActive ? 'page' : undefined}
-            aria-label={tabBadgeCount > 0 ? t('posts.pipelineNavBadge', { count: tabBadgeCount }) : undefined}
             className={`${MOBILE_TAB_CLASS} ${isActive ? 'font-semibold text-primary' : 'text-muted-text'}`}
           >
-            <span className="relative [&>svg]:size-5">
+            <span className="[&>svg]:size-5">
               <Icon />
-              {tabBadgeCount > 0 && (
-                <span
-                  data-testid="nav-posts-approval-badge-mobile"
-                  className="absolute -top-1.5 -right-2.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-warning-soft px-1 text-[10px] font-bold text-warning tabular-nums"
-                >
-                  {tabBadgeLabel}
-                </span>
-              )}
             </span>
             <span className="whitespace-nowrap">{t(tab.shortLabelKey ?? tab.labelKey)}</span>
           </Link>

@@ -4,7 +4,6 @@ vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects
 import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
-vi.mock('@/lib/publisher/owner-mail', () => ({ mailApprovalWaiting: vi.fn(async () => undefined) }));
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
 }));
@@ -97,7 +96,6 @@ import { putR2Object } from '@/lib/storage/r2-objects';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { deterministicUuid } from '@/lib/idempotency';
 import { assertAccessActive } from '@/lib/access';
-import { mailApprovalWaiting } from '@/lib/publisher/owner-mail';
 
 const USER_ID = 'user-uuid-1';
 const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
@@ -163,7 +161,6 @@ function insertedSlotRows(
 }
 
 function scalarRead(table: string, config: FakeConfig, scheduleInsertAttempts: number): { data: unknown; error: unknown } | null {
-  if (table === 'persona_pipelines') return { data: graphHoldsPublish ? GATE_GRAPH : null, error: null };
   if (table !== 'schedules') return null;
   const visible = !config.raceWinner || scheduleInsertAttempts > 0;
   return { data: visible ? (config.existingSchedule ?? null) : null, error: null };
@@ -284,8 +281,6 @@ function fakeSupabase(config: FakeConfig = {}) {
         result = { data: config.existingSlots ?? [], error: null };
       } else if (this.table === 'social_accounts') {
         result = { data: config.socialRows ?? [], error: null };
-      } else if (this.table === 'persona_pipelines') {
-        result = { data: graphHoldsPublish ? [GATE_GRAPH] : [], error: null };
       } else if (this.table === 'personas') {
         result = { data: config.personaRows ?? [], error: null };
       } else if (this.table === 'persona_default_accounts') {
@@ -311,22 +306,7 @@ function fakeSupabase(config: FakeConfig = {}) {
   return client;
 }
 
-const GATE_GRAPH = {
-  nodes: [
-    { id: 'ideas', type: 'ideas' },
-    { id: 'gate', type: 'human_approval' },
-    { id: 'schedule', type: 'schedule' },
-  ],
-  edges: [
-    { source: 'ideas', target: 'gate', kind: 'forward' },
-    { source: 'gate', target: 'schedule', kind: 'forward' },
-  ],
-};
-
-let graphHoldsPublish = false;
-
-function authAs(personaIds?: string[] | null, isApiKey = false, holdsAtGate = false): void {
-  graphHoldsPublish = holdsAtGate;
+function authAs(personaIds?: string[] | null, isApiKey = false): void {
   vi.mocked(requireSupabaseSession).mockResolvedValue({
     auth: { userId: USER_ID, accessToken: 'token', personaIds, isApiKey, keyId: 'key-1' },
     error: null,
@@ -965,7 +945,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs(['99999999-9999-4999-8999-999999999999'], true, false);
+    authAs(['99999999-9999-4999-8999-999999999999'], true);
 
     const response = await POST(
       jsonRequest({
@@ -1001,7 +981,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs(['99999999-9999-4999-8999-999999999999'], true, false);
+    authAs(['99999999-9999-4999-8999-999999999999'], true);
 
     const response = await POST(
       jsonRequest({
@@ -1034,7 +1014,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs([PERSONA_ID], true, false);
+    authAs([PERSONA_ID], true);
 
     const response = await POST(
       jsonRequest({
@@ -1060,14 +1040,14 @@ describe('POST /api/media/publish-existing', () => {
     expect(client.__insertedSlots).toHaveLength(0);
   });
 
-  it('denies an approval key scoped to no persona', async () => {
+  it('denies a key scoped to no persona', async () => {
     const publishAt = futurePublishAt(48);
     const client = fakeSupabase({
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs([], true, true);
+    authAs([], true);
 
     const response = await POST(
       jsonRequest({
@@ -1082,103 +1062,13 @@ describe('POST /api/media/publish-existing', () => {
         },
         tags: ['ready'],
         privacyStatus: 'public',
-        idempotencyKey: 'key-empty-approval',
+        idempotencyKey: 'key-empty-scope',
       }),
     );
     const body = await response.json();
     expect(response.status).toBe(403);
     expect(body.code).toBe('PERSONA_SCOPE_DENIED');
     expect(client.__insertedSlots).toHaveLength(0);
-  });
-
-  it('schedules an approval-key upload as awaiting_approval instead of ready', async () => {
-    const publishAt = futurePublishAt(48);
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
-      slotInsertRows: [{ id: 'slot-1', slot_at: publishAt, title: 'Held video', status: 'awaiting_approval' }],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    mockUploadStore({ uploadRow: uploadRow() });
-    authAs(null, true, true);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Held video',
-        description: 'Edited outside.',
-        publishing: {
-          mode: 'scheduled',
-          providers: ['youtube'],
-          accounts: { youtube: ['UC1'] },
-          schedule: { publishAt, timezone: 'UTC' },
-        },
-        tags: ['ready'],
-        privacyStatus: 'public',
-        idempotencyKey: 'key-approval',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(200);
-    expect(body.success).toBe(true);
-    expect(body.slots[0].status).toBe('awaiting_approval');
-    const slot = client.__insertedSlots[0] as Record<string, unknown>;
-    expect(slot.status).toBe('awaiting_approval');
-    expect(mailApprovalWaiting).toHaveBeenCalledWith(
-      USER_ID,
-      expect.objectContaining({ id: 'slot-1', slot_at: publishAt }),
-      'Held video',
-    );
-  });
-
-  it('creates an awaiting_approval holding slot for an approval-key ASAP upload instead of publishing inline', async () => {
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    const { store } = mockUploadStore({ uploadRow: uploadRow() });
-    authAs(null, true, true);
-
-    const before = Date.now();
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Hold video',
-        description: 'Approve it later.',
-        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
-        tags: ['ready'],
-        privacyStatus: 'public',
-        idempotencyKey: 'hold-key-1',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(200);
-    expect(body.success).toBe(true);
-    expect(body.mode).toBe('asap');
-    expect(body.approvalRequired).toBe(true);
-    expect(body.slot).toMatchObject({ id: 'slot-1', status: 'awaiting_approval' });
-    expect(body.slot.slotAt).toEqual(expect.any(String));
-    expect(client.__insertedSchedules).toHaveLength(1);
-    const insertedSchedule = client.__insertedSchedules[0] ?? {};
-    expect(insertedSchedule.publish_mode).toBe('asap');
-    const insertedTimes = insertedSchedule.times as string[];
-    expect(insertedTimes).toHaveLength(1);
-    const insertedSlot = client.__insertedSlots[0] ?? {};
-    expect(insertedSlot.status).toBe('awaiting_approval');
-    expect(insertedSlot.media_kind).toBe('upload');
-    expect(insertedSlot.media_ref).toBe(UPLOAD_ID);
-    expect(insertedTimes[0]).toBe(String(insertedSlot.slot_at).slice(11, 16));
-    expect(store.updateUpload).toHaveBeenCalledWith(UPLOAD_ID, 'ready', {
-      expires_at: expect.any(String),
-    });
-    const heldAt = Date.parse(
-      (vi.mocked(store.updateUpload).mock.calls.at(-1)?.[2] as { expires_at: string }).expires_at,
-    );
-    expect(heldAt).toBeGreaterThanOrEqual(before + 24 * 60 * 60 * 1000);
-    expect(heldAt).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60 * 1000);
-    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
-    expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
-    expect(client.__rpcCalls).toHaveLength(0);
-    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
   });
 
   it('queues an ASAP upload as a ready slot due now in wakeup mode instead of publishing inline', async () => {
@@ -1207,7 +1097,6 @@ describe('POST /api/media/publish-existing', () => {
       success: true,
       mode: 'asap',
       status: 'queued',
-      approvalRequired: false,
       slot: { id: 'slot-1', status: 'ready' },
     });
     expect(body).not.toHaveProperty('replayed');
@@ -1255,31 +1144,6 @@ describe('POST /api/media/publish-existing', () => {
     expect(seed.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(syncSlotDispatch).mock.invocationCallOrder[0] ?? 0);
   });
 
-  it('does not seed the native upload step of an ASAP hold that waits for approval', async () => {
-    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
-    const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    mockUploadStore({ uploadRow: uploadRow() });
-    authAs(null, true, true);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Held video',
-        description: 'Waits for the owner.',
-        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
-        tags: ['ready'],
-        privacyStatus: 'public',
-        idempotencyKey: 'hold-seed-key',
-      }),
-    );
-
-    expect(response.status).toBe(200);
-    expect((await response.json()) as { approvalRequired: boolean }).toMatchObject({ approvalRequired: true });
-    expect(seedNativeSlot).not.toHaveBeenCalled();
-    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
-  });
-
   it('replays a queued ASAP publish in wakeup mode with the same idempotency key', async () => {
     vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
     const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:queue-key-2`);
@@ -1318,184 +1182,12 @@ describe('POST /api/media/publish-existing', () => {
       success: true,
       mode: 'asap',
       status: 'queued',
-      approvalRequired: false,
       replayed: true,
       slot: { id: 'slot-9', status: 'published' },
     });
     expect(client.__insertedSlots).toHaveLength(0);
     expect(syncSlotDispatch).not.toHaveBeenCalled();
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
-  });
-
-  it('replays an approval-key ASAP hold with the same idempotency key', async () => {
-    const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:replay-key-2`);
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
-      existingSchedule: { id: scheduleId, user_id: USER_ID, publish_mode: 'asap' },
-      existingSlots: [
-        {
-          id: 'slot-1',
-          schedule_id: scheduleId,
-          user_id: USER_ID,
-          title: 'Hold video',
-          slot_at: '2026-11-20T18:00:00Z',
-          status: 'awaiting_approval',
-          media_ref: UPLOAD_ID,
-          media_kind: 'upload',
-        },
-      ],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    authAs(null, true, true);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Hold video',
-        description: 'Approve it later.',
-        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
-        tags: ['ready'],
-        privacyStatus: 'public',
-        idempotencyKey: 'replay-key-2',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(200);
-    expect(body).toMatchObject({
-      success: true,
-      mode: 'asap',
-      approvalRequired: true,
-      replayed: true,
-      slot: { id: 'slot-1', status: 'awaiting_approval' },
-    });
-    expect(client.__insertedSchedules).toHaveLength(0);
-    expect(client.__insertedSlots).toHaveLength(0);
-    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
-    expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
-    expect(client.__rpcCalls).toHaveLength(0);
-  });
-
-  it('replays a held ASAP slot from stored state after the gate leaves the graph', async () => {
-    const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:replay-key-gate-gone`);
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
-      existingSchedule: { id: scheduleId, user_id: USER_ID, publish_mode: 'asap' },
-      existingSlots: [
-        {
-          id: 'slot-1',
-          schedule_id: scheduleId,
-          user_id: USER_ID,
-          title: 'Hold video',
-          slot_at: '2026-11-20T18:00:00Z',
-          status: 'awaiting_approval',
-          media_ref: UPLOAD_ID,
-          media_kind: 'upload',
-        },
-      ],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    authAs(null, true, false);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Hold video',
-        description: 'Approve it later.',
-        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
-        tags: ['ready'],
-        privacyStatus: 'public',
-        idempotencyKey: 'replay-key-gate-gone',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(200);
-    expect(body).toMatchObject({
-      success: true,
-      mode: 'asap',
-      approvalRequired: true,
-      replayed: true,
-      slot: { id: 'slot-1', status: 'awaiting_approval' },
-    });
-    expect(client.__insertedSchedules).toHaveLength(0);
-    expect(client.__insertedSlots).toHaveLength(0);
-    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
-    expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
-  });
-
-  it('replays an approved ASAP hold without claiming approval is still required', async () => {
-    const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:replay-key-approved`);
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
-      existingSchedule: { id: scheduleId, user_id: USER_ID, publish_mode: 'asap' },
-      existingSlots: [
-        {
-          id: 'slot-1',
-          schedule_id: scheduleId,
-          user_id: USER_ID,
-          title: 'Hold video',
-          slot_at: '2026-11-20T18:00:00Z',
-          status: 'published',
-          media_ref: UPLOAD_ID,
-          media_kind: 'upload',
-        },
-      ],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    authAs(null, true, true);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Hold video',
-        description: 'Approve it later.',
-        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
-        tags: ['ready'],
-        privacyStatus: 'public',
-        idempotencyKey: 'replay-key-approved',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(200);
-    expect(body).toMatchObject({
-      success: true,
-      mode: 'asap',
-      approvalRequired: false,
-      replayed: true,
-      slot: { id: 'slot-1', status: 'published' },
-    });
-    expect(client.__insertedSchedules).toHaveLength(0);
-    expect(client.__insertedSlots).toHaveLength(0);
-    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
-    expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
-    expect(client.__rpcCalls).toHaveLength(0);
-  });
-
-  it('holds an approval-key ASAP image upload for the later approval instead of publishing inline', async () => {
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    authAs(null, true, true);
-    mockUploadStore({ uploadRow: uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' }) });
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Hold photo',
-        description: 'Approve it later.',
-        publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
-        idempotencyKey: 'hold-key-3',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(200);
-    expect(body).toMatchObject({ success: true, mode: 'asap', approvalRequired: true, slot: { status: 'awaiting_approval' } });
-    const insertedSlot = client.__insertedSlots[0] ?? {};
-    expect(insertedSlot.media_kind).toBe('upload');
-    expect(insertedSlot.media_ref).toBe(UPLOAD_ID);
-    expect(insertedSlot.media_content_type).toBe('image/jpeg');
-    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
-    expect(client.__rpcCalls).toHaveLength(0);
   });
 
   it('replays the winner of a schedule primary-key race instead of failing', async () => {
@@ -1565,39 +1257,6 @@ describe('POST /api/media/publish-existing', () => {
     expect(body.replayed).toBe(true);
     expect(body.schedule.id).toBe(scheduleId);
     expect(client.__insertedSchedules).toHaveLength(0);
-    expect(client.__insertedSlots).toHaveLength(0);
-  });
-
-  it('replays an awaiting_approval slot without changing its status', async () => {
-    const publishAt = futurePublishAt(48);
-    const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:key-held`);
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
-      existingSchedule: { id: scheduleId },
-      existingSlots: [
-        { id: 'slot-1', slot_at: publishAt, title: 'Held video', media_kind: 'upload', media_ref: UPLOAD_ID, status: 'awaiting_approval' },
-      ],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'upload', uploadId: UPLOAD_ID },
-        title: 'Held video',
-        description: 'Walking the riverside.',
-        publishing: {
-          mode: 'scheduled',
-          providers: ['youtube'],
-          accounts: { youtube: ['UC1'] },
-          schedule: { publishAt, timezone: 'UTC' },
-        },
-        idempotencyKey: 'key-held',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(200);
-    expect(body.replayed).toBe(true);
-    expect(body.slots[0].status).toBe('awaiting_approval');
     expect(client.__insertedSlots).toHaveLength(0);
   });
 
@@ -2407,19 +2066,18 @@ describe('POST /api/media/publish-existing thumbnail', () => {
     expect(client.__insertedSlots).toHaveLength(0);
   });
 
-  it('holds the thumbnail upload id on the awaiting-approval slot without reading its bytes', async () => {
+  it('stores the thumbnail upload id on a queued ASAP slot without reading its bytes', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
     const client = fakeSupabase({
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const { storage } = mockUploads(thumbnailRow());
-    authAs(null, true, true);
 
-    const response = await POST(jsonRequest(asapBody({ idempotencyKey: 'hold-thumbnail' })));
+    const response = await POST(jsonRequest(asapBody({ idempotencyKey: 'queue-thumbnail' })));
 
     expect(response.status).toBe(200);
-    expect((await response.json()).approvalRequired).toBe(true);
-    expect(client.__insertedSlots[0]).toMatchObject({ status: 'awaiting_approval', thumbnail_upload_id: THUMBNAIL_ID });
+    expect(client.__insertedSlots[0]).toMatchObject({ status: 'ready', thumbnail_upload_id: THUMBNAIL_ID });
     expect(storage.open).not.toHaveBeenCalled();
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
   });

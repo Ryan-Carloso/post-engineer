@@ -21,7 +21,7 @@ import { CANCELLABLE_SLOT_STATUSES } from '@/app/api/schedule/cancel-slots';
 
 const root = findRepoRoot(import.meta.url);
 const migration = readFileSync(
-  join(root, 'supabase', 'migrations', '096_scheduled-posts-status-check.sql'),
+  join(root, 'supabase', 'migrations', '146_remove-approval.sql'),
   'utf8',
 );
 
@@ -64,7 +64,6 @@ describe('slot status list has one source', () => {
         upcoming: [slot(status)],
         recent: [],
         hasAnyPost: true,
-        awaitingCount: 0,
       });
       expect(parsed.success).toBe(true);
     }
@@ -76,7 +75,6 @@ describe('slot status list has one source', () => {
       upcoming: [slot('generating')],
       recent: [],
       hasAnyPost: true,
-      awaitingCount: 0,
     });
     expect(parsed.success).toBe(true);
     expect(RANGE_STATUSES).toContain('generating');
@@ -98,7 +96,6 @@ describe('slot status list has one source', () => {
       upcoming: [undeclared],
       recent: [],
       hasAnyPost: true,
-      awaitingCount: 0,
     });
     const range = ListPostsInRangeResponseSchema.safeParse({
       success: true,
@@ -126,13 +123,8 @@ describe('slot lifecycle', () => {
 
   it('publishes only through publishing, never straight from ready', () => {
     expect(SLOT_LIFECYCLE.canTransition('ready', 'published')).toBe(false);
-    expect(SLOT_LIFECYCLE.canTransition('awaiting_approval', 'published')).toBe(false);
     expect(SLOT_LIFECYCLE.canTransition('ready', 'publishing')).toBe(true);
     expect(SLOT_LIFECYCLE.canTransition('publishing', 'published')).toBe(true);
-  });
-
-  it('lets a held publish return to review when nothing was published', () => {
-    expect(SLOT_LIFECYCLE.canTransition('publishing', 'awaiting_approval')).toBe(true);
   });
 
   it('lets a failed or expired slot be revived with fresh media', () => {
@@ -146,26 +138,17 @@ describe('slot lifecycle', () => {
   });
 
   it('names the states that can reach publishing', () => {
-    expect(SLOT_LIFECYCLE.previousStates('publishing')).toEqual(['ready', 'awaiting_approval']);
+    expect(SLOT_LIFECYCLE.previousStates('publishing')).toEqual(['ready']);
     expect(SLOT_LIFECYCLE.previousStates('published')).toEqual(['publishing']);
   });
 });
 
 describe('slot operations', () => {
-  it('guards approval on exactly the awaiting-approval state', () => {
-    expect(statusSources('approve')).toEqual(['awaiting_approval']);
-    expect(statusSources('reject')).toEqual(['awaiting_approval']);
-    expect(statusSources('approveHeld')).toEqual(['awaiting_approval']);
-  });
-
   it('guards a publish attempt on the publishing state', () => {
     expect(statusSources('finishPublish')).toEqual(['publishing']);
-    expect(statusSources('releaseHeld')).toEqual(['publishing']);
   });
 
   it('answers the outcomes each operation can produce', () => {
-    expect(statusTargets('approve')).toEqual(['ready']);
-    expect(statusTargets('reject')).toEqual(['cancelled']);
     expect(statusTargets('retry')).toEqual(['ready']);
     expect(statusTargets('finishPublish')).toEqual(['published', 'failed']);
   });
@@ -185,14 +168,13 @@ describe('slot operations', () => {
   });
 
   it('answers false for a status the machine does not know', () => {
-    expect(canStartOperation('approve', 'nonsense')).toBe(false);
+    expect(canStartOperation('retry', 'nonsense')).toBe(false);
     expect(canStartOperation('replaceMedia', '')).toBe(false);
   });
 
   it('reports only the states an operation can actually move it to', () => {
-    expect(reachableByOperation('awaiting_approval')).toEqual(['ready', 'publishing', 'cancelled']);
     expect(reachableByOperation('ready')).toEqual(['publishing', 'expired']);
-    expect(reachableByOperation('publishing')).toEqual(['published', 'failed', 'awaiting_approval']);
+    expect(reachableByOperation('publishing')).toEqual(['published', 'failed']);
     expect(reachableByOperation('failed')).toEqual(['ready']);
     expect(reachableByOperation('published')).toEqual(['ready']);
     expect(reachableByOperation('generating')).toEqual([]);
@@ -209,13 +191,13 @@ describe('slot operations', () => {
 
 describe('slot capabilities', () => {
   it('lets only a settled, unpublished slot be edited or deleted', () => {
-    expect([...SLOT_MUTABLE_STATUSES]).toEqual(['ready', 'awaiting_approval', 'failed', 'expired']);
+    expect([...SLOT_MUTABLE_STATUSES]).toEqual(['ready', 'failed', 'expired']);
   });
 
   it('narrows to the mutable statuses, not to every status', () => {
     const status: string = 'ready';
     if (isSlotMutable(status)) {
-      expectTypeOf(status).toEqualTypeOf<'ready' | 'awaiting_approval' | 'failed' | 'expired'>();
+      expectTypeOf(status).toEqualTypeOf<'ready' | 'failed' | 'expired'>();
     }
   });
 

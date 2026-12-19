@@ -33,7 +33,6 @@ import { pricingContactStrings as pricingContactStringsEn } from './locales/en/p
 import { themeStrings as themeStringsEn } from './locales/en/theme';
 import { githubStarStrings as githubStarStringsEn } from './locales/en/github-star';
 import { postsCalendarStrings as postsCalendarStringsEn } from './locales/en/posts-calendar';
-import { approvalReviewStrings as approvalReviewStringsEn } from './locales/en/approval-review';
 import { postComposerStrings as postComposerStringsEn } from './locales/en/post-composer';
 import { onboardingStrings as onboardingStringsEn } from './locales/en/onboarding';
 import { userPromptsStrings as userPromptsStringsEn } from './locales/en/user-prompts';
@@ -45,8 +44,6 @@ import { personaKitStrings as personaKitStringsEn } from './locales/en/persona-k
 import { notFoundStrings as notFoundStringsEn } from './locales/en/not-found';
 import { accessStrings as accessStringsEn } from './locales/en/access';
 import { videoScriptsStrings as videoScriptsStringsEn } from './locales/en/video-scripts';
-import { pipelineStrings as pipelineStringsEn } from './locales/en/pipeline';
-import { pipelineGateStrings as pipelineGateStringsEn } from './locales/en/pipeline-gate';
 import { nav as navPt } from './locales/pt/common';
 import { footer as footerPt } from './locales/pt/common';
 import { login as loginPt } from './locales/pt/auth';
@@ -82,7 +79,6 @@ import { pricingContactStrings as pricingContactStringsPt } from './locales/pt/p
 import { themeStrings as themeStringsPt } from './locales/pt/theme';
 import { githubStarStrings as githubStarStringsPt } from './locales/pt/github-star';
 import { postsCalendarStrings as postsCalendarStringsPt } from './locales/pt/posts-calendar';
-import { approvalReviewStrings as approvalReviewStringsPt } from './locales/pt/approval-review';
 import { postComposerStrings as postComposerStringsPt } from './locales/pt/post-composer';
 import { onboardingStrings as onboardingStringsPt } from './locales/pt/onboarding';
 import { userPromptsStrings as userPromptsStringsPt } from './locales/pt/user-prompts';
@@ -94,14 +90,12 @@ import { personaKitStrings as personaKitStringsPt } from './locales/pt/persona-k
 import { notFoundStrings as notFoundStringsPt } from './locales/pt/not-found';
 import { accessStrings as accessStringsPt } from './locales/pt/access';
 import { videoScriptsStrings as videoScriptsStringsPt } from './locales/pt/video-scripts';
-import { pipelineStrings as pipelineStringsPt } from './locales/pt/pipeline';
-import { pipelineGateStrings as pipelineGateStringsPt } from './locales/pt/pipeline-gate';
 import type { Locale } from './types';
 
 export const ptDictionary = {
   nav: { ...navPt, ...metricsStringsPt.nav, ...promptsStringsPt.nav },
   account: { ...accountI18nPt },
-  posts: { ...postsPt, ...postsCalendarStringsPt.posts, ...approvalReviewStringsPt.posts, ...pipelineStringsPt.posts, ...pipelineGateStringsPt.posts },
+  posts: { ...postsPt, ...postsCalendarStringsPt.posts },
   publishing: publishingPt,
   accounts: { ...accountsI18nPt, ...threadsStringsPt.accounts, ...facebookStringsPt.accounts, ...pinterestStringsPt.accounts, ...fanvueStringsPt.accounts, ...kickStringsPt.accounts, ...rumbleStringsPt.accounts, ...telegramStringsPt.accounts },
   login: loginPt,
@@ -135,7 +129,7 @@ export const ptDictionary = {
 export const enDictionary = {
   nav: { ...navEn, ...metricsStringsEn.nav, ...promptsStringsEn.nav },
   account: { ...accountI18nEn },
-  posts: { ...postsEn, ...postsCalendarStringsEn.posts, ...approvalReviewStringsEn.posts, ...pipelineStringsEn.posts, ...pipelineGateStringsEn.posts },
+  posts: { ...postsEn, ...postsCalendarStringsEn.posts },
   publishing: publishingEn,
   accounts: { ...accountsI18nEn, ...threadsStringsEn.accounts, ...facebookStringsEn.accounts, ...pinterestStringsEn.accounts, ...fanvueStringsEn.accounts, ...kickStringsEn.accounts, ...rumbleStringsEn.accounts, ...telegramStringsEn.accounts },
   login: loginEn,

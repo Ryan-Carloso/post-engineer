@@ -40,61 +40,24 @@ describe('parsePersonaPipelineGraph', () => {
     expect(parseBoth(graph()).ok).toBe(true);
   });
 
-  it('accepts the default template: one start, one schedule, and no reject loop back', () => {
+  it('accepts the default template: one start, one schedule, and no approval step', () => {
     const parsed = parseBoth(graph());
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.nodes.map((node) => node.type)).toEqual([
-      'ideas',
-      'human_approval',
-      'generate',
-      'edit',
-      'human_approval',
-      'schedule',
-    ]);
-    expect(PIPELINE_NODE_TYPES).toHaveLength(8);
+    expect(parsed.value.nodes.map((node) => node.type)).toEqual(['ideas', 'generate', 'edit', 'schedule']);
+    expect(PIPELINE_NODE_TYPES).toHaveLength(7);
     expect(PIPELINE_NODE_TYPES).toContain('review');
     expect(PIPELINE_NODE_TYPES).toContain('custom');
-    const reject = parsed.value.edges.find((edge) => edge.kind === 'reject');
-    expect(reject).toBeUndefined();
-    const approval = parsed.value.nodes.find((node) => node.id === 'approve-cut');
-    expect(approval?.config.maxLoops).toBeUndefined();
-    expect(approval?.config.rejectTargetId).toBeUndefined();
+    expect(parsed.value.edges.every((edge) => edge.kind === 'forward')).toBe(true);
     expect(parsed.value.nodes.find((node) => node.id === 'edit')?.config.captions).toBe(true);
-    expect(parsed.value.nodes.find((node) => node.id === 'ideas')?.config.rejectTargetId).toBeUndefined();
-  });
-
-  it('keeps a reject edge back to the start from counting as a second start', () => {
-    const value = graph();
-    const approval = value.nodes.find((node) => node.id === 'approve-cut');
-    if (approval === undefined) throw new Error('missing approval');
-    approval.config.rejectTargetId = 'ideas';
-    value.edges.push({ id: 'approve-cut-ideas-reject', source: 'approve-cut', target: 'ideas', kind: 'reject' });
-    const parsed = parseBoth(value);
-    expect(parsed.ok).toBe(true);
-  });
-
-  it('fills the default loop cap when a reject cycle omits maxLoops', () => {
-    const value = graph();
-    const approval = value.nodes.find((node) => node.id === 'approve-cut');
-    if (approval === undefined) throw new Error('missing approval');
-    approval.config.rejectTargetId = 'edit';
-    value.edges.push({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
-    delete approval.config.maxLoops;
-    const parsed = parseBoth(value);
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
-    expect(parsed.value.nodes.find((node) => node.id === 'approve-cut')?.config.maxLoops).toBe(3);
   });
 
   it('rejects a forward cycle', () => {
     const value = graph();
     value.edges = [
-      { id: 'out-1', source: 'ideas', target: 'approve-idea', kind: 'forward' },
-      { id: 'out-2', source: 'approve-idea', target: 'generate', kind: 'forward' },
-      { id: 'out-3', source: 'generate', target: 'edit', kind: 'forward' },
-      { id: 'out-4', source: 'edit', target: 'approve-cut', kind: 'forward' },
-      { id: 'out-5', source: 'approve-cut', target: 'schedule', kind: 'forward' },
+      { id: 'out-1', source: 'ideas', target: 'generate', kind: 'forward' },
+      { id: 'out-2', source: 'generate', target: 'edit', kind: 'forward' },
+      { id: 'out-3', source: 'edit', target: 'schedule', kind: 'forward' },
       { id: 'back', source: 'schedule', target: 'ideas', kind: 'forward' },
     ];
     expect(issueOf(value)).toBe('forward_cycle');
@@ -103,10 +66,8 @@ describe('parsePersonaPipelineGraph', () => {
   it('rejects two starts and a graph with no schedule', () => {
     const value = graph();
     value.edges = [
-      { id: 'keep-1', source: 'ideas', target: 'approve-idea', kind: 'forward' },
-      { id: 'keep-2', source: 'generate', target: 'edit', kind: 'forward' },
-      { id: 'keep-3', source: 'edit', target: 'approve-cut', kind: 'forward' },
-      { id: 'keep-4', source: 'approve-cut', target: 'schedule', kind: 'forward' },
+      { id: 'keep-1', source: 'ideas', target: 'edit', kind: 'forward' },
+      { id: 'keep-2', source: 'generate', target: 'schedule', kind: 'forward' },
     ];
     expect(issueOf(value)).toBe('start_count');
     const noSchedule = graph();
@@ -159,16 +120,31 @@ describe('parsePersonaPipelineGraph', () => {
     expect(issueOf(value)).toBe('orphan_node');
   });
 
-  it('rejects a dangling edge and a reject target on an edit node', () => {
+  it('rejects a dangling edge', () => {
     const dangling = graph();
     dangling.edges.push({ id: 'gone', source: 'edit', target: 'missing', kind: 'forward' });
     expect(issueOf(dangling)).toBe('dangling_edge');
-    const onEdit = graph();
-    const edit = onEdit.nodes.find((node) => node.id === 'edit');
-    if (edit === undefined) throw new Error('missing edit');
-    edit.config.rejectTargetId = 'ideas';
-    onEdit.edges.push({ id: 'edit-reject', source: 'edit', target: 'ideas', kind: 'reject' });
-    expect(issueOf(onEdit)).toBe('reject_target');
+  });
+
+  it('rejects the removed approval step, reject edge and reject fields', () => {
+    const value = graph();
+    const gated = {
+      ...value,
+      nodes: value.nodes.map((node) => (node.id === 'edit' ? { ...node, type: 'human_approval' } : node)),
+    };
+    expect(issueOf(gated)).toBe('invalid');
+    const rejecting = {
+      ...value,
+      edges: [...value.edges, { id: 'edit-reject', source: 'edit', target: 'ideas', kind: 'reject' }],
+    };
+    expect(issueOf(rejecting)).toBe('invalid');
+    for (const extra of [{ rejectTargetId: 'ideas' }, { maxLoops: 3 }]) {
+      const withField = graph();
+      const edit = withField.nodes.find((node) => node.id === 'edit');
+      if (edit === undefined) throw new Error('missing edit');
+      Object.assign(edit.config, extra);
+      expect(issueOf(withField)).toBe('invalid');
+    }
   });
 
   it('rejects a second forward edge out of one node', () => {
@@ -219,16 +195,6 @@ describe('parsePersonaPipelineGraph', () => {
       node.size = size;
       expect(issueOf(value)).toBe('invalid');
     }
-  });
-
-  it('rejects a reject cycle whose target is not earlier on the forward path', () => {
-    const value = graph();
-    const approval = value.nodes.find((node) => node.id === 'approve-idea');
-    if (approval === undefined) throw new Error('missing approval');
-    approval.config.rejectTargetId = 'schedule';
-    approval.config.maxLoops = 3;
-    value.edges.push({ id: 'forward-reject', source: 'approve-idea', target: 'schedule', kind: 'reject' });
-    expect(issueOf(value)).toBe('reject_target');
   });
 
   it('rejects a repeated edge id, a self-edge, and a schedule with a forward exit', () => {

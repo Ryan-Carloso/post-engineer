@@ -1573,8 +1573,7 @@ export function describeEventTime(
 
 /**
  * Accessible name of an event: its title, then when it happens
- * ("Team sync, 3:00 PM to 4:00 PM, Tuesday, October 31"). A status note
- * is appended ("..., Awaiting approval").
+ * ("Team sync, 3:00 PM to 4:00 PM, Tuesday, October 31").
  */
 export function getEventLabel(
   event: CalendarEvent,
@@ -1582,10 +1581,7 @@ export function getEventLabel(
   locale: Locale,
 ): string {
   const label = `${getSpokenTitle(event)}, ${describeEventTime(event, hourCycle, locale)}`;
-  const named = isDeclinedByViewer(event) ? `${label}, declined` : label;
-  const note = event.statusNote;
-  if (note === undefined || note.length === 0) return named;
-  return `${named}, ${note}`;
+  return isDeclinedByViewer(event) ? `${label}, declined` : label;
 }
 
 /**

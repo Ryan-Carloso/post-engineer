@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+import {
+  checkPublishExistingSemantics,
+  imageProvidersIssue,
+  INLINE_IMAGE_RETIRED_MESSAGE,
+  parsePublishExistingBody,
+} from '../schema';
+import { IMAGE_PROVIDERS } from '@/lib/contracts/providers';
+import { ERROR_CODES } from '@/lib/error-codes';
+
+const UPLOAD_ID = 'abcdef12-3333-4333-8333-abcdefabcdef';
+const OTHER_ID = '44444444-4444-4444-8444-444444444444';
+const PERSONA_ID = '11111111-2222-4333-8444-555555555555';
+const SCHEDULE = { publishAt: '2026-12-01T20:00:00', timezone: 'UTC' };
+
+type Input = Parameters<typeof checkPublishExistingSemantics>[0];
+
+function issue(message: string, field?: string) {
+  return { code: ERROR_CODES.VALIDATION_FAILED, message, field };
+}
+
+function body(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    media: { kind: 'upload', uploadId: UPLOAD_ID },
+    title: 'Title',
+    description: 'Description',
+    personaId: PERSONA_ID,
+    publishing: { mode: 'scheduled', providers: ['rumble'], schedule: SCHEDULE },
+    ...overrides,
+  };
+}
+
+function input(overrides: Partial<Input> = {}): Input {
+  return { ...(body() as Input), ...overrides };
+}
+
+function publishing(overrides: Partial<Input['publishing']> = {}): Input['publishing'] {
+  return { mode: 'scheduled', providers: ['rumble'], schedule: SCHEDULE, ...overrides };
+}
+
+function issuesOf(value: Input) {
+  const checked = checkPublishExistingSemantics(value);
+  return checked.ok ? [] : checked.issues;
+}
+
+describe('parsePublishExistingBody issues', () => {
+  it.each([null, 'text', ['a'], 7])('refuses a body that is %j', (value) => {
+    expect(parsePublishExistingBody(value)).toEqual({ ok: false, issues: [issue('A JSON body is required.')] });
+  });
+
+  it('retires the inline image kind and refuses any other kind', () => {
+    expect(parsePublishExistingBody(body({ media: { kind: 'image' } }))).toEqual({
+      ok: false,
+      issues: [issue(INLINE_IMAGE_RETIRED_MESSAGE, 'media.kind')],
+    });
+    expect(parsePublishExistingBody(body({ media: { kind: 'video' } }))).toEqual({
+      ok: false,
+      issues: [issue('media.kind must be upload.', 'media.kind')],
+    });
+  });
+
+  it.each([undefined, null, 'upload', { kind: 3 }])('leaves media %j to the body schema', (media) => {
+    const parsed = parsePublishExistingBody(body({ media }));
+    expect(parsed.ok).toBe(false);
+    expect(parsed.ok ? [] : parsed.issues.map((entry) => entry.message)).not.toContain('media.kind must be upload.');
+  });
+
+  it.each([
+    [{ media: { kind: 'upload', uploadId: `x${UPLOAD_ID}` } }, 'uploadId must be a UUID.', 'media.uploadId'],
+    [{ media: { kind: 'upload', uploadId: `${UPLOAD_ID}x` } }, 'uploadId must be a UUID.', 'media.uploadId'],
+    [{ title: 't'.repeat(101) }, 'title must be at most 100 characters.', 'title'],
+    [{ description: 'd'.repeat(5001) }, 'description must be at most 5000 characters.', 'description'],
+    [{ personaId: undefined }, 'personaId is required: publish under a persona.', 'personaId'],
+    [{ personaId: 'nope' }, 'personaId must be a persona id.', 'personaId'],
+    [{ promptVersionId: 'nope' }, 'promptVersionId must be a UUID.', 'promptVersionId'],
+    [{ thumbnailUploadId: 'nope' }, 'thumbnailUploadId must be a UUID.', 'thumbnailUploadId'],
+    [{ scriptId: 'nope' }, 'scriptId must be a UUID.', 'scriptId'],
+    [
+      { publishing: publishing({ schedule: { publishAt: '', timezone: 'UTC' } }) },
+      'publishing.schedule.publishAt is required.',
+      'publishing.schedule.publishAt',
+    ],
+    [
+      { publishing: publishing({ schedule: { publishAt: SCHEDULE.publishAt, timezone: '' } }) },
+      'publishing.schedule.timezone is required.',
+      'publishing.schedule.timezone',
+    ],
+  ])('names the field of %j', (overrides, message, field) => {
+    expect(parsePublishExistingBody(body(overrides))).toEqual({ ok: false, issues: [issue(message, field)] });
+  });
+
+  it('accepts a title and description at their limits', () => {
+    expect(parsePublishExistingBody(body({ title: 't'.repeat(100), description: 'd'.repeat(5000) })).ok).toBe(true);
+  });
+});
+
+describe('checkPublishExistingSemantics issues', () => {
+  it('builds the request from a valid scheduled input', () => {
+    expect(checkPublishExistingSemantics(input({ personaId: ` ${PERSONA_ID} `, description: ' Text ' }))).toEqual({
+      ok: true,
+      value: {
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Title',
+        description: 'Text',
+        personaId: PERSONA_ID,
+        publishing: {
+          mode: 'scheduled',
+          providers: ['rumble'],
+          accounts: undefined,
+          schedule: SCHEDULE,
+          pinterestBoardId: null,
+        },
+        tags: undefined,
+        privacyStatus: undefined,
+        caption: undefined,
+        firstComment: null,
+        promptVersionId: undefined,
+        thumbnailUploadId: undefined,
+        scriptId: undefined,
+        idempotencyKey: undefined,
+      },
+    });
+  });
+
+  it('refuses a blank description', () => {
+    expect(issuesOf(input({ description: '   ' }))).toEqual([
+      issue('description must be a non-empty string: the publish copy for this video.', 'description'),
+    ]);
+  });
+
+  it('ties the schedule to the publish mode', () => {
+    expect(issuesOf(input({ publishing: publishing({ mode: 'asap' }) }))).toEqual([
+      issue("publishing.schedule must not be set when publishing.mode is 'asap'.", 'publishing.schedule'),
+    ]);
+    expect(issuesOf(input({ publishing: publishing({ schedule: undefined }) }))).toEqual([
+      issue("publishing.schedule is required when publishing.mode is 'scheduled'.", 'publishing.schedule'),
+    ]);
+    expect(issuesOf(input({ publishing: publishing({ mode: 'asap', schedule: undefined }) }))).toEqual([]);
+  });
+
+  it('keeps a prompt version for scheduled posts only', () => {
+    expect(issuesOf(input({ promptVersionId: OTHER_ID }))).toEqual([]);
+    expect(
+      issuesOf(input({ promptVersionId: OTHER_ID, publishing: publishing({ mode: 'asap', schedule: undefined }) })),
+    ).toEqual([
+      issue(
+        'promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.',
+        'promptVersionId',
+      ),
+    ]);
+  });
+
+  it('needs an uploaded video for a script', () => {
+    expect(issuesOf(input({ scriptId: OTHER_ID }))).toEqual([]);
+    const image = { kind: 'image' as const, imageData: 'aGk=', contentType: 'image/png' as const };
+    expect(issuesOf(input({ scriptId: OTHER_ID, media: image }))).toContainEqual(
+      issue('scriptId needs a video: use media.kind upload.', 'scriptId'),
+    );
+    expect(issuesOf(input({ media: image }))).not.toContainEqual(
+      issue('scriptId needs a video: use media.kind upload.', 'scriptId'),
+    );
+  });
+
+  it('refuses a video-only network for an image', () => {
+    const image = { kind: 'image' as const, imageData: 'aGk=', contentType: 'image/png' as const };
+    const videoOnly = imageProvidersIssue(['youtube']);
+    expect(videoOnly).toEqual(
+      issue(`Images can be published to ${IMAGE_PROVIDERS.join(', ')} only; youtube takes video.`, 'publishing.providers'),
+    );
+    expect(imageProvidersIssue(['youtube', 'rumble'])?.message).toContain('youtube, rumble take video.');
+    expect(imageProvidersIssue([...IMAGE_PROVIDERS])).toBeNull();
+    expect(issuesOf(input({ media: image, publishing: publishing({ providers: ['youtube'] }) }))).toContainEqual(videoOnly);
+  });
+
+  it('checks the thumbnail against the media and the networks', () => {
+    const youtube = publishing({ providers: ['youtube'] });
+    expect(issuesOf(input({ thumbnailUploadId: OTHER_ID }))).toEqual([
+      issue('thumbnailUploadId only applies to YouTube: add youtube to publishing.providers.', 'thumbnailUploadId'),
+    ]);
+    expect(
+      issuesOf(
+        input({
+          thumbnailUploadId: OTHER_ID,
+          media: { kind: 'image', imageData: 'aGk=', contentType: 'image/png' },
+          publishing: youtube,
+        }),
+      ),
+    ).toContainEqual(issue('thumbnailUploadId needs a video: use media.kind upload.', 'thumbnailUploadId'));
+    const same = issue('thumbnailUploadId must be a different upload than the video.', 'thumbnailUploadId');
+    expect(issuesOf(input({ thumbnailUploadId: UPLOAD_ID.toUpperCase(), publishing: youtube }))).toContainEqual(same);
+    expect(
+      issuesOf(input({ thumbnailUploadId: OTHER_ID, publishing: youtube })),
+    ).not.toContainEqual(same);
+  });
+
+  it('needs tags and a privacy status for an immediate YouTube publish', () => {
+    const asap = publishing({ mode: 'asap', providers: ['youtube'], schedule: undefined });
+    const tags = issue('Video tags are required', 'tags');
+    const privacy = issue('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus');
+
+    expect(issuesOf(input({ publishing: asap }))).toEqual(expect.arrayContaining([tags, privacy]));
+    expect(issuesOf(input({ publishing: asap, tags: [] }))).toContainEqual(tags);
+    expect(issuesOf(input({ publishing: asap, tags: ['a'], privacyStatus: 'public' }))).not.toContainEqual(tags);
+    expect(issuesOf(input({ publishing: publishing({ providers: ['youtube'] }) }))).not.toContainEqual(tags);
+    expect(issuesOf(input({ privacyStatus: 'secret' }))).toEqual([privacy]);
+  });
+});

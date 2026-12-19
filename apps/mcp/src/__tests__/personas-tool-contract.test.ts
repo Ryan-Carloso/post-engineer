@@ -29,7 +29,7 @@ describe('personas · create: tool vs contract', () => {
   });
 
   it('both sides accept an optional pipelineTemplate and reject an unknown slug', () => {
-    for (const slug of ['default', 'auto', 'review-first'] as const) {
+    for (const slug of ['default'] as const) {
       expect(CreatePersonaSchema.safeParse({ ...validCreateTool, pipelineTemplate: slug }).success).toBe(true);
       expect(CreatePersonaBodySchema.safeParse({ ...validCreateContract, pipelineTemplate: slug }).success).toBe(true);
       expect(CreatePersonaRemoteSchema.safeParse({ ...validCreateTool, accounts: undefined, pipelineTemplate: slug }).success).toBe(false);
@@ -37,7 +37,9 @@ describe('personas · create: tool vs contract', () => {
       expect(remote.success).toBe(true);
       if (remote.success) expect(remote.data.pipelineTemplate).toBe(slug);
     }
-    expect(CreatePersonaSchema.safeParse({ ...validCreateTool, pipelineTemplate: 'bogus' }).success).toBe(false);
+    for (const unknown of ['bogus', 'auto', 'review-first']) {
+      expect(CreatePersonaSchema.safeParse({ ...validCreateTool, pipelineTemplate: unknown }).success).toBe(false);
+    }
     expect(CreatePersonaBodySchema.safeParse({ ...validCreateContract, pipelineTemplate: 'bogus' }).success).toBe(false);
     expect(CreatePersonaSchema.safeParse(validCreateTool).success).toBe(true);
   });
@@ -67,9 +69,9 @@ describe('personas · create: tool vs contract', () => {
     expect(refusedText).toContain('bogusField');
     expect(seen).toEqual([]);
 
-    const accepted = await dispatch({ action: 'create', name: 'Ava', accounts: { youtube: ['a'] }, pipelineTemplate: 'auto' });
+    const accepted = await dispatch({ action: 'create', name: 'Ava', accounts: { youtube: ['a'] }, pipelineTemplate: 'default' });
     expect(JSON.stringify(accepted)).toContain('ok');
-    expect(seen[0]).toMatchObject({ pipelineTemplate: 'auto' });
+    expect(seen[0]).toMatchObject({ pipelineTemplate: 'default' });
   });
 
   it('the tool takes a local avatarPath that the contract carries as a multipart photo (deliberate)', () => {

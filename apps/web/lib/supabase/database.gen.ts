@@ -309,8 +309,6 @@ export interface Database {
         node_id: string;
         status: 'ready' | 'claimed' | 'done' | 'failed';
         claim_expires_at: string | null;
-        loop_count: number;
-        reject_comments: Json;
         output: Json | null;
         created_at: string;
         updated_at: string;
@@ -327,8 +325,6 @@ export interface Database {
         node_id: string;
         status?: 'ready' | 'claimed' | 'done' | 'failed';
         claim_expires_at?: string | null;
-        loop_count?: number;
-        reject_comments?: Json;
         output?: Json | null;
         created_at?: string;
         updated_at?: string;
@@ -345,8 +341,6 @@ export interface Database {
         node_id?: string;
         status?: 'ready' | 'claimed' | 'done' | 'failed';
         claim_expires_at?: string | null;
-        loop_count?: number;
-        reject_comments?: Json;
         output?: Json | null;
         created_at?: string;
         updated_at?: string;
@@ -774,7 +768,7 @@ export interface Database {
         schedule_id: string;
         user_id: string;
         slot_at: string;
-        status: 'pending' | 'generating' | 'ready' | 'awaiting_approval' | 'publishing' | 'published' | 'failed' | 'expired' | 'cancelled';
+        status: 'pending' | 'generating' | 'ready' | 'publishing' | 'published' | 'failed' | 'expired' | 'cancelled';
         error: string | null;
         published_at: string | null;
         created_at: string;
@@ -794,7 +788,6 @@ export interface Database {
         youtube_privacy: 'public' | 'private' | 'unlisted' | null;
         media_expires_at: string | null;
         script: string | null;
-        rejected_reason: string | null;
         created_by_api_key_id: string | null;
         updated_by_api_key_id: string | null;
         thumbnail_upload_id: string | null;
@@ -809,7 +802,7 @@ export interface Database {
         schedule_id: string;
         user_id: string;
         slot_at: string;
-        status?: 'pending' | 'generating' | 'ready' | 'awaiting_approval' | 'publishing' | 'published' | 'failed' | 'expired' | 'cancelled';
+        status?: 'pending' | 'generating' | 'ready' | 'publishing' | 'published' | 'failed' | 'expired' | 'cancelled';
         error?: string | null;
         published_at?: string | null;
         created_at?: string;
@@ -829,7 +822,6 @@ export interface Database {
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
         media_expires_at?: string | null;
         script?: string | null;
-        rejected_reason?: string | null;
         created_by_api_key_id?: string | null;
         updated_by_api_key_id?: string | null;
         thumbnail_upload_id?: string | null;
@@ -844,7 +836,7 @@ export interface Database {
         schedule_id?: string;
         user_id?: string;
         slot_at?: string;
-        status?: 'pending' | 'generating' | 'ready' | 'awaiting_approval' | 'publishing' | 'published' | 'failed' | 'expired' | 'cancelled';
+        status?: 'pending' | 'generating' | 'ready' | 'publishing' | 'published' | 'failed' | 'expired' | 'cancelled';
         error?: string | null;
         published_at?: string | null;
         created_at?: string;
@@ -864,7 +856,6 @@ export interface Database {
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
         media_expires_at?: string | null;
         script?: string | null;
-        rejected_reason?: string | null;
         created_by_api_key_id?: string | null;
         updated_by_api_key_id?: string | null;
         thumbnail_upload_id?: string | null;
@@ -1199,9 +1190,8 @@ export interface Database {
         body: string;
         scene: Json;
         persona_card: Json | null;
-        status: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
-        review_note: string | null;
-        reviewed_at: string | null;
+        status: 'ready' | 'in_production' | 'used' | 'discarded';
+        release_note: string | null;
         claimed_at: string | null;
         created_at: string;
         updated_at: string;
@@ -1218,9 +1208,8 @@ export interface Database {
         body: string;
         scene: Json;
         persona_card?: Json | null;
-        status?: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
-        review_note?: string | null;
-        reviewed_at?: string | null;
+        status?: 'ready' | 'in_production' | 'used' | 'discarded';
+        release_note?: string | null;
         claimed_at?: string | null;
         created_at?: string;
         updated_at?: string;
@@ -1237,9 +1226,8 @@ export interface Database {
         body?: string;
         scene?: Json;
         persona_card?: Json | null;
-        status?: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
-        review_note?: string | null;
-        reviewed_at?: string | null;
+        status?: 'ready' | 'in_production' | 'used' | 'discarded';
+        release_note?: string | null;
         claimed_at?: string | null;
         created_at?: string;
         updated_at?: string;

@@ -16,7 +16,6 @@ import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts
 import { SpinnerIcon } from '@/lib/ui';
 import { personaIdFromPath, personaKitHref } from '@/lib/persona-kit';
 import { queueGithubStarPrompt } from '@/components/github-star-prompt';
-import { PIPELINE_TEMPLATE_SLUGS } from '@/lib/contracts/persona-pipeline-templates';
 
 export function resolveEditingPersonaId(pathname: string, editId: string | null): string | null {
   return personaIdFromPath(pathname) ?? editId;
@@ -119,9 +118,6 @@ function firstSubmitError(
   if (!state.name.trim()) return { error: t('persona.errName'), field: 'name' };
   if (totalBoundAccounts(state.publishingAccounts) === 0) {
     return { error: t('publishing.mustSelectAccount'), field: 'accounts' };
-  }
-  if (!editingPersonaId && !(PIPELINE_TEMPLATE_SLUGS as readonly string[]).includes(state.pipelineTemplate)) {
-    return { error: t('personaPipeline.templateInvalid'), field: 'pipelineTemplate' };
   }
   const cardCheck = validateIdentityCardText(state.identityCardDraft);
   if (!cardCheck.ok) return { error: t(cardCheck.errorKey), field: 'identity-card' };

@@ -292,7 +292,6 @@ describe('publishExisting', () => {
           success: true,
           mode: 'asap',
           status: 'queued',
-          approvalRequired: false,
           slot: { id: 'slot-1', slotAt: '2026-12-02T20:00:00Z', status: 'ready' },
         }),
       ),

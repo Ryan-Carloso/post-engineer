@@ -6,7 +6,7 @@ import { RotateCcw, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldHint, InlineFieldError } from '@/components/ui/form-field';
 import { useUpdateSlotMutation } from '@/lib/api';
-import { useRetrySlotMutation } from '@/lib/api-approval';
+import { useRetrySlotMutation } from '@/lib/api-slot-retry';
 import { useUpdateFirstCommentMutation } from '@/lib/api-first-comment';
 import { FIRST_COMMENT_MAX_LENGTH } from '@/lib/contracts/first-comment';
 import { COMMENT_PROVIDERS } from '@/lib/contracts/providers';

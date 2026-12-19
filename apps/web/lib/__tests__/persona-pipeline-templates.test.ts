@@ -39,7 +39,6 @@ describe('persona-pipeline barrel export parity', () => {
         'NODE_ID',
         'PIPELINE_BODY_MAX_BYTES',
         'PIPELINE_DEFAULT_CLAIM_LEASE_MINUTES',
-        'PIPELINE_DEFAULT_MAX_LOOPS',
         'PIPELINE_DEFAULT_SLUG',
         'PIPELINE_GRAPH_MAX_BYTES',
         'PIPELINE_ITEM_STATUSES',
@@ -51,7 +50,6 @@ describe('persona-pipeline barrel export parity', () => {
         'PipelineNodeSchema',
         'PipelinePayloadListSchema',
         'PipelinePayloadSchema',
-        'PipelineRejectCommentSchema',
         'PipelineRoutineSchema',
         'PipelineSlugSchema',
         'PipelineTemplateRoleSummarySchema',
@@ -96,18 +94,10 @@ describe('persona-pipeline barrel export parity', () => {
 
 describe('PIPELINE_TEMPLATES catalog', () => {
   it('has exact slugs, names and descriptions', () => {
-    expect(T.PIPELINE_TEMPLATE_SLUGS).toEqual(['default', 'auto', 'review-first']);
-    expect(Object.keys(T.PIPELINE_TEMPLATES).sort()).toEqual(['auto', 'default', 'review-first']);
+    expect(T.PIPELINE_TEMPLATE_SLUGS).toEqual(['default']);
+    expect(Object.keys(T.PIPELINE_TEMPLATES)).toEqual(['default']);
     expect(T.PIPELINE_TEMPLATES.default.name).toBe('Default pipeline');
-    expect(T.PIPELINE_TEMPLATES.auto.name).toBe('Auto');
-    expect(T.PIPELINE_TEMPLATES['review-first'].name).toBe('Review first');
-    expect(T.PIPELINE_TEMPLATES.default.description).toBe(
-      'Ideation, idea approval gate, generation, edit approval gate, scheduling',
-    );
-    expect(T.PIPELINE_TEMPLATES.auto.description).toBe('No human gates: idea, generate, edit, schedule');
-    expect(T.PIPELINE_TEMPLATES['review-first'].description).toBe(
-      'Approve the idea before generation spend, then generate, edit and schedule',
-    );
+    expect(T.PIPELINE_TEMPLATES.default.description).toBe('Ideation, generation, editing, scheduling');
     expect(Object.isFrozen(T.PIPELINE_TEMPLATES)).toBe(true);
   });
 
@@ -115,32 +105,10 @@ describe('PIPELINE_TEMPLATES catalog', () => {
     expect(T.PIPELINE_TEMPLATES.default.graph).toEqual(P.defaultPersonaPipelineGraph());
   });
 
-  it('auto and review-first have exact node/edge sets and parse', () => {
-    const auto = T.PIPELINE_TEMPLATES.auto.graph;
-    expect(auto.nodes.map((n) => n.id)).toEqual(['ideas', 'generate', 'edit', 'schedule']);
-    expect(auto.edges.map((e) => `${e.source}->${e.target}:${e.kind}`).sort()).toEqual([
-      'edit->schedule:forward',
-      'generate->edit:forward',
-      'ideas->generate:forward',
-    ]);
-    expect(auto.edges.map((e) => e.id).sort()).toEqual(['edit-schedule', 'generate-edit', 'ideas-generate']);
-    expect(P.parsePersonaPipelineGraph(auto).ok).toBe(true);
-
-    const reviewFirst = T.PIPELINE_TEMPLATES['review-first'].graph;
-    expect(reviewFirst.nodes.map((n) => n.id)).toEqual(['ideas', 'approve-idea', 'generate', 'edit', 'schedule']);
-    expect(reviewFirst.edges.map((e) => `${e.source}->${e.target}:${e.kind}`).sort()).toEqual([
-      'approve-idea->generate:forward',
-      'edit->schedule:forward',
-      'generate->edit:forward',
-      'ideas->approve-idea:forward',
-    ]);
-    expect(P.parsePersonaPipelineGraph(reviewFirst).ok).toBe(true);
-  });
-
-  it('roster covers every non-gate node with exact roles and kinds', () => {
+  it('roster covers every node with exact roles and kinds', () => {
     for (const slug of T.PIPELINE_TEMPLATE_SLUGS) {
       const template = T.PIPELINE_TEMPLATES[slug];
-      const expectedNodes = template.graph.nodes.filter((n) => n.type !== 'human_approval').map((n) => n.id);
+      const expectedNodes = template.graph.nodes.map((n) => n.id);
       expect(template.roles.map((r) => r.nodeId)).toEqual(expectedNodes);
       for (const role of template.roles) {
         expect(PR.PROMPT_KINDS).toContain(role.suggestedPromptKind);
@@ -163,20 +131,6 @@ describe('PIPELINE_TEMPLATES catalog', () => {
     expect(T.promptKindForBotRole('publisher')).toBe('general');
     expect(T.promptKindForBotRole('SomeoneElse')).toBe('general');
     expect(T.promptKindForBotRole('')).toBe('general');
-  });
-
-  it('deriveTemplateGraph bridges a removed chain and throws on a branch', () => {
-    const base = P.defaultPersonaPipelineGraph();
-    const derived = T.deriveTemplateGraph(base, ['approve-idea', 'generate']);
-    expect(derived.nodes.map((n) => n.id)).toEqual(['ideas', 'edit', 'approve-cut', 'schedule']);
-    expect(derived.edges.some((e) => e.id === 'ideas-edit' && e.source === 'ideas' && e.target === 'edit')).toBe(true);
-
-    const branched = structuredClone(base);
-    const extra = branched.nodes.find((n: PipelineNode) => n.id === 'schedule');
-    if (extra === undefined) throw new Error('missing schedule');
-    branched.nodes.push({ ...structuredClone(extra), id: 'schedule-2' });
-    branched.edges.push({ id: 'edit-schedule-2', source: 'edit', target: 'schedule-2', kind: 'forward' });
-    expect(() => T.deriveTemplateGraph(branched, ['approve-cut'])).toThrow();
   });
 });
 
@@ -221,14 +175,7 @@ describe('matchPipelineTemplate', () => {
     expect(T.matchPipelineTemplate(null)).toBeNull();
   });
 
-  it('matches legacy graphs missing maxLoops', () => {
-    const legacy = mutatedGraph((graph) => {
-      for (const node of graph.nodes) delete node.config.maxLoops;
-    });
-    expect(T.matchPipelineTemplate(legacy)).toBe('default');
-  });
-
-  it('matches a migration-134-style saved graph (different positions) to default', () => {
+  it('does not match a graph that still carries the removed approval steps', () => {
     const migration134 = {
       nodes: [
         { id: 'ideas', type: 'ideas', position: { x: 0, y: 40 }, config: { botRole: 'Ideator', tool: '', claimLeaseMinutes: 15, captions: false } },
@@ -247,7 +194,7 @@ describe('matchPipelineTemplate', () => {
         { id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' },
       ],
     };
-    expect(T.matchPipelineTemplate(migration134)).toBe('default');
+    expect(T.matchPipelineTemplate(migration134)).toBeNull();
   });
 });
 
@@ -280,7 +227,8 @@ describe('prompt kinds', () => {
 describe('persona create pipelineTemplate', () => {
   it('accepts catalog slugs optionally and rejects unknown slugs', () => {
     expect(PE.CreatePersonaBodySchema.parse({ name: 'x' }).pipelineTemplate).toBeUndefined();
-    expect(PE.CreatePersonaBodySchema.parse({ name: 'x', pipelineTemplate: 'auto' }).pipelineTemplate).toBe('auto');
+    expect(PE.CreatePersonaBodySchema.parse({ name: 'x', pipelineTemplate: 'default' }).pipelineTemplate).toBe('default');
+    expect(() => PE.CreatePersonaBodySchema.parse({ name: 'x', pipelineTemplate: 'auto' })).toThrow();
     expect(() => PE.CreatePersonaBodySchema.parse({ name: 'x', pipelineTemplate: 'bogus' })).toThrow();
   });
 });

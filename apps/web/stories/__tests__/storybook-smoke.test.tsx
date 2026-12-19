@@ -65,7 +65,7 @@ describe('skeleton stories', () => {
 });
 
 describe('dedicated api mocks', () => {
-  it('answers api-keys, personas and gate without network', async () => {
+  it('answers api-keys and personas without network', async () => {
     const { installStorybookApiMocks, uninstallStorybookApiMocks } = await import('../../.storybook/api-mocks');
     installStorybookApiMocks();
     try {
@@ -75,9 +75,6 @@ describe('dedicated api mocks', () => {
       const personasRes = await fetch('/api/persona/list');
       const personasBody = (await personasRes.json()) as { personas: unknown[] };
       expect(personasBody.personas).toHaveLength(2);
-      const gateRes = await fetch('/api/pipeline/items?gate=1');
-      const gateBody = (await gateRes.json()) as { items: unknown[] };
-      expect(gateBody.items).toHaveLength(2);
     } finally {
       uninstallStorybookApiMocks();
     }

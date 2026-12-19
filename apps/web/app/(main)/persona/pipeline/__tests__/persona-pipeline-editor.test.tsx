@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { enDictionary, ptDictionary } from '@/lib/i18n';
 import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
+import { PIPELINE_TEMPLATES } from '@/lib/contracts/persona-pipeline-templates';
 import { PersonaPipelineEditor } from '../persona-pipeline-editor';
 
 const locale = vi.hoisted(() => ({ value: 'en' as 'en' | 'pt' }));
@@ -50,10 +51,6 @@ vi.mock('@xyflow/react', () => ({
   BackgroundVariant: { Dots: 'dots' },
 }));
 
-vi.mock('@/lib/pipeline-gate', () => ({
-  usePipelineGateQuery: () => ({ data: [{ id: 'gate-item' }] }),
-}));
-
 vi.mock('@/lib/api', () => ({
   usePersonasQuery: () => ({ data: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Ana' }, { id: '22222222-2222-4222-8222-222222222222', name: 'Bruno' }] }),
 }));
@@ -88,6 +85,14 @@ function renderEditor() {
   );
 }
 
+function shortGraph() {
+  const stored = defaultPersonaPipelineGraph();
+  return {
+    nodes: stored.nodes.filter((node) => node.id === 'ideas' || node.id === 'schedule'),
+    edges: [{ id: 'ideas-schedule', source: 'ideas', target: 'schedule', kind: 'forward' as const }],
+  };
+}
+
 describe('PersonaPipelineEditor', () => {
   beforeEach(() => {
     locale.value = 'en';
@@ -109,7 +114,7 @@ describe('PersonaPipelineEditor', () => {
     fireEvent.keyDown(await screen.findByTestId('pipeline-add-step'), { key: 'Enter' });
     expect(screen.getByTestId('pipeline-add-schedule')).toHaveTextContent(enDictionary.personaPipeline.nodeSchedule);
     expect(screen.getByTestId('pipeline-add-review')).toHaveTextContent(enDictionary.personaPipeline.nodeReview);
-    expect(screen.getAllByRole('menuitem')).toHaveLength(8);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(7);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.getByTestId('pipeline-zoom-controls')).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
@@ -158,12 +163,6 @@ describe('PersonaPipelineEditor', () => {
     expect(screen.queryByRole('button', { name: 'generate' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'edit' })).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
-  });
-
-  it('offers no reject target control on a gate step', async () => {
-    renderEditor();
-    fireEvent.click(await screen.findByRole('button', { name: 'approve-cut' }));
-    expect(screen.queryByTestId('pipeline-reject-target')).toBeNull();
   });
 
   it('uses the Portuguese labels', async () => {
@@ -231,7 +230,7 @@ describe('PersonaPipelineEditor', () => {
     await waitFor(() => expect(bodies).toHaveLength(2));
     const withStep = bodies.at(-1) as { edges: Array<{ source: string; target: string }> };
     expect(withStep.edges).toEqual(expect.arrayContaining([
-      expect.objectContaining({ source: 'approve-cut', target: 'script' }),
+      expect.objectContaining({ source: 'edit', target: 'script' }),
       expect.objectContaining({ source: 'script', target: 'schedule' }),
     ]));
   });
@@ -263,7 +262,7 @@ describe('PersonaPipelineEditor', () => {
       config: { botRole: enDictionary.personaPipeline.roleReviewer },
     });
     expect(saved.edges).toEqual(expect.arrayContaining([
-      expect.objectContaining({ source: 'approve-cut', target: 'review' }),
+      expect.objectContaining({ source: 'edit', target: 'review' }),
       expect.objectContaining({ source: 'review', target: 'schedule' }),
     ]));
   });
@@ -287,12 +286,10 @@ describe('PersonaPipelineEditor', () => {
     expect(saved.nodes.find((node) => node.id === 'ideas')?.position).toEqual({ x: 120, y: 80 });
   });
 
-  it('names the stage after the persona and keeps the canvas free of the approvals pill', async () => {
+  it('names the stage after the persona and keeps the canvas free of extra pills', async () => {
     renderEditor();
     expect(await screen.findByTestId('pipeline-title')).toHaveTextContent('Pipeline · Ana');
-    expect(screen.queryByTestId('pipeline-approvals')).toBeNull();
     expect(screen.queryByTestId('pipeline-palette')).toBeNull();
-    expect(screen.getByTestId('pipeline-legend')).toHaveTextContent(enDictionary.personaPipeline.legendDirect);
   });
 
   it('puts the back link, the persona selector and the new step button in the header row', async () => {
@@ -362,9 +359,9 @@ describe('PersonaPipelineEditor', () => {
     renderEditor();
     await screen.findByTestId('pipeline-save');
     const label = (id: string) => capturedEdges.current.find((edge) => edge.id === id)?.label;
-    expect(label('ideas-approve-idea')).toBe('5 enter');
-    expect(label('approve-idea-generate')).toBeUndefined();
-    expect(label('approve-cut-edit-reject')).toBeUndefined();
+    expect(label('ideas-generate')).toBe('5 enter');
+    expect(label('generate-edit')).toBe(enDictionary.personaPipeline.edgeUpload);
+    expect(label('edit-schedule')).toBeUndefined();
   });
 
   it('shows the unsaved template banner and one-click save sends default/Pipeline/true', async () => {
@@ -433,43 +430,21 @@ describe('PersonaPipelineEditor', () => {
   });
 
   it('start-from-template picker replaces the local graph before saving', async () => {
+    const graph = shortGraph();
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true, pipeline: 'my-flow', name: 'My flow', isDefault: false, version: 3, template: null, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} })));
     renderEditor();
     const picker = await screen.findByTestId('pipeline-template-picker');
+    expect(screen.queryByRole('button', { name: 'generate' })).toBeNull();
     const user = userEvent.setup();
     await user.click(picker);
-    await user.click(await screen.findByRole('option', { name: 'Auto' }));
-    expect(screen.queryByRole('button', { name: 'approve-idea' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'approve-cut' })).toBeNull();
-    expect(await screen.findByTestId('pipeline-unsaved-template')).toHaveTextContent('auto');
-  });
-
-  it('saving preserves a reject loop loaded from the saved graph', async () => {
-    const graph = structuredClone(defaultPersonaPipelineGraph());
-    const gate = graph.nodes.find((node) => node.id === 'approve-cut');
-    if (gate === undefined) throw new Error('approve-cut node missing');
-    gate.config = { ...gate.config, rejectTargetId: 'edit', maxLoops: 2 };
-    graph.edges.push({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
-    const bodies: Array<{ nodes: Array<{ id: string; config: Record<string, unknown> }>; edges: Array<Record<string, unknown>> }> = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.method === 'PUT') {
-          const body = JSON.parse(String(init.body)) as (typeof bodies)[number] & Record<string, unknown>;
-          bodies.push(body);
-          return Response.json({ success: true, pipeline: body.pipeline, name: body.name, isDefault: body.isDefault, version: 4, nodes: body.nodes, edges: body.edges });
-        }
-        return Response.json({ success: true, pipeline: 'my-flow', name: 'My flow', isDefault: false, version: 3, template: null, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
-      }),
-    );
-    renderEditor();
-    fireEvent.click(await screen.findByTestId('pipeline-save'));
-    await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]?.edges).toContainEqual({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
-    expect(bodies[0]?.nodes.find((node) => node.id === 'approve-cut')?.config).toMatchObject({ rejectTargetId: 'edit', maxLoops: 2 });
+    await user.click(await screen.findByRole('option', { name: enDictionary.personaPipeline.templateNameDefault }));
+    expect(screen.getByRole('button', { name: 'generate' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'edit' })).toBeInTheDocument();
+    expect(await screen.findByTestId('pipeline-unsaved-template')).toHaveTextContent('default');
   });
 
   it('start-from-template on a saved pipeline sends the template name and stays unsaved until saved', async () => {
-    const graph = defaultPersonaPipelineGraph();
+    const graph = shortGraph();
     const bodies: Array<Record<string, unknown>> = [];
     vi.stubGlobal(
       'fetch',
@@ -486,27 +461,22 @@ describe('PersonaPipelineEditor', () => {
     expect(await screen.findByTestId('pipeline-version')).toHaveTextContent('v3');
     const user = userEvent.setup();
     await user.click(screen.getByTestId('pipeline-template-picker'));
-    await user.click(await screen.findByRole('option', { name: 'Auto' }));
-    expect(await screen.findByTestId('pipeline-unsaved-template')).toHaveTextContent('auto');
+    await user.click(await screen.findByRole('option', { name: enDictionary.personaPipeline.templateNameDefault }));
+    expect(await screen.findByTestId('pipeline-unsaved-template')).toHaveTextContent('default');
     expect(screen.getByTestId('pipeline-version')).toHaveTextContent(enDictionary.personaPipeline.unsaved);
     fireEvent.click(screen.getByTestId('pipeline-save-template'));
     await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toMatchObject({ pipeline: 'auto', name: 'Auto', isDefault: false });
+    expect(bodies[0]).toMatchObject({ pipeline: 'default', name: PIPELINE_TEMPLATES.default.name, isDefault: false });
     await waitFor(() => expect(screen.getByTestId('pipeline-version')).toHaveTextContent('v4'));
-    expect(screen.getByTestId('pipeline-template-name')).toHaveTextContent('auto');
+    expect(screen.getByTestId('pipeline-template-name')).toHaveTextContent('default');
   });
 
-  it('claimable steps show the connect-agent recipe and gates show only the gate note', async () => {
+  it('claimable steps show the connect-agent recipe', async () => {
     renderEditor();
     fireEvent.click(await screen.findByRole('button', { name: 'generate' }));
     const recipe = await screen.findByTestId('pipeline-step-recipe');
     expect(recipe).toHaveTextContent('pipeline_posts_write (action: claim)');
     expect(recipe).toHaveTextContent(PERSONA_ID);
-    fireEvent.click(screen.getByRole('button', { name: 'approve-idea' }));
-    expect(await screen.findByTestId('pipeline-gate-note')).toHaveTextContent(
-      enDictionary.personaPipeline.setupRecipeGateOwnerOnly,
-    );
-    expect(screen.queryByTestId('pipeline-step-recipe')).toBeNull();
   });
 
   it('switches between the free and grid canvas views', async () => {

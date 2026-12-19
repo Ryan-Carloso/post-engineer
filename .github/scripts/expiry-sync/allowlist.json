@@ -1,6 +1,6 @@
 [
   {
-    "file": "apps/web/app/api/media/publish-existing/asap-hold.ts",
+    "file": "apps/web/app/api/media/publish-existing/asap-queue.ts",
     "sink": "slot-media-expires-at",
     "kind": "no-alarm-needed",
     "reason": "no media expiry is written here: the inserted rows come from buildSlotRows and slotMediaColumns, which set only media_kind, media_ref and media_content_type, and the slot alarm is synced after the insert through syncSlotDispatch"

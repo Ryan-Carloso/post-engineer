@@ -11,7 +11,7 @@ window.HTMLElement.prototype.setPointerCapture = () => {};
 window.HTMLElement.prototype.releasePointerCapture = () => {};
 
 vi.mock('@/lib/video-scripts-client', () => ({
-  useDraftScriptsQuery: () => ({ data: { scripts: [], truncated: false }, isLoading: false, isError: false }),
+  useReadyScriptsQuery: () => ({ data: { scripts: [], truncated: false }, isLoading: false, isError: false }),
 }));
 vi.mock('@/lib/api', () => ({
   useSchedulesQuery: vi.fn(),
@@ -36,11 +36,6 @@ vi.mock('@/lib/schedule-range', () => ({
   scheduleRangeQueryOptions: vi.fn(() => ({ queryKey: ['schedule-range'], queryFn: vi.fn() })),
   useScheduleRangeQuery: vi.fn(),
   useHasAnyPostQuery: vi.fn(() => ({ data: true, isLoading: false, refetch: vi.fn() })),
-}));
-
-vi.mock('@/lib/approval-queue', () => ({
-  useApprovalQueue: vi.fn(() => ({ slots: [], count: 0, isLoading: false, isError: false })),
-  isSlotExpired: vi.fn(() => false),
 }));
 
 vi.mock('next/image', () => ({
@@ -334,38 +329,6 @@ describe('PostsPage', () => {
 
     expect(screen.getByText('posts.filterMonthEmptyTitle')).toBeInTheDocument();
     expect(document.querySelector('section[aria-live="polite"]')).toBeNull();
-    expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
-  });
-
-  it('filters the calendar to posts awaiting approval', async () => {
-    mockQueries({
-      range: [
-        { ...UPCOMING_SLOT, id: 'u1', slotAt: '2030-06-01T10:00:00.000Z', title: 'Upcoming topic', status: 'ready' },
-        { ...UPCOMING_SLOT, id: 'a1', slotAt: '2030-06-01T09:00:00.000Z', title: 'Held topic', status: 'awaiting_approval' },
-        { ...PUBLISHED_SLOT, id: 'r1', slotAt: '2030-06-01T11:00:00.000Z', title: 'Published topic' },
-      ],
-    });
-    const user = userEvent.setup();
-    renderPage();
-
-    const held = screen.getByRole('button', { name: /Held topic/ });
-    expect(held).toHaveAttribute('data-awaiting-approval', 'true');
-    expect(held.className).toContain('bg-event-yellow-bg');
-    expect(held.querySelector('.bg-event-yellow-border')).not.toBeNull();
-    expect(held.querySelector('[data-awaiting-approval-icon]')).not.toBeNull();
-    expect(held).toHaveAccessibleName(expect.stringContaining('posts.statusAwaitingApproval'));
-    const ready = screen.getByRole('button', { name: /Upcoming topic/ });
-    expect(ready).not.toHaveAttribute('data-awaiting-approval');
-    expect(ready.className).not.toContain('bg-event-yellow-bg');
-
-    await user.click(screen.getByLabelText('posts.filterStatus'));
-    await user.click(screen.getByRole('option', { name: 'posts.groupAwaitingApproval' }));
-
-    expect(screen.getByRole('button', { name: /Held topic/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Upcoming topic/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Published topic/ })).not.toBeInTheDocument();
-    await openDay('Saturday, June 1');
-    expect(dayPanelCardText('Held topic')).toBeInTheDocument();
     expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
   });
 
@@ -956,7 +919,6 @@ describe('PostsPage card links', () => {
     const detailLink = screen.getAllByRole('link', { name: 'posts.cardOpenDetail' }).find((link) => link.getAttribute('href') === '/posts/u1');
     expect(detailLink).toBeDefined();
   });
-
 });
 
 describe('PostsPage card progress', () => {
@@ -1024,7 +986,6 @@ describe('PostsPage fallbacks', () => {
       .map((option) => option.textContent);
     expect(options).toEqual(['posts.allProviders', 'YouTube', 'Instagram', 'Bluesky', 'LinkedIn', 'Threads', 'Facebook', 'Pinterest', '3Speak', 'Rumble', 'Fanvue', 'Telegram']);
   });
-
 });
 
 describe('PostsPage calendar view', () => {
@@ -1306,7 +1267,6 @@ describe('PostsPage calendar view', () => {
       expect(select.querySelector('svg.lucide-chevron-down')).not.toBeNull();
     }
   });
-
 });
 
 describe('PostsPage day pick on a phone', () => {

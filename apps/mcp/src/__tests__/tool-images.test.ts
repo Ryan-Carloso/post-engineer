@@ -47,7 +47,7 @@ function fakeClient(overrides: Record<string, unknown> = {}): PostEngineerClient
       accounts: [],
       message: 'ok',
     })),
-    listPosts: vi.fn(async () => ({ success: true, upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 })),
+    listPosts: vi.fn(async () => ({ success: true, upcoming: [], recent: [], hasAnyPost: false })),
     ...overrides,
   } as unknown as PostEngineerClient;
 }

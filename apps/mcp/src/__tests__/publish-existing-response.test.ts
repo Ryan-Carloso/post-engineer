@@ -54,4 +54,18 @@ describe('publishExisting response narrowing', () => {
       /Malformed publish-existing response/,
     );
   });
+
+  it('reads a queued asap reply as the slot waiting to publish', async () => {
+    const slot = { id: 'slot-1', slotAt: '2026-12-01T20:00:00Z', status: 'ready' };
+
+    await expect(
+      publishExisting(clientReturning({ mode: 'asap', success: true, status: 'queued', slot }), BASE),
+    ).resolves.toEqual({ mode: 'asap', success: true, replayed: false, queued: true, slot });
+  });
+
+  it('refuses a queued asap reply with a slot it cannot read', async () => {
+    await expect(
+      publishExisting(clientReturning({ mode: 'asap', success: true, status: 'queued', slot: { id: 'slot-1' } }), BASE),
+    ).rejects.toThrow(/Malformed publish-existing response/);
+  });
 });

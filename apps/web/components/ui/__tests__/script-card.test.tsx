@@ -10,7 +10,7 @@ vi.mock('@/lib/i18n/provider', () => ({
   }),
 }));
 
-import { ScriptReviewCard } from '../script-review-card';
+import { ScriptCard } from '../script-card';
 import type { ScriptListenProps } from '../script-listen-controls';
 
 function script(overrides: Partial<VideoScript> = {}): VideoScript {
@@ -24,10 +24,9 @@ function script(overrides: Partial<VideoScript> = {}): VideoScript {
     scene: { outfit: { top: 'white linen shirt' }, lighting: 'soft_daylight', framing: 'waist_up' },
     sources: [{ url: 'https://news.example.com/sleep', title: 'Sleep trial', excerpt: 'adults who slept seven hours reported' }],
     sourcesVerifiedAt: new Date(Date.now() - 60_000).toISOString(),
-    status: 'draft',
-    reviewNote: null,
+    status: 'ready',
+    releaseNote: null,
     createdAt: new Date(Date.now() - 120_000).toISOString(),
-    reviewedAt: null,
     claimedAt: null,
     ...overrides,
   };
@@ -51,9 +50,9 @@ function listen(overrides: Partial<ScriptListenProps> = {}): ScriptListenProps {
 
 afterEach(cleanup);
 
-describe('ScriptReviewCard', () => {
+describe('ScriptCard', () => {
   it('shows every source with its link, host and excerpt', () => {
-    render(<ScriptReviewCard script={script()} personaName="Ana" pending={false} listen={listen()} onDecide={vi.fn()} />);
+    render(<ScriptCard script={script()} personaName="Ana" listen={listen()} />);
     const link = screen.getByRole('link', { name: /Sleep trial/ });
     expect(link).toHaveAttribute('href', 'https://news.example.com/sleep');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow');
@@ -62,44 +61,20 @@ describe('ScriptReviewCard', () => {
     expect(screen.getByTestId('script-sources-verified')).toHaveTextContent('scripts.sourcesVerified');
   });
 
-  it('approves with the trimmed note', () => {
-    const onDecide = vi.fn();
-    render(<ScriptReviewCard script={script()} personaName="Ana" pending={false} listen={listen()} onDecide={onDecide} />);
-    fireEvent.change(screen.getByTestId('script-review-note'), { target: { value: '  shorter hook  ' } });
-    fireEvent.click(screen.getByTestId('script-approve'));
-    expect(onDecide).toHaveBeenCalledWith('approve', 'shorter hook');
+  it('offers no way to decide on a script', () => {
+    render(<ScriptCard script={script()} personaName="Ana" listen={listen()} />);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toEqual([screen.getByTestId('script-listen-play')]);
   });
 
-  it('rejects without a note when the note is blank', () => {
-    const onDecide = vi.fn();
-    render(<ScriptReviewCard script={script()} personaName="Ana" pending={false} listen={listen()} onDecide={onDecide} />);
-    fireEvent.change(screen.getByTestId('script-review-note'), { target: { value: '   ' } });
-    fireEvent.click(screen.getByTestId('script-reject'));
-    expect(onDecide).toHaveBeenCalledWith('reject', null);
-  });
-
-  it.each([
-    ['no sources', { sources: [] }],
-    ['unverified sources', { sourcesVerifiedAt: null }],
-  ])('only allows rejecting a script with %s', (_label, overrides) => {
-    render(<ScriptReviewCard script={script(overrides)} personaName="Ana" pending={false} listen={listen()} onDecide={vi.fn()} />);
-    expect(screen.getByTestId('script-approve')).toBeDisabled();
-    expect(screen.getByTestId('script-reject')).toBeEnabled();
-    expect(screen.getByTestId('script-sources-missing')).toHaveTextContent('scripts.sourcesMissing');
-  });
-
-  it('disables every control while a decision is pending', () => {
-    render(<ScriptReviewCard script={script()} personaName="Ana" pending listen={listen()} onDecide={vi.fn()} />);
-    expect(screen.getByTestId('script-approve')).toBeDisabled();
-    expect(screen.getByTestId('script-reject')).toBeDisabled();
-    expect(screen.getByTestId('script-review-note')).toBeDisabled();
-    expect(screen.getByTestId('script-listen-play')).toBeDisabled();
-    expect(screen.getByTestId('script-listen-language')).toBeDisabled();
+  it('does not claim verified sources when there are none', () => {
+    render(<ScriptCard script={script({ sourcesVerifiedAt: null })} personaName="Ana" listen={listen({ languageOptions: [], language: null })} />);
+    expect(screen.queryByTestId('script-sources-verified')).not.toBeInTheDocument();
   });
 
   it('starts listening in the chosen voice language', () => {
     const props = listen();
-    render(<ScriptReviewCard script={script()} personaName="Ana" pending={false} listen={props} onDecide={vi.fn()} />);
+    render(<ScriptCard script={script()} personaName="Ana" listen={props} />);
     expect(screen.getByTestId('script-listen-language')).toHaveTextContent('American English');
     expect(screen.getByTestId('script-listen-language')).toHaveAttribute('aria-label', 'scripts.listenLanguage');
     expect(screen.getByTestId('script-listen-language')).toBeEnabled();
@@ -111,7 +86,7 @@ describe('ScriptReviewCard', () => {
 
   it('offers stop and locks the language while speaking', () => {
     const props = listen({ speaking: true });
-    render(<ScriptReviewCard script={script()} personaName="Ana" pending={false} listen={props} onDecide={vi.fn()} />);
+    render(<ScriptCard script={script()} personaName="Ana" listen={props} />);
     expect(screen.queryByTestId('script-listen-play')).not.toBeInTheDocument();
     expect(screen.getByTestId('script-listen-stop')).toHaveTextContent('scripts.listenStop');
     expect(screen.getByTestId('script-listen-language')).toBeDisabled();
@@ -122,19 +97,19 @@ describe('ScriptReviewCard', () => {
 
   it('shows a localized error when the browser could not speak', () => {
     render(
-      <ScriptReviewCard script={script()} personaName="Ana" pending={false} listen={listen({ failed: true })} onDecide={vi.fn()} />,
+      <ScriptCard script={script()} personaName="Ana" listen={listen({ failed: true })} />,
     );
     expect(screen.getByTestId('script-listen-error')).toHaveTextContent('scripts.listenError');
   });
 
   it('hides the listen controls when the browser has no voices', () => {
     render(
-      <ScriptReviewCard
+      <ScriptCard
         script={script()}
         personaName="Ana"
-        pending={false}
+       
         listen={listen({ languageOptions: [], language: null })}
-        onDecide={vi.fn()}
+       
       />,
     );
     expect(screen.queryByTestId('script-listen')).not.toBeInTheDocument();
@@ -143,12 +118,12 @@ describe('ScriptReviewCard', () => {
 
   it('hides the listen controls when no language is chosen but voices exist', () => {
     render(
-      <ScriptReviewCard
+      <ScriptCard
         script={script()}
         personaName="Ana"
-        pending={false}
+       
         listen={listen({ language: null })}
-        onDecide={vi.fn()}
+       
       />,
     );
     expect(screen.queryByTestId('script-listen')).not.toBeInTheDocument();

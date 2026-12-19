@@ -60,7 +60,7 @@ describe('app/landing/page — Landing', () => {
     expect(screen.queryByText('Instagram')).not.toBeInTheDocument();
     const lunaPost = screen.getByText('Fanvue').closest('div')?.parentElement;
     expect(lunaPost).not.toBeNull();
-    expect(within(lunaPost as HTMLElement).getByText('landing.mockPending')).toBeInTheDocument();
+    expect(within(lunaPost as HTMLElement).getByText('landing.mockScheduled')).toBeInTheDocument();
     expect(within(lunaPost as HTMLElement).getByText('Luna')).toBeInTheDocument();
     const atlasPost = screen.getByText('YouTube', { selector: 'p' }).closest('div')?.parentElement;
     expect(atlasPost).not.toBeNull();

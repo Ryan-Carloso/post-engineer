@@ -6,7 +6,6 @@ vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() 
 
 import { logger } from '@/lib/logger';
 import {
-  notifyApprovalWaiting,
   notifyPublishFailed,
   notifyPublishRetrying,
   notifyPublishPartial,
@@ -346,38 +345,5 @@ describe('notifyPublishFailed attempt dedup', () => {
       p_dedup_key: 'publish:slot-1:4',
       p_window_days: null,
     });
-  });
-});
-
-describe('notifyApprovalWaiting', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    resetOwnerMailWarningForTests();
-  });
-
-  it('emails once per slot with the approve link', async () => {
-    const { deps, rpc, fetchMock } = build();
-    await notifyApprovalWaiting(
-      { userId: 'user-1', slotId: 'slot-9', title: 'Launch teaser', persona: 'Maya', slotAt: '2026-12-16T10:00:00.000Z' },
-      deps,
-    );
-    expect(rpc).toHaveBeenCalledWith('claim_owner_alert', {
-      p_user_id: 'user-1',
-      p_dedup_key: 'approval:slot-9',
-      p_window_days: null,
-    });
-    const body = sentBody(fetchMock);
-    expect(body.subject).toBe('A post is waiting for your approval');
-    expect(body.text).toContain('Launch teaser');
-    expect(body.text).toContain('Persona: Maya');
-    expect(body.text).toContain('will not publish until you approve it');
-    expect(body.text).toContain('Review and approve: https://app.example.com/posts/slot-9');
-  });
-
-  it('does nothing without an owner or a slot', async () => {
-    const { deps, rpc } = build();
-    await notifyApprovalWaiting({ userId: null, slotId: 'slot-9', title: 'x', persona: null }, deps);
-    await notifyApprovalWaiting({ userId: 'user-1', slotId: '', title: 'x', persona: null }, deps);
-    expect(rpc).not.toHaveBeenCalled();
   });
 });

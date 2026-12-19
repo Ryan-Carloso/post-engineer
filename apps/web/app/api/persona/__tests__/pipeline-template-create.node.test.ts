@@ -165,14 +165,14 @@ describe('POST /api/persona pipeline template (D4)', () => {
   });
 
   it.each([
-    ['cookie session', {}, false],
-    ['api key', { isApiKey: true, keyId: 'key-1', personaIds: [] }, true],
-    ['oauth', { isOAuth: true }, true],
-  ])('saves the chosen template for %s with machine=%s', async (_label, auth, machine) => {
+    ['cookie session', {}],
+    ['api key', { isApiKey: true, keyId: 'key-1', personaIds: [] }],
+    ['oauth', { isOAuth: true }],
+  ])('saves the chosen template for %s', async (_label, auth) => {
     const harness = mockDatabase();
     signIn(auth as Record<string, unknown>);
 
-    const response = await POST(createRequest({ pipelineTemplate: 'auto' }));
+    const response = await POST(createRequest({ pipelineTemplate: 'default' }));
     const body = (await response.json()) as { personaId?: string };
 
     expect(response.status).toBe(200);
@@ -183,10 +183,9 @@ describe('POST /api/persona pipeline template (D4)', () => {
       p_slug: 'default',
       p_name: 'Pipeline',
       p_is_default: true,
-      p_machine: machine,
     });
-    expect(harness.rpc[0]?.args.p_nodes).toEqual(PIPELINE_TEMPLATES.auto.graph.nodes);
-    expect(harness.rpc[0]?.args.p_edges).toEqual(PIPELINE_TEMPLATES.auto.graph.edges);
+    expect(harness.rpc[0]?.args.p_nodes).toEqual(PIPELINE_TEMPLATES.default.graph.nodes);
+    expect(harness.rpc[0]?.args.p_edges).toEqual(PIPELINE_TEMPLATES.default.graph.edges);
     expect(harness.rolledBackTables).toEqual([]);
   });
 
@@ -201,21 +200,21 @@ describe('POST /api/persona pipeline template (D4)', () => {
     expect(harness.rpc[0]?.args.p_edges).toEqual(PIPELINE_TEMPLATES.default.graph.edges);
   });
 
-  it.each(['default', 'auto', 'review-first'])('api key may create with %s template', async (slug) => {
+  it('api key may create with the default template', async () => {
     const harness = mockDatabase();
     signIn({ isApiKey: true, keyId: 'key-1', personaIds: [] });
 
-    const response = await POST(createRequest({ pipelineTemplate: slug }));
+    const response = await POST(createRequest({ pipelineTemplate: 'default' }));
 
     expect(response.status).toBe(200);
     expect(harness.rpc.map((call) => call.fn)).toEqual(['save_persona_pipeline', 'grant_created_persona_to_api_key']);
   });
 
-  it('rejects an invalid pipelineTemplate with 400 before any insert or rpc', async () => {
+  it.each(['bogus', 'auto', 'review-first'])('rejects the pipelineTemplate %s with 400 before any insert or rpc', async (slug) => {
     const harness = mockDatabase();
     signIn({});
 
-    const response = await POST(createRequest({ pipelineTemplate: 'bogus' }));
+    const response = await POST(createRequest({ pipelineTemplate: slug }));
     const body = (await response.json()) as { code?: string };
 
     expect(response.status).toBe(400);
@@ -228,7 +227,7 @@ describe('POST /api/persona pipeline template (D4)', () => {
     const harness = mockDatabase();
     signIn({ isApiKey: true, keyId: 'key-1', personaIds: [] });
 
-    const response = await POST(createRequest({ pipelineTemplate: 'review-first' }));
+    const response = await POST(createRequest({ pipelineTemplate: 'default' }));
 
     expect(response.status).toBe(200);
     expect(harness.events).toEqual([
@@ -245,7 +244,7 @@ describe('POST /api/persona pipeline template (D4)', () => {
     });
     signIn({ isApiKey: true, keyId: 'key-1', personaIds: [] });
 
-    const response = await POST(createRequest({ pipelineTemplate: 'auto' }));
+    const response = await POST(createRequest({ pipelineTemplate: 'default' }));
     const body = (await response.json()) as { code?: string; error?: string };
 
     expect(response.status).toBe(500);

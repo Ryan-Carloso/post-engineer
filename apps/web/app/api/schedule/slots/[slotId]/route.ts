@@ -177,10 +177,9 @@ type SlotUpdatePatch = {
   publish_not_before?: null;
 };
 
-type PatchableStatus = 'awaiting_approval' | 'failed' | 'expired' | 'ready';
+type PatchableStatus = 'failed' | 'expired' | 'ready';
 
 function patchAllowedStatuses(status: string): PatchableStatus[] {
-  if (status === 'awaiting_approval') return ['awaiting_approval'];
   if (status === 'failed' || status === 'expired') return [status];
   return ['ready'];
 }
@@ -331,15 +330,6 @@ function isEmptyEdit(fields: RawEditFields): boolean {
   return Object.values(fields).every((value) => value === undefined);
 }
 
-function editNeedsApprovalFirst(fields: RawEditFields): boolean {
-  return (
-    fields.title !== undefined ||
-    fields.description !== undefined ||
-    fields.firstComment !== undefined ||
-    fields.thumbnailUploadId !== undefined
-  );
-}
-
 interface EditPlan {
   patch: SlotUpdatePatch;
   slotAt: string | undefined;
@@ -411,12 +401,6 @@ async function patchHandler(
     return apiErrorResponse(400, 'Provide title, description, slotAt, firstComment or thumbnailUploadId to update.', {
       route: 'PATCH /api/schedule/slots',
       field: 'body',
-    });
-  }
-  if (slot.status === 'awaiting_approval' && editNeedsApprovalFirst(fields)) {
-    return apiErrorResponse(409, 'An awaiting-approval slot can only move its scheduled time.', {
-      route: 'PATCH /api/schedule/slots',
-      metadata: { status: slot.status },
     });
   }
   const planned = await planEdit(owned, auth.userId, fields);

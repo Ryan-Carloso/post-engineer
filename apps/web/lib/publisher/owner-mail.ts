@@ -1,4 +1,3 @@
-import { runAfterResponse } from '@/lib/after-response';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/contracts/providers';
 import type { ThumbnailWarningCode } from '@/lib/contracts/thumbnail';
@@ -306,39 +305,6 @@ export async function notifyPublishRetrying(mail: PublishRetryingMail, deps?: Ow
   );
   const { html, text } = render(subject, bits, [['Open the post', postLink(mail.slotId, base)]]);
   await send({ userId: mail.userId, dedupKey: `publish-retry:${mail.slotId}`, subject, html, text }, deps);
-}
-
-export interface ApprovalWaitingMail {
-  userId: string | null;
-  slotId: string;
-  title: string;
-  persona: string | null;
-  slotAt?: string | null;
-}
-
-export async function mailApprovalWaiting(
-  userId: string,
-  slot: { id: string; slot_at: string } | undefined,
-  title: string,
-): Promise<void> {
-  if (slot === undefined) return;
-  await runAfterResponse('approval waiting mail', () =>
-    notifyApprovalWaiting({ userId, slotId: slot.id, title, persona: null, slotAt: slot.slot_at }),
-  );
-}
-
-export async function notifyApprovalWaiting(mail: ApprovalWaitingMail, deps?: OwnerMailDeps): Promise<void> {
-  if (mail.userId === null || mail.slotId === '') return;
-  const base = origin(deps);
-  const subject = 'A post is waiting for your approval';
-  const bits = [clean(mail.title) || 'A scheduled post'];
-  if (mail.persona !== null && clean(mail.persona) !== '') bits.push(`Persona: ${clean(mail.persona)}`);
-  if (mail.slotAt !== null && mail.slotAt !== undefined && clean(mail.slotAt) !== '') {
-    bits.push(`Scheduled for: ${clean(mail.slotAt)}`);
-  }
-  bits.push('This post will not publish until you approve it.');
-  const { html, text } = render(subject, bits, [['Review and approve', postLink(mail.slotId, base)]]);
-  await send({ userId: mail.userId, dedupKey: `approval:${mail.slotId}`, subject, html, text }, deps);
 }
 
 const THUMBNAIL_MAIL_WINDOW_DAYS = 1;
