@@ -626,7 +626,7 @@
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.4s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.3s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -804,7 +804,7 @@ export const AccountPanelStory: StoryObj&lt;PanelArgs&gt; = {
 };
 
 export const AppShellStory: StoryObj = {
-  name: &#39;AppShell (sessão + gate mock)&#39;,
+  name: &#39;AppShell (sessão mock)&#39;,
   parameters: { layout: &#39;fullscreen&#39; },
   render: () =&gt; (
     &lt;WithMockSession&gt;
@@ -827,7 +827,7 @@ function dayAt(offsetDays: number, hour: number): Date {
 
 const EVENTS: CalendarEvent[] = [
   { id: &#39;evt-1&#39;, title: &#39;Vídeo da manhã&#39;, start: dayAt(0, 10), end: dayAt(0, 11) },
-  { id: &#39;evt-2&#39;, title: &#39;Revisão com Ana&#39;, start: dayAt(2, 14), end: dayAt(2, 15), statusNote: &#39;Aguardando aprovação&#39; },
+  { id: &#39;evt-2&#39;, title: &#39;Revisão com Ana&#39;, start: dayAt(2, 14), end: dayAt(2, 15) },
   { id: &#39;evt-3&#39;, title: &#39;Post agendado&#39;, start: dayAt(5, 9), end: dayAt(5, 10) },
 ];
 
@@ -942,7 +942,7 @@ import { MonthView } from '@/components/month-view';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">AppShell (sessão + gate mock)</span>
+                <span class="ex-name">AppShell (sessão mock)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
@@ -1021,8 +1021,8 @@ import { MonthView } from '@/components/month-view';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/skeletons-blocks.stories.tsx: (19:0)
-&gt; 19 | const meta = {
+stories/skeletons-blocks.stories.tsx: (18:0)
+&gt; 18 | const meta = {
      | ^
 
 ./stories/skeletons-blocks.stories.tsx:
@@ -1039,7 +1039,6 @@ const SKELETON_BONES = [
   &#39;personas&#39;,
   &#39;post-detail&#39;,
   &#39;posts-calendar&#39;,
-  &#39;posts-review&#39;,
   &#39;posts-scripts&#39;,
   &#39;recipes&#39;,
 ] as const;
@@ -1663,7 +1662,7 @@ import { Dialog, DialogContent } from &#39;@/components/ui/dialog&#39;;
 import McpDocsSection from &#39;@/components/ui/mcp-docs-section&#39;;
 import { PricingContactCard } from &#39;@/components/ui/pricing-contact&#39;;
 import { RetentionCurveChart } from &#39;@/components/ui/retention-curve-chart&#39;;
-import { ScriptReviewCard } from &#39;@/components/ui/script-review-card&#39;;
+import { ScriptCard } from &#39;@/components/ui/script-card&#39;;
 import TextDiffView from &#39;@/components/ui/text-diff-view&#39;;
 import VersionBadge from &#39;@/components/ui/version-badge&#39;;
 import WhatsAppFloatingButton from &#39;@/components/ui/whatsapp-button&#39;;
@@ -1802,21 +1801,19 @@ const SCRIPT: VideoScript = {
   scene: { outfit: { top: &#39;linho branco&#39; }, lighting: &#39;soft_daylight&#39;, framing: &#39;waist_up&#39; },
   sources: [{ url: &#39;https://news.example.com/sono&#39;, title: &#39;Estudo do sono&#39;, excerpt: &#39;adultos dormindo sete horas relatam&#39; }],
   sourcesVerifiedAt: new Date(Date.now() - 60000).toISOString(),
-  status: &#39;draft&#39;,
-  reviewNote: null,
+  status: &#39;ready&#39;,
+  releaseNote: null,
   createdAt: new Date(Date.now() - 120000).toISOString(),
-  reviewedAt: null,
   claimedAt: null,
 };
 
-export const ScriptReviewStory: StoryObj = {
-  name: &#39;ScriptReviewCard&#39;,
+export const ScriptCardStory: StoryObj = {
+  name: &#39;ScriptCard&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 640 }}&gt;
-      &lt;ScriptReviewCard
+      &lt;ScriptCard
         script={SCRIPT}
         personaName=&quot;Ana&quot;
-        pending={false}
         listen={{
           languageOptions: [
             { value: &#39;pt-BR&#39;, label: &#39;Português (Brasil)&#39; },
@@ -1829,7 +1826,6 @@ export const ScriptReviewStory: StoryObj = {
           onListen: () =&gt; undefined,
           onStop: () =&gt; undefined,
         }}
-        onDecide={() =&gt; undefined}
       /&gt;
     &lt;/div&gt;
   ),
@@ -1880,7 +1876,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import McpDocsSection from '@/components/ui/mcp-docs-section';
 import { PricingContactCard } from '@/components/ui/pricing-contact';
 import { RetentionCurveChart } from '@/components/ui/retention-curve-chart';
-import { ScriptReviewCard } from '@/components/ui/script-review-card';
+import { ScriptCard } from '@/components/ui/script-card';
 import TextDiffView from '@/components/ui/text-diff-view';
 import VersionBadge from '@/components/ui/version-badge';
 import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pre>
@@ -2046,17 +2042,16 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">ScriptReviewCard</span>
+                <span class="ex-name">ScriptCard</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const ScriptReviewStory = () =&gt; (
+              <pre><code>const ScriptCardStory = () =&gt; (
   &lt;div style={{ maxWidth: 640 }}&gt;
-    &lt;ScriptReviewCard
+    &lt;ScriptCard
       script={SCRIPT}
       personaName=&quot;Ana&quot;
-      pending={false}
       listen={{
         languageOptions: [
           { value: &#39;pt-BR&#39;, label: &#39;Português (Brasil)&#39; },
@@ -2069,7 +2064,6 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
         onListen: () =&gt; undefined,
         onStop: () =&gt; undefined,
       }}
-      onDecide={() =&gt; undefined}
     /&gt;
   &lt;/div&gt;
 );</code></pre>
@@ -3444,7 +3438,7 @@ export const AccountPanelStory: StoryObj&lt;PanelArgs&gt; = {
 };
 
 export const AppShellStory: StoryObj = {
-  name: &#39;AppShell (sessão + gate mock)&#39;,
+  name: &#39;AppShell (sessão mock)&#39;,
   parameters: { layout: &#39;fullscreen&#39; },
   render: () =&gt; (
     &lt;WithMockSession&gt;
@@ -3467,7 +3461,7 @@ function dayAt(offsetDays: number, hour: number): Date {
 
 const EVENTS: CalendarEvent[] = [
   { id: &#39;evt-1&#39;, title: &#39;Vídeo da manhã&#39;, start: dayAt(0, 10), end: dayAt(0, 11) },
-  { id: &#39;evt-2&#39;, title: &#39;Revisão com Ana&#39;, start: dayAt(2, 14), end: dayAt(2, 15), statusNote: &#39;Aguardando aprovação&#39; },
+  { id: &#39;evt-2&#39;, title: &#39;Revisão com Ana&#39;, start: dayAt(2, 14), end: dayAt(2, 15) },
   { id: &#39;evt-3&#39;, title: &#39;Post agendado&#39;, start: dayAt(5, 9), end: dayAt(5, 10) },
 ];
 
@@ -3582,7 +3576,7 @@ import { MonthView } from '@/components/month-view';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">AppShell (sessão + gate mock)</span>
+                <span class="ex-name">AppShell (sessão mock)</span>
                 <span class="badge ok">story ok</span>
               </div>
               
@@ -3661,8 +3655,8 @@ import { MonthView } from '@/components/month-view';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/skeletons-blocks.stories.tsx: (19:0)
-&gt; 19 | const meta = {
+stories/skeletons-blocks.stories.tsx: (18:0)
+&gt; 18 | const meta = {
      | ^
 
 ./stories/skeletons-blocks.stories.tsx:
@@ -3679,7 +3673,6 @@ const SKELETON_BONES = [
   &#39;personas&#39;,
   &#39;post-detail&#39;,
   &#39;posts-calendar&#39;,
-  &#39;posts-review&#39;,
   &#39;posts-scripts&#39;,
   &#39;recipes&#39;,
 ] as const;
@@ -4303,7 +4296,7 @@ import { Dialog, DialogContent } from &#39;@/components/ui/dialog&#39;;
 import McpDocsSection from &#39;@/components/ui/mcp-docs-section&#39;;
 import { PricingContactCard } from &#39;@/components/ui/pricing-contact&#39;;
 import { RetentionCurveChart } from &#39;@/components/ui/retention-curve-chart&#39;;
-import { ScriptReviewCard } from &#39;@/components/ui/script-review-card&#39;;
+import { ScriptCard } from &#39;@/components/ui/script-card&#39;;
 import TextDiffView from &#39;@/components/ui/text-diff-view&#39;;
 import VersionBadge from &#39;@/components/ui/version-badge&#39;;
 import WhatsAppFloatingButton from &#39;@/components/ui/whatsapp-button&#39;;
@@ -4442,21 +4435,19 @@ const SCRIPT: VideoScript = {
   scene: { outfit: { top: &#39;linho branco&#39; }, lighting: &#39;soft_daylight&#39;, framing: &#39;waist_up&#39; },
   sources: [{ url: &#39;https://news.example.com/sono&#39;, title: &#39;Estudo do sono&#39;, excerpt: &#39;adultos dormindo sete horas relatam&#39; }],
   sourcesVerifiedAt: new Date(Date.now() - 60000).toISOString(),
-  status: &#39;draft&#39;,
-  reviewNote: null,
+  status: &#39;ready&#39;,
+  releaseNote: null,
   createdAt: new Date(Date.now() - 120000).toISOString(),
-  reviewedAt: null,
   claimedAt: null,
 };
 
-export const ScriptReviewStory: StoryObj = {
-  name: &#39;ScriptReviewCard&#39;,
+export const ScriptCardStory: StoryObj = {
+  name: &#39;ScriptCard&#39;,
   render: () =&gt; (
     &lt;div style={{ maxWidth: 640 }}&gt;
-      &lt;ScriptReviewCard
+      &lt;ScriptCard
         script={SCRIPT}
         personaName=&quot;Ana&quot;
-        pending={false}
         listen={{
           languageOptions: [
             { value: &#39;pt-BR&#39;, label: &#39;Português (Brasil)&#39; },
@@ -4469,7 +4460,6 @@ export const ScriptReviewStory: StoryObj = {
           onListen: () =&gt; undefined,
           onStop: () =&gt; undefined,
         }}
-        onDecide={() =&gt; undefined}
       /&gt;
     &lt;/div&gt;
   ),
@@ -4520,7 +4510,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import McpDocsSection from '@/components/ui/mcp-docs-section';
 import { PricingContactCard } from '@/components/ui/pricing-contact';
 import { RetentionCurveChart } from '@/components/ui/retention-curve-chart';
-import { ScriptReviewCard } from '@/components/ui/script-review-card';
+import { ScriptCard } from '@/components/ui/script-card';
 import TextDiffView from '@/components/ui/text-diff-view';
 import VersionBadge from '@/components/ui/version-badge';
 import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pre>
@@ -4686,17 +4676,16 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">ScriptReviewCard</span>
+                <span class="ex-name">ScriptCard</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const ScriptReviewStory = () =&gt; (
+              <pre><code>const ScriptCardStory = () =&gt; (
   &lt;div style={{ maxWidth: 640 }}&gt;
-    &lt;ScriptReviewCard
+    &lt;ScriptCard
       script={SCRIPT}
       personaName=&quot;Ana&quot;
-      pending={false}
       listen={{
         languageOptions: [
           { value: &#39;pt-BR&#39;, label: &#39;Português (Brasil)&#39; },
@@ -4709,7 +4698,6 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
         onListen: () =&gt; undefined,
         onStop: () =&gt; undefined,
       }}
-      onDecide={() =&gt; undefined}
     /&gt;
   &lt;/div&gt;
 );</code></pre>

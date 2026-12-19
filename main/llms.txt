@@ -70,14 +70,14 @@
   `insights` (`post_metrics`, `last_day`, `retention_curve`, `publish_failures`), `experiments` (`results`).
 - Prompt library: `prompts` (`list`, `get`, `versions`, `personas`), `prompts_write` (`create`, `update`,
   `delete`, `restore`, `link_personas`).
-- Scripts: `scripts` (`list`, `get`), `scripts_write` (`create`, `review`, `next`, `release`). A prompt
-  writes a video script for a persona and its outfit, you approve it, and the agent that makes the video
-  takes the next approved one.
+- Scripts: `scripts` (`list`, `get`), `scripts_write` (`create`, `next`, `release`). A prompt
+  writes a video script for a persona and its outfit, and the agent that makes the video takes the next
+  one in the queue.
 - Tool configuration: `tool_config` (`get`), `tool_config_write` (`save`). The saved search tool and
   licensed stock sources; keys are stored encrypted and only presence and the last 4 are ever returned.
 - Pipeline: `pipeline_posts` (`queue`), `pipeline_posts_write` (`enqueue`, `claim`, `submit`). The agent
   puts a payload on the persona pipeline, takes the next item at a node and hands the finished work back.
-  The graph, its gates and the queue are the persona's own pipeline.
+  The graph and the queue are the persona's own pipeline.
 - Live: `live` (`get`), `live_write` (`create`, `end`, `pairing_code`). Go live on YouTube, Facebook
   and Rumble at once; create returns a session id and a pairing code for the local runner, never stream keys.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs`

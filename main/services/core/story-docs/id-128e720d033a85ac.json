@@ -40,7 +40,7 @@
         },
         "data-bound-api-keys-e-sessão--app-shell-story": {
           "id": "data-bound-api-keys-e-sessão--app-shell-story",
-          "name": "AppShell (sessão + gate mock)",
+          "name": "AppShell (sessão mock)",
           "snippet": "const AppShellStory = () => (\n  <WithMockSession>\n    <AppShell>\n      <div className=\"space-y-3\">\n        <h1 className=\"text-2xl font-bold tracking-tight text-ink\">Conteúdo da página</h1>\n        <p className=\"text-sm text-muted-text\">Sidebar, navegação mobile e painel de conta com mocks dedicados.</p>\n      </div>\n    </AppShell>\n  </WithMockSession>\n);",
           "template": [
             "const AppShellStory = () => (\n  <WithMockSession>\n    <AppShell>\n      <div className=\"space-y-3\">\n        <h1 className=\"text-2xl font-bold tracking-tight text-ink\">Conteúdo da página</h1>\n        <p className=\"text-sm text-muted-text\">Sidebar, navegação mobile e painel de conta com mocks dedicados.</p>\n      </div>\n    </AppShell>\n  </WithMockSession>\n);"

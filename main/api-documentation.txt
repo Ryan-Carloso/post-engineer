@@ -121,11 +121,10 @@ GET    /api/metrics/last-24h                                  get views and enga
 GET    /api/metrics/retention-curve                           get YouTube retention curve
 GET    /api/metrics/publish-failures                          get publish failures by network and category
 GET    /api/scripts                                           list video scripts
-POST   /api/scripts                                           create a draft video script
+POST   /api/scripts                                           create a video script
 GET    /api/scripts/{id}                                      read a video script with its image prompt
-POST   /api/scripts/{id}/review                               approve or reject a video script
 POST   /api/scripts/{id}/release                              give an in-production script back
-POST   /api/scripts/claim                                     take the next approved video script
+POST   /api/scripts/claim                                     take the next video script
 POST   /api/pipeline/items                                    enqueue an item on the pipeline start node
 POST   /api/pipeline/claim                                    claim the next pipeline item at a node
 POST   /api/pipeline/submit                                   submit a claimed pipeline item
