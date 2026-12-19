@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
-import { ProviderBrandIcon } from '@/components/provider-brand-icon';
+import { ProviderIcon } from '@/components/provider-icon';
 import { KeyConnectDialog } from '@/components/ui/social-accounts-section';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import {
@@ -43,7 +43,7 @@ export function YoutubeAccountsSection(): ReactNode {
   return (
     <ProviderAccountsSection
       provider="youtube"
-      icon={<ProviderBrandIcon provider="youtube" />}
+      icon={<ProviderIcon provider="youtube" />}
       labelKey="accounts.youtubeLabel"
       descriptionKey="accounts.youtubeDescription"
       query={useYouTubeAccountsQuery()}
@@ -64,7 +64,7 @@ export function InstagramAccountsSection(): ReactNode {
   return (
     <ProviderAccountsSection
       provider="instagram"
-      icon={<ProviderBrandIcon provider="instagram" />}
+      icon={<ProviderIcon provider="instagram" />}
       labelKey="accounts.instagramLabel"
       descriptionKey="accounts.instagramDescription"
       query={useInstagramAccountsQuery()}
@@ -83,7 +83,7 @@ export function LinkedinAccountsSection(): ReactNode {
   return (
     <ProviderAccountsSection
       provider="linkedin"
-      icon={<ProviderBrandIcon provider="linkedin" />}
+      icon={<ProviderIcon provider="linkedin" />}
       labelKey="accounts.linkedinLabel"
       descriptionKey="accounts.linkedinDescription"
       query={useLinkedinAccountsQuery()}
@@ -106,7 +106,7 @@ function StoredOAuthAccountsSection<Account extends StoredOAuthAccount>({ provid
   return (
     <ProviderAccountsSection
       provider={provider}
-      icon={<ProviderBrandIcon provider={provider} />}
+      icon={<ProviderIcon provider={provider} />}
       labelKey={`accounts.${provider}Label`}
       descriptionKey={`accounts.${provider}Description`}
       query={query}
@@ -194,7 +194,7 @@ export function BlueskyAccountsSection(): ReactNode {
   return (
     <KeyConnectAccountsSection
       provider="bluesky"
-      icon={<ProviderBrandIcon provider="bluesky" />}
+      icon={<ProviderIcon provider="bluesky" />}
       prefix="bluesky"
       query={useBlueskyAccountsQuery()}
       fields={(handle, appPassword) => ({ handle, appPassword })}
@@ -209,7 +209,7 @@ export function RumbleAccountsSection(): ReactNode {
   return (
     <KeyConnectAccountsSection
       provider="rumble"
-      icon={<ProviderBrandIcon provider="rumble" />}
+      icon={<ProviderIcon provider="rumble" />}
       prefix="rumble"
       query={useRumbleAccountsQuery()}
       fields={(channelId, accessToken) => ({ channelId, accessToken })}
@@ -225,7 +225,7 @@ export function ThreespeakAccountsSection(): ReactNode {
   return (
     <KeyConnectAccountsSection
       provider="3speak"
-      icon={<ProviderBrandIcon provider="3speak" />}
+      icon={<ProviderIcon provider="3speak" />}
       prefix="threespeak"
       query={useThreespeakAccountsQuery()}
       fields={(username, postingKey) => ({ username, postingKey })}
@@ -245,7 +245,7 @@ export function TelegramAccountsSection(): ReactNode {
   return (
     <KeyConnectAccountsSection
       provider="telegram"
-      icon={<ProviderBrandIcon provider="telegram" />}
+      icon={<ProviderIcon provider="telegram" />}
       prefix="telegram"
       query={useTelegramAccountsQuery()}
       fields={(chatId, botToken) => ({ chatId, botToken, chatType: kind })}

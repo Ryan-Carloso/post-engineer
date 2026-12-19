@@ -47,7 +47,7 @@ export const PersonasList = ({ personas }: { personas: PersonaRecord[] }) => {
   );
 };
 
-export const PersonaCard = ({
+const PersonaCard = ({
   persona,
   onDeleteRequest,
 }: {

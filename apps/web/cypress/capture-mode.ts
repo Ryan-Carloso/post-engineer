@@ -41,7 +41,7 @@ export function sidebarFooterSettled(win: Window): boolean {
   return win.document.querySelector('[data-testid="beta-usage-card"]') !== null;
 }
 
-const scrollNormalizationSelector = 'main, nav, [data-sidebar-footer]';
+const scrollNormalizationSelector = 'main, [data-sidebar-scroll]';
 
 export function normalizeScrollForScreenshot(win: Window): void {
   win.scrollTo(0, 0);
