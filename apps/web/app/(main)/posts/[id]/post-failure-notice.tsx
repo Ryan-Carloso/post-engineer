@@ -8,7 +8,7 @@ import { Upload } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { InlineFieldError } from '@/components/ui/form-field';
-import { useRetrySlotMutation } from '@/lib/api-approval';
+import { useRetrySlotMutation } from '@/lib/api-slot-retry';
 import { useReplaceSlotMediaMutation } from '@/lib/api-replace-media';
 import { resolveMediaContentType } from '@/lib/post-composer/compose';
 import { uploadMediaFile } from '@/lib/post-composer/request';

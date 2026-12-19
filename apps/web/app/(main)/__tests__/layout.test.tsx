@@ -25,11 +25,6 @@ vi.mock('@/lib/api', () => ({
   useInstagramAccountsQuery: vi.fn(),
 }));
 
-vi.mock('@/lib/pipeline-gate', () => ({
-  GATE_LIST_LIMIT: 100,
-  usePipelineGateQuery: vi.fn(() => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() })),
-}));
-
 vi.mock('@/lib/ui', () => ({
   AccountsIcon: () => <span data-testid="icon-accounts" />,
   BoltIcon: () => <span data-testid="icon-bolt" />,
@@ -474,5 +469,4 @@ describe('mobile header profile area', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
     expect(screen.getByTestId('profile-user-link')).toHaveAttribute('href', '/account');
   });
-
 });

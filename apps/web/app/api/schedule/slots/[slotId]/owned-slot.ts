@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { isPersonaAllowed } from '@/lib/api-keys';
-import { canStartOperation, reachableByOperation } from '@/lib/contracts/slot-lifecycle';
-import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
@@ -102,41 +99,6 @@ export async function loadOwnedSlot(
 
 export interface SlotRouteContext {
   params: Promise<{ slotId: string }>;
-}
-
-const APPROVAL_VERB = { approve: 'approved', reject: 'rejected' } as const;
-
-export function notAwaitingApproval(
-  route: string,
-  operation: 'approve' | 'reject',
-  status: string,
-): NextResponse {
-  return apiErrorResponse(409, `Only an awaiting-approval slot can be ${APPROVAL_VERB[operation]}.`, {
-    route,
-    code: ERROR_CODES.SLOT_NOT_AWAITING_APPROVAL,
-    metadata: { status },
-    extra: { status, reachableByOperation: reachableByOperation(status) },
-  });
-}
-
-export async function loadAwaitingApprovalSlot(
-  context: SlotRouteContext,
-  userId: string,
-  personaScope: readonly string[] | null,
-  route: string,
-  operation: 'approve' | 'reject',
-): Promise<OwnedSlot | { error: NextResponse }> {
-  const supabase = await createSupabaseServerClient();
-  const resolvedSlotId = resolveSlotUuid((await context.params).slotId);
-  if (resolvedSlotId === null) {
-    return { error: apiErrorResponse(404, 'Slot not found.', { route }) };
-  }
-  const owned = await loadOwnedSlot(supabase, resolvedSlotId, userId, personaScope);
-  if ('error' in owned) return owned;
-  if (!canStartOperation(operation, owned.slot.status)) {
-    return { error: notAwaitingApproval(route, operation, owned.slot.status) };
-  }
-  return owned;
 }
 
 export async function validateOwnedSlotPlan(

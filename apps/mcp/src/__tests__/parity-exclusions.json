@@ -79,18 +79,6 @@
     "POST /api/logout": {
       "kind": "session-only"
     },
-    "POST /api/pipeline/decide": {
-      "kind": "session-only"
-    },
-    "POST /api/pipeline/reject": {
-      "kind": "session-only"
-    },
-    "POST /api/schedule/slots/[slotId]/approve": {
-      "kind": "bearer-rejected"
-    },
-    "POST /api/schedule/slots/[slotId]/reject": {
-      "kind": "bearer-rejected"
-    },
     "POST /api/bluesky-connect": {
       "kind": "web-only"
     },

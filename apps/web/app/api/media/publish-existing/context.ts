@@ -6,16 +6,15 @@ import type { VideoUploadRow } from '@/lib/videos/signed-upload';
 import type { Provider } from './providers-validation';
 import type { ExistingMediaFormFields } from './publish-form';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
-import type { HeldPublishExistingRequest, ImageContentType, PublishExistingRequest } from './schema';
+import type { ImageContentType, PublishExistingRequest } from './schema';
 
 export interface PublishExistingContext {
   aiLabel: boolean;
-  holdsAtGate: boolean;
   route: string;
   supabase: SupabaseClient;
   userId: string;
   request: Request;
-  input: PublishExistingRequest | HeldPublishExistingRequest;
+  input: PublishExistingRequest;
   accountIds: Record<Provider, string[]>;
   reconnectWarning: AccountNeedsReconnectWarning | null;
   copyWarning: NearDuplicateCopyWarning | null;

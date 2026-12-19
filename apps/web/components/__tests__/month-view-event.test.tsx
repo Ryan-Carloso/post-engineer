@@ -107,17 +107,15 @@ describe('MonthViewEvent', () => {
     expect(el.style.getPropertyValue('--cursor')).toBe('');
   });
 
-  it('item: time and title, month-item placement, selected and approval tint', () => {
+  it('item: time and title, month-item placement, hover and event tint', () => {
     render(
-      <MonthViewEvent variant="item" event={event({ statusNote: 'Awaiting approval' })} />,
+      <MonthViewEvent variant="item" event={event()} />,
     );
     const el = screen.getByRole('button', { name: /Morning post/ });
     expect(el.querySelector('[data-placement="month-item"]')).not.toBeNull();
     expect(screen.getByText(/10/)).toBeInTheDocument();
     expect(screen.getByText('Morning post')).toBeInTheDocument();
-    expect(el).toHaveAttribute('data-awaiting-approval', 'true');
     expect(el.className).toContain('hover:bg-accent');
-    expect(el.className).toContain('bg-event-yellow-bg');
   });
 
   it('item: selection from the provider looks selected', () => {

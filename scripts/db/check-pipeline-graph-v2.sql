@@ -43,15 +43,14 @@ as $$
     "nodes": [
       {"id": "ideas", "type": "ideas", "position": {"x": 0, "y": 0},
        "config": {"botRole": "Ideator", "tool": "", "claimLeaseMinutes": 60, "captions": false}},
-      {"id": "gate", "type": "human_approval", "position": {"x": 280, "y": 0},
-       "config": {"botRole": "Human", "tool": "", "claimLeaseMinutes": 15, "captions": false, "rejectTargetId": "ideas", "maxLoops": 2}},
+      {"id": "review", "type": "custom", "position": {"x": 280, "y": 0},
+       "config": {"botRole": "Reviewer", "tool": "", "claimLeaseMinutes": 15, "captions": false}},
       {"id": "schedule", "type": "schedule", "position": {"x": 560, "y": 0},
        "config": {"botRole": "Publisher", "tool": "", "claimLeaseMinutes": 15, "captions": false}}
     ],
     "edges": [
-      {"id": "f1", "source": "ideas", "target": "gate", "kind": "forward"},
-      {"id": "f2", "source": "gate", "target": "schedule", "kind": "forward"},
-      {"id": "r1", "source": "gate", "target": "ideas", "kind": "reject"}
+      {"id": "f1", "source": "ideas", "target": "review", "kind": "forward"},
+      {"id": "f2", "source": "review", "target": "schedule", "kind": "forward"}
     ]
   }'::jsonb;
 $$;
@@ -63,21 +62,20 @@ as $$
     "nodes": [
       {"id": "ideas", "type": "ideas", "position": {"x": 0, "y": 0},
        "config": {"botRole": "Ideator", "tool": "", "claimLeaseMinutes": 5, "captions": false}},
-      {"id": "gate", "type": "human_approval", "position": {"x": 280, "y": 0},
-       "config": {"botRole": "Human", "tool": "", "claimLeaseMinutes": 15, "captions": false, "rejectTargetId": "ideas", "maxLoops": 2}},
+      {"id": "review", "type": "custom", "position": {"x": 280, "y": 0},
+       "config": {"botRole": "Reviewer", "tool": "", "claimLeaseMinutes": 15, "captions": false}},
       {"id": "cut", "type": "custom", "position": {"x": 560, "y": 0},
        "config": {"botRole": "Editor", "tool": "", "claimLeaseMinutes": 15, "captions": true, "label": "Cut"}},
-      {"id": "final-gate", "type": "human_approval", "position": {"x": 840, "y": 0},
-       "config": {"botRole": "Human", "tool": "", "claimLeaseMinutes": 15, "captions": false}},
+      {"id": "final", "type": "custom", "position": {"x": 840, "y": 0},
+       "config": {"botRole": "Reviewer", "tool": "", "claimLeaseMinutes": 15, "captions": false}},
       {"id": "schedule", "type": "schedule", "position": {"x": 1120, "y": 0},
        "config": {"botRole": "Publisher", "tool": "", "claimLeaseMinutes": 15, "captions": false}}
     ],
     "edges": [
-      {"id": "f1", "source": "ideas", "target": "gate", "kind": "forward"},
-      {"id": "f2", "source": "gate", "target": "cut", "kind": "forward"},
-      {"id": "f3", "source": "cut", "target": "final-gate", "kind": "forward"},
-      {"id": "f4", "source": "final-gate", "target": "schedule", "kind": "forward"},
-      {"id": "r1", "source": "gate", "target": "ideas", "kind": "reject"}
+      {"id": "f1", "source": "ideas", "target": "review", "kind": "forward"},
+      {"id": "f2", "source": "review", "target": "cut", "kind": "forward"},
+      {"id": "f3", "source": "cut", "target": "final", "kind": "forward"},
+      {"id": "f4", "source": "final", "target": "schedule", "kind": "forward"}
     ]
   }'::jsonb;
 $$;
@@ -89,15 +87,14 @@ as $$
     "nodes": [
       {"id": "pick", "type": "ideas", "position": {"x": 0, "y": 0},
        "config": {"botRole": "Ideator", "tool": "", "claimLeaseMinutes": 5, "captions": false}},
-      {"id": "plan", "type": "human_approval", "position": {"x": 280, "y": 0},
-       "config": {"botRole": "Human", "tool": "", "claimLeaseMinutes": 15, "captions": false, "rejectTargetId": "pick", "maxLoops": 3}},
+      {"id": "plan", "type": "custom", "position": {"x": 280, "y": 0},
+       "config": {"botRole": "Reviewer", "tool": "", "claimLeaseMinutes": 15, "captions": false}},
       {"id": "schedule", "type": "schedule", "position": {"x": 560, "y": 0},
        "config": {"botRole": "Publisher", "tool": "", "claimLeaseMinutes": 15, "captions": false}}
     ],
     "edges": [
       {"id": "f1", "source": "pick", "target": "plan", "kind": "forward"},
-      {"id": "f2", "source": "plan", "target": "schedule", "kind": "forward"},
-      {"id": "r1", "source": "plan", "target": "pick", "kind": "reject"}
+      {"id": "f2", "source": "plan", "target": "schedule", "kind": "forward"}
     ]
   }'::jsonb;
 $$;
@@ -274,7 +271,6 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'pick',
-      false,
       timestamptz '2026-06-01 12:00:00+00')$$,
   '0', 'a claim on one pipeline never takes another pipeline item');
 
@@ -284,7 +280,6 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'evening',
       'pick',
-      false,
       timestamptz '2026-06-01 12:00:00+00')$$,
   'pick', 'the evening pipeline claims its own item');
 
@@ -309,7 +304,6 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'ideas',
-      false,
       timestamptz '2026-06-01 12:00:00+00')$$,
   'ideas:claimed:true', 'the claim lease comes from the version the item started on');
 
@@ -319,7 +313,6 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'ideas',
-      false,
       timestamptz '2026-06-01 12:01:00+00')$$,
   '0', 'a second claim during the lease takes nothing');
 
@@ -329,7 +322,6 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'ideas',
-      false,
       timestamptz '2026-06-01 12:05:00+00')$$,
   'ideas', 'the same item is claimed again once the lease has ended');
 
@@ -348,23 +340,8 @@ select pg_temp.expect_value(
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_pipeline_items
-    where parent_item_id = pg_temp.parent_id() and node_id = 'gate' and status = 'ready'$$,
+    where parent_item_id = pg_temp.parent_id() and node_id = 'review' and status = 'ready'$$,
   '3', 'the children wait on the next node of the graph');
-
-select pg_temp.expect_value(
-  $$select count(*)::text from public.claim_next_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd21',
-      'morning',
-      'gate',
-      true,
-      timestamptz '2026-06-01 12:06:30+00')$$,
-  '0', 'a machine claim skips gate items of their own graph version');
-
-select pg_temp.expect_value(
-  $$select count(*)::text from public.persona_pipeline_items
-    where parent_item_id = pg_temp.parent_id() and node_id = 'gate' and status = 'ready'$$,
-  '3', 'the refused machine claim leaves every item at the gate untouched');
 
 select pg_temp.expect_value(
   $$select string_agg(output->>'text', ',' order by output->>'text') from public.persona_pipeline_items
@@ -385,7 +362,7 @@ select pg_temp.expect_value(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning')
-    where node_id = 'gate' and status = 'ready'$$,
+    where node_id = 'review' and status = 'ready'$$,
   '3', 'counts answer for one pipeline');
 
 select pg_temp.expect_value(
@@ -394,7 +371,7 @@ select pg_temp.expect_value(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning')
-    where node_id = 'gate' and status = 'ready'$$,
+    where node_id = 'review' and status = 'ready'$$,
   'true', 'the queue aggregate carries the oldest ready item of the pipeline');
 
 select pg_temp.expect_value(
@@ -411,86 +388,9 @@ select pg_temp.expect_value(
       'never-saved')$$,
   '0', 'a slug that was never saved answers nothing instead of raising');
 
-select pg_temp.expect_value(
-  $$select node_id || ':' || status from public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('one'),
-      'approve',
-      null,
-      timestamptz '2026-06-01 12:07:00+00')$$,
-  'cut:ready', 'approve walks the forward edge of the gate');
-
-select pg_temp.expect_value(
-  $$select node_id || ':' || status || ':' || loop_count::text from public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('two'),
-      'reject',
-      'too shouty',
-      timestamptz '2026-06-01 12:08:00+00')$$,
-  'ideas:ready:1', 'reject follows the reject edge and counts one loop');
-
-select pg_temp.expect_value(
-  $$select (reject_comments->0->>'comment') || ':' || (reject_comments->0->>'fromNodeId') || ':' || (reject_comments->0->>'loop')
-    from public.persona_pipeline_items where id = pg_temp.child_id('two')$$,
-  'too shouty:gate:1', 'the reject comment is kept on the item');
-
 update public.persona_pipeline_items
-set node_id = 'final-gate', status = 'ready', claim_expires_at = null
-where id = pg_temp.child_id('three');
-
-select pg_temp.expect_value(
-  $$select node_id || ':' || status || ':' || loop_count::text from public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('three'),
-      'reject',
-      'not good enough',
-      timestamptz '2026-06-01 12:09:00+00')$$,
-  'final-gate:failed:0', 'reject on a gate without a reject edge fails the item where it stands');
-
-select pg_temp.expect_value(
-  $$select reject_comments->0->>'comment'
-    from public.persona_pipeline_items where id = pg_temp.child_id('three')$$,
-  'not good enough', 'the failed item keeps the reason');
-
-update public.persona_pipeline_items
-set node_id = 'gate', status = 'ready', claim_expires_at = null
-where id = pg_temp.child_id('two');
-
-select pg_temp.expect_value(
-  $$select node_id || ':' || status || ':' || loop_count::text from public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('two'),
-      'reject',
-      'still shouty',
-      timestamptz '2026-06-01 12:10:00+00')$$,
-  'ideas:ready:2', 'the second decision reject stays inside the loop cap');
-
-update public.persona_pipeline_items
-set node_id = 'gate', status = 'ready', claim_expires_at = null
-where id = pg_temp.child_id('two');
-
-select pg_temp.expect_value(
-  $$select node_id || ':' || status || ':' || loop_count::text from public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('two'),
-      'reject',
-      'past the cap',
-      timestamptz '2026-06-01 12:11:00+00')$$,
-  'gate:failed:3', 'the decision past the loop cap fails the item on its node');
-
-select pg_temp.expect_value(
-  $$select jsonb_array_length(reject_comments)::text
-    from public.persona_pipeline_items where id = pg_temp.child_id('two')$$,
-  '3', 'every reject keeps its comment');
-
-select pg_temp.expect_state(
-  $$select public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('one'),
-      'approve',
-      null,
-      timestamptz '2026-06-01 12:12:00+00')$$,
-  'PT400', 'a work node is not a gate, so it cannot be decided');
+set node_id = 'cut'
+where id = pg_temp.child_id('one');
 
 select pg_temp.expect_value(
   $$select node_id || ':' || status from public.claim_next_pipeline_item(
@@ -498,17 +398,16 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'cut',
-      false,
       timestamptz '2026-06-01 12:12:00+00')$$,
-  'cut:claimed', 'the custom node is claimed by a worker');
+  'cut:claimed', 'the cut node claims the item it was handed');
 
 select pg_temp.expect_value(
   $$select node_id || ':' || status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       pg_temp.child_id('one'),
       '[{"text":"one"}]'::jsonb,
-      timestamptz '2026-06-01 12:13:00+00')$$,
-  'final-gate:ready', 'submit hands the item to the second gate');
+      timestamptz '2026-06-01 12:12:30+00')$$,
+  'final:ready', 'submit hands the item to the next step');
 
 update public.persona_pipelines
 set is_default = false
@@ -519,13 +418,21 @@ set is_default = true
 where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd21' and slug = 'evening' and version = 1;
 
 select pg_temp.expect_value(
-  $$select node_id || ':' || status from public.decide_pipeline_item(
+  $$select node_id || ':' || status from public.claim_next_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd21',
+      'morning',
+      'final',
+      timestamptz '2026-06-01 12:14:00+00')$$,
+  'final:claimed', 'the final node claims the item it was handed');
+
+select pg_temp.expect_value(
+  $$select node_id || ':' || status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       pg_temp.child_id('one'),
-      'approve',
-      null,
-      timestamptz '2026-06-01 12:14:00+00')$$,
-  'schedule:ready', 'a decision walks the graph version of its item, not the persona default');
+      '[{"text":"one"}]'::jsonb,
+      timestamptz '2026-06-01 12:14:30+00')$$,
+  'schedule:ready', 'a submit walks the graph version of its item, not the persona default');
 
 update public.persona_pipelines
 set is_default = false
@@ -535,45 +442,22 @@ update public.persona_pipelines
 set is_default = true
 where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd21' and slug = 'morning' and version = 2;
 
-select pg_temp.expect_state(
-  $$select public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('one'),
-      'approve',
-      null,
-      timestamptz '2026-06-01 12:15:00+00')$$,
-  'PT400', 'the schedule node is not a gate');
-
 select pg_temp.expect_value(
   $$select node_id || ':' || status from public.claim_next_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'schedule',
-      false,
       timestamptz '2026-06-01 12:16:00+00')$$,
-  'schedule:claimed', 'the schedule node is claimed by the publisher');
+  'schedule:claimed', 'the schedule node claims the item it was handed');
 
 select pg_temp.expect_value(
   $$select node_id || ':' || status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       pg_temp.child_id('one'),
       '[{"text":"one"}]'::jsonb,
-      timestamptz '2026-06-01 12:17:00+00')$$,
+      timestamptz '2026-06-01 12:16:30+00')$$,
   'schedule:done', 'submit on the schedule node finishes the item');
-
-update public.persona_pipeline_items
-set status = 'claimed', claim_expires_at = timestamptz '2026-06-01 13:00:00+00'
-where id = pg_temp.child_id('three');
-
-select pg_temp.expect_state(
-  $$select public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('three'),
-      'approve',
-      null,
-      timestamptz '2026-06-01 12:20:00+00')$$,
-  'PT400', 'a gate item claimed by a worker cannot be decided');
 
 select pg_temp.expect_state(
   $$select public.submit_pipeline_item(
@@ -629,53 +513,8 @@ select pg_temp.expect_state(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'never-saved',
       'ideas',
-      false,
       timestamptz '2026-06-01 12:17:00+00')$$,
   'PT404', 'a claim on a slug that was never saved is not found');
-
-select pg_temp.expect_state(
-  $$select public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee97',
-      'approve',
-      null,
-      timestamptz '2026-06-01 12:17:00+00')$$,
-  'PT404', 'deciding an unknown item is not found');
-
-select pg_temp.expect_state(
-  $$select public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('three'),
-      'maybe',
-      null,
-      timestamptz '2026-06-01 12:17:00+00')$$,
-  'PT400', 'an unknown decision is refused');
-
-select pg_temp.expect_value(
-  $$select count(*)::text from public.claim_next_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd21',
-      'morning',
-      'gate',
-      false,
-      timestamptz '2026-06-01 12:17:00+00')$$,
-  '0', 'a node whose queue was decided takes nothing');
-
-select pg_temp.expect_state(
-  $$select public.reject_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee98',
-      'missing item',
-      timestamptz '2026-06-01 12:18:00+00')$$,
-  'PT404', 'reject of an unknown item is not found');
-
-select pg_temp.expect_state(
-  $$select public.reject_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.child_id('three'),
-      'no target here',
-      timestamptz '2026-06-01 12:18:00+00')$$,
-  'PT400', 'reject on a node without a reject edge is still refused');
 
 select pg_temp.expect_value(
   $$select node_id || ':' || status from public.submit_pipeline_item(
@@ -691,73 +530,19 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'evening',
       'plan',
-      false,
       timestamptz '2026-06-01 12:05:00+00')$$,
   'plan:claimed', 'the next node of the same pipeline claims the item it was handed');
 
 select pg_temp.expect_value(
-  $$select node_id || ':' || status || ':' || loop_count::text from public.reject_pipeline_item(
+  $$select node_id || ':' || status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       pg_temp.evening_item(),
-      'pick another',
+      '[{"text":"planned"}]'::jsonb,
       timestamptz '2026-06-01 12:06:00+00')$$,
-  'pick:ready:1', 'reject sends the item to the reject target and counts one loop');
-
-select pg_temp.expect_value(
-  $$select reject_comments->0->>'comment'
-    from public.persona_pipeline_items where id = pg_temp.evening_item()$$,
-  'pick another', 'the reject comment is kept on the item');
+  'schedule:ready', 'submit hands the evening item to the schedule node');
 
 update public.persona_pipeline_items
-set node_id = 'plan', status = 'claimed', claim_expires_at = timestamptz '2026-06-01 13:00:00+00'
-where id = pg_temp.evening_item();
-select pg_temp.expect_value(
-  $$select loop_count::text from public.reject_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.evening_item(),
-      'still off',
-      timestamptz '2026-06-01 12:07:00+00')$$,
-  '2', 'the second reject stays inside the cap');
-
-update public.persona_pipeline_items
-set node_id = 'plan', status = 'claimed', claim_expires_at = timestamptz '2026-06-01 13:00:00+00'
-where id = pg_temp.evening_item();
-select pg_temp.expect_value(
-  $$select loop_count::text from public.reject_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.evening_item(),
-      'and again',
-      timestamptz '2026-06-01 12:08:00+00')$$,
-  '3', 'three rejects stay inside the cap');
-
-update public.persona_pipeline_items
-set node_id = 'plan', status = 'claimed', claim_expires_at = timestamptz '2026-06-01 13:00:00+00'
-where id = pg_temp.evening_item();
-select pg_temp.expect_value(
-  $$select status || ':' || node_id || ':' || loop_count::text from public.reject_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.evening_item(),
-      'past the cap',
-      timestamptz '2026-06-01 12:09:00+00')$$,
-  'failed:plan:4', 'the reject past the loop cap fails the item and leaves it on the node');
-
-select pg_temp.expect_value(
-  $$select jsonb_array_length(reject_comments)::text
-    from public.persona_pipeline_items where id = pg_temp.evening_item()$$,
-  '4', 'every reject of the first item keeps its comment');
-
-select pg_temp.expect_value(
-  $$select count(*)::text from public.claim_next_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd21',
-      'evening',
-      'plan',
-      false,
-      timestamptz '2026-06-01 12:19:00+00')$$,
-  '0', 'a failed item is not claimed again');
-
-update public.persona_pipeline_items
-set node_id = 'schedule', status = 'claimed', claim_expires_at = timestamptz '2026-06-01 13:00:00+00', loop_count = 0
+set status = 'claimed', claim_expires_at = timestamptz '2026-06-01 13:00:00+00'
 where id = pg_temp.evening_item();
 
 select pg_temp.expect_value(
@@ -910,7 +695,6 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd23',
       null,
       'ideas',
-      false,
       timestamptz '2026-06-01 12:30:00+00')$$,
   'ideas:claimed', 'a claim without a slug takes the default pipeline item');
 
@@ -948,8 +732,8 @@ select pg_temp.expect_value(
     where namespace.nspname = 'public'
       and proc.proname in (
         'save_persona_pipeline', 'enqueue_pipeline_item', 'claim_next_pipeline_item',
-        'submit_pipeline_item', 'reject_pipeline_item', 'decide_pipeline_item', 'pipeline_item_counts', 'list_gate_items')$$,
-  '8', 'each pipeline RPC exists once, with no pre-132 overload left');
+        'submit_pipeline_item', 'pipeline_item_counts')$$,
+  '5', 'each pipeline RPC exists once, with no older overload left');
 
 select pg_temp.expect_value(
   $$select count(*)::text
@@ -958,9 +742,9 @@ select pg_temp.expect_value(
     where namespace.nspname = 'public'
       and proc.proname in (
         'save_persona_pipeline', 'enqueue_pipeline_item', 'claim_next_pipeline_item',
-        'submit_pipeline_item', 'reject_pipeline_item', 'decide_pipeline_item', 'pipeline_item_counts', 'list_gate_items')
+        'submit_pipeline_item', 'pipeline_item_counts')
       and has_function_privilege('service_role', proc.oid, 'execute')$$,
-  '8', 'the service role executes every pipeline RPC');
+  '5', 'the service role executes every pipeline RPC');
 
 select pg_temp.expect_value(
   $$select count(*)::text
@@ -969,12 +753,20 @@ select pg_temp.expect_value(
     where namespace.nspname = 'public'
       and proc.proname in (
         'save_persona_pipeline', 'enqueue_pipeline_item', 'claim_next_pipeline_item',
-        'submit_pipeline_item', 'reject_pipeline_item', 'decide_pipeline_item', 'pipeline_item_counts', 'list_gate_items')
+        'submit_pipeline_item', 'pipeline_item_counts')
       and (
         has_function_privilege('anon', proc.oid, 'execute')
         or has_function_privilege('authenticated', proc.oid, 'execute')
       )$$,
   '0', 'no session role can execute a pipeline RPC');
+
+select pg_temp.expect_value(
+  $$select count(*)::text
+    from pg_proc as proc
+    join pg_namespace as namespace on namespace.oid = proc.pronamespace
+    where namespace.nspname = 'public'
+      and proc.proname in ('reject_pipeline_item', 'decide_pipeline_item', 'list_gate_items', 'pipeline_graph_has_gate')$$,
+  '0', 'no approval RPC is left');
 
 select pg_temp.expect_value(
   $$select relrowsecurity::text from pg_class where oid = 'public.persona_pipelines'::regclass$$,
@@ -1056,25 +848,9 @@ select pg_temp.expect_value(
   '0', 'deleting a persona drops its pipelines');
 
 
-create function pg_temp.ungated() returns jsonb
-language sql immutable
-as $$
-  select '{
-    "nodes": [
-      {"id": "ideas", "type": "ideas", "position": {"x": 0, "y": 0},
-       "config": {"botRole": "Ideator", "tool": "", "claimLeaseMinutes": 15, "captions": false}},
-      {"id": "schedule", "type": "schedule", "position": {"x": 280, "y": 0},
-       "config": {"botRole": "Publisher", "tool": "", "claimLeaseMinutes": 15, "captions": false}}
-    ],
-    "edges": [
-      {"id": "f1", "source": "ideas", "target": "schedule", "kind": "forward"}
-    ]
-  }'::jsonb;
-$$;
-
 insert into public.personas (id, user_id, name)
 values
-  ('dddddddd-dddd-dddd-dddd-dddddddddd25', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Guarded'),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd25', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Fenced'),
   ('dddddddd-dddd-dddd-dddd-dddddddddd26', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Versions');
 
 select pg_temp.expect_value(
@@ -1082,39 +858,15 @@ select pg_temp.expect_value(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd25',
       'videos', 'Videos', true,
-      pg_temp.morning_v1()->'nodes', pg_temp.morning_v1()->'edges', false)$$,
-  'videos:true', 'a gated pipeline becomes the default');
-
-select pg_temp.expect_state(
-  $$select public.save_persona_pipeline(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd25',
-      'videos', 'Videos', true,
-      pg_temp.ungated()->'nodes', pg_temp.ungated()->'edges', true)$$,
-  'PT403', 'a machine save cannot remove the gate from the default pipeline');
-
-select pg_temp.expect_state(
-  $$select public.save_persona_pipeline(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd25',
-      'fast', 'Fast', true,
-      pg_temp.ungated()->'nodes', pg_temp.ungated()->'edges', true)$$,
-  'PT403', 'a machine save cannot promote an ungated pipeline over a gated default');
-
-select pg_temp.expect_state(
-  $$select public.save_persona_pipeline(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd25',
-      'videos', 'Videos', false,
-      pg_temp.morning_v1()->'nodes', pg_temp.morning_v1()->'edges', true)$$,
-  'PT403', 'a machine save cannot demote the gated default');
+      pg_temp.morning_v1()->'nodes', pg_temp.morning_v1()->'edges')$$,
+  'videos:true', 'the videos pipeline becomes the default');
 
 select pg_temp.expect_value(
   $$select is_default::text from public.save_persona_pipeline(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd25',
       'videos', 'Videos', false,
-      pg_temp.morning_v1()->'nodes', pg_temp.morning_v1()->'edges', false)$$,
+      pg_temp.morning_v1()->'nodes', pg_temp.morning_v1()->'edges')$$,
   'true', 'demoting the only default keeps it default instead of leaving none');
 
 select pg_temp.expect_value(
@@ -1125,13 +877,13 @@ select pg_temp.expect_value(
 select pg_temp.expect_value(
   $$select node_id || ':' || status from public.enqueue_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd25', null, '{"text":"guarded idea"}'::jsonb)$$,
-  'ideas:ready', 'the guarded persona enqueues on its gated default');
+      'dddddddd-dddd-dddd-dddd-dddddddddd25', null, '{"text":"fenced idea"}'::jsonb)$$,
+  'ideas:ready', 'the persona enqueues on its default');
 
 select pg_temp.expect_value(
   $$select (claim_token is not null)::text from public.claim_next_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd25', null, 'ideas', true,
+      'dddddddd-dddd-dddd-dddd-dddddddddd25', null, 'ideas',
       timestamptz '2026-06-01 13:00:00+00')$$,
   'true', 'a claim hands out a fencing token');
 
@@ -1140,7 +892,7 @@ select pg_temp.expect_state(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'ideas', 'claimed'),
       '[{"text":"stale"}]'::jsonb,
-      timestamptz '2026-06-01 13:01:00+00', true,
+      timestamptz '2026-06-01 13:01:00+00',
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee')$$,
   'PT409', 'a submit with a foreign claim token is fenced out');
 
@@ -1148,115 +900,19 @@ select pg_temp.expect_value(
   $$select node_id || ':' || status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'ideas', 'claimed'),
-      '[{"text":"guarded idea"}]'::jsonb,
-      timestamptz '2026-06-01 13:02:00+00', true,
+      '[{"text":"fenced idea"}]'::jsonb,
+      timestamptz '2026-06-01 13:02:00+00',
       (select claim_token from public.persona_pipeline_items
        where id = pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'ideas', 'claimed')))$$,
-  'gate:ready', 'a submit with the claim token moves the item to the gate');
-
-select pg_temp.expect_value(
-  $$select node_id || ':' || status from public.claim_next_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd25', null, 'gate', false,
-      timestamptz '2026-06-01 13:03:00+00')$$,
-  'gate:claimed', 'the owner session claims the gate item');
-
-select pg_temp.expect_state(
-  $$select public.submit_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'gate', 'claimed'),
-      '[{"text":"machine decides"}]'::jsonb,
-      timestamptz '2026-06-01 13:04:00+00', true,
-      (select claim_token from public.persona_pipeline_items
-       where id = pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'gate', 'claimed')))$$,
-  'PT403', 'a machine submit cannot decide a gate the owner claimed');
-
-select pg_temp.expect_state(
-  $$select public.reject_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'gate', 'claimed'),
-      'machine rejects',
-      timestamptz '2026-06-01 13:04:00+00', true,
-      (select claim_token from public.persona_pipeline_items
-       where id = pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'gate', 'claimed')))$$,
-  'PT403', 'a machine reject cannot decide a gate the owner claimed');
-
-update public.persona_pipeline_items
-set status = 'ready', claim_expires_at = null, claim_token = null
-where id = pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'gate', 'claimed');
-
-select pg_temp.expect_state(
-  $$select public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'gate', 'ready'),
-      'approve', null, timestamptz '2026-06-01 13:05:00+00', 'other-gate')$$,
-  'PT409', 'a decision naming another gate is a conflict');
-
-select pg_temp.expect_value(
-  $$select node_id || ':' || status from public.decide_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'gate', 'ready'),
-      'reject', 'not yet', timestamptz '2026-06-01 13:06:00+00', 'gate')$$,
-  'ideas:ready', 'a decision naming its gate rejects back to ideas');
-
-select pg_temp.expect_value(
-  $$select (claim_token is not null)::text from public.claim_next_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd25', null, 'ideas', true,
-      timestamptz '2026-06-01 13:07:00+00')$$,
-  'true', 'the rejected item is claimed again');
-
-select pg_temp.expect_value(
-  $$select count(*)::text from public.submit_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'ideas', 'claimed'),
-      '[{"text":"one"},{"text":"two"}]'::jsonb,
-      timestamptz '2026-06-01 13:08:00+00', true,
-      (select claim_token from public.persona_pipeline_items
-       where id = pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd25', 'videos', 'ideas', 'claimed')))$$,
-  '3', 'the fan-out returns the parent and two children');
-
-select pg_temp.expect_value(
-  $$select count(*)::text from public.persona_pipeline_items
-    where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd25'
-      and parent_item_id is not null and loop_count = 1
-      and jsonb_array_length(reject_comments) = 1$$,
-  '2', 'fan-out children inherit the loop count and reject history');
-
-select pg_temp.expect_value(
-  $$select count(*)::text from public.list_gate_items(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 1)$$,
-  '1', 'the gate list answers the oldest gate item within the limit');
+  'review:ready', 'a submit with the claim token moves the item on');
 
 select pg_temp.expect_value(
   $$select slug || ':' || is_default::text from public.save_persona_pipeline(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd26',
       'main', 'Main', true,
-      pg_temp.morning_v1()->'nodes', pg_temp.morning_v1()->'edges', false)$$,
-  'main:true', 'the versioned persona saves a gated graph');
-
-select pg_temp.expect_value(
-  $$select node_id from public.enqueue_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd26', null, '{"text":"old"}'::jsonb)$$,
-  'ideas', 'an item starts on the gated version');
-
-select pg_temp.expect_value(
-  $$select node_id from public.claim_next_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      'dddddddd-dddd-dddd-dddd-dddddddddd26', null, 'ideas', true,
-      timestamptz '2026-06-01 13:10:00+00')$$,
-  'ideas', 'the old item is claimed');
-
-select pg_temp.expect_value(
-  $$select node_id || ':' || status from public.submit_pipeline_item(
-      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd26', 'main', 'ideas', 'claimed'),
-      '[{"text":"old"}]'::jsonb, timestamptz '2026-06-01 13:11:00+00', true,
-      (select claim_token from public.persona_pipeline_items
-       where id = pg_temp.item_id('dddddddd-dddd-dddd-dddd-dddddddddd26', 'main', 'ideas', 'claimed')))$$,
-  'gate:ready', 'the old item parks at the gate of its version');
+      pg_temp.morning_v1()->'nodes', pg_temp.morning_v1()->'edges')$$,
+  'main:true', 'the versioned persona saves a graph');
 
 select pg_temp.expect_state(
   $$insert into public.persona_pipeline_items

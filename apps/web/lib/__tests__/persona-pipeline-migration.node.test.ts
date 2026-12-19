@@ -62,8 +62,6 @@ describe('supabase/migrations/113_persona-pipeline.sql', () => {
       'node_id',
       'status',
       'claim_expires_at',
-      'loop_count',
-      'reject_comments',
       'output',
       'created_at',
       'updated_at',
@@ -73,7 +71,6 @@ describe('supabase/migrations/113_persona-pipeline.sql', () => {
       'legacy_post_id',
     ]);
     expect(items.columns.find((column) => column.name === 'status')?.default).toBe("'ready'::text");
-    expect(items.columns.find((column) => column.name === 'reject_comments')?.default).toBe("'[]'::jsonb");
     expect(items.constraints.persona_pipeline_items_status_check).toContain(
       PIPELINE_ITEM_STATUSES.map((status) => `'${status}'::text`).join(', '),
     );

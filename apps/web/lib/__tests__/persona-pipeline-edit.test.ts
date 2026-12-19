@@ -5,7 +5,6 @@ import {
   connectPipelineNodes,
   removePipelineNode,
   resizePipelineNode,
-  setPipelineRejectTarget,
   updatePipelineNode,
 } from '@/lib/persona-pipeline-edit';
 
@@ -19,7 +18,7 @@ describe('persona pipeline edits', () => {
     expect(withScript.nodes.at(-1)).toEqual({
       id: 'script',
       type: 'script',
-      position: { x: 48 + (6 % 4) * 40, y: 48 + 6 * 16 },
+      position: { x: 48 + (4 % 4) * 40, y: 48 + 4 * 16 },
       config: { botRole: 'Roteirista', tool: '', claimLeaseMinutes: 15, captions: false },
     });
     expect(withScript.edges).toEqual(graph().edges);
@@ -29,12 +28,10 @@ describe('persona pipeline edits', () => {
     expect(edited.nodes.at(-1)?.config.captions).toBe(true);
   });
 
-  it('removes a node, its edges and any reject that pointed at it', () => {
+  it('removes a node and its edges', () => {
     const removed = removePipelineNode(graph(), 'edit');
-    expect(removed.nodes.map((node) => node.id)).toEqual(['ideas', 'approve-idea', 'generate', 'approve-cut', 'schedule']);
+    expect(removed.nodes.map((node) => node.id)).toEqual(['ideas', 'generate', 'schedule']);
     expect(removed.edges.some((edge) => edge.source === 'edit' || edge.target === 'edit')).toBe(false);
-    expect(removed.nodes.find((node) => node.id === 'approve-cut')?.config.rejectTargetId).toBeUndefined();
-    expect(removed.nodes.find((node) => node.id === 'approve-cut')?.config.maxLoops).toBeUndefined();
   });
 
   it('patches one node and leaves the others untouched', () => {
@@ -43,22 +40,6 @@ describe('persona pipeline edits', () => {
     expect(next.nodes.find((node) => node.id === 'edit')?.config.botRole).toBe('Editor');
     expect(next.edges).toEqual(graph().edges);
     expect(updatePipelineNode(graph(), 'missing', { tool: 'x' }).nodes).toEqual(graph().nodes);
-  });
-
-  it('sets and clears the reject edge and keeps an existing loop cap', () => {
-    const set = setPipelineRejectTarget(graph(), 'approve-idea', 'ideas');
-    expect(set.nodes.find((node) => node.id === 'approve-idea')?.config).toMatchObject({ rejectTargetId: 'ideas', maxLoops: 3 });
-    expect(set.edges).toContainEqual({ id: 'approve-idea-ideas-reject', source: 'approve-idea', target: 'ideas', kind: 'reject' });
-    const kept = setPipelineRejectTarget(
-      updatePipelineNode(set, 'approve-idea', { maxLoops: 2 }),
-      'approve-idea',
-      'ideas',
-    );
-    expect(kept.nodes.find((node) => node.id === 'approve-idea')?.config.maxLoops).toBe(2);
-    expect(kept.edges.filter((edge) => edge.kind === 'reject' && edge.source === 'approve-idea')).toHaveLength(1);
-    const cleared = setPipelineRejectTarget(set, 'approve-idea', null);
-    expect(cleared.nodes.find((node) => node.id === 'approve-idea')?.config.rejectTargetId).toBeUndefined();
-    expect(cleared.edges.some((edge) => edge.kind === 'reject' && edge.source === 'approve-idea')).toBe(false);
   });
 
   it('connects a forward edge once and ignores a self connection', () => {

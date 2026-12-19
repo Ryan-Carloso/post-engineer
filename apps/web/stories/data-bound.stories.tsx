@@ -123,7 +123,7 @@ export const AccountPanelStory: StoryObj<PanelArgs> = {
 };
 
 export const AppShellStory: StoryObj = {
-  name: 'AppShell (sessão + gate mock)',
+  name: 'AppShell (sessão mock)',
   parameters: { layout: 'fullscreen' },
   render: () => (
     <WithMockSession>
@@ -146,7 +146,7 @@ function dayAt(offsetDays: number, hour: number): Date {
 
 const EVENTS: CalendarEvent[] = [
   { id: 'evt-1', title: 'Vídeo da manhã', start: dayAt(0, 10), end: dayAt(0, 11) },
-  { id: 'evt-2', title: 'Revisão com Ana', start: dayAt(2, 14), end: dayAt(2, 15), statusNote: 'Aguardando aprovação' },
+  { id: 'evt-2', title: 'Revisão com Ana', start: dayAt(2, 14), end: dayAt(2, 15) },
   { id: 'evt-3', title: 'Post agendado', start: dayAt(5, 9), end: dayAt(5, 10) },
 ];
 

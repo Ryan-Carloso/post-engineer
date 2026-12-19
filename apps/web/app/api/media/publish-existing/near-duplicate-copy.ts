@@ -15,7 +15,6 @@ const COPY_COMPARISON_STATUSES = [
   'pending',
   'generating',
   'ready',
-  'awaiting_approval',
   'publishing',
   'published',
 ] as const;

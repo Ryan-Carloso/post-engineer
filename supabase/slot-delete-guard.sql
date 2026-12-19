@@ -21,7 +21,7 @@ begin
     return 'not_found';
   end if;
 
-  if v_status not in ('pending', 'ready', 'awaiting_approval', 'failed', 'expired') then
+  if v_status not in ('pending', 'ready', 'failed', 'expired') then
     return 'not_deletable';
   end if;
 

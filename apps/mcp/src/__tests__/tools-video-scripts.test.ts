@@ -9,7 +9,6 @@ import {
   getVideoScript,
   listVideoScripts,
   releaseVideoScript,
-  reviewVideoScript,
 } from '../client-video-scripts.js';
 import {
   CreateScriptShape,
@@ -19,7 +18,6 @@ import {
   handleListScripts,
   handleNextScript,
   handleReleaseScript,
-  handleReviewScript,
 } from '../tools-video-scripts.js';
 import { PostEngineerClient } from '../client.js';
 import type { McpToolResponse } from '../tools-call.js';
@@ -40,10 +38,9 @@ const SCRIPT = {
   scene: SCENE,
   sources: SOURCES,
   sourcesVerifiedAt: '2026-11-29T00:00:00.000Z',
-  status: 'draft',
-  reviewNote: null,
+  status: 'ready',
+  releaseNote: null,
   createdAt: '2026-11-29T00:00:00.000Z',
-  reviewedAt: null,
   claimedAt: null,
 };
 
@@ -75,25 +72,22 @@ describe('video script client', () => {
 
   it('lists with the status and persona filters in the query, and without a query when unfiltered', async () => {
     const request = vi.fn().mockResolvedValue({ success: true, scripts: [], truncated: false });
-    await listVideoScripts(fakeClient(request), { status: 'approved', personaId: PERSONA });
+    await listVideoScripts(fakeClient(request), { status: 'ready', personaId: PERSONA });
     await listVideoScripts(fakeClient(request), {});
-    expect(request.mock.calls[0]?.[0]).toBe(`/api/scripts?status=approved&personaId=${PERSONA}`);
+    expect(request.mock.calls[0]?.[0]).toBe(`/api/scripts?status=ready&personaId=${PERSONA}`);
     expect(request.mock.calls[1]?.[0]).toBe('/api/scripts');
   });
 
-  it('encodes the id in the get, review and release paths', async () => {
+  it('encodes the id in the get and release paths', async () => {
     const request = vi.fn().mockResolvedValueOnce({ success: true, script: { ...SCRIPT, imagePrompt: null } });
     request.mockResolvedValue({ success: true, script: SCRIPT });
     await getVideoScript(fakeClient(request), 'a/b');
-    await reviewVideoScript(fakeClient(request), 'a/b', { decision: 'reject', note: 'too long' });
     await releaseVideoScript(fakeClient(request), 'a/b', undefined);
     expect(request.mock.calls.map((call) => call[0])).toEqual([
       '/api/scripts/a%2Fb',
-      '/api/scripts/a%2Fb/review',
       '/api/scripts/a%2Fb/release',
     ]);
-    expect(request.mock.calls[1]?.[1]).toMatchObject({ method: 'POST', body: JSON.stringify({ decision: 'reject', note: 'too long' }) });
-    expect(request.mock.calls[2]?.[1]).toMatchObject({ method: 'POST', body: '{}' });
+    expect(request.mock.calls[1]?.[1]).toMatchObject({ method: 'POST', body: '{}' });
   });
 
   it('claims with the persona when one is given and an empty body otherwise', async () => {
@@ -115,7 +109,7 @@ describe('video script client', () => {
 });
 
 describe('scripts tool handlers', () => {
-  it('create resolves the persona by name and says the script is a draft', async () => {
+  it('create resolves the persona by name and says the script is queued', async () => {
     const request = vi.fn().mockResolvedValue({ success: true, script: SCRIPT });
     const client = fakeClient(request, [{ id: PERSONA, name: 'Maria' }]);
     const response = await handleCreateScript(client, { persona: 'maria', title: 't', hook: 'h', body: 'b', scene: SCENE, sources: SOURCES, noPrompt: true });
@@ -128,7 +122,7 @@ describe('scripts tool handlers', () => {
       scene: SCENE,
       sources: SOURCES,
     });
-    expect(textOf(response)).toContain('Script saved as a draft with its sources checked');
+    expect(textOf(response)).toContain('Script saved with its sources checked. It is queued for the next video');
   });
 
   it('create stops before any request when the persona name is unknown', async () => {
@@ -148,14 +142,8 @@ describe('scripts tool handlers', () => {
 
   it('list passes the status filter', async () => {
     const request = vi.fn().mockResolvedValue({ success: true, scripts: [SCRIPT], truncated: false });
-    await handleListScripts(fakeClient(request), { status: 'draft' });
-    expect(request.mock.calls[0]?.[0]).toBe('/api/scripts?status=draft');
-  });
-
-  it('review sends the rejection and the note', async () => {
-    const request = vi.fn().mockResolvedValue({ success: true, script: { ...SCRIPT, status: 'rejected' } });
-    await handleReviewScript(fakeClient(request), { id: SCRIPT_ID, decision: 'reject', note: 'too long' });
-    expect(request.mock.calls[0]?.[1]).toMatchObject({ body: JSON.stringify({ decision: 'reject', note: 'too long' }) });
+    await handleListScripts(fakeClient(request), { status: 'ready' });
+    expect(request.mock.calls[0]?.[0]).toBe('/api/scripts?status=ready');
   });
 
   it('next tells the agent it owns the script and how to give it back', async () => {
@@ -168,25 +156,18 @@ describe('scripts tool handlers', () => {
     expect(textOf(response)).toContain('Edit the reference photo.');
   });
 
-  it('next says nothing was taken when no approved script waits', async () => {
+  it('next says nothing was taken when no script waits', async () => {
     const request = vi.fn().mockResolvedValue({ success: true, script: null });
     const response = await handleNextScript(fakeClient(request), {});
     expect(textOf(response).startsWith(NO_SCRIPT_WAITING)).toBe(true);
     expect(response.isError).toBeUndefined();
   });
 
-  it('review surfaces a server refusal as an error', async () => {
-    const request = vi.fn().mockRejectedValue(new Error('The script is approved, so this change is not allowed.'));
-    const response = await handleReviewScript(fakeClient(request), { id: SCRIPT_ID, decision: 'reject', note: 'too long' });
-    expect(response.isError).toBe(true);
-    expect(textOf(response)).toContain('The script is approved');
-  });
-
   it('release surfaces a state conflict as an error', async () => {
-    const request = vi.fn().mockRejectedValue(new Error('The script is approved, so this change is not allowed.'));
+    const request = vi.fn().mockRejectedValue(new Error('The script is ready, so this change is not allowed.'));
     const response = await handleReleaseScript(fakeClient(request), { id: SCRIPT_ID, note: 'wrong persona' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toContain('Error in scripts_write · release: The script is approved');
+    expect(textOf(response)).toContain('Error in scripts_write · release: The script is ready');
   });
 });
 

@@ -94,7 +94,7 @@ describe('pipeline request guards', () => {
     expect(scoped.status).toBe(403);
     await expect(bodyOf(scoped)).resolves.toMatchObject({ error: 'This API key cannot access this persona.', code: 'PERSONA_SCOPE_DENIED' });
 
-    expect(requireNodeId('approve-cut', 'POST /api/pipeline/claim')).toBe('approve-cut');
+    expect(requireNodeId('edit-cut', 'POST /api/pipeline/claim')).toBe('edit-cut');
     const badNode = requireNodeId('has space', 'POST /api/pipeline/claim');
     if (!(badNode instanceof NextResponse)) throw new Error('expected a response');
     await expect(bodyOf(badNode)).resolves.toMatchObject({ error: 'nodeId must be a short id.', field: 'nodeId' });

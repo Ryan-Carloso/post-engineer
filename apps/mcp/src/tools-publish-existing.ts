@@ -114,24 +114,6 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       })
     );
   }
-  if (result.mode === 'asap' && result.held) {
-    return (
-      `${resolved}Held existing ${mediaKind} for approval${result.replayed ? ' (replayed: the same request was already held)' : ''}.\n` +
-      `Post ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}) — approve it in Posts before it publishes.\n` +
-      warningSentences(result) +
-      JSON.stringify({
-        success: true,
-        mode: 'asap',
-        idempotencyKey,
-        replayed: result.replayed,
-        held: true,
-        approvalRequired: true,
-        postId: result.slot.id,
-        publishAt: result.slot.slotAt,
-        ...warningsJson(result),
-      })
-    );
-  }
   if (result.mode === 'asap' && 'queued' in result) {
     return (
       `${resolved}Queued existing ${mediaKind}${result.replayed ? ' (replayed: the same request was already queued)' : ''}: ` +
@@ -144,24 +126,6 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         idempotencyKey,
         status: 'queued',
         replayed: result.replayed,
-        postId: result.slot.id,
-        publishAt: result.slot.slotAt,
-        ...warningsJson(result),
-      })
-    );
-  }
-  if (result.mode === 'asap' && 'approvalRequired' in result && result.approvalRequired === false) {
-    return (
-      `${resolved}This hold was already ${result.slot.status}; nothing new was posted.\n` +
-      `postId ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}).\n` +
-      warningSentences(result) +
-      JSON.stringify({
-        success: true,
-        mode: 'asap',
-        idempotencyKey,
-        replayed: result.replayed,
-        held: false,
-        approvalRequired: false,
         postId: result.slot.id,
         publishAt: result.slot.slotAt,
         ...warningsJson(result),

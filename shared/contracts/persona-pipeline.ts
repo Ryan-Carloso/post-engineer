@@ -2,7 +2,6 @@ export {
   PIPELINE_DEFAULT_SLUG,
   PipelineNameSchema,
   PipelineSlugSchema,
-  type PipelineDecision,
 } from './persona-pipeline-primitives.js';
 export {
   PipelineTemplateRoleSummarySchema,
@@ -14,7 +13,6 @@ export {
   NODE_ID,
   PIPELINE_BODY_MAX_BYTES,
   PIPELINE_DEFAULT_CLAIM_LEASE_MINUTES,
-  PIPELINE_DEFAULT_MAX_LOOPS,
   PIPELINE_GRAPH_MAX_BYTES,
   PIPELINE_ITEM_STATUSES,
   PIPELINE_NODE_TYPES,
@@ -24,7 +22,6 @@ export {
   PipelineNodeSchema,
   PipelinePayloadListSchema,
   PipelinePayloadSchema,
-  PipelineRejectCommentSchema,
   PipelineRoutineSchema,
   GetPersonaPipelineResponseSchema,
   SavePersonaPipelineResponseSchema,

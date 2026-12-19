@@ -26,7 +26,7 @@ const COVERED = [
   'UI primitives: Button, Badge, Card, Avatar, StatTile, EmptyState, PageHeader, ThemeToggle',
   'UI form: Label, Switch, SelectField, Separator, Tabs',
   'UI overlays: Dialog, Popover, Sheet, DropdownMenu, ConfirmDialog, SidePanel, Calendar, Command',
-  'UI data: BetaUsageCard, CommunityLinks, AgentLogos, AppLogo, VersionBadge, WhatsApp, Pricing, TextDiff, Retention, ScriptReview, ApiKeyCreated, McpDocs',
+  'UI data: BetaUsageCard, CommunityLinks, AgentLogos, AppLogo, VersionBadge, WhatsApp, Pricing, TextDiff, Retention, ScriptCard, ApiKeyCreated, McpDocs',
   'Components: ProviderIcon, ProviderBrandIcon, PersonaAvatar, CalendarLoadingBar, ThemeSwitcher, SiteFooter, NotFoundView',
 ];
 

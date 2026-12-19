@@ -11,8 +11,6 @@ Components that genuinely need one, and own it internally as a named
 (`isLoading`, `pending` query state, image-load state):
 
 - `DayPosts` → `DayPostsSkeleton` (`posts/loading-skeleton.tsx`)
-- `ReviewDeck` → `ReviewDeckSkeleton`, `GateInbox` → `GateSkeleton`
-  (`posts/review/review-skeleton.tsx`)
 - `ScriptsList` → `ScriptsListSkeleton` (`posts/scripts/scripts-skeleton.tsx`)
 - `PersonaAvatar` → `PersonaAvatarImageSkeleton`, `SocialAccountsSection` →
   `SocialAccountsSkeleton` (`components/ui/skeleton-blocks.tsx`)

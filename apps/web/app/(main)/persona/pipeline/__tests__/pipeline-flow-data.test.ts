@@ -9,7 +9,6 @@ import {
 
 type PipelineEdge = PersonaPipelineGraph['edges'][number];
 type PipelineNodeConfig = PipelineNode['config'];
-import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 import { buildPipelineFlowEdges, buildPipelineFlowNodes } from '../pipeline-flow-data';
 import type { TranslationKey } from '@/lib/i18n';
 
@@ -19,15 +18,10 @@ const templates: Partial<Record<TranslationKey, string>> = {
   'personaPipeline.edgeReviewQueue': '{count} p/ revisão',
   'personaPipeline.enterCount': '{count} entram',
   'personaPipeline.flowDirect': 'flui →',
-  'personaPipeline.gateSummaryWaiting': '{count} aguardando decisão',
-  'personaPipeline.gateRejectHint': '✓ segue · ✕ apaga',
   'personaPipeline.routineQueue': 'na fila',
   'personaPipeline.routineDaily': 'diária {time}',
   'personaPipeline.ready': '{count} prontos',
   'personaPipeline.claimed': '{count} em curso',
-  'personaPipeline.gate': 'gate',
-  'personaPipeline.gateApprove': 'aprovar',
-  'personaPipeline.gateApproveSchedule': 'aprovar · agendar',
   'personaPipeline.external': 'externo',
   'personaPipeline.removeNode': 'remover',
   'personaPipeline.addBefore': 'antes',
@@ -43,28 +37,6 @@ function t(key: TranslationKey, vars?: Record<string, string | number>): string 
   });
 }
 
-function gateItem(overrides: Partial<PipelineGateItem>): PipelineGateItem {
-  return {
-    id: '11111111-1111-4111-8111-111111111111',
-    personaId: '22222222-2222-4222-8222-222222222222',
-    pipelineId: '33333333-3333-4333-8333-333333333333',
-    pipelineSlug: 'default',
-    parentItemId: null,
-    pipelineVersion: 1,
-    nodeId: 'approve-cut',
-    status: 'ready',
-    claimExpiresAt: null,
-    claimToken: null,
-    loopCount: 0,
-    rejectComments: [],
-    output: { text: 'Rotina de sono em 3 passos' },
-    createdAt: '2026-01-01T00:00:00.000Z',
-    nodeLabel: 'gate',
-    overdue: false,
-    ...overrides,
-  };
-}
-
 function edgeLabels(counts: Record<string, { ready: number; claimed: number }>): Record<string, string | undefined> {
   const graph = defaultPersonaPipelineGraph();
   const labels: Record<string, string | undefined> = {};
@@ -74,36 +46,16 @@ function edgeLabels(counts: Record<string, { ready: number; claimed: number }>):
   return labels;
 }
 
-function flowNodes(
-  counts: Record<string, { ready: number; claimed: number }>,
-  gateItems: readonly PipelineGateItem[],
-) {
-  return buildPipelineFlowNodes({
-    graph: defaultPersonaPipelineGraph(),
-    personaId: '22222222-2222-4222-8222-222222222222',
-    pipelineSlug: 'default',
-    counts,
-    gateItems,
-    selectedId: null,
-    pending: false,
-    t,
-    hasPrevious: () => true,
-    onRemove: () => undefined,
-    onAddBefore: () => undefined,
-    onAddAfter: () => undefined,
-  });
-}
-
 describe('buildPipelineFlowEdges', () => {
   it('keeps the plain enter count when the target step has no queue of its own', () => {
     const labels = edgeLabels({ ideas: { ready: 5, claimed: 0 } });
-    expect(labels['ideas-approve-idea']).toBe('5 entram');
-    expect(labels['approve-idea-generate']).toBeUndefined();
+    expect(labels['ideas-generate']).toBe('5 entram');
+    expect(labels['edit-schedule']).toBeUndefined();
   });
 
   it('adds the ratio pill on the edge leaving ideas only when both steps count items', () => {
-    const labels = edgeLabels({ ideas: { ready: 10, claimed: 0 }, 'approve-idea': { ready: 3, claimed: 0 } });
-    expect(labels['ideas-approve-idea']).toBe('3 de 10');
+    const labels = edgeLabels({ ideas: { ready: 10, claimed: 0 }, generate: { ready: 3, claimed: 0 } });
+    expect(labels['ideas-generate']).toBe('3 de 10');
   });
 
   it('labels the edge leaving the generation step with the upload action', () => {
@@ -113,70 +65,19 @@ describe('buildPipelineFlowEdges', () => {
 
   it('labels the edge entering the review step with its queue count on a graph that parses', () => {
     const graph = defaultPersonaPipelineGraph();
-    const withoutScheduleEdge = graph.edges.filter((edge) => edge.id !== 'approve-cut-schedule');
+    const withoutScheduleEdge = graph.edges.filter((edge) => edge.id !== 'edit-schedule');
     const withReview = {
       ...graph,
       nodes: [...graph.nodes, { ...graph.nodes[graph.nodes.length - 1], id: 'review', type: 'review' as PipelineNodeType, position: { x: 880, y: 220 } }],
       edges: [
         ...withoutScheduleEdge,
-        { id: 'approve-cut-review', source: 'approve-cut', target: 'review', kind: 'forward' as const },
+        { id: 'edit-review', source: 'edit', target: 'review', kind: 'forward' as const },
         { id: 'review-schedule', source: 'review', target: 'schedule', kind: 'forward' as const },
       ],
     };
     expect(parsePersonaPipelineGraph(withReview).ok).toBe(true);
     const edges = buildPipelineFlowEdges(withReview, { review: { ready: 2, claimed: 0 } }, t);
-    expect(edges.find((entry) => entry.id === 'approve-cut-review')?.data?.label).toBe('2 p/ revisão');
-  });
-});
-
-describe('buildPipelineFlowNodes', () => {
-  it('lists the parked gate items as pending without judging earlier reject comments', () => {
-    const nodes = flowNodes({}, [
-      gateItem({ id: 'aaaaaaaa-1111-4111-8111-111111111111', output: { text: 'Rotina de sono em 3 passos' } }),
-      gateItem({ id: 'aaaaaaaa-2222-4222-8222-222222222222', output: { text: 'Café da manhã proteico' }, rejectComments: [{ comment: 'varia o ângulo' }] }),
-    ]);
-    const gate = nodes.find((node) => node.id === 'approve-cut');
-    expect(gate?.data.gateLines).toEqual([
-      { key: 'aaaaaaaa-1111-4111-8111-111111111111', text: 'Rotina de sono em 3 passos', mark: 'check' },
-      { key: 'aaaaaaaa-2222-4222-8222-222222222222', text: 'Café da manhã proteico', mark: 'check' },
-    ]);
-    expect(gate?.data.gateSummary).toBe('2 aguardando decisão');
-    expect(gate?.data.gateRejectHint).toBe('✓ segue · ✕ apaga');
-  });
-
-  it('caps the parked lines but counts every parked item', () => {
-    const items = [1, 2, 3, 4].map((index) => gateItem({
-      id: `aaaaaaaa-000${index}-4111-8111-111111111111`,
-      output: { text: `Item ${index}` },
-    }));
-    const gate = flowNodes({}, items).find((node) => node.id === 'approve-cut');
-    expect(gate?.data.gateLines).toHaveLength(3);
-    expect(gate?.data.gateSummary).toBe('4 aguardando decisão');
-  });
-
-  it('counts items with earlier reject comments past the line cap as pending', () => {
-    const items = [1, 2, 3, 4, 5].map((index) => gateItem({
-      id: `aaaaaaaa-000${index}-4111-8111-111111111111`,
-      output: { text: `Item ${index}` },
-      rejectComments: index > 3 ? [{ comment: 'não' }] : [],
-    }));
-    const gate = flowNodes({}, items).find((node) => node.id === 'approve-cut');
-    expect(gate?.data.gateLines).toHaveLength(3);
-    expect(gate?.data.gateLines?.every((line) => line.mark === 'check')).toBe(true);
-    expect(gate?.data.gateSummary).toBe('5 aguardando decisão');
-  });
-
-  it('leaves the gate without lines when nothing is parked there', () => {
-    const gate = flowNodes({ 'approve-cut': { ready: 0, claimed: 0 } }, []).find((node) => node.id === 'approve-cut');
-    expect(gate?.data.gateLines).toBeUndefined();
-    expect(gate?.data.gateSummary).toBeUndefined();
-    expect(gate?.data.gateRejectHint).toBe('✓ segue · ✕ apaga');
-  });
-
-  it('counts parked items without readable text in the gate summary', () => {
-    const gate = flowNodes({}, [gateItem({ output: {} })]).find((node) => node.id === 'approve-cut');
-    expect(gate?.data.gateLines).toBeUndefined();
-    expect(gate?.data.gateSummary).toBe('1 aguardando decisão');
+    expect(edges.find((entry) => entry.id === 'edit-review')?.data?.label).toBe('2 p/ revisão');
   });
 });
 
@@ -207,7 +108,6 @@ function fwd(source: string, target: string): PipelineEdge {
 
 interface FlowOverrides {
   counts?: Record<string, { ready: number; claimed: number }>;
-  gateItems?: readonly PipelineGateItem[];
   selectedId?: string | null;
   pending?: boolean;
   hasPrevious?: (id: string) => boolean;
@@ -220,10 +120,7 @@ interface FlowOverrides {
 function nodesIn(graph: PersonaPipelineGraph, overrides: FlowOverrides = {}) {
   return buildPipelineFlowNodes({
     graph,
-    personaId: '22222222-2222-4222-8222-222222222222',
-    pipelineSlug: 'default',
     counts: overrides.counts ?? {},
-    gateItems: overrides.gateItems ?? [],
     selectedId: overrides.selectedId ?? null,
     pending: overrides.pending ?? false,
     t,
@@ -252,45 +149,6 @@ describe('routine labels', () => {
     expect(dataOf(nodes, 'q').routineLabel).toBe('na fila');
     expect(dataOf(nodes, 'd').routineLabel).toBe('diária 09:30');
     expect(dataOf(nodes, 'n').routineLabel).toBeUndefined();
-  });
-});
-
-describe('gate fields', () => {
-  it('labels approve by whether the gate feeds the schedule step', () => {
-    const graph = defaultPersonaPipelineGraph();
-    const nodes = nodesIn(graph);
-    expect(dataOf(nodes, 'approve-idea').gateApproveLabel).toBe('aprovar');
-    expect(dataOf(nodes, 'approve-cut').gateApproveLabel).toBe('aprovar · agendar');
-    expect(dataOf(nodes, 'approve-idea').gateScheduled).toBe(false);
-    expect(dataOf(nodes, 'approve-cut').gateScheduled).toBe(true);
-    expect(dataOf(nodes, 'approve-cut').gateLabel).toBe('gate');
-  });
-
-  it('leaves gate fields off plain steps', () => {
-    const nodes = nodesIn(defaultPersonaPipelineGraph());
-    const ideas = dataOf(nodes, 'ideas');
-    expect(ideas.gateLabel).toBeUndefined();
-    expect(ideas.gateApproveLabel).toBeUndefined();
-    expect(ideas.gateScheduled).toBeUndefined();
-    expect(ideas.gateLines).toBeUndefined();
-  });
-
-  it('does not count a reject edge to the schedule step as scheduled', () => {
-    const graph = makeGraph([
-      makeNode('gate', 'human_approval', 0, 0),
-      makeNode('pub', 'schedule', 400, 0),
-    ], [{ id: 'gate-pub-reject', source: 'gate', target: 'pub', kind: 'reject' }]);
-    expect(dataOf(nodesIn(graph), 'gate').gateScheduled).toBe(false);
-    expect(dataOf(nodesIn(graph), 'gate').gateApproveLabel).toBe('aprovar');
-  });
-
-  it('finds the schedule step behind a second forward target', () => {
-    const graph = makeGraph([
-      makeNode('gate', 'human_approval', 0, 0),
-      makeNode('gen', 'generate', 400, 0),
-      makeNode('pub', 'schedule', 800, 0),
-    ], [fwd('gate', 'gen'), fwd('gate', 'pub')]);
-    expect(dataOf(nodesIn(graph), 'gate').gateScheduled).toBe(true);
   });
 });
 
@@ -428,74 +286,6 @@ describe('node data basics', () => {
   });
 });
 
-describe('parked gate lines', () => {
-  it('skips items without text, with a blank first line, or parked at another gate', () => {
-    const items = [
-      gateItem({ id: 'aaaaaaaa-0001-4111-8111-111111111111', output: {} }),
-      gateItem({ id: 'aaaaaaaa-0002-4111-8111-111111111111', output: { text: '\nsegunda linha' } }),
-      gateItem({ id: 'aaaaaaaa-0003-4111-8111-111111111111', output: { text: '  com espaços  \nresto' } }),
-      gateItem({ id: 'aaaaaaaa-0004-4111-8111-111111111111', nodeId: 'approve-idea', output: { text: 'outro gate' } }),
-    ];
-    const gate = dataOf(flowNodes({}, items), 'approve-cut');
-    expect(gate.gateLines).toEqual([
-      { key: 'aaaaaaaa-0003-4111-8111-111111111111', text: 'com espaços', mark: 'check' },
-    ]);
-    expect(gate.gateSummary).toBe('3 aguardando decisão');
-  });
-
-  it('ignores items parked on another persona at the same gate id', () => {
-    const items = [
-      gateItem({ id: 'aaaaaaaa-0001-4111-8111-111111111111', output: { text: 'desta persona' } }),
-      gateItem({
-        id: 'aaaaaaaa-0002-4111-8111-111111111111',
-        personaId: '99999999-9999-4999-8999-999999999999',
-        output: { text: 'de outra persona' },
-        rejectComments: [{ comment: 'não' }],
-      }),
-    ];
-    const gate = dataOf(flowNodes({}, items), 'approve-cut');
-    expect(gate.gateLines).toEqual([
-      { key: 'aaaaaaaa-0001-4111-8111-111111111111', text: 'desta persona', mark: 'check' },
-    ]);
-    expect(gate.gateSummary).toBe('1 aguardando decisão');
-  });
-
-  it('ignores items parked on another pipeline of the same persona', () => {
-    const items = [
-      gateItem({ id: 'aaaaaaaa-0001-4111-8111-111111111111', output: { text: 'desta pipeline' } }),
-      gateItem({
-        id: 'aaaaaaaa-0002-4111-8111-111111111111',
-        pipelineId: '88888888-8888-4888-8888-888888888888',
-        pipelineSlug: 'promo',
-        output: { text: 'de outra pipeline' },
-      }),
-      gateItem({
-        id: 'aaaaaaaa-0003-4111-8111-111111111111',
-        pipelineId: '99999999-9999-4999-8999-999999999999',
-        pipelineSlug: 'default',
-        output: { text: 'de outra versão' },
-      }),
-    ];
-    const gate = dataOf(flowNodes({}, items), 'approve-cut');
-    expect(gate.gateLines).toEqual([
-      { key: 'aaaaaaaa-0001-4111-8111-111111111111', text: 'desta pipeline', mark: 'check' },
-      { key: 'aaaaaaaa-0003-4111-8111-111111111111', text: 'de outra versão', mark: 'check' },
-    ]);
-    expect(gate.gateSummary).toBe('2 aguardando decisão');
-  });
-
-  it('counts items sent back on an earlier loop as still waiting', () => {
-    const items = [1, 2].map((index) => gateItem({
-      id: `aaaaaaaa-000${index}-4111-8111-111111111111`,
-      output: { text: `Item ${index}` },
-      rejectComments: [{ comment: 'não' }],
-    }));
-    const gate = dataOf(flowNodes({}, items), 'approve-cut');
-    expect(gate.gateSummary).toBe('2 aguardando decisão');
-    expect(gate.gateLines?.map((line) => line.mark)).toEqual(['check', 'check']);
-  });
-});
-
 describe('routed handles and used sides', () => {
   const graph = makeGraph([
     makeNode('left', 'ideas', 0, 300),
@@ -507,7 +297,7 @@ describe('routed handles and used sides', () => {
     fwd('mid', 'top'),
     fwd('top', 'back'),
     fwd('back', 'left'),
-    { id: 'mid-left-back', source: 'mid', target: 'left', kind: 'reject' },
+    { id: 'mid-left-back', source: 'mid', target: 'left', kind: 'forward' },
   ]);
 
   it('routes horizontal, vertical and backward edges to the right handles', () => {
@@ -565,25 +355,20 @@ describe('forward edge labels', () => {
     return new Map(buildPipelineFlowEdges(graph, counts, t).map((edge) => [edge.id, edge]));
   }
 
-  it('has no reject edge in the default graph', () => {
-    const edges = labelsOn(defaultPersonaPipelineGraph(), {});
-    expect(edges.has('approve-cut-edit-reject')).toBe(false);
-  });
-
   it('labels plain edges with the source queue under the enter tone', () => {
-    const edges = labelsOn(defaultPersonaPipelineGraph(), { 'approve-idea': { ready: 3, claimed: 0 } });
-    expect(edges.get('approve-idea-generate')?.data).toMatchObject({ label: '3 entram', tone: 'enter' });
+    const edges = labelsOn(defaultPersonaPipelineGraph(), { edit: { ready: 3, claimed: 0 } });
+    expect(edges.get('edit-schedule')?.data).toMatchObject({ label: '3 entram', tone: 'enter' });
   });
 
   it('leaves the label off when the source has nothing ready', () => {
     const edges = labelsOn(defaultPersonaPipelineGraph(), {});
-    expect(edges.get('approve-idea-generate')?.data?.label).toBeUndefined();
-    expect(edges.get('approve-idea-generate')?.data?.tone).toBe('flow');
+    expect(edges.get('edit-schedule')?.data?.label).toBeUndefined();
+    expect(edges.get('edit-schedule')?.data?.tone).toBe('flow');
   });
 
   it('does not use the ratio pill when ideas has nothing ready', () => {
-    const edges = labelsOn(defaultPersonaPipelineGraph(), { 'approve-idea': { ready: 3, claimed: 0 } });
-    expect(edges.get('ideas-approve-idea')?.data?.label).toBeUndefined();
+    const edges = labelsOn(defaultPersonaPipelineGraph(), { generate: { ready: 3, claimed: 0 } });
+    expect(edges.get('ideas-generate')?.data?.label).toBeUndefined();
   });
 
   it('uses the upload label from generate even with empty queues', () => {

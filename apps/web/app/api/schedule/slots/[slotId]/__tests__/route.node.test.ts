@@ -361,42 +361,6 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
     }
   });
 
-  it('deletes an awaiting_approval slot owned by the user', async () => {
-    const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
-      rpcResult: 'deleted',
-    });
-    mockAuth();
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await deleteSlot(SLOT_ID);
-
-    expect(response.status).toBe(200);
-    expect(client.rpc).toHaveBeenCalledWith('delete_slot_if_not_last', {
-      p_slot_id: 'slot-1',
-      p_user_id: USER_ID,
-    });
-  });
-
-  it('returns 409 when deleting the last awaiting_approval slot of its schedule', async () => {
-    const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
-      rpcResult: 'is_last_slot',
-    });
-    mockAuth();
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await deleteSlot(SLOT_ID);
-
-    expect(response.status).toBe(409);
-    expect(client.rpc).toHaveBeenCalledWith('delete_slot_if_not_last', {
-      p_slot_id: 'slot-1',
-      p_user_id: USER_ID,
-    });
-  });
-
   it('returns 409 when deleting the schedule’s only remaining slot', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T' },
@@ -824,56 +788,6 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(client.calls.some((c) => c.op === 'update')).toBe(false);
   });
 
-  it('reschedules an awaiting_approval slot without touching its title', async () => {
-    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
-      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
-    });
-    mockAuth();
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await patchSlot(SLOT_ID, { slotAt });
-
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as { success: boolean; slotAt: string };
-    expect(body).toEqual({ success: true, slotAt });
-    const updateCall = client.calls.find((c) => c.op === 'update');
-    expect(updateCall?.args?.[0]).toEqual({ slot_at: slotAt });
-    const inCall = client.calls.find((c) => c.op === 'in');
-    expect(inCall?.args?.[0]).toBe('status');
-    expect(inCall?.args?.[1]).toEqual(['awaiting_approval']);
-  });
-
-  it('returns 409 when editing the title of an awaiting_approval slot', async () => {
-    const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
-      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
-    });
-    mockAuth();
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await patchSlot(SLOT_ID, { title: 'Novo tema' });
-
-    expect(response.status).toBe(409);
-    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
-  });
-
-  it('returns 409 when editing title and time of an awaiting_approval slot together', async () => {
-    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
-      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
-    });
-    mockAuth();
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await patchSlot(SLOT_ID, { title: 'Novo tema', slotAt });
-
-    expect(response.status).toBe(409);
-    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
-  });
-
   it('returns 400 when none of title, slotAt or firstComment is provided', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
@@ -962,18 +876,6 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       expect(response.status).toBe(409);
       expect(client.calls.some((c) => c.op === 'update')).toBe(false);
     });
-
-    it('returns 409 when editing the first comment of an awaiting_approval slot', async () => {
-      const client = mockSlotsClient({
-        slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
-        schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
-      });
-      mockAuth();
-      vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-      const response = await patchSlot(SLOT_ID, { firstComment: 'Hi' });
-      expect(response.status).toBe(409);
-      expect(client.calls.some((c) => c.op === 'update')).toBe(false);
-    });
   });
 
   it('returns 409 when the slot dispatches between the status check and the update', async () => {
@@ -990,24 +892,6 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(response.status).toBe(409);
     const body = (await response.json()) as { error: string };
     expect(body.error).toBe('The slot changed before this update. Reload and try again.');
-  });
-
-  it('returns a retry message, not the move-only message, when a slotAt-only move of an awaiting slot loses the race', async () => {
-    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
-      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
-      updateConflict: true,
-    });
-    mockAuth();
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await patchSlot(SLOT_ID, { slotAt });
-
-    expect(response.status).toBe(409);
-    const body = (await response.json()) as { error: string };
-    expect(body.error).toBe('The slot changed before this update. Reload and try again.');
-    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('uses the service client for OAuth callers (no cookie session)', async () => {
@@ -1537,7 +1421,6 @@ describe('GET /api/schedule/slots/[slotId]', () => {
 
     expect(response.status).toBe(401);
   });
-
 });
 
 describe('GET /api/schedule/slots/[slotId] published links', () => {

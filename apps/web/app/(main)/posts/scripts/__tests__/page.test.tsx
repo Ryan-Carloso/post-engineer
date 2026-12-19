@@ -2,7 +2,6 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { VideoScript } from '@/lib/contracts/video-scripts';
-import type { ReviewScriptResult } from '@/lib/video-scripts-client';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
@@ -12,10 +11,7 @@ vi.mock('@/lib/i18n/provider', () => ({
 }));
 
 const state = vi.hoisted(() => ({
-  drafts: { data: undefined as { scripts: VideoScript[]; truncated: boolean } | undefined, isLoading: false, isError: false },
-  pending: false,
-  variables: undefined as { id: string; decision: string; note: string | null } | undefined,
-  mutate: vi.fn(),
+  ready: { data: undefined as { scripts: VideoScript[]; truncated: boolean } | undefined, isLoading: false, isError: false },
   speech: {
     languageOptions: [] as { value: string; label: string }[],
     language: null as string | null,
@@ -32,8 +28,7 @@ vi.mock('@/lib/use-script-speech', () => ({
 }));
 
 vi.mock('@/lib/video-scripts-client', () => ({
-  useDraftScriptsQuery: () => state.drafts,
-  useReviewScriptMutation: () => ({ mutate: state.mutate, isPending: state.pending, variables: state.variables }),
+  useReadyScriptsQuery: () => state.ready,
 }));
 vi.mock('@/lib/api', () => ({
   usePersonasQuery: () => ({ data: [{ id: 'persona-1', name: 'Ana' }] }),
@@ -52,26 +47,16 @@ function script(overrides: Partial<VideoScript> = {}): VideoScript {
     scene: { outfit: { top: 'white linen shirt' }, lighting: 'soft_daylight', framing: 'waist_up' },
     sources: [{ url: 'https://news.example.com/sleep', title: 'Sleep trial', excerpt: 'adults who slept seven hours reported' }],
     sourcesVerifiedAt: new Date(Date.now() - 60_000).toISOString(),
-    status: 'draft',
-    reviewNote: null,
+    status: 'ready',
+    releaseNote: null,
     createdAt: new Date(Date.now() - 120_000).toISOString(),
-    reviewedAt: null,
     claimedAt: null,
     ...overrides,
   };
 }
 
-function respondWith(result: ReviewScriptResult): void {
-  state.mutate.mockImplementation((_vars: unknown, options: { onSuccess: (value: ReviewScriptResult) => void }) => {
-    options.onSuccess(result);
-  });
-}
-
 beforeEach(() => {
-  state.drafts = { data: { scripts: [script()], truncated: false }, isLoading: false, isError: false };
-  state.pending = false;
-  state.variables = undefined;
-  state.mutate.mockReset();
+  state.ready = { data: { scripts: [script()], truncated: false }, isLoading: false, isError: false };
   state.speech.languageOptions = [];
   state.speech.language = null;
   state.speech.speakingId = null;
@@ -88,7 +73,7 @@ function withVoices(): void {
 
 function cardFor(id: string): HTMLElement {
   const card = screen
-    .getAllByTestId('script-review-card')
+    .getAllByTestId('script-card')
     .find((element) => element.getAttribute('data-script-id') === id);
   expect(card).toBeDefined();
   return card as HTMLElement;
@@ -97,88 +82,34 @@ function cardFor(id: string): HTMLElement {
 afterEach(cleanup);
 
 describe('ScriptsPage', () => {
-  it('lists drafts with the persona name and sends the decision', () => {
-    respondWith({ success: true, script: script({ status: 'approved' }) });
+  it('lists the queued scripts with the persona name and nothing to decide', () => {
     render(<ScriptsPage />);
     expect(screen.getByText('Ana')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('script-approve'));
-    expect(state.mutate).toHaveBeenCalledWith({ id: 'script-1', decision: 'approve', note: null }, expect.any(Object));
-    expect(screen.getByTestId('scripts-feedback')).toHaveTextContent('scripts.approved');
+    expect(screen.getByText('Morning routine')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['SCRIPT_STATE_CONFLICT', 'scripts.stateConflict'],
-    ['SCRIPT_SOURCES_MISSING', 'scripts.sourcesMissing'],
-    ['INTERNAL_ERROR', 'scripts.reviewError'],
-    [null, 'scripts.reviewError'],
-  ])('maps the %s failure to a localized message', (code, key) => {
-    respondWith({ success: false, status: 409, code });
-    render(<ScriptsPage />);
-    fireEvent.click(screen.getByTestId('script-reject'));
-    expect(screen.getByTestId('scripts-error')).toHaveTextContent(key);
-  });
-
-  it('shows the localized error when the mutation throws', () => {
-    state.mutate.mockImplementation((_vars: unknown, options: { onError: () => void }) => options.onError());
-    render(<ScriptsPage />);
-    fireEvent.click(screen.getByTestId('script-reject'));
-    expect(screen.getByTestId('scripts-error')).toHaveTextContent('scripts.reviewError');
-  });
-
-  it('shows the empty state when no draft waits', () => {
-    state.drafts = { data: { scripts: [], truncated: false }, isLoading: false, isError: false };
+  it('shows the empty state when no script waits', () => {
+    state.ready = { data: { scripts: [], truncated: false }, isLoading: false, isError: false };
     render(<ScriptsPage />);
     expect(screen.getByText('scripts.emptyTitle')).toBeInTheDocument();
   });
 
   it('shows the load error', () => {
-    state.drafts = { data: undefined, isLoading: false, isError: true };
+    state.ready = { data: undefined, isLoading: false, isError: true };
     render(<ScriptsPage />);
     expect(screen.getByText('scripts.loadError')).toBeInTheDocument();
   });
 
   it('says when the list is truncated', () => {
-    state.drafts = { data: { scripts: [script()], truncated: true }, isLoading: false, isError: false };
+    state.ready = { data: { scripts: [script()], truncated: true }, isLoading: false, isError: false };
     render(<ScriptsPage />);
     expect(screen.getByTestId('scripts-truncated')).toHaveTextContent('scripts.truncated {"count":1}');
   });
 
-  it('disables only the card whose decision is pending', () => {
-    state.pending = true;
-    state.variables = { id: 'script-1', decision: 'reject', note: null };
-    render(<ScriptsPage />);
-    expect(screen.getByTestId('script-reject')).toBeDisabled();
-  });
-
-  it('keeps other cards enabled while a decision is pending', () => {
-    state.drafts = { data: { scripts: [script(), script({ id: 'script-2' })], truncated: false }, isLoading: false, isError: false };
-    state.pending = true;
-    state.variables = { id: 'script-1', decision: 'reject', note: null };
-    render(<ScriptsPage />);
-    expect(screen.getAllByTestId('script-reject')[0]).toBeDisabled();
-    expect(screen.getAllByTestId('script-reject')[1]).not.toBeDisabled();
-  });
-
-  it('stops speech before deciding when this script is speaking', () => {
-    respondWith({ success: true, script: script({ status: 'approved' }) });
-    state.speech.speakingId = 'script-1';
-    render(<ScriptsPage />);
-    fireEvent.click(screen.getByTestId('script-approve'));
-    expect(state.speech.stop).toHaveBeenCalledTimes(1);
-    expect(state.mutate).toHaveBeenCalledWith({ id: 'script-1', decision: 'approve', note: null }, expect.any(Object));
-  });
-
-  it('leaves speech alone when another script is speaking', () => {
-    respondWith({ success: true, script: script({ status: 'approved' }) });
-    state.speech.speakingId = 'script-2';
-    render(<ScriptsPage />);
-    fireEvent.click(screen.getByTestId('script-approve'));
-    expect(state.speech.stop).not.toHaveBeenCalled();
-  });
-
   it('offers stop only on the speaking script', () => {
     withVoices();
-    state.drafts = { data: { scripts: [script(), script({ id: 'script-2', title: 'Evening wind-down' })], truncated: false }, isLoading: false, isError: false };
+    state.ready = { data: { scripts: [script(), script({ id: 'script-2', title: 'Evening wind-down' })], truncated: false }, isLoading: false, isError: false };
     state.speech.speakingId = 'script-1';
     render(<ScriptsPage />);
     const speakingCard = cardFor('script-1');
@@ -191,7 +122,7 @@ describe('ScriptsPage', () => {
 
   it('shows the listen error only on the failed script', () => {
     withVoices();
-    state.drafts = { data: { scripts: [script(), script({ id: 'script-2', title: 'Evening wind-down' })], truncated: false }, isLoading: false, isError: false };
+    state.ready = { data: { scripts: [script(), script({ id: 'script-2', title: 'Evening wind-down' })], truncated: false }, isLoading: false, isError: false };
     state.speech.failedId = 'script-1';
     render(<ScriptsPage />);
     expect(within(cardFor('script-1')).getByTestId('script-listen-error')).toHaveTextContent('scripts.listenError');

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { FILES, checkContents } from './check.mjs';
 import { README_ANCHORS, assertPublicFeatures, renderReadmeBlock } from './copy.mjs';
 
-const FEATURES = ['personas', 'persona-bible', 'video-pipeline', 'approval', 'metrics'];
+const FEATURES = ['personas', 'persona-bible', 'video-pipeline', 'metrics'];
 const META = ['instagram', 'threads', 'facebook'];
 
 function readme(locale) {
@@ -13,7 +13,7 @@ function readme(locale) {
 
 function cleanFiles() {
   const landingCopy = [
-    'featurePersonas:', 'featureBible:', 'featurePipeline:', 'featureApproval:', 'featureMetrics:', 'metaNote:',
+    'featurePersonas:', 'featureBible:', 'featurePipeline:', 'featureMetrics:', 'metaNote:',
   ].join('\n');
   return {
     readmeEn: readme('en'),

@@ -10,7 +10,7 @@ const SLOT = {
   id: 'slot-1',
   scheduleId: 'schedule-1',
   slotAt: '2030-06-01T10:00:00.000Z',
-  status: 'awaiting_approval',
+  status: 'failed',
   title: 'Old title',
   description: 'Old description',
   error: null,
@@ -22,7 +22,6 @@ function seededClient(): QueryClient {
     upcoming: [SLOT],
     recent: [{ ...SLOT, id: 'slot-2', status: 'published', slotAt: '2030-05-01T10:00:00.000Z' }],
     hasAnyPost: true,
-    awaitingCount: 1,
   });
   client.setQueryData(['schedule-range', '2030-06', 'from', 'to'], {
     slots: [SLOT],
@@ -48,7 +47,6 @@ describe('optimistic slot caches', () => {
     const status = client.getQueryData(['schedule-status', 'default']) as {
       upcoming: Array<typeof SLOT>;
       recent: Array<typeof SLOT>;
-      awaitingCount: number;
     };
     expect(status.upcoming[0]).toMatchObject({
       title: 'New title',
@@ -56,7 +54,6 @@ describe('optimistic slot caches', () => {
       status: 'ready',
       slotAt: '2030-06-02T10:00:00.000Z',
     });
-    expect(status.awaitingCount).toBe(0);
     expect(status.recent[0]?.id).toBe('slot-2');
     const range = client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as {
       slots: Array<typeof SLOT>;
@@ -82,10 +79,8 @@ describe('optimistic slot caches', () => {
     applyOptimisticSlotPatch(cancelled, 'slot-1', { status: 'cancelled' });
     const statusAfterCancel = cancelled.getQueryData(['schedule-status', 'default']) as {
       upcoming: Array<typeof SLOT>;
-      awaitingCount: number;
     };
     expect(statusAfterCancel.upcoming).toEqual([]);
-    expect(statusAfterCancel.awaitingCount).toBe(0);
     expect((cancelled.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: unknown[] }).slots).toEqual([]);
     expect((cancelled.getQueryData(['post-detail', 'slot-1']) as { slot: { status: string } }).slot.status).toBe('cancelled');
     const deleting = seededClient();

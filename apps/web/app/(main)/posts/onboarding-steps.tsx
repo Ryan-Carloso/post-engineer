@@ -226,7 +226,7 @@ export function WizardFinishStep() {
           {t('onboarding.step5NextAgent')}
         </li>
       </ul>
-      <p className="text-sm leading-5 text-muted-text">{t('onboarding.step5ApprovalNote')}</p>
+      <p className="text-sm leading-5 text-muted-text">{t('onboarding.step5PublishNote')}</p>
       <a
         href={GITHUB_URL}
         target="_blank"

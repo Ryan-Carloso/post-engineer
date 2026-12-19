@@ -83,7 +83,7 @@ const SCHEDULE = { id: SCHEDULE_ID, persona_id: PERSONA_ID, providers: ['youtube
 const PERSONA = { id: PERSONA_ID, name: 'Maya' };
 const SLOTS = [
   { id: 'post-1', slot_at: '2026-12-14T10:00:00Z', status: 'ready', title: 'Launch day' },
-  { id: 'post-2', slot_at: '2026-12-15T10:00:00Z', status: 'awaiting_approval', title: null },
+  { id: 'post-2', slot_at: '2026-12-15T10:00:00Z', status: 'ready', title: null },
   { id: 'post-3', slot_at: '2026-12-13T10:00:00Z', status: 'published', title: 'Earlier' },
   { id: 'post-4', slot_at: '2026-12-16T10:00:00Z', status: 'failed', title: 'Boom' },
 ];
@@ -106,7 +106,7 @@ describe('GET /api/schedule/cancel-preview', () => {
       counts: { cancellable: 2, publishing: 0, published: 1, failed: 1, expired: 0, total: 4 },
       posts: [
         { id: 'post-1', publishAt: '2026-12-14T10:00:00Z', status: 'ready', title: 'Launch day' },
-        { id: 'post-2', publishAt: '2026-12-15T10:00:00Z', status: 'awaiting_approval', title: null },
+        { id: 'post-2', publishAt: '2026-12-15T10:00:00Z', status: 'ready', title: null },
       ],
       postsTotal: 2,
     });

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('@/lib/publisher/owner-mail', () => ({ mailApprovalWaiting: vi.fn(async () => undefined) }));
+vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: vi.fn(async () => 'scheduled') }));
+vi.mock('@/lib/native/seed-wiring', () => ({ seedNativeSlot: vi.fn(async () => 'seeded') }));
+vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/creation-totals', () => ({
   attachCreationTotal: vi.fn(async () => undefined),
 }));
@@ -24,9 +26,10 @@ vi.mock('@/lib/videos/signed-upload', () => {
   };
 });
 
-import { replayAsapHold, scheduleAsapHold } from '../asap-hold';
+import { replayAsapQueue, scheduleAsapQueue } from '../asap-queue';
 import { attachCreationTotal } from '@/lib/creation-totals';
-import { mailApprovalWaiting } from '@/lib/publisher/owner-mail';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import type { PublishExistingContext } from '../context';
 
@@ -34,7 +37,7 @@ const USER_ID = 'user-uuid-1';
 const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
 const SCHEDULE_ID = '11111111-1111-4111-8111-111111111111';
 
-interface HoldFakeConfig {
+interface QueueFakeConfig {
   scheduleLookupError?: { message: string };
   existingSchedule?: Record<string, unknown> | null;
   slotsLookupError?: { message: string };
@@ -44,7 +47,7 @@ interface HoldFakeConfig {
   slotInsertRows?: Record<string, unknown>[];
 }
 
-function fakeSupabase(config: HoldFakeConfig = {}) {
+function fakeSupabase(config: QueueFakeConfig = {}) {
   const deletedSchedules: string[] = [];
   const removedPaths: string[] = [];
   const insertedSchedules: unknown[] = [];
@@ -105,7 +108,7 @@ function fakeSupabase(config: HoldFakeConfig = {}) {
         result = { data: null, error: null };
       } else if (this.table === 'scheduled_posts' && this.op === 'insert') {
         result = {
-          data: config.slotInsertRows ?? [{ id: 'slot-1', slot_at: new Date().toISOString(), title: 'Hold video' }],
+          data: config.slotInsertRows ?? [{ id: 'slot-1', slot_at: new Date().toISOString(), title: 'Queued video' }],
           error: config.slotInsertError ?? null,
         };
       } else if (this.table === 'scheduled_posts') {
@@ -150,17 +153,17 @@ function uploadRow(): Record<string, unknown> {
   };
 }
 
-function holdContext(client: unknown): PublishExistingContext {
+function queueContext(client: unknown): PublishExistingContext {
   return {
     aiLabel: false,
-    holdsAtGate: true,
     route: 'POST /api/media/publish-existing',
     supabase: client as never,
     userId: USER_ID,
     request: new Request('https://post-engineer.com/api/media/publish-existing', { method: 'POST' }),
     input: {
-      title: 'Hold video',
-      description: 'Approve it later.',
+      media: { kind: 'upload', uploadId: UPLOAD_ID },
+      title: 'Queued video',
+      description: 'Publishes in the background.',
       personaId: '33333333-3333-4333-8333-333333333333',
       publishing: { mode: 'asap', providers: ['youtube'], pinterestBoardId: null },
       promptVersionId: undefined,
@@ -185,11 +188,11 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('replayAsapHold', () => {
+describe('replayAsapQueue', () => {
   it('returns 500 when the idempotency lookup fails', async () => {
     const client = fakeSupabase({ scheduleLookupError: { message: 'db down' } });
 
-    const response = await replayAsapHold(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
+    const response = await replayAsapQueue(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
 
     expect(response?.status).toBe(500);
   });
@@ -197,7 +200,7 @@ describe('replayAsapHold', () => {
   it('returns null when no schedule exists yet', async () => {
     const client = fakeSupabase({ existingSchedule: null });
 
-    const response = await replayAsapHold(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
+    const response = await replayAsapQueue(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
 
     expect(response).toBeNull();
   });
@@ -208,7 +211,7 @@ describe('replayAsapHold', () => {
       slotsLookupError: { message: 'db down' },
     });
 
-    const response = await replayAsapHold(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
+    const response = await replayAsapQueue(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
 
     expect(response?.status).toBe(500);
   });
@@ -219,7 +222,7 @@ describe('replayAsapHold', () => {
       existingSlots: [],
     });
 
-    const response = await replayAsapHold(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
+    const response = await replayAsapQueue(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
 
     expect(response).toBeNull();
     expect(client.__deletedSchedules).toContain(SCHEDULE_ID);
@@ -231,7 +234,7 @@ describe('replayAsapHold', () => {
       existingSlots: [],
     });
 
-    const response = await replayAsapHold(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
+    const response = await replayAsapQueue(client as never, SCHEDULE_ID, USER_ID, 'POST /api/media/publish-existing');
 
     expect(response).toBeNull();
     expect(client.__deletedSchedules).toHaveLength(0);
@@ -240,14 +243,14 @@ describe('replayAsapHold', () => {
   it('keeps the near-duplicate copy warning on an idempotent replay', async () => {
     const client = fakeSupabase({
       existingSchedule: { id: SCHEDULE_ID, created_at: new Date().toISOString() },
-      existingSlots: [{ id: 'slot-1', slot_at: new Date().toISOString(), status: 'awaiting_approval' }],
+      existingSlots: [{ id: 'slot-1', slot_at: new Date().toISOString(), status: 'ready' }],
     });
     const copyWarning = {
       code: 'NEAR_DUPLICATE_COPY' as const,
-      similarPost: { id: 'slot-old', title: 'Hold video', similarity: 0.9 },
+      similarPost: { id: 'slot-old', title: 'Queued video', similarity: 0.9 },
     };
 
-    const response = await replayAsapHold(
+    const response = await replayAsapQueue(
       client as never,
       SCHEDULE_ID,
       USER_ID,
@@ -259,13 +262,13 @@ describe('replayAsapHold', () => {
   });
 });
 
-describe('scheduleAsapHold', () => {
+describe('scheduleAsapQueue', () => {
   it('returns 409 when the upload extension fails', async () => {
     const client = fakeSupabase();
     const updateUpload = vi.fn(async () => false);
     mockStore(updateUpload);
 
-    const response = await scheduleAsapHold(holdContext(client), SCHEDULE_ID);
+    const response = await scheduleAsapQueue(queueContext(client), SCHEDULE_ID);
 
     expect(response.status).toBe(409);
     const body = await response.json();
@@ -278,7 +281,7 @@ describe('scheduleAsapHold', () => {
     const updateUpload = vi.fn(async () => true);
     mockStore(updateUpload);
 
-    const response = await scheduleAsapHold(holdContext(client), SCHEDULE_ID);
+    const response = await scheduleAsapQueue(queueContext(client), SCHEDULE_ID);
 
     expect(response.status).toBe(500);
   });
@@ -293,7 +296,7 @@ describe('scheduleAsapHold', () => {
     const updateUpload = vi.fn(async () => true);
     mockStore(updateUpload);
 
-    const response = await scheduleAsapHold(holdContext(client), SCHEDULE_ID);
+    const response = await scheduleAsapQueue(queueContext(client), SCHEDULE_ID);
 
     expect(response.status).toBe(409);
     const body = await response.json();
@@ -306,28 +309,26 @@ describe('scheduleAsapHold', () => {
     const updateUpload = vi.fn(async () => true);
     mockStore(updateUpload);
 
-    const response = await scheduleAsapHold(holdContext(client), SCHEDULE_ID);
+    const response = await scheduleAsapQueue(queueContext(client), SCHEDULE_ID);
 
     expect(response.status).toBe(500);
     expect(client.__deletedSchedules).toContain(SCHEDULE_ID);
   });
 
-  it('stores the first comment on the held slot', async () => {
+  it('queues a ready slot with the first comment', async () => {
     const client = fakeSupabase();
     const updateUpload = vi.fn(async () => true);
     mockStore(updateUpload);
-    const ctx = holdContext(client);
+    const ctx = queueContext(client);
     ctx.input = { ...ctx.input, firstComment: 'Link in bio' };
 
-    const response = await scheduleAsapHold(ctx, SCHEDULE_ID);
+    const response = await scheduleAsapQueue(ctx, SCHEDULE_ID);
 
     expect(response.status).toBe(200);
     expect((client.__insertedSlots[0] as Record<string, unknown>).first_comment).toBe('Link in bio');
-    expect(mailApprovalWaiting).toHaveBeenCalledWith(
-      USER_ID,
-      expect.objectContaining({ id: expect.any(String), slot_at: expect.any(String) }),
-      'Hold video',
-    );
+    expect((client.__insertedSlots[0] as Record<string, unknown>).status).toBe('ready');
+    expect(seedNativeSlot).toHaveBeenCalledWith('slot-1');
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
     expect(attachCreationTotal).toHaveBeenCalledWith(
       response,
       client,
@@ -339,30 +340,30 @@ describe('scheduleAsapHold', () => {
   });
 });
 
-describe('scheduleAsapHold near-duplicate copy warning', () => {
+describe('scheduleAsapQueue near-duplicate copy warning', () => {
   const copyWarning = {
     code: 'NEAR_DUPLICATE_COPY' as const,
-    similarPost: { id: 'slot-old', title: 'Hold video', similarity: 0.9 },
+    similarPost: { id: 'slot-old', title: 'Queued video', similarity: 0.9 },
   };
 
-  it('holds the slot and returns the warning naming the similar post', async () => {
+  it('queues the slot and returns the warning naming the similar post', async () => {
     const client = fakeSupabase();
     mockStore(vi.fn(async () => true));
-    const ctx = holdContext(client);
+    const ctx = queueContext(client);
     ctx.copyWarning = copyWarning;
 
-    const response = await scheduleAsapHold(ctx, SCHEDULE_ID);
+    const response = await scheduleAsapQueue(ctx, SCHEDULE_ID);
 
     expect(response.status).toBe(200);
     expect(client.__insertedSlots).toHaveLength(1);
-    await expect(response.json()).resolves.toMatchObject({ approvalRequired: true, warnings: [copyWarning] });
+    await expect(response.json()).resolves.toMatchObject({ status: 'queued', warnings: [copyWarning] });
   });
 
   it('omits warnings when the copy is new', async () => {
     const client = fakeSupabase();
     mockStore(vi.fn(async () => true));
 
-    const response = await scheduleAsapHold(holdContext(client), SCHEDULE_ID);
+    const response = await scheduleAsapQueue(queueContext(client), SCHEDULE_ID);
 
     await expect(response.json()).resolves.not.toHaveProperty('warnings');
   });

@@ -1166,9 +1166,7 @@
                   "pipelineTemplate": {
                     "type": "string",
                     "enum": [
-                      "default",
-                      "auto",
-                      "review-first"
+                      "default"
                     ],
                     "description": "Create only: catalog template slug for the saved pipeline written at creation. Optional for older clients; when omitted the legacyPipelineTemplate adapter resolves the default template. New code always sends an explicit choice."
                   }
@@ -1282,9 +1280,7 @@
                   "pipelineTemplate": {
                     "type": "string",
                     "enum": [
-                      "default",
-                      "auto",
-                      "review-first"
+                      "default"
                     ],
                     "description": "Create only: catalog template slug for the saved pipeline written at creation. Optional for older clients; when omitted the legacyPipelineTemplate adapter resolves the default template. New code always sends an explicit choice."
                   }
@@ -6899,25 +6895,19 @@
                           "status": {
                             "type": "string",
                             "enum": [
-                              "draft",
-                              "approved",
-                              "rejected",
+                              "ready",
                               "in_production",
-                              "used"
+                              "used",
+                              "discarded"
                             ]
                           },
-                          "reviewNote": {
+                          "releaseNote": {
                             "type": "string",
                             "nullable": true
                           },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
-                          },
-                          "reviewedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": true
                           },
                           "claimedAt": {
                             "type": "string",
@@ -6934,9 +6924,8 @@
                           "body",
                           "scene",
                           "status",
-                          "reviewNote",
+                          "releaseNote",
                           "createdAt",
-                          "reviewedAt",
                           "claimedAt"
                         ]
                       }
@@ -7173,25 +7162,19 @@
                         "status": {
                           "type": "string",
                           "enum": [
-                            "draft",
-                            "approved",
-                            "rejected",
+                            "ready",
                             "in_production",
-                            "used"
+                            "used",
+                            "discarded"
                           ]
                         },
-                        "reviewNote": {
+                        "releaseNote": {
                           "type": "string",
                           "nullable": true
                         },
                         "createdAt": {
                           "type": "string",
                           "format": "date-time"
-                        },
-                        "reviewedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true
                         },
                         "claimedAt": {
                           "type": "string",
@@ -7208,9 +7191,8 @@
                         "body",
                         "scene",
                         "status",
-                        "reviewNote",
+                        "releaseNote",
                         "createdAt",
-                        "reviewedAt",
                         "claimedAt"
                       ]
                     }
@@ -7431,7 +7413,7 @@
             }
           }
         },
-        "description": "Saves a video script as a draft for one persona. The owner approves or rejects it before an agent can take it."
+        "description": "Saves a video script for one persona. It is ready for an agent to take right away."
       }
     },
     "/api/scripts/{id}": {
@@ -7603,25 +7585,19 @@
                         "status": {
                           "type": "string",
                           "enum": [
-                            "draft",
-                            "approved",
-                            "rejected",
+                            "ready",
                             "in_production",
-                            "used"
+                            "used",
+                            "discarded"
                           ]
                         },
-                        "reviewNote": {
+                        "releaseNote": {
                           "type": "string",
                           "nullable": true
                         },
                         "createdAt": {
                           "type": "string",
                           "format": "date-time"
-                        },
-                        "reviewedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true
                         },
                         "claimedAt": {
                           "type": "string",
@@ -7631,7 +7607,7 @@
                         "imagePrompt": {
                           "type": "string",
                           "nullable": true,
-                          "description": "The image prompt from the persona identity card copied at approval plus the scene. null before approval or when the persona has no card."
+                          "description": "The image prompt from the persona identity card copied when the script is taken plus the scene. null before then or when the persona has no card."
                         }
                       },
                       "required": [
@@ -7643,9 +7619,8 @@
                         "body",
                         "scene",
                         "status",
-                        "reviewNote",
+                        "releaseNote",
                         "createdAt",
-                        "reviewedAt",
                         "claimedAt",
                         "imagePrompt"
                       ]
@@ -7710,317 +7685,6 @@
           }
         ],
         "description": "Reads one script with its image prompt."
-      }
-    },
-    "/api/scripts/{id}/review": {
-      "post": {
-        "operationId": "post_scripts_write_review",
-        "summary": "scripts write review",
-        "tags": [
-          "scripts"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "script": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "personaId": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "promptVersionId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "nullable": true,
-                          "description": "The prompt version the script was written from, if given."
-                        },
-                        "title": {
-                          "type": "string"
-                        },
-                        "hook": {
-                          "type": "string"
-                        },
-                        "body": {
-                          "type": "string"
-                        },
-                        "scene": {
-                          "type": "object",
-                          "properties": {
-                            "style": {
-                              "type": "string",
-                              "enum": [
-                                "casual",
-                                "business",
-                                "business_casual",
-                                "formal",
-                                "elegant",
-                                "romantic",
-                                "sensual",
-                                "sporty",
-                                "athleisure",
-                                "streetwear",
-                                "boho",
-                                "minimalist",
-                                "vintage",
-                                "glamorous",
-                                "edgy",
-                                "cozy",
-                                "beach",
-                                "party",
-                                "outdoor"
-                              ],
-                              "description": "Clothing style for this photo only. It overrides defaults.style and, without outfit slots, replaces the default outfit."
-                            },
-                            "outfit": {
-                              "type": "object",
-                              "properties": {
-                                "top": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 80
-                                },
-                                "bottom": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 80
-                                },
-                                "one_piece": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 80
-                                },
-                                "outerwear": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 80
-                                },
-                                "footwear": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 80
-                                },
-                                "accessories": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 80
-                                }
-                              },
-                              "additionalProperties": false,
-                              "description": "Clothing only, one line per slot. one_piece cannot be combined with top or bottom. Nudity, sexualised clothing and words about the person (hair, skin, body) are rejected."
-                            },
-                            "pose": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 80,
-                              "description": "Free text about the pose. Words about the person (hair, skin, body) are rejected."
-                            },
-                            "setting": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 80,
-                              "description": "Free text about the place. Words about the person (hair, skin, body) are rejected."
-                            },
-                            "lighting": {
-                              "type": "string",
-                              "enum": [
-                                "soft_daylight",
-                                "golden_hour",
-                                "overcast",
-                                "studio",
-                                "warm_indoor",
-                                "night_city"
-                              ]
-                            },
-                            "framing": {
-                              "type": "string",
-                              "enum": [
-                                "close_up",
-                                "head_and_shoulders",
-                                "waist_up",
-                                "full_body"
-                              ]
-                            },
-                            "aspect": {
-                              "type": "string",
-                              "enum": [
-                                "9:16",
-                                "4:5",
-                                "1:1",
-                                "16:9"
-                              ]
-                            }
-                          },
-                          "additionalProperties": false,
-                          "required": [
-                            "lighting",
-                            "framing"
-                          ],
-                          "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "draft",
-                            "approved",
-                            "rejected",
-                            "in_production",
-                            "used"
-                          ]
-                        },
-                        "reviewNote": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "reviewedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true
-                        },
-                        "claimedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "personaId",
-                        "promptVersionId",
-                        "title",
-                        "hook",
-                        "body",
-                        "scene",
-                        "status",
-                        "reviewNote",
-                        "createdAt",
-                        "reviewedAt",
-                        "claimedAt"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Unknown script, or a persona outside the scope of the API key (SCRIPT_NOT_FOUND).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The script is not in a state that allows this change (SCRIPT_STATE_CONFLICT).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "decision": {
-                    "type": "string",
-                    "enum": [
-                      "approve",
-                      "reject"
-                    ]
-                  },
-                  "note": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1000,
-                    "description": "Optional reason."
-                  }
-                },
-                "required": [
-                  "decision"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "description": "approve moves a draft or rejected script to approved and copies the persona identity card into it; reject moves a draft or approved script to rejected."
       }
     },
     "/api/scripts/{id}/release": {
@@ -8192,25 +7856,19 @@
                         "status": {
                           "type": "string",
                           "enum": [
-                            "draft",
-                            "approved",
-                            "rejected",
+                            "ready",
                             "in_production",
-                            "used"
+                            "used",
+                            "discarded"
                           ]
                         },
-                        "reviewNote": {
+                        "releaseNote": {
                           "type": "string",
                           "nullable": true
                         },
                         "createdAt": {
                           "type": "string",
                           "format": "date-time"
-                        },
-                        "reviewedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true
                         },
                         "claimedAt": {
                           "type": "string",
@@ -8227,9 +7885,8 @@
                         "body",
                         "scene",
                         "status",
-                        "reviewNote",
+                        "releaseNote",
                         "createdAt",
-                        "reviewedAt",
                         "claimedAt"
                       ]
                     }
@@ -8321,7 +7978,7 @@
             }
           }
         ],
-        "description": "Gives an in-production script back: it is approved again and the next agent can take it."
+        "description": "Gives an in-production script back: it is ready again and the next agent can take it."
       }
     },
     "/api/scripts/claim": {
@@ -8493,25 +8150,19 @@
                         "status": {
                           "type": "string",
                           "enum": [
-                            "draft",
-                            "approved",
-                            "rejected",
+                            "ready",
                             "in_production",
-                            "used"
+                            "used",
+                            "discarded"
                           ]
                         },
-                        "reviewNote": {
+                        "releaseNote": {
                           "type": "string",
                           "nullable": true
                         },
                         "createdAt": {
                           "type": "string",
                           "format": "date-time"
-                        },
-                        "reviewedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "nullable": true
                         },
                         "claimedAt": {
                           "type": "string",
@@ -8521,7 +8172,7 @@
                         "imagePrompt": {
                           "type": "string",
                           "nullable": true,
-                          "description": "The image prompt from the persona identity card copied at approval plus the scene. null before approval or when the persona has no card."
+                          "description": "The image prompt from the persona identity card copied when the script is taken plus the scene. null before then or when the persona has no card."
                         }
                       },
                       "required": [
@@ -8533,9 +8184,8 @@
                         "body",
                         "scene",
                         "status",
-                        "reviewNote",
+                        "releaseNote",
                         "createdAt",
-                        "reviewedAt",
                         "claimedAt",
                         "imagePrompt"
                       ],
@@ -8617,7 +8267,7 @@
             }
           }
         },
-        "description": "Takes the oldest approved script (optionally of one persona) and moves it to in_production. Two callers never get the same script. script is null when none is waiting."
+        "description": "Takes the oldest ready script (optionally of one persona) and moves it to in_production. Two callers never get the same script. script is null when none is waiting."
       }
     },
     "/api/persona/bible": {
@@ -10000,14 +9650,12 @@
                     "template": {
                       "type": "object",
                       "nullable": true,
-                      "description": "The catalog template this graph matches (default, auto or review-first), derived by matchPipelineTemplate and never stored; null for a custom graph. roles projects each claimable node role and its suggested prompt kind.",
+                      "description": "The catalog template this graph matches (default), derived by matchPipelineTemplate and never stored; null for a custom graph. roles projects each claimable node role and its suggested prompt kind.",
                       "properties": {
                         "slug": {
                           "type": "string",
                           "enum": [
-                            "default",
-                            "auto",
-                            "review-first"
+                            "default"
                           ]
                         },
                         "name": {
@@ -10053,7 +9701,7 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
+                        "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
                       }
                     },
                     "edges": {
@@ -10061,7 +9709,7 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "description": "A pipeline edge: id, source, target and kind forward or reject."
+                        "description": "A pipeline edge: id, source, target and kind forward."
                       }
                     },
                     "counts": {
@@ -10213,14 +9861,12 @@
                     "template": {
                       "type": "object",
                       "nullable": true,
-                      "description": "The catalog template this graph matches (default, auto or review-first), derived by matchPipelineTemplate and never stored; null for a custom graph. roles projects each claimable node role and its suggested prompt kind.",
+                      "description": "The catalog template this graph matches (default), derived by matchPipelineTemplate and never stored; null for a custom graph. roles projects each claimable node role and its suggested prompt kind.",
                       "properties": {
                         "slug": {
                           "type": "string",
                           "enum": [
-                            "default",
-                            "auto",
-                            "review-first"
+                            "default"
                           ]
                         },
                         "name": {
@@ -10266,7 +9912,7 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
+                        "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
                       }
                     },
                     "edges": {
@@ -10274,7 +9920,7 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "description": "A pipeline edge: id, source, target and kind forward or reject."
+                        "description": "A pipeline edge: id, source, target and kind forward."
                       }
                     }
                   },
@@ -10306,7 +9952,7 @@
             }
           },
           "403": {
-            "description": "This API key cannot access this persona, or the save would remove the owner gate.",
+            "description": "This API key cannot access this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10361,7 +10007,7 @@
                     "items": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
+                      "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
                     }
                   },
                   "edges": {
@@ -10369,7 +10015,7 @@
                     "items": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline edge: id, source, target and kind forward or reject."
+                      "description": "A pipeline edge: id, source, target and kind forward."
                     }
                   }
                 },
@@ -10382,7 +10028,7 @@
             }
           }
         },
-        "description": "Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on. An API key cannot remove or demote a gated default pipeline; only the owner session can."
+        "description": "Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label) are refused. Items already in flight keep the version they started on."
       }
     },
     "/api/pipeline/items": {
@@ -10606,7 +10252,7 @@
             }
           },
           "403": {
-            "description": "This API key cannot access this persona, or the node is a human approval gate that only the owner decides.",
+            "description": "This API key cannot access this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10735,7 +10381,7 @@
             }
           },
           "403": {
-            "description": "This API key cannot access this persona, or the item waits at a gate only the owner decides.",
+            "description": "This API key cannot access this persona.",
             "content": {
               "application/json": {
                 "schema": {

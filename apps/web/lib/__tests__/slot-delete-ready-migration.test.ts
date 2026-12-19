@@ -24,34 +24,34 @@ describe('supabase/migrations/058_slot-delete-ready.sql', () => {
   });
 
   it('keeps the standalone guard file in sync on the deletable statuses', () => {
-    expect(standalone).toContain("if v_status not in ('pending', 'ready', 'awaiting_approval', 'failed', 'expired') then");
+    expect(standalone).toContain("if v_status not in ('pending', 'ready', 'failed', 'expired') then");
     expect(standalone).toContain('create or replace function public.delete_slot_if_not_last(');
   });
 });
 
 function functionBody(sql: string): string {
-  const start = sql.indexOf('create or replace function public.delete_slot_if_not_last(');
-  const end = sql.indexOf('$$;', start);
-  if (start === -1 || end === -1) throw new Error('delete_slot_if_not_last body not found');
-  return sql.slice(start, end + 3).replace(/^\s*--.*$/gm, '').replace(/\s+/g, ' ').trim();
+  const match = /function public\.delete_slot_if_not_last\([\s\S]*?\b(declare\b[\s\S]*?\bend;)/i.exec(sql);
+  const body = match?.[1];
+  if (body === undefined) throw new Error('delete_slot_if_not_last body not found');
+  return body.replace(/^\s*--.*$/gm, '').replace(/\s+/g, ' ').trim();
 }
 
 describe('supabase/slot-delete-guard.sql mirrors the live delete_slot_if_not_last', () => {
   const live = readFileSync(
-    join(repoRoot, 'supabase', 'migrations', '092_slot-delete-expired.sql'),
+    join(repoRoot, 'supabase', 'migrations', '146_remove-approval.sql'),
     'utf8',
   );
 
   it('pins search_path in the standalone copy', () => {
-    expect(functionBody(standalone)).toContain('security definer set search_path = public as $$');
+    expect(standalone).toContain('set search_path = public');
   });
 
-  it('carries the same function body as migration 092', () => {
+  it('carries the same function body as migration 146', () => {
     expect(functionBody(standalone)).toBe(functionBody(live));
   });
 
-  it('admits awaiting_approval slots for deletion', () => {
-    expect(functionBody(live)).toContain("if v_status not in ('pending', 'ready', 'awaiting_approval', 'failed', 'expired') then");
+  it('no longer admits a held status', () => {
+    expect(functionBody(live)).toContain("if v_status not in ('pending', 'ready', 'failed', 'expired') then");
   });
 
   it('admits expired slots for deletion', () => {

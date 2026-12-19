@@ -6,14 +6,14 @@ function row(partial: Partial<SlotRow> = {}): SlotRow {
     id: 'slot-1',
     schedule_id: 's1',
     slot_at: '2030-06-01T10:00:00.000Z',
-    status: 'awaiting_approval',
-    title: 'Held video',
+    status: 'ready',
+    title: 'Queued video',
     ...partial,
   };
 }
 
 describe('mapSlot', () => {
-  it('carries the description and media the status response serves for awaiting slots', () => {
+  it('carries the description and media the status response serves for ready slots', () => {
     const mapped = mapSlot(
       row({
         description: 'Edited outside.',

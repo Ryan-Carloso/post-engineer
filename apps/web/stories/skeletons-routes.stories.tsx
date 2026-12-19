@@ -7,7 +7,6 @@ import { PersonasPageSkeleton } from '@/app/(main)/personas/page-skeleton';
 import { PostDetailSkeleton } from '@/app/(main)/posts/[id]/post-detail-skeleton';
 import { CalendarLoadingSkeleton, DayCardsSkeleton, DayPostsSkeleton } from '@/app/(main)/posts/loading-skeleton';
 import { NewPostSkeleton } from '@/app/(main)/posts/new/new-post-skeleton';
-import { GateSkeleton, ReviewDeckSkeleton, ReviewSkeleton } from '@/app/(main)/posts/review/review-skeleton';
 import { ScriptsListSkeleton, ScriptsSkeleton } from '@/app/(main)/posts/scripts/scripts-skeleton';
 import { RecipesSkeleton } from '@/app/recipes/recipes-skeleton';
 
@@ -26,7 +25,6 @@ export const Personas: Story = { render: () => <PersonasPageSkeleton /> };
 export const Persona: Story = { render: () => <PersonaPageSkeleton /> };
 export const PostDetail: Story = { render: () => <PostDetailSkeleton /> };
 export const NewPost: Story = { render: () => <NewPostSkeleton /> };
-export const Review: Story = { render: () => <ReviewSkeleton /> };
 export const Scripts: Story = { render: () => <ScriptsSkeleton /> };
 export const Recipes: Story = { render: () => <RecipesSkeleton /> };
 
@@ -35,9 +33,5 @@ export const PostsCalendar: Story = { render: () => <CalendarLoadingSkeleton /> 
 export const DayCards: Story = { render: () => <DayCardsSkeleton /> };
 
 export const DayPosts: Story = { render: () => <DayPostsSkeleton /> };
-
-export const GateInbox: Story = { render: () => <GateSkeleton /> };
-
-export const ReviewDeck: Story = { render: () => <ReviewDeckSkeleton /> };
 
 export const ScriptsList: Story = { render: () => <ScriptsListSkeleton label="Loading scripts" /> };

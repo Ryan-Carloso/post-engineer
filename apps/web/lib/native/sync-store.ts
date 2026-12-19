@@ -10,7 +10,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 const SLOT_COLUMNS =
   'id, user_id, slot_at, publish_not_before, media_kind, title, description, youtube_tags, publish_outcomes';
 
-const LIVE_SLOT_STATUSES = ['pending', 'generating', 'ready', 'awaiting_approval', 'publishing', 'failed', 'expired'];
+const LIVE_SLOT_STATUSES = ['pending', 'generating', 'ready', 'publishing', 'failed', 'expired'];
 
 interface SlotRow {
   id: string;

@@ -11,7 +11,6 @@ const SKELETON_BONES = [
   'personas',
   'post-detail',
   'posts-calendar',
-  'posts-review',
   'posts-scripts',
   'recipes',
 ] as const;

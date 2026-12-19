@@ -88,7 +88,6 @@ describe('calendar groups and day counts', () => {
   it('maps every real slot status to a group', () => {
     expect(calendarGroupOf('publishing')).toBe('inProgress');
     expect(calendarGroupOf('ready')).toBe('scheduled');
-    expect(calendarGroupOf('awaiting_approval')).toBe('awaitingApproval');
     expect(calendarGroupOf('published')).toBe('published');
     expect(calendarGroupOf('failed')).toBe('failed');
   });
@@ -106,7 +105,7 @@ describe('calendar groups and day counts', () => {
         { status: 'published' as const },
         { status: 'failed' as const },
       ]),
-    ).toEqual({ published: 1, failed: 1, inProgress: 1, awaitingApproval: 0, scheduled: 2, expired: 0, paused: 0 });
+    ).toEqual({ published: 1, failed: 1, inProgress: 1, scheduled: 2, expired: 0, paused: 0 });
   });
 });
 
@@ -118,7 +117,6 @@ describe('calendar vocabulary', () => {
       'published',
       'inProgress',
       'paused',
-      'awaitingApproval',
       'scheduled',
     ]);
   });

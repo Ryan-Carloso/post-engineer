@@ -36,7 +36,7 @@ export const onboardingStrings = {
     step3Cta: 'Criar meu primeiro post',
     step3Skip: 'Depois eu faço',
     step4Title: 'Seu agente via MCP',
-    step4Body: 'Sua persona já tem um pipeline: os bots passam o trabalho de etapa em etapa, cada etapa tem um papel para conectar um agente, e você aprova no gate no site quando o pipeline tem um antes do agendamento.',
+    step4Body: 'Sua persona já tem um pipeline: os bots passam o trabalho de etapa em etapa, e cada etapa tem um papel para conectar um agente.',
     step4PipelineCta: 'Abrir meu pipeline',
     step4Can1: 'agendar posts',
     step4Can2: 'comparar prompts em testes A/B',
@@ -50,8 +50,7 @@ export const onboardingStrings = {
     step5AccountUnknown: 'Não conseguimos conferir suas contas agora',
     step5NextPost: 'Próximo: criar o primeiro post',
     step5NextAgent: 'Opcional: conectar seu agente via MCP',
-    step5ApprovalNote:
-      'Post agendado publica no horário marcado. Se o pipeline da sua persona tem um gate de aprovação antes do agendamento, você aprova no site; não há modo de aprovação na chave.',
+    step5PublishNote: 'Post agendado publica sozinho no horário marcado.',
     step5OpenSource: 'É open source. Curtiu? Dê uma estrela no GitHub.',
     step5ConnectAccount: 'Conectar uma conta agora',
     step5DoLater: 'Fechar por enquanto',

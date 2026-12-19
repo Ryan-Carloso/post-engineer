@@ -13,6 +13,8 @@ import { removeMedia } from '@/lib/storage/media-store';
 import { ExistingMediaError, storeScheduledImage } from './media-resolve';
 import { extendThumbnailExpiry } from './thumbnail-media';
 import type { ScheduledMediaKind } from './schema';
+import { buildSlotRows } from './slot-rows';
+import type { DistributedSlot } from '@/lib/schedule/slot-distribution';
 
 export interface StagedSlotMedia {
   kind: ScheduledMediaKind | null;
@@ -21,8 +23,25 @@ export interface StagedSlotMedia {
   storedImagePath: string | null;
 }
 
-export function slotMediaColumns(media: StagedSlotMedia): { media_kind: ScheduledMediaKind | null; media_ref: string | null; media_content_type: string | null } {
+function slotMediaColumns(media: StagedSlotMedia): { media_kind: ScheduledMediaKind | null; media_ref: string | null; media_content_type: string | null } {
   return { media_kind: media.kind, media_ref: media.ref, media_content_type: media.contentType };
+}
+
+export function readySlotRows(ctx: PublishExistingContext, scheduleId: string, slots: DistributedSlot[], media: StagedSlotMedia) {
+  const { input, userId } = ctx;
+  return buildSlotRows({
+    slots,
+    title: input.title,
+    description: input.description,
+    scheduleId,
+    userId,
+    promptVersionId: input.promptVersionId,
+    firstComment: input.firstComment,
+    youtubeTags: input.tags,
+    youtubePrivacy: input.privacyStatus,
+    thumbnailUploadId: input.thumbnailUploadId,
+    scriptId: input.scriptId,
+  }).map((row) => ({ ...row, status: 'ready', ...slotMediaColumns(media) }));
 }
 
 export async function stageSlotMedia(ctx: PublishExistingContext): Promise<{ media: StagedSlotMedia } | { error: NextResponse }> {

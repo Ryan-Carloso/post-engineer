@@ -20,10 +20,8 @@ export interface ScriptListenProps {
 
 export function ScriptListenControls({
   listen,
-  disabled,
 }: {
   listen: ScriptListenProps;
-  disabled: boolean;
 }) {
   const { t } = useI18n();
   if (listen.languageOptions.length === 0 || listen.language === null) return null;
@@ -35,13 +33,13 @@ export function ScriptListenControls({
           value={listen.language}
           options={listen.languageOptions}
           onValueChange={listen.onLanguageChange}
-          disabled={disabled || listen.speaking}
+          disabled={listen.speaking}
           aria-label={t('scripts.listenLanguage')}
           data-testid="script-listen-language"
           className="w-auto min-w-0 flex-1 py-2 sm:max-w-64"
         />
         {listen.speaking ? (
-          <Button type="button" variant="outline" data-testid="script-listen-stop" className="h-10" disabled={disabled} onClick={listen.onStop}>
+          <Button type="button" variant="outline" data-testid="script-listen-stop" className="h-10" onClick={listen.onStop}>
             <Square className="size-4" aria-hidden />
             {t('scripts.listenStop')}
           </Button>
@@ -51,7 +49,6 @@ export function ScriptListenControls({
             variant="outline"
             data-testid="script-listen-play"
             className="h-10"
-            disabled={disabled}
             onClick={listen.onListen}
           >
             <Volume2 className="size-4" aria-hidden />

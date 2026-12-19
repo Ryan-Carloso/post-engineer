@@ -1,46 +1,32 @@
 'use client';
 
-import { useId, useState } from 'react';
-import { Check, ExternalLink, ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import { ExternalLink, ShieldCheck } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { ScriptListenControls, type ScriptListenProps } from '@/components/ui/script-listen-controls';
-import { VIDEO_SCRIPT_NOTE_MAX, type VideoScript } from '@/lib/contracts/video-scripts';
+import type { VideoScript } from '@/lib/contracts/video-scripts';
 import { useI18n } from '@/lib/i18n/provider';
-import { INPUT_CLASS } from '@/lib/ui';
 import { SectionLabel } from '@/components/ui/section-label';
-import { FieldLabel } from '@/components/ui/form-field';
 import { Card } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
-import type { ScriptDecision } from '@/lib/video-scripts-client';
 
 function hostOf(url: string): string {
   return URL.canParse(url) ? new URL(url).hostname : url;
 }
 
-export function ScriptReviewCard({
+export function ScriptCard({
   script,
   personaName,
-  pending,
   listen,
-  onDecide,
 }: {
   script: VideoScript;
   personaName: string;
-  pending: boolean;
   listen: ScriptListenProps;
-  onDecide: (decision: ScriptDecision, note: string | null) => void;
 }) {
   const { t } = useI18n();
-  const noteId = useId();
-  const [note, setNote] = useState('');
   const verified = script.sources.length > 0 && script.sourcesVerifiedAt !== null;
-  const trimmed = note.trim();
-  const decide = (decision: ScriptDecision) => onDecide(decision, trimmed.length > 0 ? trimmed : null);
 
   return (
     <Card as="article" padding="sm"
-      data-testid="script-review-card"
+      data-testid="script-card"
       data-script-id={script.id}
       className="space-y-4"
     >
@@ -49,7 +35,7 @@ export function ScriptReviewCard({
         <h2 className="text-base leading-snug font-bold text-primary">{script.title}</h2>
       </header>
 
-      <ScriptListenControls listen={listen} disabled={pending} />
+      <ScriptListenControls listen={listen} />
 
       <section className="space-y-1">
         <SectionLabel as="h3">{t('scripts.hook')}</SectionLabel>
@@ -63,20 +49,15 @@ export function ScriptReviewCard({
 
       <section className="space-y-2" data-testid="script-sources">
         <SectionLabel as="h3">{t('scripts.sources', { count: script.sources.length })}</SectionLabel>
-        <p
-          data-testid={verified ? 'script-sources-verified' : 'script-sources-missing'}
-          className={cn(
-            'flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs font-medium',
-            verified ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning',
-          )}
-        >
-          {verified ? (
+        {verified && (
+          <p
+            data-testid="script-sources-verified"
+            className="flex items-start gap-1.5 rounded-lg bg-success-soft px-3 py-2 text-xs font-medium text-success"
+          >
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          ) : (
-            <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          )}
-          {verified ? t('scripts.sourcesVerified') : t('scripts.sourcesMissing')}
-        </p>
+            {t('scripts.sourcesVerified')}
+          </p>
+        )}
         {script.sources.length > 0 && (
           <ol className="space-y-2">
             {script.sources.map((source, index) => (
@@ -100,47 +81,6 @@ export function ScriptReviewCard({
           </ol>
         )}
       </section>
-
-      <div>
-        <FieldLabel htmlFor={noteId}>
-          {t('scripts.noteLabel')}
-        </FieldLabel>
-        <textarea
-          id={noteId}
-          data-testid="script-review-note"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          maxLength={VIDEO_SCRIPT_NOTE_MAX}
-          rows={2}
-          disabled={pending}
-          placeholder={t('scripts.notePlaceholder')}
-          className={cn(INPUT_CLASS, 'resize-y')}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          data-testid="script-reject"
-          className="h-11 border-destructive/40 text-destructive hover:bg-destructive-soft hover:text-destructive"
-          disabled={pending}
-          onClick={() => decide('reject')}
-        >
-          <X className="size-4" aria-hidden />
-          {t('scripts.reject')}
-        </Button>
-        <Button
-          type="button"
-          data-testid="script-approve"
-          className="h-11 bg-success text-white hover:bg-success/90"
-          disabled={pending || !verified}
-          onClick={() => decide('approve')}
-        >
-          <Check className="size-4" aria-hidden />
-          {t('scripts.approve')}
-        </Button>
-      </div>
     </Card>
   );
 }

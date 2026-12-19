@@ -23,11 +23,9 @@ import { GET, PUT } from '../route';
 import { POST as enqueue } from '@/app/api/pipeline/items/route';
 import { POST as claim } from '@/app/api/pipeline/claim/route';
 import { POST as submit } from '@/app/api/pipeline/submit/route';
-import { POST as reject } from '@/app/api/pipeline/reject/route';
-import { POST as decide } from '@/app/api/pipeline/decide/route';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { applyRateLimit, CALLER_RATE_LIMITS, RATE_LIMITS } from '@/lib/rate-limit';
+import { applyRateLimit, CALLER_RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { PIPELINE_GRAPH_MAX_BYTES, defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
 
@@ -50,8 +48,6 @@ const ITEM_ROW = {
   status: 'claimed',
   claim_expires_at: '2026-06-01T12:15:00.000Z',
   claim_token: CLAIM_TOKEN,
-  loop_count: 0,
-  reject_comments: [],
   output: null,
   created_at: '2026-06-01T12:00:00.000Z',
   updated_at: '2026-06-01T12:00:00.000Z',
@@ -250,7 +246,7 @@ describe('persona pipeline routes', () => {
     await expect(missing.json()).resolves.toMatchObject({ code: 'PIPELINE_ITEM_NOT_FOUND' });
 
     setup({ item: { data: null, error: { code: 'XX000', message: 'db down' } } });
-    const failed = await reject(jsonRequest('http://localhost/api/pipeline/reject', { itemId: ITEM_ID, claimToken: CLAIM_TOKEN, comment: 'cut it' }));
+    const failed = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, claimToken: CLAIM_TOKEN, items: [{ text: 'the cut' }] }));
     expect(failed.status).toBe(500);
     await expect(failed.json()).resolves.toMatchObject({ error: 'Failed to load the pipeline item.' });
   });
@@ -377,24 +373,6 @@ describe('persona pipeline routes', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('saves a reject cycle that omitted the loop cap with the default of 3', async () => {
-    const graph = defaultPersonaPipelineGraph();
-    const approval = graph.nodes.find((node) => node.id === 'approve-cut');
-    if (approval === undefined) throw new Error('missing approval');
-    approval.config.rejectTargetId = 'edit';
-    graph.edges.push({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
-    delete approval.config.maxLoops;
-    const { rpc } = setup({
-      rpc: () => ({ data: [{ version: 4 }], error: null }),
-    });
-    const response = await PUT(jsonRequest('http://localhost/api/persona/pipeline', { personaId: PERSONA_ID, nodes: graph.nodes, edges: graph.edges }));
-    expect(response.status).toBe(200);
-    expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.pipelineWrite, USER_ID);
-    const args = rpc.mock.calls[0]?.[1] as { p_nodes: Array<{ id: string; config: { maxLoops?: number } }> };
-    expect(args.p_nodes.find((node) => node.id === 'approve-cut')?.config.maxLoops).toBe(3);
-    await expect(response.json()).resolves.toMatchObject({ success: true, version: 4, template: { slug: 'default' } });
-  });
-
   it('claims the next item and returns nothing when the node is empty', async () => {
     const { rpc } = setup({ rpc: () => ({ data: [ITEM_ROW], error: null }) });
     const claimed = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
@@ -426,21 +404,6 @@ describe('persona pipeline routes', () => {
     const response = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, claimToken: CLAIM_TOKEN, items: [{ text: 'the cut' }] }));
     expect(response.status).toBe(403);
     expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it('rejects with the comment and enqueues only after the persona check', async () => {
-    const { rpc } = setup({
-      item: { data: { persona_id: PERSONA_ID }, error: null },
-      rpc: (name) => ({ data: name === 'reject_pipeline_item' ? [{ ...ITEM_ROW, status: 'ready', node_id: 'edit', loop_count: 1 }] : [ITEM_ROW], error: null }),
-    });
-    const rejected = await reject(jsonRequest('http://localhost/api/pipeline/reject', { itemId: ITEM_ID, claimToken: CLAIM_TOKEN, comment: 'cut the intro' }));
-    expect(rejected.status).toBe(200);
-    expect(requireSupabaseSession).toHaveBeenCalledWith();
-    expect(rpc).toHaveBeenCalledWith('reject_pipeline_item', expect.objectContaining({ p_comment: 'cut the intro', p_item_id: ITEM_ID }));
-
-    const queued = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, item: { text: 'a morning idea' } }));
-    expect(queued.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_output: { text: 'a morning idea' }, p_slug: null }));
   });
 
   it('queues a payload sent as the deprecated text field', async () => {
@@ -490,7 +453,6 @@ describe('persona pipeline routes', () => {
       () => PUT(jsonRequest('http://localhost/api/persona/pipeline', {})),
       () => claim(jsonRequest('http://localhost/api/pipeline/claim', {})),
       () => submit(jsonRequest('http://localhost/api/pipeline/submit', {})),
-      () => reject(jsonRequest('http://localhost/api/pipeline/reject', {})),
       () => enqueue(jsonRequest('http://localhost/api/pipeline/items', {})),
     ];
     for (const call of routes) {
@@ -539,9 +501,6 @@ describe('persona pipeline routes', () => {
       field: 'items',
     });
 
-    const comment = await reject(jsonRequest('http://localhost/api/pipeline/reject', { itemId: ITEM_ID, claimToken: CLAIM_TOKEN, comment: '' }));
-    await expect(comment.json()).resolves.toMatchObject({ error: 'comment is required and must be plain text.', field: 'comment' });
-
     const { rpc } = setup({ rpc: () => ({ data: [ITEM_ROW], error: null }) });
     const bare = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID }));
     expect(bare.status).toBe(200);
@@ -552,123 +511,6 @@ describe('persona pipeline routes', () => {
     const pad = 'x'.repeat(PIPELINE_GRAPH_MAX_BYTES - Buffer.byteLength(JSON.stringify(base)));
     const oversized = await PUT(jsonRequest('http://localhost/api/persona/pipeline', { ...base, pad }));
     await expect(oversized.json()).resolves.toMatchObject({ error: 'body: unknown field', field: 'pad' });
-  });
-});
-
-describe('decide', () => {
-  it('authenticates from the owner session only, never from a bearer key', async () => {
-    setup({
-      item: { data: { persona_id: PERSONA_ID }, error: null },
-      rpc: () => ({ data: [{ ...ITEM_ROW, status: 'ready', node_id: 'schedule' }], error: null }),
-    });
-    vi.mocked(requireSupabaseSession).mockImplementation(async (request?: Request) =>
-      request === undefined
-        ? ({ auth: { userId: USER_ID, accessToken: 'token' }, error: null } as never)
-        : ({ auth: null, error: new Response(JSON.stringify({ error: 'Auth required' }), { status: 401 }) } as never),
-    );
-    const response = await decide(
-      new Request('http://localhost/api/pipeline/decide', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: 'Bearer pe_live_not-a-session' },
-        body: JSON.stringify({ itemId: ITEM_ID, nodeId: 'approve', decision: 'approve' }),
-      }),
-    );
-    expect(response.status).toBe(200);
-    expect(requireSupabaseSession).toHaveBeenCalledWith();
-  });
-
-  it('refuses a decision the contract does not define', async () => {
-    const { rpc } = setup();
-    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, nodeId: 'approve', decision: 'maybe' }));
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({ field: 'decision', code: 'VALIDATION_FAILED' });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it('refuses a rejection without a comment before reaching the database', async () => {
-    const { rpc } = setup();
-    const response = await decide(
-      jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, nodeId: 'approve', decision: 'reject' }),
-    );
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({ field: 'comment', code: 'VALIDATION_FAILED' });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it('refuses an empty comment before reaching the database', async () => {
-    const { rpc } = setup();
-    const response = await decide(
-      jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, nodeId: 'approve', decision: 'reject', comment: '   ' }),
-    );
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({ field: 'comment' });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it('refuses a body that is not valid JSON', async () => {
-    setup();
-    const response = await decide(
-      new Request('http://localhost/api/pipeline/decide', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: '{oops',
-      }),
-    );
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({
-      error: 'body must be valid JSON.',
-      field: 'body',
-      code: 'VALIDATION_FAILED',
-    });
-  });
-
-  it('refuses a body that is not a JSON object', async () => {
-    setup();
-    for (const body of ['null', '"text"', '42', '[]']) {
-      const response = await decide(
-        new Request('http://localhost/api/pipeline/decide', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body,
-        }),
-      );
-      expect(response.status).toBe(400);
-      await expect(response.json()).resolves.toMatchObject({
-        error: 'body must be a JSON object.',
-        field: 'body',
-        code: 'VALIDATION_FAILED',
-      });
-    }
-  });
-
-  it('refuses a body over the size limit before parsing it', async () => {
-    setup();
-    const response = await decide(
-      new Request('http://localhost/api/pipeline/decide', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: 'x'.repeat(PIPELINE_GRAPH_MAX_BYTES + 1),
-      }),
-    );
-    expect(response.status).toBe(413);
-    await expect(response.json()).resolves.toMatchObject({
-      error: 'body is too large.',
-      field: 'body',
-      code: 'VALIDATION_FAILED',
-    });
-  });
-
-  it('approves with the decision and no comment', async () => {
-    const { rpc } = setup({
-      item: { data: { persona_id: PERSONA_ID }, error: null },
-      rpc: () => ({ data: [{ ...ITEM_ROW, status: 'ready', node_id: 'schedule' }], error: null }),
-    });
-    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, nodeId: 'approve', decision: 'approve' }));
-    expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith(
-      'decide_pipeline_item',
-      expect.objectContaining({ p_decision: 'approve', p_comment: null, p_item_id: ITEM_ID, p_expected_node_id: 'approve' }),
-    );
   });
 });
 
@@ -686,73 +528,5 @@ describe('the pipeline routes guard their input', () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({ field: 'item' });
     expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it('refuses a decide without an item id', async () => {
-    const { rpc } = setup();
-    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { decision: 'approve' }));
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({ field: 'itemId' });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-});
-
-const GATE_GRAPH = {
-  nodes: [
-    { id: 'ideas', type: 'ideas' },
-    { id: 'approve', type: 'human_approval' },
-    { id: 'schedule', type: 'schedule' },
-  ],
-};
-
-describe('the gate belongs to the owner', () => {
-  it('refuses a machine claim on a human approval node', async () => {
-    const { rpc } = setup({
-      auth: { isApiKey: true, personaIds: [PERSONA_ID] },
-      pipeline: { data: GATE_GRAPH, error: null },
-      rpc: () => ({ data: [], error: null }),
-    });
-    const response = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'approve' }));
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_GATE_OWNER_ONLY', field: 'nodeId' });
-    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'approve', p_machine: true }));
-  });
-
-  it('lets the owner claim at the gate', async () => {
-    const { rpc } = setup({
-      pipeline: { data: GATE_GRAPH, error: null },
-      rpc: () => ({ data: [ITEM_ROW], error: null }),
-    });
-    const response = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'approve' }));
-    expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'approve' }));
-  });
-
-  it('maps a gate PT403 from the claim RPC to PIPELINE_GATE_OWNER_ONLY for a machine claim', async () => {
-    const { rpc } = setup({
-      auth: { isApiKey: true, personaIds: [PERSONA_ID] },
-      pipeline: { data: { nodes: [{ id: 'approve', type: 'human_approval' }] }, error: null },
-      rpc: () => ({ data: null, error: { code: 'PT403', message: 'gate owner only' } }),
-    });
-    const response = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'approve' }));
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_GATE_OWNER_ONLY' });
-    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'approve', p_machine: true }));
-  });
-
-
-  it('decides as the owner with the comment', async () => {
-    const { rpc } = setup({
-      item: { data: { persona_id: PERSONA_ID }, error: null },
-      rpc: () => ({ data: [{ ...ITEM_ROW, status: 'ready', node_id: 'ideas', loop_count: 1 }], error: null }),
-    });
-    const response = await decide(
-      jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, nodeId: 'approve', decision: 'reject', comment: 'cut the intro' }),
-    );
-    expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith(
-      'decide_pipeline_item',
-      expect.objectContaining({ p_decision: 'reject', p_comment: 'cut the intro', p_item_id: ITEM_ID, p_expected_node_id: 'approve' }),
-    );
   });
 });
