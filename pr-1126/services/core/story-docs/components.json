@@ -4,22 +4,14 @@
       "id": "components",
       "name": "Components",
       "path": "./stories/components.stories.tsx",
-      "import": "import AccountCard from '@/components/account-card';\nimport { BackToPosts } from '@/components/ui/back-to-posts';\nimport { CalendarLoadingBar } from '@/components/calendar-loading-bar';\nimport DocArticle from '@/components/ui/doc-article';\nimport { LocaleSwitcher } from '@/components/ui/locale-switcher';\nimport PersonaAvatar from '@/components/persona-avatar';\nimport { ProviderBrandIcon } from '@/components/provider-brand-icon';\nimport { ProviderIcon } from '@/components/provider-icon';\nimport SiteFooter from '@/components/site-footer';\nimport ThemeSwitcher from '@/components/theme-switcher';",
+      "import": "import AccountCard from '@/components/account-card';\nimport { BackToPosts } from '@/components/ui/back-to-posts';\nimport { CalendarLoadingBar } from '@/components/calendar-loading-bar';\nimport DocArticle from '@/components/ui/doc-article';\nimport { LocaleSwitcher } from '@/components/ui/locale-switcher';\nimport PersonaAvatar from '@/components/persona-avatar';\nimport { ProviderIcon } from '@/components/provider-icon';\nimport SiteFooter from '@/components/site-footer';\nimport ThemeSwitcher from '@/components/theme-switcher';",
       "stories": {
         "components--provider-icons": {
           "id": "components--provider-icons",
-          "name": "ProviderIcon (catálogo)",
+          "name": "ProviderIcon",
           "snippet": "const ProviderIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {SOCIAL_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);",
           "template": [
             "const ProviderIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {SOCIAL_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);"
-          ]
-        },
-        "components--provider-brand-icons": {
-          "id": "components--provider-brand-icons",
-          "name": "ProviderBrandIcon (públicos)",
-          "snippet": "const ProviderBrandIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {PUBLIC_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderBrandIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);",
-          "template": [
-            "const ProviderBrandIcons = () => (\n  <div className=\"flex flex-wrap gap-4\">\n    {PUBLIC_PROVIDERS.map((provider) => (\n      <div key={provider} className=\"flex flex-col items-center gap-1\">\n        <ProviderBrandIcon provider={provider} />\n        <span className=\"text-[10px] text-muted-text\">{provider}</span>\n      </div>\n    ))}\n  </div>\n);"
           ]
         },
         "components--persona-avatar-story": {

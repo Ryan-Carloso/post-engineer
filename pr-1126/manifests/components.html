@@ -620,13 +620,13 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">7/7 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">7/7 infos</a><span class="filter-pill ok" aria-disabled="true">58 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">7/7 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">7/7 infos</a><span class="filter-pill ok" aria-disabled="true">57 stories ok</span></div>
   </div>
 </header>
 <main>
   <div class="wrap">
     <div class="note ok" style="margin-bottom: 16px;">
-              Using <code>react-component-meta</code>. Generation took <strong>0.3s</strong>.
+              Using <code>react-component-meta</code>. Generation took <strong>0.4s</strong>.
             </div>
     <h2 class="section-title">Components</h2>
     <div class="grid" role="list">
@@ -1278,7 +1278,7 @@ import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '
       <div class="badges">
         <label for="c-2-components-err" class="badge err as-toggle">API error</label>
         <label for="c-2-components-info" class="badge info as-toggle">1 info</label>
-        <label for="c-2-components-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-2-components-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -1304,8 +1304,8 @@ import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/components.stories.tsx: (16:0)
-&gt; 16 | const meta = {
+stories/components.stories.tsx: (15:0)
+&gt; 15 | const meta = {
      | ^
 
 ./stories/components.stories.tsx:
@@ -1314,7 +1314,6 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import AccountCard from &#39;@/components/account-card&#39;;
 import { CalendarLoadingBar } from &#39;@/components/calendar-loading-bar&#39;;
 import PersonaAvatar from &#39;@/components/persona-avatar&#39;;
-import { ProviderBrandIcon } from &#39;@/components/provider-brand-icon&#39;;
 import { ProviderIcon } from &#39;@/components/provider-icon&#39;;
 import SiteFooter from &#39;@/components/site-footer&#39;;
 import ThemeSwitcher from &#39;@/components/theme-switcher&#39;;
@@ -1332,26 +1331,12 @@ const meta = {
 export default meta;
 
 export const ProviderIcons: StoryObj = {
-  name: &#39;ProviderIcon (catálogo)&#39;,
+  name: &#39;ProviderIcon&#39;,
   render: () =&gt; (
     &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
       {SOCIAL_PROVIDERS.map((provider) =&gt; (
         &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
           &lt;ProviderIcon provider={provider} /&gt;
-          &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
-        &lt;/div&gt;
-      ))}
-    &lt;/div&gt;
-  ),
-};
-
-export const ProviderBrandIcons: StoryObj = {
-  name: &#39;ProviderBrandIcon (públicos)&#39;,
-  render: () =&gt; (
-    &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
-      {PUBLIC_PROVIDERS.map((provider) =&gt; (
-        &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
-          &lt;ProviderBrandIcon provider={provider} /&gt;
           &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
         &lt;/div&gt;
       ))}
@@ -1486,7 +1471,6 @@ import { CalendarLoadingBar } from '@/components/calendar-loading-bar';
 import DocArticle from '@/components/ui/doc-article';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 import PersonaAvatar from '@/components/persona-avatar';
-import { ProviderBrandIcon } from '@/components/provider-brand-icon';
 import { ProviderIcon } from '@/components/provider-icon';
 import SiteFooter from '@/components/site-footer';
 import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
@@ -1495,7 +1479,7 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">ProviderIcon (catálogo)</span>
+                <span class="ex-name">ProviderIcon</span>
                 <span class="badge ok">story ok</span>
               </div>
               
@@ -1505,25 +1489,6 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
     {SOCIAL_PROVIDERS.map((provider) =&gt; (
       &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
         &lt;ProviderIcon provider={provider} /&gt;
-        &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
-      &lt;/div&gt;
-    ))}
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">ProviderBrandIcon (públicos)</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const ProviderBrandIcons = () =&gt; (
-  &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
-    {PUBLIC_PROVIDERS.map((provider) =&gt; (
-      &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
-        &lt;ProviderBrandIcon provider={provider} /&gt;
         &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
       &lt;/div&gt;
     ))}
@@ -3953,7 +3918,7 @@ import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '
       <div class="badges">
         <label for="c-error-2-components-err" class="badge err as-toggle">API error</label>
         <label for="c-error-2-components-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-2-components-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-2-components-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -3979,8 +3944,8 @@ import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/components.stories.tsx: (16:0)
-&gt; 16 | const meta = {
+stories/components.stories.tsx: (15:0)
+&gt; 15 | const meta = {
      | ^
 
 ./stories/components.stories.tsx:
@@ -3989,7 +3954,6 @@ import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
 import AccountCard from &#39;@/components/account-card&#39;;
 import { CalendarLoadingBar } from &#39;@/components/calendar-loading-bar&#39;;
 import PersonaAvatar from &#39;@/components/persona-avatar&#39;;
-import { ProviderBrandIcon } from &#39;@/components/provider-brand-icon&#39;;
 import { ProviderIcon } from &#39;@/components/provider-icon&#39;;
 import SiteFooter from &#39;@/components/site-footer&#39;;
 import ThemeSwitcher from &#39;@/components/theme-switcher&#39;;
@@ -4007,26 +3971,12 @@ const meta = {
 export default meta;
 
 export const ProviderIcons: StoryObj = {
-  name: &#39;ProviderIcon (catálogo)&#39;,
+  name: &#39;ProviderIcon&#39;,
   render: () =&gt; (
     &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
       {SOCIAL_PROVIDERS.map((provider) =&gt; (
         &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
           &lt;ProviderIcon provider={provider} /&gt;
-          &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
-        &lt;/div&gt;
-      ))}
-    &lt;/div&gt;
-  ),
-};
-
-export const ProviderBrandIcons: StoryObj = {
-  name: &#39;ProviderBrandIcon (públicos)&#39;,
-  render: () =&gt; (
-    &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
-      {PUBLIC_PROVIDERS.map((provider) =&gt; (
-        &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
-          &lt;ProviderBrandIcon provider={provider} /&gt;
           &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
         &lt;/div&gt;
       ))}
@@ -4161,7 +4111,6 @@ import { CalendarLoadingBar } from '@/components/calendar-loading-bar';
 import DocArticle from '@/components/ui/doc-article';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 import PersonaAvatar from '@/components/persona-avatar';
-import { ProviderBrandIcon } from '@/components/provider-brand-icon';
 import { ProviderIcon } from '@/components/provider-icon';
 import SiteFooter from '@/components/site-footer';
 import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
@@ -4170,7 +4119,7 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">ProviderIcon (catálogo)</span>
+                <span class="ex-name">ProviderIcon</span>
                 <span class="badge ok">story ok</span>
               </div>
               
@@ -4180,25 +4129,6 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
     {SOCIAL_PROVIDERS.map((provider) =&gt; (
       &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
         &lt;ProviderIcon provider={provider} /&gt;
-        &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
-      &lt;/div&gt;
-    ))}
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">ProviderBrandIcon (públicos)</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const ProviderBrandIcons = () =&gt; (
-  &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
-    {PUBLIC_PROVIDERS.map((provider) =&gt; (
-      &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
-        &lt;ProviderBrandIcon provider={provider} /&gt;
         &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
       &lt;/div&gt;
     ))}
