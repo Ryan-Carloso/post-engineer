@@ -39,11 +39,11 @@ function visitKit(path: string): void {
   cy.get('[data-testid="persona-kit-name"]', { timeout: 15_000 }).should('have.text', 'Emma Kit');
 }
 
-function step(name: (typeof STEPS)[number]): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy.get(`[data-testid="persona-kit-step-${name}"]`);
+function section(name: (typeof STEPS)[number]): Cypress.Chainable<JQuery<HTMLElement>> {
+  return cy.get(`[data-testid="persona-kit-${name}"]`);
 }
 
-for (const viewport of [{ name: 'mobile', width: 390, height: 844, columns: 3 }, { name: 'desktop', width: 1280, height: 900, columns: 6 }]) {
+for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 900 }]) {
   describe(`Persona kit — ${viewport.name}`, () => {
     beforeEach(() => {
       cy.viewport(viewport.width, viewport.height);
@@ -51,39 +51,15 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844, columns: 3 },
       mockKit();
     });
 
-    it('opens on pipeline and lays out the six steps without horizontal scroll', () => {
+    it('shows every section on one full-screen page without horizontal scroll', () => {
       visitKit(`/personas/${PERSONA_ID}`);
       cy.location('pathname').should('eq', `/personas/${PERSONA_ID}/pipeline`);
-      step('pipeline').should('have.attr', 'aria-current', 'step');
-      step('identidade').click();
-      step('personalidade').should('have.attr', 'data-state', 'done');
-      step('contas').should('have.attr', 'data-state', 'done');
+      for (const name of STEPS) section(name).should('exist');
       cy.get('#persona-name').should('have.value', 'Emma Kit');
-      cy.get('[data-testid="persona-kit-step-identidade"]').then(($first) => {
-        const first = $first[0];
-        if (first === undefined) throw new Error('identidade step is missing');
-        const top = first.getBoundingClientRect().top;
-        const sameRow = STEPS.filter((name) => {
-          const el = first.ownerDocument.querySelector(`[data-testid="persona-kit-step-${name}"]`);
-          return el !== null && Math.abs(el.getBoundingClientRect().top - top) < 2;
-        });
-        expect(sameRow).to.have.lengthOf(viewport.columns);
-      });
+      cy.get('[data-testid="persona-bible-summary"]').should('have.value', 'Coach de corrida');
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
       });
-    });
-
-    it('moves between steps and keeps the step when switching persona', () => {
-      visitKit(`/personas/${PERSONA_ID}/identidade`);
-      step('contas').click();
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}/contas`);
-      cy.get('#persona-name').should('not.be.visible');
-      step('personalidade').click();
-      cy.get('[data-testid="persona-bible-summary"]').should('have.value', 'Coach de corrida');
-      cy.get('[data-testid="persona-kit-switch"]').click();
-      cy.contains('[role="option"]', 'Lucas Kit').click();
-      cy.location('pathname').should('eq', `/personas/${OTHER_ID}/personalidade`);
     });
 
     it('redirects the old edit links into the kit', () => {

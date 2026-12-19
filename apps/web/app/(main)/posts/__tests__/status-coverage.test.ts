@@ -5,9 +5,9 @@ import {
   CALENDAR_GROUP_PILL,
   CALENDAR_GROUP_ORDER,
   POST_STATUS_FILTER_ORDER,
-  STATUS_KEY,
-  STATUS_STYLE,
   calendarGroupOf,
+  statusKey,
+  statusStyle,
   type CalendarGroup,
 } from '../status';
 import { SLOT_STATUSES } from '@/lib/contracts/slot-lifecycle';
@@ -15,23 +15,19 @@ import { SLOT_STATUSES } from '@/lib/contracts/slot-lifecycle';
 const CALENDAR_GROUPS: readonly CalendarGroup[] = [
   'published',
   'failed',
-  'expired',
-  'paused',
-  'inProgress',
-  'awaitingApproval',
   'scheduled',
 ];
 
 describe('every slot status is presentable', () => {
   it('has a label of its own, so no status falls back to another', () => {
     for (const status of SLOT_STATUSES) {
-      expect(STATUS_KEY[status], `posts.status* label for ${status}`).toBeTypeOf('string');
+      expect(statusKey(status), `label for ${status}`).toBeTypeOf('string');
     }
   });
 
   it('has a pill style of its own', () => {
     for (const status of SLOT_STATUSES) {
-      expect(STATUS_STYLE[status], `STATUS_STYLE for ${status}`).toBeTypeOf('string');
+      expect(statusStyle(status), `statusStyle for ${status}`).toBeTypeOf('string');
     }
   });
 

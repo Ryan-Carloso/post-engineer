@@ -5,7 +5,6 @@ import { PersonaPageError, PersonaNameField } from '@/app/(main)/persona/persona
 import { PersonaPipelineTemplateField } from '@/app/(main)/persona/persona-page-parts';
 import { PageHeader } from '@/components/ui/page-header';
 import { SparklesIcon } from '@/lib/ui';
-import { PipelinePersonaChip } from '@/app/(main)/persona/pipeline/pipeline-persona-chip';
 import { PipelineSavedChip } from '@/app/(main)/persona/pipeline/pipeline-saved-chip';
 
 const meta = {
@@ -57,23 +56,6 @@ export const NameField: StoryObj = {
     <div style={{ maxWidth: 420 }}>
       <NameFieldDemo />
     </div>
-  ),
-};
-
-export const PersonaChip: StoryObj = {
-  name: 'PipelinePersonaChip',
-  render: () => (
-    <PipelinePersonaChip
-      currentId="ana"
-      currentName="Ana Criadora"
-      label="Trocar persona"
-      hrefFor={(id) => `/personas/${id}/pipeline`}
-      options={[
-        { id: 'ana', name: 'Ana Criadora' },
-        { id: 'bea', name: 'Bea Nova' },
-        { id: 'cida', name: 'Cida Reis' },
-      ]}
-    />
   ),
 };
 

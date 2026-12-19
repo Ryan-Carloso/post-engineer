@@ -6,7 +6,6 @@ import type { TranslationKey } from '@/lib/i18n';
 import { RANGE_MAX_SLOTS, useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
 import type { ScheduledSlot } from '@/lib/api';
 import { useAccessQuery } from '@/lib/access-query';
-import { slotDisplayStatus } from './status';
 import { cn } from '@/lib/utils';
 import { slotToCalendarEvent } from './calendar-adapter';
 import {
@@ -138,8 +137,7 @@ export default function PostsPage() {
   const daySectionRef = useRef<HTMLElement>(null);
   const joins = usePostJoins({ withAccounts: isMobile || dayPanelOpen });
   const accessQuery = useAccessQuery();
-  const hasAccess = accessQuery.data?.active ?? true;
-  const filters = usePostFilters(joins, hasAccess);
+  const filters = usePostFilters(joins);
   const prevActiveRef = useRef<boolean | undefined>(undefined);
 
   const firstWeekday = FIRST_WEEKDAY[locale];
@@ -240,14 +238,10 @@ export default function PostsPage() {
     () =>
       [...slotsByDay.values()].flatMap((slots) =>
         slots.map((slot) =>
-          slotToCalendarEvent(
-            { ...slot, status: slotDisplayStatus(slot.status, hasAccess) },
-            t('posts.unknownTitle'),
-            t('posts.statusAwaitingApproval'),
-          ),
+          slotToCalendarEvent(slot, t('posts.unknownTitle')),
         ),
       ),
-    [slotsByDay, t, hasAccess],
+    [slotsByDay, t],
   );
   const handleRefresh = () => {
     void rangeQuery.refetch();
@@ -279,7 +273,6 @@ export default function PostsPage() {
       isLoading={dayCardsPending}
       slots={selectedSlots}
       joins={joins}
-      hasAccess={hasAccess}
       empty={dayEmptyState}
       accountsError={joins.accountsError}
       onRetryAccounts={joins.refetch}

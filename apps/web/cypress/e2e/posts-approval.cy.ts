@@ -212,21 +212,18 @@ describe('Posts approval calendar', () => {
     }).as('status');
   });
 
-  it('paints awaiting-approval posts amber and filters the calendar to them', () => {
+  it('shows awaiting-approval posts as scheduled', () => {
     visitPosts('/posts');
 
-    cy.get('[aria-label="Legenda do calendário"]', { timeout: 20000 }).should('contain', 'Aguardando aprovação');
-    cy.contains('[data-awaiting-approval="true"]', 'Held video', { timeout: 20000 })
-      .should('have.class', 'bg-event-yellow-bg')
-      .find('.bg-event-yellow-border')
-      .should('exist');
-    cy.contains('[data-awaiting-approval="true"]', 'Held video').find('[data-awaiting-approval-icon]').should('exist');
-    cy.contains('[data-event-id]', 'Ready video').should('not.have.attr', 'data-awaiting-approval');
+    cy.get('[aria-label="Legenda do calendário"]', { timeout: 20000 })
+      .should('contain', 'Agendado')
+      .and('not.contain', 'Aguardando aprovação');
+    cy.contains('[data-event-id]', 'Held video', { timeout: 20000 }).should('not.have.attr', 'data-awaiting-approval');
 
     cy.get('#posts-filter-status').click();
-    cy.contains('[role="option"]', 'Aguardando aprovação').click();
+    cy.contains('[role="option"]', 'Agendado').click();
     cy.contains('[data-event-id]', 'Held video').should('exist');
-    cy.contains('[data-event-id]', 'Ready video').should('not.exist');
+    cy.contains('[data-event-id]', 'Ready video').should('exist');
   });
 });
 

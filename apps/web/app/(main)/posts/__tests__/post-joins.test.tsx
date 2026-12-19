@@ -192,7 +192,7 @@ describe('usePostFilters passes', () => {
     expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
   });
 
-  it('keeps pending and ready on the scheduled filter and leaves awaiting approval out', () => {
+  it('keeps pending and ready on the scheduled filter and includes awaiting approval', () => {
     const { result } = renderHook(() => usePostFilters(makeJoins()));
     act(() => {
       result.current.setStatus('scheduled');
@@ -200,46 +200,22 @@ describe('usePostFilters passes', () => {
 
     expect(result.current.passes(makeSlot({ status: 'pending' }))).toBe(true);
     expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(true);
-    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(true);
     expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
   });
 
-  it('keeps only awaiting-approval posts when that status is selected', () => {
+  it('keeps failed and expired posts on the failed filter', () => {
     const { result } = renderHook(() => usePostFilters(makeJoins()));
     act(() => {
-      result.current.setStatus('awaitingApproval');
+      result.current.setStatus('failed');
     });
 
-    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(true);
-    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
-    expect(result.current.passes(makeSlot({ status: 'publishing' }))).toBe(false);
-    expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
-    expect(result.current.passes(makeSlot({ status: 'failed' }))).toBe(false);
-  });
-
-  it('keeps awaiting approval out of the paused filter when the account is inactive', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins(), false));
-    act(() => {
-      result.current.setStatus('paused');
-    });
-    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(false);
-    act(() => {
-      result.current.setStatus('awaitingApproval');
-    });
-    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'failed' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'expired' }))).toBe(true);
     expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
   });
 
-  it('filters by the status the card shows, so an inactive account reads as paused', () => {
-    const { result } = renderHook(() => usePostFilters(makeJoins(), false));
-    act(() => {
-      result.current.setStatus('paused');
-    });
 
-    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(true);
-    expect(result.current.passes(makeSlot({ status: 'publishing' }))).toBe(true);
-    expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
-  });
 
   it('combines the status filter with the provider and persona predicates', () => {
     const { result } = renderHook(() => usePostFilters(makeJoins()));
@@ -361,11 +337,7 @@ describe('PostFiltersBar', () => {
       'posts.allStatuses',
       'posts.groupPublished',
       'posts.groupScheduled',
-      'posts.groupAwaitingApproval',
       'posts.groupFailed',
-      'posts.groupInProgress',
-      'posts.groupExpired',
-      'posts.groupPaused',
     ]);
   });
 

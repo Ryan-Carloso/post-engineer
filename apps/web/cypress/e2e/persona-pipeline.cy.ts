@@ -138,7 +138,7 @@ describe('Persona — pipeline', () => {
   it('edits the default template and saves it', () => {
     mockPersona({ failSave: false });
     visitPersona();
-    visible('[data-testid="persona-kit-step-pipeline"]').click();
+    cy.get('[data-testid="persona-kit-pipeline"]').scrollIntoView();
     cy.wait('@getPipeline');
     visible('[data-testid="pipeline-canvas"]').scrollIntoView();
     cy.screenshotForUiCoverage('persona-pipeline--graph');
@@ -177,7 +177,7 @@ describe('Persona — pipeline', () => {
   it('saves a valid graph and shows a failure', () => {
     mockPersona({ failSave: false });
     visitPersona();
-    visible('[data-testid="persona-kit-step-pipeline"]').click();
+    cy.get('[data-testid="persona-kit-pipeline"]').scrollIntoView();
     cy.wait('@getPipeline');
     visible('[data-testid="pipeline-save"]').click();
     cy.wait('@putPipeline');

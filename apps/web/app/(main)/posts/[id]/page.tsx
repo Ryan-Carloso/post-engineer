@@ -32,7 +32,6 @@ import type { PublishLink } from '@/lib/publish-links';
 import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
 import { SectionLabel } from '@/components/ui/section-label';
 import { useI18n } from '@/lib/i18n/provider';
-import { useAccessQuery } from '@/lib/access-query';
 import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { PostFailureNotice } from './post-failure-notice';
 import { DetailHeader } from './detail-header';
@@ -52,8 +51,6 @@ export default function PostDetailPage() {
   const id = typeof params.id === 'string' ? params.id : '';
 
   const postQuery = usePostDetailQuery(id);
-  const accessQuery = useAccessQuery();
-  const hasAccess = accessQuery.data?.active ?? true;
   const accountOptions = usePostAccountCards();
 
   const post: PostDetail | null = postQuery.data ?? null;
@@ -101,7 +98,7 @@ export default function PostDetailPage() {
   }
   if (!post) return <DetailNotFound />;
 
-  const statusView = detailStatusView(slot?.status, slot?.dispatch?.nativeYouTubeAt, slotDetail?.schedule.timezone, hasAccess, locale, t);
+  const statusView = detailStatusView(slot?.status, slot?.dispatch?.nativeYouTubeAt, slotDetail?.schedule.timezone, locale, t);
 
   return (
     <BoneyardSkeleton name="post-detail" loading={false} fallback={<PostDetailSkeleton />}>

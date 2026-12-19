@@ -13,7 +13,7 @@ import {
   CALENDAR_GROUP_KEY,
   CALENDAR_GROUP_ORDER,
   CALENDAR_GROUP_PILL,
-  STATUS_KEY,
+  statusKey,
   calendarGroupOf,
 } from '../status';
 
@@ -86,9 +86,9 @@ describe('buildMonthGrid', () => {
 
 describe('calendar groups and day counts', () => {
   it('maps every real slot status to a group', () => {
-    expect(calendarGroupOf('publishing')).toBe('inProgress');
+    expect(calendarGroupOf('publishing')).toBe('scheduled');
     expect(calendarGroupOf('ready')).toBe('scheduled');
-    expect(calendarGroupOf('awaiting_approval')).toBe('awaitingApproval');
+    expect(calendarGroupOf('awaiting_approval')).toBe('scheduled');
     expect(calendarGroupOf('published')).toBe('published');
     expect(calendarGroupOf('failed')).toBe('failed');
   });
@@ -97,7 +97,7 @@ describe('calendar groups and day counts', () => {
     expect(calendarGroupOf('something-new')).toBe('scheduled');
   });
 
-  it('counts failed, published, in progress and scheduled', () => {
+  it('counts failed, published and scheduled', () => {
     expect(
       calendarCounts([
         { status: 'ready' as const },
@@ -106,21 +106,13 @@ describe('calendar groups and day counts', () => {
         { status: 'published' as const },
         { status: 'failed' as const },
       ]),
-    ).toEqual({ published: 1, failed: 1, inProgress: 1, awaitingApproval: 0, scheduled: 2, expired: 0, paused: 0 });
+    ).toEqual({ published: 1, failed: 1, scheduled: 3 });
   });
 });
 
 describe('calendar vocabulary', () => {
   it('lists a failure first everywhere the calendar orders its groups', () => {
-    expect(CALENDAR_GROUP_ORDER).toEqual([
-      'failed',
-      'expired',
-      'published',
-      'inProgress',
-      'paused',
-      'awaitingApproval',
-      'scheduled',
-    ]);
+    expect(CALENDAR_GROUP_ORDER).toEqual(['failed', 'published', 'scheduled']);
   });
 
   it('gives every group a word, an icon and a card pill', () => {
@@ -129,13 +121,12 @@ describe('calendar vocabulary', () => {
       expect(CALENDAR_GROUP_ICON[group]).toBeDefined();
       expect(CALENDAR_GROUP_PILL[group]).not.toBe('');
     }
-    expect(CALENDAR_GROUP_PILL.inProgress).toBe('bg-info-soft text-info');
     expect(CALENDAR_GROUP_PILL.failed).toBe('bg-destructive-soft text-destructive');
   });
 
   it('calls a ready post scheduled on the detail page', () => {
-    expect(STATUS_KEY.ready).toBe('posts.statusScheduled');
-    expect(STATUS_KEY.publishing).toBe('posts.statusPublishing');
+    expect(statusKey('ready')).toBe('posts.groupScheduled');
+    expect(statusKey('publishing')).toBe('posts.groupScheduled');
   });
 });
 

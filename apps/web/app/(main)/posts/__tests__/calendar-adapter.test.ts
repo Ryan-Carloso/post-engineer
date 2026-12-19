@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { AWAITING_APPROVAL_BAR_CLASS, AWAITING_APPROVAL_TINT_CLASS } from '@/components/event-status-mark';
 import { SCHEDULED_POST_STATUSES } from '@/lib/schedule-status';
 import { calendarEntryStyle, slotToCalendarEvent, slotsToCalendarEvents } from '../calendar-adapter';
 import type { ScheduledSlot } from '@/lib/api';
@@ -40,65 +39,23 @@ describe('slotToCalendarEvent', () => {
   it.each([
     ['failed', 'red'],
     ['published', 'green'],
-    ['publishing', 'blue'],
+    ['publishing', 'gray'],
     ['ready', 'gray'],
-    ['expired', 'gray'],
-    ['paused', 'gray'],
+    ['expired', 'red'],
+    ['awaiting_approval', 'gray'],
     ['unknown-status', 'gray'],
-  ] as const)('paints a %s slot %s and ignores an approval note', (status, color) => {
-    expect(slotToCalendarEvent(slot({ status }), 'Unknown title').color).toBe(color);
-    expect(slotToCalendarEvent(slot({ status }), 'Unknown title', 'Awaiting approval').statusNote).toBeUndefined();
-  });
-
-  it('paints awaiting approval yellow and keeps the localized note', () => {
-    const event = slotToCalendarEvent(slot({ status: 'awaiting_approval' }), 'Unknown title', 'Aguardando aprovação');
-    expect(event.color).toBe('yellow');
-    expect(event.statusNote).toBe('Aguardando aprovação');
-  });
-
-  it('omits the note when the caller does not pass one', () => {
-    expect(slotToCalendarEvent(slot({ status: 'awaiting_approval' }), 'Unknown title').statusNote).toBeUndefined();
-    expect(slotToCalendarEvent(slot({ status: 'awaiting_approval' }), 'Unknown title').color).toBe('yellow');
+  ] as const)('paints a %s slot %s without a status note', (status, color) => {
+    const event = slotToCalendarEvent(slot({ status }), 'Unknown title');
+    expect(event.color).toBe(color);
+    expect(event.statusNote).toBeUndefined();
   });
 });
 
 describe('calendarEntryStyle', () => {
-  it('gives only awaiting approval the amber tint, bar and clock', () => {
-    const awaiting = calendarEntryStyle('awaiting_approval');
-    expect(awaiting).toEqual({
-      color: 'yellow',
-      tintClass: AWAITING_APPROVAL_TINT_CLASS,
-      barClass: AWAITING_APPROVAL_BAR_CLASS,
-      showClock: true,
-    });
-    expect(AWAITING_APPROVAL_TINT_CLASS).toBe('bg-event-yellow-bg');
-    expect(AWAITING_APPROVAL_BAR_CLASS).toBe('bg-event-yellow-border');
-
-    let awaitingSeen = 0;
-    for (const status of [...SCHEDULED_POST_STATUSES, 'paused', 'unknown-status']) {
-      const style = calendarEntryStyle(status);
-      if (status === 'awaiting_approval') {
-        awaitingSeen += 1;
-        expect(style).toEqual(awaiting);
-        continue;
-      }
-      expect(style.showClock).toBe(false);
-      expect(style.tintClass).toBe('');
-      expect(style.color).not.toBe('yellow');
+  it('paints every status as scheduled, success or failed only', () => {
+    for (const status of [...SCHEDULED_POST_STATUSES, 'unknown-status']) {
+      expect(['gray', 'green', 'red']).toContain(calendarEntryStyle(status).color);
     }
-    expect(awaitingSeen).toBe(1);
-  });
-
-  it('keeps the other statuses on their existing colors', () => {
-    expect(calendarEntryStyle('published').color).toBe('green');
-    expect(calendarEntryStyle('failed').color).toBe('red');
-    expect(calendarEntryStyle('publishing').color).toBe('blue');
-    expect(calendarEntryStyle('ready').color).toBe('gray');
-    expect(calendarEntryStyle('pending').color).toBe('gray');
-    expect(calendarEntryStyle('generating').color).toBe('gray');
-    expect(calendarEntryStyle('cancelled').color).toBe('gray');
-    expect(calendarEntryStyle('expired').color).toBe('gray');
-    expect(calendarEntryStyle('paused').color).toBe('gray');
   });
 });
 

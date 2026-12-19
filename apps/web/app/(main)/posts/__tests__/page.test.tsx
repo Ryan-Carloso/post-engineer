@@ -349,24 +349,20 @@ describe('PostsPage', () => {
     renderPage();
 
     const held = screen.getByRole('button', { name: /Held topic/ });
-    expect(held).toHaveAttribute('data-awaiting-approval', 'true');
-    expect(held.className).toContain('bg-event-yellow-bg');
-    expect(held.querySelector('.bg-event-yellow-border')).not.toBeNull();
-    expect(held.querySelector('[data-awaiting-approval-icon]')).not.toBeNull();
-    expect(held).toHaveAccessibleName(expect.stringContaining('posts.statusAwaitingApproval'));
+    expect(held).not.toHaveAttribute('data-awaiting-approval');
+    expect(held.querySelector('.bg-event-gray-border')).not.toBeNull();
     const ready = screen.getByRole('button', { name: /Upcoming topic/ });
     expect(ready).not.toHaveAttribute('data-awaiting-approval');
     expect(ready.className).not.toContain('bg-event-yellow-bg');
 
     await user.click(screen.getByLabelText('posts.filterStatus'));
-    await user.click(screen.getByRole('option', { name: 'posts.groupAwaitingApproval' }));
+    await user.click(screen.getByRole('option', { name: 'posts.groupScheduled' }));
 
     expect(screen.getByRole('button', { name: /Held topic/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Upcoming topic/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Upcoming topic/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Published topic/ })).not.toBeInTheDocument();
     await openDay('Saturday, June 1');
     expect(dayPanelCardText('Held topic')).toBeInTheDocument();
-    expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
   });
 
   it('filters slots by status', async () => {
@@ -1431,15 +1427,6 @@ describe('PostsPage access pause', () => {
     isPending: false,
     isError: false,
     refetch: vi.fn(),
-  });
-
-  it('labels a ready slot as paused when the account has no active access', async () => {
-    vi.mocked(useAccessQuery).mockReturnValue(access(false) as never);
-    renderPage();
-    await openDay('Saturday, June 1');
-    const badge = document.querySelector('[data-status="paused"]');
-    expect(badge).not.toBeNull();
-    expect(badge).toHaveTextContent('posts.groupPaused');
   });
 
   it('keeps a ready slot scheduled while access is active', async () => {

@@ -2,7 +2,6 @@ import { Clock } from 'lucide-react';
 import type { CalendarEvent } from '@/components/calendar-types';
 
 export const AWAITING_APPROVAL_TINT_CLASS = 'bg-event-yellow-bg';
-export const AWAITING_APPROVAL_BAR_CLASS = 'bg-event-yellow-border';
 
 export function eventStatusNote(event: Pick<CalendarEvent, 'statusNote'>): string {
   const note = event.statusNote;

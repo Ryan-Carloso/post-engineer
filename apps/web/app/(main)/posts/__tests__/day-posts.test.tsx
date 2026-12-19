@@ -34,7 +34,7 @@ const slot: ScheduledSlot = {
 describe('DayPosts', () => {
   it('shows card skeletons while the month is pending, never the empty state', () => {
     render(
-      <DayPosts isLoading slots={[]} joins={joins} hasAccess empty={<p>empty state</p>} />,
+      <DayPosts isLoading slots={[]} joins={joins} empty={<p>empty state</p>} />,
     );
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText('posts.loadingPosts')).toHaveClass('sr-only');
@@ -43,7 +43,7 @@ describe('DayPosts', () => {
   });
 
   it('renders the empty state for a loaded day without posts', () => {
-    render(<DayPosts isLoading={false} slots={[]} joins={joins} hasAccess empty={<p>empty state</p>} />);
+    render(<DayPosts isLoading={false} slots={[]} joins={joins} empty={<p>empty state</p>} />);
     expect(screen.getByText('empty state')).toBeInTheDocument();
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
@@ -55,7 +55,6 @@ describe('DayPosts', () => {
         isLoading={false}
         slots={[slot]}
         joins={joins}
-        hasAccess
         empty={<p>empty state</p>}
         accountsError
         onRetryAccounts={onRetryAccounts}
@@ -68,7 +67,7 @@ describe('DayPosts', () => {
   });
 
   it('renders one card per slot', () => {
-    render(<DayPosts isLoading={false} slots={[slot]} joins={joins} hasAccess empty={<p>empty state</p>} />);
+    render(<DayPosts isLoading={false} slots={[slot]} joins={joins} empty={<p>empty state</p>} />);
     expect(screen.queryByText('empty state')).not.toBeInTheDocument();
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });

@@ -10,7 +10,6 @@ export function DayPosts({
   isLoading,
   slots,
   joins,
-  hasAccess,
   empty,
   accountsError = false,
   onRetryAccounts,
@@ -18,7 +17,6 @@ export function DayPosts({
   isLoading: boolean;
   slots: ScheduledSlot[];
   joins: PostJoins;
-  hasAccess: boolean;
   empty: ReactNode;
   accountsError?: boolean;
   onRetryAccounts?: () => void;
@@ -45,7 +43,7 @@ export function DayPosts({
       )}
       <div className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
         {slots.map((slot) => (
-          <SlotCard key={slot.id} slot={slot} joins={joins} timeOnly hasAccess={hasAccess} />
+          <SlotCard key={slot.id} slot={slot} joins={joins} timeOnly />
         ))}
       </div>
     </div>

@@ -1,13 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import { PersonaKitHeader, PersonaKitStepAlert, PersonaKitSteps } from '@/app/(main)/personas/[id]/persona-kit';
 import { PersonaCard, PersonasList } from '@/app/(main)/personas/personas-sections';
 import { EmptyState as UiEmptyState } from '@/components/ui/empty-state';
 import { DeletePersonaModal } from '@/app/(main)/personas/delete-persona-modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { SparklesIcon } from '@/lib/ui';
 import type { PersonaRecord } from '@/lib/persona-record';
-import { personaKitProgress } from '@/lib/persona-kit';
 
 const meta = {
   title: 'Pages/Personas',
@@ -42,19 +40,6 @@ const UNBOUND: PersonaRecord = {
   createdAt: '2026-01-02T00:00:00.000Z',
   aiLabel: false,
 };
-
-const PROGRESS = personaKitProgress({
-  hasPhoto: true,
-  hasIdentityCard: true,
-  hasBible: false,
-  linkedPrompts: 2,
-  pipelineValid: true,
-  boundAccounts: 3,
-  publishedPosts: 0,
-});
-
-const KIT_PERSONA = { id: 'persona-ana', name: 'Ana Criadora' };
-const KIT_PERSONAS = [KIT_PERSONA, { id: 'persona-bea', name: 'Bea Nova' }];
 
 export const Header: StoryObj = {
   name: 'PageHeader accent (personas)',
@@ -118,27 +103,4 @@ export const List: StoryObj = {
 export const DeleteModal: StoryObj = {
   name: 'DeletePersonaModal',
   render: () => <DeletePersonaModal persona={BOUND} onClose={() => undefined} onDeleted={() => undefined} />,
-};
-
-export const KitHeader: StoryObj = {
-  name: 'PersonaKitHeader',
-  render: () => <PersonaKitHeader persona={KIT_PERSONA} personas={KIT_PERSONAS} step="identidade" progress={PROGRESS} />,
-};
-
-type KitStepsArgs = { step: 'pipeline' | 'identidade' | 'contas'; inline: boolean };
-export const KitSteps: StoryObj<KitStepsArgs> = {
-  name: 'PersonaKitSteps',
-  args: { step: 'identidade', inline: false },
-  argTypes: {
-    step: { control: 'select', options: ['pipeline', 'identidade', 'contas'] },
-    inline: { control: 'boolean' },
-  },
-  render: ({ step, inline }) => <PersonaKitSteps personaId="persona-ana" step={step} progress={PROGRESS} inline={inline} />,
-};
-
-export const KitStepAlert: StoryObj = {
-  name: 'PersonaKitStepAlert',
-  render: () => (
-    <PersonaKitStepAlert testId="kit-alert-demo" message="Complete sua identidade para continuar." href="/personas/persona-ana/identidade" action="Completar" />
-  ),
 };

@@ -6,13 +6,12 @@ import { formatDateTime } from '@/lib/format-datetime';
 import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError } from '@/components/ui/form-field';
 import type { Locale, TranslationKey } from '@/lib/i18n';
-import { STATUS_KEY, STATUS_STYLE, slotDisplayStatus } from '../status';
+import { statusKey, statusStyle } from '../status';
 
 export function detailStatusView(
   status: string | undefined,
   nativeAt: string | null | undefined,
   timezone: string | undefined,
-  hasAccess: boolean,
   locale: Locale,
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string,
 ): { label: string; style: string } {
@@ -22,13 +21,11 @@ export function detailStatusView(
         network: PROVIDER_LABELS.youtube,
         time: formatDateTime(nativeAt, locale, timezone),
       }),
-      style: STATUS_STYLE.ready,
+      style: statusStyle('ready'),
     };
   }
-  const display = slotDisplayStatus(status ?? 'ready', hasAccess);
-  const key = STATUS_KEY[display] ?? 'posts.statusScheduled';
-  const style = STATUS_STYLE[display];
-  return { label: t(key), style: style === undefined ? STATUS_STYLE.ready : style };
+  const display = status ?? 'ready';
+  return { label: t(statusKey(display)), style: statusStyle(display) };
 }
 
 export const SlotDispatchNotice = ({

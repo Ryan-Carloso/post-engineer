@@ -103,15 +103,10 @@ describe('PipelineCanvas', () => {
     expect(flow.edges[0]).toMatchObject({ label: '3 entram', labelStyle: { fill: '#cbd6e6' } });
   });
 
-  it('toggles the dot grid and snap with the grid mode', () => {
-    const { rerender } = render(<PipelineCanvas {...canvasProps({ showGrid: true })} />);
-    expect(screen.getByTestId('pipeline-dots')).toBeInTheDocument();
-    expect(captured.current?.snapToGrid).toBe(true);
-    expect(captured.current?.snapGrid).toEqual([18, 18]);
-
-    rerender(<PipelineCanvas {...canvasProps({ showGrid: false })} />);
+  it('always lets nodes move freely, with no dot grid or snap', () => {
+    render(<PipelineCanvas {...canvasProps()} />);
     expect(screen.queryByTestId('pipeline-dots')).toBeNull();
-    expect(captured.current?.snapToGrid).toBe(false);
+    expect(captured.current?.snapToGrid).toBeFalsy();
   });
 
   it('reports the zoom percentage and zooms the flow from the single control bar', () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Background, BackgroundVariant, ReactFlow, type Connection, type Edge, type ReactFlowInstance } from '@xyflow/react';
+import { ReactFlow, type Connection, type Edge, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Minus, Plus } from 'lucide-react';
 import { pipelineNodeTypes, type PipelineFlowNode } from './pipeline-flow-node';
@@ -15,7 +15,6 @@ interface PipelineCanvasProps {
   zoomInLabel: string;
   zoomOutLabel: string;
   fitKey?: number;
-  showGrid?: boolean;
   configOpen?: boolean;
   toolbar?: ReactNode;
   onSelect: (id: string | null) => void;
@@ -49,7 +48,6 @@ export function PipelineCanvas({
   zoomInLabel,
   zoomOutLabel,
   fitKey = 0,
-  showGrid = true,
   configOpen = false,
   toolbar,
   onSelect,
@@ -98,8 +96,6 @@ export function PipelineCanvas({
         fitView
         fitViewOptions={{ padding: { ...FIT_PADDING, right: configOpen ? CONFIG_PANEL_WIDTH : FIT_PADDING.right } }}
         minZoom={0.25}
-        snapToGrid={showGrid}
-        snapGrid={[18, 18]}
         nodesDraggable={!disabled}
         nodesConnectable={!disabled}
         elementsSelectable={!disabled}
@@ -133,7 +129,6 @@ export function PipelineCanvas({
         }}
         proOptions={{ hideAttribution: true }}
       >
-        {showGrid ? <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#16204a" /> : null}
       </ReactFlow>
       <div
         data-testid="pipeline-zoom-controls"
