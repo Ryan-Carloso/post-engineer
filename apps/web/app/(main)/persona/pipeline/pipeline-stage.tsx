@@ -81,8 +81,6 @@ interface PipelineStageProps {
   viewMode: PipelineViewMode;
   onViewModeChange: (mode: PipelineViewMode) => void;
   addMenu: ReactNode;
-  legendDirect: string;
-  legendDrive: string;
   children: ReactNode;
 }
 
@@ -111,8 +109,6 @@ export function PipelineStage({
   viewMode,
   onViewModeChange,
   addMenu,
-  legendDirect,
-  legendDrive,
   children,
 }: PipelineStageProps) {
   const [fullscreen, setFullscreen] = useState(false);
@@ -224,13 +220,6 @@ export function PipelineStage({
           </div>
         </div>
       </header>
-      <div
-        data-testid="pipeline-legend"
-        className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 pr-44 text-center text-[11px] text-[#8fa0bd]"
-      >
-        <span>{legendDirect}</span>
-        <span>{legendDrive}</span>
-      </div>
     </div>
   );
 }

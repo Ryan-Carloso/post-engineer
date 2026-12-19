@@ -59,7 +59,7 @@ describe('parseStatusLimit', () => {
 
 const USER_ID = 'user-1';
 
-function mockPostsClient(upcoming: unknown[], recent: unknown[], queue: unknown[] = [], any?: unknown[], awaiting: unknown[] = [], awaitingCount?: number, publishing: unknown[] = [], publishingAny: unknown[] = publishing.length > 0 ? [{ id: 'any-pub' }] : []) {
+function mockPostsClient(upcoming: unknown[], recent: unknown[], queue: unknown[] = [], any?: unknown[], publishing: unknown[] = [], publishingAny: unknown[] = publishing.length > 0 ? [{ id: 'any-pub' }] : []) {
   let limitCalls = 0;
   const chain = {
     select: vi.fn().mockReturnThis(),
@@ -69,14 +69,14 @@ function mockPostsClient(upcoming: unknown[], recent: unknown[], queue: unknown[
     or: vi.fn().mockReturnThis(),
     gte: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
-    limit: vi.fn(async (value?: number) => {
+    limit: vi.fn(async () => {
       const call = limitCalls++;
-      const anyRows = any ?? (upcoming.length > 0 || recent.length > 0 || awaiting.length > 0 ? [{ id: 'any-1' }] : []);
-      const byCall = [upcoming, awaiting.slice(0, value ?? awaiting.length), recent, publishing, anyRows, publishingAny];
+      const anyRows = any ?? (upcoming.length > 0 || recent.length > 0 ? [{ id: 'any-1' }] : []);
+      const byCall = [upcoming, recent, publishing, anyRows, publishingAny];
       return { data: byCall[call] ?? [], error: null };
     }),
     then: (resolve: (value: unknown) => void) =>
-      resolve({ data: queue, error: null, count: awaitingCount ?? awaiting.length }),
+      resolve({ data: queue, error: null }),
   };
   const from = vi.fn(() => chain);
   return { from, chain };
@@ -86,7 +86,7 @@ function mockAuthSession(auth: unknown, error: unknown) {
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth, error } as never);
 }
 
-function mockScopedPostsClient(schedules: Array<{ id: string; persona_id: string | null }>, upcoming: unknown[], recent: unknown[], queue: unknown[] = [], any?: unknown[], awaiting: unknown[] = [], awaitingCount?: number) {
+function mockScopedPostsClient(schedules: Array<{ id: string; persona_id: string | null }>, upcoming: unknown[], recent: unknown[], queue: unknown[] = [], any?: unknown[]) {
   let limitCalls = 0;
   const postsChain = {
     select: vi.fn().mockReturnThis(),
@@ -96,24 +96,14 @@ function mockScopedPostsClient(schedules: Array<{ id: string; persona_id: string
     or: vi.fn().mockReturnThis(),
     gte: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
-    limit: vi.fn(async (value?: number) => {
+    limit: vi.fn(async () => {
       const call = limitCalls++;
-      return {
-        data:
-          call === 0
-            ? upcoming
-            : call === 1
-              ? awaiting.slice(0, value ?? awaiting.length)
-              : call === 2
-                ? recent
-                : call === 4
-                  ? (any ?? (upcoming.length > 0 || recent.length > 0 || awaiting.length > 0 ? [{ id: 'any-1' }] : []))
-                  : [],
-        error: null,
-      };
+      const anyRows = any ?? (upcoming.length > 0 || recent.length > 0 ? [{ id: 'any-1' }] : []);
+      const byCall = [upcoming, recent, [], anyRows, []];
+      return { data: byCall[call] ?? [], error: null };
     }),
     then: (resolve: (value: unknown) => void) =>
-      resolve({ data: queue, error: null, count: awaitingCount ?? awaiting.length }),
+      resolve({ data: queue, error: null }),
   };
   const schedulesChain = {
     select: vi.fn().mockReturnThis(),
@@ -167,28 +157,7 @@ describe('GET auth', () => {
         postUrl: `https://example.com/posts/${slot.id}`,
       })),
       hasAnyPost: true,
-      awaitingCount: 0,
     });
-  });
-
-  it('keeps far-future awaiting slots when nearer ready slots fill the limit', async () => {
-    const ready = [
-      { id: 'up-1', slot_at: '2026-09-24T10:00:00Z', status: 'ready', title: 'First', schedule_id: 's1', error: null, published_at: null },
-      { id: 'up-2', slot_at: '2026-09-24T11:00:00Z', status: 'ready', title: 'Second', schedule_id: 's1', error: null, published_at: null },
-    ];
-    const awaiting = [
-      { id: 'aw-1', slot_at: '2026-10-24T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },
-    ];
-    const client = mockPostsClient(ready, [], [], [], awaiting);
-    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await GET(new Request('https://example.com/api/schedule/status?limit=2'));
-
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(ListPostsResponseSchema.safeParse(body).success).toBe(true);
-    expect(body.upcoming.map((slot: { id: string }) => slot.id)).toEqual(['up-1', 'up-2', 'aw-1']);
   });
 
   it('builds postUrl from the public app URL, not the proxy request origin', async () => {
@@ -230,7 +199,6 @@ describe('GET auth', () => {
         postUrl: `https://example.com/posts/${slot.id}`,
       })),
       hasAnyPost: true,
-      awaitingCount: 0,
     });
   });
 
@@ -272,7 +240,6 @@ describe('GET auth', () => {
         postUrl: `https://example.com/posts/${slot.id}`,
       })),
       hasAnyPost: true,
-      awaitingCount: 0,
     });
   });
 
@@ -311,7 +278,6 @@ describe('GET auth', () => {
         postUrl: `https://example.com/posts/${slot.id}`,
       })),
       hasAnyPost: true,
-      awaitingCount: 0,
     });
   });
 
@@ -354,7 +320,7 @@ describe('GET auth', () => {
 
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
+    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
   });
 
   it('returns empty lists for a scoped key with no allowed schedules', async () => {
@@ -369,7 +335,7 @@ describe('GET auth', () => {
 
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
+    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
     expect(client.from).not.toHaveBeenCalledWith('scheduled_posts');
   });
 });
@@ -388,7 +354,7 @@ describe('hasAnyPost', () => {
 
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: true, awaitingCount: 0 });
+    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: true });
   });
 
   it('is false when the account has no posts at all', async () => {
@@ -400,7 +366,7 @@ describe('hasAnyPost', () => {
 
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
+    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
   });
 });
 
@@ -433,24 +399,23 @@ describe('GET query contracts', () => {
     return calls.filter(([column]) => column === 'schedule_id');
   }
 
-  it('queries scheduled_posts six times, each scoped by the caller user id', async () => {
+  it('queries scheduled_posts five times, each scoped by the caller user id', async () => {
     const client = await getWithLimit(null);
     const fromCalls: unknown[][] = client.from.mock.calls;
-    expect(fromCalls).toHaveLength(7);
+    expect(fromCalls).toHaveLength(5);
     expect(fromCalls.every(([table]) => table === 'scheduled_posts')).toBe(true);
     const eqCalls: unknown[][] = client.chain.eq.mock.calls;
-    expect(eqCalls).toHaveLength(7);
+    expect(eqCalls).toHaveLength(5);
     expect(eqCalls.every(([column, value]) => column === 'user_id' && value === USER_ID)).toBe(true);
   });
 
-  it('filters upcoming, recent, publishing and count queries by status', async () => {
+  it('filters upcoming, recent, publishing and existence queries by status', async () => {
     const client = await getWithLimit(null);
     const inCalls = client.chain.in.mock.calls;
     expect(inCalls).toContainEqual(['status', ['ready']]);
-    expect(inCalls).toContainEqual(['status', ['awaiting_approval']]);
     expect(inCalls).toContainEqual(['status', ['published', 'failed', 'expired']]);
     expect(inCalls).toContainEqual(['status', ['publishing']]);
-    expect(inCalls.filter(([column]: unknown[]) => column === 'status')).toHaveLength(6);
+    expect(inCalls.filter(([column]: unknown[]) => column === 'status')).toHaveLength(4);
   });
 
   it('selects the documented columns on every query', async () => {
@@ -475,7 +440,7 @@ describe('GET query contracts', () => {
       ([column, options]) =>
         column === 'slot_at' && (options as { ascending?: boolean } | null)?.ascending === false,
     );
-    expect(ascending).toHaveLength(3);
+    expect(ascending).toHaveLength(2);
     expect(descending).toHaveLength(1);
   });
 
@@ -487,13 +452,12 @@ describe('GET query contracts', () => {
 
   it('applies the parsed limit to the paginated lists, and 1 to the existence row', async () => {
     const client = await getWithLimit('5');
-    expect(client.chain.limit).toHaveBeenCalledTimes(6);
+    expect(client.chain.limit).toHaveBeenCalledTimes(5);
     expect(client.chain.limit).toHaveBeenNthCalledWith(1, 5);
     expect(client.chain.limit).toHaveBeenNthCalledWith(2, 5);
     expect(client.chain.limit).toHaveBeenNthCalledWith(3, 5);
-    expect(client.chain.limit).toHaveBeenNthCalledWith(4, 5);
+    expect(client.chain.limit).toHaveBeenNthCalledWith(4, 1);
     expect(client.chain.limit).toHaveBeenNthCalledWith(5, 1);
-    expect(client.chain.limit).toHaveBeenNthCalledWith(6, 1);
   });
 
   it('does not filter by schedule id for unscoped callers', async () => {
@@ -510,7 +474,7 @@ describe('GET query contracts', () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const response = await GET(new Request('https://example.com/api/schedule/status'));
     expect(response.status).toBe(200);
-    expect(scheduleIdFilters(client.postsChain)).toHaveLength(7);
+    expect(scheduleIdFilters(client.postsChain)).toHaveLength(5);
     expect(client.schedulesChain.select).toHaveBeenCalledWith('id, persona_id');
   });
 
@@ -542,7 +506,7 @@ describe('GET query contracts', () => {
       order: vi.fn().mockReturnThis(),
       limit: vi.fn(async () => {
         const call = limitCalls++;
-        return { data: call === 3 ? [publishingRow] : [], error: null };
+        return { data: call === 2 ? [publishingRow] : [], error: null };
       }),
       then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
     };
@@ -574,7 +538,7 @@ describe('GET query contracts', () => {
   });
 
   it('reports hasPublishing when an ordinary publishing slot is hidden from upcoming', async () => {
-    const client = mockPostsClient([], [], [], undefined, [], undefined, [], [{ id: 'pub-any' }]);
+    const client = mockPostsClient([], [], [], undefined, [], [{ id: 'pub-any' }]);
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const response = await GET(new Request('https://example.com/api/schedule/status'));
@@ -611,7 +575,7 @@ describe('GET query contracts', () => {
       order: vi.fn().mockReturnThis(),
       limit: vi.fn(async () => {
         const call = limitCalls++;
-        return { data: call === 3 ? [publishingRow] : [], error: null };
+        return { data: call === 2 ? [publishingRow] : [], error: null };
       }),
       then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
     };
@@ -669,7 +633,7 @@ describe('GET query contracts', () => {
       order: vi.fn().mockReturnThis(),
       limit: vi.fn(async () => {
         const call = limitCalls++;
-        return { data: call === 3 ? [publishingRow] : [], error: null };
+        return { data: call === 2 ? [publishingRow] : [], error: null };
       }),
       then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
     };
@@ -709,7 +673,7 @@ describe('GET query contracts', () => {
       order: vi.fn().mockReturnThis(),
       limit: vi.fn(async () => {
         const call = limitCalls++;
-        return { data: call === 0 ? upcomingRows : call === 3 ? publishingRows : [], error: null };
+        return { data: call === 0 ? upcomingRows : call === 2 ? publishingRows : [], error: null };
       }),
       then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
     };
@@ -722,29 +686,12 @@ describe('GET query contracts', () => {
     expect(body.upcoming.map((slot: { id: string }) => slot.id)).toEqual(['up-1', 'pub-1']);
   });
 
-  it('lists awaiting_approval slots in upcoming, including an expired one', async () => {
-    const awaiting = [
-      { id: 'aw-1', slot_at: '2026-09-20T10:00:00Z', status: 'awaiting_approval', title: 'Expired hold', schedule_id: 's1', error: null, published_at: null },
-      { id: 'aw-2', slot_at: '2026-09-25T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },
-    ];
-    const client = mockPostsClient([], [], [], undefined, awaiting);
-    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await GET(new Request('https://example.com/api/schedule/status'));
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(ListPostsResponseSchema.safeParse(body).success).toBe(true);
-    expect(body.upcoming.map((slot: { id: string }) => slot.id)).toEqual(['aw-1', 'aw-2']);
-    expect(body.upcoming[0].status).toBe('awaiting_approval');
-  });
-
-  it('serves awaiting_approval descriptions and signed media previews in upcoming', async () => {
-    const awaiting = [
+  it('serves ready descriptions and signed media previews in upcoming', async () => {
+    const ready = [
       {
         id: 'aw-1',
         slot_at: '2026-09-25T10:00:00Z',
-        status: 'awaiting_approval',
+        status: 'ready',
         title: 'Held',
         description: 'Edited outside.',
         schedule_id: 's1',
@@ -755,7 +702,7 @@ describe('GET query contracts', () => {
         media_content_type: 'image/jpeg',
       },
     ];
-    const client = mockPostsClient([], [], [], undefined, awaiting);
+    const client = mockPostsClient(ready, []);
     const mediaClient = {
       ...client,
       storage: {
@@ -786,12 +733,12 @@ describe('GET query contracts', () => {
     expect(body.upcoming[0].media_content_type).toBeUndefined();
   });
 
-  it('resolves awaiting upload previews with one batched video_uploads query', async () => {
-    const awaiting = [
+  it('resolves ready upload previews with one batched video_uploads query', async () => {
+    const ready = [
       {
         id: 'aw-1',
         slot_at: '2026-09-25T10:00:00Z',
-        status: 'awaiting_approval',
+        status: 'ready',
         title: 'Held 1',
         schedule_id: 's1',
         error: null,
@@ -803,7 +750,7 @@ describe('GET query contracts', () => {
       {
         id: 'aw-2',
         slot_at: '2026-09-26T10:00:00Z',
-        status: 'awaiting_approval',
+        status: 'ready',
         title: 'Held 2',
         schedule_id: 's1',
         error: null,
@@ -815,7 +762,7 @@ describe('GET query contracts', () => {
       {
         id: 'aw-3',
         slot_at: '2026-09-27T10:00:00Z',
-        status: 'awaiting_approval',
+        status: 'ready',
         title: 'Held 3 (duplicate ref)',
         schedule_id: 's1',
         error: null,
@@ -825,7 +772,7 @@ describe('GET query contracts', () => {
         media_content_type: 'video/mp4',
       },
     ];
-    const client = mockPostsClient([], [], [], undefined, awaiting);
+    const client = mockPostsClient(ready, []);
     const uploadsIn = vi.fn(async () => ({
       data: [
         { id: '11111111-1111-4111-8111-111111111111', storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: USER_ID, status: 'ready' },
@@ -863,7 +810,7 @@ describe('GET query contracts', () => {
   });
 
 
-  it('serves media with its uploadId on ready, publishing and recent rows, not only awaiting ones', async () => {
+  it('serves media with its uploadId on ready, publishing and recent rows, in one pass', async () => {
     const uploadRefBySlot = new Map([
       ['up-1', '11111111-1111-4111-8111-111111111111'],
       ['pub-1', '22222222-2222-4222-8222-222222222222'],
@@ -888,8 +835,6 @@ describe('GET query contracts', () => {
       [uploadRow('re-1', 'published'), uploadRow('re-2', 'failed')],
       [],
       undefined,
-      [],
-      undefined,
       [uploadRow('pub-1', 'publishing')],
     );
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
@@ -910,51 +855,16 @@ describe('GET query contracts', () => {
       expect(slot.media_expires_at).toBeUndefined();
     }
     const selects = client.chain.select.mock.calls.map((call) => String(call[0]));
-    expect(selects.filter((select) => select.includes('media_ref')).length).toBeGreaterThanOrEqual(4);
+    expect(selects.filter((select) => select.includes('media_ref')).length).toBeGreaterThanOrEqual(3);
   });
 
-  it('counts every awaiting_approval slot even when the list is capped', async () => {
-    const awaiting = [
-      { id: 'aw-1', slot_at: '2026-09-25T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },
-      { id: 'aw-2', slot_at: '2026-09-26T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },
-    ];
-    const client = mockPostsClient([], [], [], undefined, awaiting);
-    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await GET(new Request('https://example.com/api/schedule/status?limit=1'));
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(ListPostsResponseSchema.safeParse(body).success).toBe(true);
-    expect(body.upcoming).toHaveLength(1);
-    expect(body.awaitingCount).toBe(2);
-    expect(client.chain.select).toHaveBeenCalledWith('id', { count: 'exact', head: true });
-  });
-
-  it('restricts awaiting_approval slots to the scoped key schedules', async () => {
-    const awaiting = [
-      { id: 'aw-1', slot_at: '2026-09-25T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },
-    ];
-    const client = mockScopedPostsClient([{ id: 's1', persona_id: 'p1' }], [], [], [], undefined, awaiting);
-    mockAuthSession(
-      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['p1'] },
-      null,
-    );
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-
-    const response = await GET(new Request('https://example.com/api/schedule/status'));
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.upcoming.map((slot: { id: string }) => slot.id)).toEqual(['aw-1']);
-    expect(client.postsChain.in).toHaveBeenCalledWith('schedule_id', ['s1']);
-  });
 });
 
 describe('GET personaId filter', () => {
   const PERSONA_ID = '11111111-2222-4333-8444-555555555555';
-  const awaiting = [
-    { id: 'aw-1', slot_at: '2026-09-25T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },
-    { id: 'aw-2', slot_at: '2026-09-26T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },
+  const ready = [
+    { id: 'up-1', slot_at: '2026-09-25T10:00:00Z', status: 'ready', title: 'Next', schedule_id: 's1', error: null, published_at: null },
+    { id: 'up-2', slot_at: '2026-09-26T10:00:00Z', status: 'ready', title: 'Next', schedule_id: 's1', error: null, published_at: null },
   ];
 
   beforeEach(() => {
@@ -966,19 +876,15 @@ describe('GET personaId filter', () => {
     vi.unstubAllEnvs();
   });
 
-  it('restricts rows and the uncapped counts to that persona schedules', async () => {
+  it('restricts rows to that persona schedules', async () => {
     const client = mockScopedPostsClient(
       [
         { id: 's1', persona_id: PERSONA_ID },
         { id: 's2', persona_id: '22222222-3333-4444-8555-666666666666' },
         { id: 's3', persona_id: null },
       ],
+      ready.slice(0, 1),
       [],
-      [],
-      [],
-      undefined,
-      awaiting,
-      2,
     );
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -987,14 +893,13 @@ describe('GET personaId filter', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.upcoming).toHaveLength(1);
-    expect(body.awaitingCount).toBe(2);
     expect(body.hasAnyPost).toBe(true);
     expect(client.postsChain.in).toHaveBeenCalledWith('schedule_id', ['s1']);
     expect(client.postsChain.in).not.toHaveBeenCalledWith('schedule_id', expect.arrayContaining(['s2']));
   });
 
-  it('returns empty counts when a scoped key asks for a persona outside its scope', async () => {
-    const client = mockScopedPostsClient([{ id: 's1', persona_id: PERSONA_ID }], [], [], [], undefined, awaiting, 2);
+  it('returns nothing when a scoped key asks for a persona outside its scope', async () => {
+    const client = mockScopedPostsClient([{ id: 's1', persona_id: PERSONA_ID }], ready, []);
     mockAuthSession(
       { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['33333333-4444-4555-8666-777777777777'] },
       null,
@@ -1004,19 +909,19 @@ describe('GET personaId filter', () => {
     const response = await GET(new Request(`https://example.com/api/schedule/status?personaId=${PERSONA_ID}`));
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toMatchObject({ upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
+    expect(body).toMatchObject({ upcoming: [], recent: [], hasAnyPost: false });
   });
 
   it('matches an uppercase personaId against the lowercase ids Postgres returns', async () => {
     const lower = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-    const client = mockScopedPostsClient([{ id: 's1', persona_id: lower }], [], [], [], undefined, awaiting, 2);
+    const client = mockScopedPostsClient([{ id: 's1', persona_id: lower }], ready, []);
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
 
     const response = await GET(new Request(`https://example.com/api/schedule/status?personaId=${lower.toUpperCase()}`));
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.awaitingCount).toBe(2);
+    expect(body.upcoming.map((slot: { id: string }) => slot.id)).toEqual(['up-1', 'up-2']);
     expect(client.postsChain.in).toHaveBeenCalledWith('schedule_id', ['s1']);
   });
 
@@ -1149,7 +1054,7 @@ describe('GET failure handling', () => {
     const { response, client } = await getScopedWithScheduleResult({ data: null, error: null });
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
+    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
     expect(client.from).not.toHaveBeenCalledWith('scheduled_posts');
   });
 
@@ -1173,7 +1078,7 @@ describe('GET failure handling', () => {
 
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
+    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
   });
 
   it('treats a scoped key with no personas as no allowed schedules', async () => {
@@ -1188,7 +1093,7 @@ describe('GET failure handling', () => {
 
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
+    expect(body).toEqual({ success: true, upcoming: [], recent: [], hasAnyPost: false });
     expect(client.from).not.toHaveBeenCalledWith('scheduled_posts');
   });
 });

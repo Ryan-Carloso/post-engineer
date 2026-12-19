@@ -6,7 +6,6 @@ import { SceneSchema } from './persona-identity-card.js';
 
 import {
   VIDEO_SCRIPT_BODY_MAX,
-  VIDEO_SCRIPT_DECISIONS,
   VIDEO_SCRIPT_HOOK_MAX,
   VIDEO_SCRIPT_NOTE_MAX,
   VIDEO_SCRIPT_SOURCE_EXCERPT_MAX,
@@ -60,11 +59,6 @@ export const ListVideoScriptsQuerySchema = z.strictObject({
   personaId: id.optional(),
 });
 
-export const ReviewVideoScriptBodySchema = z.strictObject({
-  decision: z.enum(VIDEO_SCRIPT_DECISIONS),
-  note: boundedText(VIDEO_SCRIPT_NOTE_MAX).optional(),
-});
-
 export const ReleaseVideoScriptBodySchema = z.strictObject({
   note: boundedText(VIDEO_SCRIPT_NOTE_MAX).optional(),
 });
@@ -84,9 +78,8 @@ const VideoScriptSchema = z.object({
   sources: z.array(VideoScriptSourceSchema),
   sourcesVerifiedAt: z.string().nullable(),
   status: z.enum(VIDEO_SCRIPT_STATUSES),
-  reviewNote: z.string().nullable(),
+  releaseNote: z.string().nullable(),
   createdAt: z.string(),
-  reviewedAt: z.string().nullable(),
   claimedAt: z.string().nullable(),
 });
 export type VideoScript = z.infer<typeof VideoScriptSchema>;
@@ -135,13 +128,6 @@ export const getVideoScript = defineEndpoint({
   method: 'GET',
   path: '/api/scripts/:id',
   response: GetVideoScriptResponseSchema,
-});
-
-export const reviewVideoScript = defineEndpoint({
-  method: 'POST',
-  path: '/api/scripts/:id/review',
-  body: ReviewVideoScriptBodySchema,
-  response: VideoScriptResponseSchema,
 });
 
 export const releaseVideoScript = defineEndpoint({

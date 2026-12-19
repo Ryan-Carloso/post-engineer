@@ -9,7 +9,6 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
   applyRateLimit: vi.fn(async () => null),
 }));
 vi.mock('@/lib/pipeline-items-list', () => ({
-  listGateItemsForOwner: vi.fn(),
   listItemsForOwner: vi.fn(),
 }));
 vi.mock('@/lib/persona-pipeline-store', () => ({
@@ -33,7 +32,7 @@ import { GET, POST } from '../route';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
-import { listGateItemsForOwner, listItemsForOwner } from '@/lib/pipeline-items-list';
+import { listItemsForOwner } from '@/lib/pipeline-items-list';
 import { enqueueItem } from '@/lib/persona-pipeline-store';
 
 const wrapperCallsAtImport = [...vi.mocked(withApiErrorReporting).mock.calls];
@@ -66,7 +65,6 @@ async function bodyOf(response: Response): Promise<Record<string, unknown>> {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(applyRateLimit).mockResolvedValue(null);
-  vi.mocked(listGateItemsForOwner).mockResolvedValue(SENTINEL);
   vi.mocked(listItemsForOwner).mockResolvedValue(SENTINEL);
   vi.mocked(enqueueItem).mockResolvedValue(SENTINEL);
   session();
@@ -88,28 +86,28 @@ describe('error-reporting wrapper options', () => {
 describe('GET /api/pipeline/items', () => {
   it('answers 401 without a session', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: null, error: null } as never);
-    const response = await GET(getRequest('?gate=1'));
+    const response = await GET(getRequest(`?personaId=${PERSONA_ID}`));
     expect(response.status).toBe(401);
   });
 
   it('passes the auth error through', async () => {
     const unauthorized = NextResponse.json({ error: 'nope' }, { status: 401 });
     vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: null, error: unauthorized } as never);
-    expect(await GET(getRequest('?gate=1'))).toBe(unauthorized);
+    expect(await GET(getRequest(`?personaId=${PERSONA_ID}`))).toBe(unauthorized);
   });
 
   it('stops at the rate limit', async () => {
     const limited = NextResponse.json({ error: 'slow down' }, { status: 429 });
     vi.mocked(applyRateLimit).mockResolvedValue(limited);
-    expect(await GET(getRequest('?gate=1'))).toBe(limited);
+    expect(await GET(getRequest(`?personaId=${PERSONA_ID}`))).toBe(limited);
   });
 
   it.each([
-    ['a gate value other than 1', '?gate=2', 'gate'],
-    ['a limit below 1', '?gate=1&limit=0', 'limit'],
-    ['a limit above 100', '?gate=1&limit=101', 'limit'],
-    ['a limit that is not a number', '?gate=1&limit=abc', 'limit'],
-    ['a query field it does not know', '?gate=1&foo=1', 'foo'],
+    ['the removed gate filter', '?gate=1', 'gate'],
+    ['a limit below 1', '?limit=0', 'limit'],
+    ['a limit above 100', '?limit=101', 'limit'],
+    ['a limit that is not a number', '?limit=abc', 'limit'],
+    ['a query field it does not know', '?foo=1', 'foo'],
     ['a missing persona id', '', 'personaId'],
     ['a persona id that is not a uuid', '?personaId=not-a-uuid', 'personaId'],
     ['an unknown item status', `?personaId=${PERSONA_ID}&status=whatever`, 'status'],
@@ -120,24 +118,17 @@ describe('GET /api/pipeline/items', () => {
     expect((await bodyOf(response)).field).toBe(field);
   });
 
-  it('lists the gate items with the default limit', async () => {
-    const response = await GET(getRequest('?gate=1'));
-    expect(response).toBe(SENTINEL);
-    expect(listGateItemsForOwner).toHaveBeenCalledWith(USER_ID, 50, 'GET /api/pipeline/items');
-    expect(listItemsForOwner).not.toHaveBeenCalled();
-  });
-
-  it('lists the gate items with the asked limit', async () => {
-    await GET(getRequest('?gate=1&limit=100'));
-    expect(listGateItemsForOwner).toHaveBeenCalledWith(USER_ID, 100, 'GET /api/pipeline/items');
+  it('lists with the default limit', async () => {
+    await GET(getRequest(`?personaId=${PERSONA_ID}`));
+    expect(listItemsForOwner).toHaveBeenCalledWith(USER_ID, { personaId: PERSONA_ID, status: null, nodeId: null, limit: 50 }, 'GET /api/pipeline/items');
   });
 
   it('lists the items of a persona with the filters it received', async () => {
-    const response = await GET(getRequest(`?personaId=${PERSONA_ID}&status=ready&nodeId=approve-cut&limit=5`));
+    const response = await GET(getRequest(`?personaId=${PERSONA_ID}&status=ready&nodeId=edit&limit=5`));
     expect(response).toBe(SENTINEL);
     expect(listItemsForOwner).toHaveBeenCalledWith(
       USER_ID,
-      { personaId: PERSONA_ID, status: 'ready', nodeId: 'approve-cut', limit: 5 },
+      { personaId: PERSONA_ID, status: 'ready', nodeId: 'edit', limit: 5 },
       'GET /api/pipeline/items',
     );
   });

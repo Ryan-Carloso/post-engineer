@@ -64,7 +64,6 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
         key: 'pe_live_1234567890abcdef1234567890abcdef',
         keyPrefix: 'pe_live_12345678...',
         personaIds: null,
-        approvalMode: 'approval',
         createdAt: new Date().toISOString(),
       },
     }).as('createApiKey');
@@ -98,7 +97,6 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
             name: 'Production Server',
             keyPrefix: 'pe_live_prod1234...',
             personaIds: null,
-            approvalMode: 'approval',
             createdAt: '2026-09-18T10:00:00.000Z',
             lastUsedAt: null,
             revokedAt: null,
@@ -126,7 +124,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.wait('@revokeApiKey');
   });
 
-  it('edits the personas and pipeline gate hint of an active key', () => {
+  it('edits the personas of an active key', () => {
     cy.intercept('GET', '/api/persona/list', {
       statusCode: 200,
       body: {
@@ -144,7 +142,6 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
             name: 'Production Server',
             keyPrefix: 'pe_live_prod1234...',
             personaIds: ['11111111-1111-4111-8111-111111111111'],
-            approvalMode: 'approval',
             createdAt: '2026-09-18T10:00:00.000Z',
             lastUsedAt: null,
             revokedAt: null,
@@ -161,7 +158,6 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.get('[data-testid="manage-keys"] summary', { timeout: 15_000 }).scrollIntoView().click();
     cy.get('[data-testid="edit-key-btn-key-1"]').filter(':visible').click();
     cy.get('[data-testid="edit-api-key-form"]').should('be.visible');
-    cy.get('[data-testid="api-key-pipeline-gate"]').should('be.visible');
     cy.get('[data-testid="save-api-key-btn"]').click();
     cy.wait('@updateApiKey').its('request.body').should('deep.equal', {
       name: 'Production Server',

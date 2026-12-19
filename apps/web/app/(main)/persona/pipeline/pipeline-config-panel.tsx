@@ -53,13 +53,6 @@ function NodeRecipeSection({
     mcpInstallSnippet: buildMcpInstallSnippet(locale),
     locale,
   });
-  if (selected.type === 'human_approval') {
-    return (
-      <p data-testid="pipeline-gate-note" className="text-[11px] leading-4 text-[#a8b6dc]">
-        {t('personaPipeline.setupRecipeGateOwnerOnly')}
-      </p>
-    );
-  }
   if (stepRecipe === null) return null;
   return (
     <div className="space-y-2">

@@ -20,6 +20,5 @@ export const PIPELINE_LABEL_MAX = 60;
 const PIPELINE_SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
 export const PIPELINE_DEFAULT_SLUG = 'default';
 export const PipelineSlugSchema = z.string().regex(PIPELINE_SLUG, 'must be a short slug');
-export type PipelineDecision = 'approve' | 'reject';
 
 export const PipelineNameSchema = plainText(1, PIPELINE_LABEL_MAX);

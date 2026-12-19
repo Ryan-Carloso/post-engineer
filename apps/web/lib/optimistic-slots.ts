@@ -9,7 +9,6 @@ interface ScheduleStatusCache {
   upcoming: ScheduledSlot[];
   recent: ScheduledSlot[];
   hasAnyPost: boolean;
-  awaitingCount?: number;
   hasPublishing?: boolean;
 }
 
@@ -98,7 +97,6 @@ function patchStatusCache(
   remove: boolean,
 ): ScheduleStatusCache | undefined {
   if (current === undefined) return current;
-  let awaitingDelta = 0;
   let changed = false;
   const patchList = (slots: ScheduledSlot[]): ScheduledSlot[] => {
     const next: ScheduledSlot[] = [];
@@ -109,12 +107,7 @@ function patchStatusCache(
       }
       changed = true;
       const patched = patchListSlot(slot, slotId, patch, remove);
-      if (patched === null) {
-        if (slot.status === 'awaiting_approval') awaitingDelta -= 1;
-        continue;
-      }
-      if (slot.status === 'awaiting_approval' && patched.status !== 'awaiting_approval') awaitingDelta -= 1;
-      next.push(patched);
+      if (patched !== null) next.push(patched);
     }
     return next;
   };
@@ -127,9 +120,6 @@ function patchStatusCache(
     upcoming,
     recent,
     hasPublishing: current.hasPublishing === true || listedPublishing ? true : current.hasPublishing,
-    awaitingCount: current.awaitingCount === undefined
-      ? undefined
-      : Math.max(0, current.awaitingCount + awaitingDelta),
   };
 }
 

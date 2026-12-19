@@ -10,7 +10,7 @@ import {
 import { defaultPersonaPipelineGraph } from './persona-pipeline-default.js';
 import { PromptKindSchema, type PromptKind } from './prompts.js';
 
-export const PIPELINE_TEMPLATE_SLUGS = ['default', 'auto', 'review-first'] as const;
+export const PIPELINE_TEMPLATE_SLUGS = ['default'] as const;
 
 export type PipelineTemplateSlug = (typeof PIPELINE_TEMPLATE_SLUGS)[number];
 
@@ -76,74 +76,9 @@ export function promptKindForBotRole(botRole: string): PromptKind {
   return kind === undefined ? 'general' : kind;
 }
 
-export function deriveTemplateGraph(
-  graph: PersonaPipelineGraph,
-  removeNodeIds: readonly string[],
-): PersonaPipelineGraph {
-  const removed = new Set(removeNodeIds);
-  const forwardIn = (id: string) => graph.edges.filter((e) => e.kind === 'forward' && e.target === id);
-  const forwardOut = (id: string) => graph.edges.filter((e) => e.kind === 'forward' && e.source === id);
-
-  function resolvePredecessor(id: string): string {
-    let current = id;
-    const seen = new Set<string>([current]);
-    for (;;) {
-      const incoming = forwardIn(current);
-      if (incoming.length !== 1) {
-        throw new Error(`deriveTemplateGraph: node ${id} has ${incoming.length} forward incoming edges (need exactly 1)`);
-      }
-      const source = incoming[0]?.source;
-      if (source === undefined) throw new Error(`deriveTemplateGraph: node ${id} predecessor missing`);
-      if (!removed.has(source)) return source;
-      if (seen.has(source)) throw new Error(`deriveTemplateGraph: forward cycle through ${id}`);
-      seen.add(source);
-      current = source;
-    }
-  }
-
-  function resolveSuccessor(id: string): string {
-    let current = id;
-    const seen = new Set<string>([current]);
-    for (;;) {
-      const outgoing = forwardOut(current);
-      if (outgoing.length !== 1) {
-        throw new Error(`deriveTemplateGraph: node ${id} has ${outgoing.length} forward outgoing edges (need exactly 1)`);
-      }
-      const target = outgoing[0]?.target;
-      if (target === undefined) throw new Error(`deriveTemplateGraph: node ${id} successor missing`);
-      if (!removed.has(target)) return target;
-      if (seen.has(target)) throw new Error(`deriveTemplateGraph: forward cycle through ${id}`);
-      seen.add(target);
-      current = target;
-    }
-  }
-
-  const bridges: PersonaPipelineGraph['edges'] = [];
-  const bridgeIds = new Set<string>();
-  for (const node of graph.nodes) {
-    if (!removed.has(node.id)) continue;
-    const pred = resolvePredecessor(node.id);
-    const succ = resolveSuccessor(node.id);
-    const id = `${pred}-${succ}`;
-    if (bridgeIds.has(id)) continue;
-    bridgeIds.add(id);
-    bridges.push({ id, source: pred, target: succ, kind: 'forward' });
-  }
-
-  const nodes = graph.nodes.filter((n) => !removed.has(n.id));
-  const edges = [
-    ...graph.edges.filter((e) => !removed.has(e.source) && !removed.has(e.target)),
-    ...bridges,
-  ];
-  const parsed = parsePersonaPipelineGraph({ nodes, edges });
-  if (!parsed.ok) throw new Error(`deriveTemplateGraph: derived graph invalid: ${parsed.error}`);
-  return parsed.value;
-}
-
 function rosterFor(graph: PersonaPipelineGraph): PipelineRosterEntry[] {
   const entries: PipelineRosterEntry[] = [];
   for (const node of graph.nodes) {
-    if (node.type === 'human_approval') continue;
     const definition = ROLE_DEFINITIONS[node.config.botRole];
     if (definition === undefined) {
       throw new Error(`persona-pipeline-templates: no role definition for botRole ${node.config.botRole} (${node.id})`);
@@ -161,45 +96,19 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-const baseGraph = defaultPersonaPipelineGraph();
-
-function buildTemplate(
-  slug: PipelineTemplateSlug,
-  name: string,
-  description: string,
-  removeNodeIds: readonly string[],
-): PipelineTemplate {
-  const graph = removeNodeIds.length === 0 ? baseGraph : deriveTemplateGraph(baseGraph, removeNodeIds);
-  const parsed = parsePersonaPipelineGraph(graph);
-  if (!parsed.ok) throw new Error(`persona-pipeline-templates: template ${slug} invalid: ${parsed.error}`);
+function buildTemplate(slug: PipelineTemplateSlug, name: string, description: string): PipelineTemplate {
+  const graph = defaultPersonaPipelineGraph();
   return PipelineTemplateSchema.parse({
     slug,
     name,
     description,
-    graph: parsed.value,
-    roles: rosterFor(parsed.value),
+    graph,
+    roles: rosterFor(graph),
   });
 }
 
 export const PIPELINE_TEMPLATES: Readonly<Record<PipelineTemplateSlug, PipelineTemplate>> = deepFreeze({
-  default: buildTemplate(
-    'default',
-    'Default pipeline',
-    'Ideation, idea approval gate, generation, edit approval gate, scheduling',
-    [],
-  ),
-  auto: buildTemplate(
-    'auto',
-    'Auto',
-    'No human gates: idea, generate, edit, schedule',
-    ['approve-idea', 'approve-cut'],
-  ),
-  'review-first': buildTemplate(
-    'review-first',
-    'Review first',
-    'Approve the idea before generation spend, then generate, edit and schedule',
-    ['approve-cut'],
-  ),
+  default: buildTemplate('default', 'Default pipeline', 'Ideation, generation, editing, scheduling'),
 });
 
 interface StructuralNode {
@@ -225,7 +134,6 @@ function structuralForm(graph: PersonaPipelineGraph): string {
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
   const edges: StructuralEdge[] = graph.edges
-    .filter((edge) => edge.kind === 'forward')
     .map((edge) => ({ source: edge.source, target: edge.target, kind: edge.kind }))
     .sort((a, b) => `${a.source}->${a.target}:${a.kind}`.localeCompare(`${b.source}->${b.target}:${b.kind}`));
   return JSON.stringify({ nodes, edges });

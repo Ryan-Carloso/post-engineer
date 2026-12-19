@@ -5,27 +5,16 @@ import { BaseEdge, EdgeLabelRenderer, getBezierPath, type EdgeProps } from '@xyf
 
 const LABEL_LIFT_PX = 14;
 
-function buildEdgePath(bezierPath: string, sourceX: number, sourceY: number, targetX: number, targetY: number, bow: number): string {
-  if (bow === 0) return bezierPath;
-  const span = targetX - sourceX;
-  return `M ${sourceX},${sourceY} C ${sourceX + span * 0.35},${sourceY + bow} ${targetX - span * 0.35},${targetY + bow} ${targetX},${targetY}`;
+function labelOffset(horizontal: boolean): { x: number; y: number } {
+  return horizontal ? { x: 0, y: -LABEL_LIFT_PX } : { x: LABEL_LIFT_PX, y: 0 };
 }
 
-function labelOffset(reject: boolean, horizontal: boolean, bow: number, sourceX: number, targetX: number): { x: number; y: number } {
-  const liftX = horizontal ? 0 : LABEL_LIFT_PX;
-  const liftY = horizontal ? -LABEL_LIFT_PX : 0;
-  const bowLift = bow === 0 ? 0 : bow * 0.55;
-  const bowExtra = reject && horizontal ? bow * 0.3 : 0;
-  const rejectX = reject ? (targetX - sourceX) * 0.16 : 0;
-  return { x: liftX + rejectX, y: liftY + bowLift + bowExtra };
-}
-
-function labelStyle(reject: boolean, selected: boolean | undefined): CSSProperties {
+function labelStyle(selected: boolean | undefined): CSSProperties {
   return {
     position: 'absolute',
     background: '#0b1322',
-    border: `1px solid ${reject ? '#5b2a2a' : '#26324a'}`,
-    color: reject ? '#f87171' : '#cbd6e6',
+    border: '1px solid #26324a',
+    color: '#cbd6e6',
     borderRadius: 999,
     padding: '3px 8px',
     fontSize: 10.5,
@@ -50,10 +39,8 @@ function PipelineEdge({
   targetPosition,
   label,
   style,
-  data,
   selected,
 }: EdgeProps) {
-  const reject = data?.kind === 'reject';
   const [bezierPath, labelX, labelY] = getBezierPath({
     sourceX,
     sourceY,
@@ -63,18 +50,16 @@ function PipelineEdge({
     targetPosition,
   });
   const horizontal = Math.abs(targetX - sourceX) >= Math.abs(targetY - sourceY);
-  const bow = reject && horizontal ? 46 : 0;
-  const edgePath = buildEdgePath(bezierPath, sourceX, sourceY, targetX, targetY, bow);
-  const offset = labelOffset(reject, horizontal, bow, sourceX, targetX);
+  const offset = labelOffset(horizontal);
   return (
     <>
-      <BaseEdge id={id} path={edgePath} style={style} />
+      <BaseEdge id={id} path={bezierPath} style={style} />
       {label === undefined || label === null ? null : (
         <EdgeLabelRenderer>
           <div
             className="nodrag nopan"
             style={{
-              ...labelStyle(reject, selected),
+              ...labelStyle(selected),
               transform: `translate(-50%, -50%) translate(${labelX + offset.x}px, ${labelY + offset.y}px)`,
             }}
           >

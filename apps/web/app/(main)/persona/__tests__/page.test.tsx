@@ -191,24 +191,6 @@ describe('app/(main)/persona/page — create', () => {
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/personas/p-1/pipeline'));
   });
 
-  it('shows a visible pipeline template select with default preselected and submits the chosen template', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    act(() => seedBoundAccount());
-    const select = screen.getByTestId('persona-pipeline-template');
-    expect(select).toBeInTheDocument();
-    expect(screen.getByText('personaPipeline.templateLabel')).toBeInTheDocument();
-    expect(select).toHaveTextContent('personaPipeline.templateNameDefault');
-    await user.click(select);
-    await user.click(await screen.findByRole('option', { name: /personaPipeline\.templateNameAuto/ }));
-    expect(usePersonaStore.getState().pipelineTemplate).toBe('auto');
-    await user.type(screen.getByLabelText('persona.name'), 'Ana');
-    await user.click(screen.getByRole('button', { name: 'persona.submit' }));
-    await waitFor(() => expect(createPersona).toHaveBeenCalledTimes(1));
-    const formData = vi.mocked(createPersona).mock.calls[0]?.[0] as FormData;
-    expect(formData.get('pipelineTemplate')).toBe('auto');
-  });
-
   it('goes to the persona list when the server answers without an id', async () => {
     const user = userEvent.setup();
     vi.mocked(createPersona).mockResolvedValue({ success: true } as never);

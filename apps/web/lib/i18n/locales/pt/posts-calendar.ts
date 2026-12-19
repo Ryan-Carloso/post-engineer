@@ -26,7 +26,6 @@ export const postsCalendarStrings = {
     groupPublished: 'Publicado',
     groupFailed: 'Falhou',
     groupScheduled: 'Agendado',
-    groupAwaitingApproval: 'Aguardando aprovação',
     calendarLegend: 'Legenda do calendário',
     groupInProgress: 'Em andamento',
     groupExpired: 'Expirado',

@@ -324,7 +324,7 @@ export { deleteSlot, updateSlotTitle, useDeleteSlotMutation, useUpdateSlotMutati
 export type { ScheduledSlot, SlotRow } from './schedule-status';
 
 export function useScheduleStatusQuery(limit?: number) {
-  return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; awaitingCount?: number; hasPublishing?: boolean }>({
+  return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; hasPublishing?: boolean }>({
     queryKey: ['schedule-status', limit ?? 'default'],
     queryFn: () => fetchScheduleStatus(limit),
     refetchOnWindowFocus: true,

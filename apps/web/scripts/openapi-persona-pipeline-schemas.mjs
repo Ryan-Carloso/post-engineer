@@ -1,7 +1,7 @@
 export function personaPipelineOperationSchemas({ success, object, str, int }) {
   const bool = { type: 'boolean' };
-  const node = { type: 'object', additionalProperties: true, description: 'A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine.' };
-  const edge = { type: 'object', additionalProperties: true, description: 'A pipeline edge: id, source, target and kind forward or reject.' };
+  const node = { type: 'object', additionalProperties: true, description: 'A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine.' };
+  const edge = { type: 'object', additionalProperties: true, description: 'A pipeline edge: id, source, target and kind forward.' };
   const graph = {
     nodes: { type: 'array', items: node },
     edges: { type: 'array', items: edge },
@@ -31,9 +31,9 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
   const template = {
     type: 'object',
     nullable: true,
-    description: 'The catalog template this graph matches (default, auto or review-first), derived by matchPipelineTemplate and never stored; null for a custom graph. roles projects each claimable node role and its suggested prompt kind.',
+    description: 'The catalog template this graph matches (default), derived by matchPipelineTemplate and never stored; null for a custom graph. roles projects each claimable node role and its suggested prompt kind.',
     properties: {
-      slug: { type: 'string', enum: ['default', 'auto', 'review-first'] },
+      slug: { type: 'string', enum: ['default'] },
       name: str,
       roles: {
         type: 'array',
@@ -54,10 +54,10 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       extraResponses: { 403: 'This API key cannot access this persona.', 404: 'Pipeline not found.' },
     },
     'PUT /api/persona/pipeline': {
-      description: 'Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on. An API key cannot remove or demote a gated default pipeline; only the owner session can.',
+      description: 'Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label) are refused. Items already in flight keep the version they started on.',
       request: object({ personaId: str, ...pipelineMeta, ...graph }, ['personaId', 'nodes', 'edges']),
       response: success({ ...pipelineMeta, version: int, template, ...graph }),
-      extraResponses: { 400: 'The graph is invalid.', 403: 'This API key cannot access this persona, or the save would remove the owner gate.', 404: 'Persona not found.' },
+      extraResponses: { 400: 'The graph is invalid.', 403: 'This API key cannot access this persona.', 404: 'Persona not found.' },
     },
     'POST /api/pipeline/items': {
       description: 'Put an item on the start node of the latest version of one pipeline. The deprecated text field still queues one payload of the same name.',
@@ -70,7 +70,7 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       request: object({ personaId: str, nodeId: str, pipeline: slug }, ['personaId', 'nodeId']),
       response: success({ item: { ...item, nullable: true } }),
       extraResponses: {
-        403: 'This API key cannot access this persona, or the node is a human approval gate that only the owner decides.',
+        403: 'This API key cannot access this persona.',
         409: 'The claim lost a race.',
       },
     },
@@ -86,7 +86,7 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
         ['itemId', 'claimToken'],
       ),
       response: success({ item }),
-      extraResponses: { 403: 'This API key cannot access this persona, or the item waits at a gate only the owner decides.', 409: 'The item is no longer claimed by this token.' },
+      extraResponses: { 403: 'This API key cannot access this persona.', 409: 'The item is no longer claimed by this token.' },
     },
   };
 }

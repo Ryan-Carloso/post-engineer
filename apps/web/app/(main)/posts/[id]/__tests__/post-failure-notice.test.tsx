@@ -10,7 +10,7 @@ vi.mock('@/lib/i18n/provider', () => ({
 }));
 
 const retryState = vi.hoisted(() => ({ isPending: false, isError: false, mutate: vi.fn() }));
-vi.mock('@/lib/api-approval', () => ({
+vi.mock('@/lib/api-slot-retry', () => ({
   useRetrySlotMutation: () => retryState,
 }));
 const replaceState = vi.hoisted(() => ({ isPending: false, isError: false, mutate: vi.fn() }));

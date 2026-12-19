@@ -20,7 +20,6 @@ import { logger } from '@/lib/logger';
 import { verifySources } from '@/lib/video-scripts/verify-sources';
 import { GET, POST } from '../route';
 import { GET as GET_ONE } from '../[id]/route';
-import { POST as REVIEW } from '../[id]/review/route';
 import { POST as RELEASE } from '../[id]/release/route';
 import { POST as CLAIM } from '../claim/route';
 
@@ -44,10 +43,9 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     scene: SCENE,
     sources: SOURCES,
     sources_verified_at: VERIFIED_AT,
-    status: 'draft',
-    review_note: null,
+    status: 'ready',
+    release_note: null,
     created_at: '2026-11-29T00:00:00.000Z',
-    reviewed_at: null,
     claimed_at: null,
     ...overrides,
   };
@@ -113,13 +111,13 @@ describe('POST /api/scripts', () => {
     expect(fake.queries).toHaveLength(0);
   });
 
-  it('saves a draft for an owned persona with the caller as owner', async () => {
+  it('saves a ready script for an owned persona with the caller as owner', async () => {
     const fake = useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }], video_scripts: [{ data: row(), error: null }] } });
     const response = await POST(request('/api/scripts', 'POST', NEW_SCRIPT));
     expect(response.status).toBe(201);
     expect(await json(response)).toMatchObject({
       success: true,
-      script: { id: SCRIPT, status: 'draft', scene: SCENE, promptVersionId: null, sources: SOURCES, sourcesVerifiedAt: VERIFIED_AT },
+      script: { id: SCRIPT, status: 'ready', scene: SCENE, promptVersionId: null, sources: SOURCES, sourcesVerifiedAt: VERIFIED_AT },
     });
     expect(verifySources).toHaveBeenCalledWith(SOURCES);
     const insert = fake.queries.find((query) => query.table === 'video_scripts')?.calls.find((call) => call[0] === 'insert');
@@ -184,7 +182,7 @@ describe('POST /api/scripts', () => {
 
   it('refuses an unknown field before any read', async () => {
     const fake = useSupabase({});
-    const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, status: 'approved' }));
+    const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, status: 'ready' }));
     expect(response.status).toBe(400);
     expect(await json(response)).toMatchObject({ error: 'body: unknown field' });
     expect(fake.queries).toHaveLength(0);
@@ -243,14 +241,14 @@ describe('GET /api/scripts', () => {
 
   it('filters by status and persona', async () => {
     const fake = useSupabase({ results: { video_scripts: [{ data: [], error: null }] } });
-    await GET(request(`/api/scripts?status=approved&personaId=${PERSONA}`, 'GET'));
-    expect(fake.queries[0]?.calls).toContainEqual(['eq', 'status', 'approved']);
+    await GET(request(`/api/scripts?status=ready&personaId=${PERSONA}`, 'GET'));
+    expect(fake.queries[0]?.calls).toContainEqual(['eq', 'status', 'ready']);
     expect(fake.queries[0]?.calls).toContainEqual(['eq', 'persona_id', PERSONA]);
   });
 
   it('refuses an unknown query parameter', async () => {
     useSupabase({});
-    const response = await GET(request('/api/scripts?state=draft', 'GET'));
+    const response = await GET(request('/api/scripts?state=ready', 'GET'));
     expect(response.status).toBe(400);
   });
 
@@ -272,9 +270,9 @@ describe('GET /api/scripts', () => {
 });
 
 describe('GET /api/scripts/[id]', () => {
-  it('renders the image prompt from the persona card copied at approval', async () => {
+  it('renders the image prompt from the persona card copied at claim', async () => {
     const card = { version: 3, identity: { description: 'green eyes; square jaw.' } };
-    useSupabase({ results: { video_scripts: [{ data: row({ status: 'approved', persona_card: card }), error: null }] } });
+    useSupabase({ results: { video_scripts: [{ data: row({ status: 'ready', persona_card: card }), error: null }] } });
     const body = await json(await GET_ONE(request(`/api/scripts/${SCRIPT}`, 'GET'), params(SCRIPT)));
     const script = body.script as Record<string, unknown>;
     expect(script.imagePrompt).toContain('green eyes; square jaw.');
@@ -282,7 +280,7 @@ describe('GET /api/scripts/[id]', () => {
     expect(script).not.toHaveProperty('persona_card');
   });
 
-  it('has no image prompt before approval', async () => {
+  it('has no image prompt before the claim', async () => {
     useSupabase({ results: { video_scripts: [{ data: row({ persona_card: null }), error: null }] } });
     const body = await json(await GET_ONE(request(`/api/scripts/${SCRIPT}`, 'GET'), params(SCRIPT)));
     expect((body.script as Record<string, unknown>).imagePrompt).toBeNull();
@@ -303,107 +301,32 @@ describe('GET /api/scripts/[id]', () => {
   });
 });
 
-describe('POST /api/scripts/[id]/review', () => {
-  it('approves through review_video_script', async () => {
-    const fake = useSupabase({
-      results: { video_scripts: [{ data: row(), error: null }] },
-      rpc: { review_video_script: { data: [row({ status: 'approved' })], error: null } },
-    });
-    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'approve' }), params(SCRIPT));
-    expect(response.status).toBe(200);
-    expect(fake.rpcCalls[0]).toEqual({
-      fn: 'review_video_script',
-      args: { p_user_id: USER, p_script_id: SCRIPT, p_decision: 'approve', p_note: null },
-    });
-  });
-
-  it.each([
-    ['an API key', { isApiKey: true, personaIds: null }],
-    ['an OAuth MCP connection', { isOAuth: true }],
-  ])('refuses an approval from %s without calling the function', async (_label, auth) => {
-    signIn(auth);
-    const fake = useSupabase({ results: { video_scripts: [{ data: row(), error: null }] } });
-    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'approve' }), params(SCRIPT));
-    expect(response.status).toBe(403);
-    expect(await json(response)).toMatchObject({ code: 'SCRIPT_APPROVAL_OWNER_ONLY', field: 'decision' });
-    expect(fake.rpcCalls).toHaveLength(0);
-  });
-
-  it('lets an owner-gated pipeline reject', async () => {
-    signIn({ isApiKey: true, personaIds: null });
-    const fake = useSupabase({
-      results: { video_scripts: [{ data: row(), error: null }] },
-      rpc: { review_video_script: { data: [row({ status: 'rejected', review_note: 'no source for the claim' })], error: null } },
-    });
-    const response = await REVIEW(
-      request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'reject', note: 'no source for the claim' }),
-      params(SCRIPT),
-    );
-    expect(response.status).toBe(200);
-    expect(fake.rpcCalls[0]?.args).toMatchObject({ p_decision: 'reject' });
-  });
-
-  it.each([
-    ['no sources', { sources: [] }],
-    ['sources that were never verified', { sources_verified_at: null }],
-  ])('refuses to approve a script with %s', async (_label, overrides) => {
-    const fake = useSupabase({ results: { video_scripts: [{ data: row(overrides), error: null }] } });
-    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'approve' }), params(SCRIPT));
-    expect(response.status).toBe(409);
-    expect(await json(response)).toMatchObject({ code: 'SCRIPT_SOURCES_MISSING' });
-    expect(fake.rpcCalls).toHaveLength(0);
-  });
-
-  it('answers 409 when the script left the reviewable states', async () => {
-    useSupabase({
-      results: { video_scripts: [{ data: row({ status: 'in_production' }), error: null }] },
-      rpc: { review_video_script: { data: [], error: null } },
-    });
-    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'reject', note: 'no' }), params(SCRIPT));
-    expect(response.status).toBe(409);
-    expect(await json(response)).toMatchObject({ code: 'SCRIPT_STATE_CONFLICT' });
-  });
-
-  it('answers 404 for an unknown script without calling the function', async () => {
-    const fake = useSupabase({ results: { video_scripts: [{ data: null, error: null }] } });
-    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'approve' }), params(SCRIPT));
-    expect(response.status).toBe(404);
-    expect(fake.rpcCalls).toHaveLength(0);
-  });
-
-  it('refuses an unknown decision', async () => {
-    useSupabase({});
-    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'publish' }), params(SCRIPT));
-    expect(response.status).toBe(400);
-  });
-});
-
 describe('POST /api/scripts/[id]/release', () => {
-  it('puts an in-production script back to approved with the note', async () => {
+  it('puts an in-production script back to ready with the note', async () => {
     const fake = useSupabase({
-      results: { video_scripts: [{ data: row({ status: 'in_production' }), error: null }, { data: [row({ status: 'approved', review_note: 'wrong persona' })], error: null }] },
+      results: { video_scripts: [{ data: row({ status: 'in_production' }), error: null }, { data: [row({ status: 'ready', release_note: 'wrong persona' })], error: null }] },
     });
     const response = await RELEASE(request(`/api/scripts/${SCRIPT}/release`, 'POST', { note: 'wrong persona' }), params(SCRIPT));
     expect(response.status).toBe(200);
     const update = fake.queries[1]?.calls;
-    expect(update).toContainEqual(['update', { status: 'approved', claimed_at: null, review_note: 'wrong persona' }]);
+    expect(update).toContainEqual(['update', { status: 'ready', claimed_at: null, release_note: 'wrong persona' }]);
     expect(update).toContainEqual(['eq', 'status', 'in_production']);
   });
 
-  it('puts an in-production script back to approved without a note', async () => {
+  it('puts an in-production script back to ready without a note', async () => {
     const fake = useSupabase({
-      results: { video_scripts: [{ data: row({ status: 'in_production' }), error: null }, { data: [row({ status: 'approved' })], error: null }] },
+      results: { video_scripts: [{ data: row({ status: 'in_production' }), error: null }, { data: [row({ status: 'ready' })], error: null }] },
     });
     const response = await RELEASE(request(`/api/scripts/${SCRIPT}/release`, 'POST', {}), params(SCRIPT));
     expect(response.status).toBe(200);
-    expect(fake.queries[1]?.calls).toContainEqual(['update', { status: 'approved', claimed_at: null }]);
+    expect(fake.queries[1]?.calls).toContainEqual(['update', { status: 'ready', claimed_at: null }]);
   });
 
   it('answers 409 when the script is not in production', async () => {
-    useSupabase({ results: { video_scripts: [{ data: row({ status: 'approved' }), error: null }, { data: [], error: null }] } });
+    useSupabase({ results: { video_scripts: [{ data: row({ status: 'ready' }), error: null }, { data: [], error: null }] } });
     const response = await RELEASE(request(`/api/scripts/${SCRIPT}/release`, 'POST', {}), params(SCRIPT));
     expect(response.status).toBe(409);
-    expect(await json(response)).toMatchObject({ error: 'The script is approved, so this change is not allowed.' });
+    expect(await json(response)).toMatchObject({ error: 'The script is ready, so this change is not allowed.' });
   });
 });
 

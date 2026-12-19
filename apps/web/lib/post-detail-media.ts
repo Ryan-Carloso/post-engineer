@@ -11,7 +11,7 @@ import { MEDIA_MIN_REMAINING_MS } from './polling';
 type SlotMediaWithUpload = SlotMedia & { uploadId: string | null };
 
 const SIGNED_URL_TTL_SECONDS = 48 * 60 * 60;
-const PREVIEW_STATUSES = new Set(['ready', 'publishing', 'awaiting_approval', 'failed']);
+const PREVIEW_STATUSES = new Set(['ready', 'publishing', 'failed']);
 const THUMBNAIL_STATUSES = new Set([...PREVIEW_STATUSES, 'published']);
 
 export interface SlotMediaRow {

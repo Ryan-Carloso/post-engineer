@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
+import { PROVIDER_LABEL_KEYS } from '@/components/provider-icon';
 import AppLogo from '@/components/ui/app-logo';
 import { Button } from '@/components/ui/button';
 import { InlineFieldError } from '@/components/ui/form-field';
@@ -27,7 +27,7 @@ export function NotFoundView({ signedIn: signedInProp }: { signedIn?: boolean })
   const { t } = useI18n();
   const { copied, failed, copy } = useCopyText();
   const prompt = t('notFound.agentPrompt');
-  const networks = PUBLIC_PROVIDERS.map((provider) => t(PROVIDER_BRANDS[provider].labelKey)).join(', ');
+  const networks = PUBLIC_PROVIDERS.map((provider) => t(PROVIDER_LABEL_KEYS[provider])).join(', ');
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-8 px-4 py-16 text-center">

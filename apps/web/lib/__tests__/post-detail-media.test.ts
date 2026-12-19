@@ -74,7 +74,7 @@ function fakeBatchService(options: {
   return { service, createSignedUrl, storageFrom, from, select, inFn, eqFn };
 }
 
-function batchUploadRow(ref: string, status = 'awaiting_approval') {
+function batchUploadRow(ref: string, status = 'ready') {
   return { media_kind: 'upload', media_ref: ref, media_content_type: 'video/mp4', status };
 }
 
@@ -142,19 +142,19 @@ describe('resolveSlotMedia', () => {
     expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4', uploadId: UPLOAD_ID });
   });
 
-  it('signs the stored file of an awaiting_approval upload slot', async () => {
+  it('signs the stored file of a ready upload slot', async () => {
     const { service, storageFrom } = fakeService({
       upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'ready' },
     });
-    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'awaiting_approval' });
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'ready' });
     expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: UPLOAD_ID });
     expect(storageFrom).toHaveBeenCalledWith('videos');
   });
 
-  it('signs a scheduled image of an awaiting_approval slot', async () => {
+  it('signs a scheduled image of a ready slot', async () => {
     const { service, storageFrom } = fakeService({});
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
-      media_kind: 'image', media_ref: 'scheduled-media/user-1/pic.jpg', media_content_type: 'image/jpeg', status: 'awaiting_approval',
+      media_kind: 'image', media_ref: 'scheduled-media/user-1/pic.jpg', media_content_type: 'image/jpeg', status: 'ready',
     });
     expect(media).toEqual({ kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg', uploadId: null });
     expect(storageFrom).toHaveBeenCalledWith('uploads');
@@ -266,7 +266,7 @@ describe('resolveCustomThumbnailUrl', () => {
     await expect(resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', THUMB_ROW)).resolves.toBe('https://signed.test/thumb.jpg');
     const awaiting = fakeService({ upload: OWNED_THUMB, signedUrl: 'https://signed.test/thumb.jpg' });
     await expect(
-      resolveCustomThumbnailUrl(awaiting.service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'awaiting_approval' }),
+      resolveCustomThumbnailUrl(awaiting.service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'ready' }),
     ).resolves.toBe('https://signed.test/thumb.jpg');
   });
 
@@ -413,7 +413,7 @@ describe('resolveSlotMediaBatch', () => {
           media_kind: 'image',
           media_ref: 'scheduled-media/user-1/../user-2/x.jpg',
           media_content_type: 'image/jpeg',
-          status: 'awaiting_approval',
+          status: 'ready',
         },
       },
     ]);
@@ -436,12 +436,12 @@ describe('resolveSlotMediaBatch', () => {
       media_kind: 'image',
       media_ref: 'scheduled-media/user-1/pic.jpg',
       media_content_type: 'image/jpeg',
-      status: 'awaiting_approval',
+      status: 'ready',
     };
     const media = await resolveSlotMediaBatch(service, 'user-1', [
       { slotId: 'slot-1', row: imageRow },
       { slotId: 'slot-2', row: { ...imageRow } },
-      { slotId: 'slot-3', row: { media_kind: null, media_ref: null, media_content_type: null, status: 'awaiting_approval' } },
+      { slotId: 'slot-3', row: { media_kind: null, media_ref: null, media_content_type: null, status: 'ready' } },
     ]);
     expect(media).toEqual([
       { kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg', uploadId: null },

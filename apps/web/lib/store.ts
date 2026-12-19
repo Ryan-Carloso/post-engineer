@@ -16,7 +16,7 @@ import {
   identityCardFormValue,
   sameIdentityCardText,
 } from '@/lib/persona-identity-card-form';
-import type { PipelineTemplateSlug } from '@/lib/contracts/persona-pipeline-templates';
+import { PIPELINE_DEFAULT_SLUG } from '@/lib/contracts/persona-pipeline';
 
 function emptySelection(): Record<SocialProvider, string[]> {
   const selection = {} as Record<SocialProvider, string[]>;
@@ -153,7 +153,6 @@ export const useUploadStore = create<UploadFormState>()(
 interface PersonaFormState {
   name: string;
   aiLabel: boolean;
-  pipelineTemplate: PipelineTemplateSlug;
   photo: File | null;
   storedPhotoUrl: string | null;
   result: CreatePersonaResult | null;
@@ -174,7 +173,6 @@ interface PersonaFormState {
   setLoadedPublishingAccounts: (accounts: PersonaDefaultAccounts) => void;
   setName: (value: string) => void;
   setAiLabel: (value: boolean) => void;
-  setPipelineTemplate: (value: PipelineTemplateSlug) => void;
   setPhoto: (file: File | null) => void;
   setStoredPhotoUrl: (url: string | null) => void;
   setResult: (result: CreatePersonaResult | null) => void;
@@ -186,7 +184,6 @@ interface PersonaFormState {
 const initialPersonaState = {
   name: '',
   aiLabel: false,
-  pipelineTemplate: 'default' as PipelineTemplateSlug,
   photo: null,
   storedPhotoUrl: null,
   result: null,
@@ -204,7 +201,6 @@ export const usePersonaStore = create<PersonaFormState>()(
     ...initialPersonaState,
     setName: (name) => set({ name }),
     setAiLabel: (aiLabel) => set({ aiLabel }),
-    setPipelineTemplate: (pipelineTemplate) => set({ pipelineTemplate }),
     setPhoto: (photo) => set({ photo }),
     setStoredPhotoUrl: (storedPhotoUrl) => set({ storedPhotoUrl }),
     setResult: (result) => set({ result }),
@@ -227,7 +223,7 @@ export const usePersonaStore = create<PersonaFormState>()(
       formData.append('name', s.name.trim());
       formData.append('publishingAccounts', JSON.stringify(s.publishingAccounts));
       formData.append('aiLabel', String(s.aiLabel));
-      formData.append('pipelineTemplate', s.pipelineTemplate);
+      formData.append('pipelineTemplate', PIPELINE_DEFAULT_SLUG);
       if (s.photo) formData.append('photo', s.photo);
       const identityCard = identityCardFormValue(s.identityCardDraft, s.identityCardLoaded);
       if (identityCard !== null) formData.append('identityCard', identityCard);

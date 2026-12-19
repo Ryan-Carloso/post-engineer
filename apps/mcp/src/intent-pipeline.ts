@@ -81,7 +81,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
     server,
     'pipeline_posts_write',
     actionDescription(
-      'Work the per-persona pipeline queue. enqueue: put a payload on the start node of a pipeline. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: hand in the finished work as items with the claimToken from claim; one item moves the claimed item itself and N items fan out into N children on the next step. A human_approval gate is decided by the owner on the site, never by a key: claim at a gate returns 403. enqueue and claim take a pipeline slug and fall back to the default pipeline. A key scoped to another persona returns 403 and nothing moves. To read the queue, use pipeline_posts (action: queue).',
+      'Work the per-persona pipeline queue. enqueue: put a payload on the start node of a pipeline. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: hand in the finished work as items with the claimToken from claim; one item moves the claimed item itself and N items fan out into N children on the next step. enqueue and claim take a pipeline slug and fall back to the default pipeline. A key scoped to another persona returns 403 and nothing moves. To read the queue, use pipeline_posts (action: queue).',
       PIPELINE_WRITE_SPECS,
     ),
     PIPELINE_WRITE_SPECS,

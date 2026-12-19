@@ -197,9 +197,7 @@ export async function savePipeline(
     p_is_default: target.isDefault,
     p_nodes: graph.nodes,
     p_edges: graph.edges,
-    p_machine: caller.machine,
   });
-  if (saved.error?.code === 'PT403') return gateOwnerOnly(route);
   if (saved.error) return sqlFailure(route, saved.error, ERROR_CODES.PERSONA_NOT_FOUND);
   const row = firstRow(saved.data);
   if (!isRecord(row) || typeof row.version !== 'number') {
@@ -255,14 +253,6 @@ function pipelineFailure(error: RpcError | null, route: string): NextResponse | 
   });
 }
 
-function gateOwnerOnly(route: string): NextResponse {
-  return apiErrorResponse(403, 'Only the owner decides a gate: approve it on the site.', {
-    route,
-    code: ERROR_CODES.PIPELINE_GATE_OWNER_ONLY,
-    field: 'nodeId',
-  });
-}
-
 export async function enqueueItem(
   caller: PipelineCaller,
   personaId: string,
@@ -281,19 +271,6 @@ export async function enqueueItem(
   return oneItem(route, result.data, result.error, 'missing');
 }
 
-async function gateNode(
-  caller: PipelineCaller,
-  personaId: string,
-  slug: string | null,
-  nodeId: string,
-  route: string,
-): Promise<boolean | NextResponse> {
-  const stored = await loadStoredPipeline(caller, personaId, slug, route);
-  if (stored instanceof NextResponse) return stored;
-  if (stored === null || !Array.isArray(stored.nodes)) return false;
-  return stored.nodes.some((node) => isRecord(node) && node.id === nodeId && node.type === 'human_approval');
-}
-
 export async function claimItem(
   caller: PipelineCaller,
   personaId: string,
@@ -307,17 +284,10 @@ export async function claimItem(
     p_persona_id: personaId,
     p_slug: slug,
     p_node_id: nodeId,
-    p_machine: caller.machine,
     p_now: now,
   });
   const missing = pipelineFailure(result.error, route);
   if (missing !== null) return missing;
-  if (result.error?.code === 'PT403') return gateOwnerOnly(route);
-  if (caller.machine && (result.data === null || (Array.isArray(result.data) && result.data.length === 0))) {
-    const gate = await gateNode(caller, personaId, slug, nodeId, route);
-    if (gate instanceof NextResponse) return gate;
-    if (gate) return gateOwnerOnly(route);
-  }
   return oneItem(route, result.data, result.error, 'null');
 }
 
@@ -342,9 +312,7 @@ export async function submitItems(
     p_item_id: itemId,
     p_items: items,
     p_now: now,
-    p_machine: caller.machine,
     p_claim_token: claimToken,
   });
-  if (result.error?.code === 'PT403') return gateOwnerOnly(route);
   return oneItem(route, submittedRow(result.data, itemId), result.error, 'missing');
 }

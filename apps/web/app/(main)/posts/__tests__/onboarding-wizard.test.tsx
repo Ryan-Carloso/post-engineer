@@ -45,7 +45,7 @@ vi.mock('@/lib/i18n/provider', () => ({
         'onboarding.step5AccountMissing': 'Connect an account to publish',
         'onboarding.step5NextPost': 'Next: create the first post',
         'onboarding.step5NextAgent': 'Optional: connect your agent through MCP',
-        'onboarding.step5ApprovalNote': 'A scheduled post publishes at its scheduled time. With approval on for the key, nothing publishes until you approve.',
+        'onboarding.step5PublishNote': 'A scheduled post publishes on its own at its scheduled time.',
         'onboarding.step5OpenSource': 'It is open source. Like it? Star it on GitHub.',
         'onboarding.step5ConnectAccount': 'Connect an account now',
         'onboarding.step5DoLater': 'Close for now',

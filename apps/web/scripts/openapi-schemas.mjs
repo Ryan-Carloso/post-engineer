@@ -28,7 +28,7 @@ const personaFields = { ...personaCardFormFields,
   name: { type: 'string', description: 'Required on create.' },
   photoUploadId: { type: 'string', format: 'uuid', description: 'Optional. The uploadId of a completed persona photo upload (POST /api/persona/photo-upload-url, PUT, then complete). A photo file in the form is refused.' },
   publishingAccounts: { type: 'string', description: 'Create only: JSON object of account ids per provider.' },
-  pipelineTemplate: { type: 'string', enum: ['default', 'auto', 'review-first'], description: 'Create only: catalog template slug for the saved pipeline written at creation. Optional for older clients; when omitted the legacyPipelineTemplate adapter resolves the default template. New code always sends an explicit choice.' },
+  pipelineTemplate: { type: 'string', enum: ['default'], description: 'Create only: catalog template slug for the saved pipeline written at creation. Optional for older clients; when omitted the legacyPipelineTemplate adapter resolves the default template. New code always sends an explicit choice.' },
 };
 const multipart = 'multipart/form-data';
 const personaIdQuery = [{ name: 'personaId', required: true }];

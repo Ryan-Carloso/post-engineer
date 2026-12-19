@@ -18,16 +18,8 @@ export interface PipelineItemView {
   status: PipelineItemStatus;
   claimExpiresAt: string | null;
   claimToken: string | null;
-  loopCount: number;
-  rejectComments: unknown[];
   output: unknown;
   createdAt: string;
-}
-
-export interface PipelineGateItem extends PipelineItemView {
-  pipelineSlug: string | null;
-  nodeLabel: string | null;
-  overdue: boolean;
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -43,7 +35,7 @@ function presentPipelineItem(value: unknown): PipelineItemView | null {
   if (typeof value.id !== 'string' || typeof value.persona_id !== 'string' || typeof value.node_id !== 'string') return null;
   if (typeof value.pipeline_id !== 'string') return null;
   if (typeof value.pipeline_version !== 'number' || typeof value.status !== 'string' || !isPipelineItemStatus(value.status)) return null;
-  if (typeof value.loop_count !== 'number' || typeof value.created_at !== 'string') return null;
+  if (typeof value.created_at !== 'string') return null;
   const claimExpiresAt = value.claim_expires_at === null || typeof value.claim_expires_at === 'string' ? value.claim_expires_at : null;
   if (value.claim_expires_at !== null && typeof value.claim_expires_at !== 'string') return null;
   const parentItemId = typeof value.parent_item_id === 'string' ? value.parent_item_id : null;
@@ -58,8 +50,6 @@ function presentPipelineItem(value: unknown): PipelineItemView | null {
     status: value.status,
     claimExpiresAt,
     claimToken,
-    loopCount: value.loop_count,
-    rejectComments: Array.isArray(value.reject_comments) ? value.reject_comments : [],
     output: value.output ?? null,
     createdAt: value.created_at,
   };

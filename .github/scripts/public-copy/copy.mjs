@@ -2,7 +2,6 @@ export const FEATURE_I18N_KEYS = {
   personas: 'featurePersonas',
   'persona-bible': 'featureBible',
   'video-pipeline': 'featurePipeline',
-  approval: 'featureApproval',
   metrics: 'featureMetrics',
 };
 
@@ -11,7 +10,6 @@ const README_FEATURES = {
     personas: '**Personas** — one brand or character and its publishing accounts, with an optional identity card for your image prompts.',
     'persona-bible': '**Persona bible** — tone, values and what to avoid, so every script sounds like the same character.',
     'video-pipeline': '**Video pipelines** — bot roles (ideas, script, generate, edit, schedule) with a queue per step. Your bots make the media.',
-    approval: '**Pipeline gates** — optional human approval: nothing publishes until you approve it on the site.',
     metrics: '**Metrics and experiments** — views, engagement, YouTube retention and prompt A/B tests per account.',
   },
 };
@@ -30,7 +28,7 @@ export function assertPublicFeatures(features) {
 
 const README_PIPELINES_SECTION = {
   en: [
-    '**Pipelines** — every persona is born with a pipeline (`default`, `auto` or `review-first`). Agents work each step with `pipeline_posts_write` (`claim`, then `submit` with the claim token); `pipeline_posts (action: queue)` shows what waits.',
+    '**Pipelines** — every persona is born with a pipeline (`default`). Agents work each step with `pipeline_posts_write` (`claim`, then `submit` with the claim token); `pipeline_posts (action: queue)` shows what waits.',
   ],
 };
 

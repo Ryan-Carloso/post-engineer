@@ -16,7 +16,6 @@ import {
   PersonaPageError,
   usePersonaEditForm,
 } from './persona-form-parts';
-import { PersonaPipelineTemplateField } from './persona-page-parts';
 import { PageHeader } from '@/components/ui/page-header';
 import { Card } from '@/components/ui/card';
 import { useI18n } from '@/lib/i18n/provider';
@@ -63,7 +62,6 @@ const PersonaPageContent = () => {
           <PersonaIdentityCardSection personaId={editingPersonaId} />
           <PersonaMemorySection key={`memory-${editingPersonaId ?? 'new'}`} personaId={editingPersonaId} />
           <PersonaPreferencesSection />
-          {editingPersonaId === null ? <PersonaPipelineTemplateField /> : null}
           <PersonaPublishingAccountsSection personaId={editingPersonaId ?? undefined} />
           <PersonaSubmit editId={editId} />
           <PersonaFeedback />

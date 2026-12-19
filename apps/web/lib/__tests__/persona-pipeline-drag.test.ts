@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
-import { addPipelineNode, movePipelineNode, removePipelineEdge, setPipelineRejectTarget } from '@/lib/persona-pipeline-edit';
+import { addPipelineNode, movePipelineNode, removePipelineEdge } from '@/lib/persona-pipeline-edit';
 
 describe('pipeline drag and drop edits', () => {
   it('moves only the dragged node and keeps it inside the contract limits', () => {
@@ -20,17 +20,5 @@ describe('pipeline drag and drop edits', () => {
     const edgeId = graph.edges.find((item) => item.kind === 'forward')?.id ?? '';
     expect(graph.edges.map((item) => item.id)).toContain(edgeId);
     expect(removePipelineEdge(graph, edgeId).edges.map((item) => item.id)).not.toContain(edgeId);
-  });
-
-  it('clears the reject settings when the reject connection is removed', () => {
-    const graph = defaultPersonaPipelineGraph();
-    const target = graph.nodes[0]?.id ?? '';
-    const source = graph.nodes[1]?.id ?? '';
-    const rejecting = setPipelineRejectTarget(graph, source, target);
-    const edgeId = rejecting.edges.find((item) => item.kind === 'reject' && item.source === source)?.id ?? '';
-    expect(rejecting.edges.map((item) => item.id)).toContain(edgeId);
-    const next = removePipelineEdge(rejecting, edgeId);
-    expect(next.nodes.find((node) => node.id === source)?.config.rejectTargetId).toBeUndefined();
-    expect(next.edges.map((item) => item.id)).not.toContain(edgeId);
   });
 });

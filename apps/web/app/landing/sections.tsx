@@ -1,8 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { BookOpen, ChartBar, ShieldCheck, Users, Workflow } from 'lucide-react';
-import { ProviderBrandIcon, PROVIDER_BRANDS } from '@/components/provider-brand-icon';
+import { BookOpen, ChartBar, Users, Workflow } from 'lucide-react';
+import { ProviderIcon, PROVIDER_LABEL_KEYS } from '@/components/provider-icon';
 import { useI18n } from '@/lib/i18n/provider';
 import { whatsappUrl } from '@/lib/public-links';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
@@ -17,7 +17,6 @@ const FEATURE_ICONS: Record<PublicFeature, ReactNode> = {
   personas: <Users className="size-5 text-[#6366f1]" />,
   'persona-bible': <BookOpen className="size-5 text-[#6366f1]" />,
   'video-pipeline': <Workflow className="size-5 text-[#6366f1]" />,
-  approval: <ShieldCheck className="size-5 text-[#6366f1]" />,
   metrics: <ChartBar className="size-5 text-[#6366f1]" />,
 };
 
@@ -25,7 +24,6 @@ const FEATURE_KEYS = {
   personas: { title: 'featurePersonas', hint: 'featurePersonasHint' },
   'persona-bible': { title: 'featureBible', hint: 'featureBibleHint' },
   'video-pipeline': { title: 'featurePipeline', hint: 'featurePipelineHint' },
-  approval: { title: 'featureApproval', hint: 'featureApprovalHint' },
   metrics: { title: 'featureMetrics', hint: 'featureMetricsHint' },
 } as const satisfies Record<PublicFeature, { title: string; hint: string }>;
 
@@ -49,7 +47,7 @@ export function LandingSections(): ReactNode {
   );
 }
 
-export function LandingPlatforms(): ReactNode {
+function LandingPlatforms(): ReactNode {
   const { t } = useI18n();
   return (
     <section className="border-y border-hairline bg-card py-10">
@@ -60,11 +58,11 @@ export function LandingPlatforms(): ReactNode {
         {PUBLIC_PROVIDERS.map((provider) => (
           <span
             key={provider}
-            className="flex items-center gap-2 rounded-2xl bg-surface py-1.5 pr-3.5 pl-1.5 ring-1 ring-hairline"
+            className="flex items-center gap-2 rounded-2xl bg-surface px-3.5 py-3 ring-1 ring-hairline"
           >
-            <ProviderBrandIcon provider={provider} />
+            <ProviderIcon provider={provider} />
             <span className="text-sm font-semibold text-ink-soft">
-              {t(PROVIDER_BRANDS[provider].labelKey)}
+              {t(PROVIDER_LABEL_KEYS[provider])}
             </span>
           </span>
         ))}
@@ -83,7 +81,7 @@ export function LandingPlatforms(): ReactNode {
   );
 }
 
-export function LandingDifferentiators(): ReactNode {
+function LandingDifferentiators(): ReactNode {
   const { t } = useI18n();
   return (
     <section id="features" className="scroll-mt-24 bg-card py-16">

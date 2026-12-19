@@ -3,7 +3,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
-import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
+import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-slot-retry';
 import { Check } from 'lucide-react';
 import {
   usePostDetailQuery,
@@ -39,7 +39,6 @@ import { DetailHeader } from './detail-header';
 import { DetailNotFound } from './detail-not-found';
 import { PostIdSection } from './post-id-section';
 import { FirstCommentSection } from './first-comment-section';
-import { ApprovalSection } from './approval-section';
 import { RouteLoading } from '@/components/ui/route-loading';
 import { DescriptionSection } from './description-section';
 import { NativeAccountsSection } from './native-accounts-section';
@@ -112,9 +111,6 @@ export default function PostDetailPage() {
         celebrating={celebrating}
         statusDetail={slot?.publishedAt ? `${t('posts.publishedAtLabel')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}` : null}
       />
-      {slot && slotDetail && (
-        <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
-      )}
       {slot && slotDetail && (
         <SlotDetail
           slot={slot}
@@ -194,7 +190,7 @@ export const SlotDetail = ({
   const canEdit =
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
   const canDelete =
-    slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired' || slot.status === 'awaiting_approval';
+    slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
   const mutationErrorCopy = deleteSlot.isError ? deleteSlotErrorCopy(deleteSlot.error, t) : null;
   const mutationError = mutationErrorCopy?.headline ?? null;
   const mutationErrorDetail = mutationErrorCopy?.detail ?? null;

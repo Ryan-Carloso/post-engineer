@@ -57,6 +57,8 @@ Every variable, including OAuth apps and hosted services, is described in
 ## Storybook
 
 Run the component stories locally with `pnpm storybook:web` (port 6006).
+Stories cover shared components from `apps/web/components/` only. Pages, page
+sections, page frames and one-off pieces under `apps/web/app/` stay out.
 A static build is published to GitHub Pages on every push to `main` and
 on every pull request that touches `apps/web`:
 

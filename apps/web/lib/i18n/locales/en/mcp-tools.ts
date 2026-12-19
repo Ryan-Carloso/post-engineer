@@ -17,7 +17,7 @@ export const mcpToolDescEn = {
   toolDescPosts: 'Your upcoming and published posts',
   toolDescInsights: 'Post metrics, YouTube retention curves and publish failures',
   toolDescScripts: 'Video scripts: the drafts a prompt wrote, to list and read',
-  toolDescScriptsWrite: 'Write and review video scripts, and take the next approved one',
+  toolDescScriptsWrite: 'Write video scripts, and take the next ready one',
   toolDescExperiments: 'Compare your prompts in each account',
   toolDescPrompts: 'Read prompts and the versions saved for them',
   toolDescPromptsWrite: 'Write prompts: create, change, delete, restore a version and link personas',

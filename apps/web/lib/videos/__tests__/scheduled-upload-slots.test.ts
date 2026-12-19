@@ -38,7 +38,6 @@ describe('listLiveUploadIds', () => {
       'generating',
       'ready',
       'publishing',
-      'awaiting_approval',
     ]);
     expect([...live]).toEqual(['u1', 'u2']);
   });
@@ -64,10 +63,6 @@ describe('listLiveUploadIds', () => {
     expect(LIVE_UPLOAD_SLOT_STATUSES).not.toContain('failed');
     expect(LIVE_UPLOAD_SLOT_STATUSES).not.toContain('cancelled');
     expect(LIVE_UPLOAD_SLOT_STATUSES).not.toContain('expired');
-  });
-
-  it('counts an awaiting-approval post as live so its upload survives the sweep', () => {
-    expect(LIVE_UPLOAD_SLOT_STATUSES).toContain('awaiting_approval');
   });
 
   it('skips the query for an empty batch', async () => {

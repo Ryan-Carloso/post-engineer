@@ -46,13 +46,13 @@ describe('PostAccountsSection', () => {
 
     const instagram = screen.getByRole('group', { name: 'accounts.instagramLabel' });
     expect(within(instagram).getByRole('heading', { name: 'accounts.instagramLabel' })).toBeInTheDocument();
-    expect(within(instagram).getByTestId('provider-brand-instagram')).toBeInTheDocument();
+    expect(within(instagram).getByRole('img', { name: 'instagram' })).toBeInTheDocument();
     expect(within(instagram).getByText('@luna.summer9')).toBeInTheDocument();
 
     const threads = screen.getByRole('group', { name: 'accounts.threadsLabel' });
-    expect(within(threads).getByTestId('provider-brand-threads')).toBeInTheDocument();
+    expect(within(threads).getByRole('img', { name: 'threads' })).toBeInTheDocument();
     expect(within(threads).getByText('@luna.summer9')).toBeInTheDocument();
-    expect(within(threads).queryByTestId('provider-brand-instagram')).toBeNull();
+    expect(within(threads).queryByRole('img', { name: 'instagram' })).toBeNull();
   });
 
 });

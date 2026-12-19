@@ -14,7 +14,7 @@ vi.mock('posthog-js', () => ({
 }));
 
 vi.mock('@/lib/video-scripts-client', () => ({
-  useDraftScriptsQuery: () => ({ data: { scripts: [], truncated: false }, isLoading: false, isError: false }),
+  useReadyScriptsQuery: () => ({ data: { scripts: [], truncated: false }, isLoading: false, isError: false }),
 }));
 vi.mock('@/lib/api', () => ({
   useSchedulesQuery: vi.fn(),
@@ -39,12 +39,6 @@ vi.mock('@/lib/schedule-range', () => ({
   useScheduleRangeQuery: vi.fn(),
   useHasAnyPostQuery: vi.fn(),
 }));
-vi.mock('@/lib/pipeline-gate', () => ({
-  GATE_LIST_LIMIT: 100,
-  usePipelineGateQuery: vi.fn(),
-  usePipelineGateDecision: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
-  gatePayloadView: vi.fn(() => ({ text: null, links: [], media: [] })),
-}));
 vi.mock('@/lib/supabase/client', () => ({
   createSupabaseClient: vi.fn(() => ({ auth: { getSession: vi.fn(() => Promise.resolve({ data: { session: null } })) } })),
 }));
@@ -67,10 +61,8 @@ import { useSchedulesQuery, usePersonaListQuery, useSessionQuery } from '@/lib/a
 import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useAccessQuery } from '@/lib/access-query';
 import { useScheduleRangeQuery, useHasAnyPostQuery } from '@/lib/schedule-range';
-import { usePipelineGateQuery } from '@/lib/pipeline-gate';
 
 function loadingMocks(): void {
-  vi.mocked(usePipelineGateQuery).mockReturnValue({ data: undefined, isPending: true, isLoading: true, isError: false, refetch: vi.fn() } as never);
   vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
   vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
   vi.mocked(useSessionQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
@@ -149,5 +141,4 @@ describe('posts hydration probe', () => {
     const errors = await hydrateAndCollect();
     expect(errors.join('\n')).not.toContain('Hydration');
   });
-
 });

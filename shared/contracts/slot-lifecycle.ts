@@ -4,7 +4,6 @@ export const SLOT_STATUSES = [
   'pending',
   'generating',
   'ready',
-  'awaiting_approval',
   'publishing',
   'published',
   'failed',
@@ -19,11 +18,10 @@ export const SLOT_LIFECYCLE: StateMachine<SlotStatus> = defineStateMachine({
   states: SLOT_STATUSES,
   terminals: ['cancelled'],
   transitions: {
-    pending: ['generating', 'ready', 'awaiting_approval', 'failed', 'expired', 'cancelled'],
-    generating: ['ready', 'awaiting_approval', 'failed', 'expired', 'cancelled'],
-    ready: ['awaiting_approval', 'publishing', 'failed', 'expired', 'cancelled'],
-    awaiting_approval: ['ready', 'publishing', 'failed', 'expired', 'cancelled'],
-    publishing: ['published', 'failed', 'awaiting_approval'],
+    pending: ['generating', 'ready', 'failed', 'expired', 'cancelled'],
+    generating: ['ready', 'failed', 'expired', 'cancelled'],
+    ready: ['publishing', 'failed', 'expired', 'cancelled'],
+    publishing: ['published', 'failed'],
     published: ['ready', 'expired'],
     failed: ['ready', 'expired', 'cancelled'],
     expired: ['ready'],
@@ -34,14 +32,10 @@ export const SLOT_LIFECYCLE: StateMachine<SlotStatus> = defineStateMachine({
 type SlotOperationSpec = { readonly from: readonly SlotStatus[]; readonly to: readonly SlotStatus[] };
 
 const SLOT_OPERATION_TABLE = {
-  approve: { from: ['awaiting_approval'], to: ['ready'] },
-  approveHeld: { from: ['awaiting_approval'], to: ['publishing'] },
-  reject: { from: ['awaiting_approval'], to: ['cancelled'] },
   retry: { from: ['failed', 'published'], to: ['ready'] },
   replaceMedia: { from: ['failed', 'expired'], to: ['ready'] },
   claimDue: { from: ['ready'], to: ['publishing'] },
   finishPublish: { from: ['publishing'], to: ['published', 'failed'] },
-  releaseHeld: { from: ['publishing'], to: ['awaiting_approval'] },
   expireInactive: { from: ['ready'], to: ['expired'] },
 } as const satisfies Record<string, SlotOperationSpec>;
 
@@ -76,7 +70,6 @@ export function canStartOperation<Op extends SlotOperation>(
 
 export const SLOT_MUTABLE_STATUSES = [
   'ready',
-  'awaiting_approval',
   'failed',
   'expired',
 ] as const satisfies readonly SlotStatus[];

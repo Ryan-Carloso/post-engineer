@@ -2,15 +2,14 @@ import '@testing-library/jest-dom/vitest';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import * as components from '../components.stories';
 import * as uiPrimitives from '../ui-primitives.stories';
 import { I18nProvider } from '@/lib/i18n/provider';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { PersonaMockupStory, Platforms } from '../landing.stories';
-import { DetailHeaderStory, DetailNotFoundStory } from '../posts.stories';
+import { DocArticleStory } from '../components.stories';
 import { ButtonStory } from '../ui-primitives.stories';
-import { Coverage } from '../welcome.stories';
 
 function renderStory(story: { render?: (args: never) => React.ReactNode }, args: unknown = {}): React.ReactNode {
   if (!story.render) throw new Error('story sem render');
@@ -29,6 +28,7 @@ describe('storybook config', () => {
 describe('all foundation stories render', () => {
   const modules = [
     ['ui-primitives', uiPrimitives],
+    ['components', components],
   ] as const;
 
   for (const [moduleName, mod] of modules) {
@@ -48,7 +48,7 @@ describe('all foundation stories render', () => {
 });
 
 describe('dedicated api mocks', () => {
-  it('answers api-keys, personas and gate without network', async () => {
+  it('answers api-keys and personas without network', async () => {
     const { installStorybookApiMocks, uninstallStorybookApiMocks } = await import('../../.storybook/api-mocks');
     installStorybookApiMocks();
     try {
@@ -58,9 +58,6 @@ describe('dedicated api mocks', () => {
       const personasRes = await fetch('/api/persona/list');
       const personasBody = (await personasRes.json()) as { personas: unknown[] };
       expect(personasBody.personas).toHaveLength(2);
-      const gateRes = await fetch('/api/pipeline/items?gate=1');
-      const gateBody = (await gateRes.json()) as { items: unknown[] };
-      expect(gateBody.items).toHaveLength(2);
     } finally {
       uninstallStorybookApiMocks();
     }
@@ -77,41 +74,19 @@ describe('ui stories', () => {
     expect(button?.className).toContain('bg-destructive');
   });
 
-  it('extracted Landing renders mockup and platforms with i18n', () => {
-    const mockup = render(
-      <I18nProvider>{renderStory(PersonaMockupStory as never)}</I18nProvider>,
-    );
-    expect(mockup.container).toHaveTextContent('Luna');
-    mockup.unmount();
-    const platforms = render(<I18nProvider>{renderStory(Platforms as never)}</I18nProvider>);
-    expect(platforms.container.querySelector('section')).not.toBeNull();
-    expect(platforms.container.textContent?.length).toBeGreaterThan(10);
+  it('DocArticle follows the locale arg', () => {
+    const { container } = render(<I18nProvider>{renderStory(DocArticleStory as never, { locale: 'en' })}</I18nProvider>);
+    expect(container).toHaveTextContent('Paragraph in English.');
   });
+});
 
-  it('extracted Posts render header and not found', () => {
-    const header = render(
-      <I18nProvider>
-        {renderStory(DetailHeaderStory as never, {
-          title: 'Vídeo da manhã',
-          canEdit: true,
-          statusLabel: 'Agendado',
-          statusStyle: 'bg-success-soft',
-          celebrating: true,
-        })}
-      </I18nProvider>,
-    );
-    expect(header.container).toHaveTextContent('Vídeo da manhã');
-    expect(header.container.querySelector('[data-testid="published-success"]')).not.toBeNull();
-    header.unmount();
-    const notFound = render(
-      <I18nProvider>{renderStory(DetailNotFoundStory as never, { message: 'Sumiu', detail: '' })}</I18nProvider>,
-    );
-    expect(notFound.container).toHaveTextContent('Sumiu');
-  });
+describe('stories stay component-only', () => {
+  const storiesDir = join(import.meta.dirname, '..');
+  const storyFiles = readdirSync(storiesDir).filter((file) => file.endsWith('.stories.tsx'));
 
-  it('Coverage lists the queue by page', () => {
-    const { container } = render(<>{renderStory(Coverage as never)}</>);
-    expect(container).toHaveTextContent('PR por página');
-    expect(container).toHaveTextContent('landing');
+  it.each(storyFiles)('%s imports no page or page frame', (file) => {
+    const source = readFileSync(join(storiesDir, file), 'utf8');
+    expect(source).not.toMatch(/['"](@\/app\/|\.\.\/app\/)/);
+    expect(source).not.toMatch(/@\/components\/(legal-page|not-found-view|ui\/public-frame)['"]/);
   });
 });

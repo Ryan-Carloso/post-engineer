@@ -242,7 +242,6 @@ export default function PostsPage() {
           slotToCalendarEvent(
             { ...slot, status: slotDisplayStatus(slot.status, hasAccess) },
             t('posts.unknownTitle'),
-            t('posts.statusAwaitingApproval'),
           ),
         ),
       ),

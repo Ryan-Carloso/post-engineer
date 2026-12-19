@@ -1,18 +1,12 @@
 'use client';
 
 import { Handle, NodeResizeControl, Position, type Node, type NodeProps } from '@xyflow/react';
-import { Check, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import type { PipelineNodeType } from '@/lib/contracts/persona-pipeline';
 import { PipelineAddMenu } from './pipeline-add-menu';
 import { PIPELINE_NODE_HEX, PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from './pipeline-node-meta';
-
-export interface PipelineGateLine {
-  key: string;
-  text: string;
-  mark: 'check' | 'cross';
-}
 
 interface PipelineFlowData extends Record<string, unknown> {
   nodeType: PipelineNodeType;
@@ -24,12 +18,6 @@ interface PipelineFlowData extends Record<string, unknown> {
   externalLabel?: string;
   instructions?: string;
   routineLabel?: string;
-  gateLabel?: string;
-  gateApproveLabel?: string;
-  gateScheduled?: boolean;
-  gateRejectHint?: string;
-  gateSummary?: string;
-  gateLines?: readonly PipelineGateLine[];
   removeLabel?: string;
   onRemove?: () => void;
   addBeforeLabel?: string;
@@ -84,14 +72,6 @@ function RemoveButton({ id, data }: { id: string; data: PipelineFlowData }) {
   );
 }
 
-function GatePill({ label }: { label: string }) {
-  return (
-    <Badge variant="dark-warning" className="shrink-0">
-      {label}
-    </Badge>
-  );
-}
-
 function StepHeader({ id, data }: { id: string; data: PipelineFlowData }) {
   return (
     <div className="flex items-start gap-2 px-4 pt-3">
@@ -108,42 +88,7 @@ function StepHeader({ id, data }: { id: string; data: PipelineFlowData }) {
   );
 }
 
-function GateHeader({ data }: { data: PipelineFlowData }) {
-  return (
-    <div className="px-4 pt-3">
-      <div className="flex items-start gap-2">
-        <span aria-hidden className="mt-[7px] size-2.5 shrink-0 rounded-full bg-[#eab308]" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-[#fbbf24]">{data.gateLabel ?? data.title}</p>
-        </div>
-        {data.gateApproveLabel === undefined ? null : (
-          <GatePill label={data.gateApproveLabel} />
-        )}
-      </div>
-      <p className="mt-0.5 truncate text-[11px] leading-4 text-[#8fa0bd]">{data.title}</p>
-    </div>
-  );
-}
-
-function GateItems({ id, lines }: { id: string; lines: readonly PipelineGateLine[] }) {
-  return (
-    <div data-testid={`pipeline-node-gate-items-${id}`} className="space-y-0.5">
-      {lines.map((line) => (
-        <p key={line.key} className="flex items-center gap-1.5 text-[11.5px] leading-[18px] text-[#dbe4f6]">
-          <span
-            aria-hidden
-            className={cn('shrink-0', line.mark === 'check' ? 'text-[#6ee7aa]' : 'text-[#f87171]')}
-          >
-            {line.mark === 'check' ? <Check className="size-3" /> : <X className="size-3" />}
-          </span>
-          <span className="truncate">{line.text}</span>
-        </p>
-      ))}
-    </div>
-  );
-}
-
-function NodeBody({ id, data, gate }: { id: string; data: PipelineFlowData; gate: boolean }) {
+function NodeBody({ data }: { data: PipelineFlowData }) {
   return (
     <div className="space-y-1.5 px-4 pt-2 pb-3">
       {data.instructions === undefined ? null : (
@@ -157,13 +102,6 @@ function NodeBody({ id, data, gate }: { id: string; data: PipelineFlowData; gate
           )}
         </p>
       )}
-      {gate && data.gateSummary !== undefined ? (
-        <p data-testid={`pipeline-node-gate-summary-${id}`} className="text-[11px] text-[#dbe4f6]">{data.gateSummary}</p>
-      ) : null}
-      {gate && data.gateLines !== undefined ? <GateItems id={id} lines={data.gateLines} /> : null}
-      {gate && data.gateRejectHint !== undefined ? (
-        <p className="text-[11px] font-medium text-[#fbbf24]/80">{data.gateRejectHint}</p>
-      ) : null}
     </div>
   );
 }
@@ -234,13 +172,11 @@ function SourceHandles({ data }: { data: PipelineFlowNode['data'] }) {
 
 function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
   const external = data.nodeType === 'review';
-  const gate = data.nodeType === 'human_approval';
   const tint = PIPELINE_NODE_TINT[data.nodeType];
   return (
     <div
       data-testid={`pipeline-node-${id}`}
       data-external={external ? 'true' : undefined}
-      data-gate={gate ? 'true' : undefined}
       style={data.width === undefined ? undefined : { width: data.width, minHeight: data.height }}
       className={cn(
         'group relative rounded-2xl border text-left backdrop-blur-sm',
@@ -254,8 +190,8 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
     >
       <TargetHandles data={data} />
       <RemoveButton id={id} data={data} />
-      {gate ? <GateHeader data={data} /> : <StepHeader id={id} data={data} />}
-      <NodeBody id={id} data={data} gate={gate} />
+      <StepHeader id={id} data={data} />
+      <NodeBody data={data} />
       <NodeFooter data={data} />
       <SourceHandles data={data} />
       {data.onResize === undefined ? null : (

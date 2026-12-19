@@ -38,7 +38,7 @@ export const RescheduleSection = ({
   const failed = slot.status === 'failed';
   const mediaGone = failed && slot.retry === 'media_expired';
   const canReschedule =
-    (slot.status === 'ready' || slot.status === 'awaiting_approval' || (failed && !mediaGone)) &&
+    (slot.status === 'ready' || (failed && !mediaGone)) &&
     publishMode === 'scheduled';
 
   if (!canReschedule) return null;

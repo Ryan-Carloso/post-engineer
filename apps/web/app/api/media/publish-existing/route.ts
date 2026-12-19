@@ -8,7 +8,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { gateFailureExtra, resolvePublishExistingGate, resolvePublishHold } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -21,10 +21,9 @@ import {
 } from '@/lib/videos/signed-upload';
 import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
-import { rollbackSlotInsert, slotMediaColumns } from './slot-media';
+import { readySlotRows, rollbackSlotInsert } from './slot-media';
 import { rejectInvalidRequest } from './invalid-request';
 import { checkPromptVersion } from '@/lib/prompt-version-check';
-import { buildSlotRows } from './slot-rows';
 import { insertScheduleRow } from './schedule-row';
 import { resolvePublishAccounts } from './resolve-accounts';
 import { invalid } from './validation-issues';
@@ -37,7 +36,7 @@ import {
   releaseAsapLedger,
   type AsapLedger,
 } from './asap';
-import { replayAsapHold, scheduleAsapHold, type AsapSlotKind } from './asap-hold';
+import { replayAsapQueue, scheduleAsapQueue } from './asap-queue';
 import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlots } from '@/lib/native/seed-wiring';
@@ -59,7 +58,6 @@ import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingInputPlanFailure } from './plan-validation';
-import { mailApprovalWaiting } from '@/lib/publisher/owner-mail';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -88,23 +86,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   if ('error' in staged) return staged.error;
   const media = staged.media;
 
-  const rows = buildSlotRows({
-    slots,
-    title: input.title,
-    description: input.description,
-    scheduleId,
-    userId,
-    promptVersionId: input.promptVersionId,
-    firstComment: input.firstComment,
-    youtubeTags: input.tags,
-    youtubePrivacy: input.privacyStatus,
-    thumbnailUploadId: input.thumbnailUploadId,
-    scriptId: input.scriptId,
-  }).map((row) => ({
-    ...row,
-    status: ctx.holdsAtGate ? 'awaiting_approval' : 'ready',
-    ...slotMediaColumns(media),
-  }));
+  const rows = readySlotRows(ctx, scheduleId, slots, media);
   const { data: inserted, error: slotsError } = await supabase
     .from('scheduled_posts')
     .insert(rows)
@@ -114,7 +96,6 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   }
   await seedNativeSlots(toSlotSummaries(inserted).map((row) => row.id));
   await syncSlotsDispatch(toSlotSummaries(inserted).map((row) => row.id));
-  if (ctx.holdsAtGate) await mailApprovalWaiting(userId, toSlotSummaries(inserted)[0], input.title);
   trackApiEvent('publish_existing_scheduled', {
     userId,
     scheduleId,
@@ -133,10 +114,8 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   return response;
 }
 
-function asapSlotKind(input: PublishExistingContext['input'], holdsAtGate: boolean): AsapSlotKind | null {
-  if (input.publishing.mode !== 'asap') return null;
-  if (holdsAtGate) return 'hold';
-  return isWakeupDispatch() ? 'queue' : null;
+function queuesAsap(input: PublishExistingContext['input']): boolean {
+  return input.publishing.mode === 'asap' && isWakeupDispatch();
 }
 
 async function replayExisting(
@@ -150,7 +129,7 @@ async function replayExisting(
   if (input.publishing.mode === 'scheduled') {
     return replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
   }
-  return replayAsapHold(supabase, scheduleId, userId, ROUTE, copyWarning);
+  return replayAsapQueue(supabase, scheduleId, userId, ROUTE, copyWarning);
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -202,7 +181,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
       extra: gateFailureExtra(gate.failure),
     });
   }
-  const holdsAtGate = await resolvePublishHold(supabase, auth.userId, personaId);
   if (input.promptVersionId !== undefined) {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,
@@ -253,9 +231,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, ROUTE);
   if (planFailure !== null) return planFailure;
 
-  const slotKind = asapSlotKind(input, holdsAtGate);
+  const queued = queuesAsap(input);
   let ledger: AsapLedger | null = null;
-  if (input.publishing.mode === 'asap' && idem.clientSupplied && slotKind === null) {
+  if (input.publishing.mode === 'asap' && idem.clientSupplied && !queued) {
     try {
       ledger = await claimAsapLedger(asapScopeKey(idem.scheduleId), userId, input.publishing.providers, accountIds);
     } catch (error) {
@@ -268,7 +246,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     if (!hasGrantedAccounts(ledger)) return asapReplayResponse(input, userId, logId, ledger, copyWarning);
   }
 
-  const verified = await verifyMedia(supabase, auth, input, input.publishing.mode === 'asap' && slotKind === null);
+  const verified = await verifyMedia(supabase, auth, input, input.publishing.mode === 'asap' && !queued);
   if (verified instanceof NextResponse) {
     if (ledger !== null) await releaseAsapLedger(ledger, 'media verification failed');
     return verified;
@@ -293,12 +271,12 @@ async function postHandler(request: Request): Promise<NextResponse> {
     aiLabel = personaRow?.ai_label === true;
   }
 
-  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, holdsAtGate, ...verified, logId, startTime };
+  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }
-  if (slotKind !== null) {
-    return scheduleAsapHold(ctx, idem.scheduleId, slotKind);
+  if (queued) {
+    return scheduleAsapQueue(ctx, idem.scheduleId);
   }
   return publishExistingMediaAsap(ctx, ledger);
 }

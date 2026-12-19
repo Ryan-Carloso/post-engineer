@@ -25,7 +25,7 @@ import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 export { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload-store';
 export { MAX_PERSONA_PHOTO_BYTES, MAX_VIDEO_UPLOAD_BYTES, type UploadContentType, type VideoUploadContentType };
 
-export const VIDEO_UPLOAD_TTL_MS = 15 * 60 * 1000;
+const VIDEO_UPLOAD_TTL_MS = 15 * 60 * 1000;
 export const PERSONA_PHOTO_UPLOAD_TTL_MS = 5 * 60 * 1000;
 export type SignedUploadKind = 'media' | 'persona_photo';
 type SignedContentType = UploadContentType | PersonaPhotoContentType;

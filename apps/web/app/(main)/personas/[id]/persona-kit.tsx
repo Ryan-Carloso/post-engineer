@@ -145,7 +145,7 @@ function usePersonaKitProgress(personaId: string, hasPhoto: boolean | null) {
 type KitPersona = { id: string; name: string; avatarUrl?: string; photoUrl?: string };
 type KitProgress = Record<PersonaKitStep, PersonaKitStepState>;
 
-export function PersonaKitHeader({
+function PersonaKitHeader({
   persona,
   personas,
   step,
@@ -233,7 +233,7 @@ function stepLinkClass(inline: boolean, active: boolean): string {
   return 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm';
 }
 
-export function PersonaKitSteps({ personaId, step, progress, inline = false }: { personaId: string; step: PersonaKitStep; progress: KitProgress; inline?: boolean }) {
+function PersonaKitSteps({ personaId, step, progress, inline = false }: { personaId: string; step: PersonaKitStep; progress: KitProgress; inline?: boolean }) {
   const { t } = useI18n();
   return (
     <nav
@@ -309,7 +309,7 @@ function PersonaKitSave({ personaId, step }: { personaId: string; step: PersonaK
   );
 }
 
-export function PersonaKitStepAlert({ testId, message, href, action }: { testId: string; message: string; href: string; action: string }) {
+function PersonaKitStepAlert({ testId, message, href, action }: { testId: string; message: string; href: string; action: string }) {
   return (
     <p role="alert" data-testid={testId} className="text-center text-sm text-destructive">
       {message}{' '}

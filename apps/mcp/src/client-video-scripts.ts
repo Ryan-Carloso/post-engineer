@@ -8,9 +8,7 @@ import {
   getVideoScript as getContract,
   listVideoScripts as listContract,
   releaseVideoScript as releaseContract,
-  reviewVideoScript as reviewContract,
   type CreateVideoScriptBodySchema,
-  type ReviewVideoScriptBodySchema,
   type VideoScriptStatus,
 } from './contracts/video-scripts.js';
 
@@ -37,19 +35,6 @@ export async function listVideoScripts(
 export async function getVideoScript(client: PostEngineerClient, id: string): Promise<ResponseOf<typeof getContract>> {
   const raw = await client.request(`/api/scripts/${encodeURIComponent(id)}`, { method: 'GET', headers: client.getHeaders() }, 'get script');
   return parseContractResponse(getContract, raw);
-}
-
-export async function reviewVideoScript(
-  client: PostEngineerClient,
-  id: string,
-  body: z.input<typeof ReviewVideoScriptBodySchema>,
-): Promise<ResponseOf<typeof reviewContract>> {
-  const raw = await client.request(
-    `/api/scripts/${encodeURIComponent(id)}/review`,
-    { method: 'POST', headers: client.getHeaders(), body: JSON.stringify(body) },
-    'review script',
-  );
-  return parseContractResponse(reviewContract, raw);
 }
 
 export async function releaseVideoScript(

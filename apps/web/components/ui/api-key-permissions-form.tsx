@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { UserCheck } from 'lucide-react';
 import PersonaAvatar from '@/components/persona-avatar';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -162,10 +161,6 @@ export default function ApiKeyPermissionsForm({
           </div>
         </div>
       )}
-      <p data-testid="api-key-pipeline-gate" className="flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-muted-text">
-        <UserCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>{t('apiKeys.pipelineGateHint')}</span>
-      </p>
       {failed ? (
         <InlineFieldError className="mt-0" data-testid={mode === 'create' ? 'create-api-key-error' : 'edit-api-key-error'} message={t(mode === 'create' ? 'apiKeys.createError' : 'apiKeys.updateError')} />
       ) : null}

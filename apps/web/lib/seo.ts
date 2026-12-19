@@ -14,7 +14,7 @@ export const LANDING_TITLE =
   'Post Engineer — publique personas de IA no YouTube e Fanvue';
 
 export const LANDING_DESCRIPTION =
-  'Agende e publique o conteúdo de cada persona de IA no YouTube, Fanvue e outras redes, pelo painel ou por um agente via MCP, com aprovação antes de publicar.';
+  'Agende e publique o conteúdo de cada persona de IA no YouTube, Fanvue e outras redes, pelo painel ou por um agente via MCP.';
 
 const STATIC_PAGES = ['/landing', '/recipes', '/privacy', '/terms'] as const;
 

@@ -110,8 +110,6 @@ vi.mock('@/lib/oauth/linkedin-handler', () => ({
 
 vi.mock('@/lib/ui', () => ({
   AccountsIcon: () => <span data-testid="icon-accounts" />,
-  GoogleIcon: () => <span data-testid="icon-google" />,
-  InstagramIcon: () => <span data-testid="icon-instagram" />,
   KeyIcon: () => <span data-testid="icon-key" />,
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
 }));
@@ -1645,7 +1643,7 @@ describe('disconnect dialog names the account', () => {
 });
 
 function connectButton(provider: string): HTMLElement {
-  const section = screen.getByTestId(`provider-brand-${provider}`).closest('section');
+  const section = screen.getByRole('img', { name: provider }).closest('section');
   if (section === null) throw new Error(`missing section for ${provider}`);
   return within(section).getByRole('button', { name: 'accounts.connectFirst' });
 }
