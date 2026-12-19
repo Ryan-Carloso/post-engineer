@@ -10,7 +10,12 @@ import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 import { usePipelineGateDecision, usePipelineGateQuery, type GateDecisionInput } from '@/lib/pipeline-gate';
 import { GateItemCard, type GateDecisionFeedback } from './gate-item-card';
 import { GateQueue } from './gate-queue';
-import { GateSkeleton } from './review-skeleton';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
+
+function GateLoading() {
+  const { t } = useI18n();
+  return <DeferredLoading loading label={t('posts.loadingPosts')} className="py-6 text-[#a3a3a3]" />;
+}
 
 function nodeNames(items: PipelineGateItem[]): string[] {
   const names = new Set<string>();
@@ -107,7 +112,7 @@ function GateBody({
   busyItemId: string | null;
 }) {
   if (gate.isError) return <GateFailure onRetry={() => void gate.refetch()} />;
-  if (gate.data === undefined) return <GateSkeleton />;
+  if (gate.data === undefined) return <GateLoading />;
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <GateItems
@@ -187,7 +192,7 @@ export function GateInbox({
           busyItemId={busyItemId}
         />
       ) : (
-        <GateSkeleton />
+        <GateLoading />
       )}
     </section>
   );

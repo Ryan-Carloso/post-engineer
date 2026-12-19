@@ -1,5 +1,6 @@
 import { nav as navEn } from './locales/en/common';
 import { footer as footerEn } from './locales/en/common';
+import { loading as loadingEn } from './locales/en/common';
 import { login as loginEn } from './locales/en/auth';
 import { oauth as oauthEn } from './locales/en/auth';
 import { posts as postsEn } from './locales/en/posts';
@@ -49,6 +50,7 @@ import { pipelineStrings as pipelineStringsEn } from './locales/en/pipeline';
 import { pipelineGateStrings as pipelineGateStringsEn } from './locales/en/pipeline-gate';
 import { nav as navPt } from './locales/pt/common';
 import { footer as footerPt } from './locales/pt/common';
+import { loading as loadingPt } from './locales/pt/common';
 import { login as loginPt } from './locales/pt/auth';
 import { oauth as oauthPt } from './locales/pt/auth';
 import { posts as postsPt } from './locales/pt/posts';
@@ -112,6 +114,7 @@ export const ptDictionary = {
   pricing: pricingPt,
   landing: { ...landingPt, ...pricingContactStringsPt.landing },
   footer: footerPt,
+  loading: loadingPt,
   recipes: { ...recipesI18nPt },
   legal: { ...legalI18nPt },
   metrics: { ...metricsStringsPt.metrics, ...metricsCoverageStringsPt.metrics, ...metricsFiltersStringsPt.metrics, ...metricsChartsStringsPt.metrics },
@@ -146,6 +149,7 @@ export const enDictionary = {
   pricing: pricingEn,
   landing: { ...landingEn, ...pricingContactStringsEn.landing },
   footer: footerEn,
+  loading: loadingEn,
   recipes: { ...recipesI18nEn },
   legal: { ...legalI18nEn },
   metrics: { ...metricsStringsEn.metrics, ...metricsCoverageStringsEn.metrics, ...metricsFiltersStringsEn.metrics, ...metricsChartsStringsEn.metrics },

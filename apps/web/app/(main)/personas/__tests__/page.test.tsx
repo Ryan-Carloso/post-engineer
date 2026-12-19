@@ -19,6 +19,7 @@ vi.mock('@/lib/ui', () => ({
   ImageIcon: () => <span data-testid="icon-image" />,
   MicIcon: () => <span data-testid="icon-mic" />,
   PlusIcon: () => <span data-testid="icon-plus" />,
+  SpinnerIcon: () => <span data-testid="icon-spinner" />,
   GlobeIcon: () => <span data-testid="icon-globe" />,
   TrashIcon: () => <span data-testid="icon-trash" />,
 }));
@@ -66,17 +67,19 @@ beforeEach(() => {
 });
 
 describe('app/(main)/personas/page — PersonasPage', () => {
-  it('shows the captured skeleton while the list is loading', () => {
+  it('keeps the header and shows a delayed loading status while the list is loading', async () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true } as never);
-    const { container } = render(<PersonasPage />, { wrapper: createWrapper() });
-    expect(container.querySelector('[data-boneyard="personas"]')).toHaveAttribute('aria-busy', 'true');
+    render(<PersonasPage />, { wrapper: createWrapper() });
+    expect(screen.getByText('personas.title')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(await screen.findByRole('status', { name: 'loading.page' })).toBeInTheDocument();
   });
 
-  it('does not show the empty state before the list has delivered data', () => {
+  it('does not show the empty state before the list has delivered data', async () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: false } as never);
-    const { container } = render(<PersonasPage />, { wrapper: createWrapper() });
+    render(<PersonasPage />, { wrapper: createWrapper() });
 
-    expect(container.querySelector('[data-boneyard="personas"]')).toHaveAttribute('aria-busy', 'true');
+    expect(await screen.findByRole('status', { name: 'loading.page' })).toBeInTheDocument();
     expect(screen.queryByText('personas.emptyTitle')).toBeNull();
   });
 

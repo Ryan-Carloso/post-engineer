@@ -1,8 +1,7 @@
 'use client';
 
 import { usePersonaListQuery } from '@/lib/api';
-import { PersonasPageSkeleton } from './page-skeleton';
-import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { PageHeader } from '@/components/ui/page-header';
 import { useI18n } from '@/lib/i18n/provider';
 import { PlusIcon, SparklesIcon } from '@/lib/ui';
@@ -35,16 +34,13 @@ export default function PersonasPage() {
     );
   }
 
-  if (personasQuery.isPending || personasQuery.isLoading || personasQuery.data === undefined) {
-    return <BoneyardSkeleton name="personas" loading fallback={<PersonasPageSkeleton />} />;
-  }
-
+  const loading = personasQuery.isPending || personasQuery.isLoading || personasQuery.data === undefined;
   const personas = personasQuery.data ?? [];
 
   return (
-    <BoneyardSkeleton name="personas" loading={false} fallback={<PersonasPageSkeleton />}>
-      <div className="space-y-8">
-        <PageHeader variant="accent" icon={<SparklesIcon />} title={t('personas.title')} description={t('personas.subtitle')} />
+    <div className="space-y-8">
+      <PageHeader variant="accent" icon={<SparklesIcon />} title={t('personas.title')} description={t('personas.subtitle')} />
+      <DeferredLoading loading={loading} label={t('loading.page')}>
         {personas.length === 0 ? (
           <EmptyState
             icon={SparklesIcon}
@@ -64,7 +60,7 @@ export default function PersonasPage() {
         ) : (
           <PersonasList personas={personas} />
         )}
-      </div>
-    </BoneyardSkeleton>
+      </DeferredLoading>
+    </div>
   );
 }

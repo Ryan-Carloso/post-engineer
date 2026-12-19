@@ -10,7 +10,6 @@ describe('Cypress CI screenshot mode', () => {
 
   it('waits for the app loading indicators and freezes animation before capturing', () => {
     expect(loadingIndicatorSelector).toContain('[aria-busy="true"]');
-    expect(loadingIndicatorSelector).toContain('.skeleton-shimmer');
     expect(loadingIndicatorSelector).toContain('.animate-pulse');
     expect(loadingIndicatorSelector).toContain('.animate-spin');
     expect(determinismCss).toContain('animation: none !important');

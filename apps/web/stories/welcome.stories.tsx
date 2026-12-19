@@ -22,7 +22,6 @@ const QUEUE = [
 ];
 
 const COVERED = [
-  'Skeletons: blocos, PageLoading, Boneyard e todas as rotas',
   'UI primitives: Button, Badge, Card, Avatar, StatTile, EmptyState, PageHeader, ThemeToggle',
   'UI form: Label, Switch, SelectField, Separator, Tabs',
   'UI overlays: Dialog, Popover, Sheet, DropdownMenu, ConfirmDialog, SidePanel, Calendar, Command',

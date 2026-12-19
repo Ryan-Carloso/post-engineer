@@ -51,8 +51,6 @@
   --info-soft: #e3f0ff;
   --warning: #9a6b00;
   --warning-soft: #fff4d6;
-  --shimmer-base: #e4edf3;
-  --shimmer-highlight: #f7fafc;
   --event-red: #b23e31;
   --event-red-border: #ee000e;
   --event-red-bg: #ffe1d4;
@@ -133,8 +131,6 @@
   --info-soft: #14284a;
   --warning: #f2c04d;
   --warning-soft: #3a2d0a;
-  --shimmer-base: #1b2840;
-  --shimmer-highlight: #25344f;
   --event-red: #d85140;
   --event-red-border: #d85140;
   --event-red-bg: #6c2920;
@@ -295,8 +291,6 @@ html {
   --warning-soft: #3a2d0a;
   --info-soft: #14284a;
   --destructive-soft: #3b1a17;
-  --shimmer-base: #131b2e;
-  --shimmer-highlight: #1d2b47;
 }
 
 body:has([data-app-shell="pipeline"]) [data-whatsapp-float] {
@@ -346,19 +340,17 @@ input {
   }
 }
 
-@keyframes skeleton-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-.skeleton-shimmer {
-  background: linear-gradient(105deg, var(--shimmer-base) 20%, var(--shimmer-highlight) 42%, var(--shimmer-base) 64%);
-  background-size: 300% 100%;
-  animation: skeleton-shimmer 1.8s ease-in-out infinite;
+.animate-fade-in {
+  animation: fade-in 150ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer { animation: none; }
+  .animate-fade-in { animation: none; }
 }
 
 

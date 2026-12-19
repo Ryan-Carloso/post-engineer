@@ -39,7 +39,6 @@ describe('posts calendar shots', () => {
     cy.viewport(1440, 900);
     cy.visit('/posts', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
-    cy.get('[data-skeleton-calendar]').should('not.exist');
 
     cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
     cy.get('[role="combobox"]').eq(0).click();
@@ -75,7 +74,6 @@ describe('posts calendar shots', () => {
     cy.viewport(390, 844);
     cy.visit('/posts', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
-    cy.get('[data-skeleton-calendar]').should('not.exist');
 
     cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
     cy.get('[role="combobox"]').eq(0).click();
@@ -104,7 +102,6 @@ describe('posts calendar shots', () => {
     cy.viewport(1440, 900);
     cy.visit('/posts');
     cy.get('[data-calendar-card]', { timeout: 30000 }).should('be.visible');
-    cy.get('[data-skeleton-calendar]').should('not.exist');
     cy.get('[data-slot="mini-calendar"]').should('not.exist');
     cy.get('[data-testid="posts-sidebar"]').should('not.exist');
     cy.get('[data-posts-calendar-month]').should('exist');

@@ -6,7 +6,6 @@ import { cn } from '@/lib/utils';
 import { ImageIcon } from '@/lib/ui';
 import { logger } from '@/lib/logger';
 import { describeImageSource } from '@/lib/image-source';
-import { PersonaAvatarImageSkeleton } from '@/components/ui/skeleton-blocks';
 
 export interface PersonaAvatarProps {
   avatarUrl?: string;
@@ -80,9 +79,6 @@ export default function PersonaAvatar({
     >
       {imageUrl && !imageFailed ? (
         <>
-          {imageLoading ? (
-            <PersonaAvatarImageSkeleton />
-          ) : null}
           <Image
             src={imageUrl}
             alt={name}
@@ -91,7 +87,7 @@ export default function PersonaAvatar({
             unoptimized
             onLoad={handleImageLoad}
             onError={handleImageError}
-            className={cn('size-full object-cover', imageLoading && 'opacity-0')}
+            className={cn('size-full object-cover transition-opacity duration-150', imageLoading && 'opacity-0')}
           />
         </>
       ) : initials.length > 0 ? (

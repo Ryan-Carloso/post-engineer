@@ -141,13 +141,13 @@ describe('video scripts review', () => {
     cy.get('[data-testid="scripts-truncated"]').should('exist');
   });
 
-  it('shows the loading skeleton while drafts load', () => {
+  it('shows the loading status while drafts load', () => {
     cy.intercept('GET', '/api/scripts?status=draft', {
       delay: 2000,
       body: draftsPayload([script(VERIFIED_ID, true)]),
     }).as('draftsSlow');
     visitScripts();
-    cy.get('[data-testid="scripts-loading"]').should('exist');
+    cy.get('[role="status"]').should('exist');
     cy.wait('@draftsSlow');
     cy.get('[data-testid="script-review-card"]').should('have.length', 1);
   });

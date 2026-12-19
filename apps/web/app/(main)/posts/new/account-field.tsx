@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FieldHint, InlineFieldError } from '@/components/ui/form-field';
-import { SkeletonStack } from '@/components/ui/skeleton-blocks';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { Card } from '@/components/ui/card';
 import { PROVIDER_LABELS, type AccountOption } from '@/lib/account-options';
 import { IMAGE_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
@@ -69,7 +69,7 @@ export function AccountField({
       </div>
 
       {loading ? (
-        <SkeletonStack count={3} blockClassName="h-16 animate-pulse rounded-xl bg-sunken" className="mt-4 space-y-3" />
+        <DeferredLoading loading label={t('loading.page')} className="mt-4 py-6" />
       ) : error ? (
         <InlineFieldError message={t('composer.accountsLoadError')} />
       ) : total === 0 ? (

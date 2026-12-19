@@ -2,7 +2,7 @@ export function shouldCaptureUiScreenshots(env: Record<string, string | undefine
   return env.CYPRESS_CAPTURE_UI_SCREENSHOTS === 'true';
 }
 
-export const loadingIndicatorSelector = '[aria-busy="true"], .skeleton-shimmer, .animate-pulse, .animate-spin';
+export const loadingIndicatorSelector = '[aria-busy="true"], .animate-pulse, .animate-spin';
 
 export const determinismCss = [
   '*, *::before, *::after {',

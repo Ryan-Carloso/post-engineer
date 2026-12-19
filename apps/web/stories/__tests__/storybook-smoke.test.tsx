@@ -2,11 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import * as skeletonBlocks from '../skeletons-blocks.stories';
-import * as skeletonRoutes from '../skeletons-routes.stories';
 import * as uiPrimitives from '../ui-primitives.stories';
-import { Accounts, DayCards } from '../skeletons-routes.stories';
-import { PageLoading, Title } from '../skeletons-blocks.stories';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,8 +28,6 @@ describe('storybook config', () => {
 
 describe('all foundation stories render', () => {
   const modules = [
-    ['skeletons-blocks', skeletonBlocks],
-    ['skeletons-routes', skeletonRoutes],
     ['ui-primitives', uiPrimitives],
   ] as const;
 
@@ -51,29 +45,6 @@ describe('all foundation stories render', () => {
       });
     }
   }
-});
-
-describe('skeleton stories', () => {
-  it('Title draws skeleton-shimmer blocks', () => {
-    const { container } = render(<>{renderStory(Title as never, { icon: true })}</>);
-    expect(container.querySelectorAll('.skeleton-shimmer').length).toBeGreaterThanOrEqual(3);
-  });
-
-  it('PageLoading keeps the aria-busy semantics', () => {
-    const { container } = render(<>{renderStory(PageLoading as never)}</>);
-    expect(container.querySelector('[data-page-loading-skeleton]')).toHaveAttribute('aria-busy', 'true');
-    expect(container.querySelectorAll('[data-skeleton-card]')).toHaveLength(6);
-  });
-
-  it('Accounts draws the route fallback', () => {
-    const { container } = render(<>{renderStory(Accounts as never)}</>);
-    expect(container.querySelector('[data-route-loading="accounts"]')).toHaveAttribute('aria-busy', 'true');
-  });
-
-  it('DayCards renders the fixed two-card skeleton', () => {
-    const { container } = render(<>{renderStory(DayCards as never)}</>);
-    expect(container.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(2);
-  });
 });
 
 describe('dedicated api mocks', () => {

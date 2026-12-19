@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -270,6 +270,31 @@ const pinterestOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as
 const fanvueOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as unknown as ReturnType<typeof useFanvueOAuth>;
 
 describe('app/(main)/accounts/page — AccountsPage', () => {
+
+  it('keeps the header and Meta notice on screen while accounts load, without drawing a skeleton', () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: undefined, isLoading: true, error: null, refetch: vi.fn() });
+      render(<AccountsPage />, { wrapper: createWrapper() });
+      expect(screen.getByTestId('accounts-refresh-profiles')).toBeInTheDocument();
+      expect(screen.getByTestId('meta-restricted-notice')).toBeInTheDocument();
+      expect(screen.queryByRole('status', { name: 'accounts.loading' })).toBeNull();
+      expect(screen.queryAllByText('accounts.connectFirst')).toHaveLength(0);
+      act(() => { vi.advanceTimersByTime(200); });
+      expect(screen.getByRole('status', { name: 'accounts.loading' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fades the sections in once the accounts arrive', () => {
+    vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: undefined, isLoading: true, error: null, refetch: vi.fn() });
+    const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
+    vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+    rerender(<AccountsPage />);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(12);
+    expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
+  });
 
   it('shows the Meta restricted-access notice with a WhatsApp link', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });

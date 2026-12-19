@@ -11,7 +11,7 @@ export const FILES = {
   comparison: 'apps/web/app/landing/comparison.tsx',
   landingEn: 'apps/web/lib/i18n/locales/en/home.ts',
   landingPt: 'apps/web/lib/i18n/locales/pt/home.ts',
-  accounts: 'apps/web/app/(main)/accounts/page.tsx',
+  accounts: 'apps/web/app/(main)/accounts/accounts-frame.tsx',
   metaNotice: 'apps/web/components/ui/meta-notice.tsx',
   accountsEn: 'apps/web/lib/i18n/locales/en/accounts.ts',
   accountsPt: 'apps/web/lib/i18n/locales/pt/accounts.ts',

@@ -1,5 +1,5 @@
-import { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';
+import { RouteLoading } from '@/components/ui/route-loading';
 
 export default function MainLoading(): React.JSX.Element {
-  return <PageLoadingSkeleton />;
+  return <RouteLoading />;
 }

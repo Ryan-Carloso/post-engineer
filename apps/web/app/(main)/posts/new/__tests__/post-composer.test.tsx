@@ -356,7 +356,7 @@ describe('PostComposer', () => {
     expect(screen.getByTestId('composer-image-preview')).toBeInTheDocument();
   });
 
-  it('shows the loading states while the lists are fetching', () => {
+  it('shows the loading states while the lists are fetching', async () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({ isLoading: true } as never);
     vi.mocked(useSocialAccountsQuery).mockReturnValue({ isLoading: true } as never);
     vi.mocked(usePinterestBoardsQuery).mockReturnValue({
@@ -366,7 +366,7 @@ describe('PostComposer', () => {
     } as never);
     render(<PostComposer />, { wrapper: wrapper() });
     expect(screen.getByLabelText('composer.personaLabel')).toBeDisabled();
-    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(await screen.findByRole('status', { name: 'loading.page' })).toBeInTheDocument();
     expect(screen.getByTestId('composer-form')).toBeInTheDocument();
   });
 

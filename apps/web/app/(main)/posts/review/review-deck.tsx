@@ -13,7 +13,7 @@ import { BackToPosts } from '@/components/ui/back-to-posts';
 import { resolveSlotAccounts } from '../post-card';
 import type { PostJoins } from '../post-joins';
 import { ReviewCard } from './review-card';
-import { ReviewDeckSkeleton } from './review-skeleton';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
 
 export function ReviewDeck({ joins }: { joins: PostJoins }) {
   const { t } = useI18n();
@@ -64,7 +64,7 @@ export function ReviewDeck({ joins }: { joins: PostJoins }) {
   return (
     <div className="mx-auto w-full max-w-lg">
       {!mounted || loading ? (
-        <ReviewDeckSkeleton />
+        <DeferredLoading loading label={t('posts.loadingPosts')} />
       ) : review.isError || joins.isError || joins.accountsError ? (
         <EmptyState
           tone="error"

@@ -541,7 +541,6 @@ describe('PostsPage', () => {
     vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: undefined, isLoading: true, refetch: vi.fn() } as never);
     renderPage();
 
-    expect(document.querySelector('[data-boneyard-overlay]')).toBeNull();
     expect(calendarCard()).not.toBeNull();
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
@@ -570,16 +569,14 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
-  it('shows the captured calendar skeleton while the range is loading', () => {
+  it('keeps the header and filters up and shows a delayed loading status while the range is loading', async () => {
     vi.mocked(useScheduleRangeQuery).mockReturnValue({ data: undefined, isLoading: true, isFetching: false, isError: false, refetch: vi.fn() } as never);
 
     renderPage();
-    const skeleton = document.querySelector('[data-boneyard="posts-calendar"]');
-    expect(skeleton).toHaveAttribute('aria-busy', 'true');
-    expect(skeleton?.querySelector('[data-boneyard-overlay]')).not.toBeNull();
+    expect(screen.queryByRole('status', { name: 'posts.loadingPosts' })).toBeNull();
+    expect(await screen.findByRole('status', { name: 'posts.loadingPosts' })).toBeInTheDocument();
     expect(document.querySelector('[data-calendar-card]')).toBeNull();
     for (const select of screen.getAllByRole('combobox')) expect(select).toBeDisabled();
-    expect(screen.queryByTestId('icon-spinner')).not.toBeInTheDocument();
   });
 
   it('paints the calendar as soon as the range arrives, without waiting for schedules, personas and accounts', () => {
@@ -590,7 +587,6 @@ describe('PostsPage', () => {
 
     renderPage();
 
-    expect(document.querySelector('[data-boneyard-overlay]')).toBeNull();
     expect(calendarCard()).not.toBeNull();
   });
 
@@ -616,7 +612,7 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
-  it('shows card placeholders, not the empty panel, while the has-any-post probe resolves', () => {
+  it('shows a loading status, not the empty panel, while the has-any-post probe resolves', async () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined })));
     onTestFinished(() => { vi.unstubAllGlobals(); });
     mockQueries({ range: [] });
@@ -624,19 +620,18 @@ describe('PostsPage', () => {
 
     renderPage();
 
-    expect(document.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(2);
+    expect(await screen.findByRole('status', { name: 'posts.loadingPosts' })).toBeInTheDocument();
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
-  it('shows card skeletons in the open day while the supporting joins load', async () => {
+  it('shows a loading status in the open day while the supporting joins load', async () => {
     mockQueries();
     vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
 
     renderPage();
     await openDay('Saturday, June 1');
 
-    expect(document.querySelectorAll('.skeleton-shimmer')).toHaveLength(2);
-    expect(screen.getByText('posts.loadingPosts')).toHaveClass('sr-only');
+    expect(await screen.findByRole('status', { name: 'posts.loadingPosts' })).toBeInTheDocument();
   });
 
   it('keeps the calendar up instead of claiming an empty month while the next month loads', () => {
@@ -661,11 +656,10 @@ describe('PostsPage', () => {
 
     renderPage();
     expect(calendarCard()).not.toBeNull();
-    expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(0);
 
     await openDay('Sunday, June 2');
     expect(calendarCard()).not.toBeNull();
-    expect(screen.getByRole('dialog').querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(await within(screen.getByRole('dialog')).findByRole('status', { name: 'posts.loadingPosts' })).toBeInTheDocument();
   });
 
   it('paints no slots at all while a filter is active and the joins are still loading', async () => {
@@ -895,7 +889,6 @@ describe('PostsPage month switch placeholder', () => {
     await user.click(screen.getByRole('button', { name: 'posts.calendarNextMonth' }));
 
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(0);
     expect(document.querySelectorAll('[data-event-id]')).toHaveLength(0);
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
     expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
@@ -920,7 +913,7 @@ describe('PostsPage accounts loading', () => {
     expect(useSocialAccountsQueryWhenEnabledMock).toHaveBeenLastCalledWith(true);
 
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
-    expect(screen.getByRole('dialog').querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(await within(screen.getByRole('dialog')).findByRole('status', { name: 'posts.loadingPosts' })).toBeInTheDocument();
     expect(dayPanelCardText('Upcoming topic')).toBeUndefined();
   });
 

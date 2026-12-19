@@ -32,14 +32,13 @@ const slot: ScheduledSlot = {
 };
 
 describe('DayPosts', () => {
-  it('shows card skeletons while the month is pending, never the empty state', () => {
+  it('shows a delayed loading status while the month is pending, never the empty state', async () => {
     render(
       <DayPosts isLoading slots={[]} joins={joins} hasAccess empty={<p>empty state</p>} />,
     );
-    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByText('posts.loadingPosts')).toHaveClass('sr-only');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(await screen.findByRole('status', { name: 'posts.loadingPosts' })).toBeInTheDocument();
     expect(screen.queryByText('empty state')).not.toBeInTheDocument();
-    expect(document.querySelectorAll('.skeleton-shimmer')).toHaveLength(2);
   });
 
   it('renders the empty state for a loaded day without posts', () => {

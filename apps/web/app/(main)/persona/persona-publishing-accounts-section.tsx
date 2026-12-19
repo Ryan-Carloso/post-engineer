@@ -22,7 +22,7 @@ import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
-import { SkeletonStack } from '@/components/ui/skeleton-blocks';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { Card } from '@/components/ui/card';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import { PROVIDER_LABELS } from '@/lib/account-options';
@@ -362,7 +362,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         <p className="text-sm text-muted-text">{t('persona.publishingAccountsHint')}</p>
         {mustSelectError ? <InlineFieldError message={t('publishing.mustSelectAccount')} /> : null}
         {loading ? (
-          <SkeletonStack count={3} blockClassName="h-16 animate-pulse rounded-xl bg-sunken" testId="publishing-accounts-loading" />
+          <DeferredLoading loading label={t('loading.page')} className="py-6" />
         ) : loadError !== null ? (
           <div>
             <InlineFieldError message={loadError} />

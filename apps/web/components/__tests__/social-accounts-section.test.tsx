@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import SocialAccountsSection from '@/components/ui/social-accounts-section';
@@ -18,6 +18,7 @@ function renderSection(overrides: Partial<React.ComponentProps<typeof SocialAcco
       connectLabel="+ Connect another account"
       connectError={null}
       connectDisabled={false}
+      loadingLabel="Loading accounts"
       retryLabel="Try again"
       onConnect={vi.fn()}
       onRetry={vi.fn()}
@@ -29,9 +30,13 @@ function renderSection(overrides: Partial<React.ComponentProps<typeof SocialAcco
 describe('SocialAccountsSection', () => {
 
 
-  it('renders loading and recoverable error states', () => {
+  it('renders a delayed loading status and a recoverable error state', () => {
+    vi.useFakeTimers();
     renderSection({ isLoading: true });
-    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByRole('status', { name: 'Loading accounts' })).toBeInTheDocument();
+    vi.useRealTimers();
 
     const onRetry = vi.fn();
     renderSection({ loadError: 'Could not load accounts', onRetry });

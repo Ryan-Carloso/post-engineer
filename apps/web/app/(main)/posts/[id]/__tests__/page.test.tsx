@@ -982,11 +982,12 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('link', { name: 'posts.back' })).toHaveAttribute('href', '/posts');
   });
 
-  it('shows a loading skeleton while the detail queries load', () => {
+  it('shows a delayed loading status while the detail queries load', async () => {
     mockQueries({ slotLoading: true });
     render(<DetailPage />);
 
-    expect(document.querySelector('[data-boneyard="post-detail"]')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(await screen.findByRole('status', { name: 'loading.page' })).toBeInTheDocument();
   });
 });
 

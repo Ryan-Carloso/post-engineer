@@ -11,7 +11,7 @@ import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { useScriptSpeech } from '@/lib/use-script-speech';
 import { useDraftScriptsQuery, useReviewScriptMutation, type ScriptDecision } from '@/lib/video-scripts-client';
-import { ScriptsListSkeleton } from './scripts-skeleton';
+import { DeferredLoading } from '@/components/ui/deferred-loading';
 
 type Feedback = { tone: 'success' | 'error'; key: TranslationKey } | null;
 
@@ -62,7 +62,7 @@ export function ScriptsList({ personaId }: { personaId?: string }) {
         </p>
       )}
       {drafts.isLoading ? (
-        <ScriptsListSkeleton label={t('scripts.loading')} />
+        <DeferredLoading loading label={t('scripts.loading')} className="py-10" />
       ) : drafts.isError ? (
         <EmptyState
           tone="error"

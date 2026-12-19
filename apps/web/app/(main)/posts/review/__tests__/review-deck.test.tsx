@@ -271,7 +271,8 @@ describe('ReviewDeck', () => {
     queueState.count = 1;
     renderDeck({ ...JOINS, accountsLoading: true });
 
-    expect(screen.getByTestId('review-loading')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByRole('status', { name: 'posts.loadingPosts' })).toBeInTheDocument();
     expect(screen.queryByTestId('review-card')).toBeNull();
   });
 
