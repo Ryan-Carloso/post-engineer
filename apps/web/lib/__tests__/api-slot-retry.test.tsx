@@ -132,4 +132,32 @@ describe('useRetrySlotMutation', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['schedule-range'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['post-detail', 'slot-1'] });
   });
+
+  it.each([
+    ['the server message', { success: false, error: 'slot is not failed' }, 'slot is not failed'],
+    ['a fallback message', { success: true }, 'Failed to retry slot'],
+  ])('rejects a 200 reply that did not retry with %s', async (_label, body, message) => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(body));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { useRetrySlotMutation } = await import('@/lib/api-slot-retry');
+    const { result } = renderHook(() => useRetrySlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('slot-1');
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(result.current.error?.message).toBe(message);
+  });
+
+  it('keeps the slot ready when the reply names a status the client does not know', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true, status: 'mystery' }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { id: 'slot-1', status: 'failed' } });
+    const { useRetrySlotMutation } = await import('@/lib/api-slot-retry');
+    const { result } = renderHook(() => useRetrySlotMutation(), { wrapper: wrapper(client) });
+
+    result.current.mutate('slot-1');
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(client.getQueryData<{ slot: { status: string } }>(['post-detail', 'slot-1'])?.slot.status).toBe('ready');
+  });
 });

@@ -11,7 +11,7 @@ vi.mock('@/lib/i18n/provider', () => ({
 }));
 
 const state = vi.hoisted(() => ({
-  ready: { data: undefined as { scripts: VideoScript[]; truncated: boolean } | undefined, isLoading: false, isError: false },
+  ready: { data: undefined as { scripts: VideoScript[]; truncated: boolean } | undefined, isLoading: false, isError: false, refetch: vi.fn() },
   speech: {
     languageOptions: [] as { value: string; label: string }[],
     language: null as string | null,
@@ -56,7 +56,7 @@ function script(overrides: Partial<VideoScript> = {}): VideoScript {
 }
 
 beforeEach(() => {
-  state.ready = { data: { scripts: [script()], truncated: false }, isLoading: false, isError: false };
+  state.ready = { data: { scripts: [script()], truncated: false }, isLoading: false, isError: false, refetch: vi.fn() };
   state.speech.languageOptions = [];
   state.speech.language = null;
   state.speech.speakingId = null;
@@ -90,26 +90,28 @@ describe('ScriptsPage', () => {
   });
 
   it('shows the empty state when no script waits', () => {
-    state.ready = { data: { scripts: [], truncated: false }, isLoading: false, isError: false };
+    state.ready = { data: { scripts: [], truncated: false }, isLoading: false, isError: false, refetch: vi.fn() };
     render(<ScriptsPage />);
     expect(screen.getByText('scripts.emptyTitle')).toBeInTheDocument();
   });
 
   it('shows the load error', () => {
-    state.ready = { data: undefined, isLoading: false, isError: true };
+    state.ready = { data: undefined, isLoading: false, isError: true, refetch: vi.fn() };
     render(<ScriptsPage />);
     expect(screen.getByText('scripts.loadError')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('scripts-retry'));
+    expect(state.ready.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('says when the list is truncated', () => {
-    state.ready = { data: { scripts: [script()], truncated: true }, isLoading: false, isError: false };
+    state.ready = { data: { scripts: [script()], truncated: true }, isLoading: false, isError: false, refetch: vi.fn() };
     render(<ScriptsPage />);
     expect(screen.getByTestId('scripts-truncated')).toHaveTextContent('scripts.truncated {"count":1}');
   });
 
   it('offers stop only on the speaking script', () => {
     withVoices();
-    state.ready = { data: { scripts: [script(), script({ id: 'script-2', title: 'Evening wind-down' })], truncated: false }, isLoading: false, isError: false };
+    state.ready = { data: { scripts: [script(), script({ id: 'script-2', title: 'Evening wind-down' })], truncated: false }, isLoading: false, isError: false, refetch: vi.fn() };
     state.speech.speakingId = 'script-1';
     render(<ScriptsPage />);
     const speakingCard = cardFor('script-1');
@@ -122,7 +124,7 @@ describe('ScriptsPage', () => {
 
   it('shows the listen error only on the failed script', () => {
     withVoices();
-    state.ready = { data: { scripts: [script(), script({ id: 'script-2', title: 'Evening wind-down' })], truncated: false }, isLoading: false, isError: false };
+    state.ready = { data: { scripts: [script(), script({ id: 'script-2', title: 'Evening wind-down' })], truncated: false }, isLoading: false, isError: false, refetch: vi.fn() };
     state.speech.failedId = 'script-1';
     render(<ScriptsPage />);
     expect(within(cardFor('script-1')).getByTestId('script-listen-error')).toHaveTextContent('scripts.listenError');

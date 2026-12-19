@@ -3,6 +3,7 @@ import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
 import {
   addPipelineNode,
   connectPipelineNodes,
+  removePipelineEdge,
   removePipelineNode,
   resizePipelineNode,
   updatePipelineNode,
@@ -26,6 +27,13 @@ describe('persona pipeline edits', () => {
     expect(second.nodes.at(-1)?.id).toBe('script-2');
     const edited = addPipelineNode(graph(), 'edit', 'Editor');
     expect(edited.nodes.at(-1)?.config.captions).toBe(true);
+  });
+
+  it('removes one edge and ignores an unknown id', () => {
+    const before = graph();
+    const [first, ...rest] = before.edges;
+    expect(removePipelineEdge(before, first?.id ?? '').edges).toEqual(rest);
+    expect(removePipelineEdge(before, 'nope')).toBe(before);
   });
 
   it('removes a node and its edges', () => {

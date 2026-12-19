@@ -367,4 +367,19 @@ describe('scheduleAsapQueue near-duplicate copy warning', () => {
 
     await expect(response.json()).resolves.not.toHaveProperty('warnings');
   });
+
+  it('replays the queued slot when the schedule already exists', async () => {
+    const client = fakeSupabase({
+      scheduleInsertError: { code: '23505', message: 'duplicate key value violates unique constraint "schedules_pkey"' },
+      existingSchedule: { id: SCHEDULE_ID, created_at: new Date().toISOString() },
+      existingSlots: [{ id: 'slot-1', slot_at: '2026-12-01T20:00:00Z', title: 'Queued video', status: 'ready' }],
+    });
+    mockStore(vi.fn(async () => true));
+
+    const response = await scheduleAsapQueue(queueContext(client), SCHEDULE_ID);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ replayed: true, status: 'queued', slot: { id: 'slot-1' } });
+    expect(client.__insertedSlots).toHaveLength(0);
+  });
 });
