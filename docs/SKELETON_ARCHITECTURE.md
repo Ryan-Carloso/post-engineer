@@ -47,7 +47,7 @@ a state layout, and stay allowed.
    `cypress/capture-mode.ts`.
 3. Stories render skeleton components as-is; they never pass state-context
    props to them and never write shimmer markup. Storybook loading examples
-   live in `Skeletons/Routes` and `Skeletons/Blocks`, plus the `<Component>`
+   live in `Skeletons/Blocks`, plus the `<Component>`
    stories whose component owns its skeleton.
 
 ## Limitations

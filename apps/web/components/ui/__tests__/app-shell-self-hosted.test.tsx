@@ -50,3 +50,16 @@ describe('AppShell self-hosted access chrome', () => {
     expect(screen.getByText('dashboard')).toBeInTheDocument();
   });
 });
+
+describe('AppShell sidebar scroll', () => {
+  it('scrolls nav and footer together in one area with no visible scrollbar', () => {
+    const { container } = render(shell(false));
+    const aside = container.querySelector('aside');
+    const scrollers = aside?.querySelectorAll('[class*="overflow-y-auto"]');
+    expect(scrollers).toHaveLength(1);
+    const scroller = scrollers?.[0];
+    expect(scroller).toHaveClass('[scrollbar-width:none]', '[&::-webkit-scrollbar]:hidden');
+    expect(scroller?.querySelector('nav')).not.toBeNull();
+    expect(scroller?.querySelector('[data-sidebar-footer]')).not.toBeNull();
+  });
+});

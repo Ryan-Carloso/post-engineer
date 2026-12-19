@@ -77,20 +77,22 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
         </div>
       </div>
 
-      <nav className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3.5 py-4 lg:px-4 lg:py-6">
-        {navItems.map((item) => (
-          <SidebarTab
-            key={item.href}
-            item={item}
-            isActive={isNavActive(item.href, pathname)}
-          />
-        ))}
-      </nav>
+      <div data-sidebar-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav className="flex-1 space-y-1.5 px-3.5 py-4 lg:px-4 lg:py-6">
+          {navItems.map((item) => (
+            <SidebarTab
+              key={item.href}
+              item={item}
+              isActive={isNavActive(item.href, pathname)}
+            />
+          ))}
+        </nav>
 
-      <div data-sidebar-footer className="max-h-[62%] min-h-0 shrink overflow-y-auto border-t border-hairline bg-card px-4 py-3 lg:px-5">
-        {selfHosted ? null : <div className="mb-3"><BetaUsage /></div>}
-        <AccountPanel hideSidebarApiKeysRow compact />
-        <div className="mt-3"><LegalLinks className="flex-wrap gap-x-3 gap-y-1 px-1" /></div>
+        <div data-sidebar-footer className="shrink-0 border-t border-hairline bg-card px-4 py-3 lg:px-5">
+          {selfHosted ? null : <div className="mb-3"><BetaUsage /></div>}
+          <AccountPanel hideSidebarApiKeysRow compact />
+          <div className="mt-3"><LegalLinks className="flex-wrap gap-x-3 gap-y-1 px-1" /></div>
+        </div>
       </div>
     </aside>
   );

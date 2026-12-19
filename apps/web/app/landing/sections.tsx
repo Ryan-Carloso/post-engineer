@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { BookOpen, ChartBar, Users, Workflow } from 'lucide-react';
-import { ProviderBrandIcon, PROVIDER_BRANDS } from '@/components/provider-brand-icon';
+import { ProviderIcon, PROVIDER_LABEL_KEYS } from '@/components/provider-icon';
 import { useI18n } from '@/lib/i18n/provider';
 import { whatsappUrl } from '@/lib/public-links';
 import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
@@ -47,7 +47,7 @@ export function LandingSections(): ReactNode {
   );
 }
 
-export function LandingPlatforms(): ReactNode {
+function LandingPlatforms(): ReactNode {
   const { t } = useI18n();
   return (
     <section className="border-y border-hairline bg-card py-10">
@@ -58,11 +58,11 @@ export function LandingPlatforms(): ReactNode {
         {PUBLIC_PROVIDERS.map((provider) => (
           <span
             key={provider}
-            className="flex items-center gap-2 rounded-2xl bg-surface py-1.5 pr-3.5 pl-1.5 ring-1 ring-hairline"
+            className="flex items-center gap-2 rounded-2xl bg-surface px-3.5 py-3 ring-1 ring-hairline"
           >
-            <ProviderBrandIcon provider={provider} />
+            <ProviderIcon provider={provider} />
             <span className="text-sm font-semibold text-ink-soft">
-              {t(PROVIDER_BRANDS[provider].labelKey)}
+              {t(PROVIDER_LABEL_KEYS[provider])}
             </span>
           </span>
         ))}
@@ -81,7 +81,7 @@ export function LandingPlatforms(): ReactNode {
   );
 }
 
-export function LandingDifferentiators(): ReactNode {
+function LandingDifferentiators(): ReactNode {
   const { t } = useI18n();
   return (
     <section id="features" className="scroll-mt-24 bg-card py-16">
