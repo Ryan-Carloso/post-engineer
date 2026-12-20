@@ -248,7 +248,13 @@ function itemChanges(before: readonly string[], after: readonly string[]): { add
 }
 
 export function proposalBoundsError(bible: PersonaBible | null, changes: PersonaBibleChanges): string | null {
-  if (isPersonaBibleEmpty(applyBibleChanges(bible, changes))) {
+  let merged: PersonaBible;
+  try {
+    merged = applyBibleChanges(bible, changes);
+  } catch {
+    return 'changes: the merged bible would be invalid';
+  }
+  if (isPersonaBibleEmpty(merged)) {
     return 'changes: a proposal cannot clear the whole bible';
   }
   for (const field of changedBibleFields(changes)) {

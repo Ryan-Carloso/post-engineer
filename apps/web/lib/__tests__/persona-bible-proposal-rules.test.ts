@@ -121,6 +121,10 @@ describe('proposalBoundsError', () => {
     expect(proposalBoundsError(null, { tone: null })).toContain('cannot clear the whole bible');
   });
 
+  it('returns a message instead of throwing when the merged bible would be invalid', () => {
+    expect(proposalBoundsError(BIBLE, { pillars: [] })).toContain('merged bible would be invalid');
+  });
+
   it('compares items without case', () => {
     expect(proposalBoundsError(BIBLE, { catchphrases: ['BORA', 'Sem Drama'] })).toBeNull();
   });
