@@ -46,6 +46,11 @@ vi.mock('@/lib/api-slot-retry', () => ({
   RETRY_SLOT_MUTATION_KEY: ['retry-slot'],
 }));
 
+const thumbnailTagsState = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isError: false }));
+vi.mock('@/lib/api-thumbnail-tags', () => ({
+  useSaveThumbnailTagsMutation: () => thumbnailTagsState,
+}));
+
 vi.mock('@/lib/api-replace-media', () => ({
   useReplaceSlotMediaMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
 }));
@@ -134,6 +139,7 @@ function slotPayload(
       firstComment: null,
       commentWarnings: [],
       postUrl: null,
+      thumbnailTags: null,
       retry: null,
       ...overrides,
     },
@@ -322,6 +328,16 @@ describe('PostDetailPage', () => {
     render(<DetailPage />);
     expect(screen.getByText(/Line one/)).toBeInTheDocument();
     expect(screen.getByText(/Line two with links/)).toBeInTheDocument();
+  });
+
+  it('shows the thumbnail tags in the main column of a YouTube post only', () => {
+    const { unmount } = render(<DetailPage />);
+    const section = screen.getByRole('region', { name: 'posts.thumbnailTagsTitle' });
+    expect(within(screen.getByTestId('detail-main-column')).getByRole('region', { name: 'posts.thumbnailTagsTitle' })).toBe(section);
+    unmount();
+    mockQueries({ slot: slotPayload({}, { schedule: { ...SLOT_SCHEDULE, providers: ['instagram'] } }) });
+    render(<DetailPage />);
+    expect(screen.queryByRole('region', { name: 'posts.thumbnailTagsTitle' })).not.toBeInTheDocument();
   });
 
   it('uses the YouTube thumbnail as the video cover until play is pressed', async () => {
