@@ -44,6 +44,7 @@ export function PersonaBibleHistory({ personaId, hasBible, draftDirty }: Persona
   const restorable = versions !== undefined && versions.some((item) => item.version !== currentVersion);
 
   const handleRollback = (target: PersonaBibleVersion) => {
+    if (draftDirty) return;
     setConfirming(null);
     setStatus({ kind: 'idle' });
     rollback.mutate(target, {
