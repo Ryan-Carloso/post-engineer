@@ -93,7 +93,7 @@ as $$
     and (o.outcome->>'status') is distinct from 'failed'
     and jsonb_typeof(o.outcome->'accountId') = 'string'
     and (o.outcome->>'accountId') <> ''
-    and (o.outcome->>'videoUrl') ~ '^https?://(www\.|m\.)?(youtube\.com/watch\?v=[A-Za-z0-9_-]{11}(&[A-Za-z0-9_.~%=&+-]*)?|youtube\.com/shorts/[A-Za-z0-9_-]{11}(\?[A-Za-uw-z_][A-Za-z0-9_]*=[A-Za-z0-9_.~%+-]*(&[A-Za-uw-z_][A-Za-z0-9_]*=[A-Za-z0-9_.~%+-]*)*)?|youtu\.be/[A-Za-z0-9_-]{11}(\?[A-Za-z0-9_.~%=&+-]*)?)(#[A-Za-z0-9_.~%=&+-]*)?$'
+    and (o.outcome->>'videoUrl') ~ '^https?://(www\.|m\.)?(youtube\.com/watch\?((v[A-Za-z0-9_]+|[A-Za-uw-z_][A-Za-z0-9_]*)=[A-Za-z0-9_.~%+-]*&)*v=[A-Za-z0-9_-]{11}(&[A-Za-z0-9_.~%=&+-]*)?|youtube\.com/shorts/[A-Za-z0-9_-]{11}(\?(v[A-Za-z0-9_]+|[A-Za-uw-z_][A-Za-z0-9_]*)=[A-Za-z0-9_.~%+-]*(&(v[A-Za-z0-9_]+|[A-Za-uw-z_][A-Za-z0-9_]*)=[A-Za-z0-9_.~%+-]*)*)?|youtu\.be/[A-Za-z0-9_-]{11}(\?[A-Za-z0-9_.~%=&+-]*)?)(#[A-Za-z0-9_.~%=&+-]*)?$'
   order by o.position
   limit 1;
 $$;
