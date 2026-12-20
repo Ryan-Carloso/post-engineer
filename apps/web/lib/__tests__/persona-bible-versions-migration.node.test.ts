@@ -65,7 +65,7 @@ describe('supabase/migrations/147_persona-bible-versions.sql', () => {
     expect(sql).toContain('check (restored_from is null or (restored_from > 0 and restored_from < version))');
     expect(sql).toContain('p_restored_from integer');
     expect(sql).toContain("raise exception 'restored version not found' using errcode = 'PT400';");
-    expect(sql).toContain('if v_newest_version is not null and v_newest_bible = p_bible then');
+    expect(sql).toContain('if p_restored_from is null and v_newest_version is not null and v_newest_bible = p_bible then');
     expect(sql).toContain('if v_current_bible is not distinct from p_bible then');
     expect(sql).not.toMatch(/rollback to v/);
   });
