@@ -1,6 +1,5 @@
 export const SCRIPT_MISMATCH_THRESHOLD = 0.5;
 
-const SRT_INDEX = /^\d+$/;
 const SRT_TIMING = /-->/;
 const MARKUP_CLOSERS: ReadonlyMap<string, string> = new Map([['<', '>'], ['{', '}']]);
 const MARKS = /\p{M}+/gu;
@@ -27,10 +26,21 @@ function stripMarkup(line: string): string {
 export function srtToText(srt: string): string {
   const lines = srt.split(/\r?\n/).map((line) => line.trim());
   const words: string[] = [];
+  let inVttBlock = false;
   for (const [index, line] of lines.entries()) {
-    if (line === '' || SRT_TIMING.test(line)) continue;
+    if (line === '') {
+      inVttBlock = false;
+      continue;
+    }
+    if (line.startsWith('WEBVTT')) continue;
+    if (/^(NOTE|STYLE|REGION)(\s|$)/.test(line)) {
+      inVttBlock = true;
+      continue;
+    }
+    if (inVttBlock) continue;
+    if (SRT_TIMING.test(line)) continue;
     const next = lines.at(index + 1);
-    if (SRT_INDEX.test(line) && next !== undefined && SRT_TIMING.test(next)) continue;
+    if (next !== undefined && SRT_TIMING.test(next)) continue;
     const spoken = stripMarkup(line).replace(/\s+/g, ' ').trim();
     if (spoken !== '') words.push(spoken);
   }
