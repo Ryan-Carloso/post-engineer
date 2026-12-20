@@ -23,9 +23,9 @@ function withTags(detail: PostDetail | null | undefined, thumbnailTags: PostThum
   return detail === null || detail === undefined ? detail : { ...detail, slot: { ...detail.slot, thumbnailTags } };
 }
 
-export function useSaveThumbnailTagsMutation(postId: string) {
+export function useSaveThumbnailTagsMutation(postId: string, detailId: string = postId) {
   const queryClient = useQueryClient();
-  const queryKey = ['post-detail', postId];
+  const queryKey = ['post-detail', detailId];
   return useMutation({
     mutationFn: (tags: ThumbnailTags) => saveThumbnailTags(postId, tags),
     onMutate: async (tags) => {
