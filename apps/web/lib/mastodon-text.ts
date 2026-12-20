@@ -110,11 +110,11 @@ export function mastodonEffectiveLength(text: string, charactersReservedPerUrl: 
   let cursor = 0;
   for (const match of text.matchAll(URL_PATTERN)) {
     const index = match.index;
-    if (index > cursor) length += [...text.slice(cursor, index)].length;
+    if (index > cursor) length += Array.from(text.slice(cursor, index)).length;
     length += charactersReservedPerUrl;
     cursor = index + match[0].length;
   }
-  if (cursor < text.length) length += [...text.slice(cursor)].length;
+  if (cursor < text.length) length += Array.from(text.slice(cursor)).length;
   return length;
 }
 
