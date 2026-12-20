@@ -18,6 +18,16 @@ function nonEmptyString(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
+const UNKNOWN_MEDIA_TYPE_ERROR = 'media: WordPress account limits require a known media type';
+
+function mediaConstraintFactsOf(contentType: string | null, sizeBytes: number): MediaConstraintFacts {
+  const kind = contentType === null || contentType === '' ? null : mediaKindForContentType(contentType);
+  if (contentType === null || contentType === '' || kind === null) {
+    throw new PublishPlanError(UNKNOWN_MEDIA_TYPE_ERROR);
+  }
+  return { kind, contentType, sizeBytes };
+}
+
 export async function assertWordpressAccountConstraints(
   supabase: SupabaseClient,
   userId: string,
@@ -25,7 +35,10 @@ export async function assertWordpressAccountConstraints(
   accountIds: readonly string[],
   media: MediaConstraintFacts | null,
 ): Promise<void> {
-  if (provider !== 'wordpress' || media === null) return;
+  if (provider !== 'wordpress') return;
+  if (media === null) {
+    throw new PublishPlanError(UNKNOWN_MEDIA_TYPE_ERROR);
+  }
   const ids = [...new Set(accountIds.map((id) => id.trim()).filter((id) => id !== ''))];
   if (ids.length === 0) return;
   const ownerUserId = userId.trim();
@@ -75,28 +88,17 @@ export async function loadUploadMediaConstraintFacts(
     size_bytes?: unknown;
   };
   const contentType = nonEmptyString(row.detected_content_type) ?? nonEmptyString(row.declared_content_type);
-  if (contentType === null) return null;
-  const kind = mediaKindForContentType(contentType);
-  if (kind === null) return null;
-  return {
-    kind,
+  return mediaConstraintFactsOf(
     contentType,
-    sizeBytes: typeof row.size_bytes === 'number' && Number.isFinite(row.size_bytes) ? row.size_bytes : 0,
-  };
+    typeof row.size_bytes === 'number' && Number.isFinite(row.size_bytes) ? row.size_bytes : 0,
+  );
 }
 
 export function mediaConstraintFactsFromUpload(
   row: { detected_content_type: string | null; declared_content_type: string | null; size_bytes: number | null },
-): MediaConstraintFacts | null {
-  const contentType = row.detected_content_type ?? row.declared_content_type;
-  if (contentType === null || contentType === '') return null;
-  const kind = mediaKindForContentType(contentType);
-  if (kind === null) return null;
-  return {
-    kind,
-    contentType,
-    sizeBytes: row.size_bytes ?? 0,
-  };
+): MediaConstraintFacts {
+  const contentType = nonEmptyString(row.detected_content_type) ?? nonEmptyString(row.declared_content_type);
+  return mediaConstraintFactsOf(contentType, row.size_bytes ?? 0);
 }
 
 export async function assertMediaConstraintsForProviders(

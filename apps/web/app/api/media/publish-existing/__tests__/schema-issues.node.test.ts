@@ -5,7 +5,7 @@ import {
   INLINE_IMAGE_RETIRED_MESSAGE,
   parsePublishExistingBody,
 } from '../schema';
-import { IMAGE_PROVIDERS } from '@/lib/contracts/providers';
+import { IMAGE_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { ERROR_CODES } from '@/lib/error-codes';
 
 const UPLOAD_ID = 'abcdef12-3333-4333-8333-abcdefabcdef';
@@ -185,6 +185,16 @@ describe('checkPublishExistingSemantics issues', () => {
     expect(imageProvidersIssue(['youtube', 'rumble'])?.message).toContain('youtube, rumble take video.');
     expect(imageProvidersIssue([...IMAGE_PROVIDERS])).toBeNull();
     expect(issuesOf(input({ media: image, publishing: publishing({ providers: ['youtube'] }) }))).toContainEqual(videoOnly);
+  });
+
+  it('refuses an unknown provider for an image', () => {
+    expect(imageProvidersIssue(['myspace'])).toEqual(
+      issue(
+        `Invalid provider: "myspace". Use one of ${SOCIAL_PROVIDERS.join(', ')}.`,
+        'publishing.providers',
+      ),
+    );
+    expect(imageProvidersIssue([...IMAGE_PROVIDERS, 'myspace'])?.message).toContain('Invalid provider: "myspace"');
   });
 
   it('checks the thumbnail against the media and the networks', () => {

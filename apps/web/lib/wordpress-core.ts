@@ -417,9 +417,16 @@ function rejectionFailure(
     );
   }
   if (status === 413) {
+    if (context === 'media') {
+      return new WordpressError(
+        'media_rejected',
+        'The site refused the file as too large. Use a smaller image (up to 8 MB) or video (up to 200 MB), or increase the site upload limit.',
+        options,
+      );
+    }
     return new WordpressError(
-      'media_rejected',
-      'The site refused the file as too large. Use a smaller image (up to 8 MB) or video (up to 200 MB), or increase the site upload limit.',
+      'content_rejected',
+      'WordPress rejected the post because it is too large for this site. Shorten the content or increase the site upload limit.',
       options,
     );
   }

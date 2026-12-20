@@ -261,7 +261,16 @@ export async function pinnedWordpressFetch(
       currentBody = redirect.body;
       continue;
     }
-    const bodyBuffer = Buffer.from(await response.arrayBuffer());
+    let bodyBuffer: Buffer;
+    try {
+      bodyBuffer = Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+      throw new WordpressError(
+        isTimeoutError(error) ? 'timeout' : 'network_error',
+        'The WordPress site did not return a complete response.',
+        { ambiguous: context === 'post' && currentMethod === 'POST', cause: error },
+      );
+    }
     return { response, bodyText: bodyBuffer.toString('utf8'), finalUrl: parsed.toString() };
   }
   throw new WordpressError('redirect_not_followed', 'The WordPress site redirected too many times.');

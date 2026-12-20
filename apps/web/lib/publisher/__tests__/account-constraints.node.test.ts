@@ -65,12 +65,18 @@ function mockClient(input: {
 const IMAGE = { kind: 'image' as const, contentType: 'image/jpeg', sizeBytes: 1024 };
 
 describe('assertWordpressAccountConstraints', () => {
-  it('does nothing for another provider, null media or an empty account list', async () => {
+  it('does nothing for another provider or an empty account list, and fails closed when media facts are missing', async () => {
     const { client } = mockClient({ accounts: [] });
     await assertWordpressAccountConstraints(client, 'user-1', 'youtube', ['acc-1'], IMAGE);
-    await assertWordpressAccountConstraints(client, 'user-1', 'wordpress', ['acc-1'], null);
+    await assertWordpressAccountConstraints(client, 'user-1', 'youtube', ['acc-1'], null);
     await assertWordpressAccountConstraints(client, 'user-1', 'wordpress', [], IMAGE);
     await assertWordpressAccountConstraints(client, '', 'wordpress', ['  '], IMAGE);
+    await expect(
+      assertWordpressAccountConstraints(client, 'user-1', 'wordpress', ['acc-1'], null),
+    ).rejects.toThrow('media: WordPress account limits require a known media type');
+    await expect(
+      assertWordpressAccountConstraints(client, 'user-1', 'wordpress', ['acc-1'], null),
+    ).rejects.toBeInstanceOf(PublishPlanError);
     expect(client.from).not.toHaveBeenCalled();
   });
 
@@ -211,14 +217,20 @@ describe('loadUploadMediaConstraintFacts', () => {
     });
   });
 
-  it('returns null for missing rows, missing content types or unsupported content types', async () => {
+  it('returns null for a missing row and fails closed for missing or unsupported content types', async () => {
     await expect(loadUploadMediaConstraintFacts(mockClient({ upload: null }).client, 'u1')).resolves.toBeNull();
-    await expect(
-      loadUploadMediaConstraintFacts(mockClient({ upload: { detected_content_type: null, declared_content_type: null, size_bytes: 1 } }).client, 'u2'),
-    ).resolves.toBeNull();
-    await expect(
-      loadUploadMediaConstraintFacts(mockClient({ upload: { detected_content_type: 'application/pdf', size_bytes: 1 } }).client, 'u3'),
-    ).resolves.toBeNull();
+    for (const upload of [
+      { detected_content_type: null, declared_content_type: null, size_bytes: 1 },
+      { detected_content_type: '', declared_content_type: '', size_bytes: 1 },
+      { detected_content_type: 'application/pdf', declared_content_type: null, size_bytes: 1 },
+    ]) {
+      await expect(loadUploadMediaConstraintFacts(mockClient({ upload }).client, 'u2')).rejects.toThrow(
+        'media: WordPress account limits require a known media type',
+      );
+      await expect(loadUploadMediaConstraintFacts(mockClient({ upload }).client, 'u2')).rejects.toBeInstanceOf(
+        PublishPlanError,
+      );
+    }
   });
 
   it('uses zero when the stored size is missing and throws on a query error', async () => {
@@ -250,8 +262,11 @@ describe('loadUploadMediaConstraintFacts', () => {
         size_bytes: null,
       }),
     ).toEqual({ kind: 'video', contentType: 'video/mp4', sizeBytes: 0 });
-    expect(
+    expect(() =>
       mediaConstraintFactsFromUpload({ detected_content_type: null, declared_content_type: null, size_bytes: 5 }),
-    ).toBeNull();
+    ).toThrow('media: WordPress account limits require a known media type');
+    expect(() =>
+      mediaConstraintFactsFromUpload({ detected_content_type: 'application/pdf', declared_content_type: null, size_bytes: 5 }),
+    ).toThrow(PublishPlanError);
   });
 });

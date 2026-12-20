@@ -4,6 +4,7 @@ import {
   AccountNotBoundError,
   PublishPlanError,
   buildProviderPlan,
+  publishMediaChoice,
   validatePublishPlan,
 } from '@/lib/publisher/plan';
 import { emptyAccountIds, makeSchedule } from './helpers';
@@ -20,6 +21,21 @@ function scheduleFor(provider: string, extra: Partial<ReturnType<typeof makeSche
 function field(plan: ReturnType<typeof buildProviderPlan>, name: string): string | undefined {
   return plan.fields.find(([key]) => key === name)?.[1];
 }
+
+describe('publishMediaChoice', () => {
+  it('defaults a missing image content type to JPEG and keeps a known one', () => {
+    expect(publishMediaChoice('image', null)).toEqual({ kind: 'image', contentType: 'image/jpeg' });
+    expect(publishMediaChoice('image', undefined)).toEqual({ kind: 'image', contentType: 'image/jpeg' });
+    expect(publishMediaChoice('image', 'image/png')).toEqual({ kind: 'image', contentType: 'image/png' });
+  });
+
+  it('derives the upload kind from its content type and ignores uploads without one', () => {
+    expect(publishMediaChoice('upload', 'video/mp4')).toEqual({ kind: 'video', contentType: 'video/mp4' });
+    expect(publishMediaChoice('upload', 'application/pdf')).toEqual({ kind: null, contentType: 'application/pdf' });
+    expect(publishMediaChoice('upload', null)).toBeNull();
+    expect(publishMediaChoice(null, null)).toBeNull();
+  });
+});
 
 describe('buildProviderPlan', () => {
   it('youtube uses the slot title, the agent description, tags from the title and public privacy', () => {

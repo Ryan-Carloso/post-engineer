@@ -99,23 +99,27 @@ export function requestPinned(
         }
         const chunks: Buffer[] = [];
         let size = 0;
+        let overflowed = false;
         const maxBytes = options.maxBytes;
         incoming.on('data', (chunk: Buffer) => {
+          if (overflowed) return;
           size += chunk.length;
           if (maxBytes !== undefined && size > maxBytes) {
-            req.destroy();
+            overflowed = true;
             resolve(
               new Response(null, {
                 status: 413,
                 headers: { [RESPONSE_OVERFLOW_HEADER]: '1' },
               }),
             );
+            req.destroy();
             return;
           }
           chunks.push(chunk);
         });
         incoming.on('end', () => {
-          resolve(new Response(Buffer.concat(chunks, size), { status, headers }));
+          if (overflowed) return;
+          resolve(new Response(Buffer.concat(chunks), { status, headers }));
         });
         incoming.on('error', reject);
       },

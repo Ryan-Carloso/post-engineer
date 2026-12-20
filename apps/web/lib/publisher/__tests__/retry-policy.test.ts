@@ -51,7 +51,6 @@ describe('decidePublishRetry', () => {
       'account_suspended',
       'insufficient_scopes',
       'permission_denied',
-      'provider_unavailable',
     ]) {
       expect(decidePublishRetry(code, 1)).toMatchObject({ action: 'fail', requiresUser: true, exhausted: false, code });
     }
@@ -61,6 +60,20 @@ describe('decidePublishRetry', () => {
       code: 'content_rejected',
       requiresUser: true,
       exhausted: false,
+    });
+  });
+
+  it('treats provider_unavailable as a transient outage and retries it', () => {
+    expect(failureDisposition('provider_unavailable')).toEqual({
+      code: 'transient',
+      requiresUser: false,
+      retry: 'backoff',
+    });
+    expect(decidePublishRetry('provider_unavailable', 1)).toMatchObject({
+      action: 'backoff',
+      delaySeconds: 30,
+      code: 'transient',
+      requiresUser: false,
     });
   });
 

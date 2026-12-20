@@ -205,8 +205,11 @@ describe('handleWordpressUpload', () => {
     const bigVideo = new File([new Uint8Array([1])], 'big.mp4', { type: 'video/mp4' });
     Object.defineProperty(bigVideo, 'size', { value: MAX_VIDEO_UPLOAD_BYTES + 1 });
     const videoResult = await handleWordpressUpload(formData({ file: bigVideo }), 'user-1');
-    expect(videoResult.results[0]).toMatchObject({ success: false, errorCode: 'content_rejected' });
-    expect(videoResult.results[0].error).toContain('200 MB');
+    expect(videoResult.results[0]).toMatchObject({
+      success: false,
+      errorCode: 'content_rejected',
+      error: 'File exceeds the 200 MB upload limit',
+    });
 
     const bigImage = Buffer.concat([JPEG, Buffer.alloc(MAX_IMAGE_UPLOAD_BYTES)]);
     const imageResult = await handleWordpressUpload(

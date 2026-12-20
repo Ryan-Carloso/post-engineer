@@ -115,7 +115,7 @@ async function parseWordpressMedia(
     return { ok: false, response: rejected('An image or video file is required', 'content_rejected') };
   }
   if (rawFile.size > MAX_VIDEO_UPLOAD_BYTES) {
-    return { ok: false, response: rejected('Video exceeds the WordPress 200 MB upload limit', 'content_rejected') };
+    return { ok: false, response: rejected('File exceeds the 200 MB upload limit', 'content_rejected') };
   }
   const buffer = Buffer.from(await rawFile.arrayBuffer());
   const sniffed = sniffPublishMedia(buffer, rawFile.type);

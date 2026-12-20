@@ -885,9 +885,51 @@ describe('createWordpressPost', () => {
 
     const { deps: real413 } = mockDeps(async () => json({ code: 'rest_too_large' }, 413));
     await expect(createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps: real413 })).rejects.toMatchObject({
-      code: 'media_rejected',
+      code: 'content_rejected',
       statusCode: 413,
       ambiguous: false,
+      message: 'WordPress rejected the post because it is too large for this site. Shorten the content or increase the site upload limit.',
+    });
+  });
+
+  it('classifies response body read failures and keeps post writes ambiguous', async () => {
+    const timeoutError = new Error('The operation timed out');
+    timeoutError.name = 'TimeoutError';
+    const { deps: timeoutDeps } = mockDeps(async () => {
+      const response = json({ id: 1, link: 'https://example.com/x/' });
+      Object.defineProperty(response, 'arrayBuffer', { value: async () => Promise.reject(timeoutError) });
+      return response;
+    });
+    await expect(createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps: timeoutDeps })).rejects.toMatchObject({
+      code: 'timeout',
+      ambiguous: true,
+      message: 'The WordPress site did not return a complete response.',
+    });
+
+    const { deps: networkDeps } = mockDeps(async () => {
+      const response = json({ id: 1, link: 'https://example.com/x/' });
+      Object.defineProperty(response, 'arrayBuffer', {
+        value: async () => Promise.reject(Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })),
+      });
+      return response;
+    });
+    await expect(createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps: networkDeps })).rejects.toMatchObject({
+      code: 'network_error',
+      ambiguous: true,
+      message: 'The WordPress site did not return a complete response.',
+    });
+
+    const { deps: siteDeps } = mockDeps(async () => {
+      const response = json({ name: 'Blog', home: 'https://example.com' });
+      Object.defineProperty(response, 'arrayBuffer', {
+        value: async () => Promise.reject(new Error('connection reset')),
+      });
+      return response;
+    });
+    await expect(fetchWordpressSiteInfo(root, undefined, siteDeps)).rejects.toMatchObject({
+      code: 'network_error',
+      ambiguous: false,
+      message: 'The WordPress site did not return a complete response.',
     });
   });
 

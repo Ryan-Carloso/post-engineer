@@ -142,12 +142,15 @@ async function checkWordpressMediaConstraints(
   ledger: AsapLedger | null,
 ): Promise<NextResponse | null> {
   try {
+    if (uploadRow === null) {
+      throw new PublishPlanError('media: WordPress account limits require a known media type');
+    }
     await assertWordpressAccountConstraints(
       supabase,
       userId,
       'wordpress',
       accountIds,
-      uploadRow === null ? null : mediaConstraintFactsFromUpload(uploadRow),
+      mediaConstraintFactsFromUpload(uploadRow),
     );
     return null;
   } catch (error) {

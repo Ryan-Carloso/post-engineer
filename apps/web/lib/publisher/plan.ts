@@ -77,7 +77,7 @@ export function publishMediaChoice(
   mediaKind: string | null | undefined,
   contentType: string | null | undefined,
 ): PublishMediaChoice | null {
-  if (mediaKind === 'image') return { kind: 'image', contentType: contentType ?? null };
+  if (mediaKind === 'image') return { kind: 'image', contentType: contentType ?? 'image/jpeg' };
   if (mediaKind === 'upload' && typeof contentType === 'string' && contentType !== '') {
     return { kind: mediaKindForContentType(contentType), contentType };
   }
