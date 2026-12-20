@@ -23,12 +23,12 @@ const snapshot = JSON.parse(readFileSync(join(root, 'supabase', 'schema.snapshot
     }
   >;
 };
-const SIGNATURE = 'public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[])';
+const SIGNATURE = 'public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[], integer)';
 
 describe('supabase/migrations/147_persona-bible-versions.sql', () => {
   it('creates the table idempotently and guards every constraint', () => {
     expect(sql).toContain('create table if not exists public.persona_bible_versions');
-    for (const name of ['persona_id_fkey', 'version_check', 'bible_object_check', 'author_check', 'reason_check', 'evidence_check', 'persona_version_key']) {
+    for (const name of ['persona_id_fkey', 'version_check', 'bible_object_check', 'author_check', 'reason_check', 'evidence_check', 'restored_from_check', 'persona_version_key']) {
       expect(sql).toContain(`conname = 'persona_bible_versions_${name}'`);
     }
     expect(sql).toContain('on delete cascade');
@@ -60,6 +60,16 @@ describe('supabase/migrations/147_persona-bible-versions.sql', () => {
     expect(sql).not.toMatch(/delete from public\.persona_bible_versions|update public\.persona_bible_versions/);
   });
 
+  it('records a restore only from its own argument and skips a save identical to the newest version', () => {
+    expect(sql).toContain('restored_from integer,');
+    expect(sql).toContain('check (restored_from is null or (restored_from > 0 and restored_from < version))');
+    expect(sql).toContain('p_restored_from integer');
+    expect(sql).toContain("raise exception 'restored version not found' using errcode = 'PT400';");
+    expect(sql).toContain('if v_newest_version is not null and v_newest_bible = p_bible then');
+    expect(sql).toContain('if v_current_bible is not distinct from p_bible then');
+    expect(sql).not.toMatch(/rollback to v/);
+  });
+
   it('backfills version 1 once for every persona with a bible', () => {
     expect(sql).toContain("select persona.id, persona.user_id, 1, persona.bible, 'owner', 'initial'");
     expect(sql).toContain('where persona.bible is not null');
@@ -80,10 +90,15 @@ describe('supabase/migrations/147_persona-bible-versions.sql', () => {
       'author',
       'reason',
       'evidence_post_ids',
+      'restored_from',
       'created_at',
     ]);
     expect(table?.columns.find((column) => column.name === 'evidence_post_ids')).toMatchObject({ type: 'uuid[]', notNull: false });
     expect(table?.policies.persona_bible_versions_select_own).toMatchObject({ cmd: 'r', qual: '(auth.uid() = user_id)' });
     expect(table?.constraints.persona_bible_versions_persona_version_key).toBe('UNIQUE (persona_id, version)');
+    expect(table?.columns.find((column) => column.name === 'restored_from')).toMatchObject({ type: 'integer', notNull: false });
+    expect(table?.constraints.persona_bible_versions_restored_from_check).toBe(
+      'CHECK (((restored_from IS NULL) OR ((restored_from > 0) AND (restored_from < version))))',
+    );
   });
 });

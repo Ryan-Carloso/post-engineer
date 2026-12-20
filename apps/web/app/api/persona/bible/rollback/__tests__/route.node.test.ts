@@ -40,7 +40,7 @@ function setup(options: Setup = {}) {
   const saves: Array<Record<string, unknown>> = [];
   const target =
     options.target === undefined
-      ? { version: 2, author: 'agent', reason: null, evidence_post_ids: null, created_at: '2026-12-02T10:00:00.000Z', bible: OLD_BIBLE }
+      ? { version: 2, author: 'agent', reason: null, evidence_post_ids: null, restored_from: null, created_at: '2026-12-02T10:00:00.000Z', bible: OLD_BIBLE }
       : options.target;
   const builder = {
     select: vi.fn(() => builder),
@@ -92,7 +92,7 @@ describe('POST /api/persona/bible/rollback', () => {
     expect((await POST(postRequest({ personaId: PERSONA_ID, version: 2 }))).status).toBe(401);
   });
 
-  it('saves the chosen version as a new owner version and keeps the history', async () => {
+  it('saves the chosen version as a new owner version that records where it came from', async () => {
     const { eqCalls, saves } = setup();
     const res = await POST(postRequest({ personaId: PERSONA_ID, version: 2 }));
     const body = await json(res);
@@ -111,8 +111,9 @@ describe('POST /api/persona/bible/rollback', () => {
         p_user_id: USER_ID,
         p_bible: OLD_BIBLE,
         p_author: 'owner',
-        p_reason: 'rollback to v2',
+        p_reason: null,
         p_evidence_post_ids: null,
+        p_restored_from: 2,
       },
     ]);
     expect(vi.mocked(applyRateLimit).mock.calls[0]?.[1]).toBe(RATE_LIMITS.personaWrite);
@@ -172,7 +173,7 @@ describe('POST /api/persona/bible/rollback', () => {
     expect((await POST(postRequest({ personaId: PERSONA_ID, version: 2 }))).status).toBe(500);
     setup({ saveError: { code: 'XX000', message: 'boom' } });
     expect((await POST(postRequest({ personaId: PERSONA_ID, version: 2 }))).status).toBe(500);
-    setup({ target: { version: 2, author: 'agent', reason: null, evidence_post_ids: null, created_at: 'x', bible: { version: 7 } } });
+    setup({ target: { version: 2, author: 'agent', reason: null, evidence_post_ids: null, restored_from: null, created_at: 'x', bible: { version: 7 } } });
     expect((await POST(postRequest({ personaId: PERSONA_ID, version: 2 }))).status).toBe(500);
     setup({ saved: [{ version: null, bible_updated_at: null }] });
     expect((await POST(postRequest({ personaId: PERSONA_ID, version: 2 }))).status).toBe(500);

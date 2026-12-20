@@ -25,8 +25,16 @@ function bible(tone: string) {
   return { version: 1, tone };
 }
 
-function version(number: number, author: 'owner' | 'agent', reason: string | null) {
-  return { version: number, author, reason, evidencePostIds: null, createdAt: `2026-12-0${number}T10:00:00.000Z`, bible: bible(`tone ${number}`) };
+function version(number: number, author: 'owner' | 'agent', reason: string | null, restoredFrom: number | null = null) {
+  return {
+    version: number,
+    author,
+    reason,
+    evidencePostIds: null,
+    restoredFrom,
+    createdAt: `2026-12-0${number}T10:00:00.000Z`,
+    bible: bible(`tone ${number}`),
+  };
 }
 
 interface Call {
@@ -68,7 +76,7 @@ function renderSection(): void {
   render(<PersonaBibleSection personaId={PERSONA_ID} />, { wrapper });
 }
 
-const THREE = [version(3, 'agent', 'hooks with numbers won'), version(2, 'owner', null), version(1, 'owner', 'rollback to v1')];
+const THREE = [version(3, 'agent', 'hooks with numbers won'), version(2, 'owner', null), version(1, 'owner', 'initial')];
 
 function tone(): HTMLTextAreaElement {
   return screen.getByTestId('persona-bible-tone') as HTMLTextAreaElement;
@@ -92,9 +100,24 @@ describe('PersonaBibleHistory', () => {
     expect(screen.queryByTestId('persona-bible-rollback-3')).not.toBeInTheDocument();
     expect(screen.getByTestId('persona-bible-version-2')).toHaveTextContent(copy.historyAuthorOwner);
     expect(screen.getByTestId('persona-bible-version-2')).toHaveTextContent(copy.historyNoReason);
-    expect(screen.getByTestId('persona-bible-version-1')).toHaveTextContent('Restored v1');
+    expect(screen.getByTestId('persona-bible-version-1')).toHaveTextContent('initial');
     expect(screen.getByTestId('persona-bible-rollback-2')).toHaveTextContent(copy.rollback);
     expect(calls).toContainEqual({ method: 'GET', url: `/api/persona/bible/versions?personaId=${PERSONA_ID}`, body: undefined });
+  });
+
+  it('says a version was restored only from its restoredFrom, never from its reason text', async () => {
+    stubFetch({
+      versions: () =>
+        Response.json({
+          success: true,
+          versions: [version(3, 'owner', null, 1), version(2, 'agent', 'rollback to v1'), version(1, 'owner', 'initial')],
+          nextBefore: null,
+        }),
+    });
+    renderSection();
+    expect(await screen.findByTestId('persona-bible-version-3')).toHaveTextContent('Restored v1');
+    expect(screen.getByTestId('persona-bible-version-2')).toHaveTextContent('rollback to v1');
+    expect(screen.getByTestId('persona-bible-version-2')).not.toHaveTextContent('Restored');
   });
 
   it('shows an empty history and offers every version once the bible was cleared', async () => {
@@ -157,7 +180,7 @@ describe('PersonaBibleHistory', () => {
       body: { personaId: PERSONA_ID, version: 2 },
     });
 
-    listed = [version(4, 'owner', 'rollback to v2'), ...THREE];
+    listed = [version(4, 'owner', null, 2), ...THREE];
     expect(resolvers).toHaveLength(1);
     resolvers[0](Response.json({ success: true, bible: bible('tone 2'), bibleUpdatedAt: '2026-12-04T10:00:00.000Z', version: 4, restoredFrom: 2 }));
     expect(await screen.findByTestId('persona-bible-rollback-done')).toHaveTextContent('Done: v2 is back, saved as v4.');

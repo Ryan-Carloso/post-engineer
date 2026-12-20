@@ -2258,6 +2258,12 @@
                     "notNull": false
                 },
                 {
+                    "name": "restored_from",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": false
+                },
+                {
                     "name": "created_at",
                     "type": "timestamp with time zone",
                     "default": "now()",
@@ -2279,7 +2285,8 @@
                 "persona_bible_versions_evidence_check": "CHECK (((evidence_post_ids IS NULL) OR (((cardinality(evidence_post_ids) >= 1) AND (cardinality(evidence_post_ids) <= 20)) AND (array_position(evidence_post_ids, NULL::uuid) IS NULL))))",
                 "persona_bible_versions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "persona_bible_versions_bible_object_check": "CHECK ((jsonb_typeof(bible) = 'object'::text))",
-                "persona_bible_versions_persona_version_key": "UNIQUE (persona_id, version)"
+                "persona_bible_versions_persona_version_key": "UNIQUE (persona_id, version)",
+                "persona_bible_versions_restored_from_check": "CHECK (((restored_from IS NULL) OR ((restored_from > 0) AND (restored_from < version))))"
             }
         },
         "persona_pipeline_items": {

@@ -114,7 +114,7 @@ async function putHandler(request: Request): Promise<NextResponse> {
   if (personaId instanceof NextResponse) return personaId;
 
   const saved = await savePersonaBibleVersion(
-    { personaId, userId: caller.userId, bible: body.bible, author: caller.author, reason: body.reason },
+    { personaId, userId: caller.userId, bible: body.bible, author: caller.author, reason: body.reason, restoredFrom: null },
     PUT_ROUTE,
   );
   if (saved instanceof NextResponse) return saved;

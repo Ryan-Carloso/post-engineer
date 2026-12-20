@@ -121,6 +121,7 @@ export const PersonaBibleVersionSchema = z.object({
   author: PersonaBibleAuthorSchema,
   reason: z.string().nullable(),
   evidencePostIds: z.array(z.string()).min(1).max(PERSONA_BIBLE_EVIDENCE_MAX_POSTS).nullable(),
+  restoredFrom: versionNumber.nullable(),
   createdAt: z.string(),
   bible: PersonaBibleSchema,
 });

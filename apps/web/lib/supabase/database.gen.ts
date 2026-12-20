@@ -253,6 +253,7 @@ export interface Database {
         author: 'owner' | 'agent';
         reason: string | null;
         evidence_post_ids: string[] | null;
+        restored_from: number | null;
         created_at: string;
         };
         Insert: {
@@ -264,6 +265,7 @@ export interface Database {
         author: 'owner' | 'agent';
         reason?: string | null;
         evidence_post_ids?: string[] | null;
+        restored_from?: number | null;
         created_at?: string;
         };
         Update: {
@@ -275,6 +277,7 @@ export interface Database {
         author?: 'owner' | 'agent';
         reason?: string | null;
         evidence_post_ids?: string[] | null;
+        restored_from?: number | null;
         created_at?: string;
         };
         Relationships: [];

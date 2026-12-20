@@ -42,14 +42,14 @@ values
 select pg_temp.expect_value(
   $$select version::text from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      '{"version":1,"tone":"warm"}'::jsonb, 'owner', null, null)$$,
+      '{"version":1,"tone":"warm"}'::jsonb, 'owner', null, null, null)$$,
   '1', 'the first save is version 1');
 
 select pg_temp.expect_value(
   $$select version::text from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       '{"version":1,"tone":"dry"}'::jsonb, 'agent', 'hooks with numbers won',
-      array['cccccccc-cccc-cccc-cccc-cccccccccccc']::uuid[])$$,
+      array['cccccccc-cccc-cccc-cccc-cccccccccccc']::uuid[], null)$$,
   '2', 'the next save is version 2');
 
 select pg_temp.expect_value(
@@ -69,7 +69,7 @@ select pg_temp.expect_value(
 
 select pg_temp.expect_value(
   $$select (version is null and bible_updated_at is null)::text from public.save_persona_bible(
-      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', null, 'owner', null, null)$$,
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', null, 'owner', null, null, null)$$,
   'true', 'clearing the bible writes no version');
 
 select pg_temp.expect_value(
@@ -82,42 +82,107 @@ select pg_temp.expect_value(
 
 select pg_temp.expect_state(
   $$select * from public.save_persona_bible(
-      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', null, 'owner', 'why', null)$$,
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', null, 'owner', 'why', null, null)$$,
   'PT400', 'a cleared bible takes no reason');
 
 select pg_temp.expect_state(
   $$select * from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee12', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      '{"version":1}'::jsonb, 'owner', null, null)$$,
+      '{"version":1}'::jsonb, 'owner', null, null, null)$$,
   'PT404', 'a persona of another account is refused');
 
 select pg_temp.expect_state(
   $$select * from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      '{"version":1}'::jsonb, 'robot', null, null)$$,
+      '{"version":1}'::jsonb, 'robot', null, null, null)$$,
   'PT400', 'an unknown author is refused');
 
 select pg_temp.expect_state(
   $$select * from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      '[1]'::jsonb, 'owner', null, null)$$,
+      '[1]'::jsonb, 'owner', null, null, null)$$,
   'PT400', 'a non-object bible is refused');
 
 select pg_temp.expect_state(
   $$select * from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      '{"version":1}'::jsonb, 'owner', '', null)$$,
+      '{"version":1}'::jsonb, 'owner', '', null, null)$$,
   '23514', 'an empty reason is refused');
 
 select pg_temp.expect_state(
   $$select * from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      '{"version":1}'::jsonb, 'owner', null, array[]::uuid[])$$,
+      '{"version":1}'::jsonb, 'owner', null, array[]::uuid[], null)$$,
   '23514', 'an empty evidence list is refused');
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
   '2', 'a refused save writes nothing');
+
+select pg_temp.expect_value(
+  $$select version::text from public.save_persona_bible(
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      '{"tone":"dry","version":1}'::jsonb, 'owner', null, null, null)$$,
+  '2', 'saving the newest bible again after a clear answers the newest version');
+
+select pg_temp.expect_value(
+  $$select (bible->>'tone' = 'dry' and bible_updated_at is not null)::text
+    from public.personas where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
+  'true', 'that save puts the bible back on the persona with a stamp');
+
+select pg_temp.expect_value(
+  $$select count(*)::text from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
+  '2', 'saving the newest bible again writes no version');
+
+update public.personas set bible_updated_at = '2026-01-01T00:00:00Z'
+where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11';
+
+select pg_temp.expect_value(
+  $$select version || ':' || (bible_updated_at = '2026-01-01T00:00:00Z'::timestamptz)::text from public.save_persona_bible(
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      '{"version":1,"tone":"dry"}'::jsonb, 'agent', 'same again', null, null)$$,
+  '2:true', 'an identical save answers the newest version and its old stamp');
+
+select pg_temp.expect_value(
+  $$select (bible_updated_at = '2026-01-01T00:00:00Z'::timestamptz)::text
+    from public.personas where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
+  'true', 'an identical save leaves the persona stamp alone');
+
+select pg_temp.expect_value(
+  $$select count(*)::text from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
+  '2', 'an identical save writes no version');
+
+select pg_temp.expect_value(
+  $$select version::text from public.save_persona_bible(
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      '{"version":1,"tone":"warm"}'::jsonb, 'owner', null, null, 1)$$,
+  '3', 'restoring version 1 saves it as version 3');
+
+select pg_temp.expect_value(
+  $$select string_agg(version || ':' || coalesce(restored_from::text, '-'), ',' order by version)
+    from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
+  '1:-,2:-,3:1', 'only the restore records the version it came from');
+
+select pg_temp.expect_state(
+  $$select * from public.save_persona_bible(
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      '{"version":1,"tone":"cold"}'::jsonb, 'owner', null, null, 99)$$,
+  'PT400', 'restoring a version the persona does not have is refused');
+
+select pg_temp.expect_state(
+  $$select * from public.save_persona_bible(
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', null, 'owner', null, null, 1)$$,
+  'PT400', 'a cleared bible takes no restored version');
+
+select pg_temp.expect_state(
+  $$insert into public.persona_bible_versions (persona_id, user_id, version, bible, author, restored_from)
+    values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 10, '{"version":1}'::jsonb, 'owner', 0)$$,
+  '23514', 'a restored version must be positive');
+
+select pg_temp.expect_state(
+  $$insert into public.persona_bible_versions (persona_id, user_id, version, bible, author, restored_from)
+    values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 10, '{"version":1}'::jsonb, 'owner', 10)$$,
+  '23514', 'a restored version must be older than the new one');
 
 select pg_temp.expect_state(
   $$insert into public.persona_bible_versions (persona_id, user_id, version, bible, author)
@@ -125,12 +190,12 @@ select pg_temp.expect_state(
   '23505', 'a version number is unique per persona');
 
 select pg_temp.expect_value(
-  $$select (has_function_privilege('authenticated', 'public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[])', 'execute')
-        or has_function_privilege('anon', 'public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[])', 'execute'))::text$$,
+  $$select (has_function_privilege('authenticated', 'public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[], integer)', 'execute')
+        or has_function_privilege('anon', 'public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[], integer)', 'execute'))::text$$,
   'false', 'browser roles cannot call save_persona_bible');
 
 select pg_temp.expect_value(
-  $$select has_function_privilege('service_role', 'public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[])', 'execute')::text$$,
+  $$select has_function_privilege('service_role', 'public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[], integer)', 'execute')::text$$,
   'true', 'the service role can call save_persona_bible');
 
 select pg_temp.expect_value(
@@ -152,7 +217,7 @@ set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
-  '2', 'the owner sees their versions');
+  '3', 'the owner sees their versions');
 
 reset role;
 

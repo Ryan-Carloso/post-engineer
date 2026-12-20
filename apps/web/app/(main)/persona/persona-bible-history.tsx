@@ -13,18 +13,15 @@ const AUTHOR_LABELS: Record<PersonaBibleAuthor, TranslationKey> = {
   agent: 'personaBible.historyAuthorAgent',
 };
 
-const ROLLBACK_REASON = /^rollback to v(\d+)$/;
-
 type HistoryStatus = { kind: 'idle' } | { kind: 'done'; restoredFrom: number; saved: number } | { kind: 'error' };
 
 const LINK_CLASS = 'text-xs font-semibold underline-offset-2 hover:underline disabled:opacity-60';
 
-function useReasonText(): (reason: string | null) => string {
+function useReasonText(): (item: PersonaBibleVersion) => string {
   const { t } = useI18n();
-  return (reason) => {
-    if (reason === null) return t('personaBible.historyNoReason');
-    const rollback = ROLLBACK_REASON.exec(reason);
-    return rollback === null ? reason : t('personaBible.historyRollbackReason', { version: rollback[1] });
+  return (item) => {
+    if (item.restoredFrom !== null) return t('personaBible.historyRollbackReason', { version: String(item.restoredFrom) });
+    return item.reason ?? t('personaBible.historyNoReason');
   };
 }
 
@@ -123,7 +120,7 @@ function PersonaBibleHistoryItem({ item, current, confirming, busy, onAsk, onCan
         <span className="text-xs text-muted-text">{t(AUTHOR_LABELS[item.author])}</span>
         <span className="text-xs text-muted-text">{date}</span>
       </div>
-      <p className="mt-1 text-sm text-ink-soft">{reasonText(item.reason)}</p>
+      <p className="mt-1 text-sm text-ink-soft">{reasonText(item)}</p>
       {current ? null : (
         <div className="mt-2 flex flex-wrap items-center gap-3">
           {confirming ? (

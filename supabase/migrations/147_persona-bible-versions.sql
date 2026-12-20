@@ -7,6 +7,7 @@ create table if not exists public.persona_bible_versions (
   author text not null,
   reason text,
   evidence_post_ids uuid[],
+  restored_from integer,
   created_at timestamptz not null default now()
 );
 
@@ -44,6 +45,11 @@ begin
         evidence_post_ids is null
         or (cardinality(evidence_post_ids) between 1 and 20 and array_position(evidence_post_ids, null) is null)
       );
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'persona_bible_versions_restored_from_check') then
+    alter table public.persona_bible_versions
+      add constraint persona_bible_versions_restored_from_check
+      check (restored_from is null or (restored_from > 0 and restored_from < version));
   end if;
   if not exists (select 1 from pg_constraint where conname = 'persona_bible_versions_persona_version_key') then
     alter table public.persona_bible_versions
@@ -87,7 +93,8 @@ create or replace function public.save_persona_bible(
   p_bible jsonb,
   p_author text,
   p_reason text,
-  p_evidence_post_ids uuid[]
+  p_evidence_post_ids uuid[],
+  p_restored_from integer
 )
 returns table (version integer, bible_updated_at timestamptz)
 language plpgsql
@@ -96,6 +103,10 @@ security definer
 set search_path = public
 as $$
 declare
+  v_current_bible jsonb;
+  v_current_saved_at timestamptz;
+  v_newest_version integer;
+  v_newest_bible jsonb;
   v_version integer;
   v_saved_at timestamptz;
 begin
@@ -105,11 +116,12 @@ begin
   if p_bible is not null and jsonb_typeof(p_bible) is distinct from 'object' then
     raise exception 'bible must be an object' using errcode = 'PT400';
   end if;
-  if p_bible is null and (p_reason is not null or p_evidence_post_ids is not null) then
-    raise exception 'a cleared bible takes no reason or evidence' using errcode = 'PT400';
+  if p_bible is null and (p_reason is not null or p_evidence_post_ids is not null or p_restored_from is not null) then
+    raise exception 'a cleared bible takes no reason, evidence or restored version' using errcode = 'PT400';
   end if;
 
-  perform 1
+  select persona.bible, persona.bible_updated_at
+  into v_current_bible, v_current_saved_at
   from public.personas as persona
   where persona.id = p_persona_id and persona.user_id = p_user_id
   for update;
@@ -117,26 +129,57 @@ begin
     raise exception 'persona not found' using errcode = 'PT404';
   end if;
 
-  v_saved_at := case when p_bible is null then null else now() end;
+  if p_restored_from is not null and not exists (
+    select 1 from public.persona_bible_versions as existing
+    where existing.persona_id = p_persona_id and existing.version = p_restored_from
+  ) then
+    raise exception 'restored version not found' using errcode = 'PT400';
+  end if;
+
+  if p_bible is null then
+    update public.personas as persona
+    set bible = null, bible_updated_at = null
+    where persona.id = p_persona_id;
+    return query select null::integer, null::timestamptz;
+    return;
+  end if;
+
+  select existing.version, existing.bible
+  into v_newest_version, v_newest_bible
+  from public.persona_bible_versions as existing
+  where existing.persona_id = p_persona_id
+  order by existing.version desc
+  limit 1;
+
+  if v_newest_version is not null and v_newest_bible = p_bible then
+    if v_current_bible is not distinct from p_bible then
+      return query select v_newest_version, v_current_saved_at;
+      return;
+    end if;
+    v_saved_at := now();
+    update public.personas as persona
+    set bible = p_bible, bible_updated_at = v_saved_at
+    where persona.id = p_persona_id;
+    return query select v_newest_version, v_saved_at;
+    return;
+  end if;
+
+  v_saved_at := now();
 
   update public.personas as persona
   set bible = p_bible, bible_updated_at = v_saved_at
   where persona.id = p_persona_id;
 
-  if p_bible is null then
-    return query select null::integer, null::timestamptz;
-    return;
-  end if;
-
-  insert into public.persona_bible_versions (persona_id, user_id, version, bible, author, reason, evidence_post_ids, created_at)
+  insert into public.persona_bible_versions (persona_id, user_id, version, bible, author, reason, evidence_post_ids, restored_from, created_at)
   values (
     p_persona_id,
     p_user_id,
-    coalesce((select max(existing.version) from public.persona_bible_versions as existing where existing.persona_id = p_persona_id), 0) + 1,
+    coalesce(v_newest_version, 0) + 1,
     p_bible,
     p_author,
     p_reason,
     p_evidence_post_ids,
+    p_restored_from,
     v_saved_at
   )
   returning persona_bible_versions.version into v_version;
@@ -145,7 +188,7 @@ begin
 end;
 $$;
 
-revoke execute on function public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[]) from public;
-revoke execute on function public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[]) from anon;
-revoke execute on function public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[]) from authenticated;
-grant execute on function public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[]) to service_role;
+revoke execute on function public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[], integer) from public;
+revoke execute on function public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[], integer) from anon;
+revoke execute on function public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[], integer) from authenticated;
+grant execute on function public.save_persona_bible(uuid, uuid, jsonb, text, text, uuid[], integer) to service_role;

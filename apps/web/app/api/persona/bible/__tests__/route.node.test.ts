@@ -184,6 +184,7 @@ describe('PUT /api/persona/bible', () => {
       p_author: 'owner',
       p_reason: null,
       p_evidence_post_ids: null,
+      p_restored_from: null,
       ...overrides,
     };
   }
@@ -213,6 +214,12 @@ describe('PUT /api/persona/bible', () => {
     const { saves } = setup();
     expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE, reason: '  tone tested better  ' }))).status).toBe(200);
     expect(saves).toEqual([save({ p_reason: 'tone tested better' })]);
+  });
+
+  it('never marks a save as a restore, whatever its reason says', async () => {
+    const { saves } = setup();
+    expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE, reason: 'rollback to v1' }))).status).toBe(200);
+    expect(saves).toEqual([save({ p_reason: 'rollback to v1', p_restored_from: null })]);
   });
 
   it('trims text before it stores it', async () => {

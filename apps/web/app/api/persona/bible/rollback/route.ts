@@ -43,7 +43,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const target = await loadPersonaBibleVersion(auth.userId, personaId, body.data.version, ROUTE);
   if (target instanceof NextResponse) return target;
   const saved = await savePersonaBibleVersion(
-    { personaId, userId: auth.userId, bible: target.bible, author: 'owner', reason: `rollback to v${target.version}` },
+    { personaId, userId: auth.userId, bible: target.bible, author: 'owner', reason: null, restoredFrom: target.version },
     ROUTE,
   );
   if (saved instanceof NextResponse) return saved;

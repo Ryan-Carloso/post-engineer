@@ -25,11 +25,12 @@ const VersionRowSchema = z.object({
   author: PersonaBibleAuthorSchema,
   reason: z.string().nullable(),
   evidence_post_ids: z.array(z.string()).nullable(),
+  restored_from: z.number().int().positive().nullable(),
   created_at: z.string(),
   bible: z.unknown(),
 });
 
-const VERSION_COLUMNS = 'version, author, reason, evidence_post_ids, created_at, bible';
+const VERSION_COLUMNS = 'version, author, reason, evidence_post_ids, restored_from, created_at, bible';
 
 export interface PersonaBibleSave {
   personaId: string;
@@ -37,6 +38,7 @@ export interface PersonaBibleSave {
   bible: PersonaBible | null;
   author: PersonaBibleAuthor;
   reason: string | null;
+  restoredFrom: number | null;
 }
 
 export interface SavedPersonaBible {
@@ -52,6 +54,7 @@ export async function savePersonaBibleVersion(save: PersonaBibleSave, route: str
     p_author: save.author,
     p_reason: save.reason,
     p_evidence_post_ids: null,
+    p_restored_from: save.restoredFrom,
   });
   if (error?.code === 'PT404') return personaNotFound(route);
   if (error) {
@@ -79,6 +82,7 @@ function toVersion(raw: unknown, personaId: string, route: string): PersonaBible
     author: row.data.author,
     reason: row.data.reason,
     evidencePostIds: row.data.evidence_post_ids,
+    restoredFrom: row.data.restored_from,
     createdAt: row.data.created_at,
     bible: bible.value,
   };

@@ -39,6 +39,7 @@ function versionRow(version: number, overrides: Record<string, unknown> = {}) {
     author: version % 2 === 0 ? 'agent' : 'owner',
     reason: version === 1 ? 'initial' : null,
     evidence_post_ids: version === 2 ? [POST_ID] : null,
+    restored_from: version === 3 ? 1 : null,
     created_at: `2026-12-0${version}T10:00:00.000Z`,
     bible: { version: 1, tone: `tone ${version}` },
     ...overrides,
@@ -126,13 +127,13 @@ describe('GET /api/persona/bible/versions', () => {
     expect(ListPersonaBibleVersionsResponseSchema.safeParse(body).success).toBe(true);
     expect(body.nextBefore).toBeNull();
     expect(body.versions).toEqual([
-      { version: 3, author: 'owner', reason: null, evidencePostIds: null, createdAt: '2026-12-03T10:00:00.000Z', bible: { version: 1, tone: 'tone 3' } },
-      { version: 2, author: 'agent', reason: null, evidencePostIds: [POST_ID], createdAt: '2026-12-02T10:00:00.000Z', bible: { version: 1, tone: 'tone 2' } },
-      { version: 1, author: 'owner', reason: 'initial', evidencePostIds: null, createdAt: '2026-12-01T10:00:00.000Z', bible: { version: 1, tone: 'tone 1' } },
+      { version: 3, author: 'owner', reason: null, evidencePostIds: null, restoredFrom: 1, createdAt: '2026-12-03T10:00:00.000Z', bible: { version: 1, tone: 'tone 3' } },
+      { version: 2, author: 'agent', reason: null, evidencePostIds: [POST_ID], restoredFrom: null, createdAt: '2026-12-02T10:00:00.000Z', bible: { version: 1, tone: 'tone 2' } },
+      { version: 1, author: 'owner', reason: 'initial', evidencePostIds: null, restoredFrom: null, createdAt: '2026-12-01T10:00:00.000Z', bible: { version: 1, tone: 'tone 1' } },
     ]);
     expect(tables).toEqual(['persona_bible_versions']);
     expect(calls).toEqual([
-      ['select', 'version, author, reason, evidence_post_ids, created_at, bible'],
+      ['select', 'version, author, reason, evidence_post_ids, restored_from, created_at, bible'],
       ['eq', 'persona_id', PERSONA_ID],
       ['eq', 'user_id', USER_ID],
       ['order', 'version', { ascending: false }],
@@ -204,6 +205,8 @@ describe('GET /api/persona/bible/versions', () => {
     setup({ rows: [versionRow(1, { bible: { version: 9 } })] });
     expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(500);
     setup({ rows: [versionRow(1, { author: 'robot' })] });
+    expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(500);
+    setup({ rows: [versionRow(1, { restored_from: 0 })] });
     expect((await GET(getRequest(`?personaId=${PERSONA_ID}`))).status).toBe(500);
   });
 });
