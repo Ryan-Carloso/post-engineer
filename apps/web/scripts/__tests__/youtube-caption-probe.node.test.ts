@@ -30,11 +30,16 @@ import {
   USAGE,
   type ProbeRuntime,
 } from '../youtube-caption-probe';
+import { OAuth2Client } from 'google-auth-library';
 import type { CaptionProbeResult, CaptionTrack } from '@/lib/youtube-captions';
 
 const ACCOUNT = '3f1c2b9e-8d4a-4c6b-9a1e-2b7d5c8e9f01';
 const VIDEO = 'dQw4w9WgXcQ';
-const FULL_ENV: Record<string, string> = Object.fromEntries(REQUIRED_ENV.map((name) => [name, `value-${name}`]));
+const VALID_KEY = Buffer.alloc(32, 7).toString('base64');
+const FULL_ENV: Record<string, string> = {
+  ...Object.fromEntries(REQUIRED_ENV.map((name) => [name, `value-${name}`])),
+  TOKEN_ENCRYPTION_KEY: VALID_KEY,
+};
 
 const ASR: CaptionTrack = {
   id: 'asr-1',
@@ -93,17 +98,26 @@ describe('youtube-caption-probe environment', () => {
       'missing environment variables: GOOGLE_CLIENT_ID, GOOGLE_REDIRECT_URI',
     );
   });
+
+  it('refuses a token encryption key that does not decode to 32 bytes', () => {
+    expect(() => assertEnv({ ...FULL_ENV, TOKEN_ENCRYPTION_KEY: Buffer.alloc(16, 7).toString('base64') })).toThrow(
+      'invalid environment variable: TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes (base64, AES-256)',
+    );
+    expect(() => assertEnv({ ...FULL_ENV, TOKEN_ENCRYPTION_KEY: 'value-TOKEN_ENCRYPTION_KEY' })).toThrow(
+      'TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes',
+    );
+  });
 });
 
 describe('youtube-caption-probe report', () => {
   it('prints the tracks, the serving ASR track, the length and the first characters', () => {
     const text = `1\n00:00:00,000 --> 00:00:02,000\n${'a'.repeat(600)}`;
-    const report = formatReport(VIDEO, { kind: 'ok', tracks: [STANDARD, ASR], track: ASR, text });
+    const report = formatReport(VIDEO, { kind: 'ok', tracks: [STANDARD, ASR], track: ASR, format: 'vtt', text });
     expect(report).toContain(`Video ${VIDEO}`);
     expect(report).toContain('Caption tracks (2):');
     expect(report).toContain('  std-1  kind=standard  lang=en  status=serving draft  updated=2026-12-19T10:00:00.123Z');
     expect(report).toContain('  asr-1  kind=asr  lang=pt  status=serving  updated=2026-12-19T10:00:00.123Z');
-    expect(report).toContain('Serving ASR track: yes (asr-1, pt)');
+    expect(report).toContain('Serving ASR track: yes (asr-1, pt)\nFormat: vtt\n');
     expect(report).toContain(`Characters: ${text.length}`);
     expect(report).toContain(`First ${PREVIEW_CHARS} characters:\n${text.slice(0, PREVIEW_CHARS)}\n`);
     expect(report).not.toContain(text);
@@ -119,7 +133,11 @@ describe('youtube-caption-probe report', () => {
 
   it('explains each refusal', () => {
     expect(formatReport(VIDEO, { kind: 'scope_missing' })).toContain('lacks youtube.force-ssl');
+    expect(formatReport(VIDEO, { kind: 'forbidden' })).toContain('403 forbidden');
     expect(formatReport(VIDEO, { kind: 'forbidden' })).toContain('not its owner');
+    const quota = formatReport(VIDEO, { kind: 'quota_exceeded' });
+    expect(quota).toContain('403 quota or rate limit');
+    expect(quota).not.toContain('not its owner');
     expect(formatReport(VIDEO, { kind: 'not_found' })).toContain('(404)');
   });
 });
@@ -135,17 +153,28 @@ describe('youtube-caption-probe main', () => {
   }
 
   it('loads the account, probes the video and exits 0 on a caption', async () => {
-    const rt = runtime({ kind: 'ok', tracks: [ASR], track: ASR, text: 'ola' });
+    const rt = runtime({ kind: 'ok', tracks: [ASR], track: ASR, format: 'vtt', text: 'ola' });
     const lines: string[] = [];
     await expect(main(['--account', ACCOUNT, '--video', VIDEO, '--format', 'vtt'], FULL_ENV, (line) => lines.push(line), rt.value)).resolves.toBe(0);
     expect(rt.value.loadClient).toHaveBeenCalledWith(ACCOUNT);
     expect(rt.value.probe).toHaveBeenCalledWith(rt.client, VIDEO, 'vtt');
     expect(lines.join('\n')).toContain('Characters: 3');
+    expect(lines.join('\n')).toContain('Format: vtt');
   });
 
   it('exits 1 when there is no caption to download', async () => {
-    const rt = runtime({ kind: 'forbidden' });
-    await expect(main(['--account', ACCOUNT, '--video', VIDEO], FULL_ENV, () => undefined, rt.value)).resolves.toBe(1);
+    const forbidden = runtime({ kind: 'forbidden' });
+    await expect(main(['--account', ACCOUNT, '--video', VIDEO], FULL_ENV, () => undefined, forbidden.value)).resolves.toBe(1);
+    const quota = runtime({ kind: 'quota_exceeded' });
+    await expect(main(['--account', ACCOUNT, '--video', VIDEO], FULL_ENV, () => undefined, quota.value)).resolves.toBe(1);
+  });
+
+  it('fails before touching the database when the token encryption key is malformed', async () => {
+    const rt = runtime({ kind: 'not_found' });
+    await expect(
+      main(['--account', ACCOUNT, '--video', VIDEO], { ...FULL_ENV, TOKEN_ENCRYPTION_KEY: 'short' }, () => undefined, rt.value),
+    ).rejects.toThrow('TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes');
+    expect(rt.value.loadClient).not.toHaveBeenCalled();
   });
 
   it('fails before touching the database when an env var is missing', async () => {
@@ -188,7 +217,10 @@ describe('loadStoredYouTubeClient', () => {
       error: null,
     });
     mockTokens.mockResolvedValueOnce({ tokens, account: {} });
-    const oauth = { setCredentials: vi.fn(), refreshAccessToken: vi.fn() };
+    const oauth = new OAuth2Client();
+    const on = vi.spyOn(oauth, 'on');
+    const setCredentials = vi.spyOn(oauth, 'setCredentials');
+    const refreshAccessToken = vi.spyOn(oauth, 'refreshAccessToken');
     mockCreateOAuth.mockResolvedValueOnce(oauth);
 
     await expect(loadStoredYouTubeClient(ACCOUNT)).resolves.toBe(oauth);
@@ -198,8 +230,10 @@ describe('loadStoredYouTubeClient', () => {
       ['eq', 'id', ACCOUNT],
     ]);
     expect(mockTokens).toHaveBeenCalledWith(client, 'user-1', 'youtube', 'UCchannel');
-    expect(oauth.setCredentials).toHaveBeenCalledWith(tokens);
-    expect(oauth.refreshAccessToken).not.toHaveBeenCalled();
+    expect(setCredentials).toHaveBeenCalledWith(tokens);
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect(on).not.toHaveBeenCalled();
+    expect(oauth.listenerCount('tokens')).toBe(0);
   });
 
   it('refuses a missing account, another provider and a failed read', async () => {

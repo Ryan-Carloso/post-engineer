@@ -15,6 +15,7 @@ import {
   type CaptionProbeResult,
   type CaptionTrack,
 } from '@/lib/youtube-captions';
+import { tokenEncryptionKeyProblem } from '@/lib/server-env';
 import { runIfMain } from './run-main';
 
 export const REQUIRED_ENV = [
@@ -92,6 +93,8 @@ export function assertEnv(env: Readonly<Record<string, string | undefined>>): vo
     return value === undefined || value.trim() === '';
   });
   if (missing.length > 0) throw new Error(`missing environment variable${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}`);
+  const keyProblem = tokenEncryptionKeyProblem(env);
+  if (keyProblem !== null) throw new Error(`invalid environment variable: ${keyProblem}`);
 }
 
 function trackLine(track: CaptionTrack): string {
@@ -104,17 +107,22 @@ function trackList(tracks: readonly CaptionTrack[]): string[] {
   return [`Caption tracks (${tracks.length}):`, ...tracks.map(trackLine)];
 }
 
-const FAILURE_LINES: Record<'scope_missing' | 'forbidden' | 'not_found', string> = {
+type FailureKind = Exclude<CaptionProbeResult['kind'], 'ok' | 'not_ready'>;
+
+const FAILURE_LINES: Record<FailureKind, string> = {
   scope_missing: 'YouTube refused (403 insufficient scope): the stored token lacks youtube.force-ssl. Reconnect the YouTube account.',
-  forbidden: 'YouTube refused (403): this account may not download captions of that video (not its owner, or the track is not downloadable).',
+  forbidden: 'YouTube refused (403 forbidden): this account may not download captions of that video (not its owner, or the track is not downloadable).',
+  quota_exceeded: 'YouTube refused (403 quota or rate limit): the project quota or request rate is used up. Try again after the quota resets.',
   not_found: 'YouTube found no such video or caption track (404).',
 };
 
+function isFailure(result: CaptionProbeResult): result is Extract<CaptionProbeResult, { kind: FailureKind }> {
+  return result.kind !== 'ok' && result.kind !== 'not_ready';
+}
+
 export function formatReport(videoId: string, result: CaptionProbeResult): string {
   const header = `Video ${videoId}`;
-  if (result.kind === 'scope_missing' || result.kind === 'forbidden' || result.kind === 'not_found') {
-    return [header, FAILURE_LINES[result.kind]].join('\n');
-  }
+  if (isFailure(result)) return [header, FAILURE_LINES[result.kind]].join('\n');
   if (result.kind === 'not_ready') {
     return [header, ...trackList(result.tracks), 'Serving ASR track: no (auto captions not ready yet, or the video has none)'].join('\n');
   }
@@ -122,6 +130,7 @@ export function formatReport(videoId: string, result: CaptionProbeResult): strin
     header,
     ...trackList(result.tracks),
     `Serving ASR track: yes (${result.track.id}, ${result.track.language})`,
+    `Format: ${result.format}`,
     `Characters: ${result.text.length}`,
     `First ${PREVIEW_CHARS} characters:`,
     result.text.slice(0, PREVIEW_CHARS),

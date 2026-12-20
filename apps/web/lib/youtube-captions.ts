@@ -34,7 +34,7 @@ const captionItemSchema = z.object({
   }),
 });
 
-const captionListSchema = z.object({ items: z.array(captionItemSchema) });
+const captionListSchema = z.object({ items: z.array(captionItemSchema).optional() });
 
 type CaptionItem = z.infer<typeof captionItemSchema>;
 
@@ -47,10 +47,10 @@ export interface CaptionTrack {
   isDraft: boolean;
 }
 
-type CaptionFailure = { kind: 'scope_missing' } | { kind: 'forbidden' } | { kind: 'not_found' };
+type CaptionFailure = { kind: 'scope_missing' } | { kind: 'forbidden' } | { kind: 'quota_exceeded' } | { kind: 'not_found' };
 
 export type CaptionProbeResult =
-  | { kind: 'ok'; tracks: CaptionTrack[]; track: CaptionTrack; text: string }
+  | { kind: 'ok'; tracks: CaptionTrack[]; track: CaptionTrack; format: CaptionFormat; text: string }
   | { kind: 'not_ready'; tracks: CaptionTrack[] }
   | CaptionFailure;
 
@@ -80,12 +80,13 @@ export async function listCaptionTracks(client: OAuth2Client, videoId: string): 
   assertVideoId(videoId);
   const response = await getYouTubeClient(client).captions.list(
     { part: ['snippet'], videoId },
-    { timeout: CAPTIONS_LIST_TIMEOUT_MS },
+    { timeout: CAPTIONS_LIST_TIMEOUT_MS, retry: false },
   );
   const parsed = captionListSchema.safeParse(response.data);
   if (!parsed.success) {
     throw new Error(`captions.list returned an unexpected shape: ${z.prettifyError(parsed.error)}`);
   }
+  if (parsed.data.items === undefined) return [];
   return parsed.data.items.map((item) => toTrack(item, videoId));
 }
 
@@ -101,7 +102,7 @@ export async function downloadCaptionTrack(
   if (trackId === '') throw new Error('A caption track id is required');
   const response = await getYouTubeClient(client).captions.download(
     { id: trackId, tfmt: format },
-    { responseType: 'text', timeout: CAPTIONS_DOWNLOAD_TIMEOUT_MS },
+    { responseType: 'text', timeout: CAPTIONS_DOWNLOAD_TIMEOUT_MS, retry: false },
   );
   const parsed = z.string().safeParse(response.data);
   if (!parsed.success) throw new Error(`captions.download returned ${typeof response.data}, not caption text`);
@@ -109,10 +110,53 @@ export async function downloadCaptionTrack(
   return parsed.data;
 }
 
+const SCOPE_REASONS: ReadonlySet<string> = new Set(['insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']);
+const FORBIDDEN_REASONS: ReadonlySet<string> = new Set(['forbidden']);
+const QUOTA_REASONS: ReadonlySet<string> = new Set([
+  'quotaExceeded',
+  'dailyLimitExceeded',
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+]);
+
+const apiErrorBodySchema = z.object({
+  error: z.object({ errors: z.array(z.object({ reason: z.string().min(1) })) }),
+});
+
+const errorWithResponseSchema = z.object({ response: z.object({ data: z.unknown() }) });
+
+function parseJsonText(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function captionErrorReasons(error: unknown): string[] {
+  const withResponse = errorWithResponseSchema.safeParse(error);
+  if (!withResponse.success) return [];
+  const data = withResponse.data.response.data;
+  const body = apiErrorBodySchema.safeParse(typeof data === 'string' ? parseJsonText(data) : data);
+  if (!body.success) return [];
+  return body.data.error.errors.map((entry) => entry.reason);
+}
+
+function hasReason(reasons: readonly string[], wanted: ReadonlySet<string>): boolean {
+  return reasons.some((reason) => wanted.has(reason));
+}
+
+function classifyForbidden(error: unknown): CaptionFailure {
+  const reasons = captionErrorReasons(error);
+  if (isInsufficientScopeError(error) || hasReason(reasons, SCOPE_REASONS)) return { kind: 'scope_missing' };
+  if (hasReason(reasons, QUOTA_REASONS)) return { kind: 'quota_exceeded' };
+  if (hasReason(reasons, FORBIDDEN_REASONS)) return { kind: 'forbidden' };
+  throw error;
+}
+
 function classifyCaptionError(error: unknown): CaptionFailure {
-  if (isInsufficientScopeError(error)) return { kind: 'scope_missing' };
   const status = httpStatusOf(error);
-  if (status === 403) return { kind: 'forbidden' };
+  if (status === 403) return classifyForbidden(error);
   if (status === 404) return { kind: 'not_found' };
   throw error;
 }
@@ -132,7 +176,7 @@ export async function probeAutoCaption(
   const track = pickAutoCaptionTrack(tracks);
   if (track === null) return { kind: 'not_ready', tracks };
   try {
-    return { kind: 'ok', tracks, track, text: await downloadCaptionTrack(client, track.id, format) };
+    return { kind: 'ok', tracks, track, format, text: await downloadCaptionTrack(client, track.id, format) };
   } catch (error) {
     return classifyCaptionError(error);
   }

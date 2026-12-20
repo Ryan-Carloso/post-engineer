@@ -13,7 +13,6 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import {
-  CAPTION_PROBE_QUOTA_UNITS,
   CAPTION_TEXT_MAX_STORAGE_DAYS,
   downloadCaptionTrack,
   isYouTubeVideoId,
@@ -61,10 +60,19 @@ function track(id: string, overrides: Partial<CaptionTrack> = {}): CaptionTrack 
 
 function apiError(status: number, reason: string | null, message: string): Error {
   const error = new Error(message);
+  const errors = reason === null ? [] : [{ message, domain: 'youtube.caption', reason }];
   Object.assign(error, {
-    code: status,
-    errors: reason === null ? [] : [{ reason, message }],
-    response: { status, data: { error: { code: status, message, errors: [] } } },
+    status,
+    response: { status, data: JSON.stringify({ error: { code: status, message, errors } }) },
+  });
+  return error;
+}
+
+function jsonApiError(status: number, reason: string, message: string): Error {
+  const error = new Error(message);
+  Object.assign(error, {
+    status,
+    response: { status, data: { error: { code: status, message, errors: [{ message, domain: 'global', reason }] } } },
   });
   return error;
 }
@@ -75,8 +83,7 @@ beforeEach(() => {
 });
 
 describe('youtube-captions constants', () => {
-  it('costs one list plus one download in quota and keeps the 30-day caption rule', () => {
-    expect(CAPTION_PROBE_QUOTA_UNITS).toBe(250);
+  it('keeps the 30-day caption rule', () => {
     expect(CAPTION_TEXT_MAX_STORAGE_DAYS).toBe(30);
   });
 
@@ -96,7 +103,7 @@ describe('listCaptionTracks', () => {
       track('asr-1'),
       track('std-1', { trackKind: 'standard', language: 'en' }),
     ]);
-    expect(mockList).toHaveBeenCalledWith({ part: ['snippet'], videoId: VIDEO }, { timeout: 15_000 });
+    expect(mockList).toHaveBeenCalledWith({ part: ['snippet'], videoId: VIDEO }, { timeout: 15_000, retry: false });
   });
 
   it('returns an empty list when the video has no tracks', async () => {
@@ -109,8 +116,13 @@ describe('listCaptionTracks', () => {
     await expect(listCaptionTracks(client, VIDEO)).rejects.toThrow(/unexpected shape/);
   });
 
-  it('rejects a response without items and a track with a missing field', async () => {
+  it('reads a response without items as no tracks, as YouTube omits items when there are none', async () => {
     mockList.mockResolvedValueOnce({ data: {} });
+    await expect(listCaptionTracks(client, VIDEO)).resolves.toEqual([]);
+  });
+
+  it('rejects malformed items and a track with a missing field', async () => {
+    mockList.mockResolvedValueOnce({ data: { items: 'none' } });
     await expect(listCaptionTracks(client, VIDEO)).rejects.toThrow(/unexpected shape/);
     const broken = item('x');
     delete (broken.snippet as Record<string, unknown>).isDraft;
@@ -149,7 +161,7 @@ describe('downloadCaptionTrack', () => {
     await expect(downloadCaptionTrack(client, 'asr-1', 'srt')).resolves.toBe(SRT);
     expect(mockDownload).toHaveBeenCalledWith(
       { id: 'asr-1', tfmt: 'srt' },
-      { responseType: 'text', timeout: 30_000 },
+      { responseType: 'text', timeout: 30_000, retry: false },
     );
   });
 
@@ -174,6 +186,7 @@ describe('probeAutoCaption', () => {
       kind: 'ok',
       tracks: [track('std', { trackKind: 'standard' }), track('asr-1')],
       track: track('asr-1'),
+      format: 'srt',
       text: SRT,
     });
     expect(mockDownload).toHaveBeenCalledWith({ id: 'asr-1', tfmt: 'srt' }, expect.anything());
@@ -193,10 +206,46 @@ describe('probeAutoCaption', () => {
     await expect(probeAutoCaption(client, VIDEO, 'srt')).resolves.toEqual({ kind: 'scope_missing' });
   });
 
-  it('maps any other 403 on the download to forbidden', async () => {
+  it('reads the scope reason from a text body even when the message does not say so', async () => {
     mockList.mockResolvedValueOnce({ data: { items: [item('asr-1')] } });
-    mockDownload.mockRejectedValueOnce(apiError(403, 'forbidden', 'The permissions associated with the request are not sufficient to download the caption track.'));
+    mockDownload.mockRejectedValueOnce(apiError(403, 'ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'Request failed with status code 403'));
+    await expect(probeAutoCaption(client, VIDEO, 'srt')).resolves.toEqual({ kind: 'scope_missing' });
+  });
+
+  it('maps a 403 forbidden reason in the raw JSON text body to forbidden', async () => {
+    mockList.mockResolvedValueOnce({ data: { items: [item('asr-1')] } });
+    mockDownload.mockRejectedValueOnce(apiError(403, 'forbidden', 'Request failed with status code 403'));
     await expect(probeAutoCaption(client, VIDEO, 'vtt')).resolves.toEqual({ kind: 'forbidden' });
+  });
+
+  it('maps a 403 forbidden reason in a parsed JSON body to forbidden', async () => {
+    mockList.mockRejectedValueOnce(jsonApiError(403, 'forbidden', 'The permissions associated with the request are not sufficient.'));
+    await expect(probeAutoCaption(client, VIDEO, 'srt')).resolves.toEqual({ kind: 'forbidden' });
+  });
+
+  it.each(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'])(
+    'maps a 403 %s to quota_exceeded, not forbidden',
+    async (reason) => {
+      mockList.mockResolvedValueOnce({ data: { items: [item('asr-1')] } });
+      mockDownload.mockRejectedValueOnce(apiError(403, reason, 'Request failed with status code 403'));
+      await expect(probeAutoCaption(client, VIDEO, 'srt')).resolves.toEqual({ kind: 'quota_exceeded' });
+      mockList.mockRejectedValueOnce(jsonApiError(403, reason, 'quota'));
+      await expect(probeAutoCaption(client, VIDEO, 'srt')).resolves.toEqual({ kind: 'quota_exceeded' });
+    },
+  );
+
+  it('rethrows a 403 with another reason, no reason, or a body that is not JSON', async () => {
+    const signup = apiError(403, 'youtubeSignupRequired', 'Request failed with status code 403');
+    mockList.mockRejectedValueOnce(signup);
+    await expect(probeAutoCaption(client, VIDEO, 'srt')).rejects.toBe(signup);
+    const bare = apiError(403, null, 'Request failed with status code 403');
+    mockList.mockRejectedValueOnce(bare);
+    await expect(probeAutoCaption(client, VIDEO, 'srt')).rejects.toBe(bare);
+    const html = new Error('Request failed with status code 403');
+    Object.assign(html, { status: 403, response: { status: 403, data: '<html>Forbidden</html>' } });
+    mockList.mockResolvedValueOnce({ data: { items: [item('asr-1')] } });
+    mockDownload.mockRejectedValueOnce(html);
+    await expect(probeAutoCaption(client, VIDEO, 'srt')).rejects.toBe(html);
   });
 
   it('classifies by status, not message: a scope-sounding 404 is still not_found', async () => {
