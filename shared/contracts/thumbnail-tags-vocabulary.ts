@@ -10,3 +10,10 @@ export type ThumbnailTagFlag = (typeof THUMBNAIL_TAG_FLAGS)[number];
 export type ThumbnailTagSource = (typeof THUMBNAIL_TAG_SOURCES)[number];
 
 export const THUMBNAIL_TAGS_RULE = 'expression must be none when face is none, and set when there is a face';
+
+export const THUMBNAIL_TAGS_PROVIDER = 'youtube';
+export const THUMBNAIL_TAGS_YOUTUBE_ONLY = 'thumbnail tags apply only to a post that publishes to YouTube';
+
+export function isThumbnailTaggable(targetProviders: readonly string[], outcomeProviders: readonly string[]): boolean {
+  return targetProviders.includes(THUMBNAIL_TAGS_PROVIDER) || outcomeProviders.includes(THUMBNAIL_TAGS_PROVIDER);
+}

@@ -3,7 +3,9 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { isPersonaAllowed } from '@/lib/api-keys';
+import { loadOutcomes } from '@/lib/publisher/types';
 import {
+  isThumbnailTaggable,
   PostThumbnailTagsSchema,
   type PostThumbnailTags,
   type ThumbnailTags,
@@ -19,7 +21,10 @@ const TagRowSchema = z.object({
 
 const SavedRowSchema = z.object({ tags: z.unknown(), source: z.unknown(), updated_at: z.unknown() });
 
-export type TaggablePost = 'ok' | 'not_found';
+type TaggablePost = 'ok' | 'not_found' | 'not_youtube';
+
+const TaggablePostRowSchema = z.object({ schedule_id: z.string().min(1), publish_outcomes: z.unknown() });
+const TaggableScheduleRowSchema = z.object({ persona_id: z.string().nullable(), providers: z.array(z.string()).nullable() });
 
 export type SaveThumbnailTagsOutcome =
   | { kind: 'saved'; thumbnailTags: PostThumbnailTags }
@@ -46,22 +51,28 @@ export async function loadTaggablePost(
 ): Promise<TaggablePost> {
   const post = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id')
+    .select('schedule_id, publish_outcomes')
     .eq('id', postId)
     .eq('user_id', userId)
     .maybeSingle();
   if (post.error) throw new Error(`thumbnail tag post lookup failed: ${post.error.message}`);
   if (post.data === null) return 'not_found';
-  if (personaScope === null) return 'ok';
+  const postRow = TaggablePostRowSchema.safeParse(post.data);
+  if (!postRow.success) throw new Error(`thumbnail tag post returned an unexpected shape: ${z.prettifyError(postRow.error)}`);
   const schedule = await supabase
     .from('schedules')
-    .select('persona_id')
-    .eq('id', post.data.schedule_id)
+    .select('persona_id, providers')
+    .eq('id', postRow.data.schedule_id)
     .eq('user_id', userId)
     .maybeSingle();
   if (schedule.error) throw new Error(`thumbnail tag schedule lookup failed: ${schedule.error.message}`);
-  const personaId: unknown = schedule.data?.persona_id;
-  return typeof personaId === 'string' && isPersonaAllowed(personaScope, personaId) ? 'ok' : 'not_found';
+  if (schedule.data === null) return 'not_found';
+  const scheduleRow = TaggableScheduleRowSchema.safeParse(schedule.data);
+  if (!scheduleRow.success) throw new Error(`thumbnail tag schedule returned an unexpected shape: ${z.prettifyError(scheduleRow.error)}`);
+  const { persona_id: personaId, providers } = scheduleRow.data;
+  if (personaScope !== null && (personaId === null || !isPersonaAllowed(personaScope, personaId))) return 'not_found';
+  const outcomeProviders = loadOutcomes(postRow.data.publish_outcomes).map((outcome) => outcome.provider);
+  return isThumbnailTaggable(providers === null ? [] : providers, outcomeProviders) ? 'ok' : 'not_youtube';
 }
 
 export async function savePostThumbnailTags(

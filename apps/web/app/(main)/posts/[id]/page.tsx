@@ -43,6 +43,7 @@ import { DescriptionSection } from './description-section';
 import { NativeAccountsSection } from './native-accounts-section';
 import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
 import { ThumbnailTagsSection } from './thumbnail-tags-section';
+import { isThumbnailTaggable } from '@/lib/contracts/thumbnail-tags';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -279,7 +280,7 @@ export const SlotDetail = ({
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0" data-testid="detail-main-column">
           {mediaNode}
-          {providers.includes('youtube') && <ThumbnailTagsSection postId={slot.id} stored={slot.thumbnailTags} />}
+          {isThumbnailTaggable(providers, publishLinks.map((link) => link.provider)) && <ThumbnailTagsSection postId={slot.id} stored={slot.thumbnailTags} />}
           {dispatchNode}
           {(!editing || slot.status === 'expired') && failureNode}
           {captionNode}

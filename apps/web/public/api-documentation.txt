@@ -116,7 +116,7 @@ POST   /api/schedule/slots/{slotId}/dispatch                  set the wake-up of
 POST   /api/schedule/slots/{slotId}/replace-media             replace the media of a failed or expired slot
 POST   /api/schedule/slots/{slotId}/native/resync             remove the post scheduled on YouTube, Facebook or Fanvue and upload it again
 GET    /api/posts/{id}                                        get post
-PUT    /api/posts/{id}/thumbnail-tags                         set what the post thumbnail shows (fixed tags; owner tags are final for agents)
+PUT    /api/posts/{id}/thumbnail-tags                         set what a YouTube post thumbnail shows (fixed tags; owner tags are final for agents)
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
 GET    /api/metrics/retention-curve                           get YouTube retention curve

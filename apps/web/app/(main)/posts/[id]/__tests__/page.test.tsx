@@ -336,8 +336,17 @@ describe('PostDetailPage', () => {
     expect(within(screen.getByTestId('detail-main-column')).getByRole('region', { name: 'posts.thumbnailTagsTitle' })).toBe(section);
     unmount();
     mockQueries({ slot: slotPayload({}, { schedule: { ...SLOT_SCHEDULE, providers: ['instagram'] } }) });
-    render(<DetailPage />);
+    const { unmount: unmountInstagram } = render(<DetailPage />);
     expect(screen.queryByRole('region', { name: 'posts.thumbnailTagsTitle' })).not.toBeInTheDocument();
+    unmountInstagram();
+    mockQueries({
+      slot: slotPayload(
+        { status: 'published', publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }] },
+        { schedule: { ...SLOT_SCHEDULE, providers: ['instagram'] } },
+      ),
+    });
+    render(<DetailPage />);
+    expect(screen.getByRole('region', { name: 'posts.thumbnailTagsTitle' })).toBeInTheDocument();
   });
 
   it('uses the YouTube thumbnail as the video cover until play is pressed', async () => {

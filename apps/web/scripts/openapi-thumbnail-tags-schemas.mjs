@@ -6,6 +6,7 @@ import {
   THUMBNAIL_TAG_KEYS,
   THUMBNAIL_TAG_SOURCES,
   THUMBNAIL_TAGS_RULE,
+  THUMBNAIL_TAGS_YOUTUBE_ONLY,
   THUMBNAIL_TEXT_LENGTHS,
 } from '../../../shared/contracts/thumbnail-tags-vocabulary.ts';
 
@@ -32,7 +33,7 @@ export function thumbnailTagsOperationSchemas({ success, object, str }) {
   return {
     'PUT /api/posts/[id]/thumbnail-tags': {
       description:
-        'Sets the thumbnail tags of one post. An API key or OAuth caller writes as the agent and a browser session as the owner; the owner always overwrites, an agent never replaces owner tags.',
+        'Sets the thumbnail tags of one post whose schedule targets YouTube or that has a YouTube publish result. An API key or OAuth caller writes as the agent and a browser session as the owner; the owner always overwrites, an agent never replaces owner tags.',
       request: { ...object({ tags }, ['tags']), additionalProperties: false },
       response: success({
         thumbnailTags: object(
@@ -41,6 +42,7 @@ export function thumbnailTagsOperationSchemas({ success, object, str }) {
         ),
       }),
       extraResponses: {
+        400: `Invalid input, or ${THUMBNAIL_TAGS_YOUTUBE_ONLY}.`,
         404: 'No such post, or a persona-scoped API key whose scope does not hold the post persona.',
         409: 'An agent wrote over tags the owner set.',
       },

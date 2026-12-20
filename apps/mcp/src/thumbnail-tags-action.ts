@@ -6,7 +6,7 @@ import { setThumbnailTags as setThumbnailTagsContract, ThumbnailTagsSchema, type
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 export const SetThumbnailTagsShape = {
-  postId: z.string().min(1, 'postId is empty: pass the id from posts (action: list)').describe('The post whose thumbnail you looked at.'),
+  postId: z.string().min(1, 'postId is empty: pass the id from posts (action: list)').describe('The YouTube post whose thumbnail you looked at.'),
   tags: ThumbnailTagsSchema.describe('What the thumbnail shows. expression is none only without a face; text short is 1-3 words. Owner tags are final.'),
 };
 

@@ -21,7 +21,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, CALLER_RATE_LIMITS } from '@/lib/rate-limit';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { setThumbnailTags } from '@/lib/contracts/thumbnail-tags';
+import { setThumbnailTags, THUMBNAIL_TAGS_YOUTUBE_ONLY } from '@/lib/contracts/thumbnail-tags';
 import { fakeSupabase, opArgs, type FakeCall, type FakeResult } from '../../../../persona/__tests__/fake-supabase';
 
 const USER_ID = 'user-uuid-1';
@@ -39,8 +39,8 @@ interface Setup {
 
 function setup(options: Setup = {}) {
   const tables: Record<string, FakeResult> = {
-    scheduled_posts: options.post ?? { data: { id: POST_ID, schedule_id: 'schedule-1' } },
-    schedules: options.schedule ?? { data: { persona_id: PERSONA_ID } },
+    scheduled_posts: options.post ?? { data: { schedule_id: 'schedule-1', publish_outcomes: [] } },
+    schedules: options.schedule ?? { data: { persona_id: PERSONA_ID, providers: ['youtube'] } },
   };
   const { client, calls } = fakeSupabase((call: FakeCall) => tables[call.table] ?? {});
   const rpc = vi.fn(async () => options.rpc ?? { data: [{ tags: TAGS, source: 'owner', updated_at: '2026-12-20T10:00:00Z' }], error: null });
@@ -105,14 +105,42 @@ describe('PUT /api/posts/[id]/thumbnail-tags', () => {
   });
 
   it.each([
-    ['a persona outside its scope', { data: { persona_id: OTHER_PERSONA } }],
-    ['a schedule with no persona', { data: { persona_id: null } }],
+    ['a persona outside its scope', { data: { persona_id: OTHER_PERSONA, providers: ['youtube'] } }],
+    ['a schedule with no persona', { data: { persona_id: null, providers: ['youtube'] } }],
     ['a missing schedule', { data: null }],
   ])('hides the post from a scoped key for %s', async (_label, schedule) => {
     const { rpc } = setup({ auth: SCOPED_KEY, schedule });
     const res = await put({ tags: TAGS });
     expect(res.status).toBe(404);
     expect(await res.json()).toMatchObject({ code: ERROR_CODES.POST_NOT_FOUND });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('tags a post whose schedule no longer lists YouTube but that has a YouTube outcome', async () => {
+    const { rpc } = setup({
+      post: { data: { schedule_id: 'schedule-1', publish_outcomes: [{ provider: 'youtube', accountId: 'UC1', video: 'v1', status: 'published' }] } },
+      schedule: { data: { persona_id: PERSONA_ID, providers: ['instagram'] } },
+    });
+    expect((await put({ tags: TAGS })).status).toBe(200);
+    expect(rpc).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an API key', SCOPED_KEY],
+    ['a browser session', { userId: USER_ID, accessToken: 'token' }],
+  ])('answers 400 for a post with no YouTube target or outcome from %s', async (_label, auth) => {
+    const { rpc } = setup({
+      auth,
+      post: { data: { schedule_id: 'schedule-1', publish_outcomes: [{ provider: 'instagram', accountId: 'ig1', video: 'v1', status: 'published' }] } },
+      schedule: { data: { persona_id: PERSONA_ID, providers: ['instagram'] } },
+    });
+    const res = await put({ tags: TAGS });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'id',
+      error: `${THUMBNAIL_TAGS_YOUTUBE_ONLY}.`,
+    });
     expect(rpc).not.toHaveBeenCalled();
   });
 

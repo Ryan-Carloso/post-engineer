@@ -9,7 +9,7 @@ import { personaScopeOf } from '@/lib/post-detail';
 import { personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
 import { readJsonObject } from '@/lib/persona-memory-body';
 import { firstIssue } from '@/lib/contracts/persona-memory';
-import { SetThumbnailTagsBodySchema } from '@/lib/contracts/thumbnail-tags';
+import { SetThumbnailTagsBodySchema, THUMBNAIL_TAGS_YOUTUBE_ONLY } from '@/lib/contracts/thumbnail-tags';
 import {
   loadTaggablePost,
   savePostThumbnailTags,
@@ -18,6 +18,8 @@ import {
 } from '@/lib/post-thumbnail-tags';
 
 const ROUTE = 'PUT /api/posts/[id]/thumbnail-tags';
+
+type TagOutcome = SaveThumbnailTagsOutcome | { kind: 'not_youtube' };
 
 function postNotFound(): NextResponse {
   return apiErrorResponse(404, errorMessage(ERROR_CODES.POST_NOT_FOUND), {
@@ -44,13 +46,16 @@ async function putHandler(request: Request, context: { params: Promise<{ id: str
   }
 
   const supabase = createSupabaseServiceClient();
-  let saved: SaveThumbnailTagsOutcome;
+  let saved: TagOutcome;
   try {
-    if ((await loadTaggablePost(supabase, auth.userId, id, personaScopeOf(auth))) === 'not_found') return postNotFound();
-    saved = await savePostThumbnailTags(supabase, auth.userId, id, parsed.data.tags, thumbnailTagSourceFor(auth));
+    const taggable = await loadTaggablePost(supabase, auth.userId, id, personaScopeOf(auth));
+    saved = taggable === 'ok'
+      ? await savePostThumbnailTags(supabase, auth.userId, id, parsed.data.tags, thumbnailTagSourceFor(auth))
+      : { kind: taggable };
   } catch (error) {
     return apiErrorResponse(500, 'Failed to save the thumbnail tags.', { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR, cause: error });
   }
+  if (saved.kind === 'not_youtube') return personaValidationError(ROUTE, `${THUMBNAIL_TAGS_YOUTUBE_ONLY}.`, 'id');
   if (saved.kind === 'not_found') return postNotFound();
   if (saved.kind === 'owner_set') {
     return apiErrorResponse(409, errorMessage(ERROR_CODES.THUMBNAIL_TAGS_OWNER_SET), {
