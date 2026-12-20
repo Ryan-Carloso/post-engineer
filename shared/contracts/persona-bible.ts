@@ -174,7 +174,7 @@ export const setPersonaBible = defineEndpoint({
   method: 'PUT',
   path: '/api/persona/bible',
   body: SetPersonaBibleBodySchema,
-  response: SetPersonaBibleResponseSchema,
+  response: SavedPersonaBibleResponseSchema,
 });
 
 export const listPersonaBibleVersions = defineEndpoint({
