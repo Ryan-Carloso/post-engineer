@@ -2270,6 +2270,55 @@
                 "post_metrics_latest_post_id_provider_external_id_key": "UNIQUE (post_id, provider, external_id)"
             }
         },
+        "post_thumbnail_tags": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "scheduled_post_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "tags",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "source",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "post_thumbnail_tags_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "post_thumbnail_tags_pkey": "PRIMARY KEY (scheduled_post_id)",
+                "post_thumbnail_tags_tags_check": "CHECK (post_thumbnail_tags_valid(tags))",
+                "post_thumbnail_tags_source_check": "CHECK ((source = ANY (ARRAY['agent'::text, 'owner'::text])))",
+                "post_thumbnail_tags_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "post_thumbnail_tags_scheduled_post_id_fkey": "FOREIGN KEY (scheduled_post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE"
+            }
+        },
         "rate_limit_counters": {
             "rls": true,
             "columns": [

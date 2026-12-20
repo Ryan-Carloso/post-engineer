@@ -24,6 +24,7 @@ import {
   POST_CAPTION_RETRY_STATUSES,
   POST_CAPTION_STATUSES,
 } from '@/lib/post-captions/caption-schedule';
+import { THUMBNAIL_TAG_SOURCES } from '@/lib/contracts/thumbnail-tags';
 import { LIVE_DESTINATION_STATUSES, LIVE_SESSION_STATUSES } from '@/lib/contracts/live';
 import { ACCOUNT_PROVIDERS, LIVE_PROVIDERS } from '@/lib/contracts/providers';
 
@@ -76,6 +77,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   post_captions_status_check: POST_CAPTION_STATUSES,
   post_captions_retry_check: POST_CAPTION_RETRY_STATUSES,
   post_captions_video_id_check: POST_CAPTION_NO_VIDEO_STATUSES,
+  post_thumbnail_tags_source_check: THUMBNAIL_TAG_SOURCES,
   video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
   persona_pipeline_items_status_check: PIPELINE_ITEM_STATUSES,
   social_accounts_provider_check: ACCOUNT_PROVIDERS,
