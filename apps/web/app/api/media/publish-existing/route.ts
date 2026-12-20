@@ -58,6 +58,7 @@ import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingInputPlanFailure } from './plan-validation';
+import { experimentClaimFailure } from './experiment-claim';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -230,6 +231,12 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const { accountIds } = resolved;
   const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, ROUTE);
   if (planFailure !== null) return planFailure;
+  const claimFailure = await experimentClaimFailure(
+    supabase,
+    { userId, personaId, assignmentId: input.experimentAssignmentId, accountIds },
+    ROUTE,
+  );
+  if (claimFailure !== null) return claimFailure;
 
   const queued = queuesAsap(input);
   let ledger: AsapLedger | null = null;

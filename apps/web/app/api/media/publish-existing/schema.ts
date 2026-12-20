@@ -65,6 +65,7 @@ const BodySchema = z
     promptVersionId: z.string().regex(UUID_PATTERN, 'promptVersionId must be a UUID.').optional(),
     thumbnailUploadId: z.string().regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID.').optional(),
     scriptId: z.string().regex(UUID_PATTERN, 'scriptId must be a UUID.').optional(),
+    experimentAssignmentId: z.string().regex(UUID_PATTERN, 'experimentAssignmentId must be a UUID.').optional(),
     idempotencyKey: z.string().optional(),
   })
   .strict();
@@ -90,6 +91,7 @@ export interface PublishExistingRequest {
   promptVersionId: string | undefined;
   thumbnailUploadId: string | undefined;
   scriptId?: string | undefined;
+  experimentAssignmentId?: string | undefined;
   idempotencyKey: string | undefined;
 }
 
@@ -199,6 +201,13 @@ export function checkPublishExistingSemantics(
     issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
   }
 
+  if (mode === 'asap' && input.experimentAssignmentId !== undefined) {
+    issues.push(invalid('experimentAssignmentId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'experimentAssignmentId'));
+  }
+  if (input.experimentAssignmentId !== undefined && !input.publishing.providers.includes('youtube')) {
+    issues.push(invalid('experimentAssignmentId only applies to YouTube: add youtube to publishing.providers.', 'experimentAssignmentId'));
+  }
+
   if (input.thumbnailUploadId !== undefined) {
     const issue = thumbnailIssue(input.media, input.thumbnailUploadId, input.publishing.providers);
     if (issue !== null) issues.push(issue);
@@ -235,6 +244,7 @@ export function checkPublishExistingSemantics(
       promptVersionId: input.promptVersionId,
       thumbnailUploadId: input.thumbnailUploadId,
       scriptId: input.scriptId,
+      experimentAssignmentId: input.experimentAssignmentId,
       idempotencyKey: input.idempotencyKey,
     },
   };
