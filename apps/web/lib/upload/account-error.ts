@@ -29,24 +29,42 @@ function providerCodeOf(error: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
+export interface ClassifiedUploadAccountError {
+  error: string;
+  errorCode: UploadAccountErrorCode;
+  retryAfterSeconds?: number;
+}
+
+function retryAfterOf(error: unknown): number | undefined {
+  if (!(error instanceof GhostError)) return undefined;
+  const value = error.retryAfterSeconds;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined;
+  return value;
+}
+
 export function classifyUploadAccountError(
   error: unknown,
   code?: UploadAccountErrorCode,
-): { error: string; errorCode: UploadAccountErrorCode } {
+): ClassifiedUploadAccountError {
   const message = messageOf(error);
-  if (code !== undefined && code !== 'publish_rejected') return { error: message, errorCode: code };
+  const retryAfterSeconds = retryAfterOf(error);
+  const withRetryAfter = (result: { error: string; errorCode: UploadAccountErrorCode }): ClassifiedUploadAccountError =>
+    retryAfterSeconds === undefined ? result : { ...result, retryAfterSeconds };
+  if (code !== undefined && code !== 'publish_rejected') {
+    return withRetryAfter({ error: message, errorCode: code });
+  }
   const classified = codeForError(error, message);
   if (code === 'publish_rejected' && !SPECIFIC_UPGRADE.has(classified)) {
-    return { error: message, errorCode: 'publish_rejected' };
+    return withRetryAfter({ error: message, errorCode: 'publish_rejected' });
   }
-  return { error: message, errorCode: classified };
+  return withRetryAfter({ error: message, errorCode: classified });
 }
 
 export function accountFailure(
   accountId: string,
   error: unknown,
   code?: UploadAccountErrorCode,
-): { accountId: string; success: false; error: string; errorCode: UploadAccountErrorCode } {
+): { accountId: string; success: false; error: string; errorCode: UploadAccountErrorCode; retryAfterSeconds?: number } {
   return { accountId, success: false, ...classifyUploadAccountError(error, code) };
 }
 
@@ -66,6 +84,7 @@ function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
 function ghostTypedErrorCode(error: GhostError): UploadAccountErrorCode | null {
   switch (error.code) {
     case 'unauthorized':
+    case 'invalid_key':
       return 'token_expired';
     case 'forbidden':
       return 'insufficient_scopes';
@@ -73,7 +92,6 @@ function ghostTypedErrorCode(error: GhostError): UploadAccountErrorCode | null {
     case 'invalid_url':
     case 'url_not_allowed':
     case 'invalid_response':
-    case 'invalid_key':
       return 'invalid_site_url';
     case 'content_rejected':
     case 'too_large':

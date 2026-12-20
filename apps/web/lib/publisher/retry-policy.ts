@@ -42,7 +42,11 @@ export type PublishRetryDecision =
   | { action: 'backoff' | 'later'; delaySeconds: number; code: string; requiresUser: false; exhausted: false }
   | { action: 'fail'; delaySeconds: null; code: string; requiresUser: boolean; exhausted: boolean };
 
-export function decidePublishRetry(errorCode: string | null, attempts: number): PublishRetryDecision {
+export function decidePublishRetry(
+  errorCode: string | null,
+  attempts: number,
+  retryAfterSeconds?: number,
+): PublishRetryDecision {
   const disposition = failureDisposition(errorCode);
   if (disposition.retry === 'none') {
     return {
@@ -60,9 +64,13 @@ export function decidePublishRetry(errorCode: string | null, attempts: number): 
     const code = disposition.retry === 'later' ? 'upload_limit' : 'retries_exhausted';
     return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };
   }
+  const retryAfter =
+    typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+      ? retryAfterSeconds
+      : undefined;
   return {
     action: disposition.retry === 'later' ? 'later' : 'backoff',
-    delaySeconds: delay,
+    delaySeconds: retryAfter ?? delay,
     code: disposition.code,
     requiresUser: false,
     exhausted: false,

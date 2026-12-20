@@ -192,7 +192,13 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
   }
 }
 
-export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
+export function failOutcome(
+  outcome: AccountOutcome,
+  message: string,
+  errorCode: string | null,
+  now: Date,
+  retryAfterSeconds?: number,
+): void {
   delete outcome.uploadState;
   outcome.error = scrubErrorText(message, 200);
   if (errorCode === 'publish_in_progress') {
@@ -218,7 +224,7 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
     stampRetryEvent(outcome, retryAt);
     return;
   }
-  const decision = decidePublishRetry(errorCode, attemptsOf(outcome));
+  const decision = decidePublishRetry(errorCode, attemptsOf(outcome), retryAfterSeconds);
   outcome.requiresUser = decision.requiresUser;
   if (decision.action === 'fail') {
     delete outcome.pendingRemote;

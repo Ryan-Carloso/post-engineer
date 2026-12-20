@@ -169,7 +169,6 @@ function queueContext(client: unknown): PublishExistingContext {
       promptVersionId: undefined,
     } as unknown as PublishExistingContext['input'],
     accountIds: { youtube: ['ch-1'] } as unknown as PublishExistingContext['accountIds'],
-    accountLimits: {},
     reconnectWarning: null,
     copyWarning: null,
     uploadRow: uploadRow() as never,

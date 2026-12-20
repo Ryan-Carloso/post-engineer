@@ -170,7 +170,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     if (rumble.data !== undefined) connected.rumble = rumble.data.accounts.map((account) => account.providerAccountId);
     if (fanvue.data !== undefined) connected.fanvue = fanvue.data.accounts.map((account) => account.providerAccountId);
     if (telegram.data !== undefined) connected.telegram = telegram.data.accounts.map((account) => account.providerAccountId);
-    if (ghost.data != null) connected.ghost = ghost.data.accounts.map((account) => account.providerAccountId);
+    if (ghost.data !== undefined && ghost.data !== null) connected.ghost = ghost.data.accounts.map((account) => account.providerAccountId);
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
   }, [
@@ -356,7 +356,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    ghost: (ghost.data?.accounts ?? []).map((account) => ({
+    ghost: (ghost.data === undefined || ghost.data === null ? [] : ghost.data.accounts).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard

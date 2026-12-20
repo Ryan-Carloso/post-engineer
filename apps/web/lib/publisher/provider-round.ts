@@ -30,7 +30,6 @@ import {
   uploadPendingOutcome,
   upsertOutcome,
 } from '@/lib/publisher/outcomes';
-import type { AccountLimitMap } from '@/lib/publisher/account-limits';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
@@ -135,7 +134,10 @@ function finishOutcome(
   }
   const source = target === undefined ? {} : target.source;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
-  failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, context.now);
+  const retryAfterSeconds = typeof source.retryAfterSeconds === 'number' && Number.isFinite(source.retryAfterSeconds) && source.retryAfterSeconds > 0
+    ? source.retryAfterSeconds
+    : undefined;
+  failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, context.now, retryAfterSeconds);
   const waiting = context.parked.get(outcome.accountId);
   if (waiting !== undefined) outcome.uploadState = waiting.state;
   if (context.deadlineCut && outcome.status === 'retrying' && outcome.code === 'transient') {
@@ -279,7 +281,6 @@ export interface ProviderRound {
   syncAlarm?: () => Promise<unknown>;
   renewLedger?: RenewLedger;
   track?: (event: string, properties: Record<string, unknown>) => void;
-  accountLimits?: AccountLimitMap;
 }
 
 async function planOrFail(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<ProviderPlan | null> {
@@ -294,7 +295,6 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
         tags: round.slot.youtubeTags,
         privacy: round.slot.youtubePrivacy,
       },
-      round.accountLimits ?? {},
     );
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;
@@ -432,7 +432,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   }
 
   if (!publishResult.ok) {
-    for (const outcome of started) failOutcome(outcome, publishResult.error, publishResult.errorCode, clock());
+    for (const outcome of started) failOutcome(outcome, publishResult.error, publishResult.errorCode, clock(), publishResult.retryAfterSeconds);
     round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode });
     round.noteError(publishResult.error);
     logger.warn('[publisher] provider publish rejected', {

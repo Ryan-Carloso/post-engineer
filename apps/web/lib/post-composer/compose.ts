@@ -215,6 +215,21 @@ export const TIMEZONES: readonly string[] = (() => {
   }
 })();
 
+function collectVideoProviderIssues(
+  issues: ComposerIssue[],
+  draft: ComposerDraft,
+  providers: readonly SocialProvider[],
+): void {
+  if (draft.mediaKind !== 'video') return;
+  const rejecting = providers.filter((provider) => !mediaCanPublishTo(provider, 'video'));
+  if (rejecting.length === 0) return;
+  issues.push({
+    field: 'accounts',
+    key: 'composer.validationVideoProviders',
+    vars: { providers: rejecting.join(', ') },
+  });
+}
+
 function collectFirstCommentIssue(
   issues: ComposerIssue[],
   providers: readonly SocialProvider[],
@@ -290,17 +305,7 @@ export function buildSubmission(
       vars: { providers: IMAGE_PROVIDERS.join(', ') },
     });
   }
-  if (
-    draft.mediaKind === 'video' &&
-    providers.some((provider) => !mediaCanPublishTo(provider, 'video'))
-  ) {
-    const rejecting = providers.filter((provider) => !mediaCanPublishTo(provider, 'video'));
-    issues.push({
-      field: 'accounts',
-      key: 'composer.validationVideoProviders',
-      vars: { providers: rejecting.join(', ') },
-    });
-  }
+  collectVideoProviderIssues(issues, draft, providers);
 
   if (title === '') {
     issues.push({ field: 'title', key: 'composer.validationTitle' });

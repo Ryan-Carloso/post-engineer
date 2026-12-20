@@ -67,7 +67,7 @@ export function mapSchedule(row: ScheduleRow): ScheduleConfig {
     rumbleAccountIds: row.rumble_account_ids ?? [],
     fanvueAccountIds: row.fanvue_account_ids ?? [],
     telegramAccountIds: row.telegram_account_ids ?? [],
-    ghostAccountIds: row.ghost_account_ids ?? [],
+    ghostAccountIds: row.ghost_account_ids,
     daysOfWeek: row.days_of_week ?? [],
     startHour: row.start_hour ?? null,
     endHour: row.end_hour ?? null,

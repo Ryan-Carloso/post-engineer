@@ -211,7 +211,7 @@ describe('handleGhostUpload', () => {
     ['invalid_url', 'invalid_site_url'],
     ['url_not_allowed', 'invalid_site_url'],
     ['invalid_response', 'invalid_site_url'],
-    ['invalid_key', 'invalid_site_url'],
+    ['invalid_key', 'token_expired'],
     ['content_rejected', 'content_rejected'],
     ['too_large', 'content_rejected'],
     ['rate_limited', 'upload_limit'],
@@ -235,6 +235,42 @@ describe('handleGhostUpload', () => {
     });
     expect(reportAccountUnauthorized).toHaveBeenCalledWith('ghost', ADMIN_BASE, OWNER, error);
     expect(touchSocialAccount).not.toHaveBeenCalled();
+  });
+
+  it('forwards a positive Retry-After to the account failure and drops unusable values', async () => {
+    vi.mocked(uploadGhostImage).mockRejectedValueOnce(
+      new GhostError('rate_limited', 'Ghost rate limited the request.', 429, 180),
+    );
+    const limited = await handleGhostUpload(formData(), OWNER);
+    expect(limited.results[0]).toMatchObject({ errorCode: 'upload_limit', retryAfterSeconds: 180 });
+
+    vi.mocked(uploadGhostImage).mockRejectedValueOnce(
+      new GhostError('rate_limited', 'Ghost rate limited the request.', 429, 0),
+    );
+    const invalid = await handleGhostUpload(formData(), OWNER);
+    expect(invalid.results[0]).toMatchObject({ errorCode: 'upload_limit' });
+    expect(invalid.results[0]).not.toHaveProperty('retryAfterSeconds');
+  });
+
+  it('forwards the invocation signal to the Ghost calls and stops after the signal aborts', async () => {
+    const controller = new AbortController();
+    await handleGhostUpload(formData(), OWNER, controller.signal);
+    expect(vi.mocked(uploadGhostImage).mock.calls[0]?.[3]).toEqual({ signal: controller.signal });
+    expect(vi.mocked(publishGhostPost).mock.calls[0]?.[3]).toEqual({ signal: controller.signal });
+
+    vi.clearAllMocks();
+    vi.mocked(getSocialAccountTokens).mockResolvedValue(stored());
+    vi.mocked(uploadGhostImage).mockImplementationOnce(async () => {
+      controller.abort();
+      throw new GhostError('transient', 'Ghost Admin API request failed.');
+    });
+    const second = 'https://second.example.com/ghost';
+    const result = await handleGhostUpload(formData({ accountIds: [ADMIN_BASE, second] }), OWNER, controller.signal);
+    expect(result.success).toBe(false);
+    expect(result.results).toHaveLength(1);
+    expect(result.results[0]).toMatchObject({ accountId: ADMIN_BASE, errorCode: 'transient' });
+    expect(getSocialAccountTokens).toHaveBeenCalledTimes(1);
+    expect(publishGhostPost).not.toHaveBeenCalled();
   });
 
   it('reports a publish failure with the same classification', async () => {

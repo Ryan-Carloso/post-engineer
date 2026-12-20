@@ -430,6 +430,41 @@ describe('publishSlotAccounts', () => {
     );
   });
 
+  it('uses a Retry-After from the provider result or rejection for the retry time', async () => {
+    const reported = vi.fn<PublishFn>(async () =>
+      completed([
+        {
+          accountId: 'yt-1',
+          success: false,
+          error: 'slow down',
+          errorCode: 'upload_limit',
+          retryAfterSeconds: 180,
+        },
+      ]),
+    );
+    const fromResult = await setup(makeSlot(), reported).run();
+    expect(fromResult.outcomes[0]).toMatchObject({
+      status: 'retrying',
+      code: 'upload_limit',
+      retryAt: '2026-11-27T12:03:00.000Z',
+    });
+
+    const rejecting = vi.fn<PublishFn>(async () => ({
+      ok: false,
+      status: 503,
+      errorCode: 'transient' as const,
+      error: 'busy',
+      cause: new Error('busy'),
+      retryAfterSeconds: 600,
+    }));
+    const fromRejection = await setup(makeSlot(), rejecting).run();
+    expect(fromRejection.outcomes[0]).toMatchObject({
+      status: 'retrying',
+      code: 'transient',
+      retryAt: '2026-11-27T12:10:00.000Z',
+    });
+  });
+
   it('a transient core rejection retries', async () => {
     const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
     const result = await setup(makeSlot(), publish).run();

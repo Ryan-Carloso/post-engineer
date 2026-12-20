@@ -58,7 +58,6 @@ import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingPlanOrClaimFailure } from './experiment-claim';
-import { loadAccountLimits, type AccountLimitMap } from '@/lib/publisher/account-limits';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -229,19 +228,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;
-  let accountLimits: AccountLimitMap = {};
-  try {
-    accountLimits = await loadAccountLimits(supabase, userId, input.publishing.providers, accountIds);
-  } catch (error) {
-    logger.error('[publish-existing] account limits lookup failed', error, { userId, logId });
-    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-      route: ROUTE,
-      code: ERROR_CODES.INTERNAL_ERROR,
-    });
-  }
   const planFailure = await publishExistingPlanOrClaimFailure(
     supabase,
-    { input, userId, personaId, accountIds, accountLimits },
+    { input, userId, personaId, accountIds },
     ROUTE,
   );
   if (planFailure !== null) return planFailure;
@@ -286,7 +275,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     aiLabel = personaRow?.ai_label === true;
   }
 
-  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, accountLimits, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
+  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }

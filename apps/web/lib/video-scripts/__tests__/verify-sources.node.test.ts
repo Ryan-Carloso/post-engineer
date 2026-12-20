@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { VideoScriptSource } from '@/lib/contracts/video-scripts';
+import { PinnedResponseTooLargeError } from '@/lib/ssrf/pinned-request';
 import {
   SOURCE_FETCH_TIMEOUT_MS,
   SOURCE_MAX_BYTES,
@@ -110,6 +111,13 @@ describe('verifySources', () => {
   ] as const)('maps HTTP %i to %s', async (status, reason) => {
     const injected = deps({ request: vi.fn().mockResolvedValue(html('', status)) });
     expect(await verifySources([SOURCE], injected)).toEqual({ ok: false, index: 0, reason });
+  });
+
+  it('maps a pinned request over the byte limit to too_large', async () => {
+    const injected = deps({
+      request: vi.fn().mockRejectedValue(new PinnedResponseTooLargeError(SOURCE_MAX_BYTES)),
+    });
+    expect(await verifySources([SOURCE], injected)).toEqual({ ok: false, index: 0, reason: 'too_large' });
   });
 
   it('refuses a page that is not HTML or plain text', async () => {

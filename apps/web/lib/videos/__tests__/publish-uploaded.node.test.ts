@@ -345,6 +345,23 @@ describe('dispatchPublish', () => {
     expect(published.results[0]?.warnings).toEqual(['FIRST_COMMENT_FAILED']);
   });
 
+  it('keeps a positive Retry-After and drops unusable values from the normalized answer', async () => {
+    vi.mocked(handleGhostUpload).mockResolvedValueOnce({
+      success: false,
+      results: [
+        { accountId: 'site-1', success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 },
+        { accountId: 'site-2', success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 0 },
+        { accountId: 'site-3', success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: '45' },
+      ],
+    } as never);
+    const result = await dispatchPublish('ghost', form(), USER, 'log-1', 1);
+    expect(result.results).toEqual([
+      { accountId: 'site-1', success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 },
+      { accountId: 'site-2', success: false, error: 'slow down', errorCode: 'upload_limit' },
+      { accountId: 'site-3', success: false, error: 'slow down', errorCode: 'upload_limit' },
+    ]);
+  });
+
   it('keeps the Ghost error code and pending remote state in the normalized answer', async () => {
     const pendingRemote = {
       id: 'post-1',

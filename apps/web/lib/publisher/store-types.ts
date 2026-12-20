@@ -1,4 +1,3 @@
-import type { AccountLimitMap } from '@/lib/publisher/account-limits';
 import type { PublishSlot } from '@/lib/publisher/types';
 import type { MediaFile } from '@/lib/storage/media-file';
 
@@ -42,9 +41,4 @@ export interface PublisherStore {
   removeStorageObject(bucket: string, path: string): Promise<boolean>;
   retainSlotMedia(slotId: string, now: Date): Promise<void>;
   markScriptUsed(scriptId: string, userId: string): Promise<void>;
-  accountLimits?(
-    userId: string,
-    providers: readonly string[],
-    accountIds: Record<string, readonly string[] | undefined>,
-  ): Promise<AccountLimitMap>;
 }

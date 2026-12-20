@@ -41,6 +41,33 @@ describe('decidePublishRetry', () => {
     });
   });
 
+  it('uses a positive Retry-After instead of the scheduled delay and still stops at the attempt cap', () => {
+    expect(decidePublishRetry('transient', 1, 90)).toEqual({
+      action: 'backoff',
+      delaySeconds: 90,
+      code: 'transient',
+      requiresUser: false,
+      exhausted: false,
+    });
+    expect(decidePublishRetry('upload_limit', 1, 300)).toEqual({
+      action: 'later',
+      delaySeconds: 300,
+      code: 'upload_limit',
+      requiresUser: false,
+      exhausted: false,
+    });
+    for (const retryAfterSeconds of [0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(decidePublishRetry('transient', 1, retryAfterSeconds).delaySeconds).toBe(30);
+    }
+    expect(decidePublishRetry('transient', MAX_PUBLISH_ATTEMPTS, 90)).toEqual({
+      action: 'fail',
+      delaySeconds: null,
+      code: 'retries_exhausted',
+      requiresUser: false,
+      exhausted: true,
+    });
+  });
+
   it('does not retry auth failures or permanent content rejections', () => {
     for (const code of [
       'token_expired',

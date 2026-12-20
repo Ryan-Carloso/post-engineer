@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
-import { loadAccountLimits, type AccountLimitMap } from '@/lib/publisher/account-limits';
 import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
 
 export interface RequiredPublishFields {
@@ -14,7 +13,6 @@ export interface RequiredPublishFields {
   mediaKind?: string | null;
   mediaRef?: string | null;
   requireMedia?: boolean;
-  accountLimits?: AccountLimitMap;
 }
 
 export interface StoredPublishSlot {
@@ -59,7 +57,6 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
       tags: fields.youtubeTags ?? null,
       privacy: fields.youtubePrivacy ?? null,
     },
-    fields.accountLimits ?? {},
   );
   if (fields.requireMedia === true && (fields.mediaKind !== 'upload' && fields.mediaKind !== 'image' || !fields.mediaRef)) {
     throw new PublishPlanError('media is required: attach a video or image upload before publishing');
@@ -93,10 +90,6 @@ export async function validateStoredPublishSlot(
 ): Promise<void> {
   const schedule = publishScheduleFromRow(scheduleRow);
   const boundAccounts = schedule.personaId === null ? null : await loadPersonaBoundAccounts(supabase, schedule.personaId);
-  const accountLimits =
-    schedule.userId === null
-      ? {}
-      : await loadAccountLimits(supabase, schedule.userId, schedule.providers, schedule.accountIds);
   validateRequiredPublishFields({
     schedule,
     title: slot.title,
@@ -107,6 +100,5 @@ export async function validateStoredPublishSlot(
     mediaKind: slot.media_kind,
     mediaRef: slot.media_ref,
     requireMedia: true,
-    accountLimits,
   });
 }

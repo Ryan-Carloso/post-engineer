@@ -5,7 +5,6 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { checkExperimentClaim } from '@/lib/experiments/ab-claim';
 import { logger } from '@/lib/logger';
-import type { AccountLimitMap } from '@/lib/publisher/account-limits';
 import type { PublishExistingRequest } from './schema';
 import { publishExistingInputPlanFailure } from './plan-validation';
 
@@ -32,12 +31,11 @@ export async function publishExistingPlanOrClaimFailure(
     userId: string;
     personaId: string;
     accountIds: Record<string, string[]>;
-    accountLimits?: AccountLimitMap;
   },
   route: string,
 ): Promise<NextResponse | null> {
-  const { input, userId, personaId, accountIds, accountLimits } = plan;
-  const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, route, accountLimits);
+  const { input, userId, personaId, accountIds } = plan;
+  const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, route);
   if (planFailure !== null) return planFailure;
   return experimentClaimFailure(supabase, { userId, personaId, assignmentId: input.experimentAssignmentId, accountIds }, route);
 }

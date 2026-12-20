@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isTitleProvider } from '@/lib/contracts/providers';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { loadAccountLimits, type AccountLimitMap } from '@/lib/publisher/account-limits';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
@@ -67,7 +66,6 @@ function validateDirectPlan(
   userId: string,
   input: PublishUploadedInput,
   text: { title: string | null; description: string },
-  accountLimits: AccountLimitMap,
 ): void {
   try {
     validatePublishExistingPlan({
@@ -83,7 +81,6 @@ function validateDirectPlan(
       mediaKind: 'upload',
       mediaRef: input.uploadId,
       requireMedia: true,
-      accountLimits,
     });
   } catch (error) {
     if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
@@ -185,10 +182,7 @@ export async function queueDirectPublish(
   logId: string,
 ): Promise<DirectSlot> {
   const text = directSlotText(input);
-  const accountLimits = await loadAccountLimits(deps.supabase, userId, [input.provider], {
-    [input.provider]: input.accountIds,
-  });
-  validateDirectPlan(userId, input, text, accountLimits);
+  validateDirectPlan(userId, input, text);
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);
   const slotAt = now.toISOString();

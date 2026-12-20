@@ -15,17 +15,24 @@ import {
   normalizeGhostAdminUrl,
   parseGhostAdminKey,
   type GhostAdminKey,
+  type GhostSiteInfo,
 } from '@/lib/ghost';
 
 const ROUTE = 'POST /api/ghost-connect';
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; adminBase: string; key: GhostAdminKey; rawKey: string }
-  | { ok: false; status: number; message: string; code: string; field: string }
+  | { ok: false; response: NextResponse }
 > {
   const read = await readConnectFields(request, ['adminApiUrl', 'adminApiKey']);
   if (!read.ok) {
-    return { ok: false, status: 400, message: read.error, code: ERROR_CODES.VALIDATION_FAILED, field: read.field };
+    return {
+      ok: false,
+      response: routeErrorResponse(400, read.error, ROUTE, {
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: read.field,
+      }),
+    };
   }
   const parsed = GhostConnectBodySchema.safeParse(read.fields);
   if (!parsed.success) {
@@ -33,20 +40,20 @@ async function readCredentials(request: Request): Promise<
     const field = String(issue.path[0] ?? 'body');
     return {
       ok: false,
-      status: 400,
-      message: issue.message,
-      code: ERROR_CODES.VALIDATION_FAILED,
-      field,
+      response: routeErrorResponse(400, issue.message, ROUTE, {
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field,
+      }),
     };
   }
   const adminBase = normalizeGhostAdminUrl(parsed.data.adminApiUrl);
   if (adminBase === null) {
     return {
       ok: false,
-      status: 400,
-      message: errorMessage(ERROR_CODES.GHOST_INVALID_ADMIN_URL),
-      code: ERROR_CODES.GHOST_INVALID_ADMIN_URL,
-      field: 'adminApiUrl',
+      response: routeErrorResponse(400, errorMessage(ERROR_CODES.GHOST_INVALID_ADMIN_URL), ROUTE, {
+        code: ERROR_CODES.GHOST_INVALID_ADMIN_URL,
+        field: 'adminApiUrl',
+      }),
     };
   }
   const rawKey = parsed.data.adminApiKey.trim();
@@ -54,37 +61,89 @@ async function readCredentials(request: Request): Promise<
   if (key === null) {
     return {
       ok: false,
-      status: 400,
-      message: errorMessage(ERROR_CODES.GHOST_INVALID_API_KEY),
-      code: ERROR_CODES.GHOST_INVALID_API_KEY,
-      field: 'adminApiKey',
+      response: routeErrorResponse(400, errorMessage(ERROR_CODES.GHOST_INVALID_API_KEY), ROUTE, {
+        code: ERROR_CODES.GHOST_INVALID_API_KEY,
+        field: 'adminApiKey',
+      }),
     };
   }
   return { ok: true, adminBase, key, rawKey };
 }
 
-function ghostConnectErrorDetails(error: GhostError): {
-  status: number;
-  code: (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
-  field?: string;
-} {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function mergedAccountMetadata(existing: unknown, adminBase: string, site: GhostSiteInfo): Record<string, unknown> {
+  const metadata: Record<string, unknown> = {
+    ...(isRecord(existing) ? existing : {}),
+    adminApiUrl: adminBase,
+    siteTitle: site.title,
+    siteUrl: site.url,
+  };
+  if (site.icon === undefined) delete metadata.icon;
+  else metadata.icon = site.icon;
+  return metadata;
+}
+
+function ghostConnectErrorResponse(error: GhostError, userId: string): NextResponse {
   switch (error.code) {
     case 'invalid_url':
-      return { status: 400, code: ERROR_CODES.GHOST_INVALID_ADMIN_URL, field: 'adminApiUrl' };
+      return routeErrorResponse(400, errorMessage(ERROR_CODES.GHOST_INVALID_ADMIN_URL), ROUTE, {
+        cause: error,
+        code: ERROR_CODES.GHOST_INVALID_ADMIN_URL,
+        field: 'adminApiUrl',
+        metadata: { userId },
+      });
     case 'invalid_key':
-      return { status: 400, code: ERROR_CODES.GHOST_INVALID_API_KEY, field: 'adminApiKey' };
+      return routeErrorResponse(400, errorMessage(ERROR_CODES.GHOST_INVALID_API_KEY), ROUTE, {
+        cause: error,
+        code: ERROR_CODES.GHOST_INVALID_API_KEY,
+        field: 'adminApiKey',
+        metadata: { userId },
+      });
     case 'url_not_allowed':
-      return { status: 400, code: ERROR_CODES.GHOST_URL_NOT_ALLOWED, field: 'adminApiUrl' };
+      return routeErrorResponse(400, errorMessage(ERROR_CODES.GHOST_URL_NOT_ALLOWED), ROUTE, {
+        cause: error,
+        code: ERROR_CODES.GHOST_URL_NOT_ALLOWED,
+        field: 'adminApiUrl',
+        metadata: { userId },
+      });
     case 'unauthorized':
-      return { status: 422, code: ERROR_CODES.GHOST_CREDENTIAL_REJECTED, field: 'adminApiKey' };
+      return routeErrorResponse(422, errorMessage(ERROR_CODES.GHOST_CREDENTIAL_REJECTED), ROUTE, {
+        cause: error,
+        code: ERROR_CODES.GHOST_CREDENTIAL_REJECTED,
+        field: 'adminApiKey',
+        metadata: { userId },
+      });
     case 'forbidden':
-      return { status: 403, code: ERROR_CODES.GHOST_ACCESS_FORBIDDEN, field: 'adminApiKey' };
+      return routeErrorResponse(403, errorMessage(ERROR_CODES.GHOST_ACCESS_FORBIDDEN), ROUTE, {
+        cause: error,
+        code: ERROR_CODES.GHOST_ACCESS_FORBIDDEN,
+        field: 'adminApiKey',
+        metadata: { userId },
+      });
     case 'not_found':
-      return { status: 404, code: ERROR_CODES.GHOST_SITE_NOT_FOUND, field: 'adminApiUrl' };
+      return routeErrorResponse(404, errorMessage(ERROR_CODES.GHOST_SITE_NOT_FOUND), ROUTE, {
+        cause: error,
+        code: ERROR_CODES.GHOST_SITE_NOT_FOUND,
+        field: 'adminApiUrl',
+        metadata: { userId },
+      });
     case 'invalid_response':
-      return { status: 422, code: ERROR_CODES.GHOST_INVALID_RESPONSE, field: 'adminApiUrl' };
+      return routeErrorResponse(422, errorMessage(ERROR_CODES.GHOST_INVALID_RESPONSE), ROUTE, {
+        cause: error,
+        code: ERROR_CODES.GHOST_INVALID_RESPONSE,
+        field: 'adminApiUrl',
+        metadata: { userId },
+      });
     default:
-      return { status: 502, code: ERROR_CODES.GHOST_UNAVAILABLE, field: 'adminApiUrl' };
+      return routeErrorResponse(502, errorMessage(ERROR_CODES.GHOST_UNAVAILABLE), ROUTE, {
+        cause: error,
+        code: ERROR_CODES.GHOST_UNAVAILABLE,
+        field: 'adminApiUrl',
+        metadata: { userId },
+      });
   }
 }
 
@@ -98,12 +157,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const credentials = await readCredentials(request);
-  if (!credentials.ok) {
-    return routeErrorResponse(credentials.status, credentials.message, ROUTE, {
-      code: credentials.code,
-      field: credentials.field,
-    });
-  }
+  if (!credentials.ok) return credentials.response;
   const { adminBase, key, rawKey } = credentials;
 
   const supabase = createSupabaseServiceClient();
@@ -116,6 +170,21 @@ async function postHandler(request: Request): Promise<NextResponse> {
       admin_api_url: adminBase,
     });
 
+    const { data: existing, error: existingError } = await supabase
+      .from('social_accounts')
+      .select('account_metadata')
+      .eq('user_id', auth.userId)
+      .eq('provider', 'ghost')
+      .eq('provider_account_id', adminBase)
+      .maybeSingle();
+    if (existingError) {
+      await reportProfileFetchFailed('ghost', 'connect', existingError, auth.userId);
+      return routeErrorResponse(500, 'Could not save the Ghost account.', ROUTE, {
+        cause: existingError,
+        metadata: { userId: auth.userId },
+      });
+    }
+
     const { data: upserted, error: upsertError } = await supabase
       .from('social_accounts')
       .upsert(
@@ -124,12 +193,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
           provider: 'ghost',
           provider_account_id: adminBase,
           account_name: site.title,
-          account_metadata: {
-            adminApiUrl: adminBase,
-            siteTitle: site.title,
-            siteUrl: site.url,
-            ...(site.icon === undefined ? {} : { icon: site.icon }),
-          },
+          account_metadata: mergedAccountMetadata(isRecord(existing) ? existing.account_metadata : undefined, adminBase, site),
           encrypted_tokens: encrypted,
           needs_reconnect: false,
         },
@@ -164,13 +228,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   } catch (error) {
     await reportProfileFetchFailed('ghost', 'connect', error, auth.userId);
     if (error instanceof GhostError) {
-      const details = ghostConnectErrorDetails(error);
-      return routeErrorResponse(details.status, errorMessage(details.code), ROUTE, {
-        cause: error,
-        code: details.code,
-        ...(details.field === undefined ? {} : { field: details.field }),
-        metadata: { userId: auth.userId },
-      });
+      return ghostConnectErrorResponse(error, auth.userId);
     }
     return routeErrorResponse(500, 'Could not connect the Ghost account.', ROUTE, {
       cause: error,

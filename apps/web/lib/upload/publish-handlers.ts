@@ -60,5 +60,6 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
     handleFanvueUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   telegram: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleTelegramUpload(formData, ownerUserId, waits?.signal),
-  ghost: (formData, ownerUserId) => handleGhostUpload(formData, ownerUserId),
+  ghost: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleGhostUpload(formData, ownerUserId, waits?.signal),
 };

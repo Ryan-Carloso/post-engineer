@@ -34,7 +34,7 @@ export const PublishExistingShape = {
     .string({ error: 'description is required: the post text. It is also the caption; caption only overrides the caption networks' })
     .min(1, 'description is required')
     .max(5000, 'description must be at most 5000 characters')
-    .describe('The post text: description on YouTube, Rumble, Fanvue and Ghost (rendered as HTML paragraphs), caption on Instagram, Bluesky, LinkedIn, Threads, Facebook and 3Speak. Required; caption overrides the caption networks.'),
+    .describe('The post text: video description (on Ghost, post body as HTML paragraphs), caption on Instagram, Bluesky, LinkedIn, Threads, Facebook and 3Speak. Required; caption overrides caption networks.'),
   caption: z
     .string()
     .min(1)

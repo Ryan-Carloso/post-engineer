@@ -160,6 +160,7 @@ export class GhostError extends Error {
     message: string,
     public statusCode = 0,
     public retryAfterSeconds?: number,
+    public requestSent = false,
   ) {
     super(message);
     this.name = 'GhostError';

@@ -49,7 +49,7 @@ describe('classifyUploadAccountError', () => {
     ['invalid_url', 'invalid_site_url'],
     ['url_not_allowed', 'invalid_site_url'],
     ['invalid_response', 'invalid_site_url'],
-    ['invalid_key', 'invalid_site_url'],
+    ['invalid_key', 'token_expired'],
     ['content_rejected', 'content_rejected'],
     ['too_large', 'content_rejected'],
     ['rate_limited', 'upload_limit'],
@@ -61,6 +61,32 @@ describe('classifyUploadAccountError', () => {
     const classified = classifyUploadAccountError(error);
     expect(classified.errorCode).toBe(expected);
     expect(classified.error).toBe(error.message);
+  });
+
+  it('carries a positive Ghost Retry-After and drops non-positive values', () => {
+    expect(classifyUploadAccountError(new GhostError('rate_limited', 'slow down', 429, 120))).toEqual({
+      error: 'slow down',
+      errorCode: 'upload_limit',
+      retryAfterSeconds: 120,
+    });
+    expect(classifyUploadAccountError(new GhostError('transient', 'busy', 503, 45))).toEqual({
+      error: 'busy',
+      errorCode: 'transient',
+      retryAfterSeconds: 45,
+    });
+    for (const retryAfterSeconds of [0, -1, Number.NaN]) {
+      expect(classifyUploadAccountError(new GhostError('rate_limited', 'slow down', 429, retryAfterSeconds))).toEqual({
+        error: 'slow down',
+        errorCode: 'upload_limit',
+      });
+    }
+    expect(accountFailure('site-1', new GhostError('rate_limited', 'slow down', 429, 30))).toEqual({
+      accountId: 'site-1',
+      success: false,
+      error: 'slow down',
+      errorCode: 'upload_limit',
+      retryAfterSeconds: 30,
+    });
   });
 
   it('maps a dead Meta token (HTTP 400 + code 190) to token_expired, not publish_rejected', () => {

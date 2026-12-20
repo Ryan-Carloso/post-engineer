@@ -46,13 +46,30 @@ const RAW_KEY = `${KEY_ID}:${KEY_SECRET}`;
 const ADMIN_URL = 'https://blog.example.com/';
 const NORMALIZED = 'https://blog.example.com/ghost';
 
-function mockSupabase(options: { upsertError?: unknown; upserted?: { id?: string } | null } = {}) {
+function mockSupabase(options: {
+  upsertError?: unknown;
+  upserted?: { id?: string } | null;
+  existing?:
+    | { account_metadata?: unknown }
+    | null;
+  selectError?: unknown;
+} = {}) {
   const upserted: Array<Record<string, unknown>> = [];
   const upsertOptions: Array<unknown> = [];
   const client = {
     from: vi.fn((table: string) => {
       if (table !== 'social_accounts') return {};
       return {
+        select: vi.fn(() => {
+          const maybeSingle = vi.fn(async () => ({
+            data: options.existing === undefined ? null : options.existing,
+            error: options.selectError ?? null,
+          }));
+          const eq3 = vi.fn(() => ({ maybeSingle }));
+          const eq2 = vi.fn(() => ({ eq: eq3 }));
+          const eq1 = vi.fn(() => ({ eq: eq2 }));
+          return { eq: eq1 };
+        }),
         upsert: vi.fn((values: Record<string, unknown>, opts?: unknown) => {
           upserted.push(values);
           upsertOptions.push(opts);
@@ -298,6 +315,43 @@ describe('POST /api/ghost-connect', () => {
     expect(JSON.stringify(body)).not.toContain('provider detail');
     expect(upserted).toHaveLength(0);
     expect(reportProfileFetchFailed).toHaveBeenCalledWith('ghost', 'connect', error, USER_ID);
+  });
+
+  it('preserves unreferenced account metadata on reconnect and refreshes site fields', async () => {
+    const { upserted } = mockSupabase({
+      existing: {
+        account_metadata: {
+          adminApiUrl: 'https://blog.example.com/ghost',
+          siteTitle: 'Old title',
+          siteUrl: 'https://old.example.com/',
+          icon: 'https://blog.example.com/content/images/old-icon.png',
+          limits: { titleMaxChars: 60, bodyMaxChars: 2000 },
+          customField: 'keep-me',
+        },
+      },
+    });
+    vi.mocked(fetchGhostSite).mockResolvedValueOnce({ title: 'New title', url: 'https://new.example.com/' });
+    const res = await POST(formRequest({ adminApiUrl: ADMIN_URL, adminApiKey: RAW_KEY }));
+    expect(res.status).toBe(200);
+    expect(upserted[0]?.account_metadata).toEqual({
+      adminApiUrl: NORMALIZED,
+      siteTitle: 'New title',
+      siteUrl: 'https://new.example.com/',
+      limits: { titleMaxChars: 60, bodyMaxChars: 2000 },
+      customField: 'keep-me',
+    });
+    expect(upserted[0]?.account_metadata).not.toHaveProperty('icon');
+  });
+
+  it('returns 500 and reports the failure when existing account metadata cannot be read', async () => {
+    const selectError = { message: 'metadata read failed' };
+    const { upserted } = mockSupabase({ selectError });
+    const res = await POST(formRequest({ adminApiUrl: ADMIN_URL, adminApiKey: RAW_KEY }));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ success: false, error: 'Could not save the Ghost account.' });
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('ghost', 'connect', selectError, USER_ID);
+    expect(upserted).toHaveLength(0);
+    expect(reportProfileFetched).not.toHaveBeenCalled();
   });
 
   it('returns 500 and reports the failure when saving the account fails', async () => {

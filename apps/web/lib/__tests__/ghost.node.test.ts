@@ -23,7 +23,7 @@ import {
   type GhostAdminKey,
   type GhostFetchDeps,
 } from '@/lib/ghost';
-import type { PinnedRequestOptions } from '@/lib/ssrf/pinned-request';
+import { PinnedResponseTooLargeError, type PinnedRequestOptions } from '@/lib/ssrf/pinned-request';
 
 const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
 
@@ -192,6 +192,25 @@ describe('createGhostJwt / ghostJwtFor', () => {
     const refreshed = ghostJwtFor(key, NOW + GHOST_JWT_CACHE_MS + 10_000);
     expect(ghostJwtFor(key, NOW + GHOST_JWT_CACHE_MS + 20_000, true)).not.toBe(refreshed);
   });
+
+  it('prunes expired cached tokens before inserting a new one', () => {
+    const cache = (globalThis as unknown as { __ghostJwtCache?: Map<string, { token: string; generatedAt: number }> })
+      .__ghostJwtCache;
+    expect(cache).toBeDefined();
+    const store = cache as Map<string, { token: string; generatedAt: number }>;
+    store.clear();
+    store.set('expired-entry', { token: 'old', generatedAt: NOW - GHOST_JWT_CACHE_MS });
+    store.set('stale-entry', { token: 'stale', generatedAt: NOW - GHOST_JWT_CACHE_MS - 1 });
+    store.set('fresh-entry', { token: 'fresh', generatedAt: NOW - GHOST_JWT_CACHE_MS + 1 });
+
+    const key = freshKey();
+    ghostJwtFor(key, NOW);
+
+    expect(store.has('expired-entry')).toBe(false);
+    expect(store.has('stale-entry')).toBe(false);
+    expect(store.has('fresh-entry')).toBe(true);
+    expect(store.size).toBe(2);
+  });
 });
 
 describe('fetchGhostSite', () => {
@@ -308,6 +327,89 @@ describe('fetchGhostSite', () => {
     await expect(
       fetchGhostSite('https://blog.example.com/ghost', key, rateLimited.deps),
     ).rejects.toMatchObject({ code: 'rate_limited', retryAfterSeconds: 120, statusCode: 429 });
+  });
+
+  it('classifies HTML 429 and 5xx pages by status instead of as invalid responses', async () => {
+    const key = freshKey();
+    const html429 = harness(() =>
+      new Response('<html>Too many requests</html>', {
+        status: 429,
+        headers: { 'content-type': 'text/html', 'retry-after': '45' },
+      }),
+    );
+    await expect(fetchGhostSite('https://blog.example.com/ghost', key, html429.deps)).rejects.toMatchObject({
+      code: 'rate_limited',
+      statusCode: 429,
+      retryAfterSeconds: 45,
+    });
+    const html503 = harness(() =>
+      new Response('<html>Maintenance</html>', {
+        status: 503,
+        headers: { 'content-type': 'text/html', 'retry-after': '90' },
+      }),
+    );
+    await expect(fetchGhostSite('https://blog.example.com/ghost', key, html503.deps)).rejects.toMatchObject({
+      code: 'transient',
+      statusCode: 503,
+      retryAfterSeconds: 90,
+    });
+  });
+
+  it('parses Retry-After as seconds or an HTTP date with the injected clock and ignores unusable values', async () => {
+    const key = freshKey();
+    const future = new Date(NOW + 125_000).toUTCString();
+
+    const seconds503 = harness(() => jsonResponse({}, 503, { 'retry-after': '17' }));
+    await expect(fetchGhostSite('https://blog.example.com/ghost', key, seconds503.deps)).rejects.toMatchObject({
+      code: 'transient',
+      retryAfterSeconds: 17,
+    });
+
+    const date503 = harness(() => jsonResponse({}, 503, { 'retry-after': future }));
+    await expect(fetchGhostSite('https://blog.example.com/ghost', key, date503.deps)).rejects.toMatchObject({
+      code: 'transient',
+      retryAfterSeconds: 125,
+    });
+
+    const date429 = harness(() => jsonResponse({}, 429, { 'retry-after': future }));
+    await expect(fetchGhostSite('https://blog.example.com/ghost', key, date429.deps)).rejects.toMatchObject({
+      code: 'rate_limited',
+      retryAfterSeconds: 125,
+    });
+
+    for (const value of ['0', '-5', 'soon', '', 'Mon, 01 Jan 2001 00:00:00 GMT']) {
+      const { deps } = harness(() => jsonResponse({}, 429, { 'retry-after': value }));
+      const error = await fetchGhostSite('https://blog.example.com/ghost', key, deps).catch((caught: unknown) => caught);
+      expect(error).toMatchObject({ code: 'rate_limited' });
+      expect((error as GhostError).retryAfterSeconds).toBeUndefined();
+    }
+  });
+
+  it('maps an oversized response to a retryable transient error marked as sent, not an invalid site URL', async () => {
+    const key = freshKey();
+    const { deps } = harness(() => {
+      throw new PinnedResponseTooLargeError(32);
+    });
+    await expect(fetchGhostSite('https://blog.example.com/ghost', key, deps)).rejects.toMatchObject({
+      code: 'transient',
+      requestSent: true,
+    });
+  });
+
+  it('forwards the abort signal to the request and rejects before any network call when already aborted', async () => {
+    const key = freshKey();
+    const controller = new AbortController();
+    const forwarded = harness(() => jsonResponse(SITE));
+    await fetchGhostSite('https://blog.example.com/ghost', key, { ...forwarded.deps, signal: controller.signal });
+    expect(forwarded.calls[0]?.options.signal).toBe(controller.signal);
+
+    const aborted = new AbortController();
+    aborted.abort();
+    const { deps, calls } = harness(() => jsonResponse(SITE));
+    await expect(
+      fetchGhostSite('https://blog.example.com/ghost', key, { ...deps, signal: aborted.signal }),
+    ).rejects.toMatchObject({ code: 'transient', requestSent: false });
+    expect(calls).toHaveLength(0);
   });
 
   it('classifies a request timeout separately from other network errors', async () => {
@@ -592,6 +694,20 @@ describe('publishGhostPost', () => {
     });
     expect(timedOut.calls).toHaveLength(1);
 
+    const failedAfterSend = harness(() => {
+      throw new Error('socket hang up');
+    });
+    await expect(publishGhostPost(base, key, { title: 'T', html: '<p>x</p>' }, failedAfterSend.deps)).rejects.toMatchObject({
+      code: 'publish_unknown',
+    });
+
+    const overflow = harness(() => {
+      throw new PinnedResponseTooLargeError(32);
+    });
+    await expect(publishGhostPost(base, key, { title: 'T', html: '<p>x</p>' }, overflow.deps)).rejects.toMatchObject({
+      code: 'publish_unknown',
+    });
+
     for (const response of [
       () => new Response('not json', { status: 200, headers: { 'content-type': 'application/json' } }),
       () => new Response('<html>ok</html>', { status: 200, headers: { 'content-type': 'text/html' } }),
@@ -608,7 +724,7 @@ describe('publishGhostPost', () => {
     }
   });
 
-  it('keeps explicit provider failures distinct from publish_unknown', async () => {
+  it('keeps explicit pre-send provider failures distinct from publish_unknown', async () => {
     const key2 = freshKey();
     const cases: Array<{ status: number; code: string }> = [
       { status: 400, code: 'content_rejected' },
@@ -616,12 +732,28 @@ describe('publishGhostPost', () => {
       { status: 403, code: 'forbidden' },
       { status: 404, code: 'not_found' },
       { status: 429, code: 'rate_limited' },
-      { status: 500, code: 'transient' },
     ];
     for (const testCase of cases) {
       const { deps } = harness(() => jsonResponse({ error: 'provider detail' }, testCase.status));
       await expect(publishGhostPost(base, key2, { title: 'T', html: '<p>x</p>' }, deps)).rejects.toMatchObject({
         code: testCase.code,
+      });
+    }
+
+    const rateLimited = harness(() => jsonResponse({ error: 'slow down' }, 429, { 'retry-after': '30' }));
+    await expect(publishGhostPost(base, key2, { title: 'T', html: '<p>x</p>' }, rateLimited.deps)).rejects.toMatchObject({
+      code: 'rate_limited',
+      retryAfterSeconds: 30,
+    });
+  });
+
+  it('marks 5xx responses on post creation as publish_unknown because Ghost may have created the post', async () => {
+    const key2 = freshKey();
+    for (const status of [500, 502, 503, 504]) {
+      const { deps } = harness(() => jsonResponse({ error: 'provider detail' }, status));
+      await expect(publishGhostPost(base, key2, { title: 'T', html: '<p>x</p>' }, deps)).rejects.toMatchObject({
+        code: 'publish_unknown',
+        statusCode: status,
       });
     }
   });

@@ -105,6 +105,21 @@ describe('failOutcome', () => {
     expect(item.notice).toBe('YouTube did not publish after 3 attempts.');
   });
 
+  it('uses a positive Retry-After for the retry time and ignores unusable values', () => {
+    const limited = outcome({ attempts: 1 });
+    failOutcome(limited, 'slow down', 'upload_limit', NOW, 180);
+    expect(limited).toMatchObject({ status: 'retrying', code: 'upload_limit', notice: null });
+    expect(limited.retryAt).toBe('2026-11-27T12:03:00.000Z');
+
+    const invalid = outcome({ attempts: 1 });
+    failOutcome(invalid, 'busy', 'transient', NOW, 0);
+    expect(invalid.retryAt).toBe('2026-11-27T12:00:30.000Z');
+
+    const spent = outcome({ attempts: 3 });
+    failOutcome(spent, 'slow down', 'upload_limit', NOW, 180);
+    expect(spent).toMatchObject({ status: 'failed', code: 'upload_limit', requiresUser: false, retryAt: null });
+  });
+
   it('a user code fails at once with the user notice', () => {
     const item = outcome({ attempts: 1 });
     failOutcome(item, 'token revoked', 'token_expired', NOW);

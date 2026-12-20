@@ -112,7 +112,6 @@ function imageCtx(): PublishExistingContext {
       idempotencyKey: undefined,
     },
     accountIds,
-    accountLimits: {},
     reconnectWarning: null,
     copyWarning: null,
     uploadRow: null,
