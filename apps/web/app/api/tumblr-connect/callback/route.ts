@@ -23,6 +23,9 @@ async function getHandler(request: NextRequest) {
   if (!callbackAuth.ok) {
     return errorPopup(ERROR_CODES.TUMBLR_AUTHORIZATION_FAILED);
   }
+  if (callbackAuth.redirectUri === undefined || callbackAuth.redirectUri === '') {
+    return errorPopup(ERROR_CODES.TUMBLR_AUTHORIZATION_FAILED);
+  }
 
   let token;
   try {
@@ -42,9 +45,6 @@ async function getHandler(request: NextRequest) {
     return errorPopup(ERROR_CODES.TUMBLR_CONNECT_FAILED);
   }
 
-  if (callbackAuth.redirectUri === undefined || callbackAuth.redirectUri === '') {
-    return errorPopup(ERROR_CODES.TUMBLR_AUTHORIZATION_FAILED);
-  }
   const pending = createTumblrPendingState();
   try {
     await storeTumblrPendingSelection(createSupabaseServiceClient(), {

@@ -8,7 +8,13 @@ import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
-import { consumeTumblrPendingState, readTumblrPendingSelection, type TumblrPendingSelection } from '@/lib/tumblr-pending';
+import {
+  claimTumblrPendingState,
+  readTumblrPendingSelection,
+  restoreTumblrPendingState,
+  type TumblrPendingSelection,
+  type TumblrPendingStateRow,
+} from '@/lib/tumblr-pending';
 import { fetchTumblrBlogInfo, type TumblrBlog } from '@/lib/tumblr';
 import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 import { isServerMisconfig } from '@/lib/account-break';
@@ -145,6 +151,25 @@ function socialTokensOf(
   };
 }
 
+async function upsertClaimedAccount(
+  supabase: ReturnType<typeof createSupabaseServiceClient>,
+  claimed: TumblrPendingStateRow,
+  input: Parameters<typeof upsertSocialAccount>[1],
+): ReturnType<typeof upsertSocialAccount> {
+  try {
+    return await upsertSocialAccount(supabase, input);
+  } catch (error) {
+    try {
+      await restoreTumblrPendingState(supabase, claimed);
+    } catch (restoreError) {
+      logger.warn('[tumblr-connect/select] pending selection restore failed', {
+        error: restoreError instanceof Error ? restoreError.message : 'unknown',
+      });
+    }
+    throw error;
+  }
+}
+
 async function connectSelectedBlog(
   supabase: ReturnType<typeof createSupabaseServiceClient>,
   userId: string,
@@ -154,11 +179,11 @@ async function connectSelectedBlog(
   const resolved = await resolveSelection(supabase, state, userId, blogIdentifier);
   if (resolved instanceof NextResponse) return resolved;
   const { blog, accessToken, selection } = resolved;
-  const consumed = await consumeTumblrPendingState(supabase, state, userId);
-  if (!consumed) return selectionExpired();
+  const claimed = await claimTumblrPendingState(supabase, state, userId);
+  if (claimed === null) return selectionExpired();
   const accountName = accountNameOf(blog);
   const tokenExpiresAt = tokenExpiresAtOf(selection.tokens);
-  const record = await upsertSocialAccount(supabase, {
+  const record = await upsertClaimedAccount(supabase, claimed, {
     userId,
     provider: 'tumblr',
     providerAccountId: providerAccountIdOf(blog),

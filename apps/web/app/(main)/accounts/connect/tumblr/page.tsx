@@ -32,6 +32,7 @@ function finishPopup(payload: Record<string, unknown>, flow: string | null): voi
       JSON.stringify({ at: Date.now(), flowId: flow, payload }),
     );
   } catch {
+    window.close();
     return;
   }
   window.close();

@@ -9,6 +9,7 @@ import {
   type PublishPlanMedia,
 } from '@/lib/publisher/plan';
 import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
+import { isUuid } from '@/lib/schedule-slot-id';
 
 export interface RequiredPublishFields {
   schedule: PublishSchedule;
@@ -134,7 +135,7 @@ export async function loadUploadMediaFacts(
   mediaRef: string | null,
   userId: string,
 ): Promise<UploadMediaFacts | null> {
-  if (mediaRef === null || mediaRef.trim() === '') return null;
+  if (mediaRef === null || !isUuid(mediaRef.trim())) return null;
   const { data, error } = await supabase
     .from('video_uploads')
     .select('declared_content_type, detected_content_type, size_bytes')
@@ -182,11 +183,11 @@ export async function validateStoredPublishSlot(
     const uploadFacts = schedule.userId === null
       ? null
       : await loadUploadMediaFacts(supabase, slot.media_ref, schedule.userId);
-    if (uploadFacts === null) {
+    if (uploadFacts === null && (slot.media_content_type === undefined || slot.media_content_type === null || slot.media_content_type.trim() === '')) {
       throw new PublishPlanError('slot upload media facts are missing');
     }
-    mediaContentType = uploadFacts.contentType ?? slot.media_content_type ?? null;
-    mediaSizeBytes = uploadFacts.sizeBytes;
+    mediaContentType = uploadFacts?.contentType ?? slot.media_content_type ?? null;
+    mediaSizeBytes = uploadFacts?.sizeBytes ?? null;
   }
   validateRequiredPublishFields({
     schedule,

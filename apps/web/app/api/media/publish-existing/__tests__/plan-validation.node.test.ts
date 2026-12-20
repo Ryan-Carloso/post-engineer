@@ -143,8 +143,8 @@ describe('validatePublishExistingPlan', () => {
       ids,
       'POST /x',
     );
-    expect(otherUserFacts?.status).toBe(400);
-    await expect(otherUserFacts?.json()).resolves.toMatchObject({ field: 'media' });
+    expect(otherUserFacts?.status).toBe(404);
+    await expect(otherUserFacts?.json()).resolves.toMatchObject({ code: 'VIDEO_UPLOAD_NOT_FOUND', field: 'media' });
     const missingFacts = await publishExistingInputPlanFailureAsync(
       factsClient(null, 'user-1', true),
       base,
@@ -153,8 +153,8 @@ describe('validatePublishExistingPlan', () => {
       ids,
       'POST /x',
     );
-    expect(missingFacts?.status).toBe(400);
-    await expect(missingFacts?.json()).resolves.toMatchObject({ field: 'media' });
+    expect(missingFacts?.status).toBe(404);
+    await expect(missingFacts?.json()).resolves.toMatchObject({ code: 'VIDEO_UPLOAD_NOT_FOUND', field: 'media' });
     const image = {
       ...base,
       media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const,

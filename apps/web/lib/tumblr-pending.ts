@@ -182,11 +182,13 @@ export async function readTumblrPendingSelection(
   return { tokens, blogs };
 }
 
-export async function consumeTumblrPendingState(
+export type TumblrPendingStateRow = Database['public']['Tables']['oauth_states']['Row'];
+
+export async function claimTumblrPendingState(
   supabase: SupabaseClient<Database>,
   state: string,
   userId: string,
-): Promise<boolean> {
+): Promise<TumblrPendingStateRow | null> {
   const nowIso = new Date().toISOString();
   const { data, error } = await supabase
     .from('oauth_states')
@@ -195,9 +197,20 @@ export async function consumeTumblrPendingState(
     .eq('user_id', userId)
     .eq('provider', TUMBLR_PROVIDER)
     .gt('expires_at', nowIso)
-    .select('state_hash');
+    .select('state_hash,user_id,provider,nonce,redirect_uri,created_at,expires_at,code_verifier,pending_tokens,pending_blogs');
   if (error) {
     throw new Error(`Failed to consume Tumblr pending selection: ${error.message}`);
   }
-  return Array.isArray(data) && data.length > 0;
+  if (!Array.isArray(data) || data.length === 0) return null;
+  return data[0] as TumblrPendingStateRow;
+}
+
+export async function restoreTumblrPendingState(
+  supabase: SupabaseClient<Database>,
+  row: TumblrPendingStateRow,
+): Promise<void> {
+  const { error } = await supabase.from('oauth_states').insert(row);
+  if (error) {
+    throw new Error(`Failed to restore Tumblr pending selection: ${error.message}`);
+  }
 }

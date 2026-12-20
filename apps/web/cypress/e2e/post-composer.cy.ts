@@ -9,7 +9,7 @@ const BOUND_ACCOUNTS = {
   '3speak': [],
   rumble: [],
   fanvue: [],
-  telegram: [],
+  telegram: [], tumblr: [],
 };
 
 const ACCOUNTS = {

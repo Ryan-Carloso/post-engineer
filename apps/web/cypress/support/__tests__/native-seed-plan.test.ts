@@ -60,6 +60,7 @@ describe('native E2E seed against the publish plan', () => {
             description: String(slot.description),
             media_kind: String(slot.media_kind),
             media_ref: String(slot.media_ref),
+            media_content_type: String(slot.media_content_type),
             youtube_tags: slot.youtube_tags as string[],
             youtube_privacy: String(slot.youtube_privacy),
           },

@@ -224,12 +224,12 @@ describe('GET /api/tumblr-connect/callback', () => {
       userId: USER_ID,
       redirectUri: '',
     });
-    h.exchangeTumblrCode.mockResolvedValueOnce(TOKEN);
-    h.fetchTumblrUserBlogs.mockResolvedValueOnce(BLOGS);
     const res = await callbackGET(
       new NextRequest('http://localhost/api/tumblr-connect/callback?code=code-1&state=orig'),
     );
     expect(await res.json()).toEqual(popupError(ERROR_CODES.TUMBLR_AUTHORIZATION_FAILED));
+    expect(h.exchangeTumblrCode).not.toHaveBeenCalled();
+    expect(h.fetchTumblrUserBlogs).not.toHaveBeenCalled();
     expect(h.storeTumblrPendingSelection).not.toHaveBeenCalled();
   });
 

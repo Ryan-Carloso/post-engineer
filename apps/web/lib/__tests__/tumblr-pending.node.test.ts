@@ -4,7 +4,8 @@ vi.mock('server-only', () => ({}));
 
 import { hashOAuthState } from '@/lib/oauth-connect';
 import {
-  consumeTumblrPendingState,
+  claimTumblrPendingState,
+  restoreTumblrPendingState,
   createTumblrPendingState,
   readTumblrPendingBlogs,
   readTumblrPendingSelection,
@@ -73,7 +74,7 @@ function makeSupabase(rows: Map<string, Row> = new Map(), options: FakeOptions =
             if (options.fail === 'delete') return { data: null, error: { message: 'delete failed', code: 'XX003' } };
             const removed = [...rows.entries()].filter(([, row]) => predicatesOf(preds)(row));
             for (const [key] of removed) rows.delete(key);
-            return { data: removed.map(([, row]) => ({ state_hash: row.state_hash })), error: null };
+            return { data: removed.map(([, row]) => pick(row, _columns)), error: null };
           },
         };
         return chain;
@@ -223,7 +224,7 @@ describe('tumblr-pending', () => {
     vi.advanceTimersByTime(TUMBLR_PENDING_TTL_SECONDS * 1000 + 1);
     await expect(readTumblrPendingBlogs(supabase, 'state-expire', 'user-1')).resolves.toBeNull();
     await expect(readTumblrPendingSelection(supabase, 'state-expire', 'user-1')).resolves.toBeNull();
-    await expect(consumeTumblrPendingState(supabase, 'state-expire', 'user-1')).resolves.toBe(false);
+    await expect(claimTumblrPendingState(supabase, 'state-expire', 'user-1')).resolves.toBeNull();
   });
 
   it('rejects corrupt or incomplete pending blog payloads', async () => {
@@ -335,7 +336,7 @@ describe('tumblr-pending', () => {
     }
   });
 
-  it('consumes the pending state atomically and leaves other users and providers untouched', async () => {
+  it('claims the pending state atomically, restores it, and leaves other users and providers untouched', async () => {
     const { supabase, rows } = makeSupabase();
     await storeTumblrPendingSelection(supabase, {
       userId: 'user-1',
@@ -345,11 +346,16 @@ describe('tumblr-pending', () => {
       token: token(),
       blogs: BLOGS,
     });
-    await expect(consumeTumblrPendingState(supabase, 'state-consume', 'user-2')).resolves.toBe(false);
+    await expect(claimTumblrPendingState(supabase, 'state-consume', 'user-2')).resolves.toBeNull();
     expect(rows.size).toBe(1);
-    await expect(consumeTumblrPendingState(supabase, 'state-consume', 'user-1')).resolves.toBe(true);
+    const claimed = await claimTumblrPendingState(supabase, 'state-consume', 'user-1');
+    expect(claimed?.state_hash).toBe(hashOAuthState('state-consume'));
     expect(rows.size).toBe(0);
-    await expect(consumeTumblrPendingState(supabase, 'state-consume', 'user-1')).resolves.toBe(false);
+    await expect(claimTumblrPendingState(supabase, 'state-consume', 'user-1')).resolves.toBeNull();
+    if (claimed === null) throw new Error('expected a claimed pending state');
+    await restoreTumblrPendingState(supabase, claimed);
+    expect(rows.size).toBe(1);
+    await expect(readTumblrPendingSelection(supabase, 'state-consume', 'user-1')).resolves.not.toBeNull();
 
     const otherProviderHash = hashOAuthState('state-other');
     await storeTumblrPendingSelection(supabase, {
@@ -362,7 +368,7 @@ describe('tumblr-pending', () => {
     });
     const stored = rows.get(otherProviderHash);
     if (stored !== undefined) stored.provider = 'instagram';
-    await expect(consumeTumblrPendingState(supabase, 'state-other', 'user-1')).resolves.toBe(false);
+    await expect(claimTumblrPendingState(supabase, 'state-other', 'user-1')).resolves.toBeNull();
     expect(rows.has(otherProviderHash)).toBe(true);
   });
 
@@ -397,7 +403,7 @@ describe('tumblr-pending', () => {
     );
 
     const failDelete = makeSupabase(new Map([[stateHash, row]]), { fail: 'delete' });
-    await expect(consumeTumblrPendingState(failDelete.supabase, 'state-fail', 'user-1')).rejects.toThrow(
+    await expect(claimTumblrPendingState(failDelete.supabase, 'state-fail', 'user-1')).rejects.toThrow(
       'Failed to consume Tumblr pending selection: delete failed',
     );
   });

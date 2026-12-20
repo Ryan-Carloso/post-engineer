@@ -2,6 +2,8 @@ import { logger } from '@/lib/logger';
 import { BINDING_RETRY_DELAY_SECONDS, MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
+import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
+import { planMediaFromFields, uploadMediaFactsFromRow, type UploadMediaFacts } from '@/lib/publisher/required-fields';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { PublishSlot } from '@/lib/publisher/types';
 
@@ -52,7 +54,7 @@ async function deferOnReadFailure(
   return { status: 'deferred' };
 }
 
-export function bindingReadFailed(
+function bindingReadFailed(
   deps: PlanDeps,
   slot: PublishSlot,
   error: unknown,
@@ -64,7 +66,7 @@ export function bindingReadFailed(
   });
 }
 
-export function uploadFactsReadFailed(
+function uploadFactsReadFailed(
   deps: PlanDeps,
   slot: PublishSlot,
   error: unknown,
@@ -74,4 +76,94 @@ export function uploadFactsReadFailed(
     logMessage: 'upload media facts read failed',
     failureDescription: 'the upload media facts',
   });
+}
+
+async function loadSlotUploadFacts(deps: PlanDeps, slot: PublishSlot): Promise<UploadMediaFacts | null> {
+  if (slot.mediaKind !== 'upload' || slot.mediaRef === null || slot.mediaRef.trim() === '') return null;
+  const upload = await deps.store.getVideoUpload(slot.mediaRef);
+  return upload === null ? null : uploadMediaFactsFromRow(upload);
+}
+
+async function validateMediaPlan(
+  deps: PlanDeps,
+  slot: PublishSlot,
+  title: string,
+  description: string,
+  bound: Record<string, string[]> | null,
+  planOptions: {
+    tags: string[] | undefined;
+    privacy: string | undefined;
+    accountLimits: Record<string, AccountPublishLimits>;
+  },
+  now: Date,
+): Promise<PlanCheck | null> {
+  let uploadFacts: UploadMediaFacts | null = null;
+  try {
+    uploadFacts = await loadSlotUploadFacts(deps, slot);
+  } catch (error) {
+    return uploadFactsReadFailed(deps, slot, error, now);
+  }
+  const media = planMediaFromFields({
+    mediaKind: slot.mediaKind,
+    mediaRef: slot.mediaRef,
+    mediaContentType: uploadFacts?.contentType ?? slot.mediaContentType,
+    mediaSizeBytes: uploadFacts?.sizeBytes ?? null,
+  });
+  if (media === null) return null;
+  try {
+    validatePublishPlan(slot.schedule, title, description, bound, { ...planOptions, media });
+    return null;
+  } catch (error) {
+    if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
+    throw error;
+  }
+}
+
+export async function validateBoundPlan(
+  deps: PlanDeps,
+  slot: PublishSlot,
+  title: string,
+  description: string,
+  now: Date,
+): Promise<PlanCheck> {
+  const personaId = slot.schedule.personaId;
+  let bound: Record<string, string[]> | null = null;
+  let accountLimits: Record<string, AccountPublishLimits> = {};
+  try {
+    if (personaId !== null) bound = await deps.store.personaBoundAccounts(personaId);
+  } catch (error) {
+    return bindingReadFailed(deps, slot, error, now);
+  }
+  if (deps.store.accountPublishLimits !== undefined && slot.userId !== null) {
+    try {
+      accountLimits = await deps.store.accountPublishLimits(slot.userId, slot.schedule);
+    } catch (error) {
+      logger.warn('[publisher] account limits read failed, using defaults', {
+        slotId: slot.id,
+        reason: scrubErrorText(errorMessageOf(error), 200),
+      });
+    }
+  }
+  const planOptions = {
+    tags: slot.youtubeTags,
+    privacy: slot.youtubePrivacy,
+    accountLimits,
+  };
+  try {
+    validatePublishPlan(slot.schedule, title, description, bound, planOptions);
+  } catch (error) {
+    if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
+    throw error;
+  }
+  const mediaCheck = await validateMediaPlan(
+    deps,
+    slot,
+    title,
+    description,
+    bound,
+    planOptions,
+    now,
+  );
+  if (mediaCheck !== null) return mediaCheck;
+  return { status: 'ok', accountLimits };
 }

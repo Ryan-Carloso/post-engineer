@@ -89,6 +89,11 @@ async function validatePublishExistingPlanAsync(
   validatePublishExistingPlan(await withAccountLimits(supabase, fields));
 }
 
+function planErrorCode(message: string): string {
+  if (message.includes('does not accept image media')) return ERROR_CODES.IMAGE_PROVIDER_UNSUPPORTED;
+  return ERROR_CODES.VALIDATION_FAILED;
+}
+
 async function publishExistingPlanFailureAsync(
   supabase: SupabaseClient,
   fields: PublishExistingPlanFields,
@@ -101,7 +106,7 @@ async function publishExistingPlanFailureAsync(
     if (!(error instanceof PublishPlanError)) throw error;
     return apiErrorResponse(400, error.message, {
       route,
-      code: ERROR_CODES.VALIDATION_FAILED,
+      code: planErrorCode(error.message),
       field: fieldForPlanError(error.message),
     });
   }
@@ -118,7 +123,7 @@ export function publishExistingPlanFailure(
     if (!(error instanceof PublishPlanError)) throw error;
     return apiErrorResponse(400, error.message, {
       route,
-      code: ERROR_CODES.VALIDATION_FAILED,
+      code: planErrorCode(error.message),
       field: fieldForPlanError(error.message),
     });
   }
@@ -167,10 +172,15 @@ export async function publishExistingInputPlanFailureAsync(
   const fields = inputPlanFields(input, userId, personaId, accountIds);
   if (fields.mediaKind === 'upload') {
     const uploadFacts = await loadUploadMediaFacts(supabase, fields.mediaRef ?? null, userId);
-    if (uploadFacts !== null) {
-      fields.mediaContentType = uploadFacts.contentType;
-      fields.mediaSizeBytes = uploadFacts.sizeBytes;
+    if (uploadFacts === null) {
+      return apiErrorResponse(404, 'Video upload not found.', {
+        route,
+        code: 'VIDEO_UPLOAD_NOT_FOUND',
+        field: 'media',
+      });
     }
+    fields.mediaContentType = uploadFacts.contentType;
+    fields.mediaSizeBytes = uploadFacts.sizeBytes;
   }
   return publishExistingPlanFailureAsync(supabase, fields, route);
 }

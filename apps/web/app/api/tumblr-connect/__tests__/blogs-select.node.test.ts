@@ -6,7 +6,8 @@ const h = vi.hoisted(() => ({
   requireSupabaseSession: vi.fn(),
   readTumblrPendingBlogs: vi.fn(),
   readTumblrPendingSelection: vi.fn(),
-  consumeTumblrPendingState: vi.fn(),
+  claimTumblrPendingState: vi.fn(),
+  restoreTumblrPendingState: vi.fn(),
   fetchTumblrBlogInfo: vi.fn(),
   upsertSocialAccount: vi.fn(),
   reportProfileFetchFailed: vi.fn(),
@@ -37,7 +38,8 @@ vi.mock('@/lib/api-error-reporting', () => ({
 vi.mock('@/lib/tumblr-pending', () => ({
   readTumblrPendingBlogs: h.readTumblrPendingBlogs,
   readTumblrPendingSelection: h.readTumblrPendingSelection,
-  consumeTumblrPendingState: h.consumeTumblrPendingState,
+  claimTumblrPendingState: h.claimTumblrPendingState,
+  restoreTumblrPendingState: h.restoreTumblrPendingState,
 }));
 vi.mock('@/lib/tumblr', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/tumblr')>();
@@ -120,7 +122,8 @@ beforeEach(() => {
   authOk();
   h.readTumblrPendingBlogs.mockResolvedValue(BLOGS);
   h.readTumblrPendingSelection.mockResolvedValue(SELECTION);
-  h.consumeTumblrPendingState.mockResolvedValue(true);
+  h.claimTumblrPendingState.mockResolvedValue({ state_hash: 'hash-1' });
+  h.restoreTumblrPendingState.mockResolvedValue(undefined);
   h.fetchTumblrBlogInfo.mockResolvedValue(BLOG_INFO);
   h.upsertSocialAccount.mockResolvedValue({
     id: 'row-1',
@@ -274,7 +277,7 @@ describe('POST /api/tumblr-connect/select', () => {
       code: ERROR_CODES.TUMBLR_BLOG_SELECTION_EXPIRED,
     });
     expect(h.fetchTumblrBlogInfo).not.toHaveBeenCalled();
-    expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
+    expect(h.claimTumblrPendingState).not.toHaveBeenCalled();
     expect(h.upsertSocialAccount).not.toHaveBeenCalled();
   });
 
@@ -287,7 +290,7 @@ describe('POST /api/tumblr-connect/select', () => {
       error: errorMessage(ERROR_CODES.TUMBLR_BLOG_NOT_AVAILABLE),
     });
     expect(h.fetchTumblrBlogInfo).not.toHaveBeenCalled();
-    expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
+    expect(h.claimTumblrPendingState).not.toHaveBeenCalled();
     expect(h.upsertSocialAccount).not.toHaveBeenCalled();
     expect(h.reportProfileFetchFailed).not.toHaveBeenCalled();
   });
@@ -304,7 +307,7 @@ describe('POST /api/tumblr-connect/select', () => {
       code: ERROR_CODES.TUMBLR_BLOG_NOT_AVAILABLE,
     });
     expect(h.fetchTumblrBlogInfo).not.toHaveBeenCalled();
-    expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
+    expect(h.claimTumblrPendingState).not.toHaveBeenCalled();
     expect(h.upsertSocialAccount).not.toHaveBeenCalled();
     expect(h.reportProfileFetchFailed).not.toHaveBeenCalled();
   });
@@ -337,7 +340,7 @@ describe('POST /api/tumblr-connect/select', () => {
       { error: 'tumblr info down' },
     );
     expect(h.reportProfileFetchFailed).toHaveBeenCalledWith('tumblr', 'connect', failure, USER_ID);
-    expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
+    expect(h.claimTumblrPendingState).not.toHaveBeenCalled();
     expect(h.upsertSocialAccount).not.toHaveBeenCalled();
   });
 
@@ -360,7 +363,7 @@ describe('POST /api/tumblr-connect/select', () => {
     expect(reportedError).toBeInstanceOf(TumblrError);
     expect(reportedError).toMatchObject({ code: 'api_error', status: 502 });
     expect(userId).toBe(USER_ID);
-    expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
+    expect(h.claimTumblrPendingState).not.toHaveBeenCalled();
     expect(h.upsertSocialAccount).not.toHaveBeenCalled();
   });
 
@@ -370,19 +373,19 @@ describe('POST /api/tumblr-connect/select', () => {
     const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
     expect(res.status).toBe(502);
     expect(h.reportProfileFetchFailed).not.toHaveBeenCalled();
-    expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
+    expect(h.claimTumblrPendingState).not.toHaveBeenCalled();
     expect(h.upsertSocialAccount).not.toHaveBeenCalled();
   });
 
-  it('returns 410 without writing the account when the atomic consume loses the race', async () => {
-    h.consumeTumblrPendingState.mockResolvedValueOnce(false);
+  it('returns 410 without writing the account when the atomic claim loses the race', async () => {
+    h.claimTumblrPendingState.mockResolvedValueOnce(null);
     const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
     expect(res.status).toBe(410);
     expect(await res.json()).toMatchObject({
       success: false,
       code: ERROR_CODES.TUMBLR_BLOG_SELECTION_EXPIRED,
     });
-    expect(h.consumeTumblrPendingState).toHaveBeenCalledWith(
+    expect(h.claimTumblrPendingState).toHaveBeenCalledWith(
       { __service: 'tumblr' },
       'state-1',
       USER_ID,
@@ -391,7 +394,7 @@ describe('POST /api/tumblr-connect/select', () => {
     expect(h.reportProfileFetched).not.toHaveBeenCalled();
   });
 
-  it('consumes the pending state before upserting the Tumblr blog account with UUID and metadata', async () => {
+  it('claims the pending state before upserting the Tumblr blog account with UUID and metadata', async () => {
     const order: string[] = [];
     h.readTumblrPendingSelection.mockImplementationOnce(async () => {
       order.push('read');
@@ -401,9 +404,9 @@ describe('POST /api/tumblr-connect/select', () => {
       order.push('validate');
       return BLOG_INFO;
     });
-    h.consumeTumblrPendingState.mockImplementationOnce(async () => {
-      order.push('consume');
-      return true;
+    h.claimTumblrPendingState.mockImplementationOnce(async () => {
+      order.push('claim');
+      return { state_hash: 'hash-1' };
     });
     h.upsertSocialAccount.mockImplementationOnce(async () => {
       order.push('upsert');
@@ -411,7 +414,7 @@ describe('POST /api/tumblr-connect/select', () => {
     });
     const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
     expect(res.status).toBe(200);
-    expect(order).toEqual(['read', 'validate', 'consume', 'upsert']);
+    expect(order).toEqual(['read', 'validate', 'claim', 'upsert']);
     expect(h.upsertSocialAccount).toHaveBeenCalledWith(
       { __service: 'tumblr' },
       {
@@ -507,7 +510,7 @@ describe('POST /api/tumblr-connect/select', () => {
     expect(body.account.blogTitle).toBeNull();
   });
 
-  it('returns 500 and logs an unexpected upsert failure', async () => {
+  it('returns 500, restores the claimed pending state and logs an unexpected upsert failure', async () => {
     const failure = new Error('social accounts down');
     h.upsertSocialAccount.mockRejectedValueOnce(failure);
     const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
@@ -522,6 +525,10 @@ describe('POST /api/tumblr-connect/select', () => {
       failure,
     );
     expect(h.reportProfileFetchFailed).toHaveBeenCalledWith('tumblr', 'connect', failure, USER_ID);
+    expect(h.restoreTumblrPendingState).toHaveBeenCalledWith(
+      { __service: 'tumblr' },
+      { state_hash: 'hash-1' },
+    );
   });
 
   it('returns 500 without reporting when the outer failure is an invalid_client misconfiguration', async () => {

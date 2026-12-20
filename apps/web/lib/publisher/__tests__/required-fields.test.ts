@@ -12,7 +12,7 @@ const slot = {
   title: 'Porto in one minute',
   description: 'A short guide to Porto',
   media_kind: 'upload',
-  media_ref: 'upload-1',
+  media_ref: '22222222-2222-4222-8222-222222222222',
   youtube_tags: null,
   youtube_privacy: null,
 };
@@ -194,6 +194,16 @@ describe('validateStoredPublishSlot', () => {
     const legacyFacts = { declared_content_type: 'video/mp4', detected_content_type: '', size_bytes: null };
     await expect(
       validateStoredPublishSlot(boundClient([], null, legacyFacts), slot, scheduleRow),
+    ).resolves.toBeUndefined();
+  });
+
+  it('accepts a legacy stored upload slot with a path reference and a stored content type', async () => {
+    await expect(
+      validateStoredPublishSlot(
+        boundClient([], null, null),
+        { ...slot, media_ref: 'e2e-native/slot-1.mp4', media_content_type: 'video/mp4' },
+        scheduleRow,
+      ),
     ).resolves.toBeUndefined();
   });
 
