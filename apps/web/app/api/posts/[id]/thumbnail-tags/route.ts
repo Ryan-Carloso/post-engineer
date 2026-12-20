@@ -10,7 +10,12 @@ import { personaRouteSession, personaValidationError } from '@/lib/persona-route
 import { readJsonObject } from '@/lib/persona-memory-body';
 import { firstIssue } from '@/lib/contracts/persona-memory';
 import { SetThumbnailTagsBodySchema } from '@/lib/contracts/thumbnail-tags';
-import { loadTaggablePost, savePostThumbnailTags, thumbnailTagSourceFor } from '@/lib/post-thumbnail-tags';
+import {
+  loadTaggablePost,
+  savePostThumbnailTags,
+  thumbnailTagSourceFor,
+  type SaveThumbnailTagsOutcome,
+} from '@/lib/post-thumbnail-tags';
 
 const ROUTE = 'PUT /api/posts/[id]/thumbnail-tags';
 
@@ -39,8 +44,13 @@ async function putHandler(request: Request, context: { params: Promise<{ id: str
   }
 
   const supabase = createSupabaseServiceClient();
-  if ((await loadTaggablePost(supabase, auth.userId, id, personaScopeOf(auth))) === 'not_found') return postNotFound();
-  const saved = await savePostThumbnailTags(supabase, auth.userId, id, parsed.data.tags, thumbnailTagSourceFor(auth));
+  let saved: SaveThumbnailTagsOutcome;
+  try {
+    if ((await loadTaggablePost(supabase, auth.userId, id, personaScopeOf(auth))) === 'not_found') return postNotFound();
+    saved = await savePostThumbnailTags(supabase, auth.userId, id, parsed.data.tags, thumbnailTagSourceFor(auth));
+  } catch (error) {
+    return apiErrorResponse(500, 'Failed to save the thumbnail tags.', { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR, cause: error });
+  }
   if (saved.kind === 'owner_set') {
     return apiErrorResponse(409, errorMessage(ERROR_CODES.THUMBNAIL_TAGS_OWNER_SET), {
       route: ROUTE,

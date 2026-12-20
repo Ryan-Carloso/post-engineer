@@ -121,6 +121,19 @@ function readSlotLiveMetrics(
   });
 }
 
+async function readThumbnailTags(supabase: SupabaseClient, slotId: string): Promise<PostThumbnailTags | null> {
+  try {
+    const tags = await loadPostThumbnailTags(supabase, [slotId]);
+    return tags.get(slotId) ?? null;
+  } catch (error) {
+    logger.warn('[post-detail] thumbnail tags lookup failed', {
+      slotId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
 export async function getSlotPost(
   supabase: SupabaseClient,
   slotId: string,
@@ -195,7 +208,7 @@ export async function getSlotPost(
       ? resolveSlotMedia(createSupabaseServiceClient(), row.id, userId, row)
       : Promise.resolve(null),
     readNativeAccounts(supabase, userId, row.publish_outcomes),
-    loadPostThumbnailTags(supabase, [row.id]),
+    readThumbnailTags(supabase, row.id),
   ]);
   const publishNotices = noticesFromOutcomes(row.publish_outcomes);
 
@@ -212,7 +225,7 @@ export async function getSlotPost(
       postUrl: postUrlFor(row.id),
       media,
       customThumbnailUrl,
-      thumbnailTags: thumbnailTags.get(row.id) ?? null,
+      thumbnailTags,
       publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
       userNotices: publishNotices.userNotices,
       providerFailures: publishNotices.providerFailures,
