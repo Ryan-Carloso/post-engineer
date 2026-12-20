@@ -3,9 +3,11 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { METRICS_WINDOWS, type MetricsWindow } from './metrics.js';
 
-const DEFAULT_COMPARISON_WINDOW: MetricsWindow = '7d';
+import { COMPARISON_LABELS } from './experiment-tests-limits.js';
 
-export const COMPARISON_LABELS = ['insufficient', 'no_signal', 'indicative', 'clear'] as const;
+export { COMPARISON_LABELS };
+
+const DEFAULT_COMPARISON_WINDOW: MetricsWindow = '7d';
 
 export const PROMPT_VERSION_SOURCES = ['official', 'user'] as const;
 export type PromptVersionSource = (typeof PROMPT_VERSION_SOURCES)[number];

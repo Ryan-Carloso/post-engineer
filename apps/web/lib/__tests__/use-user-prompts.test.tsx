@@ -13,10 +13,12 @@ import {
   USER_PROMPTS_KEY,
   promptVersionQueryOptions,
   userPromptDetailKey,
+  userPromptPersonaListKey,
   userPromptVersionKey,
   userPromptVersionsKey,
   useCreatePromptMutation,
   useRestorePromptVersionMutation,
+  useTogglePromptPersonaMutation,
   useUpdatePromptMutation,
 } from '@/lib/use-user-prompts';
 
@@ -148,6 +150,125 @@ describe('kind-filtered optimistic cache', () => {
       await result.current.mutateAsync({ slug: 'v', changes: { kind: 'script' } });
     });
     expect(cachedTitles(client, VIDEO_KEY)).toEqual([]);
+  });
+});
+
+describe('useTogglePromptPersonaMutation', () => {
+  const PERSONA = '11111111-1111-4111-8111-111111111111';
+  const OTHER_PERSONA = '22222222-2222-4222-8222-222222222222';
+  const PROMPT_SUMMARY = {
+    slug: 'p1',
+    title: 'P1',
+    source: 'own',
+    visibility: 'private',
+    verified: false,
+    kind: 'video',
+  } as const;
+  const LISTING = {
+    success: true,
+    body: {
+      prompts: [
+        { slug: 'linked', title: 'Linked', kind: 'video', source: 'own', visibility: 'private', verified: false },
+      ],
+    },
+  };
+  const PERSONAS_KEY = [...USER_PROMPTS_KEY, 'personas', PROMPT_SUMMARY.slug] as const;
+
+  function personasBody(linked: boolean) {
+    return {
+      success: true as const,
+      personas: [
+        { id: PERSONA, name: 'Ana', linked },
+        { id: OTHER_PERSONA, name: 'Beto', linked: true },
+      ],
+    };
+  }
+
+  function personasCache(linked: boolean) {
+    const response = personasBody(linked);
+    return { success: true as const, body: { success: true as const, personas: response.personas } };
+  }
+
+  it('links the persona while preserving the other linked personas', async () => {
+    const putBodies: unknown[] = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        putBodies.push(JSON.parse(String(init.body)));
+        return Response.json(personasBody(true));
+      }
+      expect(String(url)).toBe(`/api/prompts/${PROMPT_SUMMARY.slug}/personas`);
+      return Response.json(personasBody(false));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { client, wrapper } = setup();
+    client.setQueryData(userPromptPersonaListKey(PERSONA), structuredClone(LISTING));
+    client.setQueryData(PERSONAS_KEY, personasCache(false));
+    const { result } = renderHook(() => useTogglePromptPersonaMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ prompt: PROMPT_SUMMARY, personaId: PERSONA, linked: false });
+    });
+    expect(putBodies).toEqual([{ personaIds: [OTHER_PERSONA, PERSONA] }]);
+    const personas = client.getQueryData<ReturnType<typeof personasCache>>(PERSONAS_KEY);
+    expect(personas?.body.personas.find((persona) => persona.id === PERSONA)?.linked).toBe(true);
+  });
+
+  it('unlinks only the selected persona', async () => {
+    const putBodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          putBodies.push(JSON.parse(String(init.body)));
+          return Response.json(personasBody(false));
+        }
+        return Response.json(personasBody(true));
+      }),
+    );
+    const { client, wrapper } = setup();
+    client.setQueryData(userPromptPersonaListKey(PERSONA), structuredClone(LISTING));
+    client.setQueryData(PERSONAS_KEY, personasCache(true));
+    const { result } = renderHook(() => useTogglePromptPersonaMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ prompt: PROMPT_SUMMARY, personaId: PERSONA, linked: true });
+    });
+    expect(putBodies).toEqual([{ personaIds: [OTHER_PERSONA] }]);
+  });
+
+  it('shows the optimistic link and rolls both caches back when the update fails', async () => {
+    let releasePut: ((response: Response) => void) | undefined;
+    const putGate = new Promise<Response>((resolve) => {
+      releasePut = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') return putGate;
+        return Response.json(personasBody(false));
+      }),
+    );
+    const { client, invalidate, wrapper } = setup();
+    client.setQueryData(userPromptPersonaListKey(PERSONA), structuredClone(LISTING));
+    client.setQueryData(PERSONAS_KEY, personasCache(false));
+    const { result } = renderHook(() => useTogglePromptPersonaMutation(), { wrapper });
+
+    let outcomePromise!: ReturnType<typeof result.current.mutateAsync>;
+    act(() => {
+      outcomePromise = result.current.mutateAsync({ prompt: PROMPT_SUMMARY, personaId: PERSONA, linked: false });
+    });
+    await vi.waitFor(() => {
+      const cached = client.getQueryData<typeof LISTING>(userPromptPersonaListKey(PERSONA));
+      expect(cached?.body.prompts.map((prompt) => prompt.slug)).toEqual(['p1', 'linked']);
+    });
+    const optimisticPersonas = client.getQueryData<ReturnType<typeof personasCache>>(PERSONAS_KEY);
+    expect(optimisticPersonas?.body.personas.find((persona) => persona.id === PERSONA)?.linked).toBe(true);
+
+    releasePut?.(Response.json({ success: false, code: 'INTERNAL_ERROR' }, { status: 500 }));
+    await act(async () => {
+      await outcomePromise;
+    });
+    expect(client.getQueryData(userPromptPersonaListKey(PERSONA))).toEqual(LISTING);
+    expect(client.getQueryData(PERSONAS_KEY)).toEqual(personasCache(false));
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });
 

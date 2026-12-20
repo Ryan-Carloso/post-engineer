@@ -1,10 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { stepUpload } from '@/lib/upload/resumable/driver';
 import { pendingAfterFailure, parseUploadState } from '@/lib/upload/resumable/hop';
 import { createThreespeakResumableUpload, type ThreespeakUploadState } from '@/lib/upload/resumable/threespeak';
-import { THREESPEAK_TUS_ENDPOINT } from '@/lib/threespeak';
+import { ThreespeakError } from '@/lib/threespeak';
 
-const UPLOAD_URL = `${THREESPEAK_TUS_ENDPOINT}up-1`;
+const EMBED_BASE = 'https://embed.test';
+const TOKEN_URL = `${EMBED_BASE}/uploads/token`;
+const UPLOAD_URL = `${EMBED_BASE}/uploads`;
+const SESSION_URL = `${UPLOAD_URL}/up-1`;
+const PERMLINK = 'abc12345';
+const EMBED_URL = `https://play.3speak.tv/embed?v=alice/${PERMLINK}`;
+const UPLOAD_TOKEN = 'upload-token-1';
 const VIDEO = Buffer.from('hello world');
 
 type Call = { url: string; method: string; init: RequestInit };
@@ -19,8 +25,21 @@ function recordingFetch(handler: (call: Call) => Response): { fetchFn: typeof fe
   return { fetchFn, calls };
 }
 
+function tokenCreated(): Response {
+  return new Response(
+    JSON.stringify({
+      success: true,
+      token: UPLOAD_TOKEN,
+      upload_url: UPLOAD_URL,
+      permlink: PERMLINK,
+      embed_url: EMBED_URL,
+    }),
+    { status: 201, headers: { 'content-type': 'application/json' } },
+  );
+}
+
 function created(): Response {
-  return new Response(null, { status: 201, headers: { Location: UPLOAD_URL } });
+  return new Response(null, { status: 201, headers: { Location: SESSION_URL } });
 }
 
 function patched(offset: number): Response {
@@ -29,6 +48,7 @@ function patched(offset: number): Response {
 
 function upload(fetchFn: typeof fetch) {
   return createThreespeakResumableUpload({
+    owner: 'alice',
     filename: 'clip.mp4',
     contentType: 'video/mp4',
     fetchFn,
@@ -40,25 +60,97 @@ function headersOf(call: Call): Headers {
   return new Headers(call.init.headers);
 }
 
-describe('3Speak tus upload across invocations', () => {
-  it('creates the session, PATCHes the bytes and returns the stored file name', async () => {
-    const { fetchFn, calls } = recordingFetch((call) =>
-      call.method === 'POST' ? created() : patched(VIDEO.length),
-    );
+function callAt(calls: Call[], index: number): Call {
+  const call = calls[index];
+  if (call === undefined) throw new Error(`missing call ${index}`);
+  return call;
+}
+
+function found(call: Call | undefined): Call {
+  if (call === undefined) throw new Error('missing expected call');
+  return call;
+}
+
+function stateAt(total: number, offset: number): ThreespeakUploadState {
+  return {
+    kind: 'threespeak',
+    v: 1,
+    sessionUri: SESSION_URL,
+    token: UPLOAD_TOKEN,
+    permlink: PERMLINK,
+    embedUrl: EMBED_URL,
+    offset,
+    total,
+    restarts: 0,
+  };
+}
+
+describe('3Speak cover upload across invocations', () => {
+  beforeEach(() => {
+    vi.stubEnv('THREESPEAK_EMBED_API_KEY', 'sk_test-key');
+    vi.stubEnv('THREESPEAK_EMBED_API_URL', EMBED_BASE);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('mints an upload token, creates the session, PATCHes the bytes and returns the embed asset', async () => {
+    const { fetchFn, calls } = recordingFetch((call) => {
+      if (call.url === TOKEN_URL) return tokenCreated();
+      if (call.method === 'POST') return created();
+      return patched(VIDEO.length);
+    });
 
     const step = await stepUpload(upload(fetchFn), undefined, VIDEO);
 
-    expect(step).toEqual({ done: true, result: { videoUrl: 'up-1' } });
-    expect(calls.map((call) => call.method)).toEqual(['POST', 'PATCH']);
-    expect(headersOf(calls[0]!).get('Tus-Resumable')).toBe('1.0.0');
-    expect(headersOf(calls[0]!).get('Upload-Length')).toBe(String(VIDEO.length));
-    expect(headersOf(calls[1]!).get('Upload-Offset')).toBe('0');
+    expect(step).toEqual({ done: true, result: { permlink: PERMLINK, embedUrl: EMBED_URL, state: stateAt(VIDEO.length, VIDEO.length) } });
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      `POST ${TOKEN_URL}`,
+      `POST ${UPLOAD_URL}`,
+      `PATCH ${SESSION_URL}`,
+    ]);
+    expect(headersOf(callAt(calls, 0)).get('X-API-Key')).toBe('sk_test-key');
+    expect(JSON.parse(String(callAt(calls, 0).init.body))).toEqual({
+      owner: 'alice',
+      frontend_app: 'post-engineer',
+      short: false,
+    });
+    expect(headersOf(callAt(calls, 1)).get('Authorization')).toBe(`Bearer ${UPLOAD_TOKEN}`);
+    expect(headersOf(callAt(calls, 1)).get('Tus-Resumable')).toBe('1.0.0');
+    expect(headersOf(callAt(calls, 1)).get('Upload-Length')).toBe(String(VIDEO.length));
+    expect(headersOf(callAt(calls, 2)).get('Authorization')).toBe(`Bearer ${UPLOAD_TOKEN}`);
+    expect(headersOf(callAt(calls, 2)).get('Upload-Offset')).toBe('0');
+  });
+
+  it('resolves a relative upload location against the token upload URL', async () => {
+    const { fetchFn } = recordingFetch((call) => {
+      if (call.url === TOKEN_URL) return tokenCreated();
+      if (call.method === 'POST') return new Response(null, { status: 201, headers: { Location: '/uploads/up-9' } });
+      if (call.method === 'PATCH') {
+        expect(call.url).toBe(`${UPLOAD_URL}/up-9`);
+        return patched(VIDEO.length);
+      }
+      return new Response(null, { status: 404 });
+    });
+
+    const step = await stepUpload(upload(fetchFn), undefined, VIDEO);
+
+    expect(step).toEqual({
+      done: true,
+      result: {
+        permlink: PERMLINK,
+        embedUrl: EMBED_URL,
+        state: { ...stateAt(VIDEO.length, VIDEO.length), sessionUri: `${UPLOAD_URL}/up-9` },
+      },
+    });
   });
 
   it('uploads a large file in 5MB chunks', async () => {
     const total = 12 * 1024 * 1024;
     let acknowledged = 0;
     const { fetchFn, calls } = recordingFetch((call) => {
+      if (call.url === TOKEN_URL) return tokenCreated();
       if (call.method === 'POST') return created();
       acknowledged = Math.min(total, Number(headersOf(call).get('Upload-Offset')) + 5 * 1024 * 1024);
       return patched(acknowledged);
@@ -70,11 +162,12 @@ describe('3Speak tus upload across invocations', () => {
     expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(3);
   });
 
-  it('parks the upload with its offset when the invocation deadline ends the hop', async () => {
+  it('parks the upload with its offset and embed state when the invocation deadline ends the hop', async () => {
     const total = 12 * 1024 * 1024;
     const hop = new AbortController();
     let acknowledged = 0;
     const { fetchFn } = recordingFetch((call) => {
+      if (call.url === TOKEN_URL) return tokenCreated();
       if (call.method === 'POST') return created();
       acknowledged += 5 * 1024 * 1024;
       hop.abort();
@@ -85,16 +178,26 @@ describe('3Speak tus upload across invocations', () => {
 
     expect(step.done).toBe(false);
     if (step.done) return;
-    expect(step.state).toMatchObject({ kind: 'threespeak', v: 1, sessionUri: UPLOAD_URL, total, offset: 5 * 1024 * 1024 });
+    expect(step.state).toMatchObject({
+      kind: 'threespeak',
+      v: 1,
+      sessionUri: SESSION_URL,
+      token: UPLOAD_TOKEN,
+      permlink: PERMLINK,
+      embedUrl: EMBED_URL,
+      total,
+      offset: 5 * 1024 * 1024,
+    });
     expect(parseUploadState(step.state)).toEqual(step.state);
   });
 
-  it('resumes at the server offset after an invocation ends, reading it with HEAD', async () => {
+  it('resumes at the server offset after an invocation ends without minting a new token', async () => {
     const total = 12 * 1024 * 1024;
     const hopOne = new AbortController();
     let acknowledged = 0;
     const first = await stepUpload(
       upload(recordingFetch((call) => {
+        if (call.url === TOKEN_URL) return tokenCreated();
         if (call.method === 'POST') return created();
         acknowledged += 4 * 1024 * 1024;
         hopOne.abort();
@@ -115,9 +218,12 @@ describe('3Speak tus upload across invocations', () => {
     });
     const second = await stepUpload(upload(hopTwo.fetchFn), saved, Buffer.alloc(total));
 
+    const firstHead = hopTwo.calls.find((call) => call.method === 'HEAD');
     const firstPatch = hopTwo.calls.find((call) => call.method === 'PATCH');
     expect(hopTwo.calls[0]?.method).toBe('HEAD');
-    expect(headersOf(firstPatch!).get('Upload-Offset')).toBe(String(saved.offset));
+    expect(hopTwo.calls.some((call) => call.url === TOKEN_URL)).toBe(false);
+    expect(headersOf(found(firstHead)).get('Authorization')).toBe(`Bearer ${UPLOAD_TOKEN}`);
+    expect(headersOf(found(firstPatch)).get('Upload-Offset')).toBe(String(saved.offset));
     expect(saved.offset).toBeGreaterThan(0);
     expect(second.done).toBe(true);
   });
@@ -125,7 +231,6 @@ describe('3Speak tus upload across invocations', () => {
   it('keeps the saved offset in the failure it throws, so a retry resumes instead of restarting', async () => {
     let patches = 0;
     const { fetchFn } = recordingFetch((call) => {
-      if (call.method === 'POST') return created();
       patches += 1;
       if (call.method === 'HEAD') return new Response(null, { status: 200, headers: { 'Upload-Offset': '0' } });
       return patched(0);
@@ -141,8 +246,9 @@ describe('3Speak tus upload across invocations', () => {
     });
   });
 
-  it('restarts a session the server no longer knows', async () => {
+  it('restarts a session the server no longer knows by minting a new token and session', async () => {
     const { fetchFn, calls } = recordingFetch((call) => {
+      if (call.url === TOKEN_URL) return tokenCreated();
       if (call.method === 'POST') return created();
       if (call.method === 'HEAD') return new Response(null, { status: 404 });
       return patched(VIDEO.length);
@@ -150,11 +256,67 @@ describe('3Speak tus upload across invocations', () => {
 
     const step = await stepUpload(upload(fetchFn), stateAt(VIDEO.length, 4), VIDEO);
 
-    expect(step.done).toBe(true);
-    expect(calls.map((call) => call.method)).toEqual(['HEAD', 'POST', 'PATCH']);
+    expect(step).toEqual({
+      done: true,
+      result: {
+        permlink: PERMLINK,
+        embedUrl: EMBED_URL,
+        state: { ...stateAt(VIDEO.length, VIDEO.length), restarts: 1 },
+      },
+    });
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      `HEAD ${SESSION_URL}`,
+      `POST ${TOKEN_URL}`,
+      `POST ${UPLOAD_URL}`,
+      `PATCH ${SESSION_URL}`,
+    ]);
+  });
+
+  it('completes from a saved finished state without touching the upload session', async () => {
+    const { fetchFn, calls } = recordingFetch(() => new Response(null, { status: 404 }));
+    const finished = stateAt(VIDEO.length, VIDEO.length);
+
+    const step = await stepUpload(upload(fetchFn), finished, VIDEO);
+
+    expect(step).toEqual({
+      done: true,
+      result: { permlink: PERMLINK, embedUrl: EMBED_URL, state: finished },
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('surfaces a daily-limit refusal from token minting with status 429', async () => {
+    const { fetchFn } = recordingFetch((call) => {
+      expect(call.url).toBe(TOKEN_URL);
+      return new Response(
+        JSON.stringify({
+          error: 'Daily video upload limit reached',
+          code: 'daily_upload_limit',
+          message: 'Warm-up accounts can upload 1 video per 24 hours.',
+        }),
+        { status: 429, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const error = await stepUpload(upload(fetchFn), undefined, VIDEO).catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(ThreespeakError);
+    expect(error).toMatchObject({
+      code: 'upload_failed',
+      status: 429,
+      message: '3Speak upload token failed (HTTP 429).',
+    });
+  });
+
+  it('rejects a legacy saved state without the embed token fields', () => {
+    expect(parseUploadState({
+      kind: 'threespeak',
+      v: 1,
+      sessionUri: SESSION_URL,
+      offset: 0,
+      total: VIDEO.length,
+      restarts: 0,
+    })).toBeNull();
+    expect(parseUploadState(stateAt(VIDEO.length, 0))).toEqual(stateAt(VIDEO.length, 0));
   });
 });
-
-function stateAt(total: number, offset: number): ThreespeakUploadState {
-  return { kind: 'threespeak', v: 1, sessionUri: UPLOAD_URL, offset, total, restarts: 0 };
-}

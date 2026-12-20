@@ -18,6 +18,22 @@ import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
 import { PIPELINE_ITEM_STATUSES } from '@/lib/contracts/persona-pipeline';
 import { PRIVACY_STATUSES } from '@/lib/types';
 import { PERSONA_MEMORY_KINDS } from '@/lib/contracts/persona-memory';
+import { PERSONA_BIBLE_AUTHORS, PERSONA_BIBLE_LAYERS, PERSONA_BIBLE_PROPOSAL_DECIDERS, PERSONA_BIBLE_PROPOSAL_STATUSES } from '@/lib/contracts/persona-bible';
+import {
+  POST_CAPTION_NO_VIDEO_STATUSES,
+  POST_CAPTION_RETRY_STATUSES,
+  POST_CAPTION_STATUSES,
+} from '@/lib/post-captions/caption-schedule';
+import { THUMBNAIL_TAG_KEYS, THUMBNAIL_TAG_SOURCES } from '@/lib/contracts/thumbnail-tags';
+import {
+  EXPERIMENT_ARMS,
+  EXPERIMENT_METRIC_BY_VARIABLE,
+  EXPERIMENT_METRICS,
+  EXPERIMENT_PROVIDER,
+  EXPERIMENT_STATUSES,
+  EXPERIMENT_STOPPERS,
+  EXPERIMENT_VARIABLES,
+} from '@/lib/contracts/experiment-tests';
 import { LIVE_DESTINATION_STATUSES, LIVE_SESSION_STATUSES } from '@/lib/contracts/live';
 import { ACCOUNT_PROVIDERS, LIVE_PROVIDERS } from '@/lib/contracts/providers';
 
@@ -66,6 +82,26 @@ function parseEnumChecks(): Map<string, EnumCheck> {
 
 const EXPECTED: Record<string, readonly string[]> = {
   persona_memories_kind_check: PERSONA_MEMORY_KINDS,
+  persona_bible_versions_author_check: PERSONA_BIBLE_AUTHORS,
+  persona_bible_proposals_layer_check: PERSONA_BIBLE_LAYERS,
+  persona_bible_proposals_status_check: PERSONA_BIBLE_PROPOSAL_STATUSES,
+  persona_bible_proposals_decided_by_check: PERSONA_BIBLE_PROPOSAL_DECIDERS,
+  persona_bible_proposals_decision_check: [PERSONA_BIBLE_PROPOSAL_STATUSES[0]],
+  persona_bible_proposals_auto_check: [PERSONA_BIBLE_LAYERS[1]],
+  post_captions_status_check: POST_CAPTION_STATUSES,
+  post_captions_retry_check: POST_CAPTION_RETRY_STATUSES,
+  post_captions_video_id_check: POST_CAPTION_NO_VIDEO_STATUSES,
+  post_thumbnail_tags_source_check: THUMBNAIL_TAG_SOURCES,
+  experiments_provider_check: [EXPERIMENT_PROVIDER],
+  experiments_variable_check: EXPERIMENT_VARIABLES,
+  experiments_metric_check: EXPERIMENT_METRICS,
+  experiments_variable_metric_check: Object.entries(EXPERIMENT_METRIC_BY_VARIABLE).flatMap(([variable, metric]) => (metric === 'views_lift' ? [variable] : [])),
+  experiments_status_check: EXPERIMENT_STATUSES,
+  experiments_lifecycle_check: ['queued'],
+  experiments_stopped_by_check: EXPERIMENT_STOPPERS,
+  experiments_result_check: ['finished'],
+  experiments_thumbnail_tag_check: THUMBNAIL_TAG_KEYS,
+  experiment_assignments_arm_check: EXPERIMENT_ARMS,
   video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
   persona_pipeline_items_status_check: PIPELINE_ITEM_STATUSES,
   social_accounts_provider_check: ACCOUNT_PROVIDERS,

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
 import { PersonaBibleSchema, hasControlCharacter } from './persona-bible.js';
+import { ThumbnailTagsSchema } from './thumbnail-tags.js';
 import {
   PERSONA_MEMORY_CONTENT_MAX_LENGTH,
   PERSONA_MEMORY_KINDS,
@@ -90,6 +91,13 @@ const PersonaContextPostSchema = z.object({
   views: z.number().nullable(),
   likes: z.number().nullable(),
   comments: z.number().nullable(),
+  description: z.string().nullable(),
+  thumbnailUrl: z.string().nullable(),
+  thumbnailTags: ThumbnailTagsSchema.nullable(),
+  spokenText: z.string().nullable(),
+  scriptMismatch: z.boolean().nullable(),
+  averageViewPercentage: z.number().nullable(),
+  viewsLift: z.number().nullable(),
 });
 
 export type PersonaContextPost = z.infer<typeof PersonaContextPostSchema>;
