@@ -27,7 +27,7 @@ const config: KnipConfig = {
       project: ['.github/scripts/**/*.{mjs,ts}', 'scripts/**/*.mjs'],
     },
     'apps/web': {
-      entry: ['scripts/*.{mjs,js}', 'scripts/backfill-dispatch.ts', 'cypress/e2e/**/*.cy.ts', 'cypress/supabase/seed-native.mjs', 'vitest.stryker.config.ts', '.storybook/mocks/*.{ts,tsx}', 'stories/**/*.stories.tsx'],
+      entry: ['scripts/*.{mjs,js}', 'scripts/backfill-dispatch.ts', 'scripts/youtube-caption-probe.ts', 'cypress/e2e/**/*.cy.ts', 'cypress/supabase/seed-native.mjs', 'vitest.stryker.config.ts', '.storybook/mocks/*.{ts,tsx}', 'stories/**/*.stories.tsx'],
       project: ['**/*.{ts,tsx,mjs,js,cjs,css}'],
       ignoreDependencies: ['babel-plugin-istanbul'],
     },
