@@ -7,7 +7,7 @@ import { ProposePersonaBibleBodySchema } from '@/lib/contracts/persona-bible';
 import { firstIssue } from '@/lib/contracts/persona-memory';
 import { checkPersonaScope, personaNotFound, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
 import { readJsonObject } from '@/lib/persona-memory-body';
-import { ownerOnlyMessage } from '@/lib/owner-session-route';
+import { ownerOnlyMessage } from '@/lib/owner-only-message';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';

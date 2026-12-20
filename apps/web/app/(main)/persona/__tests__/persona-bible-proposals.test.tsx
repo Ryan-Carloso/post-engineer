@@ -110,7 +110,7 @@ describe('PersonaBibleProposals', () => {
   });
 
   it('approves a proposal after the confirm and removes it at once', async () => {
-    let release: (response: Response) => void = () => undefined;
+    let release: ((response: Response) => void) | undefined;
     stubFetch({ decide: () => new Promise<Response>((resolve) => { release = resolve; }) });
     renderProposals();
     fireEvent.click(await screen.findByTestId(`persona-bible-proposal-${PROPOSAL_ID}-approve`));
@@ -118,7 +118,7 @@ describe('PersonaBibleProposals', () => {
     fireEvent.click(screen.getByTestId(`persona-bible-proposal-${PROPOSAL_ID}-confirm`));
     await waitFor(() => expect(screen.queryByTestId(`persona-bible-proposal-${PROPOSAL_ID}`)).not.toBeInTheDocument());
     expect(posted).toEqual([`/api/persona/bible/proposals/${PROPOSAL_ID}/approve`]);
-    release(Response.json({ success: true, proposal: { ...PROPOSAL, status: 'applied', decidedBy: 'owner', appliedVersion: 4, decidedAt: '2026-12-12T00:00:00Z' } }));
+    release?.(Response.json({ success: true, proposal: { ...PROPOSAL, status: 'applied', decidedBy: 'owner', appliedVersion: 4, decidedAt: '2026-12-12T00:00:00Z' } }));
   });
 
   it('puts the proposal back and says so when the rejection fails', async () => {

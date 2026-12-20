@@ -45,19 +45,24 @@ export type DecideResult =
 const NOT_ELIGIBLE = 'experimentId must be a finished test of this persona with a clear result.';
 const APPROVED_SUFFIX = ', approved by owner';
 
+function winnerName(test: ExperimentTest): string | null {
+  if (test.result === null || test.result.leader === null) return null;
+  return test.result.leader === 'a' ? test.variantA.name : test.variantB.name;
+}
+
 export function proposalReason(test: ExperimentTest): string {
-  const leader = test.result === null ? null : test.result.leader;
-  const winner = leader === null ? 'no variant' : `"${leader === 'a' ? test.variantA.name : test.variantB.name}"`;
-  return `A/B test ${test.id}: ${winner} won (clear)`;
+  const winner = winnerName(test);
+  const named = winner === null ? 'no variant' : JSON.stringify(winner);
+  return `A/B test ${test.id}: ${named} won (clear)`;
 }
 
 function eligible(test: ExperimentTest | null, personaId: string): test is ExperimentTest {
   return test !== null && test.personaId === personaId && test.status === 'finished' && test.result !== null && test.result.label === 'clear';
 }
 
-export function proposalView(row: ProposalRow, test: ExperimentTest, before: PersonaBible | null): PersonaBibleProposal {
+function proposalView(row: ProposalRow, test: ExperimentTest, before: PersonaBible | null): PersonaBibleProposal {
   const result = test.result;
-  const winner = result === null || result.leader === null ? null : (result.leader === 'a' ? test.variantA : test.variantB).name;
+  const winner = winnerName(test);
   return {
     id: row.id,
     personaId: row.persona_id,

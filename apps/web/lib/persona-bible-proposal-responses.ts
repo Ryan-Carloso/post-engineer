@@ -4,7 +4,6 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { logger } from '@/lib/logger';
 import { personaValidationError } from '@/lib/persona-route-auth';
@@ -37,13 +36,10 @@ function decideRefusal(route: string, result: Exclude<DecideResult, { kind: 'dec
 }
 
 export async function decideProposalRoute(
-  request: Request,
   context: { params: Promise<{ id: string }> },
   decision: { route: string; approve: boolean; userId: string },
 ): Promise<NextResponse> {
   const { route, approve, userId } = decision;
-  const limited = await applyRateLimit(request, RATE_LIMITS.personaWrite, userId);
-  if (limited) return limited;
   const { id } = await context.params;
   if (!isUuid(id)) return personaValidationError(route, 'id must be a UUID.', 'id');
   let result: DecideResult;

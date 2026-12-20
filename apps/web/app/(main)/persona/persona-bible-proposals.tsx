@@ -81,7 +81,7 @@ function DecisionControls({ id, testId, confirming, busy, confirmKeys, onAsk, on
 
 function FieldValue({ value }: { value: PersonaBibleProposalField['before'] }) {
   const { t } = useI18n();
-  if (value === null) return <span className="italic text-muted-text">{t('personaBible.proposalEmpty')}</span>;
+  if (value === null) return <span className="text-muted-text italic">{t('personaBible.proposalEmpty')}</span>;
   return <span className="whitespace-pre-wrap">{typeof value === 'string' ? value : value.join(' · ')}</span>;
 }
 

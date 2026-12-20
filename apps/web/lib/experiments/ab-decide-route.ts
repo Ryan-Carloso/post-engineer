@@ -2,7 +2,6 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { applyRateLimit, CALLER_RATE_LIMITS } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { isUuid } from '@/lib/schedule-slot-id';
@@ -11,13 +10,10 @@ import { decideTest, type DecideOutcome } from './ab-tests-store';
 import { testFailed, testNotFound } from './ab-route-errors';
 
 export async function decideTestRoute(
-  request: Request,
   context: { params: Promise<{ id: string }> },
   decision: { route: string; approve: boolean; userId: string },
 ): Promise<NextResponse> {
   const { route, approve, userId } = decision;
-  const limited = await applyRateLimit(request, CALLER_RATE_LIMITS.experimentTestWrite.browser, userId);
-  if (limited) return limited;
   const { id } = await context.params;
   if (!isUuid(id)) return personaValidationError(route, 'id must be a UUID.', 'id');
   let outcome: DecideOutcome;

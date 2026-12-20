@@ -9,8 +9,8 @@ import { ExperimentTestSchema, ListExperimentTestsResponseSchema, type Experimen
 import { HttpStatusError } from './errors';
 import { PERSONA_BIBLE_QUERY_KEY, PERSONA_BIBLE_VERSIONS_QUERY_KEY, PERSONA_BIBLE_WRITE_KEY } from './persona-bible-api';
 
-export const PERSONA_BIBLE_PROPOSALS_QUERY_KEY = 'persona-bible-proposals';
-export const PERSONA_TESTS_AWAITING_QUERY_KEY = 'persona-tests-awaiting-owner';
+const PERSONA_BIBLE_PROPOSALS_QUERY_KEY = 'persona-bible-proposals';
+const PERSONA_TESTS_AWAITING_QUERY_KEY = 'persona-tests-awaiting-owner';
 
 const DecidedTestResponseSchema = z.object({ success: z.literal(true), test: ExperimentTestSchema });
 
