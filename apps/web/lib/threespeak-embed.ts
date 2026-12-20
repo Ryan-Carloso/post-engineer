@@ -109,19 +109,17 @@ export async function createThreespeakUploadToken(
       signal: withCallSignal(options.callSignal, THREESPEAK_REQUEST_TIMEOUT_MS),
     });
   } catch (error) {
-    throw new ThreespeakError('upload_failed', `3Speak upload token request failed: ${errorMessage(error)}`, {
+    throw new ThreespeakError('upload_failed', '3Speak upload token request failed.', {
       cause: error,
     });
   }
 
-  const body = await readJsonBody(response);
   if (!response.ok) {
-    const detail = readString(body, 'message') ?? readString(body, 'error');
-    const suffix = detail === null ? '' : `: ${detail}`;
-    throw new ThreespeakError('upload_failed', `3Speak upload token failed (HTTP ${response.status})${suffix}`, {
+    throw new ThreespeakError('upload_failed', `3Speak upload token failed (HTTP ${response.status}).`, {
       status: response.status,
     });
   }
+  const body = await readJsonBody(response);
   const token = readString(body, 'token');
   const uploadUrl = readString(body, 'upload_url');
   const permlink = readString(body, 'permlink');
@@ -168,7 +166,7 @@ export async function linkThreespeakHivePost(
       },
     );
   } catch (error) {
-    throw new ThreespeakError('publish_failed', `3Speak Hive link failed: ${errorMessage(error)}`, { cause: error });
+    throw new ThreespeakError('publish_failed', '3Speak Hive link failed.', { cause: error });
   }
   if (!response.ok) {
     throw new ThreespeakError('publish_failed', `3Speak Hive link failed (HTTP ${response.status}).`, {

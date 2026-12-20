@@ -74,32 +74,44 @@ function mp4Buffer(timescale: number, duration: number, version = 0): Buffer {
   return Buffer.concat([ftyp, moov]);
 }
 
-function publishFetch(options: { broadcastError?: unknown; linkStatus?: number; linkFailure?: boolean } = {}):
+function publishFetch(options: {
+  broadcastError?: unknown;
+  contentError?: unknown;
+  existingPost?: boolean;
+  linkStatus?: number;
+  linkFailure?: boolean;
+} = {}):
   { fetchFn: typeof fetch; broadcast: () => Record<string, unknown> | null; link: () => Record<string, unknown> | null } {
   let broadcastBody: Record<string, unknown> | null = null;
   let linkBody: Record<string, unknown> | null = null;
-  const fetchFn = (mockFetch([
-    (_url, init) => {
-      const request = rpcRequest(init);
-      expect(request.method).toBe('condenser_api.get_dynamic_global_properties');
-      return jsonResponse({ jsonrpc: '2.0', id: 1, result: GLOBAL_PROPS });
-    },
-    (_url, init) => {
-      const request = rpcRequest(init);
-      expect(request.method).toBe('condenser_api.broadcast_transaction');
-      const signed = request.params[0] as Record<string, unknown>;
-      broadcastBody = signed;
-      if (options.broadcastError !== undefined) {
-        return jsonResponse({ jsonrpc: '2.0', id: 1, error: options.broadcastError });
-      }
-      return jsonResponse({ jsonrpc: '2.0', id: 1, result: { id: 'trx-1', block_num: 1 } });
-    },
-    (_url, init) => {
+  const fetchFn = (async (url: string, init?: RequestInit) => {
+    if (url.startsWith(EMBED_BASE)) {
       linkBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
       if (options.linkFailure === true) throw new Error('link down');
       return jsonResponse({ success: true }, options.linkStatus ?? 200);
-    },
-  ]) as typeof fetch);
+    }
+    const request = rpcRequest(init);
+    if (request.method === 'condenser_api.get_content') {
+      expect(request.params).toEqual(['alice', 'abc12345']);
+      if (options.contentError !== undefined) {
+        return jsonResponse({ jsonrpc: '2.0', id: 1, error: options.contentError });
+      }
+      const result = options.existingPost === true
+        ? { author: 'alice', permlink: 'abc12345' }
+        : { author: '', permlink: '' };
+      return jsonResponse({ jsonrpc: '2.0', id: 1, result });
+    }
+    if (request.method === 'condenser_api.get_dynamic_global_properties') {
+      return jsonResponse({ jsonrpc: '2.0', id: 1, result: GLOBAL_PROPS });
+    }
+    expect(request.method).toBe('condenser_api.broadcast_transaction');
+    const signed = request.params[0] as Record<string, unknown>;
+    broadcastBody = signed;
+    if (options.broadcastError !== undefined) {
+      return jsonResponse({ jsonrpc: '2.0', id: 1, error: options.broadcastError });
+    }
+    return jsonResponse({ jsonrpc: '2.0', id: 1, result: { id: 'trx-1', block_num: 1 } });
+  }) as typeof fetch;
   return {
     fetchFn,
     broadcast: () => broadcastBody,
@@ -403,7 +415,7 @@ describe('createThreespeakUploadToken', () => {
     await expect(createThreespeakUploadToken('alice', { fetchFn })).rejects.toMatchObject({
       code: 'upload_failed',
       status: 429,
-      message: expect.stringContaining('Warm-up accounts can upload 1 video per 24 hours.'),
+      message: '3Speak upload token failed (HTTP 429).',
     });
   });
 
@@ -418,7 +430,7 @@ describe('createThreespeakUploadToken', () => {
     }) as typeof fetch;
     await expect(createThreespeakUploadToken('alice', { fetchFn: offline })).rejects.toMatchObject({
       code: 'upload_failed',
-      message: expect.stringContaining('fetch failed'),
+      message: '3Speak upload token request failed.',
     });
   });
 });
@@ -601,21 +613,44 @@ describe('publishThreespeakUploadedVideo', () => {
     expect(metadata.tags).toEqual(['hive-181335', 'under-score']);
   });
 
-  it('still succeeds when linking the Hive post to the embed asset fails', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { fetchFn } = publishFetch({ linkStatus: 500 });
+  it('fails visibly when linking the Hive post to the embed asset fails', async () => {
+    const { fetchFn, broadcast } = publishFetch({ linkStatus: 500 });
+    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
+      code: 'publish_failed',
+      message: 'Hive post published but 3Speak embed link failed.',
+      status: 500,
+    });
+    expect(broadcast()).not.toBeNull();
+  });
+
+  it('fails visibly when the link request throws', async () => {
+    const { fetchFn } = publishFetch({ linkFailure: true });
+    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
+      code: 'publish_failed',
+      message: 'Hive post published but 3Speak embed link failed.',
+    });
+  });
+
+  it('skips the broadcast and retries only the link when the Hive post already exists', async () => {
+    const { fetchFn, broadcast, link } = publishFetch({ existingPost: true });
     await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).resolves.toEqual({
       videoId: 'abc12345',
       permalink: 'https://3speak.tv/watch?v=alice/abc12345',
     });
-    expect(warn).toHaveBeenCalled();
+    expect(broadcast()).toBeNull();
+    expect(link()).toMatchObject({ hive_author: 'alice', hive_permlink: 'abc12345' });
   });
 
-  it('still succeeds when the link request throws', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { fetchFn } = publishFetch({ linkFailure: true });
-    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).resolves.toMatchObject({ videoId: 'abc12345' });
-    expect(warn).toHaveBeenCalled();
+  it('fails before broadcasting when the existing-post check errors', async () => {
+    const { fetchFn, broadcast } = publishFetch({
+      contentError: { code: -32000, message: 'node exploded' },
+    });
+    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
+      code: 'publish_failed',
+      message: 'Hive request failed.',
+      cause: expect.objectContaining({ message: 'node exploded' }),
+    });
+    expect(broadcast()).toBeNull();
   });
 
   it('maps a missing posting authority broadcast rejection to invalid_credentials', async () => {
@@ -663,6 +698,9 @@ describe('publishThreespeakUploadedVideo', () => {
     const fetchFn = (async (url: string, init?: RequestInit) => {
       if (init?.signal instanceof AbortSignal) signals.push(init.signal);
       const body = JSON.parse(String(init?.body)) as { method?: string };
+      if (body.method === 'condenser_api.get_content') {
+        return jsonResponse({ jsonrpc: '2.0', id: 1, result: { author: '', permlink: '' } });
+      }
       if (body.method === 'condenser_api.get_dynamic_global_properties') {
         return jsonResponse({ jsonrpc: '2.0', id: 1, result: GLOBAL_PROPS });
       }
@@ -674,7 +712,7 @@ describe('publishThreespeakUploadedVideo', () => {
     }) as typeof fetch;
     const call = new AbortController();
     await publishThreespeakUploadedVideo(publishInput({ signal: call.signal }), fetchFn);
-    expect(signals).toHaveLength(3);
+    expect(signals).toHaveLength(4);
     call.abort();
     for (const signal of signals) expect(signal.aborted).toBe(true);
   });

@@ -277,7 +277,7 @@ describe('3Speak cover upload across invocations', () => {
     expect(error).toMatchObject({
       code: 'upload_failed',
       status: 429,
-      message: expect.stringContaining('Warm-up accounts can upload 1 video per 24 hours.'),
+      message: '3Speak upload token failed (HTTP 429).',
     });
   });
 

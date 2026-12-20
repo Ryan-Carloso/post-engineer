@@ -289,33 +289,9 @@ export async function publishThreespeakUploadedVideo(
     }],
   ];
 
-  let propsRaw: unknown;
-  try {
-    propsRaw = await hiveRpc<unknown>('condenser_api.get_dynamic_global_properties', [], fetchFn, input.signal);
-  } catch (error) {
-    if (error instanceof HiveRpcError) {
-      throw new ThreespeakError('publish_failed', 'Hive request failed.', {
-        cause: error,
-        ...(error.status === undefined ? {} : { status: error.status }),
-      });
-    }
-    throw error;
-  }
-  const props = parseGlobalProperties(propsRaw);
-
-  const transaction: Transaction = {
-    ref_block_num: props.head_block_number & 0xffff,
-    ref_block_prefix: Buffer.from(props.head_block_id, 'hex').readUInt32LE(4),
-    expiration: hiveExpiration(props.time),
-    operations,
-    extensions: [],
-  };
-  const signed = cryptoUtils.signTransaction(transaction, privateKey);
-  try {
-    await hiveRpc<unknown>('condenser_api.broadcast_transaction', [signed], fetchFn, input.signal);
-  } catch (error) {
-    if (error instanceof HiveRpcError) throw broadcastFailure(error);
-    throw error;
+  const alreadyOnChain = await hivePostExists(username, input.embedPermlink, fetchFn, input.signal);
+  if (!alreadyOnChain) {
+    await broadcastHivePost(operations, privateKey, fetchFn, input.signal);
   }
 
   const hiveTags = ['3speak', ...tags.filter((tag) => tag !== THREESPEAK_COMMUNITY_ID)];
@@ -333,8 +309,66 @@ export async function publishThreespeakUploadedVideo(
       fetchFn,
     );
   } catch (error) {
-    console.warn('[threespeak] Hive post link failed:', errorMessage(error));
+    const status = error instanceof ThreespeakError ? error.status : undefined;
+    throw new ThreespeakError('publish_failed', 'Hive post published but 3Speak embed link failed.', {
+      cause: error,
+      ...(status === undefined ? {} : { status }),
+    });
   }
 
   return { videoId: input.embedPermlink, permalink: threespeakWatchUrl(username, input.embedPermlink) };
+}
+
+function hiveRequestFailure(error: HiveRpcError): ThreespeakError {
+  return new ThreespeakError('publish_failed', 'Hive request failed.', {
+    cause: error,
+    ...(error.status === undefined ? {} : { status: error.status }),
+  });
+}
+
+async function hivePostExists(
+  username: string,
+  permlink: string,
+  fetchFn: typeof fetch,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  let content: unknown;
+  try {
+    content = await hiveRpc<unknown>('condenser_api.get_content', [username, permlink], fetchFn, signal);
+  } catch (error) {
+    if (error instanceof HiveRpcError) throw hiveRequestFailure(error);
+    throw error;
+  }
+  return isRecord(content) && readString(content, 'author') === username && readString(content, 'permlink') === permlink;
+}
+
+async function broadcastHivePost(
+  operations: Operation[],
+  privateKey: PrivateKey,
+  fetchFn: typeof fetch,
+  signal?: AbortSignal,
+): Promise<void> {
+  let propsRaw: unknown;
+  try {
+    propsRaw = await hiveRpc<unknown>('condenser_api.get_dynamic_global_properties', [], fetchFn, signal);
+  } catch (error) {
+    if (error instanceof HiveRpcError) throw hiveRequestFailure(error);
+    throw error;
+  }
+  const props = parseGlobalProperties(propsRaw);
+
+  const transaction: Transaction = {
+    ref_block_num: props.head_block_number & 0xffff,
+    ref_block_prefix: Buffer.from(props.head_block_id, 'hex').readUInt32LE(4),
+    expiration: hiveExpiration(props.time),
+    operations,
+    extensions: [],
+  };
+  const signed = cryptoUtils.signTransaction(transaction, privateKey);
+  try {
+    await hiveRpc<unknown>('condenser_api.broadcast_transaction', [signed], fetchFn, signal);
+  } catch (error) {
+    if (error instanceof HiveRpcError) throw broadcastFailure(error);
+    throw error;
+  }
 }
