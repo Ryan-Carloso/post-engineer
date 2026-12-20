@@ -42,7 +42,7 @@ export function personaBibleOperationSchemas({ success, object, str }) {
     type: 'integer',
     minimum: 1,
     nullable: true,
-    description: 'The version number this save created, or null when the bible was cleared.',
+    description: 'The version now holding this bible, or null when the bible was cleared. An identical save with no reason keeps the newest version instead of creating one.',
   };
   return {
     'GET /api/persona/bible': {
@@ -53,7 +53,7 @@ export function personaBibleOperationSchemas({ success, object, str }) {
     },
     'PUT /api/persona/bible': {
       description:
-        'Replaces the whole bible of one persona and keeps the old one: every save becomes a new numbered version, authored by agent for an API key or OAuth app and by owner for the web session. Send null, or a bible with only version, to clear it; a clear keeps the history and writes no version.',
+        'Replaces the whole bible of one persona and keeps the old one: a changed save becomes a new numbered version, authored by agent for an API key or OAuth app and by owner for the web session; an identical save with no reason keeps the newest version. Send null, or a bible with only version, to clear it; a clear keeps the history and writes no version.',
       request: { ...object({ personaId: str, bible, reason }, ['personaId', 'bible']), additionalProperties: false },
       response: success({ bible, bibleUpdatedAt, version }),
       extraResponses: { 403: 'A persona-scoped API key that does not include this persona.' },
