@@ -1,7 +1,7 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   GetPersonaBibleResponseSchema,
-  SetPersonaBibleResponseSchema,
+  SavedPersonaBibleResponseSchema,
   type PersonaBible,
 } from './contracts/persona-bible';
 import { HttpStatusError } from './errors';
@@ -49,7 +49,7 @@ async function savePersonaBible(personaId: string, bible: PersonaBible | null): 
   if (!response.ok) {
     throw new PersonaBibleSaveError(`Persona bible save failed with status ${response.status}`, response.status, errorDetail(body));
   }
-  const parsed = SetPersonaBibleResponseSchema.safeParse(body);
+  const parsed = SavedPersonaBibleResponseSchema.safeParse(body);
   if (!parsed.success) throw new Error('Persona bible save returned an unexpected payload.');
   return { bible: parsed.data.bible, bibleUpdatedAt: parsed.data.bibleUpdatedAt };
 }
