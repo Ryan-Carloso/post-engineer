@@ -20,6 +20,7 @@ function nonEmptyString(value: unknown): string | null {
 
 export async function assertWordpressAccountConstraints(
   supabase: SupabaseClient,
+  userId: string,
   provider: string,
   accountIds: readonly string[],
   media: MediaConstraintFacts | null,
@@ -27,9 +28,14 @@ export async function assertWordpressAccountConstraints(
   if (provider !== 'wordpress' || media === null) return;
   const ids = [...new Set(accountIds.map((id) => id.trim()).filter((id) => id !== ''))];
   if (ids.length === 0) return;
+  const ownerUserId = userId.trim();
+  if (ownerUserId === '') {
+    throw new PublishPlanError('media: WordPress account limits require an owner user id');
+  }
   const { data, error } = await supabase
     .from('social_accounts')
     .select('provider_account_id, account_metadata')
+    .eq('user_id', ownerUserId)
     .eq('provider', 'wordpress')
     .in('provider_account_id', ids);
   if (error) {
@@ -95,10 +101,11 @@ export function mediaConstraintFactsFromUpload(
 
 export async function assertMediaConstraintsForProviders(
   supabase: SupabaseClient,
+  userId: string,
   provider: string,
   accountIds: readonly string[],
   media: MediaConstraintFacts | null,
 ): Promise<void> {
   if (!isSocialProvider(provider)) return;
-  await assertWordpressAccountConstraints(supabase, provider, accountIds, media);
+  await assertWordpressAccountConstraints(supabase, userId, provider, accountIds, media);
 }

@@ -8,6 +8,7 @@ export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProv
 export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
 export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
 export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
+const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
 export interface BlueskyAccountData {
   provider: 'bluesky';
@@ -410,7 +411,7 @@ const wordpressDef: ProviderDef<false> = {
       siteUrl,
       home: asOptionalString(metadata.home) ?? siteUrl,
       siteName: asOptionalString(metadata.siteName) ?? record.accountName ?? null,
-      username: asOptionalString(metadata.username) ?? record.accountName,
+      username: asOptionalString(metadata.username) ?? record.accountName ?? WORDPRESS_USERNAME_FALLBACK,
       avatar: asOptionalString(metadata.avatar),
       connectedAt: createdAtTimestamp(record),
       lastUsed: lastUsedTimestamp(record),

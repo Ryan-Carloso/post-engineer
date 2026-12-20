@@ -53,7 +53,7 @@ interface ParsedWordpressMedia {
   media: SniffedMedia;
 }
 
-function rejected(error: unknown, code?: 'content_rejected' | 'media_rejected'): WordpressUploadResponse {
+function rejected(error: unknown, code?: 'content_rejected'): WordpressUploadResponse {
   const failure = code === undefined
     ? accountFailure('', error)
     : accountFailure('', error, code);
@@ -212,6 +212,7 @@ async function publishWordpressAccount(input: WordpressPublishInput): Promise<Wo
     contentType: media.contentType,
     kind: media.kind,
     filename,
+    ...(media.kind === 'image' ? { altText: title } : {}),
     deps,
   });
 

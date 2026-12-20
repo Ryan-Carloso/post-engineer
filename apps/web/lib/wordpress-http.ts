@@ -270,11 +270,12 @@ export async function pinnedWordpressFetch(
 export async function expectJsonObject(result: FetchResult, context: WordpressErrorContext): Promise<Record<string, unknown>> {
   const { response, bodyText } = result;
   if (!response.ok) throw mapHttpFailure(response, bodyText, context);
+  const ambiguous = context === 'post';
   if (isHtmlResponse(response, bodyText)) {
     throw new WordpressError(
       'rest_disabled',
       'The site returned an HTML page instead of the WordPress REST API. Check the site URL and whether a security plugin or WAF is blocking the REST API.',
-      { statusCode: response.status },
+      { statusCode: response.status, ...(ambiguous ? { ambiguous: true } : {}) },
     );
   }
   try {
@@ -287,7 +288,7 @@ export async function expectJsonObject(result: FetchResult, context: WordpressEr
     throw new WordpressError(
       'invalid_response',
       'WordPress returned an invalid API response. Check the site URL and REST API configuration.',
-      { statusCode: response.status },
+      { statusCode: response.status, ...(ambiguous ? { ambiguous: true } : {}) },
     );
   }
 }
@@ -427,7 +428,7 @@ export async function checkWordpressCredential(
   const avatar = avatarOf(body.avatar_urls);
   return {
     id,
-    username: slug ?? username,
+    username,
     name: name ?? slug ?? username,
     ...(avatar === undefined ? {} : { avatar }),
   };

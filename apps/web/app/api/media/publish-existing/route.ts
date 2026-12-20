@@ -136,6 +136,7 @@ async function replayExisting(
 
 async function checkWordpressMediaConstraints(
   supabase: PublishExistingContext['supabase'],
+  userId: string,
   accountIds: readonly string[],
   uploadRow: VideoUploadRow | null,
   ledger: AsapLedger | null,
@@ -143,6 +144,7 @@ async function checkWordpressMediaConstraints(
   try {
     await assertWordpressAccountConstraints(
       supabase,
+      userId,
       'wordpress',
       accountIds,
       uploadRow === null ? null : mediaConstraintFactsFromUpload(uploadRow),
@@ -311,6 +313,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (input.publishing.providers.includes('wordpress')) {
     const constraintFailure = await checkWordpressMediaConstraints(
       supabase,
+      userId,
       accountIds.wordpress,
       verified.uploadRow,
       ledger,

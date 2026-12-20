@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/contracts/upload-types';
 import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/videos';
 import { WordpressError } from '@/lib/errors';
-import type { PinnedRequestOptions } from '@/lib/ssrf/pinned-request';
+import { RESPONSE_OVERFLOW_HEADER, type PinnedRequestOptions } from '@/lib/ssrf/pinned-request';
 import {
   checkWordpressCredential,
   createWordpressPost,
@@ -161,7 +161,8 @@ describe('discoverWordpressRestRoot', () => {
   });
 
   it('falls back to ?rest_route=/ when the Link header is missing or advertises another link', async () => {
-    for (const headers of [{}, { link: '<https://example.com/feed/>; rel="alternate"' }]) {
+    const cases: Array<Record<string, string>> = [{}, { link: '<https://example.com/feed/>; rel="alternate"' }];
+    for (const headers of cases) {
       const { deps } = mockDeps(async () => html('<html></html>', 200, headers));
       const root = await discoverWordpressRestRoot('https://example.com/blog', deps);
       expect(root).toEqual({
@@ -336,7 +337,7 @@ describe('credential and site checks', () => {
     const { deps, calls } = mockDeps(async () =>
       json({
         id: 12,
-        slug: 'alice',
+        slug: 'alice-slug',
         name: 'Alice A',
         avatar_urls: { '24': 'https://example.com/a-24.png', '96': 'https://example.com/a-96.png' },
       }),
@@ -599,12 +600,31 @@ describe('uploadWordpressMedia', () => {
     expect(contentType).toMatch(/^multipart\/form-data; boundary=----PostEngineerWordpress/);
     const boundary = contentType.slice('multipart/form-data; boundary='.length);
     expect(calls[0].options.headers?.['content-disposition']).toBe('attachment; filename="my photo.jpg"');
-    expect(calls[0].options.headers?.['x-wp-alt-text']).toBe('A cover');
+    expect(calls[0].options.headers?.['x-wp-alt-text']).toBeUndefined();
     const body = Buffer.from(calls[0].options.body as Uint8Array).toString('utf8');
     expect(body).toContain(`--${boundary}\r\n`);
+    expect(body).toContain('Content-Disposition: form-data; name="alt_text"\r\n\r\nA cover\r\n');
     expect(body).toContain('Content-Disposition: form-data; name="file"; filename="my photo.jpg"');
     expect(body).toContain('Content-Type: image/jpeg');
     expect(body).toContain('\r\n--' + boundary + '--\r\n');
+  });
+
+  it('does not send alt_text for videos even when altText is provided', async () => {
+    const { deps, calls } = mockDeps(async () => json({ id: 1, source_url: 'https://example.com/a.mp4' }));
+    await uploadWordpressMedia({
+      restRoot: root,
+      username: 'a',
+      applicationPassword: 'b',
+      bytes: new Uint8Array([1]),
+      contentType: 'video/mp4',
+      kind: 'video',
+      altText: 'Video cover',
+      deps,
+    });
+    const body = Buffer.from(calls[0].options.body as Uint8Array).toString('utf8');
+    expect(body).not.toContain('name="alt_text"');
+    expect(body).not.toContain('Video cover');
+    expect(calls[0].options.headers?.['x-wp-alt-text']).toBeUndefined();
   });
 
   it('derives a safe filename when none is sent', async () => {
@@ -687,6 +707,7 @@ describe('uploadWordpressMedia', () => {
       statusCode: 500,
       providerCode: 'rest_upload_failed',
       detail: 'Internal server error',
+      ambiguous: false,
     });
 
     const { deps: rateLimited } = mockDeps(async () =>
@@ -770,12 +791,12 @@ describe('createWordpressPost', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('rejects a successful response missing id or link', async () => {
+  it('rejects a successful response missing id or link as ambiguous', async () => {
     for (const body of [{ id: 1 }, { link: 'https://example.com/x/' }]) {
       const { deps } = mockDeps(async () => json(body));
       await expect(
         createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps }),
-      ).rejects.toMatchObject({ code: 'invalid_response' });
+      ).rejects.toMatchObject({ code: 'invalid_response', ambiguous: true });
     }
   });
 
@@ -787,17 +808,20 @@ describe('createWordpressPost', () => {
       statusCode: 403,
       providerCode: 'rest_cannot_create',
       detail: 'Sorry, you are not allowed to create posts as this user.',
+      ambiguous: false,
     });
 
     const { deps: rejected } = mockDeps(async () => json({ code: 'rest_invalid_param', message: 'Invalid parameter(s): content' }, 422));
     await expect(createWordpressPost({ ...base, deps: rejected })).rejects.toMatchObject({
       code: 'content_rejected',
       statusCode: 422,
+      ambiguous: false,
     });
 
     const { deps: wrongDomain } = mockDeps(async () => html('<html><body>Cloudflare challenge</body></html>', 200));
     await expect(createWordpressPost({ ...base, deps: wrongDomain })).rejects.toMatchObject({
       code: 'rest_disabled',
+      ambiguous: true,
     });
 
     const { deps: timeoutDeps } = mockDeps(async () => {
@@ -814,6 +838,56 @@ describe('createWordpressPost', () => {
     await expect(createWordpressPost({ ...base, deps: networkDeps })).rejects.toMatchObject({
       code: 'network_error',
       ambiguous: true,
+    });
+  });
+
+  it.each([
+    [408, 'server_error'],
+    [500, 'server_error'],
+    [503, 'server_error'],
+  ] as const)('marks a post request that returned HTTP %i as ambiguous', async (status, code) => {
+    const { deps } = mockDeps(async () => json({ code: 'rest_error', message: 'failed' }, status));
+    await expect(createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps })).rejects.toMatchObject({
+      code,
+      statusCode: status,
+      ambiguous: true,
+    });
+  });
+
+  it('marks malformed, non-object and HTML 2xx post responses as ambiguous', async () => {
+    for (const make of [
+      () => new Response('not json', { status: 200 }),
+      () => json([1, 2, 3], 200),
+      () => json(null, 200),
+    ]) {
+      const { deps } = mockDeps(async () => make());
+      await expect(createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps })).rejects.toMatchObject({
+        code: 'invalid_response',
+        ambiguous: true,
+      });
+    }
+    const { deps: htmlDeps } = mockDeps(async () => html('<html><body>challenge</body></html>', 200));
+    await expect(createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps: htmlDeps })).rejects.toMatchObject({
+      code: 'rest_disabled',
+      ambiguous: true,
+    });
+  });
+
+  it('marks a synthetic response-overflow 413 as ambiguous but keeps a real 413 non-ambiguous', async () => {
+    const { deps: overflow } = mockDeps(async () =>
+      new Response(null, { status: 413, headers: { [RESPONSE_OVERFLOW_HEADER]: '1' } }),
+    );
+    await expect(createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps: overflow })).rejects.toMatchObject({
+      code: 'invalid_response',
+      statusCode: 413,
+      ambiguous: true,
+    });
+
+    const { deps: real413 } = mockDeps(async () => json({ code: 'rest_too_large' }, 413));
+    await expect(createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps: real413 })).rejects.toMatchObject({
+      code: 'media_rejected',
+      statusCode: 413,
+      ambiguous: false,
     });
   });
 
@@ -868,6 +942,14 @@ describe('WordPress media capabilities and account limits', () => {
     expect(wordpressMediaIssue({ kind: 'image', contentType: 'image/png', sizeBytes: MAX_IMAGE_UPLOAD_BYTES })).toBeNull();
     expect(wordpressMediaIssue({ kind: 'image', contentType: 'image/gif', sizeBytes: 1000 })).toContain('JPEG or PNG');
     expect(wordpressMediaIssue({ kind: 'image', contentType: 'image/jpeg', sizeBytes: MAX_IMAGE_UPLOAD_BYTES + 1 })).toContain('8 MB');
+    for (const sizeBytes of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(wordpressMediaIssue({ kind: 'image', contentType: 'image/jpeg', sizeBytes })).toContain(
+        'size could not be determined',
+      );
+      expect(wordpressMediaIssue({ kind: 'video', contentType: 'video/mp4', sizeBytes })).toContain(
+        'size could not be determined',
+      );
+    }
 
     expect(wordpressMediaIssue({ kind: 'video', contentType: 'video/mp4', sizeBytes: 1000 })).toBeNull();
     expect(wordpressMediaIssue({ kind: 'video', contentType: 'video/quicktime', sizeBytes: MAX_VIDEO_UPLOAD_BYTES })).toBeNull();

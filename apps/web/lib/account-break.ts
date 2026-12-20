@@ -70,6 +70,31 @@ export function isServerMisconfig(error: unknown): boolean {
   return KEY_MISCONFIG.test(errorText(error));
 }
 
+const WORDPRESS_USER_FACING_CODES: ReadonlySet<string> = new Set([
+  'invalid_url',
+  'insecure_url',
+  'unsafe_host',
+  'port_blocked',
+  'cross_origin_redirect',
+  'invalid_rest_link',
+  'invalid_credential',
+  'permission_denied',
+  'rest_disabled',
+  'content_rejected',
+  'media_rejected',
+  'redirect_not_followed',
+]);
+
+export function isUserFacingWordpressError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const record = error as Record<string, unknown>;
+  return (
+    record.name === 'WordpressError' &&
+    typeof record.code === 'string' &&
+    WORDPRESS_USER_FACING_CODES.has(record.code)
+  );
+}
+
 export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
   const message = errorText(error);
   if (KEY_MISCONFIG.test(message)) return null;

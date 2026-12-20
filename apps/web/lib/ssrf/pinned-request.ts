@@ -2,6 +2,8 @@ import http from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import https from 'node:https';
 
+export const RESPONSE_OVERFLOW_HEADER = 'x-post-engineer-response-overflow';
+
 export interface PinnedRequestOptions {
   method?: string;
   headers?: Readonly<Record<string, string>>;
@@ -102,7 +104,12 @@ export function requestPinned(
           size += chunk.length;
           if (maxBytes !== undefined && size > maxBytes) {
             req.destroy();
-            resolve(new Response(null, { status: 413 }));
+            resolve(
+              new Response(null, {
+                status: 413,
+                headers: { [RESPONSE_OVERFLOW_HEADER]: '1' },
+              }),
+            );
             return;
           }
           chunks.push(chunk);

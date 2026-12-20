@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   loadPersonaBoundAccounts,
@@ -7,6 +7,12 @@ import {
   validateStoredPublishSlot,
 } from '@/lib/publisher/required-fields';
 import { emptyAccountIds, makeSchedule } from './helpers';
+
+const { headStorageObject } = vi.hoisted(() => ({ headStorageObject: vi.fn() }));
+
+vi.mock('@/lib/publisher/store', () => ({
+  createPublisherStore: () => ({ headStorageObject }),
+}));
 
 const slot = {
   title: 'Porto in one minute',
@@ -33,6 +39,38 @@ function boundClient(rows: unknown[], error: unknown = null): SupabaseClient {
   };
   return { from: () => chain } as unknown as SupabaseClient;
 }
+
+function wordpressClient(rows: unknown[], error: unknown = null): SupabaseClient {
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    in: async () => ({ data: rows, error }),
+  };
+  return { from: () => chain } as unknown as SupabaseClient;
+}
+
+const wordpressSlot = {
+  title: 'WordPress image',
+  description: 'Stored image slot',
+  media_kind: 'image',
+  media_ref: 'scheduled-media/user-1/photo.jpg',
+  media_content_type: 'image/jpeg',
+  youtube_tags: null,
+  youtube_privacy: null,
+};
+
+const wordpressScheduleRow = {
+  id: 'sched-wp',
+  user_id: 'user-1',
+  persona_id: null,
+  providers: ['wordpress'],
+  wordpress_account_ids: ['https://example.com:1'],
+  pinterest_board_id: null,
+};
+
+beforeEach(() => {
+  headStorageObject.mockReset();
+});
 
 describe('publishScheduleFromRow', () => {
   it('reads providers, account columns and the pinterest board from a schedule row', () => {
@@ -130,6 +168,49 @@ describe('validateStoredPublishSlot', () => {
 
   it('accepts a complete stored slot', async () => {
     await expect(validateStoredPublishSlot(boundClient([]), slot, scheduleRow)).resolves.toBeUndefined();
+  });
+
+  it('reads the real stored image size before checking WordPress limits', async () => {
+    headStorageObject.mockResolvedValue({ sizeBytes: 1024 });
+    const client = wordpressClient([
+      {
+        provider_account_id: 'https://example.com:1',
+        account_metadata: { limits: { maxUploadBytes: 2 * 1024 * 1024 } },
+      },
+    ]);
+    await expect(validateStoredPublishSlot(client, wordpressSlot, wordpressScheduleRow)).resolves.toBeUndefined();
+    expect(headStorageObject).toHaveBeenCalledWith('uploads', 'scheduled-media/user-1/photo.jpg');
+
+    headStorageObject.mockResolvedValue({ sizeBytes: 3 * 1024 * 1024 });
+    await expect(validateStoredPublishSlot(client, wordpressSlot, wordpressScheduleRow)).rejects.toThrow(
+      /image exceeds the WordPress upload limit of 2 MB/,
+    );
+  });
+
+  it('fails closed for a stored WordPress image missing from storage or with an invalid path', async () => {
+    const client = wordpressClient([{ provider_account_id: 'https://example.com:1', account_metadata: null }]);
+
+    headStorageObject.mockResolvedValue(null);
+    await expect(validateStoredPublishSlot(client, wordpressSlot, wordpressScheduleRow)).rejects.toThrow(
+      /could not be verified in storage/,
+    );
+
+    headStorageObject.mockResolvedValue({ sizeBytes: 0 });
+    await expect(validateStoredPublishSlot(client, wordpressSlot, wordpressScheduleRow)).rejects.toThrow(
+      /could not be verified in storage/,
+    );
+
+    headStorageObject.mockReset();
+    await expect(
+      validateStoredPublishSlot(client, { ...wordpressSlot, media_content_type: '' }, wordpressScheduleRow),
+    ).rejects.toThrow(/content type is missing/);
+    await expect(
+      validateStoredPublishSlot(client, { ...wordpressSlot, media_ref: 'scheduled-media/other/photo.jpg' }, wordpressScheduleRow),
+    ).rejects.toThrow(/storage path is invalid/);
+    await expect(
+      validateStoredPublishSlot(client, wordpressSlot, { ...wordpressScheduleRow, user_id: null }),
+    ).rejects.toThrow(/storage path is invalid/);
+    expect(headStorageObject).not.toHaveBeenCalled();
   });
 });
 

@@ -112,6 +112,7 @@ describe('handleWordpressUpload', () => {
       contentType: 'image/jpeg',
       kind: 'image',
       filename: 'photo.jpg',
+      altText: 'My "Title"',
     });
     expect(Buffer.from(vi.mocked(uploadWordpressMedia).mock.calls[0][0].bytes).equals(JPEG)).toBe(true);
     const post = vi.mocked(createWordpressPost).mock.calls[0][0];
@@ -174,6 +175,7 @@ describe('handleWordpressUpload', () => {
       contentType: expectedType,
       kind: 'video',
     });
+    expect(vi.mocked(uploadWordpressMedia).mock.calls[0][0].altText).toBeUndefined();
     const post = vi.mocked(createWordpressPost).mock.calls[0][0];
     expect(post.featuredMediaId).toBeUndefined();
     expect(post.content).toBe(

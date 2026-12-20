@@ -2,7 +2,11 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 
 import type { MediaKind } from '@/lib/contracts/providers';
 import { WordpressError, type WordpressErrorOptions } from '@/lib/errors';
-import { requestPinned, type PinnedRequestOptions } from '@/lib/ssrf/pinned-request';
+import {
+  RESPONSE_OVERFLOW_HEADER,
+  requestPinned,
+  type PinnedRequestOptions,
+} from '@/lib/ssrf/pinned-request';
 import type { PublicHostLookup } from '@/lib/ssrf/resolve-public-host';
 
 const WORDPRESS_API_REL = 'https://api.w.org/';
@@ -200,7 +204,7 @@ export function parseLinkHeader(value: string): LinkEntry[] {
 
 export function restRootFromLink(siteBase: string, linkValue: string, responseUrl: string): WordpressRestRoot | null {
   const apiLinks = parseLinkHeader(linkValue).filter(
-    (entry) => entry.rel !== null && entry.rel.split(/\s+/).includes(WORDPRESS_API_REL),
+    (entry) => entry.rel !== null && entry.rel.split(/\s+/).some((token) => token === WORDPRESS_API_REL),
   );
   if (apiLinks.length === 0) return null;
   const chosen = apiLinks[0];
@@ -330,6 +334,7 @@ function httpFailureOptions(
   response: Response,
   bodyText: string,
   html: boolean,
+  context: WordpressErrorContext,
 ): { detail: string | undefined; options: WordpressErrorOptions } {
   const body = parseErrorBody(bodyText);
   let rawDetail = bodyText;
@@ -341,6 +346,7 @@ function httpFailureOptions(
   const detail = rawDetail.trim() === '' ? undefined : truncateDetail(rawDetail);
   const providerCode = html || body.code === undefined ? undefined : body.code.slice(0, 80);
   const retryAfter = retryAfterSeconds(response);
+  const ambiguous = context === 'post' && (response.status === 408 || response.status >= 500);
   return {
     detail,
     options: {
@@ -348,6 +354,7 @@ function httpFailureOptions(
       ...(retryAfter === undefined ? {} : { retryAfterSeconds: retryAfter }),
       ...(providerCode === undefined ? {} : { providerCode }),
       ...(detail === undefined ? {} : { detail }),
+      ...(ambiguous ? { ambiguous: true } : {}),
     },
   };
 }
@@ -456,12 +463,23 @@ export function mapHttpFailure(
 ): WordpressError {
   const status = response.status;
   const html = isHtmlResponse(response, bodyText);
-  const { detail, options } = httpFailureOptions(response, bodyText, html);
+  const { detail, options } = httpFailureOptions(response, bodyText, html, context);
   if (status === 401) {
     return new WordpressError(
       'invalid_credential',
       'WordPress rejected the username or Application Password. Check the credentials (remove spaces from the password) and try again.',
       options,
+    );
+  }
+  if (
+    status === 413 &&
+    context === 'post' &&
+    response.headers.get(RESPONSE_OVERFLOW_HEADER) === '1'
+  ) {
+    return new WordpressError(
+      'invalid_response',
+      'WordPress returned a response that was too large to read. The post may still have been created; check WordPress before retrying.',
+      { ...options, ambiguous: true },
     );
   }
   return rejectionFailure(status, context, html, bodyText, detail, options);

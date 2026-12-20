@@ -103,7 +103,7 @@ describe('validatePublishExistingPlan', () => {
     const ids = accountIds({ youtube: ['UC1'] });
     expect(publishExistingInputPlanFailure(base, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')).toBeNull();
     const imageProviderIds = accountIds({ instagram: ['ig-1'] });
-    const image = { ...base, media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const, publishing: { ...base.publishing, providers: ['instagram'] } };
+    const image: PublishExistingRequest = { ...base, media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' }, publishing: { ...base.publishing, providers: ['instagram'] } };
     expect(publishExistingInputPlanFailure(image, 'user-1', '33333333-3333-4333-8333-333333333333', imageProviderIds, 'POST /x')).toBeNull();
     expect(publishExistingInputPlanFailure({ ...base, media: image.media }, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
     const blank = { ...base, description: ' ' };

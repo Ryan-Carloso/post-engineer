@@ -126,6 +126,9 @@ export function productMediaLimitBytes(kind: MediaKind): number {
 }
 
 export function wordpressMediaIssue(input: WordpressMediaInput): string | null {
+  if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0) {
+    return 'media: WordPress media size could not be determined';
+  }
   const limits = parseWordpressAccountLimits(input.accountMetadata);
   if (limits.allowedMediaKinds !== undefined && !limits.allowedMediaKinds.includes(input.kind)) {
     return `media: this WordPress site only accepts ${limits.allowedMediaKinds.join(' or ')} media`;
@@ -180,6 +183,7 @@ function multipartBody(input: {
   filename: string;
   contentType: string;
   bytes: Uint8Array;
+  altText?: string;
 }): { body: Buffer; contentType: string; disposition: string } {
   const boundary = `----PostEngineerWordpress${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
   const safeFilename = input.filename.replace(/["\r\n]/g, '');
@@ -190,8 +194,20 @@ function multipartBody(input: {
     'utf8',
   );
   const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+  const parts: Buffer[] = [];
+  if (input.altText !== undefined && input.altText !== '') {
+    parts.push(
+      Buffer.from(
+        `--${boundary}\r\n` +
+          `Content-Disposition: form-data; name="alt_text"\r\n\r\n` +
+          `${input.altText}\r\n`,
+        'utf8',
+      ),
+    );
+  }
+  parts.push(head, Buffer.from(input.bytes), tail);
   return {
-    body: Buffer.concat([head, Buffer.from(input.bytes), tail]),
+    body: Buffer.concat(parts),
     contentType: `multipart/form-data; boundary=${boundary}`,
     disposition: `attachment; filename="${safeFilename}"`,
   };
@@ -221,6 +237,9 @@ export async function uploadWordpressMedia(input: {
     filename,
     contentType: input.contentType,
     bytes: input.bytes,
+    ...(input.kind === 'image' && input.altText !== undefined && input.altText !== ''
+      ? { altText: input.altText }
+      : {}),
   });
   const url = endpointUrl(input.restRoot, 'wp/v2/media');
   const result = await pinnedWordpressFetch(
@@ -231,7 +250,6 @@ export async function uploadWordpressMedia(input: {
         authorization: wordpressAuthHeader(input.username, input.applicationPassword),
         'content-type': multipart.contentType,
         'content-disposition': multipart.disposition,
-        ...(input.altText === undefined || input.altText === '' ? {} : { 'x-wp-alt-text': input.altText }),
       },
       body: multipart.body,
       timeoutMs: resolvedDeps.uploadTimeoutMs,
@@ -307,7 +325,7 @@ export async function createWordpressPost(input: {
     throw new WordpressError(
       'invalid_response',
       'WordPress did not return the published post id and link.',
-      { statusCode: 200 },
+      { statusCode: 200, ambiguous: true },
     );
   }
   return { id, link };

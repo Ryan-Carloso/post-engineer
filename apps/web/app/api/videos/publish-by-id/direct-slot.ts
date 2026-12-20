@@ -186,6 +186,7 @@ export async function queueDirectPublish(
     try {
       await assertWordpressAccountConstraints(
         deps.supabase,
+        userId,
         'wordpress',
         input.accountIds,
         mediaConstraintFactsFromUpload(row),
