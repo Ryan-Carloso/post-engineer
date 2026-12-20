@@ -141,8 +141,8 @@ export async function listPersonaBibleVersions(
     if (version instanceof NextResponse) return version;
     versions.push(version);
   }
-  const last = versions.at(-1);
-  const nextBefore = data.length > query.limit && last !== undefined ? last.version : null;
+  const oldestReturned = versions.at(-1);
+  const nextBefore = data.length > query.limit && oldestReturned !== undefined ? oldestReturned.version : null;
   return { versions, nextBefore };
 }
 
