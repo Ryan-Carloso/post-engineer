@@ -8998,7 +8998,7 @@
                           "viewsLift": {
                             "type": "number",
                             "nullable": true,
-                            "description": "Views divided by the median views of the persona's other published posts among the last 30; null with fewer than 5 of them."
+                            "description": "YouTube views in the 7d window divided by the median 7d YouTube views of the persona's other published posts among the last 30; null without a 7d reading or with fewer than 5 other posts that have one."
                           }
                         },
                         "required": [

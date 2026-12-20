@@ -1,6 +1,7 @@
 import {
   PERSONA_CONTEXT_DESCRIPTION_MAX_CHARS,
   PERSONA_CONTEXT_LIFT_BASELINE_POSTS,
+  PERSONA_CONTEXT_LIFT_WINDOW,
   PERSONA_CONTEXT_MEMORY_LIMIT,
   PERSONA_CONTEXT_POST_LIMIT,
   PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS,
@@ -53,7 +54,7 @@ export function personaMemoryOperationSchemas({ success, object, str }) {
       averageViewPercentage: nullableNumber,
       viewsLift: {
         ...nullableNumber,
-        description: `Views divided by the median views of the persona's other published posts among the last ${PERSONA_CONTEXT_LIFT_BASELINE_POSTS}; null with fewer than 5 of them.`,
+        description: `YouTube views in the ${PERSONA_CONTEXT_LIFT_WINDOW} window divided by the median ${PERSONA_CONTEXT_LIFT_WINDOW} YouTube views of the persona's other published posts among the last ${PERSONA_CONTEXT_LIFT_BASELINE_POSTS}; null without a ${PERSONA_CONTEXT_LIFT_WINDOW} reading or with fewer than 5 other posts that have one.`,
       },
     },
     [

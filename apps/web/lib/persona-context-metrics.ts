@@ -1,11 +1,17 @@
 import { z } from 'zod';
 import { MIN_COMPARED_VIDEOS, liftAgainstOthers } from '@/lib/experiments/prompt-comparison';
+import { PERSONA_CONTEXT_LIFT_WINDOW } from '@/lib/contracts/persona-memory';
+import type { MetricsWindow } from '@/lib/contracts/metrics';
+
+export const LIFT_METRICS_WINDOW: MetricsWindow = PERSONA_CONTEXT_LIFT_WINDOW;
+export const LIFT_PROVIDER = 'youtube';
 
 export const ContextMetricRowSchema = z.object({
   post_id: z.string().min(1),
   provider: z.string(),
   account_id: z.string(),
   external_id: z.string(),
+  metrics_window: z.string().min(1),
   views: z.number().nullable(),
   likes: z.number().nullable(),
   comments: z.number().nullable(),
@@ -86,6 +92,10 @@ export function totalsByPost(rows: readonly ContextMetricRow[]): Map<string, Con
       return [postId, { ...total, averageViewPercentage: averageViewPercentage === undefined ? null : averageViewPercentage }];
     }),
   );
+}
+
+export function liftViewsByPost(rows: readonly ContextMetricRow[]): Map<string, ContextPostTotals> {
+  return totalsByPost(rows.filter((row) => row.metrics_window === LIFT_METRICS_WINDOW && row.provider === LIFT_PROVIDER));
 }
 
 export function viewsLiftFor(

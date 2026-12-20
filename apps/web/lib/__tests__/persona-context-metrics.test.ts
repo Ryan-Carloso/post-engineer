@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_COMPARED_VIDEOS } from '@/lib/experiments/prompt-comparison';
-import { totalsByPost, viewsLiftFor, type ContextMetricRow } from '../persona-context-metrics';
+import { liftViewsByPost, totalsByPost, viewsLiftFor, type ContextMetricRow } from '../persona-context-metrics';
 
 function row(postId: string, fields: Partial<ContextMetricRow>): ContextMetricRow {
   return {
@@ -8,6 +8,7 @@ function row(postId: string, fields: Partial<ContextMetricRow>): ContextMetricRo
     provider: 'youtube',
     account_id: 'a1',
     external_id: `v-${postId}`,
+    metrics_window: '7d',
     views: null,
     likes: null,
     comments: null,
@@ -45,5 +46,28 @@ describe('viewsLiftFor', () => {
     const totals = totalsByPost([row('p1', { views: 1000 }), ...others.slice(1)]);
     expect(viewsLiftFor('p1', baseline, totals)).toBeNull();
     expect(viewsLiftFor('p9', baseline, totalsByPost(others))).toBeNull();
+  });
+
+  it('compares readings of the lift window on YouTube only', () => {
+    const totals = liftViewsByPost([
+      row('p1', { views: 1000 }),
+      row('p1', { metrics_window: '28d', external_id: 'v-p1-late', views: 9000 }),
+      row('p1', { provider: 'instagram', external_id: 'm1', views: 5000 }),
+      ...others,
+    ]);
+    expect(viewsLiftFor('p1', baseline, totals)).toBeCloseTo(3.33, 5);
+  });
+
+  it('has no lift when the post only has a 24h reading and the baseline only 28d readings', () => {
+    const totals = liftViewsByPost([
+      row('p1', { metrics_window: '24h', views: 1000 }),
+      ...others.map((entry) => ({ ...entry, metrics_window: '28d' })),
+    ]);
+    expect(viewsLiftFor('p1', baseline, totals)).toBeNull();
+  });
+
+  it('counts only baseline posts with a reading in the lift window', () => {
+    const totals = liftViewsByPost([row('p1', { views: 1000 }), ...others.slice(1), row('o0', { metrics_window: '24h', views: 100 })]);
+    expect(viewsLiftFor('p1', baseline, totals)).toBeNull();
   });
 });

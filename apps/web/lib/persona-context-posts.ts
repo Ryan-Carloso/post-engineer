@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import {
   PERSONA_CONTEXT_DESCRIPTION_MAX_CHARS,
   PERSONA_CONTEXT_LIFT_BASELINE_POSTS,
+  PERSONA_CONTEXT_METRIC_ROW_CAP,
   PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS,
   type PersonaContextPost,
 } from '@/lib/contracts/persona-memory';
@@ -15,7 +16,16 @@ import { youtubeThumbnailUrl } from '@/lib/publish-embed';
 import { resolveCustomThumbnailUrl } from '@/lib/post-detail-media';
 import { loadPostThumbnailTags } from '@/lib/post-thumbnail-tags';
 import { loadPostsSpokenText } from '@/lib/post-captions/spoken-text';
-import { ContextMetricRowSchema, totalsByPost, viewsLiftFor, type ContextMetricRow } from '@/lib/persona-context-metrics';
+import {
+  ContextMetricRowSchema,
+  LIFT_METRICS_WINDOW,
+  LIFT_PROVIDER,
+  liftViewsByPost,
+  totalsByPost,
+  viewsLiftFor,
+  type ContextMetricRow,
+  type ContextPostTotals,
+} from '@/lib/persona-context-metrics';
 
 const ContextPostRowSchema = z.object({
   id: z.string().min(1),
@@ -56,6 +66,7 @@ async function baselinePostIds(supabase: SupabaseClient, userId: string, schedul
     .eq('user_id', userId)
     .eq('status', 'published')
     .in('schedule_id', scheduleIds)
+    .not('published_at', 'is', null)
     .order('published_at', { ascending: false })
     .limit(PERSONA_CONTEXT_LIFT_BASELINE_POSTS);
   const rows = IdRowsSchema.safeParse(baseline.data);
@@ -66,18 +77,53 @@ async function baselinePostIds(supabase: SupabaseClient, userId: string, schedul
   return rows.data.map((row) => row.id);
 }
 
-async function readMetrics(supabase: SupabaseClient, userId: string, postIds: string[]): Promise<ContextMetricRow[]> {
-  const metrics = await supabase
-    .from('post_metrics')
-    .select('post_id, provider, account_id, external_id, views, likes, comments, average_view_percentage, collected_at')
-    .eq('user_id', userId)
-    .in('post_id', postIds);
-  const rows = z.array(ContextMetricRowSchema).safeParse(metrics.data);
-  if (metrics.error || !rows.success) {
-    logger.error('[persona-context] metrics lookup failed', { code: metrics.error?.code });
-    return [];
-  }
+const METRIC_COLUMNS = 'post_id, provider, account_id, external_id, metrics_window, views, likes, comments, average_view_percentage, collected_at';
+
+function parseMetricRows(result: { data: unknown; error: { code?: string; message: string } | null }, what: string): ContextMetricRow[] {
+  if (result.error) throw new Error(`${what} read failed: ${result.error.message}`);
+  const rows = z.array(ContextMetricRowSchema).safeParse(result.data);
+  if (!rows.success) throw new Error(`${what} returned an unexpected shape: ${z.prettifyError(rows.error)}`);
   return rows.data;
+}
+
+async function readPostMetrics(supabase: SupabaseClient, userId: string, postIds: string[]): Promise<ContextMetricRow[]> {
+  const result = await supabase
+    .from('post_metrics')
+    .select(METRIC_COLUMNS)
+    .eq('user_id', userId)
+    .in('post_id', postIds)
+    .order('collected_at', { ascending: false })
+    .order('id', { ascending: true })
+    .limit(PERSONA_CONTEXT_METRIC_ROW_CAP + 1);
+  const rows = parseMetricRows(result, 'post metrics');
+  if (rows.length > PERSONA_CONTEXT_METRIC_ROW_CAP) {
+    throw new Error(`post metrics exceeded ${PERSONA_CONTEXT_METRIC_ROW_CAP} rows for ${postIds.length} posts`);
+  }
+  return rows;
+}
+
+async function readLiftViews(
+  supabase: SupabaseClient,
+  userId: string,
+  personaId: string,
+  postIds: string[],
+): Promise<Map<string, ContextPostTotals> | null> {
+  const result = await supabase
+    .from('post_metrics')
+    .select(METRIC_COLUMNS)
+    .eq('user_id', userId)
+    .eq('metrics_window', LIFT_METRICS_WINDOW)
+    .eq('provider', LIFT_PROVIDER)
+    .in('post_id', postIds)
+    .order('collected_at', { ascending: false })
+    .order('id', { ascending: true })
+    .limit(PERSONA_CONTEXT_METRIC_ROW_CAP + 1);
+  const rows = parseMetricRows(result, 'lift metrics');
+  if (rows.length > PERSONA_CONTEXT_METRIC_ROW_CAP) {
+    logger.warn('[persona-context] lift metrics truncated, lift left empty', { personaId, cap: PERSONA_CONTEXT_METRIC_ROW_CAP });
+    return null;
+  }
+  return liftViewsByPost(rows);
 }
 
 function thumbnailUrlFor(supabase: SupabaseClient, userId: string, row: ContextPostRow): Promise<string | null> {
@@ -114,8 +160,9 @@ export async function recentPersonaPosts(
   const baseline = await baselinePostIds(supabase, userId, scheduleIds);
   if (baseline === null) return null;
   try {
-    const [metrics, tags, spoken, thumbnails] = await Promise.all([
-      readMetrics(supabase, userId, [...new Set([...postIds, ...baseline])]),
+    const [metrics, liftViews, tags, spoken, thumbnails] = await Promise.all([
+      readPostMetrics(supabase, userId, postIds),
+      readLiftViews(supabase, userId, personaId, [...new Set([...postIds, ...baseline])]),
       loadPostThumbnailTags(supabase, postIds),
       loadPostsSpokenText(supabase, postIds, now),
       Promise.all(rows.map((row) => thumbnailUrlFor(supabase, userId, row))),
@@ -139,7 +186,7 @@ export async function recentPersonaPosts(
         spokenText: caption === undefined ? null : excerpt(caption.text, PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS),
         scriptMismatch: caption === undefined ? null : caption.scriptMismatch,
         averageViewPercentage: total === undefined ? null : total.averageViewPercentage,
-        viewsLift: row.status === 'published' ? viewsLiftFor(row.id, baseline, totals) : null,
+        viewsLift: row.status === 'published' && liftViews !== null ? viewsLiftFor(row.id, baseline, liftViews) : null,
       };
     });
   } catch (error) {

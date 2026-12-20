@@ -24,11 +24,13 @@ import {
   PERSONA_CONTEXT_DESCRIPTION_MAX_CHARS,
   PERSONA_CONTEXT_LIFT_BASELINE_POSTS,
   PERSONA_CONTEXT_MEMORY_LIMIT,
+  PERSONA_CONTEXT_METRIC_ROW_CAP,
   PERSONA_CONTEXT_POST_LIMIT,
   PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS,
   PersonaContextResponseSchema,
 } from '@/lib/contracts/persona-memory';
 import { fakeSupabase, opArgs, type FakeCall, type FakeResult } from '../../__tests__/fake-supabase';
+import { logger } from '@/lib/logger';
 
 const USER_ID = 'user-uuid-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
@@ -58,12 +60,14 @@ type TableName =
   | 'scheduled_posts'
   | 'baseline_posts'
   | 'post_metrics'
+  | 'lift_metrics'
   | 'post_thumbnail_tags'
   | 'post_captions';
 type Tables = Partial<Record<TableName, FakeResult>>;
 
 function tableOf(call: FakeCall): TableName {
   if (call.table === 'scheduled_posts' && opArgs(call, 'select')[0]?.[0] === 'id') return 'baseline_posts';
+  if (call.table === 'post_metrics' && opArgs(call, 'eq').some(([column]) => column === 'metrics_window')) return 'lift_metrics';
   return call.table as TableName;
 }
 
@@ -106,6 +110,7 @@ function setup(tables: Tables = {}) {
         metric(POST_A, { provider: 'instagram', account_id: 'a2', external_id: 'm1', views: 50, likes: 5, comments: 2 }),
       ],
     },
+    lift_metrics: { data: [] },
   };
   const { client, calls } = fakeSupabase((call: FakeCall) => ({ ...defaults, ...tables })[tableOf(call)]);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -122,6 +127,7 @@ function metric(postId: string, fields: Record<string, unknown>) {
     provider: 'youtube',
     account_id: 'a1',
     external_id: 'v1',
+    metrics_window: '7d',
     views: null,
     likes: null,
     comments: null,
@@ -214,7 +220,7 @@ describe('GET /api/persona/context', () => {
         ],
       },
       baseline_posts: { data: [{ id: POST_A }, ...BASELINE.map((post) => ({ id: post.id }))] },
-      post_metrics: {
+      lift_metrics: {
         data: [metric(POST_A, { views: 600 }), ...BASELINE.map((post) => metric(post.id, { external_id: post.id, views: post.views }))],
       },
       post_thumbnail_tags: { data: [{ scheduled_post_id: POST_A, tags: TAGS, source: 'owner', updated_at: '2026-12-06T10:00:00Z' }] },
@@ -246,7 +252,7 @@ describe('GET /api/persona/context', () => {
   it('leaves the lift empty with fewer than the compared minimum of other published posts', async () => {
     setup({
       baseline_posts: { data: [{ id: POST_A }, ...BASELINE.slice(1).map((post) => ({ id: post.id }))] },
-      post_metrics: {
+      lift_metrics: {
         data: [metric(POST_A, { views: 600 }), ...BASELINE.map((post) => metric(post.id, { external_id: post.id, views: post.views }))],
       },
     });
@@ -273,10 +279,54 @@ describe('GET /api/persona/context', () => {
     expect(calls.some((call) => call.table === 'scheduled_posts')).toBe(false);
   });
 
-  it('keeps the posts without metrics when the metrics read fails', async () => {
-    setup({ post_metrics: { error: { code: '57014', message: 'timeout' } } });
+  it('reads the lift from the fixed window on YouTube only, from published posts with a publish time', async () => {
+    const { calls } = setup();
+    await GET(request());
+    const lift = calls.find((call) => tableOf(call) === 'lift_metrics') as FakeCall;
+    expect(opArgs(lift, 'eq')).toEqual(expect.arrayContaining([['metrics_window', '7d'], ['provider', 'youtube']]));
+    expect(opArgs(lift, 'limit')).toEqual([[PERSONA_CONTEXT_METRIC_ROW_CAP + 1]]);
+    const totals = calls.find((call) => tableOf(call) === 'post_metrics') as FakeCall;
+    expect(opArgs(totals, 'limit')).toEqual([[PERSONA_CONTEXT_METRIC_ROW_CAP + 1]]);
+    const baseline = calls.find((call) => tableOf(call) === 'baseline_posts') as FakeCall;
+    expect(opArgs(baseline, 'not')).toEqual([['published_at', 'is', null]]);
+  });
+
+  it('leaves the lift empty when the post has no reading in the lift window', async () => {
+    setup({
+      baseline_posts: { data: [{ id: POST_A }, ...BASELINE.map((post) => ({ id: post.id }))] },
+      lift_metrics: {
+        data: [
+          metric(POST_A, { metrics_window: '24h', views: 600 }),
+          ...BASELINE.map((post) => metric(post.id, { external_id: post.id, views: post.views })),
+        ],
+      },
+    });
     const body = PersonaContextResponseSchema.parse(await (await GET(request())).json());
-    expect(body.recentPosts.map((post) => post.views)).toEqual([null, null]);
+    expect(body.recentPosts[0]?.viewsLift).toBeNull();
+  });
+
+  it('leaves the lift empty and logs when the lift readings pass the row cap', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    setup({
+      baseline_posts: { data: [{ id: POST_A }, ...BASELINE.map((post) => ({ id: post.id }))] },
+      lift_metrics: {
+        data: [
+          metric(POST_A, { views: 600 }),
+          ...BASELINE.map((post) => metric(post.id, { external_id: post.id, views: post.views })),
+          ...Array.from({ length: PERSONA_CONTEXT_METRIC_ROW_CAP - BASELINE.length }, (_, index) =>
+            metric('filler-post', { external_id: `f${index}`, views: 1 }),
+          ),
+        ],
+      },
+    });
+    const body = PersonaContextResponseSchema.parse(await (await GET(request())).json());
+    expect(body.recentPosts[0]?.viewsLift).toBeNull();
+    expect(warn).toHaveBeenCalledWith('[persona-context] lift metrics truncated, lift left empty', expect.objectContaining({ cap: PERSONA_CONTEXT_METRIC_ROW_CAP }));
+  });
+
+  it('answers 500 when the post metrics pass the row cap', async () => {
+    setup({ post_metrics: { data: Array.from({ length: PERSONA_CONTEXT_METRIC_ROW_CAP + 1 }, (_, index) => metric(POST_A, { external_id: `v${index}` })) } });
+    expect((await GET(request())).status).toBe(500);
   });
 
   it('answers 404 for an unknown persona and 400 without personaId', async () => {
@@ -286,7 +336,7 @@ describe('GET /api/persona/context', () => {
     expect((await GET(request(null))).status).toBe(400);
   });
 
-  it.each(['persona_memories', 'schedules', 'scheduled_posts', 'baseline_posts', 'post_thumbnail_tags', 'post_captions', 'personas'] as const)('answers 500 when %s fails', async (table) => {
+  it.each(['persona_memories', 'schedules', 'scheduled_posts', 'baseline_posts', 'post_metrics', 'lift_metrics', 'post_thumbnail_tags', 'post_captions', 'personas'] as const)('answers 500 when %s fails', async (table) => {
     setup({ [table]: { error: { code: '57014', message: 'timeout' } } });
     expect((await GET(request())).status).toBe(500);
   });
