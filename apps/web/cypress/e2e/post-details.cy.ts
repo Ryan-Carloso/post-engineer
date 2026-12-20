@@ -135,7 +135,7 @@ describe('Post details page', () => {
     cy.contains('button', /Editar primeiro comentário|Edit first comment/).should('not.exist');
     cy.get('#slot-title').scrollIntoView().clear().type('Updated E2E title');
     cy.contains(/Alterações por guardar|Unsaved changes/).should('be.visible');
-    cy.contains('button', /Salvar|Save/).click();
+    cy.contains('button', /^Salvar$|^Save$/).click();
 
     cy.wait('@updateTitle').its('request.body').should('deep.equal', {
       title: 'Updated E2E title',
@@ -257,7 +257,7 @@ describe('Failed post recovery', () => {
 
     cy.contains('button', /Tentar de novo|Try again/).should('be.enabled');
     cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().click();
-    cy.contains('button', /Salvar|Save/).should('not.exist');
+    cy.contains('button', /^Salvar$|^Save$/).should('not.exist');
     cy.contains('button', /Tentar de novo|Try again/).should('be.enabled');
     cy.get('#slot-first-comment').clear().type('Fixed E2E comment');
     cy.contains('button', /Tentar de novo|Try again/).should('be.enabled').click();
