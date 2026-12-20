@@ -6,6 +6,11 @@ import { RUMBLE_TITLE_MAX_LENGTH } from '@/lib/rumble';
 import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
 import { THREADS_TEXT_MAX_CHARS } from '@/lib/threads';
 import { truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
+import {
+  MASTODON_DEFAULT_TEXT_LIMITS,
+  mastodonTextFits,
+  type MastodonTextLimits,
+} from '@/lib/mastodon-text';
 import type { PublishSchedule } from '@/lib/publisher/types';
 
 const YOUTUBE_TITLE_MAX_CHARS = 100;
@@ -32,10 +37,10 @@ export function fieldForPlanError(message: string): string {
   if (message.includes('description')) return 'description';
   if (message.includes('tag')) return 'tags';
   if (message.includes('board')) return 'publishing.pinterestBoardId';
+  if (message.includes('media')) return 'media';
   if (message.includes('account')) return 'publishing.accounts';
   if (message.includes('provider')) return 'publishing.providers';
   if (message.includes('title')) return 'title';
-  if (message.includes('media')) return 'media';
   return 'publishing';
 }
 
@@ -53,6 +58,7 @@ interface PlanContext {
   schedule: PublishSchedule;
   accountIds: string[];
   youtube: YoutubePublishOptions;
+  mastodonLimits: Record<string, MastodonTextLimits>;
 }
 
 interface YoutubeChoice {
@@ -135,6 +141,19 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     },
   },
   telegram: accountsSpec('telegram', (ctx) => [['caption', truncateChars(ctx.copy, TELEGRAM_CAPTION_MAX_LENGTH)]]),
+  mastodon: {
+    fields: (ctx) => [['caption', ctx.copy]],
+    validate: (ctx) => {
+      validateAccounts('mastodon', ctx);
+      for (const accountId of ctx.accountIds) {
+        const limits = ctx.mastodonLimits[accountId] ?? MASTODON_DEFAULT_TEXT_LIMITS;
+        ensure(
+          mastodonTextFits(ctx.copy, limits),
+          `mastodon publish description exceeds the ${limits.maxCharacters}-character limit for account ${accountId}`,
+        );
+      }
+    },
+  },
 };
 
 export function buildProviderPlan(
@@ -144,6 +163,7 @@ export function buildProviderPlan(
   description: string,
   onlyAccounts: readonly string[] | null = null,
   youtube: YoutubeChoice = {},
+  mastodonLimits: Record<string, MastodonTextLimits> = {},
 ): ProviderPlan {
   const copy = description.trim();
   if (copy === '') throw new PublishPlanError('slot has no video description: the agent must send one');
@@ -156,6 +176,7 @@ export function buildProviderPlan(
     schedule,
     accountIds,
     youtube: youtubePublishOptions(title, youtube.tags, youtube.privacy),
+    mastodonLimits,
   };
   const spec = PROVIDER_SPECS[provider];
   spec.validate(ctx);
@@ -172,13 +193,14 @@ export function validatePublishPlan(
   description: string,
   boundAccounts: Record<string, string[]> | null,
   youtube: YoutubeChoice = {},
+  mastodonLimits: Record<string, MastodonTextLimits> = {},
 ): void {
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
   for (const provider of schedule.providers) {
     if (!(SOCIAL_PROVIDERS as readonly string[]).includes(provider)) {
       throw new PublishPlanError(`unsupported publish provider: ${provider}`);
     }
-    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube);
+    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube, mastodonLimits);
     if (boundAccounts === null) continue;
     const bound = boundAccounts[provider] ?? [];
     for (const accountId of plan.accountIds) {

@@ -33,7 +33,7 @@ describe('presentSlotDetail', () => {
         threespeakAccountIds: [],
         rumbleAccountIds: [],
         fanvueAccountIds: [],
-        telegramAccountIds: [],
+        telegramAccountIds: [], mastodonAccountIds: [],
         timezone: 'UTC',
         publishMode: 'scheduled' as const,
       },

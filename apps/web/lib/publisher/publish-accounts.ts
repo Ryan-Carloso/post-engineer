@@ -3,6 +3,7 @@ import { runNativeEvents } from '@/lib/publisher/native-events';
 import { indexOutcomes, outcomeKey } from '@/lib/publisher/outcomes';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
+import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import type { PublishContentInput, PublishContentResult } from '@/lib/upload/publish-content';
 import { slotPublishScopeKey } from '@/lib/upload/ledger-contract';
@@ -72,6 +73,7 @@ export interface PublishAccountsInput {
   syncAlarm?: () => Promise<unknown>;
   renewLedger?: RenewLedger;
   track?: (event: string, properties: Record<string, unknown>) => void;
+  mastodonLimits?: MastodonTextLimitsByAccount;
 }
 
 export interface NativeUploadTarget {
@@ -180,6 +182,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     ...(input.syncAlarm === undefined ? {} : { syncAlarm: input.syncAlarm }),
     ...(input.renewLedger === undefined ? {} : { renewLedger: input.renewLedger }),
     ...(input.track === undefined ? {} : { track: input.track }),
+    ...(input.mastodonLimits === undefined ? {} : { mastodonLimits: input.mastodonLimits }),
   };
 
   if (await nativeExpired(input, persistOutcomes)) {

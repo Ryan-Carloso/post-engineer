@@ -79,6 +79,12 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
       'Only you can fix it.'
     );
   }
+  if (code === 'endpoint_unavailable') {
+    return (
+      `${label} did not publish because its API address is unavailable or refused publishing. ` +
+      'Check the account instance URL or reconnect the account.'
+    );
+  }
   if (code === 'account_suspended') {
     return (
       `${label} account is suspended, so this post did not publish. ` +
@@ -103,6 +109,7 @@ function failureNotice(provider: string, code: string, stored: string, exhausted
 function presentedRequiresUser(code: string, stored: unknown): boolean {
   if (code === 'publish_unknown') return true;
   if (code === 'content_rejected') return true;
+  if (code === 'endpoint_unavailable') return true;
   if (code === 'account_suspended' || code === 'insufficient_scopes') return true;
   if (code === 'access_lapsed_removed' || code === 'access_lapsed_kept') return true;
   return stored === true && isUserActionCode(code);
@@ -148,7 +155,8 @@ function presentedFailure(row: Record<string, unknown>): PresentedFailure | null
   const requiresUser = presentedRequiresUser(code, row.requiresUser);
   const userNotice =
     requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
-  const detail = scrubSecretValues(textOf(row.error));
+  const rawDetail = textOf(row.detail) !== '' ? textOf(row.detail) : textOf(row.error);
+  const detail = scrubSecretValues(rawDetail);
   const failure: PublishProviderFailure = { provider, accountId, code, status: retryingUploadLimit ? 'retrying' : 'failed', requiresUser, notice };
   if (detail !== '') failure.detail = detail;
   return { key: `${provider}:${accountId}:${code}`, userNotice, failure };

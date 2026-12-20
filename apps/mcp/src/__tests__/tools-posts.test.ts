@@ -73,7 +73,7 @@ const SLOT_DETAIL = {
     threespeakAccountIds: [],
     rumbleAccountIds: [],
     fanvueAccountIds: [],
-    telegramAccountIds: [],
+    telegramAccountIds: [], mastodonAccountIds: [],
     timezone: 'UTC',
     publishMode: 'scheduled',
   },

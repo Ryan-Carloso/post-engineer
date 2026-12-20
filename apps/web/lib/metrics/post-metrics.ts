@@ -138,6 +138,7 @@ const TARGET_EXTRACTORS: Record<MeasuredProvider, (record: Record<string, unknow
   rumble: (record) => readString(record, 'postId'),
   fanvue: (record) => readString(record, 'postId'),
   telegram: (record) => readString(record, 'postId'),
+  mastodon: (record) => readString(record, 'postId'),
 };
 
 function isMeasuredProvider(value: unknown): value is MeasuredProvider {

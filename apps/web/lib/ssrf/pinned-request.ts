@@ -5,6 +5,7 @@ import https from 'node:https';
 export interface PinnedRequestOptions {
   method?: string;
   headers?: Readonly<Record<string, string>>;
+  body?: string | Uint8Array;
   timeoutMs: number;
   maxBytes?: number;
 }
@@ -52,12 +53,22 @@ export function requestPinned(
   const parsed = new URL(url);
   const transport = parsed.protocol === 'https:' ? https : http;
   const method = options.method ?? 'GET';
+  const body =
+    options.body === undefined
+      ? undefined
+      : typeof options.body === 'string'
+        ? Buffer.from(options.body, 'utf8')
+        : Buffer.from(options.body);
+  const headers: Record<string, string> = { ...options.headers };
+  if (body !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === 'content-length')) {
+    headers['Content-Length'] = String(body.length);
+  }
   return new Promise((resolve, reject) => {
     const req = transport.request(
       parsed,
       {
         method,
-        headers: options.headers,
+        headers,
         lookup: pinnedLookup(addresses),
       },
       (incoming) => {
@@ -92,10 +103,11 @@ export function requestPinned(
       },
     );
     const deadline = setTimeout(() => {
-      req.destroy(new Error('timeout'));
+      req.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }));
     }, options.timeoutMs);
     req.on('close', () => clearTimeout(deadline));
     req.on('error', reject);
+    if (body !== undefined) req.write(body);
     req.end();
   });
 }

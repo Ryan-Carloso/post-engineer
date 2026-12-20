@@ -13,6 +13,7 @@ import {
   InstagramAccountsSection,
   KickAccountsSection,
   LinkedinAccountsSection,
+  MastodonAccountsSection,
   PinterestAccountsSection,
   RumbleAccountsSection,
   TelegramAccountsSection,
@@ -42,6 +43,7 @@ export default function AccountsPage(): ReactNode {
           <ThreespeakAccountsSection />
           <RumbleAccountsSection />
           <TelegramAccountsSection />
+          <MastodonAccountsSection />
         </main>
       </DeferredLoading>
     </AccountsFrame>

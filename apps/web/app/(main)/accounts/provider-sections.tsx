@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
 import { ProviderIcon } from '@/components/provider-icon';
-import { KeyConnectDialog } from '@/components/ui/social-accounts-section';
+import { KeyConnectDialog, MastodonConnectDialog } from '@/components/ui/social-accounts-section';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import {
   useBlueskyAccountsQuery,
@@ -14,6 +14,7 @@ import {
   useThreespeakAccountsQuery,
   useYouTubeAccountsQuery,
 } from '@/lib/api';
+import { useMastodonAccountsQuery } from '@/lib/social-accounts-queries';
 import type { AccountProvider, DirectConnectProvider, OAuthConnectProvider } from '@/lib/contracts/providers';
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
@@ -31,9 +32,11 @@ import { useFacebookOAuth } from '@/lib/oauth/facebook-handler';
 import { usePinterestOAuth } from '@/lib/oauth/pinterest-handler';
 import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
 import { useKickOAuth } from '@/lib/oauth/kick-handler';
+import { useMastodonOAuth } from '@/lib/oauth/mastodon-handler';
 import { ProviderAccountsSection, storedLabelOrigin, storedName, type AccountListQuery, type StoredNameAccount } from './provider-accounts-section';
 import { useKeyConnect } from './use-key-connect';
 import { useOAuthConnect } from './use-oauth-connect';
+import { mastodonHandle } from '@/lib/mastodon-text';
 
 export function YoutubeAccountsSection(): ReactNode {
   const oauth = useYouTubeOAuth();
@@ -235,6 +238,70 @@ export function ThreespeakAccountsSection(): ReactNode {
         ? t('accounts.threespeakCredentialRejected')
         : t('accounts.threespeakConnectError')}
       renderAccount={(account, onDisconnect, show) => <AccountCard key={account.recordId} type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
+    />
+  );
+}
+
+export function MastodonAccountsSection(): ReactNode {
+  const { t } = useI18n();
+  const oauth = useMastodonOAuth();
+  const [open, setOpen] = useState(false);
+  const [instance, setInstance] = useState('');
+  const query = useMastodonAccountsQuery();
+  const close = (): void => {
+    if (oauth.isLoading) return;
+    setOpen(false);
+  };
+  const submit = (): void => {
+    void oauth.startOAuth(instance.trim()).then((connected) => {
+      if (!connected) return;
+      setOpen(false);
+      setInstance('');
+    });
+  };
+  return (
+    <ProviderAccountsSection
+      provider="mastodon"
+      icon={<ProviderIcon provider="mastodon" />}
+      labelKey="accounts.mastodonLabel"
+      descriptionKey="accounts.mastodonDescription"
+      query={query}
+      renderAccount={(account, onDisconnect) => (
+        <AccountCard
+          key={account.recordId}
+          type="mastodon"
+          name={account.displayName || mastodonHandle(account.acct, account.instance)}
+          email={mastodonHandle(account.acct, account.instance)}
+          thumbnail={account.profilePictureUrl}
+          storedDisplayName={account.displayName}
+          error={account.status === 'error'}
+          onReconnect={() => {
+            setInstance(account.instance);
+            setOpen(true);
+          }}
+          showDisconnect
+          onDisconnect={() => onDisconnect(account.providerAccountId, account.displayName || mastodonHandle(account.acct, account.instance))}
+        />
+      )}
+      onConnect={() => setOpen(true)}
+      connectError={open ? null : oauth.error}
+      connectDisabled={oauth.isLoading}
+      dialog={open ? (
+        <MastodonConnectDialog
+          title={t('accounts.mastodonConnectTitle')}
+          hint={t('accounts.mastodonConnectHint')}
+          instanceLabel={t('accounts.mastodonInstanceLabel')}
+          submitLabel={t('accounts.mastodonConnect')}
+          securityHint={t('accounts.mastodonSecurityHint')}
+          closeLabel={t('accounts.closeDialog')}
+          instance={instance}
+          error={oauth.error}
+          pending={oauth.isLoading}
+          onInstanceChange={setInstance}
+          onSubmit={submit}
+          onClose={close}
+        />
+      ) : null}
     />
   );
 }

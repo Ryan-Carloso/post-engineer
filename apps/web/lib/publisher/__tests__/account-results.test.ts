@@ -61,6 +61,46 @@ describe('targetsFromResults', () => {
     expect(targets.get('b')?.source.error).toBe('shared');
   });
 
+  it('keeps the failure detail, idempotency key and Retry-After', () => {
+    const target = interpretResult({
+      success: false,
+      error: 'rate limited',
+      errorCode: 'upload_limit',
+      detail: 'HTTP 429 on /api/v2/media',
+      idempotencyKey: 'slot:acct',
+      retryAfterSeconds: 120,
+    });
+    expect(target).toEqual({
+      kind: 'failed',
+      source: {
+        error: 'rate limited',
+        errorCode: 'upload_limit',
+        detail: 'HTTP 429 on /api/v2/media',
+        idempotencyKey: 'slot:acct',
+        retryAfterSeconds: 120,
+      },
+    });
+    expect(
+      interpretResult({
+        success: false,
+        error: 'x',
+        detail: '',
+        idempotencyKey: '',
+        retryAfterSeconds: -1,
+      }),
+    ).toEqual({ kind: 'failed', source: { error: 'x', errorCode: null } });
+  });
+
+  it('passes the detail, key and Retry-After of an unmapped single account result through', () => {
+    const target = targetsFromResults(['a'], [
+      { success: false, error: 'limited', errorCode: 'upload_limit', detail: 'd', idempotencyKey: 'k', retryAfterSeconds: 0 },
+    ]).get('a');
+    expect(target).toEqual({
+      kind: 'failed',
+      source: { error: 'limited', errorCode: 'upload_limit', detail: 'd', idempotencyKey: 'k', retryAfterSeconds: 0 },
+    });
+  });
+
   it('a single result for a single account is that account even when its id differs', () => {
     const targets = targetsFromResults(['a'], [{ accountId: 'other', success: true, videoUrl: 'u' }]);
     expect(targets.get('a')?.kind).toBe('published');
@@ -94,5 +134,23 @@ describe('targetsFromResults', () => {
         { accountId: 'b', success: false, error: 'second' },
       ]).get(''),
     ).toEqual({ kind: 'failed', source: { error: 'first', errorCode: 'token_expired' } });
+  });
+
+  it('the placeholder account keeps the first error detail and key, and takes Retry-After from wherever it appears', () => {
+    expect(
+      targetsFromResults([''], [
+        { accountId: 'a', success: false, error: 'first', errorCode: 'upload_limit', detail: 'd1', idempotencyKey: 'k1' },
+        { accountId: 'b', success: false, error: 'second', retryAfterSeconds: 90 },
+      ]).get(''),
+    ).toEqual({
+      kind: 'failed',
+      source: {
+        error: 'first',
+        errorCode: 'upload_limit',
+        detail: 'd1',
+        idempotencyKey: 'k1',
+        retryAfterSeconds: 90,
+      },
+    });
   });
 });

@@ -155,6 +155,84 @@ describe('noticesFromOutcomes', () => {
     expect(failures[0]?.notice).not.toContain('finished');
   });
 
+  it('lists an unavailable Mastodon endpoint as a localized provider failure that needs the user, with the scrubbed detail', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      {
+        provider: 'mastodon',
+        accountId: 'mastodon.social:1',
+        status: 'failed',
+        code: 'endpoint_unavailable',
+        requiresUser: false,
+        notice: '',
+        error: 'fallback error token=sekrit123',
+        detail: 'HTTP 200 text/html token=sekrit123',
+      },
+    ]);
+    expect(userNotices).toEqual([]);
+    expect(providerFailures).toEqual([
+      {
+        provider: 'mastodon',
+        accountId: 'mastodon.social:1',
+        code: 'endpoint_unavailable',
+        status: 'failed',
+        requiresUser: true,
+        notice:
+          'Mastodon did not publish because its API address is unavailable or refused publishing. ' +
+          'Check the account instance URL or reconnect the account.',
+        detail: 'HTTP 200 text/html token=[redacted]',
+      },
+    ]);
+  });
+
+  it('prefers the stored outcome detail over the error for the presented failure detail', () => {
+    const { providerFailures } = noticesFromOutcomes([
+      {
+        provider: 'mastodon',
+        accountId: 'mastodon.social:1',
+        status: 'failed',
+        code: 'content_rejected',
+        requiresUser: true,
+        notice: 'Mastodon rejected this post.',
+        error: 'fallback',
+        detail: 'HTTP 422 The status is too long',
+      },
+    ]);
+    expect(providerFailures[0]?.detail).toBe('HTTP 422 The status is too long');
+    const fallback = noticesFromOutcomes([
+      {
+        provider: 'mastodon',
+        accountId: 'mastodon.social:1',
+        status: 'failed',
+        code: 'content_rejected',
+        requiresUser: true,
+        notice: 'Mastodon rejected this post.',
+        error: 'HTTP 422 fallback',
+        detail: '',
+      },
+    ]);
+    expect(fallback.providerFailures[0]?.detail).toBe('HTTP 422 fallback');
+  });
+
+  it('falls back to a localized unknown-failure sentence for an unknown Mastodon code', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      {
+        provider: 'mastodon',
+        accountId: 'mastodon.social:1',
+        status: 'failed',
+        code: 'something_new',
+        requiresUser: true,
+        notice: '',
+        error: 'remote english sentence',
+      },
+    ]);
+    expect(userNotices).toEqual([]);
+    expect(providerFailures[0]).toMatchObject({
+      code: 'something_new',
+      requiresUser: false,
+      notice: 'Mastodon did not publish.',
+    });
+  });
+
   it('keys the upload-limit notice on the outcome status, not a stored waiting sentence', () => {
     const waiting = 'YouTube did not publish because the account hit an upload or rate limit. This usually clears on its own.';
     const failed = noticesFromOutcomes([
@@ -247,7 +325,7 @@ describe('noticesFromOutcomes', () => {
 describe('providerLabel', () => {
   it('uses the shared provider labels and falls back to the raw name', () => {
     expect(providerLabel('linkedin')).toBe('LinkedIn');
-    expect(providerLabel('mastodon')).toBe('mastodon');
+    expect(providerLabel('mastodon')).toBe('Mastodon');
   });
 });
 

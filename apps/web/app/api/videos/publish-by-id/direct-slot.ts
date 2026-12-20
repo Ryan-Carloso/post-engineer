@@ -21,6 +21,11 @@ import {
 import { scheduleAccountColumns } from '@/app/api/media/publish-existing/account-columns';
 import { violatedConstraint } from '@/app/api/media/publish-existing/constraint-violations';
 import { validatePublishExistingPlan } from '@/app/api/media/publish-existing/plan-validation';
+import {
+  loadMastodonAccountLimits,
+  validateMastodonMediaLimitsForAccounts,
+  type MastodonLimitsByAccount,
+} from '@/lib/publisher/mastodon-limits';
 import { buildSlotRows } from '@/app/api/media/publish-existing/slot-rows';
 
 export interface DirectSlotDeps {
@@ -51,10 +56,10 @@ export function directSlotText(input: PublishUploadedInput): { title: string | n
 function planField(input: PublishUploadedInput, message: string): string {
   if (message.includes('tag')) return 'tags';
   if (message.includes('board')) return 'boardId';
+  if (message.includes('description')) return isTitleProvider(input.provider) || input.provider === 'pinterest' ? 'description' : 'caption';
+  if (message.includes('media')) return 'uploadId';
   if (message.includes('account')) return 'accountIds';
   if (message.includes('title')) return 'title';
-  if (message.includes('media')) return 'uploadId';
-  if (message.includes('description')) return isTitleProvider(input.provider) || input.provider === 'pinterest' ? 'description' : 'caption';
   return 'provider';
 }
 
@@ -62,7 +67,12 @@ function accountRecord(provider: SocialProvider, accountIds: string[]): Record<S
   return Object.fromEntries(SOCIAL_PROVIDERS.map((name) => [name, name === provider ? accountIds : []])) as Record<SocialProvider, string[]>;
 }
 
-function validateDirectPlan(userId: string, input: PublishUploadedInput, text: { title: string | null; description: string }): void {
+function validateDirectPlan(
+  userId: string,
+  input: PublishUploadedInput,
+  text: { title: string | null; description: string },
+  mastodonAccountLimits?: MastodonLimitsByAccount,
+): void {
   try {
     validatePublishExistingPlan({
       userId,
@@ -77,6 +87,28 @@ function validateDirectPlan(userId: string, input: PublishUploadedInput, text: {
       mediaKind: 'upload',
       mediaRef: input.uploadId,
       requireMedia: true,
+      ...(mastodonAccountLimits === undefined ? {} : { mastodonAccountLimits }),
+    });
+  } catch (error) {
+    if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
+    throw error;
+  }
+}
+
+function validateDirectMedia(
+  input: PublishUploadedInput,
+  row: VideoUploadRow,
+  mastodonAccountLimits?: MastodonLimitsByAccount,
+): void {
+  if (mastodonAccountLimits === undefined) return;
+  const contentType = row.detected_content_type ?? row.declared_content_type;
+  try {
+    if (contentType === null || row.size_bytes === null) {
+      throw new PublishPlanError('mastodon publish media type or size could not be confirmed');
+    }
+    validateMastodonMediaLimitsForAccounts(input.accountIds, mastodonAccountLimits, {
+      contentType,
+      sizeBytes: row.size_bytes,
     });
   } catch (error) {
     if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
@@ -178,9 +210,14 @@ export async function queueDirectPublish(
   logId: string,
 ): Promise<DirectSlot> {
   const text = directSlotText(input);
-  validateDirectPlan(userId, input, text);
+  const mastodonAccountLimits =
+    input.provider === 'mastodon'
+      ? await loadMastodonAccountLimits(deps.supabase, input.accountIds)
+      : undefined;
+  validateDirectPlan(userId, input, text, mastodonAccountLimits);
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);
+  validateDirectMedia(input, row, mastodonAccountLimits);
   const slotAt = now.toISOString();
   const extended = await deps.store.updateUpload(row.id, 'ready', {
     expires_at: uploadHoldUntil(now),

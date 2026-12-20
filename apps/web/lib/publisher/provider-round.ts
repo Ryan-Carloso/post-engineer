@@ -31,6 +31,8 @@ import {
   upsertOutcome,
 } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
+import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
+import { mastodonIdempotencyKey } from '@/lib/mastodon';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
 import { diagnosticOf, errorMessageOf } from '@/lib/publisher/scrub-error';
@@ -74,6 +76,7 @@ function startAttempts(input: StartAttemptsInput): AccountOutcome[] {
     }
     const outcome = blankOutcome(provider, accountId, media.name, priorAttempts(prior, slot.attempts, legacySlot) + 1);
     if (prior !== undefined) carryParkedState(outcome, prior);
+    if (provider === 'mastodon') outcome.idempotencyKey = mastodonIdempotencyKey(slot.id, accountId);
     upsertOutcome(outcomes, outcome);
     indexed.set(key, outcome);
     started.push(outcome);
@@ -134,7 +137,14 @@ function finishOutcome(
   }
   const source = target === undefined ? {} : target.source;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
-  failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, context.now);
+  failOutcome(
+    outcome,
+    message,
+    typeof source.errorCode === 'string' ? source.errorCode : null,
+    context.now,
+    typeof source.detail === 'string' ? source.detail : undefined,
+    typeof source.retryAfterSeconds === 'number' ? source.retryAfterSeconds : undefined,
+  );
   const waiting = context.parked.get(outcome.accountId);
   if (waiting !== undefined) outcome.uploadState = waiting.state;
   if (context.deadlineCut && outcome.status === 'retrying' && outcome.code === 'transient') {
@@ -197,6 +207,7 @@ function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void 
   if (prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
   if (prior.dayRetryUsed === true) outcome.dayRetryUsed = true;
+  if (prior.idempotencyKey !== undefined) outcome.idempotencyKey = prior.idempotencyKey;
 }
 
 interface PendingQuery {
@@ -278,14 +289,23 @@ export interface ProviderRound {
   syncAlarm?: () => Promise<unknown>;
   renewLedger?: RenewLedger;
   track?: (event: string, properties: Record<string, unknown>) => void;
+  mastodonLimits?: MastodonTextLimitsByAccount;
 }
 
 async function planOrFail(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<ProviderPlan | null> {
   try {
-    return buildProviderPlan(provider, round.title, round.slot.schedule, round.description, started.map((item) => item.accountId), {
-      tags: round.slot.youtubeTags,
-      privacy: round.slot.youtubePrivacy,
-    });
+    return buildProviderPlan(
+      provider,
+      round.title,
+      round.slot.schedule,
+      round.description,
+      started.map((item) => item.accountId),
+      {
+        tags: round.slot.youtubeTags,
+        privacy: round.slot.youtubePrivacy,
+      },
+      round.mastodonLimits ?? {},
+    );
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;
     for (const outcome of started) failOutcome(outcome, error.message, 'content_rejected', round.clock());
@@ -398,6 +418,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   await round.syncAlarm?.();
 
   const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media);
+  if (provider === 'mastodon') form.append('publishKey', slot.id);
   const schedule = provider === 'youtube'
     ? youtubeRetrySchedule(slot, started, clock(), nativePlan)
     : { target: nativeTargetFor(slot, nativePlan), publishedLate: false };

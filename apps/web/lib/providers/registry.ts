@@ -112,6 +112,21 @@ export interface TelegramAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface MastodonAccountData {
+  provider: 'mastodon';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  instance: string;
+  acct: string;
+  displayName?: string;
+  avatar?: string;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface FanvueAccountData {
   provider: 'fanvue';
   recordId: string;
@@ -135,7 +150,8 @@ export type PublicAccountItem =
   | RumbleAccountData
   | FanvueAccountData
   | KickAccountData
-  | TelegramAccountData;
+  | TelegramAccountData
+  | MastodonAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -383,6 +399,31 @@ const telegramDef: ProviderDef<false> = {
   },
 };
 
+const mastodonDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const instance = asOptionalString(metadata.instance);
+    const acct = asOptionalString(metadata.acct);
+    if (instance === undefined || instance === '' || acct === undefined || acct === '') {
+      throw new Error('Mastodon account is missing its instance or acct metadata.');
+    }
+    return {
+      provider: 'mastodon',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      instance,
+      acct,
+      displayName: asOptionalString(metadata.display_name),
+      avatar: asOptionalString(metadata.avatar),
+      profilePictureUrl: asOptionalString(metadata.avatar),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 export const PROVIDER_REGISTRY = {
   youtube: youtubeDef,
   instagram: instagramDef,
@@ -396,6 +437,7 @@ export const PROVIDER_REGISTRY = {
   fanvue: fanvueDef,
   kick: kickDef,
   telegram: telegramDef,
+  mastodon: mastodonDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

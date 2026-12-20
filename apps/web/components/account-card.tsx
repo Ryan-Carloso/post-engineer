@@ -101,7 +101,7 @@ export default function AccountCard({
             : 'border-line hover:border-muted-text',
         )}
       >
-        <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} />
+        <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} unoptimized={type === 'mastodon'} />
       </label>
     );
   }
@@ -115,6 +115,7 @@ export default function AccountCard({
           alt={handle || name}
           width={48}
           height={48}
+          unoptimized={type === 'mastodon'}
           className="size-12 shrink-0 rounded-full object-cover ring-2 ring-card"
           onError={() => setThumbnailFailed(true)}
         />
@@ -200,10 +201,12 @@ const AccountAvatar = ({
   name,
   thumbnail,
   selected,
+  unoptimized = false,
 }: {
   name: string;
   thumbnail?: string;
   selected: boolean;
+  unoptimized?: boolean;
 }) => {
   const [failed, setFailed] = useState(false);
   const initials = nameInitials(name);
@@ -225,6 +228,7 @@ const AccountAvatar = ({
       alt={name}
       width={100}
       height={100}
+      unoptimized={unoptimized}
       onError={() => setFailed(true)}
       className={cn('size-full scale-125 object-cover', !selected && 'grayscale')}
     />

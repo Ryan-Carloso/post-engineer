@@ -977,4 +977,26 @@ describe('failedOutcomes', () => {
     const noticed = { ...failed, code: 'upload_limit', notice: 'YouTube hit an upload limit.', error: 'HTTP 400: uploadLimitExceeded' };
     expect(failedOutcomes([noticed])[0]!.reason).toBe('YouTube hit an upload limit.');
   });
+
+  it('uses the classified notice, never the remote error or detail, for an unavailable endpoint', () => {
+    const failed: AccountOutcome = {
+      ...blankOutcome('mastodon', 'mastodon.social:1', 'v', 1),
+      status: 'failed',
+      code: 'endpoint_unavailable',
+      requiresUser: true,
+      notice: null,
+      error: 'HTTP 200 text/html token=sekrit123',
+      detail: 'GET /api/v2/instance returned HTML <html>token=sekrit123</html>',
+    };
+    const [failure] = failedOutcomes([failed]);
+    expect(failure).toEqual({
+      provider: 'mastodon',
+      accountId: 'mastodon.social:1',
+      reason:
+        'Mastodon did not publish because its API address is unavailable or refused publishing. ' +
+        'Check the account instance URL or reconnect the account.',
+    });
+    expect(JSON.stringify(failure)).not.toContain('sekrit123');
+    expect(JSON.stringify(failure)).not.toContain('<html>');
+  });
 });

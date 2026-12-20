@@ -21,6 +21,7 @@ const ANONYMOUS_ROUTES = new Set([
   'fanvue-auth/start/route.ts',
   'kick-auth/callback/route.ts',
   'kick-auth/start/route.ts',
+  'mastodon-connect/callback/route.ts',
   'pinterest-auth/callback/route.ts',
   'pinterest-auth/start/route.ts',
   'version/route.ts',

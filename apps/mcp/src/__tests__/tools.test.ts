@@ -71,6 +71,7 @@ const FULL_SCHEDULE_ROW: ResponseOf<typeof listSchedulesContract>['schedules'][n
   rumble_account_ids: [],
   fanvue_account_ids: [],
   telegram_account_ids: [],
+  mastodon_account_ids: [],
   days_of_week: [1, 3, 5],
   start_hour: 9,
   end_hour: 17,
@@ -131,6 +132,7 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     rumbleAccountIds: [],
     fanvueAccountIds: [],
     telegramAccountIds: [],
+    mastodonAccountIds: [],
     timezone: 'Europe/Lisbon',
     publishMode: 'scheduled',
   },
@@ -234,7 +236,7 @@ describe('MCP Tool Handlers', () => {
   it('handleGetPersonaPublishingAccounts returns the persona defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [] },
+      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], mastodon: [] },
     });
 
     const response = await handleGetPersonaPublishingAccounts(mockClient, { personaId: 'p-1' });
@@ -250,7 +252,7 @@ describe('MCP Tool Handlers', () => {
   it('handleSetPersonaPublishingAccounts replaces the defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], mastodon: [] },
     });
 
     const response = await handleSetPersonaPublishingAccounts(mockClient, {
@@ -481,6 +483,32 @@ describe('MCP Tool Handlers', () => {
       chatType: 'channel',
     });
     expect(parsed).toEqual({ provider: 'telegram' });
+  });
+
+  it('handleConnectAccount sends Mastodon to the accounts page instead of taking an instance or credential', async () => {
+    vi.mocked(mockClient.getOAuthConnectUrl).mockClear();
+    const response = await handleConnectAccount(mockClient, { provider: 'mastodon' });
+
+    expect(response.isError).toBeUndefined();
+    const text = textOf(response);
+    expect(text).toContain('https://post-engineer.com/accounts');
+    expect(text).toContain('mastodon.social');
+    expect(text).toMatch(/instance host/i);
+    expect(text).toMatch(/browser OAuth/i);
+    expect(text).toContain('accounts (action: list)');
+    expect(mockClient.getOAuthConnectUrl).not.toHaveBeenCalled();
+  });
+
+  it('ConnectAccountSchema keeps only the provider for Mastodon and drops instance or secret fields', async () => {
+    const { ConnectAccountSchema } = await import('../tools.js');
+    const parsed = ConnectAccountSchema.parse({
+      provider: 'mastodon',
+      instance: 'evil.example',
+      client_id: 'client',
+      client_secret: 'secret',
+      access_token: 'token',
+    });
+    expect(parsed).toEqual({ provider: 'mastodon' });
   });
 });
 

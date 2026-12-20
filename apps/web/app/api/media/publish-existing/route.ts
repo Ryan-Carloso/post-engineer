@@ -57,7 +57,10 @@ import { verifyThumbnailUpload } from './thumbnail-media';
 import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
-import { publishExistingInputPlanFailure } from './plan-validation';
+import {
+  publishExistingContextFailureWithAccounts,
+  publishExistingInputPlanFailureWithAccounts,
+} from './plan-validation';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -228,7 +231,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;
-  const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, ROUTE);
+  const planFailure = await publishExistingInputPlanFailureWithAccounts(supabase, input, userId, personaId, accountIds, ROUTE);
   if (planFailure !== null) return planFailure;
 
   const queued = queuesAsap(input);
@@ -271,7 +274,12 @@ async function postHandler(request: Request): Promise<NextResponse> {
     aiLabel = personaRow?.ai_label === true;
   }
 
-  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
+  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, publishKey: idem.scheduleId, ...verified, logId, startTime };
+  const contextPlanFailure = await publishExistingContextFailureWithAccounts(supabase, ctx);
+  if (contextPlanFailure !== null) {
+    if (ledger !== null) await releaseAsapLedger(ledger, 'plan validation failed');
+    return contextPlanFailure;
+  }
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }

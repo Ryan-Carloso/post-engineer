@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 import {
   publishExistingContextFailure,
+  publishExistingContextFailureWithAccounts,
   publishExistingInputPlanFailure,
   publishExistingPlanFailure,
+  publishExistingPlanFailureWithAccounts,
   validatePublishExistingContext,
   validatePublishExistingPlan,
+  validatePublishExistingPlanWithAccounts,
   type PublishExistingPlanFields,
 } from '../plan-validation';
 import type { PublishExistingContext } from '../context';
@@ -137,5 +141,152 @@ describe('validatePublishExistingPlan', () => {
     expect(publishExistingContextFailure(imageCtx)).toBeNull();
     const bareCtx = { ...ctx, uploadRow: null, image: null } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(bareCtx)?.status).toBe(400);
+  });
+});
+
+function fakeLimitsClient(rows: unknown[] = [], error: { message: string } | null = null) {
+  const inCalls: unknown[][] = [];
+  const client = {
+    from: () => ({
+      select: () => {
+        const chain = {
+          eq: () => chain,
+          in: async (column: string, values: unknown[]) => {
+            inCalls.push([column, values]);
+            return { data: rows, error };
+          },
+        };
+        return chain;
+      },
+    }),
+  } as unknown as SupabaseClient;
+  return { client, inCalls };
+}
+
+function mastodonFields(overrides: Partial<PublishExistingPlanFields> = {}): PublishExistingPlanFields {
+  return fields({
+    providers: ['mastodon'],
+    accountIds: accountIds({ mastodon: ['mastodon.social:1'] }),
+    ...overrides,
+  });
+}
+
+describe('account-aware publish-existing validation', () => {
+  it('rejects Mastodon copy over the default limit before anything is created', async () => {
+    const { client, inCalls } = fakeLimitsClient();
+    const response = await publishExistingPlanFailureWithAccounts(
+      client,
+      mastodonFields({ description: 'x'.repeat(501) }),
+      'POST /api/media/publish-existing',
+    );
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_FAILED',
+      field: 'description',
+      error: expect.stringContaining('500-character limit'),
+    });
+    expect(inCalls).toEqual([['provider_account_id', ['mastodon.social:1']]]);
+  });
+
+  it('uses the stored instance max_characters for the text limit', async () => {
+    const { client } = fakeLimitsClient([
+      { provider_account_id: 'mastodon.social:1', account_metadata: { max_characters: 800 } },
+    ]);
+    const response = await publishExistingPlanFailureWithAccounts(
+      client,
+      mastodonFields({ description: 'x'.repeat(600) }),
+      'POST /api/media/publish-existing',
+    );
+    expect(response).toBeNull();
+  });
+
+  it('rejects media against the stored instance media limits', async () => {
+    const { client } = fakeLimitsClient([
+      {
+        provider_account_id: 'mastodon.social:1',
+        account_metadata: { video_size_limit: 1024, supported_mime_types: ['video/mp4'] },
+      },
+    ]);
+    await expect(
+      validatePublishExistingPlanWithAccounts(
+        client,
+        mastodonFields({ mediaContentType: 'video/mp4', mediaSizeBytes: 2048 }),
+      ),
+    ).rejects.toThrow(/accepts video files up to 0 MB/);
+    await expect(
+      validatePublishExistingPlanWithAccounts(
+        client,
+        mastodonFields({ mediaContentType: 'video/mp4', mediaSizeBytes: 512 }),
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      validatePublishExistingPlanWithAccounts(
+        client,
+        mastodonFields({ mediaContentType: 'image/gif', mediaSizeBytes: 512 }),
+      ),
+    ).rejects.toThrow(/Mastodon accepts a JPEG or PNG image/);
+  });
+
+  it('names the media field when the uploaded Mastodon media is rejected by the context check', async () => {
+    const { client } = fakeLimitsClient([
+      {
+        provider_account_id: 'mastodon.social:1',
+        account_metadata: { video_size_limit: 1024, supported_mime_types: ['video/mp4'] },
+      },
+    ]);
+    const ctx = {
+      route: 'POST /x',
+      userId: 'user-1',
+      input: {
+        media: { kind: 'upload', uploadId: 'upload-1' },
+        title: 'Porto in one minute',
+        description: 'A short guide to Porto',
+        personaId: 'persona-1',
+        publishing: { mode: 'asap', providers: ['mastodon'], pinterestBoardId: null },
+      },
+      accountIds: accountIds({ mastodon: ['mastodon.social:1'] }),
+      uploadRow: {
+        id: 'upload-1',
+        detected_content_type: 'video/mp4',
+        declared_content_type: 'video/mp4',
+        size_bytes: 2048,
+      },
+      image: null,
+    } as unknown as PublishExistingContext;
+    const response = await publishExistingContextFailureWithAccounts(client, ctx);
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({ field: 'media' });
+  });
+
+  it('does not query the account limits when the caller already supplied them', async () => {
+    const { client, inCalls } = fakeLimitsClient([], { message: 'should not query' });
+    await expect(
+      validatePublishExistingPlanWithAccounts(
+        client,
+        mastodonFields({
+          description: 'short',
+          mastodonAccountLimits: {
+            'mastodon.social:1': {
+              maxCharacters: 800,
+              charactersReservedPerUrl: 23,
+              maxMediaAttachments: 4,
+              imageSizeLimit: 1024,
+              videoSizeLimit: 1024,
+              descriptionLimit: 1500,
+              supportedMimeTypes: ['video/mp4'],
+            },
+          },
+        }),
+      ),
+    ).resolves.toBeUndefined();
+    expect(inCalls).toEqual([]);
+  });
+
+  it('propagates a limits query failure', async () => {
+    const { client } = fakeLimitsClient([], { message: 'db down' });
+    await expect(
+      validatePublishExistingPlanWithAccounts(client, mastodonFields()),
+    ).rejects.toThrow('Failed to load Mastodon account limits: db down');
   });
 });

@@ -14,6 +14,9 @@ export interface AccountOutcome {
   requiresUser: boolean;
   notice: string | null;
   error: string | null;
+  detail?: string;
+  idempotencyKey?: string;
+  retryAfterSeconds?: number;
   retryAt: string | null;
   inProgressWaitSeconds?: number;
   dayRetryUsed?: boolean;
@@ -128,6 +131,11 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
   if (typeof item.permalink === 'string') outcome.permalink = item.permalink;
   if (typeof item.postId === 'string') outcome.postId = item.postId;
+  if (typeof item.detail === 'string' && item.detail !== '') outcome.detail = item.detail;
+  if (typeof item.idempotencyKey === 'string' && item.idempotencyKey !== '') outcome.idempotencyKey = item.idempotencyKey;
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
+    outcome.retryAfterSeconds = item.retryAfterSeconds;
+  }
   const warnings = stringList(item.warnings);
   if (warnings.length > 0) outcome.warnings = warnings;
   attachParkedWork(outcome, item);

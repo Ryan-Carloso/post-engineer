@@ -134,6 +134,19 @@ const TelegramAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const MastodonAccountSchema = z.object({
+  provider: z.literal('mastodon'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  instance: z.string(),
+  acct: z.string(),
+  displayName: z.string().nullable().optional(),
+  avatar: z.string().nullable().optional(),
+  profilePictureUrl: z.string().optional(),
+  ...accountTimestamps,
+});
+
 export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   YoutubeAccountSchema,
   InstagramAccountSchema,
@@ -147,6 +160,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   FanvueAccountSchema,
   KickAccountSchema,
   TelegramAccountSchema,
+  MastodonAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
@@ -182,6 +196,15 @@ export const TelegramConnectBodySchema = z.object({
   chatType: z.enum(['channel', 'group'], {
     error: () => 'chatType must be channel or group.',
   }),
+});
+
+export const MastodonStartConnectBodySchema = z.strictObject({
+  instance: nonBlank('Mastodon instance is required.'),
+});
+
+export const MastodonConnectResponseSchema = z.object({
+  success: z.literal(true),
+  auth_url: z.string().url(),
 });
 
 const DisconnectAccountQuerySchema = z.strictObject({
@@ -311,6 +334,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   rumble: z.array(z.string()),
   fanvue: z.array(z.string()),
   telegram: z.array(z.string()),
+  mastodon: z.array(z.string()),
 });
 
 export const PersonaPublishingAccountsResponseSchema = z.object({

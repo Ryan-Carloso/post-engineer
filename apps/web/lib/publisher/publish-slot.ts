@@ -31,6 +31,7 @@ import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
+import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import {
   publishSlotAccounts,
   type AccountPublishResult,
@@ -175,6 +176,7 @@ async function validateBoundPlan(
   title: string,
   description: string,
   now: Date,
+  mastodonLimits: MastodonTextLimitsByAccount,
 ): Promise<PlanCheck> {
   const personaId = slot.schedule.personaId;
   let bound: Record<string, string[]> | null = null;
@@ -184,7 +186,14 @@ async function validateBoundPlan(
     return bindingReadFailed(deps, slot, error, now);
   }
   try {
-    validatePublishPlan(slot.schedule, title, description, bound, { tags: slot.youtubeTags, privacy: slot.youtubePrivacy });
+    validatePublishPlan(
+      slot.schedule,
+      title,
+      description,
+      bound,
+      { tags: slot.youtubeTags, privacy: slot.youtubePrivacy },
+      mastodonLimits,
+    );
   } catch (error) {
     if (error instanceof PublishPlanError) return { failure: error.message };
     throw error;
@@ -201,7 +210,20 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   const resumed = slot.resumed;
   const wait = workWait(deps);
 
-  const plan = await validateBoundPlan(deps, slot, slot.title ?? '', description, now);
+  let mastodonLimits: MastodonTextLimitsByAccount = {};
+  if (slot.schedule.providers.includes('mastodon') && store.mastodonTextLimits !== undefined) {
+    try {
+      mastodonLimits = await store.mastodonTextLimits(slot.schedule.accountIds.mastodon);
+    } catch (error) {
+      const check = await bindingReadFailed(deps, slot, error, now);
+      if (check === 'deferred') return false;
+      if (check !== 'ok') {
+        await failSlotPermanently(deps, slot, check.failure, check.attempts === undefined ? {} : { attempts: check.attempts });
+        return false;
+      }
+    }
+  }
+  const plan = await validateBoundPlan(deps, slot, slot.title ?? '', description, now, mastodonLimits);
   if (plan === 'deferred') return false;
   if (plan !== 'ok') {
     await failSlotPermanently(deps, slot, plan.failure, plan.attempts === undefined ? {} : { attempts: plan.attempts });
@@ -231,7 +253,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   );
   if (resolved === null) return false;
   try {
-    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait);
+    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait, mastodonLimits);
   } finally {
     await resolved.release?.();
   }
@@ -410,6 +432,7 @@ async function publishResolvedSlot(
   media: SlotMedia,
   { title, description, personaName }: { title: string; description: string; personaName: string },
   wait: PublishWait | undefined,
+  mastodonLimits: MastodonTextLimitsByAccount,
 ): Promise<boolean> {
   const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
@@ -432,6 +455,7 @@ async function publishResolvedSlot(
     ...(syncDispatch === undefined ? {} : { syncAlarm: () => syncDispatch(slot.id) }),
     ...(deps.renewLedger === undefined ? {} : { renewLedger: deps.renewLedger }),
     track: deps.track,
+    mastodonLimits,
   });
 
   await reportAccountResults(deps, slot, result);

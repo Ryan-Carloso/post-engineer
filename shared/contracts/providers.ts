@@ -10,6 +10,7 @@ export const SOCIAL_PROVIDERS = [
   'rumble',
   'fanvue',
   'telegram',
+  'mastodon',
 ] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
@@ -26,6 +27,7 @@ export const ACCOUNT_PROVIDERS = [
   'fanvue',
   'telegram',
   'kick',
+  'mastodon',
 ] as const;
 export type AccountProvider = (typeof ACCOUNT_PROVIDERS)[number];
 
@@ -56,9 +58,18 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
 export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram'] as const satisfies readonly SocialProvider[];
 export type DirectConnectProvider = (typeof DIRECT_CONNECT_PROVIDERS)[number];
 
-export type OAuthConnectProvider = Exclude<AccountProvider, DirectConnectProvider>;
+export const WEB_ONLY_CONNECT_PROVIDERS = ['mastodon'] as const satisfies readonly AccountProvider[];
+export type WebOnlyConnectProvider = (typeof WEB_ONLY_CONNECT_PROVIDERS)[number];
+
+export function isWebOnlyConnectProvider(value: unknown): value is WebOnlyConnectProvider {
+  return typeof value === 'string' && (WEB_ONLY_CONNECT_PROVIDERS as readonly string[]).includes(value);
+}
+
+export type OAuthConnectProvider = Exclude<AccountProvider, DirectConnectProvider | WebOnlyConnectProvider>;
 export const OAUTH_CONNECT_PROVIDERS: readonly OAuthConnectProvider[] = ACCOUNT_PROVIDERS.filter(
-  (provider): provider is OAuthConnectProvider => !(DIRECT_CONNECT_PROVIDERS as readonly string[]).includes(provider),
+  (provider): provider is OAuthConnectProvider =>
+    !(DIRECT_CONNECT_PROVIDERS as readonly string[]).includes(provider) &&
+    !(WEB_ONLY_CONNECT_PROVIDERS as readonly string[]).includes(provider),
 );
 
 export const QUICK_CONNECT_PROVIDERS: readonly SocialProvider[] = ['youtube', 'pinterest', 'linkedin'];
@@ -67,11 +78,38 @@ export function isOAuthConnectProvider(value: unknown): value is OAuthConnectPro
   return typeof value === 'string' && (OAUTH_CONNECT_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const IMAGE_PROVIDERS = ['instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', 'telegram'] as const satisfies readonly SocialProvider[];
+export const IMAGE_PROVIDERS = ['instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', 'telegram', 'mastodon'] as const satisfies readonly SocialProvider[];
 type ImageProvider = (typeof IMAGE_PROVIDERS)[number];
 
 export function isImageProvider(value: unknown): value is ImageProvider {
   return typeof value === 'string' && (IMAGE_PROVIDERS as readonly string[]).includes(value);
+}
+
+export type ProviderMediaKind = 'image' | 'video';
+
+interface ProviderMediaCapability {
+  image: boolean;
+  video: boolean;
+}
+
+const PROVIDER_MEDIA_CAPABILITIES: Record<SocialProvider, ProviderMediaCapability> = {
+  youtube: { image: false, video: true },
+  instagram: { image: true, video: true },
+  bluesky: { image: true, video: true },
+  linkedin: { image: true, video: true },
+  threads: { image: true, video: true },
+  facebook: { image: true, video: true },
+  pinterest: { image: true, video: true },
+  '3speak': { image: false, video: true },
+  rumble: { image: false, video: true },
+  fanvue: { image: false, video: true },
+  telegram: { image: true, video: true },
+  mastodon: { image: true, video: true },
+};
+
+export function providerSupportsMediaKind(provider: string, kind: ProviderMediaKind): boolean {
+  if (!isSocialProvider(provider)) return false;
+  return PROVIDER_MEDIA_CAPABILITIES[provider][kind];
 }
 
 export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue'] as const satisfies readonly SocialProvider[];
@@ -118,6 +156,7 @@ export const PUBLISH_ACCOUNT_FIELDS: Record<SocialProvider, string> = {
   rumble: 'rumbleAccountIds',
   fanvue: 'fanvueAccountIds',
   telegram: 'telegramAccountIds',
+  mastodon: 'mastodonAccountIds',
 };
 
 export const SCHEDULE_ACCOUNT_COLUMNS = {
@@ -132,4 +171,5 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   rumble: 'rumble_account_ids',
   fanvue: 'fanvue_account_ids',
   telegram: 'telegram_account_ids',
+  mastodon: 'mastodon_account_ids',
 } as const satisfies Record<SocialProvider, string>;

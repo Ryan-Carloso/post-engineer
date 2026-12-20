@@ -17,7 +17,7 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
-import { useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
+import { useMastodonAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
@@ -97,6 +97,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const rumble = useRumbleAccountsQuery();
   const fanvue = useFanvueAccountsQuery();
   const telegram = useTelegramAccountsQuery();
+  const mastodon = useMastodonAccountsQuery();
 
   const isDraft = personaId === undefined;
   const draftSelection = usePersonaStore((s) => s.publishingAccounts);
@@ -169,6 +170,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     if (rumble.data !== undefined) connected.rumble = rumble.data.accounts.map((account) => account.providerAccountId);
     if (fanvue.data !== undefined) connected.fanvue = fanvue.data.accounts.map((account) => account.providerAccountId);
     if (telegram.data !== undefined) connected.telegram = telegram.data.accounts.map((account) => account.providerAccountId);
+    if (mastodon.data !== undefined) connected.mastodon = mastodon.data.accounts.map((account) => account.providerAccountId);
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
   }, [
@@ -188,6 +190,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     rumble.data,
     fanvue.data,
     telegram.data,
+    mastodon.data,
   ]);
 
   const toggle = (provider: PublishingProvider, id: string) => {
@@ -350,6 +353,20 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           labelOrigin={account.accountName ? 'stored' : 'provider_id'}
           selected={selection.telegram.includes(account.providerAccountId)}
           onSelect={() => toggle('telegram', account.providerAccountId)}
+        />
+      ),
+    })),
+    mastodon: (mastodon.data?.accounts ?? []).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`mastodon:${account.providerAccountId}`}
+          type="mastodon"
+          name={account.displayName ?? account.acct}
+          handle={`@${account.acct}`}
+          thumbnail={account.avatar ?? undefined}
+          selected={selection.mastodon.includes(account.providerAccountId)}
+          onSelect={() => toggle('mastodon', account.providerAccountId)}
         />
       ),
     })),

@@ -11,12 +11,14 @@ export type OAuthErrorCode =
 export class OAuthError extends Error {
   readonly code: OAuthErrorCode;
   readonly detail?: string;
+  readonly providerCode?: string;
 
-  constructor(code: OAuthErrorCode, detail?: string) {
+  constructor(code: OAuthErrorCode, detail?: string, providerCode?: string) {
     super(code);
     this.name = 'OAuthError';
     this.code = code;
     this.detail = detail;
+    this.providerCode = providerCode;
   }
 }
 
@@ -63,9 +65,11 @@ export function openOAuthPopup(
   return popup;
 }
 
-interface OAuthPopupMessage {
+export interface OAuthPopupMessage {
   type?: string;
   error?: string;
+  code?: string;
+  [key: string]: unknown;
 }
 
 export const OAUTH_POPUP_RESULT_STORAGE_KEY = 'post-engineer.oauth-popup-result';
@@ -100,13 +104,15 @@ interface StoredOAuthPopupResult {
   payload?: OAuthPopupMessage | null;
 }
 
-type OAuthPopupOutcome = { ok: true } | { ok: false; error?: string };
+type OAuthPopupOutcome =
+  | { ok: true; payload: OAuthPopupMessage }
+  | { ok: false; error?: string; providerCode?: string };
 
 export function waitForOAuthPopup(
   popup: Window,
   options: { successType: string; errorType: string; flowId?: string | null }
-): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
+): Promise<OAuthPopupMessage> {
+  return new Promise<OAuthPopupMessage>((resolve, reject) => {
     let settled = false;
     const startedAt = Date.now();
 
@@ -121,16 +127,16 @@ export function waitForOAuthPopup(
       settled = true;
       cleanup();
       popup.close();
-      if (outcome.ok) resolve();
-      else reject(new OAuthError('oauth-failed', outcome.error));
+      if (outcome.ok) resolve(outcome.payload);
+      else reject(new OAuthError('oauth-failed', outcome.error, outcome.providerCode));
     }
 
     function handlePayload(message: OAuthPopupMessage | null): void {
       if (!message || typeof message !== 'object') return;
       if (message.type === options.successType) {
-        settle({ ok: true });
+        settle({ ok: true, payload: message });
       } else if (message.type === options.errorType) {
-        settle({ ok: false, error: message.error });
+        settle({ ok: false, error: message.error, providerCode: message.code });
       }
     }
 

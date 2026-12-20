@@ -31,7 +31,7 @@ export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: st
     if (media.bytes === null) {
       throw new Error(`media bytes are required to publish to ${plan.provider}`);
     }
-    const fileField = plan.provider === 'instagram' ? 'file' : 'video';
+    const fileField = plan.provider === 'instagram' || plan.provider === 'mastodon' ? 'file' : 'video';
     form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
   }
   if (plan.provider === 'youtube' && thumbnail !== null) {

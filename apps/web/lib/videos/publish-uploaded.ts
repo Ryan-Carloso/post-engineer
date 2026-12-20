@@ -150,6 +150,12 @@ function normalizePublishResponse(
     if (typeof item.mediaId === 'string') result.mediaId = item.mediaId;
     if (typeof item.permalink === 'string') result.permalink = item.permalink;
     if (typeof item.error === 'string') result.error = item.error;
+    if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
+    if (typeof item.detail === 'string') result.detail = item.detail;
+    if (typeof item.idempotencyKey === 'string') result.idempotencyKey = item.idempotencyKey;
+    if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
+      result.retryAfterSeconds = item.retryAfterSeconds;
+    }
     const warnings = narrowFirstCommentWarnings(item.warnings);
     if (warnings.length > 0) result.warnings = warnings;
     results.push(result);

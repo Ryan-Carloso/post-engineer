@@ -58,6 +58,7 @@ const BINDING: PersonaDefaultAccounts = {
   rumble: [],
   fanvue: [],
   telegram: [],
+  mastodon: [],
 };
 
 describe('savePersonaBinding', () => {

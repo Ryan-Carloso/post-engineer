@@ -314,6 +314,56 @@ describe('PostFailureNotice', () => {
     expect(screen.queryByText(raw)).toBeNull();
   });
 
+  it('localizes an unavailable endpoint failure and keeps its scrubbed detail in the disclosure', () => {
+    const raw = 'Mastodon did not publish because its API address is unavailable.';
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error={null}
+        retry="available"
+        providerFailures={[
+          {
+            provider: 'mastodon',
+            accountId: 'mastodon.social:1',
+            code: 'endpoint_unavailable',
+            status: 'failed',
+            requiresUser: true,
+            notice: raw,
+            detail: 'HTTP 200 text/html from /api/v2/media',
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent(
+      'posts.failureEndpointUnavailable:{"provider":"Mastodon"}',
+    );
+    expect(screen.queryByText(raw)).toBeNull();
+    const details = document.querySelector('[data-post-failure] details');
+    expect(details).toHaveTextContent('HTTP 200 text/html from /api/v2/media');
+  });
+
+  it.each(['awaiting', 'scheduled', 'publishing', 'partial', 'expired', 'published', 'failed'])(
+    'renders the upload limit notice in the %s slot state',
+    (status) => {
+      const retry = status === 'partial' || status === 'failed' ? 'available' : status === 'expired' ? 'media_expired' : null;
+      render(
+        <PostFailureNotice
+          slotId="slot-1"
+          status={status}
+          error={status === 'failed' ? 'publish failed' : null}
+          retry={retry}
+          providerFailures={[
+            { provider: 'mastodon', accountId: 'mastodon.social:1', code: 'upload_limit', status: 'retrying', requiresUser: false, notice: 'raw' },
+          ]}
+        />,
+      );
+      expect(screen.getByTestId('provider-failure')).toHaveTextContent(
+        'posts.failureUploadLimit:{"provider":"Mastodon"}',
+      );
+    },
+  );
+
   it('keeps the scrubbed detail of an account-action failure in the details disclosure', () => {
     render(
       <PostFailureNotice

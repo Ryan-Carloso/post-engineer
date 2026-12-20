@@ -1,4 +1,5 @@
 import type { TranslationKey } from '@/lib/i18n';
+import type { WebOnlyConnectProvider } from '@/lib/contracts/providers';
 import type { OAuthProvider, SocialProvider } from '@/lib/providers/registry';
 
 export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
@@ -13,6 +14,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   '3speak': 'accounts.threespeakDescription',
   rumble: 'accounts.rumbleDescription',
   telegram: 'accounts.telegramDescription',
+  mastodon: 'accounts.mastodonDescription',
 };
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
@@ -77,7 +79,7 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
   },
 };
 
-export type CredentialProvider = Exclude<SocialProvider, OAuthProvider>;
+export type CredentialProvider = Exclude<SocialProvider, OAuthProvider | WebOnlyConnectProvider>;
 
 interface CredentialConnectConfig {
   endpoint: string;

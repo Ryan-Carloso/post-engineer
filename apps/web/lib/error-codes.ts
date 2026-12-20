@@ -31,6 +31,12 @@ export const ERROR_CODES = {
   TELEGRAM_CHAT_KIND_MISMATCH: 'TELEGRAM_CHAT_KIND_MISMATCH',
   TELEGRAM_BOT_NOT_MEMBER: 'TELEGRAM_BOT_NOT_MEMBER',
   TELEGRAM_BOT_CANNOT_POST: 'TELEGRAM_BOT_CANNOT_POST',
+  MASTODON_INSTANCE_REJECTED: 'MASTODON_INSTANCE_REJECTED',
+  MASTODON_REGISTRATION_DISABLED: 'MASTODON_REGISTRATION_DISABLED',
+  MASTODON_HOST_BLOCKED: 'MASTODON_HOST_BLOCKED',
+  MASTODON_OAUTH_FAILED: 'MASTODON_OAUTH_FAILED',
+  MASTODON_UNREACHABLE: 'MASTODON_UNREACHABLE',
+  MASTODON_RATE_LIMITED: 'MASTODON_RATE_LIMITED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   IMAGE_PROVIDER_UNSUPPORTED: 'IMAGE_PROVIDER_UNSUPPORTED',
   VIDEO_UPLOAD_CONSUMED: 'VIDEO_UPLOAD_CONSUMED',
@@ -96,8 +102,16 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   TELEGRAM_BOT_NOT_MEMBER: 'The bot is not a member of that chat. Add it in Telegram first, then try again.',
   TELEGRAM_BOT_CANNOT_POST:
     'The bot cannot post there yet. Make it an administrator who can post (channel) or allow it to send messages (group), then try again.',
+  MASTODON_INSTANCE_REJECTED:
+    'That address did not answer like a Mastodon instance. Check the server address and try again.',
+  MASTODON_REGISTRATION_DISABLED:
+    'This Mastodon instance does not allow app registration. Ask its administrator or use another instance.',
+  MASTODON_HOST_BLOCKED: 'That Mastodon host is not allowed. Use the public HTTPS address of your instance.',
+  MASTODON_OAUTH_FAILED: 'Mastodon did not authorize the connection. Try connecting again.',
+  MASTODON_UNREACHABLE: 'Could not reach that Mastodon instance. Check the server address and try again.',
+  MASTODON_RATE_LIMITED: 'That Mastodon instance is rate-limiting requests right now. Wait a moment and try again.',
   INTERNAL_ERROR: 'Something went wrong. Please try again later.',
-  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest and Telegram.',
+  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram and Mastodon.',
   VIDEO_UPLOAD_CONSUMED: 'This video upload was already used. Upload it again to publish.',
   IDEMPOTENCY_KEY_CONSUMED:
     'This idempotency key belongs to a schedule that was deleted. Send the request again with a new idempotency key.',

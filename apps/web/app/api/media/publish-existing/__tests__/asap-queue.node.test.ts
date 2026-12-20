@@ -45,6 +45,7 @@ interface QueueFakeConfig {
   scheduleInsertError?: { code?: string; message?: string; details?: string } | null;
   slotInsertError?: { code?: string; message?: string; details?: string } | null;
   slotInsertRows?: Record<string, unknown>[];
+  mastodonAccounts?: unknown[];
 }
 
 function fakeSupabase(config: QueueFakeConfig = {}) {
@@ -66,6 +67,10 @@ function fakeSupabase(config: QueueFakeConfig = {}) {
     }
 
     eq(): this {
+      return this;
+    }
+
+    in(): this {
       return this;
     }
 
@@ -113,6 +118,8 @@ function fakeSupabase(config: QueueFakeConfig = {}) {
         };
       } else if (this.table === 'scheduled_posts') {
         result = { data: config.existingSlots ?? [], error: config.slotsLookupError ?? null };
+      } else if (this.table === 'social_accounts') {
+        result = { data: config.mastodonAccounts ?? [], error: null };
       } else {
         result = { data: null, error: null };
       }
@@ -175,6 +182,7 @@ function queueContext(client: unknown): PublishExistingContext {
     thumbnailRow: null,
     thumbnail: null,
     image: null,
+    publishKey: 'schedule-test-key',
     logId: 'log-1',
     startTime: Date.now(),
   };
@@ -337,6 +345,66 @@ describe('scheduleAsapQueue', () => {
       USER_ID,
       1,
     );
+  });
+});
+
+describe('scheduleAsapQueue Mastodon limits', () => {
+  function mastodonContext(client: unknown): PublishExistingContext {
+    const ctx = queueContext(client);
+    ctx.input = {
+      ...ctx.input,
+      description: 'x'.repeat(600),
+      publishing: { mode: 'asap', providers: ['mastodon'], pinterestBoardId: null },
+    } as PublishExistingContext['input'];
+    ctx.accountIds = { mastodon: ['mastodon.social:1'] } as unknown as PublishExistingContext['accountIds'];
+    return ctx;
+  }
+
+  it('rejects copy over the default 500-character limit and creates nothing', async () => {
+    const client = fakeSupabase();
+    const response = await scheduleAsapQueue(mastodonContext(client), SCHEDULE_ID);
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      field: 'description',
+    });
+    expect(client.__insertedSchedules).toHaveLength(0);
+    expect(client.__insertedSlots).toHaveLength(0);
+  });
+
+  it('uses the stored instance max_characters for the queued copy', async () => {
+    const client = fakeSupabase({
+      mastodonAccounts: [{ provider_account_id: 'mastodon.social:1', account_metadata: { max_characters: 800 } }],
+    });
+    mockStore(vi.fn(async () => true));
+
+    const response = await scheduleAsapQueue(mastodonContext(client), SCHEDULE_ID);
+
+    expect(response.status).toBe(200);
+    expect(client.__insertedSlots).toHaveLength(1);
+  });
+
+  it('rejects uploaded media over the stored instance limit before creating anything', async () => {
+    const client = fakeSupabase({
+      mastodonAccounts: [
+        {
+          provider_account_id: 'mastodon.social:1',
+          account_metadata: { video_size_limit: 1024, supported_mime_types: ['video/mp4'] },
+        },
+      ],
+    });
+    const ctx = mastodonContext(client);
+    ctx.input = { ...ctx.input, description: 'short' } as PublishExistingContext['input'];
+    ctx.uploadRow = { ...ctx.uploadRow!, size_bytes: 2048 } as PublishExistingContext['uploadRow'];
+    mockStore(vi.fn(async () => true));
+
+    const response = await scheduleAsapQueue(ctx, SCHEDULE_ID);
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ field: 'media' });
+    expect(client.__insertedSchedules).toHaveLength(0);
+    expect(client.__insertedSlots).toHaveLength(0);
   });
 });
 

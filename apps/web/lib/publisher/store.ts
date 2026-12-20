@@ -3,6 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
+import { loadMastodonTextLimits } from '@/lib/publisher/mastodon-limits';
 import { retainSlotMedia } from '@/lib/publisher/retain-slot-media';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import { redactCredentialFragments } from '@/lib/scrub';
@@ -102,6 +103,10 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
         (bound[row.provider] ??= []).push(row.provider_account_id);
       }
       return bound;
+    },
+
+    async mastodonTextLimits(accountIds) {
+      return loadMastodonTextLimits(supabase, accountIds);
     },
 
     async updateSlot(slotId, fields) {

@@ -1,9 +1,16 @@
 import type { NextResponse } from 'next/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateRequiredPublishFields } from '@/lib/publisher/required-fields';
+import {
+  loadMastodonAccountLimitsForAccounts,
+  mastodonTextLimitsOf,
+  type MastodonLimitsByAccount,
+  type MastodonTextLimitsByAccount,
+} from '@/lib/publisher/mastodon-limits';
 import type { PublishExistingContext } from './context';
 import type { Provider } from './providers-validation';
 import type { PublishExistingRequest } from './schema';
@@ -21,6 +28,10 @@ export interface PublishExistingPlanFields {
   mediaKind?: string | null;
   mediaRef?: string | null;
   requireMedia?: boolean;
+  mastodonLimits?: MastodonTextLimitsByAccount;
+  mastodonAccountLimits?: MastodonLimitsByAccount;
+  mediaContentType?: string | null;
+  mediaSizeBytes?: number | null;
 }
 
 export function validatePublishExistingPlan(fields: PublishExistingPlanFields): void {
@@ -43,6 +54,10 @@ export function validatePublishExistingPlan(fields: PublishExistingPlanFields): 
     mediaKind: fields.mediaKind ?? null,
     mediaRef: fields.mediaRef ?? null,
     requireMedia: fields.requireMedia ?? false,
+    ...(fields.mastodonLimits === undefined ? {} : { mastodonLimits: fields.mastodonLimits }),
+    ...(fields.mastodonAccountLimits === undefined ? {} : { mastodonAccountLimits: fields.mastodonAccountLimits }),
+    ...(fields.mediaContentType === undefined ? {} : { mediaContentType: fields.mediaContentType }),
+    ...(fields.mediaSizeBytes === undefined ? {} : { mediaSizeBytes: fields.mediaSizeBytes }),
   });
 }
 
@@ -52,6 +67,42 @@ export function publishExistingPlanFailure(
 ): NextResponse | null {
   try {
     validatePublishExistingPlan(fields);
+    return null;
+  } catch (error) {
+    if (!(error instanceof PublishPlanError)) throw error;
+    return apiErrorResponse(400, error.message, {
+      route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: fieldForPlanError(error.message),
+    });
+  }
+}
+
+export async function validatePublishExistingPlanWithAccounts(
+  supabase: SupabaseClient,
+  fields: PublishExistingPlanFields,
+): Promise<void> {
+  if (fields.mastodonAccountLimits !== undefined) {
+    validatePublishExistingPlan(fields);
+    return;
+  }
+  const mastodonAccountLimits = await loadMastodonAccountLimitsForAccounts(supabase, fields.providers, fields.accountIds);
+  validatePublishExistingPlan({
+    ...fields,
+    ...(fields.mastodonLimits === undefined
+      ? { mastodonLimits: mastodonTextLimitsOf(mastodonAccountLimits) }
+      : {}),
+    mastodonAccountLimits,
+  });
+}
+
+export async function publishExistingPlanFailureWithAccounts(
+  supabase: SupabaseClient,
+  fields: PublishExistingPlanFields,
+  route: string,
+): Promise<NextResponse | null> {
+  try {
+    await validatePublishExistingPlanWithAccounts(supabase, fields);
     return null;
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;
@@ -89,15 +140,49 @@ export function publishExistingInputPlanFailure(
   );
 }
 
+export async function publishExistingInputPlanFailureWithAccounts(
+  supabase: SupabaseClient,
+  input: PublishExistingRequest,
+  userId: string,
+  personaId: string | null,
+  accountIds: Record<Provider, string[]>,
+  route: string,
+): Promise<NextResponse | null> {
+  return publishExistingPlanFailureWithAccounts(
+    supabase,
+    {
+      userId,
+      personaId,
+      providers: input.publishing.providers,
+      accountIds,
+      pinterestBoardId: input.publishing.pinterestBoardId,
+      title: input.title,
+      description: input.description,
+      youtubeTags: input.tags ?? null,
+      youtubePrivacy: input.privacyStatus ?? null,
+      mediaKind: input.media.kind,
+      mediaRef: input.media.kind === 'upload' ? input.media.uploadId : 'inline-image',
+      requireMedia: true,
+    },
+    route,
+  );
+}
+
 function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
   let mediaKind: string | null = null;
   let mediaRef: string | null = null;
+  let mediaContentType: string | null = null;
+  let mediaSizeBytes: number | null = null;
   if (ctx.uploadRow !== null) {
     mediaKind = 'upload';
     mediaRef = ctx.uploadRow.id;
+    mediaContentType = ctx.uploadRow.detected_content_type ?? ctx.uploadRow.declared_content_type;
+    mediaSizeBytes = ctx.uploadRow.size_bytes;
   } else if (ctx.image !== null) {
     mediaKind = 'image';
     mediaRef = 'inline-image';
+    mediaContentType = ctx.image.contentType;
+    mediaSizeBytes = ctx.image.buffer.length;
   }
   return {
     userId: ctx.userId,
@@ -111,6 +196,8 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
     youtubePrivacy: ctx.input.privacyStatus ?? null,
     mediaKind,
     mediaRef,
+    mediaContentType,
+    mediaSizeBytes,
     requireMedia: true,
   };
 }
@@ -121,4 +208,18 @@ export function validatePublishExistingContext(ctx: PublishExistingContext): voi
 
 export function publishExistingContextFailure(ctx: PublishExistingContext): NextResponse | null {
   return publishExistingPlanFailure(contextFields(ctx), ctx.route);
+}
+
+export async function validatePublishExistingContextWithAccounts(
+  supabase: SupabaseClient,
+  ctx: PublishExistingContext,
+): Promise<void> {
+  await validatePublishExistingPlanWithAccounts(supabase, contextFields(ctx));
+}
+
+export async function publishExistingContextFailureWithAccounts(
+  supabase: SupabaseClient,
+  ctx: PublishExistingContext,
+): Promise<NextResponse | null> {
+  return publishExistingPlanFailureWithAccounts(supabase, contextFields(ctx), ctx.route);
 }

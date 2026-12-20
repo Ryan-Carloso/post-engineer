@@ -4,6 +4,7 @@ import type { SocialProvider } from '@/lib/contracts/providers';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
 import { handleInstagramUpload, handleYoutubeUpload } from '@/lib/upload/handlers';
+import { handleMastodonUpload } from '@/lib/upload/mastodon-handler';
 import { handleFacebookUpload } from '@/lib/upload/facebook-handler';
 import { handleFanvueUpload } from '@/lib/upload/fanvue-handler';
 import { handleLinkedinUpload } from '@/lib/upload/linkedin-handler';
@@ -59,4 +60,6 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
     handleFanvueUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   telegram: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleTelegramUpload(formData, ownerUserId, waits?.signal),
+  mastodon: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleMastodonUpload(formData, ownerUserId, waits?.signal),
 };

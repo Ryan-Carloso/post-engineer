@@ -91,6 +91,12 @@
     "POST /api/telegram-connect": {
       "kind": "web-only"
     },
+    "POST /api/mastodon-connect/start": {
+      "kind": "web-only"
+    },
+    "GET /api/mastodon-connect/callback": {
+      "kind": "oauth-redirect"
+    },
     "POST /api/live/pairing/exchange": {
       "kind": "pairing-code"
     },

@@ -63,6 +63,8 @@ export const RATE_LIMITS = {
   livePairingExchange: { name: 'live-pairing-exchange', limit: 10, windowMs: 60_000 },
   liveRumbleKey: { name: 'live-rumble-key', limit: 10, windowMs: 60_000 },
   kickOAuthStart: { name: 'kick-oauth-start', limit: 30, windowMs: 60_000 },
+  mastodonConnect: { name: 'mastodon-connect', limit: 10, windowMs: 60_000 },
+  mastodonCallback: { name: 'mastodon-callback', limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitProfile>;
 
 export interface CallerRateLimitProfiles {

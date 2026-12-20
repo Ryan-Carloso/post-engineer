@@ -329,7 +329,8 @@
                 "3speak",
                 "rumble",
                 "fanvue",
-                "telegram"
+                "telegram",
+                "mastodon"
               ]
             }
           },
@@ -2818,6 +2819,12 @@
                               "type": "string"
                             }
                           },
+                          "mastodon_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "days_of_week": {
                             "type": "array",
                             "items": {
@@ -4608,7 +4615,8 @@
                         "3speak",
                         "rumble",
                         "fanvue",
-                        "telegram"
+                        "telegram",
+                        "mastodon"
                       ]
                     },
                     "slot": {
@@ -4768,7 +4776,8 @@
                       "3speak",
                       "rumble",
                       "fanvue",
-                      "telegram"
+                      "telegram",
+                      "mastodon"
                     ]
                   },
                   "accountIds": {

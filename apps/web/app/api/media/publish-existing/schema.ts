@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first-comment';
-import { IMAGE_PROVIDERS, isCommentProvider, isImageProvider } from '@/lib/contracts/providers';
+import { IMAGE_PROVIDERS, SOCIAL_PROVIDERS, isCommentProvider } from '@/lib/contracts/providers';
 import { isPrivacyStatus } from '@/lib/types';
 import { resolveTitle } from './request-title';
 import {
@@ -44,7 +44,7 @@ const PublishingScheduleSchema = z
 const PublishingSchema = z
   .object({
     mode: z.enum(['scheduled', 'asap']),
-    providers: z.array(z.string()).min(1).max(10),
+    providers: z.array(z.string()).min(1).max(SOCIAL_PROVIDERS.length),
     accounts: z.record(z.string(), z.array(z.string())).optional(),
     schedule: PublishingScheduleSchema.optional(),
     pinterestBoardId: z.string().max(100).optional(),
@@ -258,7 +258,7 @@ function thumbnailIssue(
 }
 
 export function imageProvidersIssue(providers: readonly string[]): ValidationIssue | null {
-  const videoOnly = providers.filter((provider) => !isImageProvider(provider));
+  const videoOnly = providers.filter((provider) => !(IMAGE_PROVIDERS as readonly string[]).includes(provider));
   if (videoOnly.length === 0) return null;
   return invalid(
     `Images can be published to ${IMAGE_PROVIDERS.join(', ')} only; ${videoOnly.join(', ')} take${videoOnly.length === 1 ? 's' : ''} video.`,

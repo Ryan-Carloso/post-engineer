@@ -42,6 +42,7 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: vi.fn(),
   useTelegramAccountsQuery: vi.fn(),
+  useMastodonAccountsQuery: vi.fn(),
 }));
 
 vi.mock('@/lib/session-expiry', async (importOriginal) => {
@@ -103,6 +104,13 @@ vi.mock('@/lib/fanvue-accounts', () => ({
 vi.mock('@/lib/oauth/linkedin-handler', () => ({
   useLinkedInOAuth: vi.fn(() => ({
     startOAuth: vi.fn().mockResolvedValue(undefined),
+    isLoading: false,
+    error: null,
+  })),
+}));
+vi.mock('@/lib/oauth/mastodon-handler', () => ({
+  useMastodonOAuth: vi.fn(() => ({
+    startOAuth: vi.fn().mockResolvedValue(true),
     isLoading: false,
     error: null,
   })),
@@ -170,7 +178,8 @@ import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
 import { trackClientEvent } from '@/lib/client-analytics';
 import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
-import { useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
+import { useRumbleAccountsQuery, useTelegramAccountsQuery, useMastodonAccountsQuery } from '@/lib/social-accounts-queries';
+import { useMastodonOAuth } from '@/lib/oauth/mastodon-handler';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { useInstagramOAuth } from '@/lib/oauth/instagram-handler';
@@ -204,6 +213,7 @@ function failEveryAccountList(message: string): void {
   vi.mocked(useFanvueAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue(failed);
 }
 
@@ -250,6 +260,8 @@ beforeEach(() => {
   vi.mocked(useFanvueOAuth).mockReturnValue(fanvueOAuth);
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useMastodonOAuth).mockReturnValue({ startOAuth: vi.fn().mockResolvedValue(true), isLoading: false, error: null });
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useLinkedInOAuth).mockReturnValue({
     startOAuth: vi.fn().mockResolvedValue(undefined),
@@ -290,7 +302,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
     vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
     rerender(<AccountsPage />);
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(12);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
     expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
   });
 
@@ -315,7 +327,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(12);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
   });
 
 
@@ -1057,7 +1069,7 @@ describe('Rumble accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: status >= 200 && status < 300, status, json: async () => body }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-2) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1068,7 +1080,7 @@ describe('Rumble accounts section', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('accounts.rumbleLabel')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleDescription')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-2) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     expect(screen.getByTestId('rumble-password-input')).toBeTruthy();
   });
@@ -1099,7 +1111,7 @@ describe('Rumble accounts section', () => {
   it('renders the dialog copy and starts closed with empty fields', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-2) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleConnectTitle')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleConnectHint')).toBeTruthy();
@@ -1115,7 +1127,7 @@ describe('Rumble accounts section', () => {
 
   it('closes the Rumble dialog from its close button', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-2) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'accounts.closeDialog' }));
     await waitFor(() => expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument());
@@ -1123,7 +1135,7 @@ describe('Rumble accounts section', () => {
 
   it('keeps the Rumble connect button disabled until both fields are non-blank', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-2) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
     const button = await screen.findByTestId('rumble-connect-button');
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByTestId('rumble-handle-input'), { target: { value: '   ' } });
@@ -1158,7 +1170,7 @@ describe('Rumble accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true }) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-2) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: '  chan-1  ' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1179,7 +1191,7 @@ describe('Rumble accounts section', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-2) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1202,7 +1214,7 @@ describe('Rumble accounts section', () => {
   it('shows the error text when the connect request throws', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-2) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1682,5 +1694,166 @@ describe('app/(main)/accounts/page — unconfigured OAuth networks', () => {
       expect(within(connectButton(provider).closest('section') as HTMLElement).queryByTestId('provider-not-configured')).not.toBeInTheDocument();
     }
     expect(screen.getByTestId('meta-restricted-notice')).toBeInTheDocument();
+  });
+});
+
+describe('app/(main)/accounts/page — Mastodon connect', () => {
+  const mastodonConnectButton = (): HTMLElement =>
+    screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-1) as HTMLElement;
+
+  it('opens the instance dialog with its copy and keeps submit disabled until a host is typed', async () => {
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    fireEvent.click(mastodonConnectButton());
+    expect(await screen.findByTestId('mastodon-instance-input')).toBeInTheDocument();
+    expect(screen.getByText('accounts.mastodonConnectTitle')).toBeTruthy();
+    expect(screen.getByText('accounts.mastodonConnectHint')).toBeTruthy();
+    expect(screen.getByText('accounts.mastodonInstanceLabel')).toBeTruthy();
+    expect(screen.getByText('accounts.mastodonConnect')).toBeTruthy();
+    expect(screen.getByText('accounts.mastodonSecurityHint')).toBeTruthy();
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-labelledby', 'mastodon-dialog-title');
+    expect(document.getElementById('mastodon-dialog-title')).toHaveTextContent('accounts.mastodonConnectTitle');
+    const submit = screen.getByTestId('mastodon-connect-button');
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByTestId('mastodon-instance-input'), { target: { value: '   ' } });
+    expect(submit).toBeDisabled();
+  });
+
+  it('submits the trimmed instance, closes the dialog and clears the field on success', async () => {
+    const startOAuth = vi.fn().mockResolvedValue(true);
+    vi.mocked(useMastodonOAuth).mockReturnValue({ startOAuth, isLoading: false, error: null });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    fireEvent.click(mastodonConnectButton());
+    fireEvent.change(await screen.findByTestId('mastodon-instance-input'), { target: { value: '  mastodon.social  ' } });
+    fireEvent.click(screen.getByTestId('mastodon-connect-button'));
+    await waitFor(() => expect(startOAuth).toHaveBeenCalledWith('mastodon.social'));
+    await waitFor(() => expect(screen.queryByTestId('mastodon-instance-input')).not.toBeInTheDocument());
+    fireEvent.click(mastodonConnectButton());
+    expect(await screen.findByTestId('mastodon-instance-input')).toHaveValue('');
+  });
+
+  it('keeps the dialog open and shows the localized error when OAuth start fails', async () => {
+    const startOAuth = vi.fn().mockResolvedValue(false);
+    vi.mocked(useMastodonOAuth).mockReturnValue({
+      startOAuth,
+      isLoading: false,
+      error: 'accounts.mastodonHostBlocked',
+    });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    fireEvent.click(mastodonConnectButton());
+    fireEvent.change(await screen.findByTestId('mastodon-instance-input'), { target: { value: 'localhost' } });
+    fireEvent.click(screen.getByTestId('mastodon-connect-button'));
+    await waitFor(() => expect(startOAuth).toHaveBeenCalledWith('localhost'));
+    expect(await screen.findByTestId('mastodon-connect-error')).toHaveTextContent('accounts.mastodonHostBlocked');
+    expect(screen.getByTestId('mastodon-instance-input')).toBeInTheDocument();
+  });
+
+  it('renders a connect error outside the closed dialog and hides the duplicate inside it', async () => {
+    vi.mocked(useMastodonOAuth).mockReturnValue({
+      startOAuth: vi.fn().mockResolvedValue(true),
+      isLoading: false,
+      error: 'accounts.mastodonUnreachable',
+    });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(screen.queryByTestId('mastodon-connect-error')).not.toBeInTheDocument();
+    expect(screen.getByText('accounts.mastodonUnreachable')).toBeInTheDocument();
+    fireEvent.click(mastodonConnectButton());
+    expect(await screen.findByTestId('mastodon-connect-error')).toHaveTextContent('accounts.mastodonUnreachable');
+    expect(screen.getAllByText('accounts.mastodonUnreachable')).toHaveLength(1);
+  });
+
+  it('shows the @acct@instance handle and reconnects with the stored instance prefilled', async () => {
+    const startOAuth = vi.fn().mockResolvedValue(true);
+    vi.mocked(useMastodonOAuth).mockReturnValue({ startOAuth, isLoading: false, error: null });
+    vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue({
+      data: {
+        authenticated: true,
+        accounts: [
+          {
+            provider: 'mastodon',
+            recordId: 'r1',
+            providerAccountId: 'mastodon.social:1',
+            accountName: '@ana@mastodon.social',
+            instance: 'mastodon.social',
+            acct: 'ana@mastodon.social',
+            displayName: '',
+            status: 'error',
+            connectedAt: 0,
+            lastUsed: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    const card = screen.getAllByTestId('account-card').find((el) => el.getAttribute('data-provider') === 'mastodon');
+    expect(card).toBeTruthy();
+    expect(within(card as HTMLElement).getByText('@ana@mastodon.social')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('mastodon-reconnect-button'));
+    expect(await screen.findByTestId('mastodon-instance-input')).toHaveValue('mastodon.social');
+  });
+
+  it('shows the display name over the handle when the account has one', () => {
+    vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue({
+      data: {
+        authenticated: true,
+        accounts: [
+          {
+            provider: 'mastodon',
+            recordId: 'r1',
+            providerAccountId: 'mastodon.social:1',
+            accountName: '@ana@mastodon.social',
+            instance: 'mastodon.social',
+            acct: 'ana@mastodon.social',
+            displayName: 'Ana',
+            profilePictureUrl: 'https://mastodon.social/avatar.png',
+            status: 'ok',
+            connectedAt: 0,
+            lastUsed: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    const card = screen.getAllByTestId('account-card').find((el) => el.getAttribute('data-provider') === 'mastodon');
+    expect(within(card as HTMLElement).getByText('Ana')).toBeInTheDocument();
+    expect(card).toHaveAttribute('data-stored-display-name', 'Ana');
+  });
+
+  it('disconnects a Mastodon account using host:accountId', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ success: true });
+    vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
+    vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue({
+      data: {
+        authenticated: true,
+        accounts: [
+          {
+            provider: 'mastodon',
+            recordId: 'r1',
+            providerAccountId: 'mastodon.social:1',
+            accountName: '@ana@mastodon.social',
+            instance: 'mastodon.social',
+            acct: 'ana@mastodon.social',
+            displayName: '',
+            status: 'ok',
+            connectedAt: 0,
+            lastUsed: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTestId('mastodon-disconnect-button'));
+    await screen.findByTestId('confirm-dialog');
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ providerAccountId: 'mastodon.social:1' }));
+    expect(useDisconnectAccountMutation).toHaveBeenCalledWith('mastodon');
   });
 });

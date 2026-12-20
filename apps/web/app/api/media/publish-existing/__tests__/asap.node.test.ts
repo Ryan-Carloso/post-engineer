@@ -83,6 +83,7 @@ function imageCtx(): PublishExistingContext {
     rumble: [],
     fanvue: [],
     telegram: [],
+    mastodon: [],
   } satisfies Record<Provider, string[]>;
   return {
     aiLabel: false,
@@ -117,6 +118,7 @@ function imageCtx(): PublishExistingContext {
     image: { buffer: Buffer.from([9]), contentType: 'image/jpeg' },
     thumbnailRow: null,
     thumbnail: null,
+    publishKey: 'held-media-key',
     logId: 'log-1',
     startTime: Date.now(),
   };

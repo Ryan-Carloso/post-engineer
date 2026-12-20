@@ -52,7 +52,7 @@ export const PublishVideoDirectShape = {
   caption: z
     .string()
     .optional()
-    .describe('Instagram/Bluesky/LinkedIn/Threads/Facebook/3Speak: required caption. Pinterest: used as the pin description when description is omitted.'),
+    .describe('Instagram/Bluesky/LinkedIn/Threads/Facebook/3Speak/Mastodon: required caption. Mastodon accepts one JPEG/PNG image or MP4/MOV video per status. Pinterest: used as the pin description when description is omitted.'),
   boardId: z
     .string()
     .optional()

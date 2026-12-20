@@ -79,6 +79,12 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
     path:
       'M21.9 4.6c.2-1-.6-1.7-1.5-1.3L2.7 10c-1 .4-1 1.8.2 2.1l4.4 1.4 1.7 5.3c.3.8 1.3 1 1.9.3l2.4-2.3 4.5 3.3c.8.6 2 .2 2.3-.8l2.6-14.7ZM8.5 12.6l9.5-6c.3-.2.6.2.3.4l-8 7.2-.3 3.2-1.5-4.8Z',
   },
+  mastodon: {
+    label: 'mastodon',
+    className: 'text-[#6364ff]',
+    path:
+      'M21.6 4.1c-1.6-1.2-4.4-1.9-7.6-1.9-2 0-3.6.2-4.8.5C5.6 3.3 4 5 4 8.2v6.4c0 3.4 2.4 5.1 5.7 5.1h.8v1.9c0 .8.7 1.2 1.4.8l3.3-2.1c1.8-.2 3.4-.8 4.5-1.7 1.7-1.4 2.4-3.6 2.4-6.6V8.2c0-1.9-.2-3.2-1.5-4.1ZM9.7 14.2H8.2V8.5c0-1 .4-1.6 1.3-1.6.8 0 1.2.5 1.2 1.5v3h1.2v-3c0-1 .4-1.5 1.2-1.5.9 0 1.3.6 1.3 1.6v5.7h-1.5V8.9c0-.3-.1-.5-.4-.5-.3 0-.4.2-.4.5v3.5h-1.2V8.9c0-.3-.1-.5-.4-.5-.3 0-.4.2-.4.5v5.3Z',
+  },
 } satisfies Record<AccountProvider, ProviderGlyph>;
 
 export const PROVIDER_LABEL_KEYS = {
@@ -94,6 +100,7 @@ export const PROVIDER_LABEL_KEYS = {
   fanvue: 'accounts.fanvueLabel',
   kick: 'accounts.kickLabel',
   telegram: 'accounts.telegramLabel',
+  mastodon: 'accounts.mastodonLabel',
 } satisfies Record<AccountProvider, TranslationKey>;
 
 export function ProviderIcon({ provider }: { provider: AccountProvider }) {

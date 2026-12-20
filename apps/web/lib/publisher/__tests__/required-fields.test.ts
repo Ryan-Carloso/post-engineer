@@ -133,6 +133,180 @@ describe('validateStoredPublishSlot', () => {
   });
 });
 
+describe('Mastodon required fields and stored slot validation', () => {
+  const mastodonSchedule = makeSchedule({
+    providers: ['mastodon'],
+    accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+  });
+  const mastodonLimits = {
+    'mastodon.social:1': {
+      maxCharacters: 800,
+      charactersReservedPerUrl: 23,
+      maxMediaAttachments: 4,
+      imageSizeLimit: 1024 * 1024,
+      videoSizeLimit: 4 * 1024 * 1024,
+      descriptionLimit: 1500,
+      supportedMimeTypes: ['image/jpeg', 'image/png', 'video/mp4', 'video/quicktime'],
+    },
+  };
+
+  function mastodonClient(options: {
+    accounts?: unknown[];
+    upload?: unknown;
+    uploadError?: unknown;
+    bound?: unknown[];
+  } = {}): SupabaseClient {
+    const from = (table: string) => {
+      if (table === 'video_uploads') {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          maybeSingle: async () => ({ data: options.upload ?? null, error: options.uploadError ?? null }),
+        };
+        return chain;
+      }
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        in: async () => ({ data: options.accounts ?? [], error: null }),
+        then: (resolve: (value: { data: unknown; error: unknown }) => unknown) =>
+          Promise.resolve({ data: options.bound ?? [], error: null }).then(resolve),
+      };
+      return chain;
+    };
+    return { from } as unknown as SupabaseClient;
+  }
+
+  const mastodonSlot = {
+    ...slot,
+    media_content_type: 'video/mp4',
+  };
+  const mastodonRow = {
+    id: 'sched-1',
+    user_id: 'user-1',
+    persona_id: null,
+    providers: ['mastodon'],
+    mastodon_account_ids: ['mastodon.social:1'],
+    pinterest_board_id: null,
+  };
+
+  it('validates Mastodon copy against the per-account limit, never truncating', () => {
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: mastodonSchedule,
+        title: 'Title',
+        description: 'x'.repeat(800),
+        boundAccounts: null,
+        mastodonLimits: { 'mastodon.social:1': { maxCharacters: 800, charactersReservedPerUrl: 23 } },
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: mastodonSchedule,
+        title: 'Title',
+        description: 'x'.repeat(801),
+        boundAccounts: null,
+        mastodonLimits: { 'mastodon.social:1': { maxCharacters: 800, charactersReservedPerUrl: 23 } },
+      }),
+    ).toThrow('mastodon publish description exceeds the 800-character limit for account mastodon.social:1');
+  });
+
+  it('validates media type and size against the account limits when both are present', () => {
+    const fields = {
+      schedule: mastodonSchedule,
+      title: 'Title',
+      description: 'short',
+      boundAccounts: null,
+      mastodonAccountLimits: mastodonLimits,
+    };
+    expect(() =>
+      validateRequiredPublishFields({
+        ...fields,
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        requireMedia: true,
+        mediaContentType: 'video/mp4',
+        mediaSizeBytes: 2048,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateRequiredPublishFields({
+        ...fields,
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        requireMedia: true,
+        mediaContentType: 'video/mp4',
+        mediaSizeBytes: 5 * 1024 * 1024,
+      }),
+    ).toThrow(/accepts video files up to 4 MB/);
+    expect(() =>
+      validateRequiredPublishFields({
+        ...fields,
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        requireMedia: true,
+        mediaContentType: 'image/gif',
+        mediaSizeBytes: 10,
+      }),
+    ).toThrow(/Mastodon accepts a JPEG or PNG image/);
+  });
+
+  it('accepts a stored Mastodon slot whose upload fits the instance limits', async () => {
+    const client = mastodonClient({
+      accounts: [{ provider_account_id: 'mastodon.social:1', account_metadata: { max_characters: 800 } }],
+      upload: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 2048 },
+    });
+    await expect(validateStoredPublishSlot(client, mastodonSlot, mastodonRow)).resolves.toBeUndefined();
+  });
+
+  it('rejects a stored Mastodon slot over the instance text limit', async () => {
+    const client = mastodonClient({
+      accounts: [{ provider_account_id: 'mastodon.social:1', account_metadata: { max_characters: 10 } }],
+      upload: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 10 },
+    });
+    await expect(validateStoredPublishSlot(client, { ...mastodonSlot, description: 'longer than ten' }, mastodonRow)).rejects.toThrow(
+      'mastodon publish description exceeds the 10-character limit',
+    );
+  });
+
+  it('rejects a stored Mastodon slot whose upload facts are missing or incomplete', async () => {
+    await expect(validateStoredPublishSlot(mastodonClient(), mastodonSlot, mastodonRow)).rejects.toThrow(
+      'mastodon publish media upload was not found',
+    );
+    await expect(
+      validateStoredPublishSlot(
+        mastodonClient({ upload: { declared_content_type: 'video/mp4', detected_content_type: null, size_bytes: null } }),
+        mastodonSlot,
+        mastodonRow,
+      ),
+    ).rejects.toThrow('mastodon publish media type or size could not be confirmed');
+  });
+
+  it('rejects a stored Mastodon slot whose upload exceeds the instance media limit', async () => {
+    const client = mastodonClient({
+      accounts: [
+        {
+          provider_account_id: 'mastodon.social:1',
+          account_metadata: { video_size_limit: 1024, supported_mime_types: ['video/mp4'] },
+        },
+      ],
+      upload: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 2048 },
+    });
+    await expect(validateStoredPublishSlot(client, mastodonSlot, mastodonRow)).rejects.toThrow(
+      /accepts video files up to 0 MB/,
+    );
+  });
+
+  it('rejects a missing Mastodon media reference as required media', async () => {
+    const client = mastodonClient({
+      accounts: [{ provider_account_id: 'mastodon.social:1', account_metadata: {} }],
+    });
+    await expect(validateStoredPublishSlot(client, { ...mastodonSlot, media_ref: '' }, mastodonRow)).rejects.toThrow(
+      'media is required',
+    );
+  });
+});
+
 describe('loadPersonaBoundAccounts', () => {
   it('groups bound accounts by provider and skips blank rows', async () => {
     const client = boundClient([

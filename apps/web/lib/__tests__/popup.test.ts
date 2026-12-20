@@ -113,7 +113,7 @@ describe('oauth/popup', () => {
       });
 
       dispatch({ origin: 'http://localhost', data: { type: 'oauth:success' } });
-      await expect(promise).resolves.toBeUndefined();
+      await expect(promise).resolves.toEqual({ type: 'oauth:success' });
       expect(fakePopup.close).toHaveBeenCalled();
     });
 
@@ -133,6 +133,36 @@ describe('oauth/popup', () => {
         detail: 'it failed anyway',
       });
       expect(fakePopup.close).toHaveBeenCalled();
+    });
+
+    it('keeps the provider code carried by an error message', async () => {
+      const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+        successType: 'oauth:success',
+        errorType: 'oauth:error',
+      });
+
+      dispatch({
+        origin: 'http://localhost',
+        data: { type: 'oauth:error', error: 'failed', code: 'MASTODON_OAUTH_FAILED' },
+      });
+
+      await expect(promise).rejects.toMatchObject({
+        code: 'oauth-failed',
+        detail: 'failed',
+        providerCode: 'MASTODON_OAUTH_FAILED',
+      });
+    });
+
+    it('resolves with the full success payload', async () => {
+      const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+        successType: 'oauth:success',
+        errorType: 'oauth:error',
+      });
+      const payload = { type: 'oauth:success', account: { provider: 'mastodon', acct: 'ana@mastodon.social' } };
+
+      dispatch({ origin: 'http://localhost', data: payload });
+
+      await expect(promise).resolves.toEqual(payload);
     });
 
     it('ignora mensagens de outra origem', async () => {
@@ -217,7 +247,7 @@ describe('oauth/popup', () => {
           newValue: storedResult({ type: 'oauth:success' }),
         });
 
-        await expect(promise).resolves.toBeUndefined();
+        await expect(promise).resolves.toEqual({ type: 'oauth:success' });
         expect(fakePopup.close).toHaveBeenCalled();
       });
 
@@ -233,6 +263,39 @@ describe('oauth/popup', () => {
           code: 'oauth-failed',
           detail: 'callback failed',
         });
+        expect(fakePopup.close).toHaveBeenCalled();
+      });
+
+      it('keeps the provider code of a mirrored error result', async () => {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
+
+        dispatchStorage({
+          key: OAUTH_POPUP_RESULT_STORAGE_KEY,
+          newValue: storedResult({
+            type: 'oauth:error',
+            error: 'callback failed',
+            code: 'MASTODON_HOST_BLOCKED',
+          }),
+        });
+
+        await expect(promise).rejects.toMatchObject({
+          code: 'oauth-failed',
+          detail: 'callback failed',
+          providerCode: 'MASTODON_HOST_BLOCKED',
+        });
+        expect(fakePopup.close).toHaveBeenCalled();
+      });
+
+      it('resolves with the mirrored success payload', async () => {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
+        const payload = { type: 'oauth:success', account: { provider: 'mastodon', acct: 'ana@mastodon.social' } };
+
+        dispatchStorage({
+          key: OAUTH_POPUP_RESULT_STORAGE_KEY,
+          newValue: storedResult(payload),
+        });
+
+        await expect(promise).resolves.toEqual(payload);
         expect(fakePopup.close).toHaveBeenCalled();
       });
 
@@ -279,7 +342,7 @@ describe('oauth/popup', () => {
           newValue: storedResult({ type: 'oauth:success' }),
         });
 
-        await expect(promise).resolves.toBeUndefined();
+        await expect(promise).resolves.toEqual({ type: 'oauth:success' });
         expect(fakePopup.close).toHaveBeenCalled();
       });
 

@@ -62,6 +62,43 @@ describe('decidePublishRetry', () => {
     });
   });
 
+  it('treats an unavailable Mastodon endpoint as a terminal failure that needs the user', () => {
+    expect(failureDisposition('endpoint_unavailable')).toEqual({
+      code: 'endpoint_unavailable',
+      requiresUser: true,
+      retry: 'none',
+    });
+    expect(decidePublishRetry('endpoint_unavailable', 1)).toEqual({
+      action: 'fail',
+      delaySeconds: null,
+      code: 'endpoint_unavailable',
+      requiresUser: true,
+      exhausted: false,
+    });
+  });
+
+  it('waits at least the Retry-After delay on an upload limit, never less than the scheduled backoff', () => {
+    expect(decidePublishRetry('upload_limit', 1, 25 * 60 * 60)).toMatchObject({
+      action: 'later',
+      delaySeconds: 25 * 60 * 60,
+      code: 'upload_limit',
+    });
+    expect(decidePublishRetry('upload_limit', 2, 30000)).toMatchObject({
+      action: 'later',
+      delaySeconds: 19 * 60 * 60,
+    });
+    expect(decidePublishRetry('upload_limit', 3, 30000)).toMatchObject({
+      action: 'fail',
+      code: 'upload_limit',
+      exhausted: true,
+    });
+    expect(decidePublishRetry('transient', 1, 30000)).toMatchObject({
+      action: 'backoff',
+      delaySeconds: 30,
+      code: 'transient',
+    });
+  });
+
   it('does not retry an unknown rejection, and still treats a missing code as transient', () => {
     expect(decidePublishRetry('publish_rejected', 1)).toMatchObject({
       action: 'fail',

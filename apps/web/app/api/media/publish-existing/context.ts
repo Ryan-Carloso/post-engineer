@@ -22,6 +22,7 @@ export interface PublishExistingContext {
   image: { buffer: Buffer; contentType: ImageContentType } | null;
   thumbnailRow: VideoUploadRow | null;
   thumbnail: YoutubeThumbnail | null;
+  publishKey: string;
   logId: string;
   startTime: number;
 }
@@ -31,12 +32,14 @@ export function fieldsFor(
   provider: Provider,
   accountIds: string[],
   aiLabel = false,
+  publishKey?: string,
 ): ExistingMediaFormFields {
   const caption = input.caption?.trim() ? input.caption.trim() : input.description;
   return {
     title: input.title,
     description: input.description,
     caption,
+    ...(publishKey === undefined ? {} : { publishKey }),
     tags: input.tags ?? [],
     privacyStatus: input.privacyStatus ?? 'public',
     boardId: input.publishing.pinterestBoardId ?? '',
