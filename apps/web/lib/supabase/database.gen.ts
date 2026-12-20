@@ -486,6 +486,63 @@ export interface Database {
         };
         Relationships: [];
       };
+      post_captions: {
+        Row: {
+        scheduled_post_id: string;
+        user_id: string;
+        video_id: string;
+        status: 'ok' | 'not_ready' | 'forbidden' | 'quota_exceeded' | 'scope_missing' | 'not_found' | 'failed';
+        attempts: number;
+        next_attempt_at: string | null;
+        track_id: string | null;
+        language: string | null;
+        fetched_at: string | null;
+        raw_text: string | null;
+        text_purge_after: string | null;
+        char_count: number | null;
+        script_similarity: number | null;
+        script_mismatch: boolean | null;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        scheduled_post_id: string;
+        user_id: string;
+        video_id: string;
+        status: 'ok' | 'not_ready' | 'forbidden' | 'quota_exceeded' | 'scope_missing' | 'not_found' | 'failed';
+        attempts: number;
+        next_attempt_at?: string | null;
+        track_id?: string | null;
+        language?: string | null;
+        fetched_at?: string | null;
+        raw_text?: string | null;
+        text_purge_after?: string | null;
+        char_count?: number | null;
+        script_similarity?: number | null;
+        script_mismatch?: boolean | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        scheduled_post_id?: string;
+        user_id?: string;
+        video_id?: string;
+        status?: 'ok' | 'not_ready' | 'forbidden' | 'quota_exceeded' | 'scope_missing' | 'not_found' | 'failed';
+        attempts?: number;
+        next_attempt_at?: string | null;
+        track_id?: string | null;
+        language?: string | null;
+        fetched_at?: string | null;
+        raw_text?: string | null;
+        text_purge_after?: string | null;
+        char_count?: number | null;
+        script_similarity?: number | null;
+        script_mismatch?: boolean | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
       post_metrics: {
         Row: {
         id: string;

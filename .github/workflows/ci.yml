@@ -661,6 +661,11 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-persona-bible-versions.sql
 
+      - name: Check post captions behaviour
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-post-captions.sql
+
       - name: Check the schema snapshot is up to date
         run: |
           set -euo pipefail
