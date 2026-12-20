@@ -174,6 +174,8 @@ revoke execute on function public.decide_persona_bible_proposal(uuid, uuid, text
 revoke execute on function public.decide_persona_bible_proposal(uuid, uuid, text, jsonb, timestamptz, text, uuid[]) from authenticated;
 grant execute on function public.decide_persona_bible_proposal(uuid, uuid, text, jsonb, timestamptz, text, uuid[]) to service_role;
 
+update public.experiments set status = 'queued' where status = 'awaiting_owner';
+
 alter table public.experiments drop constraint if exists experiments_status_check;
 alter table public.experiments add constraint experiments_status_check
   check (status in ('queued', 'running', 'finished', 'stopped'));
