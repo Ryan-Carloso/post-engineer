@@ -1,6 +1,6 @@
 export const SCRIPT_MISMATCH_THRESHOLD = 0.5;
 
-const SRT_TIMING = /-->/;
+const SRT_TIMING = '-->';
 const MARKUP_CLOSERS: ReadonlyMap<string, string> = new Map([['<', '>'], ['{', '}']]);
 const MARKS = /\p{M}+/gu;
 const NON_WORD = /[^\p{L}\p{N}]+/u;
@@ -48,9 +48,9 @@ export function srtToText(srt: string): string {
       inVttBlock = true;
       continue;
     }
-    if (inVttBlock || SRT_TIMING.test(line)) continue;
+    if (inVttBlock || line.includes(SRT_TIMING)) continue;
     const next = lines.at(index + 1);
-    if (next !== undefined && SRT_TIMING.test(next)) continue;
+    if (next !== undefined && next.includes(SRT_TIMING)) continue;
     const spoken = stripMarkup(line).replace(/\s+/g, ' ').trim();
     if (spoken !== '') words.push(spoken);
   }
