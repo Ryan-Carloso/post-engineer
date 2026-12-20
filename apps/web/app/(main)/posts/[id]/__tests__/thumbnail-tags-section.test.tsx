@@ -27,17 +27,17 @@ function detailWith(thumbnailTags: PostThumbnailTags | null): PostDetail {
   return { slot: { id: POST_ID, thumbnailTags } } as unknown as PostDetail;
 }
 
-function Harness() {
-  const query = useQuery<PostDetail | null>({ queryKey: ['post-detail', POST_ID], queryFn: () => new Promise(() => {}), staleTime: Infinity });
-  return <ThumbnailTagsSection postId={POST_ID} stored={query.data?.slot.thumbnailTags ?? null} />;
+function Harness({ detailId = POST_ID }: { detailId?: string }) {
+  const query = useQuery<PostDetail | null>({ queryKey: ['post-detail', detailId], queryFn: () => new Promise(() => {}), staleTime: Infinity });
+  return <ThumbnailTagsSection postId={POST_ID} detailId={detailId} stored={query.data?.slot.thumbnailTags ?? null} />;
 }
 
-function setup(stored: PostThumbnailTags | null) {
+function setup(stored: PostThumbnailTags | null, detailId: string = POST_ID) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  queryClient.setQueryData(['post-detail', POST_ID], detailWith(stored));
+  queryClient.setQueryData(['post-detail', detailId], detailWith(stored));
   render(
     <QueryClientProvider client={queryClient}>
-      <Harness />
+      <Harness detailId={detailId} />
     </QueryClientProvider>,
   );
   return queryClient;
@@ -68,6 +68,23 @@ describe('ThumbnailTagsSection', () => {
     expect(screen.getByRole('switch', { name: 'posts.thumbnailTagArrow' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'posts.thumbnailTagXMark' })).not.toBeChecked();
     expect(screen.getByRole('button', { name: 'posts.thumbnailTagsSave' })).toBeDisabled();
+  });
+
+  it('writes the optimistic save to the route-id cache entry while saving by slot id', async () => {
+    const user = userEvent.setup();
+    const routeId = 'batch:9:slot:p1';
+    const queryClient = setup(AGENT_TAGS, routeId);
+    const { fetchMock, settle } = deferredFetch();
+    await choose(user, 'posts.thumbnailTagBackground', 'posts.thumbnailBackgroundBlue');
+    await user.click(screen.getByRole('button', { name: 'posts.thumbnailTagsSave' }));
+    const expected = { ...AGENT_TAGS.tags, background: 'blue' };
+    expect(fetchMock).toHaveBeenCalledWith(`/api/posts/${POST_ID}/thumbnail-tags`, expect.objectContaining({ method: 'PUT' }));
+    await waitFor(() => expect(screen.getByTestId('thumbnail-tags-source')).toHaveTextContent('posts.thumbnailTagsByOwner'));
+    expect(queryClient.getQueryData<PostDetail>(['post-detail', routeId])?.slot.thumbnailTags?.tags).toEqual(expected);
+    expect(queryClient.getQueryData(['post-detail', POST_ID])).toBeUndefined();
+    settle(Response.json({ success: false, error: 'boom' }, { status: 500 }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('posts.thumbnailTagsError');
+    expect(queryClient.getQueryData<PostDetail>(['post-detail', routeId])?.slot.thumbnailTags).toEqual(AGENT_TAGS);
   });
 
   it('saves the owner correction optimistically and disables the controls while it runs', async () => {

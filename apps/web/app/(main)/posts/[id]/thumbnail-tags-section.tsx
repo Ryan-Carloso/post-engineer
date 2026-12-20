@@ -175,13 +175,15 @@ function sourceNote(stored: PostThumbnailTags | null): TranslationKey {
 
 export function ThumbnailTagsSection({
   postId,
+  detailId = postId,
   stored,
 }: {
   postId: string;
+  detailId?: string;
   stored: PostThumbnailTags | null;
 }): React.JSX.Element {
   const { t } = useI18n();
-  const save = useSaveThumbnailTagsMutation(postId);
+  const save = useSaveThumbnailTagsMutation(postId, detailId);
   const storedKey = stored === null ? 'untagged' : stored.updatedAt;
   const [formKey, setFormKey] = useState(storedKey);
   if (!save.isPending && formKey !== storedKey) setFormKey(storedKey);
