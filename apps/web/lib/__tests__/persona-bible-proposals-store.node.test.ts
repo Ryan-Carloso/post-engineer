@@ -122,8 +122,12 @@ describe('testEvidencePostIds', () => {
     expect(ids).toEqual([...Array.from({ length: 10 }, (_, i) => `pa${String(i).padStart(2, '0')}`), 'pb']);
   });
 
-  it('answers null when the test has no published post', async () => {
-    const { supabase } = client({}, () => ({ data: [] }));
-    await expect(testEvidencePostIds(supabase, 'u', 'exp-1')).resolves.toBeNull();
+  it('throws when the finished test has no published post to cite', async () => {
+    const empty = client({}, () => ({ data: [] }));
+    await expect(testEvidencePostIds(empty.supabase, 'u', 'exp-1')).rejects.toThrow('the finished test has no published posts to cite as evidence');
+    const unpublished = client({}, () => ({
+      data: [{ id: 'pa', status: 'scheduled', published_at: null, experiment_assignments: { arm: 'a' } }],
+    }));
+    await expect(testEvidencePostIds(unpublished.supabase, 'u', 'exp-1')).rejects.toThrow('the finished test has no published posts to cite as evidence');
   });
 });

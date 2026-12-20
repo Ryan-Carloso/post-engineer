@@ -157,11 +157,12 @@ export async function listPendingProposals(supabase: SupabaseClient, userId: str
   return parseRows(data, 'bible proposal list');
 }
 
-export async function testEvidencePostIds(supabase: SupabaseClient, userId: string, testId: string): Promise<string[] | null> {
+export async function testEvidencePostIds(supabase: SupabaseClient, userId: string, testId: string): Promise<string[]> {
   const perArm = PERSONA_BIBLE_EVIDENCE_MAX_POSTS / 2;
   const published = (await linkedPosts(supabase, userId, testId))
     .flatMap((post) => (post.publishedAt === null ? [] : [{ ...post, publishedAt: post.publishedAt }]))
     .sort((left, right) => left.publishedAt.localeCompare(right.publishedAt) || left.id.localeCompare(right.id));
   const ids = (['a', 'b'] as const).flatMap((arm) => published.filter((post) => post.arm === arm).slice(0, perArm).map((post) => post.id));
-  return ids.length === 0 ? null : ids;
+  if (ids.length === 0) throw new Error('the finished test has no published posts to cite as evidence');
+  return ids;
 }
