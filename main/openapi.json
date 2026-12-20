@@ -8905,6 +8905,100 @@
                           "comments": {
                             "type": "number",
                             "nullable": true
+                          },
+                          "description": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "At most 280 characters."
+                          },
+                          "thumbnailUrl": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "thumbnailTags": {
+                            "type": "object",
+                            "properties": {
+                              "face": {
+                                "type": "string",
+                                "enum": [
+                                  "real_person",
+                                  "persona",
+                                  "none"
+                                ]
+                              },
+                              "expression": {
+                                "type": "string",
+                                "enum": [
+                                  "neutral",
+                                  "happy",
+                                  "surprised",
+                                  "angry",
+                                  "sad",
+                                  "none"
+                                ]
+                              },
+                              "text": {
+                                "type": "string",
+                                "enum": [
+                                  "none",
+                                  "short",
+                                  "long"
+                                ],
+                                "description": "short is 1 to 3 words, long 4 or more."
+                              },
+                              "arrow": {
+                                "type": "boolean"
+                              },
+                              "xMark": {
+                                "type": "boolean"
+                              },
+                              "circle": {
+                                "type": "boolean"
+                              },
+                              "background": {
+                                "type": "string",
+                                "enum": [
+                                  "dark",
+                                  "light",
+                                  "red",
+                                  "yellow",
+                                  "green",
+                                  "blue",
+                                  "mixed"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "face",
+                              "expression",
+                              "text",
+                              "arrow",
+                              "xMark",
+                              "circle",
+                              "background"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What the thumbnail shows, from fixed lists; expression must be none when face is none, and set when there is a face.",
+                            "nullable": true
+                          },
+                          "spokenText": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "What the YouTube caption says was spoken, at most 600 characters; null without a caption or once its text is purged."
+                          },
+                          "scriptMismatch": {
+                            "type": "boolean",
+                            "nullable": true,
+                            "description": "True when the spoken words strayed from the script."
+                          },
+                          "averageViewPercentage": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "viewsLift": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "YouTube views in the 7d window divided by the median 7d YouTube views of the persona's other published posts among the last 30; null without a 7d reading or with fewer than 5 other posts that have one."
                           }
                         },
                         "required": [
@@ -8915,7 +9009,14 @@
                           "publishedAt",
                           "views",
                           "likes",
-                          "comments"
+                          "comments",
+                          "description",
+                          "thumbnailUrl",
+                          "thumbnailTags",
+                          "spokenText",
+                          "scriptMismatch",
+                          "averageViewPercentage",
+                          "viewsLift"
                         ]
                       }
                     }
@@ -8988,7 +9089,7 @@
             }
           }
         ],
-        "description": "Everything an agent reads before it writes for a persona: its name, bible, the 30 newest memories (pinned first) and the 10 most recent posts with summed views, likes and comments."
+        "description": "Everything an agent reads before it writes for a persona: its name, bible, the 30 newest memories (pinned first) and the 10 most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift."
       }
     },
     "/api/persona/memory": {
@@ -10871,6 +10972,270 @@
           }
         ],
         "description": "Removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time, so an account the network refused to edit publishes with the data on the site. Only an account that has an item on that network can be resynced."
+      }
+    },
+    "/api/posts/{id}/thumbnail-tags": {
+      "put": {
+        "operationId": "put_schedules_write_set_thumbnail_tags",
+        "summary": "schedules write set thumbnail tags",
+        "tags": [
+          "posts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "thumbnailTags": {
+                      "type": "object",
+                      "properties": {
+                        "tags": {
+                          "type": "object",
+                          "properties": {
+                            "face": {
+                              "type": "string",
+                              "enum": [
+                                "real_person",
+                                "persona",
+                                "none"
+                              ]
+                            },
+                            "expression": {
+                              "type": "string",
+                              "enum": [
+                                "neutral",
+                                "happy",
+                                "surprised",
+                                "angry",
+                                "sad",
+                                "none"
+                              ]
+                            },
+                            "text": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "short",
+                                "long"
+                              ],
+                              "description": "short is 1 to 3 words, long 4 or more."
+                            },
+                            "arrow": {
+                              "type": "boolean"
+                            },
+                            "xMark": {
+                              "type": "boolean"
+                            },
+                            "circle": {
+                              "type": "boolean"
+                            },
+                            "background": {
+                              "type": "string",
+                              "enum": [
+                                "dark",
+                                "light",
+                                "red",
+                                "yellow",
+                                "green",
+                                "blue",
+                                "mixed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "face",
+                            "expression",
+                            "text",
+                            "arrow",
+                            "xMark",
+                            "circle",
+                            "background"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What the thumbnail shows, from fixed lists; expression must be none when face is none, and set when there is a face."
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "owner"
+                          ]
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "tags",
+                        "source",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, or thumbnail tags apply only to a post that publishes to YouTube.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such post, or a persona-scoped API key whose scope does not hold the post persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An agent wrote over tags the owner set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tags": {
+                    "type": "object",
+                    "properties": {
+                      "face": {
+                        "type": "string",
+                        "enum": [
+                          "real_person",
+                          "persona",
+                          "none"
+                        ]
+                      },
+                      "expression": {
+                        "type": "string",
+                        "enum": [
+                          "neutral",
+                          "happy",
+                          "surprised",
+                          "angry",
+                          "sad",
+                          "none"
+                        ]
+                      },
+                      "text": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "short",
+                          "long"
+                        ],
+                        "description": "short is 1 to 3 words, long 4 or more."
+                      },
+                      "arrow": {
+                        "type": "boolean"
+                      },
+                      "xMark": {
+                        "type": "boolean"
+                      },
+                      "circle": {
+                        "type": "boolean"
+                      },
+                      "background": {
+                        "type": "string",
+                        "enum": [
+                          "dark",
+                          "light",
+                          "red",
+                          "yellow",
+                          "green",
+                          "blue",
+                          "mixed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "face",
+                      "expression",
+                      "text",
+                      "arrow",
+                      "xMark",
+                      "circle",
+                      "background"
+                    ],
+                    "additionalProperties": false,
+                    "description": "What the thumbnail shows, from fixed lists; expression must be none when face is none, and set when there is a face."
+                  }
+                },
+                "required": [
+                  "tags"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Sets the thumbnail tags of one post whose schedule targets YouTube or that has a YouTube publish result. An API key or OAuth caller writes as the agent and a browser session as the owner; the owner always overwrites, an agent never replaces owner tags."
       }
     },
     "/api/schedule/cancel-preview": {
