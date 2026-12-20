@@ -138,7 +138,6 @@ describe('definer-function-grants', () => {
         'expire_inactive_ready_slots',
         'expire_inactive_slot',
         'assign_experiment_variant',
-        'decide_experiment',
         'decide_persona_bible_proposal',
         'finish_experiment',
         'propose_persona_bible_change',
