@@ -23,6 +23,10 @@ describe('srtToText', () => {
     expect(srtToText(vtt)).toBe('Olá pessoal');
   });
 
+  it('keeps the rest of a line after an unmatched markup opener', () => {
+    expect(srtToText('1\n00:00:00,000 --> 00:00:01,000\n5 < 10 items {here\n')).toBe('5 10 items {here');
+  });
+
   it('returns an empty string for a file with no speech', () => {
     expect(srtToText('1\n00:00:00,000 --> 00:00:01,000\n\n')).toBe('');
   });
@@ -47,5 +51,9 @@ describe('scriptMatch', () => {
 
   it('has nothing to compare when the script has no words', () => {
     expect(scriptMatch(' — ', 'qualquer coisa')).toBeNull();
+  });
+
+  it('has nothing to compare when no spoken words were extracted', () => {
+    expect(scriptMatch('ola pessoal', ' — ')).toBeNull();
   });
 });
