@@ -11,6 +11,7 @@ import { readJsonObject } from '@/lib/persona-memory-body';
 import { firstIssue } from '@/lib/contracts/persona-memory';
 import { SetThumbnailTagsBodySchema, THUMBNAIL_TAGS_YOUTUBE_ONLY } from '@/lib/contracts/thumbnail-tags';
 import {
+  loadPostThumbnailTags,
   loadTaggablePost,
   savePostThumbnailTags,
   thumbnailTagSourceFor,
@@ -58,10 +59,12 @@ async function putHandler(request: Request, context: { params: Promise<{ id: str
   if (saved.kind === 'not_youtube') return personaValidationError(ROUTE, `${THUMBNAIL_TAGS_YOUTUBE_ONLY}.`, 'id');
   if (saved.kind === 'not_found') return postNotFound();
   if (saved.kind === 'owner_set') {
+    const current = await loadPostThumbnailTags(supabase, [id]).catch(() => new Map());
     return apiErrorResponse(409, errorMessage(ERROR_CODES.THUMBNAIL_TAGS_OWNER_SET), {
       route: ROUTE,
       code: ERROR_CODES.THUMBNAIL_TAGS_OWNER_SET,
       field: 'tags',
+      extra: { thumbnailTags: current.get(id) ?? null },
     });
   }
   return NextResponse.json({ success: true, thumbnailTags: saved.thumbnailTags });
