@@ -163,7 +163,7 @@ select pg_temp.expect_value(
 select pg_temp.expect_value(
   $$select author || ':' || reason || ':' || cardinality(evidence_post_ids) from public.persona_bible_versions
     where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd61'$$,
-  'agent:test fiction:1', 'the version cites the test and its posts as the agent');
+  'agent:test ana:1', 'the version cites the test and its posts as the agent');
 
 select pg_temp.expect_state(
   $$select * from public.decide_persona_bible_proposal('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
