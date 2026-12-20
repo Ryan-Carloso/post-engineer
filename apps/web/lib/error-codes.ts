@@ -39,6 +39,7 @@ export const ERROR_CODES = {
   MASTODON_RATE_LIMITED: 'MASTODON_RATE_LIMITED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   IMAGE_PROVIDER_UNSUPPORTED: 'IMAGE_PROVIDER_UNSUPPORTED',
+  MEDIA_PROVIDER_UNSUPPORTED: 'MEDIA_PROVIDER_UNSUPPORTED',
   VIDEO_UPLOAD_CONSUMED: 'VIDEO_UPLOAD_CONSUMED',
   IDEMPOTENCY_KEY_CONSUMED: 'IDEMPOTENCY_KEY_CONSUMED',
   VIDEO_UPLOAD_SCHEDULED: 'VIDEO_UPLOAD_SCHEDULED',
@@ -124,6 +125,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   MASTODON_RATE_LIMITED: 'That Mastodon instance is rate-limiting requests right now. Wait a moment and try again.',
   INTERNAL_ERROR: 'Something went wrong. Please try again later.',
   IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram and Mastodon.',
+  MEDIA_PROVIDER_UNSUPPORTED: 'Videos can only be published to networks that support video. Choose compatible networks or upload an image instead.',
   VIDEO_UPLOAD_CONSUMED: 'This video upload was already used. Upload it again to publish.',
   IDEMPOTENCY_KEY_CONSUMED:
     'This idempotency key belongs to a schedule that was deleted. Send the request again with a new idempotency key.',

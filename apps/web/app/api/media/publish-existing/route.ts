@@ -133,6 +133,32 @@ async function replayExisting(
   return replayAsapQueue(supabase, scheduleId, userId, ROUTE, copyWarning);
 }
 
+async function resolveAsapAiLabel(
+  supabase: PublishExistingContext['supabase'],
+  userId: string,
+  personaId: string,
+  ledger: AsapLedger | null,
+): Promise<{ ok: true; aiLabel: boolean } | { ok: false; response: NextResponse }> {
+  const { data: personaRow, error: personaError } = await supabase
+    .from('personas')
+    .select('ai_label')
+    .eq('id', personaId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (personaError) {
+    if (ledger !== null) await releaseAsapLedger(ledger, personaError);
+    logger.error('[publish-existing] persona ai_label lookup failed', personaError, { userId });
+    return {
+      ok: false,
+      response: apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+        route: ROUTE,
+        code: ERROR_CODES.INTERNAL_ERROR,
+      }),
+    };
+  }
+  return { ok: true, aiLabel: personaRow?.ai_label === true };
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const logId = logger.generateLogId();
   const startTime = Date.now();
@@ -255,21 +281,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   let aiLabel = false;
   if (input.publishing.mode === 'asap') {
-    const { data: personaRow, error: personaError } = await supabase
-      .from('personas')
-      .select('ai_label')
-      .eq('id', personaId)
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (personaError) {
-      if (ledger !== null) await releaseAsapLedger(ledger, personaError);
-      logger.error('[publish-existing] persona ai_label lookup failed', personaError, { userId });
-      return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-        route: ROUTE,
-        code: ERROR_CODES.INTERNAL_ERROR,
-      });
-    }
-    aiLabel = personaRow?.ai_label === true;
+    const label = await resolveAsapAiLabel(supabase, userId, personaId, ledger);
+    if (!label.ok) return label.response;
+    aiLabel = label.aiLabel;
   }
 
   const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, publishKey: idem.scheduleId, ...verified, logId, startTime };

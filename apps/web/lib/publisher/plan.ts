@@ -7,7 +7,6 @@ import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
 import { THREADS_TEXT_MAX_CHARS } from '@/lib/threads';
 import { truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
 import {
-  MASTODON_DEFAULT_TEXT_LIMITS,
   mastodonTextFits,
   type MastodonTextLimits,
 } from '@/lib/mastodon-text';
@@ -61,7 +60,7 @@ interface PlanContext {
   mastodonLimits: Record<string, MastodonTextLimits>;
 }
 
-interface YoutubeChoice {
+export interface YoutubeChoice {
   tags?: readonly string[] | null;
   privacy?: string | null;
 }
@@ -146,7 +145,10 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     validate: (ctx) => {
       validateAccounts('mastodon', ctx);
       for (const accountId of ctx.accountIds) {
-        const limits = ctx.mastodonLimits[accountId] ?? MASTODON_DEFAULT_TEXT_LIMITS;
+        const limits = ctx.mastodonLimits[accountId];
+        if (limits === undefined) {
+          throw new PublishPlanError(`mastodon publish limits are unavailable for account ${accountId}`);
+        }
         ensure(
           mastodonTextFits(ctx.copy, limits),
           `mastodon publish description exceeds the ${limits.maxCharacters}-character limit for account ${accountId}`,
@@ -187,13 +189,13 @@ export function buildProviderPlan(
   };
 }
 
-export function validatePublishPlan(
+export function validateProviderBindings(
   schedule: PublishSchedule,
   title: string,
   description: string,
   boundAccounts: Record<string, string[]> | null,
-  youtube: YoutubeChoice = {},
-  mastodonLimits: Record<string, MastodonTextLimits> = {},
+  youtube: YoutubeChoice,
+  mastodonLimits: Record<string, MastodonTextLimits>,
 ): void {
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
   for (const provider of schedule.providers) {
@@ -212,4 +214,15 @@ export function validatePublishPlan(
       }
     }
   }
+}
+
+export function validatePublishPlan(
+  schedule: PublishSchedule,
+  title: string,
+  description: string,
+  boundAccounts: Record<string, string[]> | null,
+  youtube: YoutubeChoice = {},
+  mastodonLimits: Record<string, MastodonTextLimits> = {},
+): void {
+  validateProviderBindings(schedule, title, description, boundAccounts, youtube, mastodonLimits);
 }

@@ -43,7 +43,7 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.rumbleAccountIds ?? []),
     ...(schedule.fanvueAccountIds ?? []),
     ...(schedule.telegramAccountIds ?? []),
-    ...(schedule.mastodonAccountIds ?? []),
+    ...(schedule.mastodonAccountIds === undefined ? [] : schedule.mastodonAccountIds),
   ];
 }
 

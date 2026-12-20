@@ -46,6 +46,36 @@ function appendMedia(
   formData.append(provider === 'instagram' || provider === 'mastodon' ? 'file' : 'video', file);
 }
 
+function appendYoutubeForm(
+  formData: FormData,
+  fields: ExistingMediaFormFields,
+  file: File,
+  thumbnail: YoutubeThumbnail | null,
+): void {
+  formData.append('video', file);
+  formData.append('title', fields.title.trim());
+  formData.append('description', fields.description.trim());
+  formData.append('tags', fields.tags.join(','));
+  formData.append('privacyStatus', fields.privacyStatus);
+  formData.append('aiLabel', String(fields.aiLabel));
+  if (thumbnail !== null) formData.append(THUMBNAIL_FIELD, thumbnailFile(thumbnail));
+  for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.youtube, accountId);
+}
+
+function appendInstagramForm(
+  formData: FormData,
+  provider: SocialProvider,
+  fields: ExistingMediaFormFields,
+  file: File,
+  contentType: string,
+  storedRef: StoredMediaRef | null,
+): void {
+  appendMedia(formData, provider, file, contentType, storedRef);
+  formData.append('caption', fields.caption.trim());
+  formData.append('aiLabel', String(fields.aiLabel));
+  for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.instagram, accountId);
+}
+
 export function buildExistingMediaForm(
   provider: SocialProvider,
   fields: ExistingMediaFormFields,
@@ -59,21 +89,11 @@ export function buildExistingMediaForm(
   formData.append('provider', provider);
   appendFirstComment(formData, provider, fields.firstComment);
   if (provider === 'youtube') {
-    formData.append('video', file);
-    formData.append('title', fields.title.trim());
-    formData.append('description', fields.description.trim());
-    formData.append('tags', fields.tags.join(','));
-    formData.append('privacyStatus', fields.privacyStatus);
-    formData.append('aiLabel', String(fields.aiLabel));
-    if (thumbnail !== null) formData.append(THUMBNAIL_FIELD, thumbnailFile(thumbnail));
-    for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.youtube, accountId);
+    appendYoutubeForm(formData, fields, file, thumbnail);
     return formData;
   }
   if (provider === 'instagram') {
-    appendMedia(formData, provider, file, contentType, storedRef);
-    formData.append('caption', fields.caption.trim());
-    formData.append('aiLabel', String(fields.aiLabel));
-    for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.instagram, accountId);
+    appendInstagramForm(formData, provider, fields, file, contentType, storedRef);
     return formData;
   }
   appendMedia(formData, provider, file, contentType, storedRef);

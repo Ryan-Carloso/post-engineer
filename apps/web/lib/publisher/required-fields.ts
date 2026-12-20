@@ -131,8 +131,10 @@ async function uploadMediaFacts(
   }
   const detected = typeof data.detected_content_type === 'string' ? data.detected_content_type : '';
   const declared = typeof data.declared_content_type === 'string' ? data.declared_content_type : '';
-  const stored = slot.media_content_type ?? '';
-  const contentType = detected !== '' ? detected : declared !== '' ? declared : stored;
+  const stored = slot.media_content_type === null || slot.media_content_type === undefined ? '' : slot.media_content_type;
+  let contentType = stored;
+  if (detected !== '') contentType = detected;
+  else if (declared !== '') contentType = declared;
   const sizeBytes = typeof data.size_bytes === 'number' && Number.isFinite(data.size_bytes) ? data.size_bytes : null;
   if (contentType === '' || sizeBytes === null) {
     throw new PublishPlanError('mastodon publish media type or size could not be confirmed');
@@ -148,7 +150,7 @@ export async function validateStoredPublishSlot(
   const schedule = publishScheduleFromRow(scheduleRow);
   const boundAccounts = schedule.personaId === null ? null : await loadPersonaBoundAccounts(supabase, schedule.personaId);
   const mastodonAccountLimits = schedule.providers.includes('mastodon')
-    ? await loadMastodonAccountLimits(supabase, schedule.accountIds.mastodon)
+    ? await loadMastodonAccountLimits(supabase, schedule.userId, schedule.accountIds.mastodon)
     : undefined;
   const media = mastodonAccountLimits === undefined ? null : await uploadMediaFacts(supabase, slot, schedule);
   validateRequiredPublishFields({

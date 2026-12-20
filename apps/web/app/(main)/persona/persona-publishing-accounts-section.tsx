@@ -356,7 +356,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    mastodon: (mastodon.data?.accounts ?? []).map((account) => ({
+    mastodon: (mastodon.data === undefined ? [] : mastodon.data.accounts).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard

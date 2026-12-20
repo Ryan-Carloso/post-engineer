@@ -45,6 +45,7 @@ const REDIRECT_URI = 'https://app.example/api/mastodon-connect/callback';
 const ENCRYPTION_KEY = Buffer.alloc(32, 5).toString('base64');
 const previousKey = process.env.TOKEN_ENCRYPTION_KEY;
 const previousRedirectUri = process.env.MASTODON_REDIRECT_URI;
+const previousLocalRedirectUri = process.env.MASTODON_REDIRECT_URI_LOCAL;
 
 function startRequest(body: unknown): NextRequest {
   return new NextRequest('http://localhost/api/mastodon-connect/start', {
@@ -60,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.TOKEN_ENCRYPTION_KEY = ENCRYPTION_KEY;
   process.env.MASTODON_REDIRECT_URI = REDIRECT_URI;
+  process.env.MASTODON_REDIRECT_URI_LOCAL = REDIRECT_URI;
   inserted = [];
   const client = {
     from: vi.fn((table: string) => {
@@ -96,6 +98,8 @@ afterEach(() => {
   else process.env.TOKEN_ENCRYPTION_KEY = previousKey;
   if (previousRedirectUri === undefined) delete process.env.MASTODON_REDIRECT_URI;
   else process.env.MASTODON_REDIRECT_URI = previousRedirectUri;
+  if (previousLocalRedirectUri === undefined) delete process.env.MASTODON_REDIRECT_URI_LOCAL;
+  else process.env.MASTODON_REDIRECT_URI_LOCAL = previousLocalRedirectUri;
 });
 
 describe('POST /api/mastodon-connect/start', () => {
@@ -191,13 +195,25 @@ describe('POST /api/mastodon-connect/start', () => {
     expect(reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
+  it('answers 500 before any network work when the Mastodon redirect URI is not configured', async () => {
+    delete process.env.MASTODON_REDIRECT_URI;
+    delete process.env.MASTODON_REDIRECT_URI_LOCAL;
+    const response = await POST(startRequest({ instance: 'mastodon.example' }));
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ code: ERROR_CODES.INTERNAL_ERROR });
+    expect(inspectMastodonInstance).not.toHaveBeenCalled();
+    expect(registerMastodonApp).not.toHaveBeenCalled();
+    expect(inserted).toHaveLength(0);
+    expect(reportProfileFetchFailed).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['private_host', 400, ERROR_CODES.MASTODON_HOST_BLOCKED, false],
     ['unresolved_host', 400, ERROR_CODES.MASTODON_HOST_BLOCKED, false],
     ['redirect_blocked', 400, ERROR_CODES.MASTODON_HOST_BLOCKED, false],
-    ['not_mastodon', 400, ERROR_CODES.MASTODON_INSTANCE_REJECTED, true],
-    ['endpoint_unavailable', 400, ERROR_CODES.MASTODON_INSTANCE_REJECTED, true],
-    ['registration_disabled', 400, ERROR_CODES.MASTODON_REGISTRATION_DISABLED, true],
+    ['not_mastodon', 400, ERROR_CODES.MASTODON_INSTANCE_REJECTED, false],
+    ['endpoint_unavailable', 400, ERROR_CODES.MASTODON_INSTANCE_REJECTED, false],
+    ['registration_disabled', 400, ERROR_CODES.MASTODON_REGISTRATION_DISABLED, false],
     ['rate_limited', 429, ERROR_CODES.MASTODON_RATE_LIMITED, true],
     ['transient', 502, ERROR_CODES.MASTODON_UNREACHABLE, true],
   ] as const)('maps inspect/register %s to %i + %s', async (code, status, errorCode, reports) => {

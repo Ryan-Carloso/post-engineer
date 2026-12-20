@@ -105,8 +105,8 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
       return bound;
     },
 
-    async mastodonTextLimits(accountIds) {
-      return loadMastodonTextLimits(supabase, accountIds);
+    async mastodonTextLimits(userId, accountIds) {
+      return loadMastodonTextLimits(supabase, userId, accountIds);
     },
 
     async updateSlot(slotId, fields) {

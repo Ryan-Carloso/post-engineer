@@ -293,9 +293,10 @@ describe('GET /api/mastodon-connect/callback — validation and errors', () => {
       code: ERROR_CODES.MASTODON_OAUTH_FAILED,
     });
     expect(exchangeMastodonCode).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects state belonging to another provider', async () => {
+  it('rejects state belonging to another provider without reporting an owner alert', async () => {
     vi.mocked(consumeOAuthState).mockResolvedValueOnce({ ...STORED, provider: 'bluesky' });
     const response = await GET(callbackRequest('state=state-1&code=code-1'));
     expect(await popupPayload(response)).toMatchObject({
@@ -303,33 +304,30 @@ describe('GET /api/mastodon-connect/callback — validation and errors', () => {
       code: ERROR_CODES.MASTODON_OAUTH_FAILED,
     });
     expect(exchangeMastodonCode).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
-  it('consumes the state before honoring a provider error and exchanges nothing', async () => {
+  it('rejects a provider error before consuming state or alerting the owner', async () => {
     const response = await GET(callbackRequest('state=state-1&error=access_denied'));
     expect(await popupPayload(response)).toMatchObject({
       type: 'mastodon-oauth-error',
       code: ERROR_CODES.MASTODON_OAUTH_FAILED,
     });
-    expect(consumeOAuthState).toHaveBeenCalledWith(expect.anything(), 'state-1', USER_ID);
+    expect(consumeOAuthState).not.toHaveBeenCalled();
     expect(exchangeMastodonCode).not.toHaveBeenCalled();
     expect(upsertSocialAccount).not.toHaveBeenCalled();
-    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
-      'mastodon',
-      'connect',
-      expect.objectContaining({ message: 'MASTODON_OAUTH_DENIED: access_denied' }),
-      USER_ID,
-    );
+    expect(reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
-  it('rejects a callback without a code without calling Mastodon', async () => {
+  it('rejects a callback without a code before consuming state without calling Mastodon', async () => {
     const response = await GET(callbackRequest('state=state-1'));
     expect(await popupPayload(response)).toMatchObject({
       type: 'mastodon-oauth-error',
       code: ERROR_CODES.MASTODON_OAUTH_FAILED,
     });
-    expect(consumeOAuthState).toHaveBeenCalled();
+    expect(consumeOAuthState).not.toHaveBeenCalled();
     expect(exchangeMastodonCode).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -346,6 +344,7 @@ describe('GET /api/mastodon-connect/callback — validation and errors', () => {
     });
     expect(exchangeMastodonCode).not.toHaveBeenCalled();
     expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
   it('rejects a stored instance that is not a normalized host before calling Mastodon', async () => {
@@ -359,6 +358,7 @@ describe('GET /api/mastodon-connect/callback — validation and errors', () => {
       code: ERROR_CODES.MASTODON_HOST_BLOCKED,
     });
     expect(exchangeMastodonCode).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).not.toHaveBeenCalled();
 
     vi.mocked(consumeOAuthState).mockResolvedValueOnce({
       ...STORED,
@@ -370,19 +370,21 @@ describe('GET /api/mastodon-connect/callback — validation and errors', () => {
       code: ERROR_CODES.MASTODON_HOST_BLOCKED,
     });
     expect(exchangeMastodonCode).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['oauth_failed', 400, ERROR_CODES.MASTODON_OAUTH_FAILED],
-    ['unauthorized', 401, ERROR_CODES.MASTODON_OAUTH_FAILED],
-    ['rate_limited', 429, ERROR_CODES.MASTODON_RATE_LIMITED],
-    ['transient', 502, ERROR_CODES.MASTODON_UNREACHABLE],
-    ['not_mastodon', 400, ERROR_CODES.MASTODON_INSTANCE_REJECTED],
-    ['endpoint_unavailable', 404, ERROR_CODES.MASTODON_INSTANCE_REJECTED],
-    ['invalid_response', 400, ERROR_CODES.MASTODON_INSTANCE_REJECTED],
-    ['registration_disabled', 400, ERROR_CODES.MASTODON_REGISTRATION_DISABLED],
-    ['private_host', 400, ERROR_CODES.MASTODON_HOST_BLOCKED],
-  ] as const)('maps Mastodon error %s to %s', async (code, status, errorCode) => {
+    ['oauth_failed', 400, ERROR_CODES.MASTODON_OAUTH_FAILED, false],
+    ['unauthorized', 401, ERROR_CODES.MASTODON_OAUTH_FAILED, false],
+    ['rate_limited', 429, ERROR_CODES.MASTODON_RATE_LIMITED, true],
+    ['transient', 502, ERROR_CODES.MASTODON_UNREACHABLE, true],
+    ['content_rejected', 422, ERROR_CODES.MASTODON_UNREACHABLE, true],
+    ['not_mastodon', 400, ERROR_CODES.MASTODON_INSTANCE_REJECTED, false],
+    ['endpoint_unavailable', 404, ERROR_CODES.MASTODON_INSTANCE_REJECTED, false],
+    ['invalid_response', 400, ERROR_CODES.MASTODON_INSTANCE_REJECTED, false],
+    ['registration_disabled', 400, ERROR_CODES.MASTODON_REGISTRATION_DISABLED, false],
+    ['private_host', 400, ERROR_CODES.MASTODON_HOST_BLOCKED, false],
+  ] as const)('maps Mastodon error %s to %s', async (code, status, errorCode, reports) => {
     vi.mocked(exchangeMastodonCode).mockRejectedValueOnce(new MastodonError(code, 'failure', status));
     const response = await GET(callbackRequest('state=state-1&code=code-1'));
     expect(await popupPayload(response)).toMatchObject({
@@ -390,12 +392,16 @@ describe('GET /api/mastodon-connect/callback — validation and errors', () => {
       code: errorCode,
     });
     expect(upsertSocialAccount).not.toHaveBeenCalled();
-    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
-      'mastodon',
-      'connect',
-      expect.any(MastodonError),
-      USER_ID,
-    );
+    if (reports) {
+      expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+        'mastodon',
+        'connect',
+        expect.any(MastodonError),
+        USER_ID,
+      );
+    } else {
+      expect(reportProfileFetchFailed).not.toHaveBeenCalled();
+    }
   });
 
   it('maps a profile verification failure to a popup error and saves nothing', async () => {
@@ -408,9 +414,10 @@ describe('GET /api/mastodon-connect/callback — validation and errors', () => {
       code: ERROR_CODES.MASTODON_OAUTH_FAILED,
     });
     expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
-  it('maps an unexpected error to the generic OAuth failure code', async () => {
+  it('maps an unexpected error to the generic OAuth failure code and reports it', async () => {
     vi.mocked(exchangeMastodonCode).mockRejectedValueOnce(new Error('boom'));
     const response = await GET(callbackRequest('state=state-1&code=code-1'));
     expect(await popupPayload(response)).toMatchObject({
@@ -418,5 +425,6 @@ describe('GET /api/mastodon-connect/callback — validation and errors', () => {
       code: ERROR_CODES.MASTODON_OAUTH_FAILED,
     });
     expect(upsertSocialAccount).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('mastodon', 'connect', expect.any(Error), USER_ID);
   });
 });

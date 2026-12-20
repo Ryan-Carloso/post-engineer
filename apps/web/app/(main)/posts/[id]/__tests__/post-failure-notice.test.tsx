@@ -346,7 +346,9 @@ describe('PostFailureNotice', () => {
   it.each(['awaiting', 'scheduled', 'publishing', 'partial', 'expired', 'published', 'failed'])(
     'renders the upload limit notice in the %s slot state',
     (status) => {
-      const retry = status === 'partial' || status === 'failed' ? 'available' : status === 'expired' ? 'media_expired' : null;
+      let retry: 'available' | 'media_expired' | null = null;
+      if (status === 'partial' || status === 'failed') retry = 'available';
+      else if (status === 'expired') retry = 'media_expired';
       render(
         <PostFailureNotice
           slotId="slot-1"

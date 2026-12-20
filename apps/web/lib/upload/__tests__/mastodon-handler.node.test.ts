@@ -220,6 +220,75 @@ describe('handleMastodonUpload publishing', () => {
     expect(touchSocialAccount).toHaveBeenCalledTimes(3);
   });
 
+  it('publishes multiple accounts concurrently while preserving result order', async () => {
+    const accounts: Record<string, ReturnType<typeof storedAccount>> = {
+      'a.example:1': storedAccount('a.example', 'tok-a'),
+      'b.example:1': storedAccount('b.example', 'tok-b'),
+    };
+    vi.mocked(getSocialAccountTokens).mockImplementation(async (_supabase, _userId, _provider, accountId) =>
+      accounts[accountId],
+    );
+    vi.mocked(fetchMastodonInstance).mockImplementation(async (host) => instance(host));
+    let releaseA: () => void = () => undefined;
+    let releaseB: () => void = () => undefined;
+    const gateA = new Promise<void>((resolve) => {
+      releaseA = resolve;
+    });
+    const gateB = new Promise<void>((resolve) => {
+      releaseB = resolve;
+    });
+    vi.mocked(uploadMastodonMedia).mockImplementation(async (input) => {
+      if (input.host === 'a.example') await gateA;
+      else await gateB;
+      return { id: `media-${input.host}` };
+    });
+    vi.mocked(createMastodonStatus).mockImplementation(async (input) => ({
+      id: `status-${input.host}`,
+      url: null,
+      uri: null,
+    }));
+
+    const pending = handleMastodonUpload(form({ ids: ['a.example:1', 'b.example:1'] }), 'user-1');
+    await vi.waitFor(() => expect(uploadMastodonMedia).toHaveBeenCalledTimes(2));
+    releaseB();
+    await vi.waitFor(() => expect(createMastodonStatus).toHaveBeenCalledTimes(1));
+    releaseA();
+    const result = await pending;
+
+    expect(result.success).toBe(true);
+    expect(result.results.map((item) => item.accountId)).toEqual(['a.example:1', 'b.example:1']);
+    expect(result.results.map((item) => item.postId)).toEqual(['status-a.example', 'status-b.example']);
+  });
+
+  it('forwards the abort signal to Mastodon calls when provided', async () => {
+    const controller = new AbortController();
+    const result = await handleMastodonUpload(form(), 'user-1', controller.signal);
+    expect(result.success).toBe(true);
+    expect(fetchMastodonInstance).toHaveBeenCalledWith('mastodon.example', { signal: controller.signal });
+    expect(uploadMastodonMedia).toHaveBeenCalledWith(expect.any(Object), { signal: controller.signal });
+    expect(createMastodonStatus).toHaveBeenCalledWith(expect.any(Object), { signal: controller.signal });
+  });
+
+  it('rejects before touching accounts when the caller signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort(new Error('client cancelled'));
+    await expect(handleMastodonUpload(form(), 'user-1', controller.signal)).rejects.toThrow('client cancelled');
+    expect(getSocialAccountTokens).not.toHaveBeenCalled();
+    expect(uploadMastodonMedia).not.toHaveBeenCalled();
+    expect(createMastodonStatus).not.toHaveBeenCalled();
+  });
+
+  it('propagates an abort mid-publish instead of classifying it as an account failure', async () => {
+    const controller = new AbortController();
+    vi.mocked(uploadMastodonMedia).mockImplementationOnce(async () => {
+      controller.abort(new Error('client cancelled'));
+      throw new Error('socket closed');
+    });
+    await expect(handleMastodonUpload(form(), 'user-1', controller.signal)).rejects.toThrow('client cancelled');
+    expect(createMastodonStatus).not.toHaveBeenCalled();
+    expect(touchSocialAccount).not.toHaveBeenCalled();
+  });
+
   it('continues with remaining accounts when one account fails', async () => {
     const accounts: Record<string, ReturnType<typeof storedAccount>> = {
       'a.example:1': storedAccount('a.example', 'tok-a1'),

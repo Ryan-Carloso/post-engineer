@@ -87,35 +87,45 @@ export function parsePublishBody(body: unknown): PublishUploadedInput {
   return input;
 }
 
+function validateYoutubeFields(input: PublishUploadedInput): void {
+  if (input.tags === undefined || input.tags.length === 0) {
+    throw new ValidationError('Video tags are required', 'tags');
+  }
+  if (
+    input.privacyStatus === undefined ||
+    !['public', 'private', 'unlisted'].includes(input.privacyStatus)
+  ) {
+    throw new ValidationError('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus');
+  }
+}
+
+function validateTitleFields(input: PublishUploadedInput): void {
+  if (input.title === undefined || input.title.trim() === '') {
+    throw new ValidationError('Video title is required', 'title');
+  }
+  if (input.description === undefined || input.description.trim() === '') {
+    throw new ValidationError('Video description is required', 'description');
+  }
+  if (input.provider === 'youtube') validateYoutubeFields(input);
+}
+
+function validatePinterestFields(input: PublishUploadedInput): void {
+  if (input.boardId === undefined || input.boardId.trim() === '') {
+    throw new ValidationError('boardId is required for pinterest.', 'boardId');
+  }
+  const description = (input.description ?? '').trim() !== '' ? input.description : input.caption;
+  if (description === undefined || description.trim() === '') {
+    throw new ValidationError('description or caption is required for pinterest.', 'description');
+  }
+}
+
 function validatePublishFields(input: PublishUploadedInput): void {
   if (isTitleProvider(input.provider)) {
-    if (input.title === undefined || input.title.trim() === '') {
-      throw new ValidationError('Video title is required', 'title');
-    }
-    if (input.description === undefined || input.description.trim() === '') {
-      throw new ValidationError('Video description is required', 'description');
-    }
-    if (input.provider === 'youtube') {
-      if (input.tags === undefined || input.tags.length === 0) {
-        throw new ValidationError('Video tags are required', 'tags');
-      }
-      if (
-        input.privacyStatus === undefined ||
-        !['public', 'private', 'unlisted'].includes(input.privacyStatus)
-      ) {
-        throw new ValidationError('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus');
-      }
-    }
+    validateTitleFields(input);
     return;
   }
   if (input.provider === 'pinterest') {
-    if (input.boardId === undefined || input.boardId.trim() === '') {
-      throw new ValidationError('boardId is required for pinterest.', 'boardId');
-    }
-    const description = (input.description ?? '').trim() !== '' ? input.description : input.caption;
-    if (description === undefined || description.trim() === '') {
-      throw new ValidationError('description or caption is required for pinterest.', 'description');
-    }
+    validatePinterestFields(input);
     return;
   }
   if (input.caption === undefined || input.caption.trim() === '') {
@@ -130,6 +140,46 @@ export interface PublishUploadedResult {
   logId: string;
 }
 
+const OPTIONAL_RESULT_STRING_FIELDS = [
+  'videoId',
+  'videoUrl',
+  'postId',
+  'mediaId',
+  'permalink',
+  'error',
+  'errorCode',
+  'detail',
+  'idempotencyKey',
+] as const;
+
+function copyOptionalResultStrings(
+  item: Record<string, unknown>,
+  result: ContentUploadAccountResult,
+): void {
+  for (const field of OPTIONAL_RESULT_STRING_FIELDS) {
+    const value = item[field];
+    if (typeof value === 'string') result[field] = value;
+  }
+}
+
+function parsePublishResultItem(provider: SocialProvider, item: unknown): ContentUploadAccountResult {
+  if (!isRecord(item) || typeof item.accountId !== 'string' || typeof item.success !== 'boolean') {
+    throw new Error(`The ${provider} publish handler returned a malformed account result.`);
+  }
+  const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
+  copyOptionalResultStrings(item, result);
+  if (
+    typeof item.retryAfterSeconds === 'number' &&
+    Number.isFinite(item.retryAfterSeconds) &&
+    item.retryAfterSeconds >= 0
+  ) {
+    result.retryAfterSeconds = item.retryAfterSeconds;
+  }
+  const warnings = narrowFirstCommentWarnings(item.warnings);
+  if (warnings.length > 0) result.warnings = warnings;
+  return result;
+}
+
 function normalizePublishResponse(
   provider: SocialProvider,
   response: unknown,
@@ -138,28 +188,7 @@ function normalizePublishResponse(
   if (!isRecord(response) || !Array.isArray(response.results)) {
     throw new Error(`The ${provider} publish handler returned a malformed response.`);
   }
-  const results: ContentUploadAccountResult[] = [];
-  for (const item of response.results as unknown[]) {
-    if (!isRecord(item) || typeof item.accountId !== 'string' || typeof item.success !== 'boolean') {
-      throw new Error(`The ${provider} publish handler returned a malformed account result.`);
-    }
-    const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
-    if (typeof item.videoId === 'string') result.videoId = item.videoId;
-    if (typeof item.videoUrl === 'string') result.videoUrl = item.videoUrl;
-    if (typeof item.postId === 'string') result.postId = item.postId;
-    if (typeof item.mediaId === 'string') result.mediaId = item.mediaId;
-    if (typeof item.permalink === 'string') result.permalink = item.permalink;
-    if (typeof item.error === 'string') result.error = item.error;
-    if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
-    if (typeof item.detail === 'string') result.detail = item.detail;
-    if (typeof item.idempotencyKey === 'string') result.idempotencyKey = item.idempotencyKey;
-    if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
-      result.retryAfterSeconds = item.retryAfterSeconds;
-    }
-    const warnings = narrowFirstCommentWarnings(item.warnings);
-    if (warnings.length > 0) result.warnings = warnings;
-    results.push(result);
-  }
+  const results = (response.results as unknown[]).map((item) => parsePublishResultItem(provider, item));
   return {
     success: response.success === true,
     provider,

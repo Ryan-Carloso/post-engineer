@@ -725,7 +725,7 @@ describe('Mastodon media upload, polling and status publishing', () => {
       'media_processing_timeout',
     );
     expect(error.message).toContain('processing');
-    expect(sleep.mock.calls.map((call) => call[0])).toEqual([1000, 2000, 4000]);
+    expect(sleep.mock.calls.map((call) => call[0])).toEqual([1000, 2000, 2000]);
   });
 
   it('maps upload HTTP errors and malformed success bodies', async () => {
@@ -767,15 +767,45 @@ describe('Mastodon media upload, polling and status publishing', () => {
     expect(unavailable.message).toContain('/api/v2/media');
   });
 
-  it('treats a 404 during media polling as content_rejected', async () => {
-    const responses: Response[] = [jsonResponse({ id: 'media-5' }, 202), jsonResponse({ error: 'not found' }, 404)];
-    const { deps } = harness((_call, index) => responses[index]);
-    await expectMastodonError(
+  it('retries a 404 during media polling until the media is ready', async () => {
+    const responses: Response[] = [
+      jsonResponse({ id: 'media-5' }, 202),
+      jsonResponse({ error: 'not found' }, 404),
+      jsonResponse({ id: 'media-5', url: 'https://files.mastodon.example/media-5.mp4' }, 200),
+    ];
+    const { deps, calls, sleep } = harness((_call, index) => responses[index]);
+    const result = await uploadMastodonMedia(
+      { host: 'mastodon.example', accessToken: 'tok', bytes: new Uint8Array([1]), filename: 'clip.mp4', contentType: 'video/mp4' },
+      deps,
+    );
+    expect(result).toEqual({ id: 'media-5' });
+    expect(calls.map((call) => call.url)).toEqual([
+      'https://mastodon.example/api/v2/media',
+      'https://mastodon.example/api/v1/media/media-5',
+      'https://mastodon.example/api/v1/media/media-5',
+    ]);
+    expect(sleep.mock.calls.map((call) => call[0])).toEqual([1000, 2000]);
+  });
+
+  it('stops polling and rejects with the abort reason when the caller aborts', async () => {
+    const controller = new AbortController();
+    const responses: Response[] = [jsonResponse({ id: 'media-7' }, 202)];
+    const { deps, calls, request } = harness((_call, index) => responses[index]);
+    const sleep = vi.fn(async () => {
+      controller.abort(new Error('client cancelled'));
+    });
+    await expect(
       uploadMastodonMedia(
         { host: 'mastodon.example', accessToken: 'tok', bytes: new Uint8Array([1]), filename: 'clip.mp4', contentType: 'video/mp4' },
-        deps,
+        { ...deps, sleep, signal: controller.signal },
       ),
-      'content_rejected',
+    ).rejects.toThrow('client cancelled');
+    expect(sleep).toHaveBeenCalledTimes(1);
+    expect(calls.map((call) => call.url)).toEqual(['https://mastodon.example/api/v2/media']);
+    expect(request).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v2/media'),
+      expect.any(Array),
+      expect.objectContaining({ signal: controller.signal }),
     );
   });
 
@@ -884,13 +914,14 @@ describe('Mastodon media upload, polling and status publishing', () => {
     const offline = harness(() => {
       throw Object.assign(new Error('network down'), { code: 'ECONNRESET' });
     });
-    await expectMastodonError(
+    const ambiguous = await expectMastodonError(
       createMastodonStatus({ host: 'mastodon.example', accessToken: 'tok', status: 'hi', idempotencyKey: 'k' }, offline.deps),
-      'transient',
+      'publish_unknown',
     );
+    expect(ambiguous.statusCode).toBe(502);
   });
 
-  it('treats only a timed-out status POST as publish_unknown', async () => {
+  it('treats every status POST network failure as publish_unknown', async () => {
     const timeout = harness(() => {
       throw Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' });
     });
@@ -899,13 +930,28 @@ describe('Mastodon media upload, polling and status publishing', () => {
       'publish_unknown',
     );
     expect(error.message).toContain('same idempotency key');
+    expect(error.statusCode).toBe(504);
     const offline = harness(() => {
       throw Object.assign(new Error('offline'), { code: 'ENOTFOUND' });
     });
-    await expectMastodonError(
+    const network = await expectMastodonError(
       createMastodonStatus({ host: 'mastodon.example', accessToken: 'tok', status: 'hi', idempotencyKey: 'same-key' }, offline.deps),
-      'transient',
+      'publish_unknown',
     );
+    expect(network.statusCode).toBe(502);
+  });
+
+  it('propagates a caller abort during a status POST without mapping it to publish_unknown', async () => {
+    const controller = new AbortController();
+    controller.abort(new Error('client cancelled'));
+    const { deps, request } = harness(() => jsonResponse({ id: 'unused' }));
+    await expect(
+      createMastodonStatus(
+        { host: 'mastodon.example', accessToken: 'tok', status: 'hi', idempotencyKey: 'same-key' },
+        { ...deps, signal: controller.signal },
+      ),
+    ).rejects.toThrow('client cancelled');
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('maps HTML pages and unreadable/missing status ids appropriately', async () => {

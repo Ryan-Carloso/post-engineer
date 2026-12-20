@@ -58,11 +58,11 @@ function limits(overrides: Partial<MastodonLimits> = {}): MastodonLimits {
 describe('loadMastodonAccountLimits', () => {
   it('returns an empty map without querying when there are no account ids', async () => {
     const { client, calls } = fakeSupabase();
-    await expect(loadMastodonAccountLimits(client, ['', ''])).resolves.toEqual({});
+    await expect(loadMastodonAccountLimits(client, null, ['', ''])).resolves.toEqual({});
     expect(calls).toHaveLength(0);
   });
 
-  it('queries the Mastodon rows and parses metadata limits', async () => {
+  it('queries the Mastodon rows scoped to the owner and parses metadata limits', async () => {
     const { client, calls } = fakeSupabase([
       {
         provider_account_id: 'mastodon.social:1',
@@ -77,7 +77,7 @@ describe('loadMastodonAccountLimits', () => {
         },
       },
     ]);
-    const result = await loadMastodonAccountLimits(client, ['mastodon.social:1', 'mastodon.social:1']);
+    const result = await loadMastodonAccountLimits(client, 'user-1', ['mastodon.social:1', 'mastodon.social:1']);
     expect(result).toEqual({
       'mastodon.social:1': {
         maxCharacters: 800,
@@ -91,26 +91,44 @@ describe('loadMastodonAccountLimits', () => {
     });
     expect(calls[0]?.table).toBe('social_accounts');
     expect(calls[0]?.selects[0]).toBe('provider_account_id, account_metadata');
-    expect(calls[0]?.eqs).toEqual([['provider', 'mastodon']]);
+    expect(calls[0]?.eqs).toEqual([
+      ['user_id', 'user-1'],
+      ['provider', 'mastodon'],
+    ]);
     expect(calls[0]?.ins).toEqual([['provider_account_id', ['mastodon.social:1']]]);
   });
 
-  it('defaults missing accounts and malformed metadata to the product limits', async () => {
+  it('defaults malformed metadata fields to the product limits', async () => {
     const { client } = fakeSupabase([
       { provider_account_id: 'known:1', account_metadata: { max_characters: 'bad' } },
       { provider_account_id: '', account_metadata: {} },
       { provider_account_id: 'known:2', account_metadata: null },
     ]);
-    const result = await loadMastodonAccountLimits(client, ['known:1', 'missing:9']);
+    const result = await loadMastodonAccountLimits(client, 'user-1', ['known:1', 'known:2']);
     expect(result['known:1']).toEqual(defaultMastodonLimits());
-    expect(result['missing:9']).toEqual(defaultMastodonLimits());
     expect(result['known:2']).toEqual(defaultMastodonLimits());
     expect(result['known:1']?.maxCharacters).toBe(MASTODON_DEFAULT_MAX_CHARACTERS);
   });
 
+  it('fails closed when a requested account row is missing', async () => {
+    const { client } = fakeSupabase([{ provider_account_id: 'known:1', account_metadata: {} }]);
+    await expect(loadMastodonAccountLimits(client, 'user-1', ['known:1', 'missing:9'])).rejects.toThrow(
+      'mastodon publish limits are unavailable for account missing:9',
+    );
+  });
+
+  it('fails closed without querying when the owner is missing or blank', async () => {
+    const { client, calls } = fakeSupabase([{ provider_account_id: 'a:1', account_metadata: {} }]);
+    await expect(loadMastodonAccountLimits(client, null, ['a:1'])).rejects.toBeInstanceOf(PublishPlanError);
+    await expect(loadMastodonAccountLimits(client, '   ', ['a:1'])).rejects.toThrow(
+      'mastodon publish limits are unavailable: the account owner is missing',
+    );
+    expect(calls).toHaveLength(0);
+  });
+
   it('throws when the limits query fails', async () => {
     const { client } = fakeSupabase([], { message: 'db down' });
-    await expect(loadMastodonAccountLimits(client, ['a:1'])).rejects.toThrow(
+    await expect(loadMastodonAccountLimits(client, 'user-1', ['a:1'])).rejects.toThrow(
       'Failed to load Mastodon account limits: db down',
     );
   });
@@ -120,24 +138,28 @@ describe('loadMastodonAccountLimitsForAccounts', () => {
   it('skips the query unless Mastodon is a selected provider', async () => {
     const { client, calls } = fakeSupabase();
     await expect(
-      loadMastodonAccountLimitsForAccounts(client, ['youtube'], { mastodon: ['a:1'] }),
+      loadMastodonAccountLimitsForAccounts(client, 'user-1', ['youtube'], { mastodon: ['a:1'] }),
     ).resolves.toEqual({});
     expect(calls).toHaveLength(0);
   });
 
   it('loads only the Mastodon accounts when Mastodon is selected', async () => {
     const { client, calls } = fakeSupabase([{ provider_account_id: 'a:1', account_metadata: { max_characters: 700 } }]);
-    const result = await loadMastodonAccountLimitsForAccounts(client, ['mastodon'], {
+    const result = await loadMastodonAccountLimitsForAccounts(client, 'user-1', ['mastodon'], {
       youtube: ['yt-1'],
       mastodon: ['a:1'],
     });
     expect(result['a:1']?.maxCharacters).toBe(700);
+    expect(calls[0]?.eqs).toEqual([
+      ['user_id', 'user-1'],
+      ['provider', 'mastodon'],
+    ]);
     expect(calls[0]?.ins).toEqual([['provider_account_id', ['a:1']]]);
   });
 
   it('treats a missing account list as an empty selection', async () => {
     const { client, calls } = fakeSupabase();
-    await expect(loadMastodonAccountLimitsForAccounts(client, ['mastodon'], {})).resolves.toEqual({});
+    await expect(loadMastodonAccountLimitsForAccounts(client, 'user-1', ['mastodon'], {})).resolves.toEqual({});
     expect(calls).toHaveLength(0);
   });
 });
@@ -156,10 +178,12 @@ describe('text limit helpers', () => {
 
   it('loads text limits directly and through providers', async () => {
     const { client } = fakeSupabase([{ provider_account_id: 'a1', account_metadata: { max_characters: 1000 } }]);
-    await expect(loadMastodonTextLimits(client, ['a1'])).resolves.toEqual({
+    await expect(loadMastodonTextLimits(client, 'user-1', ['a1'])).resolves.toEqual({
       a1: { maxCharacters: 1000, charactersReservedPerUrl: MASTODON_DEFAULT_URL_RESERVED },
     });
-    await expect(loadMastodonTextLimitsForAccounts(client, ['youtube'], { mastodon: ['a1'] })).resolves.toEqual({});
+    await expect(
+      loadMastodonTextLimitsForAccounts(client, 'user-1', ['youtube'], { mastodon: ['a1'] }),
+    ).resolves.toEqual({});
   });
 });
 
@@ -212,10 +236,10 @@ describe('validateMastodonMediaAgainstAccounts', () => {
       { provider_account_id: 'a1', account_metadata: { video_size_limit: 1024, supported_mime_types: ['video/mp4'] } },
     ]);
     await expect(
-      validateMastodonMediaAgainstAccounts(client, ['a1'], { contentType: 'video/mp4', sizeBytes: 2048 }),
+      validateMastodonMediaAgainstAccounts(client, 'user-1', ['a1'], { contentType: 'video/mp4', sizeBytes: 2048 }),
     ).rejects.toBeInstanceOf(PublishPlanError);
     await expect(
-      validateMastodonMediaAgainstAccounts(client, ['a1'], { contentType: 'video/mp4', sizeBytes: 512 }),
+      validateMastodonMediaAgainstAccounts(client, 'user-1', ['a1'], { contentType: 'video/mp4', sizeBytes: 512 }),
     ).resolves.toBeUndefined();
   });
 });
@@ -245,7 +269,7 @@ describe('account-aware plan helpers', () => {
   });
 
   it('buildProviderPlanWithAccounts uses the schedule accounts when onlyAccounts is null', async () => {
-    const { client } = fakeSupabase();
+    const { client, calls } = fakeSupabase([{ provider_account_id: 'a1', account_metadata: {} }]);
     const schedule = makeSchedule({
       providers: ['mastodon'],
       accountIds: { ...emptyAccountIds(), mastodon: ['a1'] },
@@ -253,6 +277,21 @@ describe('account-aware plan helpers', () => {
     await expect(
       buildProviderPlanWithAccounts(client, 'mastodon', 'Title', schedule, 'x'.repeat(501)),
     ).rejects.toThrow(/500-character limit/);
+    expect(calls[0]?.eqs).toEqual([
+      ['user_id', 'user-1'],
+      ['provider', 'mastodon'],
+    ]);
+  });
+
+  it('buildProviderPlanWithAccounts rejects a missing Mastodon account row', async () => {
+    const { client } = fakeSupabase();
+    const schedule = makeSchedule({
+      providers: ['mastodon'],
+      accountIds: { ...emptyAccountIds(), mastodon: ['missing'] },
+    });
+    await expect(
+      buildProviderPlanWithAccounts(client, 'mastodon', 'Title', schedule, 'short'),
+    ).rejects.toThrow('mastodon publish limits are unavailable for account missing');
   });
 
   it('validatePublishPlanWithAccounts enforces Mastodon limits and persona bindings', async () => {

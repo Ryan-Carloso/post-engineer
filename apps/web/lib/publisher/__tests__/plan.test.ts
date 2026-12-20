@@ -85,9 +85,31 @@ describe('buildProviderPlan', () => {
     expect(field(plan, 'caption')).toHaveLength(5000);
   });
 
+  it('accepts Mastodon copy within the account limits and rejects it over the limit', () => {
+    const limits = {
+      'acc-1': { maxCharacters: 500, charactersReservedPerUrl: 23 },
+      'acc-2': { maxCharacters: 800, charactersReservedPerUrl: 23 },
+    };
+    expect(field(buildProviderPlan('mastodon', 't', scheduleFor('mastodon'), 'x'.repeat(500), null, {}, limits), 'caption')).toHaveLength(500);
+    expect(() =>
+      buildProviderPlan('mastodon', 't', scheduleFor('mastodon'), 'x'.repeat(501), null, {}, limits),
+    ).toThrow('mastodon publish description exceeds the 500-character limit for account acc-1');
+  });
+
+  it('rejects Mastodon when an account has no limit entry', () => {
+    expect(() =>
+      buildProviderPlan('mastodon', 't', scheduleFor('mastodon'), 'copy', null, {}, {
+        'acc-1': { maxCharacters: 500, charactersReservedPerUrl: 23 },
+      }),
+    ).toThrow('mastodon publish limits are unavailable for account acc-2');
+  });
+
   it('puts the account ids under the handler field of every provider', () => {
     for (const provider of SOCIAL_PROVIDERS) {
-      const plan = buildProviderPlan(provider, 'Some title here', scheduleFor(provider), 'copy');
+      const mastodonLimits = Object.fromEntries(
+        ['acc-1', 'acc-2'].map((accountId) => [accountId, { maxCharacters: 500, charactersReservedPerUrl: 23 }]),
+      );
+      const plan = buildProviderPlan(provider, 'Some title here', scheduleFor(provider), 'copy', null, {}, mastodonLimits);
       expect(plan.fields.filter(([key]) => key === PUBLISH_ACCOUNT_FIELDS[provider]).map(([, id]) => id)).toEqual([
         'acc-1',
         'acc-2',

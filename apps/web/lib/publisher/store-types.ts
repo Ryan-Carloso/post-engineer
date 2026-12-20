@@ -30,7 +30,7 @@ export interface PublisherStore {
   claimNextSlot(now: Date, leaseSeconds: number): Promise<PublishSlot | null>;
   expireInactiveReadySlots(now: Date): Promise<ExpiredSlot[]>;
   personaBoundAccounts(personaId: string): Promise<Record<string, string[]>>;
-  mastodonTextLimits?(accountIds: readonly string[]): Promise<MastodonTextLimitsByAccount>;
+  mastodonTextLimits?(userId: string | null, accountIds: readonly string[]): Promise<MastodonTextLimitsByAccount>;
   updateSlot(slotId: string, fields: Record<string, unknown>): Promise<void>;
   getSlotMediaClaimedAt(slotId: string): Promise<string | null>;
   getVideoUpload(uploadId: string): Promise<VideoUploadRecord | null>;

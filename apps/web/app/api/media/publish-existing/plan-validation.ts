@@ -86,7 +86,12 @@ export async function validatePublishExistingPlanWithAccounts(
     validatePublishExistingPlan(fields);
     return;
   }
-  const mastodonAccountLimits = await loadMastodonAccountLimitsForAccounts(supabase, fields.providers, fields.accountIds);
+  const mastodonAccountLimits = await loadMastodonAccountLimitsForAccounts(
+    supabase,
+    fields.userId,
+    fields.providers,
+    fields.accountIds,
+  );
   validatePublishExistingPlan({
     ...fields,
     ...(fields.mastodonLimits === undefined

@@ -210,10 +210,15 @@ export async function queueDirectPublish(
   logId: string,
 ): Promise<DirectSlot> {
   const text = directSlotText(input);
-  const mastodonAccountLimits =
-    input.provider === 'mastodon'
-      ? await loadMastodonAccountLimits(deps.supabase, input.accountIds)
-      : undefined;
+  let mastodonAccountLimits: MastodonLimitsByAccount | undefined;
+  if (input.provider === 'mastodon') {
+    try {
+      mastodonAccountLimits = await loadMastodonAccountLimits(deps.supabase, userId, input.accountIds);
+    } catch (error) {
+      if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
+      throw error;
+    }
+  }
   validateDirectPlan(userId, input, text, mastodonAccountLimits);
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);

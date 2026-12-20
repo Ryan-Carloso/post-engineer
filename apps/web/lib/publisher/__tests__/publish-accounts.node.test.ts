@@ -13,6 +13,7 @@ import {
 } from '@/lib/publisher/publish-accounts';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import { mastodonIdempotencyKey } from '@/lib/mastodon';
+import { MASTODON_DEFAULT_MAX_CHARACTERS, MASTODON_DEFAULT_URL_RESERVED } from '@/lib/mastodon-text';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
@@ -30,6 +31,16 @@ function rejected(status: number, errorCode: string, error: string): PublishCont
 
 function setup(slot: PublishSlot, publish: PublishFn, thumbnail?: ResolvedThumbnail, media: SlotMedia = MEDIA) {
   const persisted: Array<{ outcomes: AccountOutcome[]; fields: Record<string, unknown> }> = [];
+  const mastodonIds = slot.schedule.providers.includes('mastodon') ? slot.schedule.accountIds.mastodon : [];
+  const mastodonLimits = Object.fromEntries(
+    mastodonIds.map((accountId) => [
+      accountId,
+      {
+        maxCharacters: MASTODON_DEFAULT_MAX_CHARACTERS,
+        charactersReservedPerUrl: MASTODON_DEFAULT_URL_RESERVED,
+      },
+    ]),
+  );
   const run = () =>
     publishSlotAccounts({
       slot,
@@ -44,6 +55,7 @@ function setup(slot: PublishSlot, publish: PublishFn, thumbnail?: ResolvedThumbn
       clock: () => NOW,
       logId: 'log-1',
       leaseSeconds: ATTEMPT_LEASE_SECONDS,
+      ...(mastodonIds.length === 0 ? {} : { mastodonLimits }),
     });
   return { run, persisted };
 }
@@ -931,6 +943,9 @@ describe('publishSlotAccounts with Mastodon', () => {
       clock: () => NOW,
       logId: 'log-1',
       leaseSeconds: ATTEMPT_LEASE_SECONDS,
+      mastodonLimits: {
+        'mastodon.social:1': { maxCharacters: 500, charactersReservedPerUrl: 23 },
+      },
     });
     expect(publish).not.toHaveBeenCalled();
     expect(result.outcomes[0]).toMatchObject({

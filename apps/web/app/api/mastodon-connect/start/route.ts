@@ -14,23 +14,12 @@ import {
   registerMastodonApp,
 } from '@/lib/mastodon';
 import { storeOAuthState } from '@/lib/oauth-connect';
+import { resolveOAuthRedirectUri } from '@/lib/oauth-utils';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 const ROUTE = 'POST /api/mastodon-connect/start';
-
-function mastodonRedirectUri(request: NextRequest): string {
-  const local = process.env.MASTODON_REDIRECT_URI_LOCAL;
-  const production = process.env.MASTODON_REDIRECT_URI;
-  const url = new URL(request.url);
-  if (process.env.NODE_ENV !== 'production' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1') && local) {
-    return local;
-  }
-  if (production) return production;
-  if (local) return local;
-  return `${url.origin}/api/mastodon-connect/callback`;
-}
 
 function connectErrorCode(error: MastodonError): { code: ErrorCode; status: number; report: boolean } {
   switch (error.code) {
@@ -40,13 +29,13 @@ function connectErrorCode(error: MastodonError): { code: ErrorCode; status: numb
     case 'redirect_blocked':
       return { code: ERROR_CODES.MASTODON_HOST_BLOCKED, status: 400, report: false };
     case 'registration_disabled':
-      return { code: ERROR_CODES.MASTODON_REGISTRATION_DISABLED, status: 400, report: true };
+      return { code: ERROR_CODES.MASTODON_REGISTRATION_DISABLED, status: 400, report: false };
     case 'rate_limited':
       return { code: ERROR_CODES.MASTODON_RATE_LIMITED, status: 429, report: true };
     case 'not_mastodon':
     case 'endpoint_unavailable':
     case 'invalid_response':
-      return { code: ERROR_CODES.MASTODON_INSTANCE_REJECTED, status: 400, report: true };
+      return { code: ERROR_CODES.MASTODON_INSTANCE_REJECTED, status: 400, report: false };
     case 'transient':
     case 'media_processing_timeout':
     case 'publish_unknown':
@@ -59,6 +48,34 @@ function connectErrorCode(error: MastodonError): { code: ErrorCode; status: numb
   }
 }
 
+function connectFailureResponse(
+  mapped: { code: ErrorCode; status: number },
+  error: unknown,
+  message: string,
+  metadata: { userId: string; instance: string; logId: string },
+): NextResponse {
+  if (mapped.status === 400) {
+    return routeErrorResponse(400, message, ROUTE, {
+      cause: error,
+      code: mapped.code,
+      metadata,
+      field: 'instance',
+    });
+  }
+  if (mapped.status === 429) {
+    return routeErrorResponse(429, message, ROUTE, {
+      cause: error,
+      code: mapped.code,
+      metadata,
+    });
+  }
+  return routeErrorResponse(502, message, ROUTE, {
+    cause: error,
+    code: mapped.code,
+    metadata,
+  });
+}
+
 async function readInstance(request: Request): Promise<{ ok: true; instance: string } | { ok: false; response: NextResponse }> {
   let body: unknown;
   try {
@@ -66,7 +83,10 @@ async function readInstance(request: Request): Promise<{ ok: true; instance: str
   } catch {
     return {
       ok: false,
-      response: routeErrorResponse(400, 'Request body must be valid JSON.', ROUTE, { code: ERROR_CODES.VALIDATION_FAILED }),
+      response: routeErrorResponse(400, 'Request body must be valid JSON.', ROUTE, {
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'instance',
+      }),
     };
   }
   const parsed = MastodonStartConnectBodySchema.safeParse(body);
@@ -103,18 +123,28 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
   } catch (error) {
     if (error instanceof MastodonError) {
       const mapped = connectErrorCode(error);
-      return routeErrorResponse(mapped.status, errorMessage(mapped.code), ROUTE, {
-        cause: error,
-        code: mapped.code,
-        metadata: { userId, instance: body.instance.slice(0, 120), logId },
+      return connectFailureResponse(mapped, error, errorMessage(mapped.code), {
+        userId,
+        instance: body.instance.slice(0, 120),
+        logId,
       });
     }
     throw error;
   }
 
+  let redirectUri: string;
+  try {
+    redirectUri = resolveOAuthRedirectUri(request, 'MASTODON_REDIRECT_URI_LOCAL', 'MASTODON_REDIRECT_URI');
+  } catch (error) {
+    return routeErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), ROUTE, {
+      cause: error,
+      code: ERROR_CODES.INTERNAL_ERROR,
+      metadata: { userId, instance: host, logId },
+    });
+  }
+
   try {
     await inspectMastodonInstance(host);
-    const redirectUri = mastodonRedirectUri(request);
     const app = await registerMastodonApp(host, redirectUri);
     const state = randomBytes(32).toString('base64url');
     const nonce = randomBytes(16).toString('hex');
@@ -138,10 +168,10 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       if (mapped.report) {
         await reportProfileFetchFailed('mastodon', 'connect', error, userId);
       }
-      return routeErrorResponse(mapped.status, errorMessage(mapped.code), ROUTE, {
-        cause: error,
-        code: mapped.code,
-        metadata: { userId, instance: host, logId },
+      return connectFailureResponse(mapped, error, errorMessage(mapped.code), {
+        userId,
+        instance: host,
+        logId,
       });
     }
     await reportProfileFetchFailed('mastodon', 'connect', error, userId);

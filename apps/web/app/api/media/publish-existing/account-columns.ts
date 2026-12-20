@@ -22,6 +22,6 @@ export function scheduleAccountColumns(
     rumble_account_ids: accountIds.rumble ?? [],
     fanvue_account_ids: accountIds.fanvue ?? [],
     telegram_account_ids: accountIds.telegram ?? [],
-    mastodon_account_ids: accountIds.mastodon ?? [],
+    mastodon_account_ids: accountIds.mastodon === undefined ? [] : accountIds.mastodon,
   };
 }

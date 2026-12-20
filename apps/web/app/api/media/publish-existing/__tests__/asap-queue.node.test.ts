@@ -361,13 +361,32 @@ describe('scheduleAsapQueue Mastodon limits', () => {
   }
 
   it('rejects copy over the default 500-character limit and creates nothing', async () => {
-    const client = fakeSupabase();
+    const client = fakeSupabase({
+      mastodonAccounts: [{ provider_account_id: 'mastodon.social:1', account_metadata: {} }],
+    });
     const response = await scheduleAsapQueue(mastodonContext(client), SCHEDULE_ID);
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({
       code: 'VALIDATION_FAILED',
       field: 'description',
+    });
+    expect(client.__insertedSchedules).toHaveLength(0);
+    expect(client.__insertedSlots).toHaveLength(0);
+  });
+
+  it('fails closed when the Mastodon account row is missing', async () => {
+    const client = fakeSupabase();
+    const ctx = mastodonContext(client);
+    ctx.input = { ...ctx.input, description: 'short' } as PublishExistingContext['input'];
+    mockStore(vi.fn(async () => true));
+
+    const response = await scheduleAsapQueue(ctx, SCHEDULE_ID);
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      error: 'mastodon publish limits are unavailable for account mastodon.social:1',
     });
     expect(client.__insertedSchedules).toHaveLength(0);
     expect(client.__insertedSlots).toHaveLength(0);

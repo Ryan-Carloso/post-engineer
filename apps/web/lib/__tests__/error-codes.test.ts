@@ -19,6 +19,8 @@ describe('error-codes', () => {
       'BETA_ACCESS_REQUIRED',
       'MONTHLY_POST_LIMIT_REACHED',
       'INTERNAL_ERROR',
+      'IMAGE_PROVIDER_UNSUPPORTED',
+      'MEDIA_PROVIDER_UNSUPPORTED',
     ] as const;
     for (const code of required) {
       expect(ERROR_CODES[code], code).toBe(code);

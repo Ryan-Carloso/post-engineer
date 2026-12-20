@@ -168,7 +168,10 @@ describe('Mastodon required fields and stored slot validation', () => {
       const chain = {
         select: () => chain,
         eq: () => chain,
-        in: async () => ({ data: options.accounts ?? [], error: null }),
+        in: async () => ({
+          data: options.accounts ?? [{ provider_account_id: 'mastodon.social:1', account_metadata: {} }],
+          error: null,
+        }),
         then: (resolve: (value: { data: unknown; error: unknown }) => unknown) =>
           Promise.resolve({ data: options.bound ?? [], error: null }).then(resolve),
       };
@@ -303,6 +306,16 @@ describe('Mastodon required fields and stored slot validation', () => {
     });
     await expect(validateStoredPublishSlot(client, { ...mastodonSlot, media_ref: '' }, mastodonRow)).rejects.toThrow(
       'media is required',
+    );
+  });
+
+  it('fails closed when the stored Mastodon account limits row is missing', async () => {
+    const client = mastodonClient({
+      accounts: [],
+      upload: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 10 },
+    });
+    await expect(validateStoredPublishSlot(client, mastodonSlot, mastodonRow)).rejects.toThrow(
+      'mastodon publish limits are unavailable for account mastodon.social:1',
     );
   });
 });

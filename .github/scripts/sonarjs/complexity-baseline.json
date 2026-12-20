@@ -49,6 +49,5 @@
   "apps/web/lib/upload/linkedin-handler.ts": 23,
   "apps/web/lib/upload/pinterest-handler.ts": 21,
   "apps/web/lib/upload/rumble-handler.ts": 19,
-  "apps/web/lib/upload/telegram-handler.ts": 21,
-  "apps/web/lib/videos/publish-uploaded.ts": 21
+  "apps/web/lib/upload/telegram-handler.ts": 21
 }

@@ -146,11 +146,15 @@ describe('validatePublishExistingPlan', () => {
 
 function fakeLimitsClient(rows: unknown[] = [], error: { message: string } | null = null) {
   const inCalls: unknown[][] = [];
+  const eqCalls: unknown[][] = [];
   const client = {
     from: () => ({
       select: () => {
         const chain = {
-          eq: () => chain,
+          eq: (column: string, value: unknown) => {
+            eqCalls.push([column, value]);
+            return chain;
+          },
           in: async (column: string, values: unknown[]) => {
             inCalls.push([column, values]);
             return { data: rows, error };
@@ -160,7 +164,7 @@ function fakeLimitsClient(rows: unknown[] = [], error: { message: string } | nul
       },
     }),
   } as unknown as SupabaseClient;
-  return { client, inCalls };
+  return { client, inCalls, eqCalls };
 }
 
 function mastodonFields(overrides: Partial<PublishExistingPlanFields> = {}): PublishExistingPlanFields {
@@ -173,7 +177,9 @@ function mastodonFields(overrides: Partial<PublishExistingPlanFields> = {}): Pub
 
 describe('account-aware publish-existing validation', () => {
   it('rejects Mastodon copy over the default limit before anything is created', async () => {
-    const { client, inCalls } = fakeLimitsClient();
+    const { client, inCalls, eqCalls } = fakeLimitsClient([
+      { provider_account_id: 'mastodon.social:1', account_metadata: {} },
+    ]);
     const response = await publishExistingPlanFailureWithAccounts(
       client,
       mastodonFields({ description: 'x'.repeat(501) }),
@@ -186,7 +192,26 @@ describe('account-aware publish-existing validation', () => {
       field: 'description',
       error: expect.stringContaining('500-character limit'),
     });
+    expect(eqCalls).toEqual([
+      ['user_id', 'user-1'],
+      ['provider', 'mastodon'],
+    ]);
     expect(inCalls).toEqual([['provider_account_id', ['mastodon.social:1']]]);
+  });
+
+  it('fails closed when the Mastodon account row is missing', async () => {
+    const { client } = fakeLimitsClient();
+    const response = await publishExistingPlanFailureWithAccounts(
+      client,
+      mastodonFields(),
+      'POST /api/media/publish-existing',
+    );
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_FAILED',
+      error: 'mastodon publish limits are unavailable for account mastodon.social:1',
+    });
   });
 
   it('uses the stored instance max_characters for the text limit', async () => {
@@ -288,5 +313,22 @@ describe('account-aware publish-existing validation', () => {
     await expect(
       validatePublishExistingPlanWithAccounts(client, mastodonFields()),
     ).rejects.toThrow('Failed to load Mastodon account limits: db down');
+  });
+
+  it('rejects a blank account owner before querying the limits', async () => {
+    const { client, inCalls } = fakeLimitsClient([
+      { provider_account_id: 'mastodon.social:1', account_metadata: {} },
+    ]);
+    const response = await publishExistingPlanFailureWithAccounts(
+      client,
+      mastodonFields({ userId: '   ' }),
+      'POST /api/media/publish-existing',
+    );
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      error: 'mastodon publish limits are unavailable: the account owner is missing',
+    });
+    expect(inCalls).toEqual([]);
   });
 });

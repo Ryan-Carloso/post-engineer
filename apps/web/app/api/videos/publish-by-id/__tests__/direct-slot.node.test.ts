@@ -38,11 +38,19 @@ function fakeDb(options: { scheduleError?: DbError; slotError?: DbError; deleteE
     from(table: string) {
       if (table === 'social_accounts') {
         return {
-          select: () => ({
-            eq: () => ({
-              in: async () => ({ data: options.mastodonAccounts ?? [], error: null }),
-            }),
-          }),
+          select: () => {
+            const chain = {
+              eq: () => chain,
+              in: async () => ({
+                data: options.mastodonAccounts ?? [
+                  { provider_account_id: 'mastodon.social:1', account_metadata: {} },
+                  { provider_account_id: 'other.example:2', account_metadata: {} },
+                ],
+                error: null,
+              }),
+            };
+            return chain;
+          },
         };
       }
       return {
@@ -301,6 +309,17 @@ describe('queueDirectPublish', () => {
     const mastodon = { ...instagram, provider: 'mastodon' as const, accountIds: ['mastodon.social:1'], caption: 'x'.repeat(501) };
     await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).rejects.toMatchObject({
       field: 'caption',
+    });
+    expect(db.inserts).toEqual([]);
+  });
+
+  it('fails closed when the Mastodon account limits row is missing', async () => {
+    const db = fakeDb({ mastodonAccounts: [] });
+    const { deps } = setup({ db });
+    const mastodon = { ...instagram, provider: 'mastodon' as const, accountIds: ['mastodon.social:1'] };
+    await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).rejects.toBeInstanceOf(ValidationError);
+    await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).rejects.toMatchObject({
+      field: 'accountIds',
     });
     expect(db.inserts).toEqual([]);
   });

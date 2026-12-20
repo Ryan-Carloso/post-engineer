@@ -3,7 +3,6 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
-  defaultMastodonLimits,
   mastodonLimitsFromMetadata,
   mastodonMediaProblem,
   type MastodonLimits,
@@ -11,12 +10,11 @@ import {
 } from '@/lib/mastodon-text';
 import {
   PublishPlanError,
-  AccountNotBoundError,
   buildProviderPlan,
+  validateProviderBindings,
   type ProviderPlan,
 } from '@/lib/publisher/plan';
 import type { PublishSchedule } from '@/lib/publisher/types';
-import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 
 export type MastodonTextLimitsByAccount = Record<string, MastodonTextLimits>;
 export type MastodonLimitsByAccount = Record<string, MastodonLimits>;
@@ -52,51 +50,63 @@ export function mastodonTextLimitsOf(limits: MastodonLimitsByAccount): MastodonT
 
 export async function loadMastodonAccountLimits(
   supabase: SupabaseClient,
+  userId: string | null,
   accountIds: readonly string[],
 ): Promise<MastodonLimitsByAccount> {
   const ids = [...new Set(accountIds.filter((id) => id !== ''))];
   const limits: MastodonLimitsByAccount = {};
   if (ids.length === 0) return limits;
+  if (userId === null || userId.trim() === '') {
+    throw new PublishPlanError('mastodon publish limits are unavailable: the account owner is missing');
+  }
   const { data, error } = await supabase
     .from('social_accounts')
     .select('provider_account_id, account_metadata')
+    .eq('user_id', userId)
     .eq('provider', 'mastodon')
     .in('provider_account_id', ids);
   if (error) throw new Error(`Failed to load Mastodon account limits: ${error.message}`);
-  for (const row of data ?? []) {
+  const rows = data === null || data === undefined ? [] : data;
+  for (const row of rows) {
     if (typeof row.provider_account_id !== 'string' || row.provider_account_id === '') continue;
     limits[row.provider_account_id] = mastodonLimitsFromMetadata(metadataOf(row.account_metadata));
   }
   for (const id of ids) {
-    if (limits[id] === undefined) limits[id] = defaultMastodonLimits();
+    if (limits[id] === undefined) {
+      throw new PublishPlanError(`mastodon publish limits are unavailable for account ${id}`);
+    }
   }
   return limits;
 }
 
 export async function loadMastodonAccountLimitsForAccounts(
   supabase: SupabaseClient,
+  userId: string | null,
   providers: readonly string[],
   accountIds: Readonly<Record<string, readonly string[] | undefined>>,
 ): Promise<MastodonLimitsByAccount> {
   if (!providers.includes('mastodon')) return {};
   const mastodonIds = accountIds.mastodon;
-  return loadMastodonAccountLimits(supabase, mastodonIds === undefined ? [] : mastodonIds);
+  return loadMastodonAccountLimits(supabase, userId, mastodonIds === undefined ? [] : mastodonIds);
 }
 
 export async function loadMastodonTextLimits(
   supabase: SupabaseClient,
+  userId: string | null,
   accountIds: readonly string[],
 ): Promise<MastodonTextLimitsByAccount> {
-  return mastodonTextLimitsOf(await loadMastodonAccountLimits(supabase, accountIds));
+  return mastodonTextLimitsOf(await loadMastodonAccountLimits(supabase, userId, accountIds));
 }
 
 export async function loadMastodonTextLimitsForAccounts(
   supabase: SupabaseClient,
+  userId: string | null,
   providers: readonly string[],
   accountIds: Readonly<Record<string, readonly string[] | undefined>>,
 ): Promise<MastodonTextLimitsByAccount> {
   if (!providers.includes('mastodon')) return {};
-  return loadMastodonTextLimits(supabase, accountIds.mastodon ?? []);
+  const mastodonIds = accountIds.mastodon;
+  return loadMastodonTextLimits(supabase, userId, mastodonIds === undefined ? [] : mastodonIds);
 }
 
 export function validateMastodonMediaLimitsForAccounts(
@@ -119,11 +129,12 @@ export function validateMastodonMediaLimitsForAccounts(
 
 export async function validateMastodonMediaAgainstAccounts(
   supabase: SupabaseClient,
+  userId: string | null,
   accountIds: readonly string[],
   media: MastodonMediaFacts,
 ): Promise<void> {
   if (accountIds.length === 0) return;
-  const limits = await loadMastodonAccountLimits(supabase, accountIds);
+  const limits = await loadMastodonAccountLimits(supabase, userId, accountIds);
   validateMastodonMediaLimitsForAccounts(accountIds, limits, media);
 }
 
@@ -139,7 +150,11 @@ export async function buildProviderPlanWithAccounts(
   let mastodonLimits: MastodonTextLimitsByAccount = {};
   if (provider === 'mastodon') {
     const real = onlyAccounts === null ? [] : onlyAccounts.filter((id) => id !== '');
-    mastodonLimits = await loadMastodonTextLimits(supabase, real.length > 0 ? real : schedule.accountIds.mastodon);
+    mastodonLimits = await loadMastodonTextLimits(
+      supabase,
+      schedule.userId,
+      real.length > 0 ? real : schedule.accountIds.mastodon,
+    );
   }
   return buildProviderPlan(provider, title, schedule, description, onlyAccounts, youtube, mastodonLimits);
 }
@@ -155,22 +170,7 @@ export async function validatePublishPlanWithAccounts(
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
   let mastodonLimits: MastodonTextLimitsByAccount = {};
   if (schedule.providers.includes('mastodon')) {
-    mastodonLimits = await loadMastodonTextLimits(supabase, schedule.accountIds.mastodon);
+    mastodonLimits = await loadMastodonTextLimits(supabase, schedule.userId, schedule.accountIds.mastodon);
   }
-  for (const provider of schedule.providers) {
-    if (!(SOCIAL_PROVIDERS as readonly string[]).includes(provider)) {
-      throw new PublishPlanError(`unsupported publish provider: ${provider}`);
-    }
-    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube, mastodonLimits);
-    if (boundAccounts === null) continue;
-    const bound = boundAccounts[provider] ?? [];
-    for (const accountId of plan.accountIds) {
-      if (!bound.includes(accountId)) {
-        throw new AccountNotBoundError(
-          `account ${accountId} is not bound to persona ${schedule.personaId ?? ''}: ` +
-            'bind it to the persona or remove it from the schedule',
-        );
-      }
-    }
-  }
+  validateProviderBindings(schedule, title, description, boundAccounts, youtube, mastodonLimits);
 }

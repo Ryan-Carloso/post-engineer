@@ -35,7 +35,10 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
   const rumbleAccountIdsOut = scheduleRow.rumble_account_ids ?? [];
   const fanvueAccountIdsOut = scheduleRow.fanvue_account_ids ?? [];
   const telegramAccountIdsOut = scheduleRow.telegram_account_ids ?? [];
-  const mastodonAccountIdsOut = scheduleRow.mastodon_account_ids ?? [];
+  const mastodonAccountIdsOut =
+    scheduleRow.mastodon_account_ids === null || scheduleRow.mastodon_account_ids === undefined
+      ? []
+      : scheduleRow.mastodon_account_ids;
   const timezoneOut = scheduleRow.timezone;
   const publishModeOut: 'asap' | 'scheduled' = scheduleRow.publish_mode === 'asap' ? 'asap' : 'scheduled';
   return {

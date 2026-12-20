@@ -13,6 +13,7 @@ import {
   mastodonHandle,
   normalizeMastodonHost,
   verifyMastodonCredentials,
+  type MastodonErrorCode,
 } from '@/lib/mastodon';
 import { consumeOAuthState, type StoredOAuthState } from '@/lib/oauth-connect';
 import { sessionUserId } from '@/lib/oauth/session-user';
@@ -57,6 +58,21 @@ function connectErrorCode(error: MastodonError): ErrorCode {
   }
 }
 
+const REPORTED_CONNECT_FAILURES: ReadonlySet<MastodonErrorCode> = new Set([
+  'rate_limited',
+  'transient',
+  'media_processing_timeout',
+  'publish_unknown',
+  'content_rejected',
+  'media_not_allowed',
+  'text_too_long',
+]);
+
+function shouldReportConnectFailure(error: unknown): boolean {
+  if (!(error instanceof MastodonError)) return true;
+  return REPORTED_CONNECT_FAILURES.has(error.code);
+}
+
 function popupError(code: ErrorCode): ReturnType<typeof oauthPopupResponse> {
   return oauthPopupResponse('mastodon-oauth-error', { error: errorMessage(code), code });
 }
@@ -87,6 +103,12 @@ async function getHandler(request: NextRequest): Promise<ReturnType<typeof oauth
   if (!state) {
     return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
   }
+  if (providerError) {
+    return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
+  }
+  if (!code) {
+    return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
+  }
 
   const supabase = createSupabaseServiceClient();
   let stored: StoredOAuthState | null;
@@ -98,33 +120,21 @@ async function getHandler(request: NextRequest): Promise<ReturnType<typeof oauth
     return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
   }
   if (stored === null || stored.provider !== 'mastodon') {
-    await reportProfileFetchFailed('mastodon', 'connect', new Error('MASTODON_OAUTH_STATE_INVALID: state missing or expired'), userId);
-    return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
-  }
-  if (providerError) {
-    await reportProfileFetchFailed('mastodon', 'connect', new Error(`MASTODON_OAUTH_DENIED: ${providerError}`), userId);
-    return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
-  }
-  if (!code) {
-    await reportProfileFetchFailed('mastodon', 'connect', new Error('MASTODON_OAUTH_CODE_MISSING: authorization code missing'), userId);
     return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
   }
 
   const context = readContext(stored.context);
   if (context === null || stored.redirectUri === '') {
-    await reportProfileFetchFailed('mastodon', 'connect', new Error('MASTODON_OAUTH_CONTEXT_INVALID: stored app credentials missing'), userId);
     return popupError(ERROR_CODES.MASTODON_OAUTH_FAILED);
   }
 
   let host: string;
   try {
     host = normalizeMastodonHost(context.instance);
-  } catch (error) {
-    await reportProfileFetchFailed('mastodon', 'connect', error, userId);
+  } catch {
     return popupError(ERROR_CODES.MASTODON_HOST_BLOCKED);
   }
   if (host !== context.instance) {
-    await reportProfileFetchFailed('mastodon', 'connect', new Error('MASTODON_OAUTH_CONTEXT_INVALID: stored instance is not normalized'), userId);
     return popupError(ERROR_CODES.MASTODON_HOST_BLOCKED);
   }
 
@@ -176,7 +186,9 @@ async function getHandler(request: NextRequest): Promise<ReturnType<typeof oauth
       },
     });
   } catch (error) {
-    await reportProfileFetchFailed('mastodon', 'connect', error, userId);
+    if (shouldReportConnectFailure(error)) {
+      await reportProfileFetchFailed('mastodon', 'connect', error, userId);
+    }
     logger.error('[mastodon-connect/callback] connect failed', error);
     if (error instanceof MastodonError) {
       return popupError(connectErrorCode(error));
