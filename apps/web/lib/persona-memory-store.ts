@@ -4,7 +4,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import {
   PERSONA_MEMORY_KINDS,
-  type PersonaContextPost,
   type PersonaMemory,
   type PersonaMemoryKind,
 } from '@/lib/contracts/persona-memory';
@@ -83,106 +82,4 @@ export async function listMemories(
   }
   const memories = memoriesFromRows(data);
   return { memories, total: typeof count === 'number' ? count : memories.length };
-}
-
-interface MetricRow {
-  post_id: unknown;
-  provider: unknown;
-  account_id: unknown;
-  external_id: unknown;
-  views: unknown;
-  likes: unknown;
-  comments: unknown;
-}
-
-type Totals = { views: number | null; likes: number | null; comments: number | null };
-
-function maxOrNull(current: number | null, value: unknown): number | null {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return current;
-  return current === null ? value : Math.max(current, value);
-}
-
-function sumOrNull(left: number | null, right: number | null): number | null {
-  if (left === null) return right;
-  if (right === null) return left;
-  return left + right;
-}
-
-function totalsByPost(rows: readonly MetricRow[]): Map<string, Totals> {
-  const perTarget = new Map<string, { postId: string; totals: Totals }>();
-  for (const row of rows) {
-    if (typeof row.post_id !== 'string') continue;
-    const key = `${row.post_id}:${String(row.provider)}:${String(row.account_id)}:${String(row.external_id)}`;
-    const entry = perTarget.get(key) ?? { postId: row.post_id, totals: { views: null, likes: null, comments: null } };
-    entry.totals = {
-      views: maxOrNull(entry.totals.views, row.views),
-      likes: maxOrNull(entry.totals.likes, row.likes),
-      comments: maxOrNull(entry.totals.comments, row.comments),
-    };
-    perTarget.set(key, entry);
-  }
-  const byPost = new Map<string, Totals>();
-  for (const { postId, totals } of perTarget.values()) {
-    const current = byPost.get(postId) ?? { views: null, likes: null, comments: null };
-    byPost.set(postId, {
-      views: sumOrNull(current.views, totals.views),
-      likes: sumOrNull(current.likes, totals.likes),
-      comments: sumOrNull(current.comments, totals.comments),
-    });
-  }
-  return byPost;
-}
-
-export async function recentPersonaPosts(
-  supabase: SupabaseClient,
-  userId: string,
-  personaId: string,
-  limit: number,
-): Promise<PersonaContextPost[] | null> {
-  const schedules = await supabase.from('schedules').select('id').eq('user_id', userId).eq('persona_id', personaId);
-  if (schedules.error) {
-    logger.error('[persona-memory] schedule lookup failed', { personaId, code: schedules.error.code });
-    return null;
-  }
-  const scheduleIds = (Array.isArray(schedules.data) ? schedules.data : [])
-    .map((row: { id?: unknown }) => row.id)
-    .filter((id): id is string => typeof id === 'string');
-  if (scheduleIds.length === 0) return [];
-  const posts = await supabase
-    .from('scheduled_posts')
-    .select('id, title, status, slot_at, published_at')
-    .eq('user_id', userId)
-    .in('schedule_id', scheduleIds)
-    .order('slot_at', { ascending: false })
-    .limit(limit);
-  if (posts.error) {
-    logger.error('[persona-memory] post lookup failed', { personaId, code: posts.error.code });
-    return null;
-  }
-  const rows = (Array.isArray(posts.data) ? posts.data : []) as Array<Record<string, unknown>>;
-  const postIds = rows.map((row) => row.id).filter((id): id is string => typeof id === 'string');
-  if (postIds.length === 0) return [];
-  const metrics = await supabase
-    .from('post_metrics')
-    .select('post_id, provider, account_id, external_id, views, likes, comments')
-    .eq('user_id', userId)
-    .in('post_id', postIds);
-  if (metrics.error) logger.error('[persona-memory] metrics lookup failed', { personaId, code: metrics.error.code });
-  const totals = totalsByPost(metrics.error ? [] : ((metrics.data ?? []) as MetricRow[]));
-  return rows.flatMap((row) => {
-    if (typeof row.id !== 'string' || typeof row.status !== 'string') return [];
-    const total = totals.get(row.id);
-    return [
-      {
-        id: row.id,
-        title: typeof row.title === 'string' ? row.title : null,
-        status: row.status,
-        slotAt: typeof row.slot_at === 'string' ? row.slot_at : null,
-        publishedAt: typeof row.published_at === 'string' ? row.published_at : null,
-        views: total?.views ?? null,
-        likes: total?.likes ?? null,
-        comments: total?.comments ?? null,
-      },
-    ];
-  });
 }

@@ -68,7 +68,7 @@ import { publishPinterestImage } from '@/lib/pinterest';
 import { uploadRumbleVideo } from '@/lib/rumble';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
 import { publishToTelegram } from '@/lib/telegram';
-import { THREESPEAK_TUS_ENDPOINT, publishThreespeakUploadedVideo } from '@/lib/threespeak';
+import { publishThreespeakUploadedVideo } from '@/lib/threespeak';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
 import { handleFacebookUpload } from '@/lib/upload/facebook-handler';
 import { handleFanvueUpload } from '@/lib/upload/fanvue-handler';
@@ -187,7 +187,7 @@ beforeEach(() => {
   vi.mocked(publishToTelegram).mockResolvedValue({ messageId: 9, chatId: '-1001' });
   vi.mocked(publishPinterestImage).mockResolvedValue({ pinId: '1', permalink: 'https://p/pin/1/' });
   vi.mocked(uploadRumbleVideo).mockResolvedValue({ videoId: 'v1', url: null });
-  vi.mocked(publishThreespeakUploadedVideo).mockResolvedValue({ videoId: 'v1', permalink: null });
+  vi.mocked(publishThreespeakUploadedVideo).mockResolvedValue({ videoId: 'v1', permalink: 'https://3speak.tv/watch?v=alice/v1' });
   vi.mocked(createFanvuePost).mockResolvedValue({ postId: 'post-1' });
   vi.mocked(uploadLinkedInImage).mockResolvedValue('urn:li:image:1');
   vi.mocked(createLinkedInMemberPost).mockResolvedValue('urn:li:share:1');
@@ -268,10 +268,23 @@ describe('every provider handler hands the invocation deadline to its network ca
   });
 
   it('3Speak', async () => {
-    const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
+    vi.stubEnv('THREESPEAK_EMBED_API_KEY', 'sk_test-key');
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
       const method = String((init as RequestInit | undefined)?.method ?? 'GET');
+      if (url.endsWith('/uploads/token')) {
+        return new Response(
+          JSON.stringify({
+            token: 'upload-token-1',
+            upload_url: 'https://embed.test/uploads',
+            permlink: 'abc12345',
+            embed_url: 'https://play.3speak.tv/embed?v=alice/abc12345',
+          }),
+          { status: 201, headers: { 'content-type': 'application/json' } },
+        );
+      }
       if (method === 'POST') {
-        return new Response(null, { status: 201, headers: { Location: `${THREESPEAK_TUS_ENDPOINT}up-1` } });
+        return new Response(null, { status: 201, headers: { Location: 'https://embed.test/uploads/up-1' } });
       }
       return new Response(null, { status: 204, headers: { 'Upload-Offset': String(MP4.length) } });
     });
@@ -281,6 +294,7 @@ describe('every provider handler hands the invocation deadline to its network ca
     expect(result.success).toBe(true);
     abortsWith(requestSignals(fetchMock), abort);
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('Fanvue', async () => {

@@ -186,7 +186,7 @@ function mockSupabase(overrides: {
 function formRequest(fields: Record<string, string>, files: File[] = [], opts: { omitBinding?: boolean } = {}): Request {
   const formData = new FormData();
   const withBinding = opts.omitBinding
-    ? fields
+    ? { ...fields }
     : { publishingAccounts: JSON.stringify({ youtube: ['acct-1'] }), ...fields };
   for (const [key, value] of Object.entries(withBinding)) {
     formData.append(key, value);

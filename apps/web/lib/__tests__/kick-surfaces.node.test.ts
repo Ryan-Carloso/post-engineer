@@ -71,6 +71,7 @@ describe('Kick across the shared surfaces', () => {
   it('wires the kick OAuth popup flow', () => {
     useKickOAuth();
     expect(useOAuthFlow).toHaveBeenCalledWith({
+      provider: 'kick',
       startUrl: '/api/kick-auth/start',
       popupTitle: 'Kick OAuth',
       successType: 'kick-oauth-success',
