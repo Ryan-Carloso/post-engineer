@@ -139,9 +139,17 @@ select pg_temp.expect_value(
     from generate_series(1, 6) as n$$,
   'a1,b1,b2,a2,a3,b3', 'variants alternate in balanced pairs');
 
-select pg_temp.expect_value(
+select pg_temp.expect_state(
   $$select pg_temp.assign('cccccccc-cccc-cccc-cccc-cccccccccccc', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'UC-ana')$$,
-  'none', 'another user gets no variant of this test');
+  'PT404', 'another user gets no variant of this test');
+
+select pg_temp.expect_state(
+  $$select pg_temp.assign('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'UC-caio')$$,
+  'PT422', 'an account the persona does not publish to gets no variant');
+
+select pg_temp.expect_state(
+  $$select * from public.assign_experiment_variant('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'youtube', 'UC-ana', 0)$$,
+  'PT400', 'an assignment is held for at least an hour');
 
 insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, media_kind, media_ref, experiment_assignment_id)
 select '40000000-0000-0000-0000-000000000001', '55555555-5555-5555-5555-555555555551', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',

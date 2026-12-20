@@ -5,10 +5,10 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ListExperimentsQuerySchema, QueueExperimentBodySchema } from '@/lib/contracts/experiment-tests';
-import { checkPersonaScope, personaNotFound, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
+import { checkPersonaScope, personaNotFound, personaRouteSession } from '@/lib/persona-route-auth';
 import { readJsonObject } from '@/lib/persona-memory-body';
 import { listPersonaTests, queueTest, type QueueOutcome } from '@/lib/experiments/ab-tests-store';
-import { testFailed, testInvalid } from '@/lib/experiments/ab-route-errors';
+import { accountNotBound, testFailed, testInvalid } from '@/lib/experiments/ab-route-errors';
 
 const GET_ROUTE = 'GET /api/experiments/tests';
 const POST_ROUTE = 'POST /api/experiments/tests';
@@ -32,13 +32,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
 function queueRefusal(outcome: Exclude<QueueOutcome, { kind: 'queued' }>): NextResponse {
   if (outcome.kind === 'persona_not_found') return personaNotFound(POST_ROUTE);
-  if (outcome.kind === 'account_not_bound') {
-    return personaValidationError(
-      POST_ROUTE,
-      'accountId is not a YouTube publishing account of this persona: bind it with accounts_write (action: set_persona_publishing) first.',
-      'accountId',
-    );
-  }
+  if (outcome.kind === 'account_not_bound') return accountNotBound(POST_ROUTE);
   return apiErrorResponse(409, errorMessage(ERROR_CODES.EXPERIMENT_QUEUE_FULL), { route: POST_ROUTE, code: ERROR_CODES.EXPERIMENT_QUEUE_FULL });
 }
 

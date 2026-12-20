@@ -17,6 +17,14 @@ export function testFailed(route: string, message: string, cause: unknown): Next
   return apiErrorResponse(500, message, { route, code: ERROR_CODES.INTERNAL_ERROR, cause });
 }
 
+export function accountNotBound(route: string): NextResponse {
+  return personaValidationError(
+    route,
+    'accountId is not a YouTube publishing account of this persona: bind it with accounts_write (action: set_persona_publishing) first.',
+    'accountId',
+  );
+}
+
 export function testNotFound(route: string): NextResponse {
   return apiErrorResponse(404, errorMessage(ERROR_CODES.EXPERIMENT_NOT_FOUND), { route, code: ERROR_CODES.EXPERIMENT_NOT_FOUND, field: 'id' });
 }

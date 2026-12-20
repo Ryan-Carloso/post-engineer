@@ -92,7 +92,7 @@ describe('ab-tests-store', () => {
   it('hands out the assigned variant with its test details and a server hold', async () => {
     const assignment = { id: 'as-1', experiment_id: 'exp-1', arm: 'b', arm_index: 3, expires_at: '2026-12-03T00:00:00Z' };
     const { supabase, rpc } = client({ data: [assignment] }, { data: { ...ROW, status: 'running', started_at: '2026-12-01T00:00:00Z' } });
-    await expect(assignNextVariant(supabase, 'user-1', 'persona-1', 'UC-ana')).resolves.toEqual({
+    await expect(assignNextVariant(supabase, 'user-1', 'persona-1', 'UC-ana')).resolves.toEqual({ kind: 'assigned', assignment: {
       assignmentId: 'as-1',
       experimentId: 'exp-1',
       variable: 'hook',
@@ -101,12 +101,14 @@ describe('ab-tests-store', () => {
       variant: { name: 'Statement', description: 'Open with a bold statement' },
       thumbnailTag: null,
       expiresAt: '2026-12-03T00:00:00Z',
-    });
+    } });
     expect(rpc).toHaveBeenCalledWith('assign_experiment_variant', expect.objectContaining({ p_hold_hours: EXPERIMENT_ASSIGNMENT_HOLD_HOURS }));
   });
 
   it('answers no assignment when the server hands none out', async () => {
-    await expect(assignNextVariant(client({ data: [] }).supabase, 'user-1', 'persona-1', 'UC-ana')).resolves.toBeNull();
+    await expect(assignNextVariant(client({ data: [] }).supabase, 'user-1', 'persona-1', 'UC-ana')).resolves.toEqual({ kind: 'none' });
+    await expect(assignNextVariant(client({ error: { code: 'PT404', message: 'x' } }).supabase, 'user-1', 'persona-1', 'UC-ana')).resolves.toEqual({ kind: 'persona_not_found' });
+    await expect(assignNextVariant(client({ error: { code: 'PT422', message: 'x' } }).supabase, 'user-1', 'persona-1', 'UC-ana')).resolves.toEqual({ kind: 'account_not_bound' });
   });
 
   it('lists the tests of a persona newest first within the list limit', async () => {

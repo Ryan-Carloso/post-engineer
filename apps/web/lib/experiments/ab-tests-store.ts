@@ -64,6 +64,12 @@ export type QueueOutcome =
   | { kind: 'account_not_bound' }
   | { kind: 'queue_full' };
 
+export type AssignOutcome =
+  | { kind: 'assigned'; assignment: ExperimentAssignment }
+  | { kind: 'none' }
+  | { kind: 'persona_not_found' }
+  | { kind: 'account_not_bound' };
+
 export type StopOutcome = { kind: 'stopped'; test: ExperimentTest } | { kind: 'not_found' } | { kind: 'ended' };
 
 const RPC_CODES = { notFound: 'PT404', unbound: 'PT422', conflict: 'PT409' } as const;
@@ -177,7 +183,7 @@ export async function assignNextVariant(
   userId: string,
   personaId: string,
   accountId: string,
-): Promise<ExperimentAssignment | null> {
+): Promise<AssignOutcome> {
   const { data, error } = await supabase.rpc('assign_experiment_variant', {
     p_user_id: userId,
     p_persona_id: personaId,
@@ -185,22 +191,27 @@ export async function assignNextVariant(
     p_account_id: accountId,
     p_hold_hours: EXPERIMENT_ASSIGNMENT_HOLD_HOURS,
   });
+  if (error?.code === RPC_CODES.notFound) return { kind: 'persona_not_found' };
+  if (error?.code === RPC_CODES.unbound) return { kind: 'account_not_bound' };
   if (error) throw new Error(`experiment variant assignment failed: ${error.message}`);
   const rows = z.array(AssignmentRowSchema).safeParse(data);
   if (!rows.success) throw new Error(`assign_experiment_variant returned an unexpected shape: ${z.prettifyError(rows.error)}`);
   const [row] = rows.data;
-  if (row === undefined) return null;
+  if (row === undefined) return { kind: 'none' };
   const test = await loadTest(supabase, userId, row.experiment_id);
   if (test === null) throw new Error('the assigned experiment disappeared');
   const variant = row.arm === 'a' ? test.variantA : test.variantB;
   return {
-    assignmentId: row.id,
-    experimentId: row.experiment_id,
-    variable: test.variable,
-    arm: row.arm,
-    armIndex: row.arm_index,
-    variant,
-    thumbnailTag: test.thumbnailTag,
-    expiresAt: row.expires_at,
+    kind: 'assigned',
+    assignment: {
+      assignmentId: row.id,
+      experimentId: row.experiment_id,
+      variable: test.variable,
+      arm: row.arm,
+      armIndex: row.arm_index,
+      variant,
+      thumbnailTag: test.thumbnailTag,
+      expiresAt: row.expires_at,
+    },
   };
 }

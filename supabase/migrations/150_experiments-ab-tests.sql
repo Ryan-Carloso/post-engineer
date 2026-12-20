@@ -249,6 +249,15 @@ begin
   if p_hold_hours is null or p_hold_hours < 1 then
     raise exception 'hold hours must be at least 1' using errcode = 'PT400';
   end if;
+  if not exists (select 1 from public.personas p where p.id = p_persona_id and p.user_id = p_user_id) then
+    raise exception 'persona not found' using errcode = 'PT404';
+  end if;
+  if not exists (
+    select 1 from public.persona_default_accounts d
+    where d.persona_id = p_persona_id and d.provider = p_provider and d.provider_account_id = p_account_id
+  ) then
+    raise exception 'the account is not a publishing account of the persona' using errcode = 'PT422';
+  end if;
   select * into v_experiment from public.experiments e
   where e.user_id = p_user_id and e.persona_id = p_persona_id and e.provider = p_provider
     and e.account_id = p_account_id and e.status = 'running'

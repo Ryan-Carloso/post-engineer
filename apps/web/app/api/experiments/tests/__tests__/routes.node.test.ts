@@ -183,7 +183,7 @@ describe('POST /api/experiments/tests/next-variant', () => {
   };
 
   it('answers the variant the server picked for the next post', async () => {
-    vi.mocked(assignNextVariant).mockResolvedValue(ASSIGNMENT);
+    vi.mocked(assignNextVariant).mockResolvedValue({ kind: 'assigned', assignment: ASSIGNMENT });
     authAs({ isApiKey: true, personaIds: [PERSONA_ID] });
     const response = await NEXT_VARIANT(jsonPost('/api/experiments/tests/next-variant', { personaId: PERSONA_ID, accountId: 'UC-ana' }));
     expect(response.status).toBe(200);
@@ -193,9 +193,18 @@ describe('POST /api/experiments/tests/next-variant', () => {
   });
 
   it('answers no assignment when no test runs or both arms are full, so the post goes out untested', async () => {
-    vi.mocked(assignNextVariant).mockResolvedValue(null);
+    vi.mocked(assignNextVariant).mockResolvedValue({ kind: 'none' });
     const response = await NEXT_VARIANT(jsonPost('/api/experiments/tests/next-variant', { personaId: PERSONA_ID, accountId: 'UC-ana' }));
     expect(await json(response)).toEqual({ success: true, assignment: null });
+  });
+
+  it.each([
+    [{ kind: 'persona_not_found' } as const, 404],
+    [{ kind: 'account_not_bound' } as const, 400],
+  ])('refuses a persona or account the server does not know (%#)', async (outcome, status) => {
+    vi.mocked(assignNextVariant).mockResolvedValue(outcome);
+    const response = await NEXT_VARIANT(jsonPost('/api/experiments/tests/next-variant', { personaId: PERSONA_ID, accountId: 'UC-other' }));
+    expect(response.status).toBe(status);
   });
 
   it('refuses a missing account and a foreign persona', async () => {
