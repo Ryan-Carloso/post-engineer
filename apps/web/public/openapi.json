@@ -13016,7 +13016,7 @@
                   },
                   "targetPerVariant": {
                     "type": "integer",
-                    "minimum": 5,
+                    "minimum": 6,
                     "maximum": 20,
                     "description": "Posts per variant; 10 recommended."
                   },

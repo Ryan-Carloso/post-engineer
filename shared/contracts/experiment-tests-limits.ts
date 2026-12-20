@@ -16,7 +16,7 @@ export const EXPERIMENT_ARMS = ['a', 'b'] as const;
 export type ExperimentArm = (typeof EXPERIMENT_ARMS)[number];
 export const EXPERIMENT_PROVIDER = 'youtube';
 
-export const EXPERIMENT_TARGET_MIN = 5;
+export const EXPERIMENT_TARGET_MIN = 6;
 export const EXPERIMENT_TARGET_MAX = 20;
 export const EXPERIMENT_TARGET_RECOMMENDED = 10;
 export const EXPERIMENT_HYPOTHESIS_MAX_CHARS = 300;

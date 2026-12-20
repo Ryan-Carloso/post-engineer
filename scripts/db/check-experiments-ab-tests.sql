@@ -41,7 +41,7 @@ as $$
   select string_agg(status, ',')
   from public.queue_experiment(
     p_user, p_persona, 'youtube', p_account, p_variable, p_metric, 'hypothesis ' || p_name,
-    'A ' || p_name, 'do A', 'B ' || p_name, 'do B', null, 5, 3
+    'A ' || p_name, 'do A', 'B ' || p_name, 'do B', null, 6, 3
   );
 $$;
 
@@ -110,18 +110,18 @@ select pg_temp.expect_state(
 
 select pg_temp.expect_state(
   $$select * from public.queue_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'youtube', 'UC-ana',
-    'title', 'views_lift', 'h', 'A', 'a', 'B', 'b', 'xMark', 5, 3)$$,
+    'title', 'views_lift', 'h', 'A', 'a', 'B', 'b', 'xMark', 6, 3)$$,
   '23514', 'a thumbnail tag needs a thumbnail test');
 
 select pg_temp.expect_state(
   $$select * from public.queue_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'youtube', 'UC-ana',
-    'thumbnail', 'views_lift', 'h', 'Same', 'a', 'same', 'b', null, 5, 3)$$,
+    'thumbnail', 'views_lift', 'h', 'Same', 'a', 'same', 'b', null, 6, 3)$$,
   '23514', 'the two variants need different names');
 
 select pg_temp.expect_state(
   $$select * from public.queue_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'youtube', 'UC-ana',
-    'thumbnail', 'views_lift', 'h', 'A', 'a', 'B', 'b', null, 4, 3)$$,
-  '23514', 'fewer than 5 posts per variant is refused');
+    'thumbnail', 'views_lift', 'h', 'A', 'a', 'B', 'b', null, 5, 3)$$,
+  '23514', 'fewer than 6 posts per variant is refused, since 5 pairs can never be clear');
 
 select pg_temp.queue('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'UC-ana', 'thumbnail', 'views_lift', 'three');
 select pg_temp.queue('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'UC-ana', 'title', 'views_lift', 'four');
@@ -178,8 +178,8 @@ select pg_temp.expect_value(
 
 select pg_temp.expect_value(
   $$select string_agg(pg_temp.assign('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'UC-ana'), ',' order by n)
-    from generate_series(1, 5) as n$$,
-  'b4,a5,a6,b5,none', 'no variant is handed out once both arms reach the target');
+    from generate_series(1, 7) as n$$,
+  'b4,a5,a6,b5,b6,a7,none', 'no variant is handed out once both arms reach the target');
 
 select pg_temp.expect_state(
   $$select * from public.stop_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('one'), 'robot')$$,

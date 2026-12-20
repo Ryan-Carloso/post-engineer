@@ -46,7 +46,7 @@ create table if not exists public.experiments (
     thumbnail_tag is null
     or (variable = 'thumbnail' and thumbnail_tag in ('face', 'expression', 'text', 'arrow', 'xMark', 'circle', 'background'))
   ),
-  constraint experiments_target_per_variant_check check (target_per_variant between 5 and 20),
+  constraint experiments_target_per_variant_check check (target_per_variant between 6 and 20),
   constraint experiments_status_check check (status in ('queued', 'awaiting_owner', 'running', 'finished', 'stopped')),
   constraint experiments_stopped_by_check check (
     (stopped_by is not null) = (status = 'stopped')

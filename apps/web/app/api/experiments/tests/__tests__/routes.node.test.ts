@@ -133,7 +133,7 @@ describe('POST /api/experiments/tests', () => {
 
   it.each([
     [{ ...QUEUE_BODY, targetPerVariant: undefined }, 'body.targetPerVariant'],
-    [{ ...QUEUE_BODY, targetPerVariant: 4 }, 'body.targetPerVariant'],
+    [{ ...QUEUE_BODY, targetPerVariant: 5 }, 'body.targetPerVariant'],
     [{ ...QUEUE_BODY, targetPerVariant: 21 }, 'body.targetPerVariant'],
     [{ ...QUEUE_BODY, variable: 'description' }, 'body.variable'],
     [{ ...QUEUE_BODY, variable: 'title' }, 'body.thumbnailTag'],

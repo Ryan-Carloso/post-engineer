@@ -411,7 +411,7 @@
                 "experiments_thumbnail_tag_check": "CHECK (((thumbnail_tag IS NULL) OR ((variable = 'thumbnail'::text) AND (thumbnail_tag = ANY (ARRAY['face'::text, 'expression'::text, 'text'::text, 'arrow'::text, 'xMark'::text, 'circle'::text, 'background'::text])))))",
                 "experiments_variant_names_check": "CHECK ((((char_length(btrim(variant_a_name)) >= 1) AND (char_length(btrim(variant_a_name)) <= 80)) AND ((char_length(btrim(variant_b_name)) >= 1) AND (char_length(btrim(variant_b_name)) <= 80)) AND (lower(btrim(variant_a_name)) <> lower(btrim(variant_b_name)))))",
                 "experiments_variable_metric_check": "CHECK ((((variable = 'hook'::text) AND (metric = 'retention'::text)) OR ((variable = ANY (ARRAY['thumbnail'::text, 'title'::text])) AND (metric = 'views_lift'::text))))",
-                "experiments_target_per_variant_check": "CHECK (((target_per_variant >= 5) AND (target_per_variant <= 20)))",
+                "experiments_target_per_variant_check": "CHECK (((target_per_variant >= 6) AND (target_per_variant <= 20)))",
                 "experiments_variant_descriptions_check": "CHECK ((((char_length(btrim(variant_a_description)) >= 1) AND (char_length(btrim(variant_a_description)) <= 500)) AND ((char_length(btrim(variant_b_description)) >= 1) AND (char_length(btrim(variant_b_description)) <= 500))))"
             }
         },
