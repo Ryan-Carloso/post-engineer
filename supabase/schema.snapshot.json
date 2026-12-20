@@ -2878,7 +2878,6 @@
             "constraints": {
                 "persona_bible_proposals_pkey": "PRIMARY KEY (id)",
                 "persona_bible_proposals_auto_check": "CHECK (((decided_by IS DISTINCT FROM 'auto'::text) OR (layer = 'style'::text)))",
-                "persona_bible_proposals_layer_matches_changes_check": "CHECK ((layer =\nCASE\n    WHEN (changes ?| ARRAY['summary'::text, 'backstory'::text, 'audience'::text, 'values'::text, 'avoid'::text]) THEN 'core'::text\n    ELSE 'style'::text\nEND))",
                 "persona_bible_proposals_layer_check": "CHECK ((layer = ANY (ARRAY['core'::text, 'style'::text])))",
                 "persona_bible_proposals_reason_check": "CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200)))",
                 "persona_bible_proposals_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'applied'::text, 'rejected'::text])))",
@@ -2888,7 +2887,8 @@
                 "persona_bible_proposals_experiment_key": "UNIQUE (experiment_id)",
                 "persona_bible_proposals_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "persona_bible_proposals_decided_by_check": "CHECK (((decided_by IS NULL) OR (decided_by = ANY (ARRAY['owner'::text, 'auto'::text]))))",
-                "persona_bible_proposals_experiment_id_fkey": "FOREIGN KEY (experiment_id) REFERENCES experiments(id) ON DELETE CASCADE"
+                "persona_bible_proposals_experiment_id_fkey": "FOREIGN KEY (experiment_id) REFERENCES experiments(id) ON DELETE CASCADE",
+                "persona_bible_proposals_layer_matches_changes_check": "CHECK ((layer =\nCASE\n    WHEN (changes ?| ARRAY['summary'::text, 'backstory'::text, 'audience'::text, 'values'::text, 'avoid'::text]) THEN 'core'::text\n    ELSE 'style'::text\nEND))"
             }
         },
         "mcp_oauth_refresh_tokens": {

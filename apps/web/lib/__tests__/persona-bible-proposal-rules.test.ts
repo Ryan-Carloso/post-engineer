@@ -53,6 +53,7 @@ describe('proposalAutoApplies', () => {
     expect(proposalAutoApplies('hook', { pillars: ['taxes'] })).toBe(false);
     expect(proposalAutoApplies('hook', { exampleHooks: ['why?'], tone: 'warm' })).toBe(false);
     expect(proposalAutoApplies('hook', { exampleHooks: null })).toBe(false);
+    expect(proposalAutoApplies('hook', { exampleHooks: [] })).toBe(false);
     expect(proposalAutoApplies('title', { notes: 'short titles' })).toBe(false);
     expect(proposalAutoApplies('thumbnail', { exampleHooks: ['why?'] })).toBe(false);
   });

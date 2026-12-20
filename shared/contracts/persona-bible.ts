@@ -218,7 +218,10 @@ export function bibleChangesLayer(changes: PersonaBibleChanges): PersonaBibleLay
 
 export function proposalAutoApplies(variable: ExperimentVariable, changes: PersonaBibleChanges): boolean {
   const backed: readonly PersonaBibleField[] = PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE[variable];
-  return changedBibleFields(changes).every((field) => backed.includes(field) && Array.isArray(changes[field]));
+  return changedBibleFields(changes).every((field) => {
+    const value = changes[field];
+    return backed.includes(field) && Array.isArray(value) && value.length > 0;
+  });
 }
 
 export function applyBibleChanges(bible: PersonaBible | null, changes: PersonaBibleChanges): PersonaBible {
