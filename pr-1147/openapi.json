@@ -12955,6 +12955,7 @@
                   "accountId": {
                     "type": "string",
                     "minLength": 1,
+                    "maxLength": 200,
                     "description": "The YouTube channel id the persona publishes to."
                   },
                   "variable": {
@@ -13221,6 +13222,7 @@
                   "accountId": {
                     "type": "string",
                     "minLength": 1,
+                    "maxLength": 200,
                     "description": "The YouTube channel id the persona publishes to."
                   }
                 },
