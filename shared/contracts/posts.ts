@@ -41,6 +41,7 @@ export const PublishProviderFailureSchema = z.object({
   requiresUser: z.boolean(),
   notice: z.string(),
   detail: z.string().optional(),
+  nextRetryAt: z.string().optional(),
 });
 
 export const SlotMediaSchema = z.object({
@@ -73,6 +74,8 @@ const SlotPostSchema = z.object({
   customThumbnailUrl: z.string().nullable().optional(),
   thumbnailTags: PostThumbnailTagsSchema.nullable().optional(),
   retry: z.enum(['available', 'media_expired']).nullable(),
+  nextRetryAt: z.string().nullable().optional(),
+  retryNotice: z.string().nullable().optional(),
   dispatch: SlotDispatchSchema.optional(),
 });
 
