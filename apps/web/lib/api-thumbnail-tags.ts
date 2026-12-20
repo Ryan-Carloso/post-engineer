@@ -7,7 +7,7 @@ import { setThumbnailTags, type PostThumbnailTags, type ThumbnailTags } from './
 
 const SAVE_FAILED = 'Failed to save the thumbnail tags';
 
-export async function saveThumbnailTags(postId: string, tags: ThumbnailTags): Promise<PostThumbnailTags> {
+async function saveThumbnailTags(postId: string, tags: ThumbnailTags): Promise<PostThumbnailTags> {
   const response = await fetch(`/api/posts/${encodeURIComponent(postId)}/thumbnail-tags`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

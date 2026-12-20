@@ -38,7 +38,7 @@ describe('viewsLiftFor', () => {
 
   it('compares the post with the median of the other baseline posts, rounded to two decimals', () => {
     const totals = totalsByPost([row('p1', { views: 1000 }), ...others]);
-    expect(viewsLiftFor('p1', baseline, totals)).toBe(3.33);
+    expect(viewsLiftFor('p1', baseline, totals)).toBeCloseTo(3.33, 5);
   });
 
   it('has no lift without views or with fewer other posts than the comparison minimum', () => {
