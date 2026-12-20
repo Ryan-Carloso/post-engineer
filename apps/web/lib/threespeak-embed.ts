@@ -60,7 +60,7 @@ function threespeakEmbedBaseUrl(): string {
   return stripTrailingSlashes(configured);
 }
 
-export function threespeakEmbedApiKey(): string {
+function threespeakEmbedApiKey(): string {
   const key = process.env.THREESPEAK_EMBED_API_KEY?.trim();
   if (key === undefined || key === '') {
     throw new ThreespeakError(

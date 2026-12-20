@@ -1,17 +1,10 @@
 export { ThreespeakError } from '@/lib/threespeak-error';
-export {
-  createThreespeakUploadToken,
-  linkThreespeakHivePost,
-  type ThreespeakHiveLinkInput,
-  type ThreespeakRequestOptions,
-  type ThreespeakUploadToken,
-} from '@/lib/threespeak-embed';
+export { createThreespeakUploadToken, linkThreespeakHivePost } from '@/lib/threespeak-embed';
 export {
   extractHashtags,
   loginToThreespeak,
   publishThreespeakUploadedVideo,
   threespeakWatchUrl,
-  type PublishThreespeakUploadedInput,
 } from '@/lib/threespeak-hive';
 
 export const THREESPEAK_VIDEO_MAX_BYTES = 2 * 1024 * 1024 * 1024;
