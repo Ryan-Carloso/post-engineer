@@ -92,9 +92,9 @@ const INSTANCE_DOCUMENT = {
     statuses: {
       max_characters: 500,
       characters_reserved_per_url: 23,
+      max_media_attachments: 4,
     },
     media_attachments: {
-      max_media_attachments: 4,
       image_size_limit: 8 * 1024 * 1024,
       video_size_limit: 40 * 1024 * 1024,
       description_limit: 1500,
@@ -275,9 +275,8 @@ describe('Mastodon instance inspection', () => {
         domain: 'mastodon.example',
         version: '4.3.0',
         configuration: {
-          statuses: { max_characters: 500, characters_reserved_per_url: 23 },
+          statuses: { max_characters: 500, characters_reserved_per_url: 23, max_media_attachments: 0 },
           media_attachments: {
-            max_media_attachments: 0,
             image_size_limit: 1024,
             video_size_limit: 2048,
             description_limit: 500,
