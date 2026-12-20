@@ -6,6 +6,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { flushPostHog } from '@/lib/posthog-server';
 import { collectUserCaptions } from '@/lib/post-captions/caption-deps';
 import { purgeExpiredCaptionText } from '@/lib/post-captions/caption-store';
+import { evaluateUserExperiments } from '@/lib/experiments/ab-run';
 import { syncMetricsAlarm } from './metrics-alarm';
 import { USER_METRICS_BUDGET_MS, USER_METRICS_MAX_POSTS, type MetricsFireDeps } from './metrics-fire';
 import { collectPostMetrics, createUserPostMetricsStore } from './post-metrics';
@@ -46,6 +47,7 @@ export function createMetricsFireDeps(): MetricsFireDeps {
       budgetMs: USER_METRICS_BUDGET_MS,
     }),
     collectCaptions: (userId, deadline) => collectUserCaptions(supabase, userId, deadline),
+    evaluateExperiments: (userId, deadline) => evaluateUserExperiments(supabase, userId, logger, deadline),
     rearm: (userId, fired) => syncMetricsAlarm(userId, { fired }),
     flush: flushPostHog,
     logger,

@@ -424,5 +424,41 @@
       "tool": "live_write",
       "action": "pairing_code"
     }
+  ],
+  "GET /api/experiments/tests": [
+    {
+      "tool": "experiments",
+      "action": "tests"
+    }
+  ],
+  "POST /api/experiments/tests": [
+    {
+      "tool": "experiments_write",
+      "action": "queue"
+    }
+  ],
+  "POST /api/experiments/tests/next-variant": [
+    {
+      "tool": "experiments_write",
+      "action": "next_variant"
+    }
+  ],
+  "POST /api/experiments/tests/[id]/stop": [
+    {
+      "tool": "experiments_write",
+      "action": "stop"
+    }
+  ],
+  "GET /api/persona/bible/versions": [
+    {
+      "tool": "persona_bible",
+      "action": "history"
+    }
+  ],
+  "POST /api/persona/bible/proposals": [
+    {
+      "tool": "persona_bible_write",
+      "action": "propose"
+    }
   ]
 }

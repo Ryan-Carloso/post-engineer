@@ -39,6 +39,108 @@ export interface Database {
         };
         Relationships: [];
       };
+      experiment_assignments: {
+        Row: {
+        id: string;
+        experiment_id: string;
+        user_id: string;
+        arm: 'a' | 'b';
+        arm_index: number;
+        reserved_at: string;
+        expires_at: string;
+        };
+        Insert: {
+        id?: string;
+        experiment_id: string;
+        user_id: string;
+        arm: 'a' | 'b';
+        arm_index: number;
+        reserved_at?: string;
+        expires_at: string;
+        };
+        Update: {
+        id?: string;
+        experiment_id?: string;
+        user_id?: string;
+        arm?: 'a' | 'b';
+        arm_index?: number;
+        reserved_at?: string;
+        expires_at?: string;
+        };
+        Relationships: [];
+      };
+      experiments: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string;
+        provider: string;
+        account_id: string;
+        variable: 'thumbnail' | 'title';
+        metric: 'retention' | 'views_lift';
+        hypothesis: string;
+        variant_a_name: string;
+        variant_a_description: string;
+        variant_b_name: string;
+        variant_b_description: string;
+        thumbnail_tag: 'face' | 'expression' | 'text' | 'arrow' | 'xMark' | 'circle' | 'background' | null;
+        target_per_variant: number;
+        status: 'queued' | 'running' | 'finished' | 'stopped';
+        queue_position: number;
+        stopped_by: 'owner' | 'agent' | null;
+        result: Json | null;
+        created_at: string;
+        started_at: string | null;
+        ended_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id: string;
+        provider: string;
+        account_id: string;
+        variable: 'thumbnail' | 'title';
+        metric: 'retention' | 'views_lift';
+        hypothesis: string;
+        variant_a_name: string;
+        variant_a_description: string;
+        variant_b_name: string;
+        variant_b_description: string;
+        thumbnail_tag?: 'face' | 'expression' | 'text' | 'arrow' | 'xMark' | 'circle' | 'background' | null;
+        target_per_variant: number;
+        status: 'queued' | 'running' | 'finished' | 'stopped';
+        queue_position: number;
+        stopped_by?: 'owner' | 'agent' | null;
+        result?: Json | null;
+        created_at?: string;
+        started_at?: string | null;
+        ended_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string;
+        provider?: string;
+        account_id?: string;
+        variable?: 'thumbnail' | 'title';
+        metric?: 'retention' | 'views_lift';
+        hypothesis?: string;
+        variant_a_name?: string;
+        variant_a_description?: string;
+        variant_b_name?: string;
+        variant_b_description?: string;
+        thumbnail_tag?: 'face' | 'expression' | 'text' | 'arrow' | 'xMark' | 'circle' | 'background' | null;
+        target_per_variant?: number;
+        status?: 'queued' | 'running' | 'finished' | 'stopped';
+        queue_position?: number;
+        stopped_by?: 'owner' | 'agent' | null;
+        result?: Json | null;
+        created_at?: string;
+        started_at?: string | null;
+        ended_at?: string | null;
+        };
+        Relationships: [];
+      };
       live_destinations: {
         Row: {
         id: string;
@@ -240,6 +342,51 @@ export interface Database {
         user_id?: string;
         dedup_key?: string;
         sent_at?: string;
+        };
+        Relationships: [];
+      };
+      persona_bible_proposals: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string;
+        experiment_id: string;
+        changes: Json;
+        layer: 'core' | 'style';
+        status: 'pending' | 'applied' | 'rejected';
+        reason: string;
+        decided_by: 'owner' | 'auto' | null;
+        applied_version: number | null;
+        created_at: string;
+        decided_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id: string;
+        experiment_id: string;
+        changes: Json;
+        layer: 'core' | 'style';
+        status: 'pending' | 'applied' | 'rejected';
+        reason: string;
+        decided_by?: 'owner' | 'auto' | null;
+        applied_version?: number | null;
+        created_at?: string;
+        decided_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string;
+        experiment_id?: string;
+        changes?: Json;
+        layer?: 'core' | 'style';
+        status?: 'pending' | 'applied' | 'rejected';
+        reason?: string;
+        decided_by?: 'owner' | 'auto' | null;
+        applied_version?: number | null;
+        created_at?: string;
+        decided_at?: string | null;
         };
         Relationships: [];
       };
@@ -916,6 +1063,7 @@ export interface Database {
         dispatch_version: number;
         dispatch_set_at: string | null;
         dispatch_hops: number;
+        experiment_assignment_id: string | null;
         };
         Insert: {
         id?: string;
@@ -950,6 +1098,7 @@ export interface Database {
         dispatch_version?: number;
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
+        experiment_assignment_id?: string | null;
         };
         Update: {
         id?: string;
@@ -984,6 +1133,7 @@ export interface Database {
         dispatch_version?: number;
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
+        experiment_assignment_id?: string | null;
         };
         Relationships: [];
       };

@@ -258,6 +258,163 @@
                 "schedules_publish_mode_check": "CHECK ((publish_mode = ANY (ARRAY['scheduled'::text, 'asap'::text])))"
             }
         },
+        "experiments": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "account_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "variable",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "metric",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "hypothesis",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "variant_a_name",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "variant_a_description",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "variant_b_name",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "variant_b_description",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "thumbnail_tag",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "target_per_variant",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "status",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "queue_position",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "stopped_by",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "result",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "started_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "ended_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+                "experiments_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "experiments_pkey": "PRIMARY KEY (id)",
+                "experiments_metric_check": "CHECK ((metric = ANY (ARRAY['retention'::text, 'views_lift'::text])))",
+                "experiments_result_check": "CHECK (((result IS NOT NULL) = (status = 'finished'::text)))",
+                "experiments_status_check": "CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'finished'::text, 'stopped'::text])))",
+                "experiments_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "experiments_provider_check": "CHECK ((provider = 'youtube'::text))",
+                "experiments_variable_check": "CHECK ((variable = ANY (ARRAY['hook'::text, 'thumbnail'::text, 'title'::text])))",
+                "experiments_lifecycle_check": "CHECK ((((status = 'queued'::text) AND (started_at IS NULL) AND (ended_at IS NULL)) OR ((status = 'running'::text) AND (started_at IS NOT NULL) AND (ended_at IS NULL)) OR ((status = 'finished'::text) AND (started_at IS NOT NULL) AND (ended_at IS NOT NULL)) OR ((status = 'stopped'::text) AND (ended_at IS NOT NULL))))",
+                "experiments_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "experiments_account_id_check": "CHECK (((char_length(btrim(account_id)) >= 1) AND (char_length(btrim(account_id)) <= 200)))",
+                "experiments_hypothesis_check": "CHECK (((char_length(btrim(hypothesis)) >= 1) AND (char_length(btrim(hypothesis)) <= 300)))",
+                "experiments_stopped_by_check": "CHECK ((((stopped_by IS NOT NULL) = (status = 'stopped'::text)) AND ((stopped_by IS NULL) OR (stopped_by = ANY (ARRAY['owner'::text, 'agent'::text])))))",
+                "experiments_thumbnail_tag_check": "CHECK (((thumbnail_tag IS NULL) OR ((variable = 'thumbnail'::text) AND (thumbnail_tag = ANY (ARRAY['face'::text, 'expression'::text, 'text'::text, 'arrow'::text, 'xMark'::text, 'circle'::text, 'background'::text])))))",
+                "experiments_variant_names_check": "CHECK ((((char_length(btrim(variant_a_name)) >= 1) AND (char_length(btrim(variant_a_name)) <= 80)) AND ((char_length(btrim(variant_b_name)) >= 1) AND (char_length(btrim(variant_b_name)) <= 80)) AND (lower(btrim(variant_a_name)) <> lower(btrim(variant_b_name)))))",
+                "experiments_variable_metric_check": "CHECK ((((variable = 'hook'::text) AND (metric = 'retention'::text)) OR ((variable = ANY (ARRAY['thumbnail'::text, 'title'::text])) AND (metric = 'views_lift'::text))))",
+                "experiments_target_per_variant_check": "CHECK (((target_per_variant >= 6) AND (target_per_variant <= 20)))",
+                "experiments_variant_descriptions_check": "CHECK ((((char_length(btrim(variant_a_description)) >= 1) AND (char_length(btrim(variant_a_description)) <= 500)) AND ((char_length(btrim(variant_b_description)) >= 1) AND (char_length(btrim(variant_b_description)) <= 500))))"
+            }
+        },
         "oauth_states": {
             "rls": true,
             "columns": [
@@ -1490,6 +1647,12 @@
                     "type": "integer",
                     "default": "0",
                     "notNull": true
+                },
+                {
+                    "name": "experiment_assignment_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -1511,7 +1674,9 @@
                 "scheduled_posts_ready_description_check": "CHECK (((status <> ALL (ARRAY['ready'::text, 'publishing'::text])) OR (char_length(btrim(COALESCE(description, ''::text))) > 0)))",
                 "scheduled_posts_created_by_api_key_id_fkey": "FOREIGN KEY (created_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
                 "scheduled_posts_first_comment_length_check": "CHECK (((first_comment IS NULL) OR ((char_length(first_comment) >= 1) AND (char_length(first_comment) <= 1000))))",
-                "scheduled_posts_updated_by_api_key_id_fkey": "FOREIGN KEY (updated_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL"
+                "scheduled_posts_updated_by_api_key_id_fkey": "FOREIGN KEY (updated_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
+                "scheduled_posts_experiment_assignment_id_key": "UNIQUE (experiment_assignment_id)",
+                "scheduled_posts_experiment_assignment_id_fkey": "FOREIGN KEY (experiment_assignment_id) REFERENCES experiment_assignments(id) ON DELETE SET NULL"
             }
         },
         "social_accounts": {
@@ -2375,6 +2540,69 @@
                 "test_deploy_supabase_pkey": "PRIMARY KEY (id)"
             }
         },
+        "experiment_assignments": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "experiment_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "arm",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "arm_index",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "reserved_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "expires_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "experiment_assignments_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "experiment_assignments_pkey": "PRIMARY KEY (id)",
+                "experiment_assignments_arm_check": "CHECK ((arm = ANY (ARRAY['a'::text, 'b'::text])))",
+                "experiment_assignments_expiry_check": "CHECK ((expires_at > reserved_at))",
+                "experiment_assignments_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "experiment_assignments_arm_index_key": "UNIQUE (experiment_id, arm, arm_index)",
+                "experiment_assignments_arm_index_check": "CHECK ((arm_index >= 1))",
+                "experiment_assignments_experiment_id_fkey": "FOREIGN KEY (experiment_id) REFERENCES experiments(id) ON DELETE CASCADE"
+            }
+        },
         "persona_bible_versions": {
             "rls": true,
             "columns": [
@@ -2562,6 +2790,105 @@
                 "persona_pipeline_items_pipeline_id_fkey": "FOREIGN KEY (pipeline_id, persona_id, user_id) REFERENCES persona_pipelines(id, persona_id, user_id) ON DELETE CASCADE",
                 "persona_pipeline_items_output_object_check": "CHECK (((output IS NULL) OR (jsonb_typeof(output) = 'object'::text)))",
                 "persona_pipeline_items_parent_item_id_fkey": "FOREIGN KEY (parent_item_id, persona_id, user_id) REFERENCES persona_pipeline_items(id, persona_id, user_id) ON DELETE SET NULL (parent_item_id)"
+            }
+        },
+        "persona_bible_proposals": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "experiment_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "changes",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "layer",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "status",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "reason",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "decided_by",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "applied_version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "decided_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+                "persona_bible_proposals_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "persona_bible_proposals_pkey": "PRIMARY KEY (id)",
+                "persona_bible_proposals_auto_check": "CHECK (((decided_by IS DISTINCT FROM 'auto'::text) OR (layer = 'style'::text)))",
+                "persona_bible_proposals_layer_check": "CHECK ((layer = ANY (ARRAY['core'::text, 'style'::text])))",
+                "persona_bible_proposals_reason_check": "CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200)))",
+                "persona_bible_proposals_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'applied'::text, 'rejected'::text])))",
+                "persona_bible_proposals_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "persona_bible_proposals_changes_check": "CHECK (((jsonb_typeof(changes) = 'object'::text) AND (changes <> '{}'::jsonb) AND (NOT (changes ? 'version'::text))))",
+                "persona_bible_proposals_decision_check": "CHECK ((((status = 'pending'::text) AND (decided_by IS NULL) AND (decided_at IS NULL) AND (applied_version IS NULL)) OR ((status = 'applied'::text) AND (decided_by IS NOT NULL) AND (decided_at IS NOT NULL) AND (applied_version IS NOT NULL) AND (applied_version > 0)) OR ((status = 'rejected'::text) AND (decided_by = 'owner'::text) AND (decided_at IS NOT NULL) AND (applied_version IS NULL))))",
+                "persona_bible_proposals_experiment_key": "UNIQUE (experiment_id)",
+                "persona_bible_proposals_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "persona_bible_proposals_decided_by_check": "CHECK (((decided_by IS NULL) OR (decided_by = ANY (ARRAY['owner'::text, 'auto'::text]))))",
+                "persona_bible_proposals_experiment_id_fkey": "FOREIGN KEY (experiment_id) REFERENCES experiments(id) ON DELETE CASCADE",
+                "persona_bible_proposals_layer_matches_changes_check": "CHECK ((layer =\nCASE\n    WHEN (changes ?| ARRAY['summary'::text, 'backstory'::text, 'audience'::text, 'values'::text, 'avoid'::text]) THEN 'core'::text\n    ELSE 'style'::text\nEND))"
             }
         },
         "mcp_oauth_refresh_tokens": {

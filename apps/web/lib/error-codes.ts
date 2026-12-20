@@ -58,6 +58,15 @@ export const ERROR_CODES = {
   BROWSER_SESSION_REQUIRED: 'BROWSER_SESSION_REQUIRED',
   POST_NOT_FOUND: 'POST_NOT_FOUND',
   THUMBNAIL_TAGS_OWNER_SET: 'THUMBNAIL_TAGS_OWNER_SET',
+  EXPERIMENT_NOT_FOUND: 'EXPERIMENT_NOT_FOUND',
+  EXPERIMENT_ENDED: 'EXPERIMENT_ENDED',
+  EXPERIMENT_QUEUE_FULL: 'EXPERIMENT_QUEUE_FULL',
+  EXPERIMENT_ASSIGNMENT_NOT_FOUND: 'EXPERIMENT_ASSIGNMENT_NOT_FOUND',
+  EXPERIMENT_ASSIGNMENT_USED: 'EXPERIMENT_ASSIGNMENT_USED',
+  PERSONA_BIBLE_PROPOSAL_NOT_FOUND: 'PERSONA_BIBLE_PROPOSAL_NOT_FOUND',
+  PERSONA_BIBLE_PROPOSAL_DECIDED: 'PERSONA_BIBLE_PROPOSAL_DECIDED',
+  PERSONA_BIBLE_PROPOSAL_TEST_USED: 'PERSONA_BIBLE_PROPOSAL_TEST_USED',
+  PERSONA_BIBLE_CHANGED: 'PERSONA_BIBLE_CHANGED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -128,6 +137,15 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   BROWSER_SESSION_REQUIRED: 'This action needs a signed-in browser session.',
   POST_NOT_FOUND: 'Post not found.',
   THUMBNAIL_TAGS_OWNER_SET: 'The owner set these thumbnail tags, so an agent cannot change them. Ask the owner to change them in the app.',
+  EXPERIMENT_NOT_FOUND: 'Test not found.',
+  EXPERIMENT_ENDED: 'This test already ended.',
+  EXPERIMENT_QUEUE_FULL: 'The test queue of this persona and account is full: wait for a test to end or stop a queued one.',
+  EXPERIMENT_ASSIGNMENT_NOT_FOUND: 'Unknown experimentAssignmentId: pass the assignmentId that experiments_write (action: next_variant) returned.',
+  EXPERIMENT_ASSIGNMENT_USED: 'This assignment already carries another post: ask experiments_write (action: next_variant) for a new one.',
+  PERSONA_BIBLE_PROPOSAL_NOT_FOUND: 'Unknown persona bible proposal.',
+  PERSONA_BIBLE_PROPOSAL_DECIDED: 'This proposal was already applied or rejected.',
+  PERSONA_BIBLE_PROPOSAL_TEST_USED: 'This test already backs a bible proposal: one test backs one proposal.',
+  PERSONA_BIBLE_CHANGED: 'The persona bible changed meanwhile: reload it and try again.',
 };
 
 export function errorMessage(code: ErrorCode): string {

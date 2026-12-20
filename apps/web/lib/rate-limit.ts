@@ -84,9 +84,12 @@ export const CALLER_RATE_LIMITS = {
   scheduleStatus: callerProfiles('schedule-status', 240, 20),
   personaIdentityCard: callerProfiles('persona-identity-card', 120, 20),
   personaBible: callerProfiles('persona-bible', 120, 20),
+  personaBibleProposal: callerProfiles('persona-bible-proposal', 30, 10),
   personaMemory: callerProfiles('persona-memory', 120, 30),
   personaPipeline: callerProfiles('persona-pipeline', 120, 20),
   thumbnailTags: callerProfiles('thumbnail-tags', 60, 30),
+  experimentTests: callerProfiles('experiment-tests', 120, 30),
+  experimentTestWrite: callerProfiles('experiment-test-write', 30, 30),
 } as const satisfies Record<string, CallerRateLimitProfiles>;
 
 export function profileForCaller(

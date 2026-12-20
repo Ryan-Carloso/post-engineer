@@ -30,6 +30,7 @@ describe('buildSlotRows', () => {
         youtube_privacy: null,
         thumbnail_upload_id: null,
         script_id: null,
+        experiment_assignment_id: null,
       },
     ]);
   });
@@ -136,5 +137,40 @@ describe('buildSlotRows', () => {
       thumbnailUploadId: undefined,
     });
     expect(without[0]).toMatchObject({ script_id: null });
+  });
+
+  it('links the slot row to the experiment assignment it claims', () => {
+    const rows = buildSlotRows({
+      slots: [SLOT],
+      title: 't',
+      description: 'd',
+      scheduleId: 'sched-1',
+      userId: 'user-1',
+      firstComment: null,
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
+      thumbnailUploadId: undefined,
+      experimentAssignmentId: '55555555-5555-4555-8555-555555555555',
+    });
+    expect(rows[0]).toMatchObject({ experiment_assignment_id: '55555555-5555-4555-8555-555555555555' });
+  });
+
+  it('claims the assignment on the first distributed slot only', () => {
+    const rows = buildSlotRows({
+      slots: [SLOT, { ...SLOT, slotAtISO: '2026-12-21T10:00:00.000Z' }],
+      title: 't',
+      description: 'd',
+      scheduleId: 'sched-1',
+      userId: 'user-1',
+      firstComment: null,
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
+      thumbnailUploadId: undefined,
+      experimentAssignmentId: '55555555-5555-4555-8555-555555555555',
+    });
+    expect(rows.map((row) => row.experiment_assignment_id)).toEqual([
+      '55555555-5555-4555-8555-555555555555',
+      null,
+    ]);
   });
 });

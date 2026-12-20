@@ -30,6 +30,7 @@ describe('buildPersonaInsertRow', () => {
     });
   });
 
+
   it('stores null when the persona has no card', () => {
     expect(buildPersonaInsertRow({ ...base, values: values() }).identity_card).toBeNull();
   });

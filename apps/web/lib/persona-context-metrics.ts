@@ -5,6 +5,8 @@ import type { MetricsWindow } from '@/lib/contracts/metrics';
 
 export const LIFT_METRICS_WINDOW: MetricsWindow = PERSONA_CONTEXT_LIFT_WINDOW;
 export const LIFT_PROVIDER = 'youtube';
+export const CONTEXT_METRIC_COLUMNS =
+  'post_id, provider, account_id, external_id, metrics_window, views, likes, comments, average_view_percentage, collected_at';
 
 export const ContextMetricRowSchema = z.object({
   post_id: z.string().min(1),

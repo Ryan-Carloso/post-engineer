@@ -18,6 +18,7 @@ import { resolveCustomThumbnailUrl } from '@/lib/post-detail-media';
 import { loadPostThumbnailTags } from '@/lib/post-thumbnail-tags';
 import { loadPostsSpokenText } from '@/lib/post-captions/spoken-text';
 import {
+  CONTEXT_METRIC_COLUMNS,
   ContextMetricRowSchema,
   LIFT_METRICS_WINDOW,
   LIFT_PROVIDER,
@@ -78,8 +79,6 @@ async function baselinePostIds(supabase: SupabaseClient, userId: string, schedul
   return rows.data.map((row) => row.id);
 }
 
-const METRIC_COLUMNS = 'post_id, provider, account_id, external_id, metrics_window, views, likes, comments, average_view_percentage, collected_at';
-
 function parseMetricRows(result: { data: unknown; error: { code?: string; message: string } | null }, what: string): ContextMetricRow[] {
   if (result.error) throw new Error(`${what} read failed: ${result.error.message}`);
   const rows = z.array(ContextMetricRowSchema).safeParse(result.data);
@@ -90,7 +89,7 @@ function parseMetricRows(result: { data: unknown; error: { code?: string; messag
 async function readPostMetrics(supabase: SupabaseClient, userId: string, postIds: string[]): Promise<ContextMetricRow[]> {
   const result = await supabase
     .from('post_metrics')
-    .select(METRIC_COLUMNS)
+    .select(CONTEXT_METRIC_COLUMNS)
     .eq('user_id', userId)
     .eq('metrics_window', PERSONA_CONTEXT_TOTALS_WINDOW)
     .in('post_id', postIds)
@@ -113,7 +112,7 @@ async function readLiftViews(
 ): Promise<Map<string, ContextPostTotals> | null> {
   const result = await supabase
     .from('post_metrics')
-    .select(METRIC_COLUMNS)
+    .select(CONTEXT_METRIC_COLUMNS)
     .eq('user_id', userId)
     .eq('metrics_window', LIFT_METRICS_WINDOW)
     .eq('provider', LIFT_PROVIDER)
