@@ -81,6 +81,11 @@ export const PublishExistingShape = {
     .regex(UUID_PATTERN, 'scriptId must be a UUID')
     .optional()
     .describe('With mediaKind upload: the script id returned by scripts_write (action: next) when you claimed the script for this video. The post is linked to that script and the script moves to used once the post publishes. Omit for a video that was not made from a claimed script: the server never guesses a script.'),
+  experimentAssignmentId: z
+    .string()
+    .regex(UUID_PATTERN, 'experimentAssignmentId must be a UUID')
+    .optional()
+    .describe('mode scheduled: assignmentId from experiments_write (action: next_variant).'),
   noPrompt: z
     .boolean()
     .optional()
