@@ -63,7 +63,7 @@ describe('PROTECTED_PREFIXES', () => {
 });
 
 describe('isProtectedPath', () => {
-  it.each(['/', '/posts', '/posts/abc', '/personas/new', '/accounts/x'])(
+  it.each(['/', '/posts', '/posts/abc', '/personas/new', '/accounts/x', '/prompts'])(
     'protects %s',
     (pathname) => {
       expect(isProtectedPath(pathname)).toBe(true);

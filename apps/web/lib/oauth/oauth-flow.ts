@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '@/lib/i18n/provider';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
+import { trackClientEvent } from '@/lib/client-analytics';
+import type { OAuthProvider } from '@/lib/providers/registry';
 import {
   OAuthError,
   oauthPopupFlowIdFromUrl,
@@ -12,7 +14,12 @@ import {
   waitForOAuthPopup,
 } from './popup';
 
+const OAUTH_CONNECT_FAILED_EVENT = 'oauth_connect_failed';
+
+const DETAIL_CAP = 200;
+
 interface OAuthFlowConfig {
+  provider: OAuthProvider;
   startUrl: string;
   popupTitle: string;
   successType: string;
@@ -20,7 +27,22 @@ interface OAuthFlowConfig {
   queryKey: readonly string[];
 }
 
-export function useOAuthFlow({ startUrl, popupTitle, successType, errorType, queryKey }: OAuthFlowConfig) {
+function failureDetail(err: unknown): string | undefined {
+  if (err instanceof OAuthError) return err.detail;
+  if (err instanceof Error) return err.message;
+  return undefined;
+}
+
+function reportOAuthConnectFailed(provider: OAuthProvider, err: unknown): void {
+  trackClientEvent(OAUTH_CONNECT_FAILED_EVENT, {
+    provider,
+    code: err instanceof OAuthError ? err.code : 'unknown',
+    detail: failureDetail(err)?.slice(0, DETAIL_CAP),
+    ...(err instanceof OAuthError ? err.diagnostics : undefined),
+  });
+}
+
+export function useOAuthFlow({ provider, startUrl, popupTitle, successType, errorType, queryKey }: OAuthFlowConfig) {
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const [isLoading, setIsLoading] = useState(false);
@@ -58,6 +80,10 @@ export function useOAuthFlow({ startUrl, popupTitle, successType, errorType, que
       await queryClient.invalidateQueries({ queryKey });
     } catch (err) {
       setError(toOAuthErrorMessage(err, t));
+      reportOAuthConnectFailed(provider, err);
+      if (err instanceof OAuthError && err.code === 'popup-closed') {
+        await queryClient.invalidateQueries({ queryKey });
+      }
     } finally {
       setIsLoading(false);
     }

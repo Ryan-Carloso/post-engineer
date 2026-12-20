@@ -161,14 +161,14 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(screen.getByTestId('nav-brand')).toBeInTheDocument();
   });
 
-  it('renders the sidebar tabs in order: Posts, Networks, Personas, Prompts', () => {
+  it('renders the sidebar tabs in order: Posts, Networks, Personas, Prompts, Setup', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
     const sidebar = screen.getByTestId('nav-brand').closest('aside');
     const nav = within(sidebar as HTMLElement).getByRole('navigation');
     const titles = within(nav)
       .getAllByRole('link')
       .map((link) => link.getAttribute('title'));
-    expect(titles).toEqual(['nav.posts', 'nav.accounts', 'nav.persona', 'nav.prompts']);
+    expect(titles).toEqual(['nav.posts', 'nav.accounts', 'nav.persona', 'nav.prompts', 'nav.setup']);
   });
 
   it('support link uses the shared support email, not a hardcoded copy', () => {
@@ -190,10 +190,12 @@ describe('app/(main)/layout — MainLayout', () => {
   });
 
 
-  it('prompts tab links to /recipes', () => {
+  it('prompts tab links to /prompts and setup tab links to /recipes', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
     const promptsLink = screen.getAllByText('nav.prompts')[0].closest('a');
-    expect(promptsLink?.getAttribute('href')).toBe('/recipes');
+    expect(promptsLink?.getAttribute('href')).toBe('/prompts');
+    const setupLink = screen.getAllByText('nav.setup')[0].closest('a');
+    expect(setupLink?.getAttribute('href')).toBe('/recipes');
   });
 
   it('does not render a Billing tab in the sidebar nav', () => {
@@ -216,7 +218,7 @@ describe('app/(main)/layout — MainLayout', () => {
     const footer = document.querySelector('[data-sidebar-footer]');
     expect(footer).not.toBeNull();
     expect(within(footer as HTMLElement).queryByTestId('profile-api-keys-link')).not.toBeInTheDocument();
-    expect(screen.getAllByTitle('nav.prompts').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByTitle('nav.setup').length).toBeGreaterThanOrEqual(1);
   });
 
 
@@ -308,6 +310,7 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(targets).toContain('/posts');
     expect(targets).toContain('/personas');
     expect(targets).toContain('/accounts');
+    expect(targets).toContain('/prompts');
     expect(targets).toContain('/recipes');
     expect(screen.queryByText('nav.metrics')).toBeNull();
   });
@@ -356,12 +359,12 @@ describe('app/(main)/layout — MainLayout', () => {
     const getMobileNav = () => screen.getByRole('navigation', { name: 'nav.primaryNavigation' });
 
 
-    it('renders tab links in order: Posts, Personas, Networks, Prompts', () => {
+    it('renders tab links in order: Posts, Personas, Networks, Prompts, Setup', () => {
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
       const labels = within(getMobileNav())
         .getAllByRole('link')
         .map((link) => link.textContent);
-      expect(labels).toEqual(['nav.posts', 'nav.persona', 'nav.accounts', 'nav.promptsShort']);
+      expect(labels).toEqual(['nav.posts', 'nav.persona', 'nav.accounts', 'nav.promptsShort', 'nav.setupShort']);
     });
 
 
@@ -394,7 +397,9 @@ describe('app/(main)/layout — MainLayout', () => {
       ['/posts/abc', '/posts'],
       ['/personas/abc', '/personas'],
       ['/accounts/abc', '/accounts'],
-      ['/recipes/daily-news', '/recipes'],
+      ['/prompts', '/prompts'],
+      ['/recipes/daily-news', '/prompts'],
+      ['/recipes', '/recipes'],
     ])('on %s marks only the %s tab as current in both navs', (pathname, href) => {
       vi.mocked(usePathname).mockReturnValue(pathname);
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });

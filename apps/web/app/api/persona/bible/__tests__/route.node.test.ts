@@ -25,6 +25,8 @@ import { applyRateLimit, CALLER_RATE_LIMITS, RATE_LIMITS } from '@/lib/rate-limi
 import {
   GetPersonaBibleResponseSchema,
   PERSONA_BIBLE_MAX_BYTES,
+  PERSONA_BIBLE_REASON_MAX_LENGTH,
+  SavedPersonaBibleResponseSchema,
   SetPersonaBibleResponseSchema,
   type PersonaBible,
 } from '@/lib/contracts/persona-bible';
@@ -41,32 +43,24 @@ const BIBLE: PersonaBible = {
   avoid: ['crypto tips', 'promises of returns'],
 };
 
+const SAVED_AT = '2026-12-20T03:00:00.000Z';
+
 interface Setup {
   row?: { id: string; bible: unknown; bible_updated_at: string | null } | null;
   readError?: { code: string; message: string } | null;
-  updatedRows?: Array<{ id: string }>;
-  updateError?: { code: string; message: string } | null;
+  saved?: unknown;
+  saveError?: { code: string; message: string } | null;
   auth?: { isApiKey?: boolean; isOAuth?: boolean; personaIds?: string[] };
 }
 
 function setup(options: Setup = {}) {
   const eqCalls: Array<[string, unknown]> = [];
   const selects: string[] = [];
-  const updates: unknown[] = [];
+  const saves: Array<Record<string, unknown>> = [];
   const row = options.row === undefined ? { id: PERSONA_ID, bible: BIBLE, bible_updated_at: STORED_AT } : options.row;
-  const updatedRows = options.updatedRows ?? [{ id: PERSONA_ID }];
-  let writing = false;
   const builder = {
     select: vi.fn((columns: string) => {
       selects.push(columns);
-      if (writing) {
-        return Promise.resolve({ data: options.updateError ? null : updatedRows, error: options.updateError ?? null });
-      }
-      return builder;
-    }),
-    update: vi.fn((values: unknown) => {
-      updates.push(values);
-      writing = true;
       return builder;
     }),
     eq: vi.fn((column: string, value: unknown) => {
@@ -75,14 +69,23 @@ function setup(options: Setup = {}) {
     }),
     maybeSingle: vi.fn(async () => ({ data: options.readError ? null : row, error: options.readError ?? null })),
   };
-  const client = { from: vi.fn(() => builder) };
+  const client = {
+    from: vi.fn(() => builder),
+    rpc: vi.fn(async (name: string, args: Record<string, unknown>) => {
+      saves.push({ name, ...args });
+      if (options.saveError) return { data: null, error: options.saveError };
+      const saved =
+        options.saved ?? [args.p_bible === null ? { version: null, bible_updated_at: null } : { version: 3, bible_updated_at: SAVED_AT }];
+      return { data: saved, error: null };
+    }),
+  };
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
   vi.mocked(requireSupabaseSession).mockResolvedValue({
     auth: { userId: USER_ID, accessToken: 'token', ...options.auth },
     error: null,
   } as never);
-  return { client, eqCalls, selects, updates };
+  return { client, eqCalls, selects, saves };
 }
 
 function getRequest(personaId: string | null = PERSONA_ID): Request {
@@ -172,34 +175,65 @@ describe('GET /api/persona/bible', () => {
 });
 
 describe('PUT /api/persona/bible', () => {
-  it('replaces the bible, stamps the time and scopes the write to the caller', async () => {
-    const { updates, eqCalls } = setup();
+  function save(overrides: Record<string, unknown> = {}) {
+    return {
+      name: 'save_persona_bible',
+      p_persona_id: PERSONA_ID,
+      p_user_id: USER_ID,
+      p_bible: BIBLE,
+      p_author: 'owner',
+      p_reason: null,
+      p_evidence_post_ids: null,
+      p_restored_from: null,
+      ...overrides,
+    };
+  }
+
+  it('saves a new version as the owner and returns its number and stamp', async () => {
+    const { saves } = setup();
     const res = await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE }));
     const body = await json(res);
     expect(res.status).toBe(200);
+    expect(SavedPersonaBibleResponseSchema.safeParse(body).success).toBe(true);
     expect(SetPersonaBibleResponseSchema.safeParse(body).success).toBe(true);
-    expect(body.bible).toEqual(BIBLE);
-    expect(typeof body.bibleUpdatedAt).toBe('string');
-    expect(updates).toEqual([{ bible: BIBLE, bible_updated_at: body.bibleUpdatedAt }]);
-    expect(eqCalls).toEqual([['id', PERSONA_ID], ['user_id', USER_ID]]);
+    expect(body).toEqual({ success: true, bible: BIBLE, bibleUpdatedAt: SAVED_AT, version: 3 });
+    expect(saves).toEqual([save()]);
     expect(vi.mocked(applyRateLimit).mock.calls[0]?.[1]).toBe(RATE_LIMITS.personaWrite);
   });
 
-  it('trims text before it stores it', async () => {
-    const { updates } = setup();
-    await PUT(putRequest({ personaId: PERSONA_ID, bible: { version: 1, summary: '  Ana  ', pillars: [' money '] } }));
-    expect(updates).toEqual([{ bible: { version: 1, summary: 'Ana', pillars: ['money'] }, bible_updated_at: expect.any(String) }]);
+  it.each([
+    ['an API key', { isApiKey: true }],
+    ['an OAuth app', { isOAuth: true }],
+  ])('records %s as the agent author', async (_label, auth) => {
+    const { saves } = setup({ auth });
+    await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE }));
+    expect(saves).toEqual([save({ p_author: 'agent' })]);
   });
 
-  it('clears the bible with null and with a version-only bible', async () => {
-    const { updates } = setup();
+  it('keeps a trimmed reason with the version', async () => {
+    const { saves } = setup();
+    expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE, reason: '  tone tested better  ' }))).status).toBe(200);
+    expect(saves).toEqual([save({ p_reason: 'tone tested better' })]);
+  });
+
+  it('never marks a save as a restore, whatever its reason says', async () => {
+    const { saves } = setup();
+    expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE, reason: 'rollback to v1' }))).status).toBe(200);
+    expect(saves).toEqual([save({ p_reason: 'rollback to v1', p_restored_from: null })]);
+  });
+
+  it('trims text before it stores it', async () => {
+    const { saves } = setup();
+    await PUT(putRequest({ personaId: PERSONA_ID, bible: { version: 1, summary: '  Ana  ', pillars: [' money '] } }));
+    expect(saves).toEqual([save({ p_bible: { version: 1, summary: 'Ana', pillars: ['money'] } })]);
+  });
+
+  it('clears the bible with null and with a version-only bible, writing no version', async () => {
+    const { saves } = setup();
     const cleared = await json(await PUT(putRequest({ personaId: PERSONA_ID, bible: null })));
-    expect(cleared).toEqual({ success: true, bible: null, bibleUpdatedAt: null });
+    expect(cleared).toEqual({ success: true, bible: null, bibleUpdatedAt: null, version: null });
     await PUT(putRequest({ personaId: PERSONA_ID, bible: { version: 1 } }));
-    expect(updates).toEqual([
-      { bible: null, bible_updated_at: null },
-      { bible: null, bible_updated_at: null },
-    ]);
+    expect(saves).toEqual([save({ p_bible: null }), save({ p_bible: null })]);
   });
 
   it.each([
@@ -211,12 +245,18 @@ describe('PUT /api/persona/bible', () => {
     ['a multi-line list item', { personaId: PERSONA_ID, bible: { version: 1, avoid: ['a\nb'] } }, 'bible'],
     ['a missing personaId', { bible: BIBLE }, 'personaId'],
     ['a non-uuid personaId', { personaId: 'nope', bible: BIBLE }, 'personaId'],
+    ['a blank reason', { personaId: PERSONA_ID, bible: BIBLE, reason: '   ' }, 'reason'],
+    ['a non-string reason', { personaId: PERSONA_ID, bible: BIBLE, reason: 7 }, 'reason'],
+    ['a multi-line reason', { personaId: PERSONA_ID, bible: BIBLE, reason: 'a\nb' }, 'reason'],
+    ['a too long reason', { personaId: PERSONA_ID, bible: BIBLE, reason: 'x'.repeat(PERSONA_BIBLE_REASON_MAX_LENGTH + 1) }, 'reason'],
+    ['a reason on a clear', { personaId: PERSONA_ID, bible: null, reason: 'start over' }, 'reason'],
+    ['a reason on a version-only clear', { personaId: PERSONA_ID, bible: { version: 1 }, reason: 'start over' }, 'reason'],
   ])('answers 400 for %s', async (_label, body, field) => {
-    const { updates } = setup();
+    const { saves } = setup();
     const res = await PUT(putRequest(body));
     expect(res.status).toBe(400);
     expect(await json(res)).toMatchObject({ field });
-    expect(updates).toEqual([]);
+    expect(saves).toEqual([]);
   });
 
   it('answers 400 for invalid JSON, a non-object body and an oversized body', async () => {
@@ -228,18 +268,22 @@ describe('PUT /api/persona/bible', () => {
   });
 
   it('answers 403 for a persona outside the API key scope and writes nothing', async () => {
-    const { updates } = setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
+    const { saves } = setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
     expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE }))).status).toBe(403);
-    expect(updates).toEqual([]);
+    expect(saves).toEqual([]);
   });
 
-  it('answers 404 when no row of the caller matches', async () => {
-    setup({ updatedRows: [] });
-    expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE }))).status).toBe(404);
+  it('answers 404 when the persona is not the caller\'s', async () => {
+    setup({ saveError: { code: 'PT404', message: 'persona not found' } });
+    const res = await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE }));
+    expect(res.status).toBe(404);
+    expect(await json(res)).toMatchObject({ code: 'PERSONA_NOT_FOUND' });
   });
 
-  it('answers 500 when the update fails', async () => {
-    setup({ updateError: { code: 'XX000', message: 'boom' } });
+  it('answers 500 when the save fails or returns an unexpected shape', async () => {
+    setup({ saveError: { code: 'XX000', message: 'boom' } });
+    expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE }))).status).toBe(500);
+    setup({ saved: [] });
     expect((await PUT(putRequest({ personaId: PERSONA_ID, bible: BIBLE }))).status).toBe(500);
   });
 });
