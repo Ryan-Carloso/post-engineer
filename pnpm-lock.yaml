@@ -46,8 +46,8 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       jose:
-        specifier: ^6.2.18
-        version: 6.2.18
+        specifier: ^6.3.1
+        version: 6.3.1
       sharp:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@26.6.11)
@@ -182,8 +182,8 @@ importers:
         specifier: ^126.0.1
         version: 126.0.1
       jose:
-        specifier: ^6.2.18
-        version: 6.2.18
+        specifier: ^6.3.1
+        version: 6.3.1
       lucide-react:
         specifier: ^1.72.0
         version: 1.72.0(@types/react@19.3.3)(react@19.3.1)
@@ -5922,8 +5922,8 @@ packages:
     resolution: {integrity: sha512-iUivApKYw5GpZmq2Sy6El99j7noo8QSUFZlyQtr3HCkosC/b5wKF6/Y3teiHIlaM8WI38sAT3P+51rB0lhAhJA==}
     engines: {node: '>= 20'}
 
-  jose@6.2.18:
-    resolution: {integrity: sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==}
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   js-md4@0.3.2:
     resolution: {integrity: sha512-/GDnfQYsltsjRswQhN9fhv3EMw2sCpUdrdxyWDOUK7eyD++r3gRhzgiQgc/x4MAv2i1iuQ4lxO5mvqM3vj4bwA==}
@@ -9746,7 +9746,7 @@ snapshots:
       express: 5.3.0
       express-rate-limit: 8.7.4(express@5.3.0)
       hono: 4.13.18
-      jose: 6.2.18
+      jose: 6.3.1
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
       raw-body: 3.0.2
@@ -13672,7 +13672,7 @@ snapshots:
       '@hapi/topo': 6.0.2
       '@standard-schema/spec': 1.1.0
 
-  jose@6.2.18: {}
+  jose@6.3.1: {}
 
   js-md4@0.3.2: {}
 
