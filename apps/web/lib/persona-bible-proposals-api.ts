@@ -15,9 +15,15 @@ export interface OwnerDecision {
   approve: boolean;
 }
 
+const ErrorBodySchema = z.object({ error: z.string().min(1) });
+
 async function readJson<T>(response: Response, schema: z.ZodType<T>, what: string): Promise<T> {
   const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new HttpStatusError(`${what} failed with status ${response.status}`, response.status);
+  if (!response.ok) {
+    const serverError = ErrorBodySchema.safeParse(body);
+    const detail = serverError.success ? `: ${serverError.data.error}` : '';
+    throw new HttpStatusError(`${what} failed with status ${response.status}${detail}`, response.status);
+  }
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new Error(`${what} returned an unexpected payload.`);
   return parsed.data;
