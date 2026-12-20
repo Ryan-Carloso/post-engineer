@@ -69,6 +69,7 @@ export const postsCalendarStrings = {
     failureProviderUnavailable:
       'Não foi possível acessar o {provider} na URL do site configurada ou a API está bloqueada. Verifique a URL e se a REST API está ativa e não bloqueada, depois tente de novo.',
     failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
+    failureRetryAt: 'Nova tentativa automática marcada para {retryAt}. Não precisa fazer nada; não fique esperando por ela agora.',
     failureUnknown: '{provider} não publicou. Não foi possível confirmar o motivo.',
     failureAccessLapsedRemoved:
       'O {provider} não publicou porque o acesso desta conta acabou. O item agendado foi removido do {provider}: restaure o acesso e remarque a publicação.',
