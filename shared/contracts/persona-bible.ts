@@ -106,11 +106,16 @@ export const PersonaBibleReasonSchema = z
   .max(PERSONA_BIBLE_REASON_MAX_LENGTH)
   .refine((value) => !hasControlCharacter(value, false), { message: 'must be a single line without control characters' });
 
-const SetPersonaBibleBodySchema = z.strictObject({
-  personaId: z.string().min(1),
-  bible: PersonaBibleSchema.nullable(),
-  reason: PersonaBibleReasonSchema.optional(),
-});
+const SetPersonaBibleBodySchema = z
+  .strictObject({
+    personaId: z.string().min(1),
+    bible: PersonaBibleSchema.nullable(),
+    reason: PersonaBibleReasonSchema.optional(),
+  })
+  .refine((body) => body.reason === undefined || (body.bible !== null && !isPersonaBibleEmpty(body.bible)), {
+    message: 'a cleared bible takes no reason',
+    path: ['reason'],
+  });
 
 export const SetPersonaBibleResponseSchema = z.object({
   success: z.literal(true),
