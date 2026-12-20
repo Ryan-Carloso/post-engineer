@@ -16,7 +16,7 @@ function deps(claim: MetricsClaim, rearm: MetricsAlarmResult | 'interval' = 'sch
     purgeCaptionText: vi.fn(async () => 0),
     collect: vi.fn(async () => ({ checked: 3, recorded: 5, errors: [], truncated: false })),
     collectCaptions: vi.fn(async () => ({ saved: 1, deferred: 0, errors: 0 })),
-    evaluateExperiments: vi.fn(async () => ({ running: 1, finished: 0, errors: 0 })),
+    evaluateExperiments: vi.fn(async () => ({ running: 1, finished: 0, errors: 0, deferred: 0 })),
     rearm: vi.fn(async () => rearm),
     flush: vi.fn(async () => undefined),
     logger: { warn: vi.fn(), error: vi.fn() },
@@ -179,7 +179,7 @@ describe('answerMetricsFire', () => {
     const answer = await answerMetricsFire(d, USER, 4);
     if (answer.status !== 202) throw new Error('expected a claim');
     await answer.work();
-    expect(d.evaluateExperiments).toHaveBeenCalledWith(USER);
+    expect(d.evaluateExperiments).toHaveBeenCalledWith(USER, expect.any(Date));
     const evaluated = vi.mocked(d.evaluateExperiments).mock.invocationCallOrder[0];
     expect(vi.mocked(d.collectCaptions).mock.invocationCallOrder[0]).toBeLessThan(evaluated);
     expect(evaluated).toBeLessThan(vi.mocked(d.rearm).mock.invocationCallOrder[0]);
@@ -199,7 +199,7 @@ describe('answerMetricsFire', () => {
 
   it('warns with the counts when some tests were not evaluated', async () => {
     const d = deps({ outcome: 'claimed' });
-    vi.mocked(d.evaluateExperiments).mockResolvedValue({ running: 2, finished: 1, errors: 1 });
+    vi.mocked(d.evaluateExperiments).mockResolvedValue({ running: 2, finished: 1, errors: 1, deferred: 0 });
     const answer = await answerMetricsFire(d, USER, 4);
     if (answer.status !== 202) throw new Error('expected a claim');
     await answer.work();
@@ -208,6 +208,7 @@ describe('answerMetricsFire', () => {
       running: 2,
       finished: 1,
       errors: 1,
+      deferred: 0,
     });
   });
 

@@ -12,6 +12,7 @@ export interface ExperimentRunReport {
   running: number;
   finished: number;
   errors: number;
+  deferred: number;
 }
 
 interface ExperimentRunLogger {
@@ -105,10 +106,16 @@ export async function evaluateUserExperiments(
   supabase: SupabaseClient,
   userId: string,
   logger: ExperimentRunLogger,
+  deadline: Date,
+  now: () => Date = () => new Date(),
 ): Promise<ExperimentRunReport> {
   const running = await listRunningTests(supabase, userId);
-  const report: ExperimentRunReport = { running: running.length, finished: 0, errors: 0 };
+  const report: ExperimentRunReport = { running: running.length, finished: 0, errors: 0, deferred: 0 };
   for (const test of running) {
+    if (now().getTime() >= deadline.getTime()) {
+      report.deferred += 1;
+      continue;
+    }
     try {
       if (await evaluateOne(supabase, userId, test)) report.finished += 1;
     } catch (error) {

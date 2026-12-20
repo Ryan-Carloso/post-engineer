@@ -47,7 +47,7 @@ export function createMetricsFireDeps(): MetricsFireDeps {
       budgetMs: USER_METRICS_BUDGET_MS,
     }),
     collectCaptions: (userId, deadline) => collectUserCaptions(supabase, userId, deadline),
-    evaluateExperiments: (userId) => evaluateUserExperiments(supabase, userId, logger),
+    evaluateExperiments: (userId, deadline) => evaluateUserExperiments(supabase, userId, logger, deadline),
     rearm: (userId, fired) => syncMetricsAlarm(userId, { fired }),
     flush: flushPostHog,
     logger,

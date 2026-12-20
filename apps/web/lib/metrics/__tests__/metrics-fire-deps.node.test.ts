@@ -122,9 +122,10 @@ describe('createMetricsFireDeps', () => {
   });
 
   it('evaluates that user\'s tests with the service client and the logger', async () => {
-    evaluateUserExperiments.mockResolvedValue({ running: 0, finished: 0, errors: 0 });
-    await expect(createMetricsFireDeps().evaluateExperiments(USER)).resolves.toEqual({ running: 0, finished: 0, errors: 0 });
-    expect(evaluateUserExperiments).toHaveBeenCalledWith(expect.anything(), USER, expect.objectContaining({ error: expect.any(Function) }));
+    evaluateUserExperiments.mockResolvedValue({ running: 0, finished: 0, errors: 0, deferred: 0 });
+    const deadline = new Date(9_000);
+    await expect(createMetricsFireDeps().evaluateExperiments(USER, deadline)).resolves.toEqual({ running: 0, finished: 0, errors: 0, deferred: 0 });
+    expect(evaluateUserExperiments).toHaveBeenCalledWith(expect.anything(), USER, expect.objectContaining({ error: expect.any(Function) }), deadline);
   });
 
   it('purges expired caption text of every user with the service client', async () => {

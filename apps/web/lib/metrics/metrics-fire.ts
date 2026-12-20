@@ -23,7 +23,7 @@ export interface MetricsFireDeps {
   purgeCaptionText: (now: Date) => Promise<number>;
   collect: (userId: string) => Promise<PostMetricsReport>;
   collectCaptions: (userId: string, deadline: Date) => Promise<CaptionRunReport>;
-  evaluateExperiments: (userId: string) => Promise<ExperimentRunReport>;
+  evaluateExperiments: (userId: string, deadline: Date) => Promise<ExperimentRunReport>;
   rearm: (userId: string, fired: boolean) => Promise<MetricsAlarmResult | 'interval'>;
   flush: () => Promise<void>;
   logger: MetricsFireLogger;
@@ -63,10 +63,10 @@ async function collectCaptions(deps: MetricsFireDeps, userId: string, deadline: 
   }
 }
 
-async function evaluateExperiments(deps: MetricsFireDeps, userId: string): Promise<void> {
+async function evaluateExperiments(deps: MetricsFireDeps, userId: string, deadline: Date): Promise<void> {
   try {
-    const report = await deps.evaluateExperiments(userId);
-    if (report.errors > 0) {
+    const report = await deps.evaluateExperiments(userId, deadline);
+    if (report.errors > 0 || report.deferred > 0) {
       deps.logger.warn('[collect-metrics] some tests were not evaluated; the next fire retries', { userId, ...report });
     }
   } catch (error) {
@@ -94,8 +94,11 @@ async function collectAndRearm(deps: MetricsFireDeps, userId: string): Promise<v
   await purgeCaptionText(deps, userId);
   await collectMetrics(deps, userId);
   await collectCaptions(deps, userId, captionDeadline(deps, startedAt));
-  await evaluateExperiments(deps, userId);
-  await rearmAfterFire(deps, userId);
+  try {
+    await evaluateExperiments(deps, userId, new Date(startedAt.getTime() + USER_FIRE_DEADLINE_MS));
+  } finally {
+    await rearmAfterFire(deps, userId);
+  }
 }
 
 export async function answerMetricsFire(
