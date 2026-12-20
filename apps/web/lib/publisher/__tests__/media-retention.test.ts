@@ -51,3 +51,31 @@ describe('slotRetryState', () => {
     expect(slotRetryState('ready', [], future, NOW)).toBeNull();
   });
 });
+
+describe('parked far-retry slots can be retried now', () => {
+  const mediaFuture = new Date(NOW.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const dayRetryAt = new Date(NOW.getTime() + 24 * 60 * 60 * 1000).toISOString();
+  const limitRetryAt = new Date(NOW.getTime() + 6 * 60 * 60 * 1000).toISOString();
+  const leaseUntil = new Date(NOW.getTime() + 10 * 60 * 1000).toISOString();
+
+  it('offers retry now on a day-retry parked slot', () => {
+    const outcomes = [{ status: 'retrying', code: 'transient', dayRetryUsed: true, retryAt: dayRetryAt }];
+    expect(slotRetryState('publishing', outcomes, mediaFuture, NOW, dayRetryAt)).toBe('available');
+  });
+
+  it('offers retry now on an upload-limit parked slot', () => {
+    const outcomes = [{ status: 'retrying', code: 'upload_limit', retryAt: limitRetryAt }];
+    expect(slotRetryState('publishing', outcomes, mediaFuture, NOW, limitRetryAt)).toBe('available');
+  });
+
+  it('never offers retry while an attempt is in flight under its lease', () => {
+    const outcomes = [{ status: 'retrying', code: 'transient', retryAt: leaseUntil }];
+    expect(slotRetryState('publishing', outcomes, mediaFuture, NOW, leaseUntil)).toBeNull();
+  });
+
+  it('never offers retry when a retrying outcome is already due', () => {
+    const due = new Date(NOW.getTime() - 60_000).toISOString();
+    const outcomes = [{ status: 'retrying', code: 'upload_limit', retryAt: due }];
+    expect(slotRetryState('publishing', outcomes, mediaFuture, NOW, dayRetryAt)).toBeNull();
+  });
+});

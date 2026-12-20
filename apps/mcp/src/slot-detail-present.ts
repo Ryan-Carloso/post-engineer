@@ -18,6 +18,8 @@ export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
       providerFailures: slot.providerFailures,
       media: slot.media,
       retry: slot.retry,
+      nextRetryAt: slot.nextRetryAt ?? null,
+      retryNotice: slot.retryNotice ?? null,
     },
     schedule: {
       scheduleId: schedule.id,

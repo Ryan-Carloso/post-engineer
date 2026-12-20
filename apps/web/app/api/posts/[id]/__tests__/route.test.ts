@@ -88,6 +88,8 @@ describe('GET /api/posts/[id]', () => {
         customThumbnailUrl: null,
         thumbnailTags: null,
         retry: null,
+        nextRetryAt: null,
+        retryNotice: null,
       },
       schedule: {
         id: 'sched-1',
@@ -162,6 +164,8 @@ describe('GET /api/posts/[id]', () => {
         customThumbnailUrl: 'https://signed.test/thumb.jpg',
         thumbnailTags: null,
         retry: null,
+        nextRetryAt: null,
+        retryNotice: null,
       },
       schedule: {
         id: 'sched-1',

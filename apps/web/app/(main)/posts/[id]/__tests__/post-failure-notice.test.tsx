@@ -268,6 +268,32 @@ describe('PostFailureNotice', () => {
     expect(document.querySelector('[data-post-failure]')).toBeNull();
   });
 
+  it('shows the scheduled retry time and a retry-now button on a parked publishing slot', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="publishing"
+        error={null}
+        retry="available"
+        providerFailures={[
+          {
+            provider: '3speak',
+            accountId: 'checkthefillings',
+            code: 'retries_exhausted',
+            status: 'retrying',
+            requiresUser: false,
+            notice: 'raw english',
+            nextRetryAt: '2026-12-21T21:32:30.000Z',
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureRetryAt');
+    fireEvent.click(screen.getByTestId('detail-retry-now'));
+    expect(retryState.mutate).toHaveBeenCalledWith('slot-1');
+  });
+
   it('uses the finished upload-limit copy when that account exhausted retries while the slot still publishes', () => {
     render(
       <PostFailureNotice
