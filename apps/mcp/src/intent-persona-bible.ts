@@ -57,7 +57,7 @@ const BIBLE_READ_SPECS = {
   get: personaRefShape({}),
   history: personaRefShape({
     limit: z.number().int().min(1).max(PERSONA_BIBLE_VERSIONS_MAX_LIMIT).optional().describe('Page size.'),
-    before: z.number().min(2).optional().describe('Previous nextBefore.'),
+    before: z.number().int().min(2).optional().describe('Previous nextBefore.'),
   }),
 };
 
@@ -67,7 +67,7 @@ const BIBLE_WRITE_SPECS = {
     reason: PersonaBibleReasonSchema.optional().describe(`Why (history), max ${PERSONA_BIBLE_REASON_MAX_LENGTH} chars.`),
   }),
   propose: personaRefShape({
-    experimentId: z.string().min(1).describe('A clear finished test of this persona.'),
+    experimentId: z.string().uuid().describe('A clear finished test of this persona.'),
     changes: BibleChangesField,
   }),
 };

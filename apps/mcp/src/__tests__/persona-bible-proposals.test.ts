@@ -112,6 +112,20 @@ describe('persona_bible_write propose and persona_bible history', () => {
     }
   });
 
+  it('propose refuses a non-uuid experimentId before calling the server', async () => {
+    const { call, seen } = setup({});
+    const result = await call('persona_bible_write', { action: 'propose', persona: MARIA, experimentId: 'not-a-uuid', changes: { tone: 'Curious' } });
+    expect(result.isError).toBe(true);
+    expect(seen.some((entry) => entry.path.startsWith('/api/persona/bible/proposals'))).toBe(false);
+  });
+
+  it('history refuses a fractional before before calling the server', async () => {
+    const { call, seen } = setup({});
+    const result = await call('persona_bible', { action: 'history', persona: MARIA, before: 2.5 });
+    expect(result.isError).toBe(true);
+    expect(seen.some((entry) => entry.path.startsWith('/api/persona/bible/versions'))).toBe(false);
+  });
+
   it('set passes the reason through', async () => {
     const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null } });
     await call('persona_bible_write', { action: 'set', persona: MARIA, bible: null, reason: 'cleanup' });
