@@ -41,8 +41,7 @@ export function srtToText(srt: string): string {
       inVttBlock = true;
       continue;
     }
-    if (inVttBlock) continue;
-    if (SRT_TIMING.test(line)) continue;
+    if (inVttBlock || SRT_TIMING.test(line)) continue;
     const next = lines.at(index + 1);
     if (next !== undefined && SRT_TIMING.test(next)) continue;
     const spoken = stripMarkup(line).replace(/\s+/g, ' ').trim();
