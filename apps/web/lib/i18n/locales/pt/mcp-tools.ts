@@ -13,7 +13,7 @@ export const mcpToolDescPt = {
   toolDescLive: 'Sua live multistream: status dos destinos, links e erros — as chaves nunca são exibidas',
   toolDescLiveWrite: 'Crie ou termine uma live no YouTube, Facebook, Rumble e Kick; o runner recebe as conexões pelo código',
   toolDescSchedules: 'Seus agendamentos: as regras recorrentes e um post em detalhe',
-  toolDescSchedulesWrite: 'Altere um post: cancele um agendamento (com prévia), renomeie, repita, troque a mídia e ressincronize',
+  toolDescSchedulesWrite: 'Altere um post: cancele um agendamento (com prévia), renomeie, repita, troque a mídia, ressincronize e marque a thumbnail',
   toolDescPosts: 'Seus posts futuros e publicados',
   toolDescInsights: 'Métricas dos posts, curvas de retenção do YouTube e falhas de publicação',
   toolDescScripts: 'Roteiros de vídeo: os rascunhos que um prompt escreveu, para listar e ler',

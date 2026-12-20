@@ -389,6 +389,12 @@
       "action": "resync_native"
     }
   ],
+  "PUT /api/posts/[id]/thumbnail-tags": [
+    {
+      "tool": "schedules_write",
+      "action": "set_thumbnail_tags"
+    }
+  ],
   "GET /api/schedule/cancel-preview": [
     {
       "tool": "schedules_write",
