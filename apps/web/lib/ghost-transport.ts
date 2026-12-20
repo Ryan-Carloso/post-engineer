@@ -116,7 +116,8 @@ async function performPinnedRequest(
     if (message.includes('timeout') || (error instanceof Error && error.name === 'TimeoutError')) {
       throw new GhostError('timeout', 'Ghost Admin API request timed out.', 0, undefined, true);
     }
-    const neverSent = PRE_SEND_ERROR_CODES.has(errorCodeOf(error) ?? '');
+    const code = errorCodeOf(error);
+    const neverSent = code !== null && PRE_SEND_ERROR_CODES.has(code);
     throw new GhostError('transient', 'Ghost Admin API request failed.', 0, undefined, !neverSent);
   }
 }
