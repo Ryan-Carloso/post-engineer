@@ -490,7 +490,7 @@ export interface Database {
         Row: {
         scheduled_post_id: string;
         user_id: string;
-        video_id: string;
+        video_id: string | null;
         status: 'ok' | 'not_ready' | 'forbidden' | 'quota_exceeded' | 'scope_missing' | 'not_found' | 'failed';
         attempts: number;
         next_attempt_at: string | null;
@@ -508,7 +508,7 @@ export interface Database {
         Insert: {
         scheduled_post_id: string;
         user_id: string;
-        video_id: string;
+        video_id?: string | null;
         status: 'ok' | 'not_ready' | 'forbidden' | 'quota_exceeded' | 'scope_missing' | 'not_found' | 'failed';
         attempts: number;
         next_attempt_at?: string | null;
@@ -526,7 +526,7 @@ export interface Database {
         Update: {
         scheduled_post_id?: string;
         user_id?: string;
-        video_id?: string;
+        video_id?: string | null;
         status?: 'ok' | 'not_ready' | 'forbidden' | 'quota_exceeded' | 'scope_missing' | 'not_found' | 'failed';
         attempts?: number;
         next_attempt_at?: string | null;
