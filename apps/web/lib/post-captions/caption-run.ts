@@ -10,7 +10,7 @@ import {
   type PostCaptionStatus,
 } from './caption-schedule';
 
-export interface CaptionScript {
+interface CaptionScript {
   hook: string;
   body: string;
 }

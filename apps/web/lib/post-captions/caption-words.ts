@@ -2,9 +2,27 @@ export const SCRIPT_MISMATCH_THRESHOLD = 0.5;
 
 const SRT_INDEX = /^\d+$/;
 const SRT_TIMING = /-->/;
-const MARKUP = /<[^>]*>|\{[^}]*\}/g;
+const MARKUP_CLOSERS: ReadonlyMap<string, string> = new Map([['<', '>'], ['{', '}']]);
 const MARKS = /\p{M}+/gu;
 const NON_WORD = /[^\p{L}\p{N}]+/u;
+
+function stripMarkup(line: string): string {
+  let spoken = '';
+  let closer: string | null = null;
+  for (const char of line) {
+    if (closer !== null) {
+      if (char === closer) closer = null;
+      continue;
+    }
+    const opened = MARKUP_CLOSERS.get(char);
+    if (opened === undefined) spoken += char;
+    else {
+      closer = opened;
+      spoken += ' ';
+    }
+  }
+  return spoken;
+}
 
 export function srtToText(srt: string): string {
   const lines = srt.split(/\r?\n/).map((line) => line.trim());
@@ -13,7 +31,7 @@ export function srtToText(srt: string): string {
     if (line === '' || SRT_TIMING.test(line)) continue;
     const next = lines.at(index + 1);
     if (SRT_INDEX.test(line) && next !== undefined && SRT_TIMING.test(next)) continue;
-    const spoken = line.replace(MARKUP, ' ').replace(/\s+/g, ' ').trim();
+    const spoken = stripMarkup(line).replace(/\s+/g, ' ').trim();
     if (spoken !== '') words.push(spoken);
   }
   return words.join(' ');
