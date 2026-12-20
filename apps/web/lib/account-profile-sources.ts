@@ -16,6 +16,7 @@ import { fetchLinkedInMemberProfile } from './linkedin';
 import { fetchBlueskyPublicProfile } from './bluesky-profile';
 import { createGoogleOAuth2Client } from './youtube';
 import { fetchYouTubeChannel } from './youtube-channel';
+import { fetchThreespeakProfile } from './threespeak-hive';
 
 export interface FetchedProfile {
   accountName: string | null;
@@ -166,9 +167,14 @@ const pinterest: ProfileSource = {
 
 const threespeak: ProfileSource = {
   pictureKey: 'profilePictureUrl',
-  applies: () => false,
+  applies: always,
   async fetch(_supabase, _userId, record) {
-    return { accountName: record.accountName, pictureUrl: null, metadata: {} };
+    const profile = await fetchThreespeakProfile(record.providerAccountId);
+    return {
+      accountName: profile.displayName,
+      pictureUrl: profile.pictureUrl,
+      metadata: { name: profile.displayName, profilePictureUrl: profile.pictureUrl },
+    };
   },
 };
 

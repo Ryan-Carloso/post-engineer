@@ -2,13 +2,32 @@ import { NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { encryptTokens } from '@/lib/token-crypto';
-import { ThreespeakError, loginToThreespeak } from '@/lib/threespeak';
+import { ThreespeakError, fetchThreespeakProfile, loginToThreespeak } from '@/lib/threespeak';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { isFilled, readConnectFields } from '@/lib/connect-fields';
-import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { logger } from '@/lib/logger';
+
+async function readThreespeakProfileMetadata(username: string): Promise<Record<string, unknown>> {
+  try {
+    const profile = await fetchThreespeakProfile(username);
+    reportProfileFetched('3speak', 'connect', { accountName: profile.displayName, pictureUrl: profile.pictureUrl });
+    return {
+      ...(profile.displayName === null ? {} : { name: profile.displayName }),
+      ...(profile.pictureUrl === null ? {} : { profilePictureUrl: profile.pictureUrl }),
+      profileSyncedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    logger.warn('[threespeak-connect] profile read failed, connecting without it', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    await reportProfileFetchFailed('3speak', 'connect', error);
+    return {};
+  }
+}
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; username: string; postingKey: string }
@@ -41,6 +60,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   try {
     const { username: normalizedUsername } = await loginToThreespeak(username, postingKey);
+    const accountMetadata = await readThreespeakProfileMetadata(normalizedUsername);
 
     const encrypted = encryptTokens({
       access_token: postingKey,
@@ -56,7 +76,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
           provider: '3speak',
           provider_account_id: normalizedUsername,
           account_name: normalizedUsername,
-          account_metadata: {},
+          account_metadata: accountMetadata,
           encrypted_tokens: encrypted,
           needs_reconnect: false,
         },
