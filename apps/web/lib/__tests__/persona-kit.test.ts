@@ -7,8 +7,8 @@ import {
 } from '../persona-kit';
 
 describe('persona kit steps', () => {
-  it('lists the six steps in kit order', () => {
-    expect(PERSONA_KIT_STEPS).toEqual(['pipeline', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados']);
+  it('lists the seven steps in kit order', () => {
+    expect(PERSONA_KIT_STEPS).toEqual(['pipeline', 'prompts', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados']);
   });
 
   it('accepts only known steps', () => {
@@ -26,6 +26,7 @@ describe('persona kit steps', () => {
 describe('personaIdFromPath', () => {
   it('reads the id from kit steps and the legacy edit path', () => {
     expect(personaIdFromPath('/personas/p-1/identidade')).toBe('p-1');
+    expect(personaIdFromPath('/personas/p-1/prompts')).toBe('p-1');
     expect(personaIdFromPath('/personas/p%201/resultados')).toBe('p 1');
     expect(personaIdFromPath('/personas/p-1/edit')).toBe('p-1');
   });

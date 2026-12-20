@@ -166,7 +166,8 @@ def test_the_go_model_goes_first_and_is_not_part_of_the_fallback_race():
 
 def race_head_start_block() -> str:
     run = step("Run OpenCode review (parallel race)")["run"]
-    return run[run.index('if [ -n "${OPENCODE_GO_API_KEY:-}" ]') : run.index("diff_bytes=")]
+    start = run.index('if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then')
+    return run[start:run.index(".github/scripts/review-chunked.sh")].rsplit("if [", 1)[0]
 
 
 def test_go_model_gets_head_start_when_key_is_set():
@@ -232,3 +233,13 @@ def test_the_comment_names_the_single_review_model(tmp_path, free, banner):
     assert "Pass 2" not in comment
     assert ("Low-confidence review" in comment) is banner
     assert "body of review.verified.md" in comment
+
+
+def test_go_key_always_reviews_chunked_never_race():
+    run = step("Run OpenCode review (parallel race)")["run"]
+    assert 'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in run
+    for threshold in ("120000", "-gt 40", "-gt 1500"):
+        assert threshold not in run
+    chunked = run.index(".github/scripts/review-chunked.sh")
+    race = run.index(".github/scripts/review-race.sh")
+    assert chunked < race

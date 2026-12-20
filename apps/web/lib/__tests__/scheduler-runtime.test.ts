@@ -39,6 +39,9 @@ vi.mock('../logger', () => ({
 vi.mock('../publisher/slot-media-sweep', () => ({
   sweepExpiredSlotMedia: vi.fn().mockResolvedValue(0),
 }));
+vi.mock('../post-captions/caption-store', () => ({
+  purgeExpiredCaptionText: vi.fn().mockResolvedValue(0),
+}));
 vi.mock('../videos/signed-upload', () => ({
   sweepExpiredVideoUploads: vi.fn().mockResolvedValue(0),
   createSupabaseVideoUploadStore: vi.fn(() => ({ store: true })),
@@ -83,6 +86,7 @@ import { collectPostMetrics, createPostMetricsStore } from '../metrics/post-metr
 import { logger } from '../logger';
 import { announcePublishScheduler, runPublishDueTick } from '../publisher/job';
 import { sweepExpiredSlotMedia } from '../publisher/slot-media-sweep';
+import { purgeExpiredCaptionText } from '../post-captions/caption-store';
 import { getSchedulerLastSuccess, releaseSchedulerLease, tryAcquireSchedulerLease } from '../scheduler-lease';
 import { createSupabaseVideoUploadStore, sweepExpiredVideoUploads } from '../videos/signed-upload';
 import { createVideoUploadStorage } from '../videos/upload-storage';
@@ -114,6 +118,8 @@ beforeEach(() => {
   vi.mocked(releaseSchedulerLease).mockClear();
   vi.mocked(sweepExpiredVideoUploads).mockReset();
   vi.mocked(sweepExpiredVideoUploads).mockResolvedValue(0);
+  vi.mocked(purgeExpiredCaptionText).mockReset();
+  vi.mocked(purgeExpiredCaptionText).mockResolvedValue(0);
   vi.mocked(createSupabaseVideoUploadStore).mockClear();
   vi.mocked(createVideoUploadStorage).mockClear();
 });
@@ -223,6 +229,47 @@ describe('startInternalScheduler', () => {
     expect(logger.info).toHaveBeenCalledWith('[scheduler/video-upload-sweep] removed media of finished posts', {
       removed: 3,
     });
+  });
+
+  it('video-upload sweep tick purges expired caption text of every user and logs it', async () => {
+    vi.mocked(purgeExpiredCaptionText).mockResolvedValueOnce(4);
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as {
+      jobs: Array<{ name: string; run: () => Promise<void> }>;
+    };
+    await deps.jobs.find((j) => j.name === 'video-upload-sweep')!.run();
+    expect(purgeExpiredCaptionText).toHaveBeenCalledWith(expect.anything(), expect.any(Date));
+    expect(logger.info).toHaveBeenCalledWith('[scheduler/video-upload-sweep] purged expired caption text', {
+      purged: 4,
+    });
+  });
+
+  it('video-upload sweep tick purges caption text even when the upload sweep fails', async () => {
+    vi.mocked(sweepExpiredVideoUploads).mockRejectedValueOnce(new Error('storage down'));
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as {
+      jobs: Array<{ name: string; run: () => Promise<void> }>;
+    };
+    await expect(deps.jobs.find((j) => j.name === 'video-upload-sweep')!.run()).rejects.toThrow('storage down');
+    expect(purgeExpiredCaptionText).toHaveBeenCalledTimes(1);
+  });
+
+  it('video-upload sweep tick still sweeps uploads and logs when the caption purge fails', async () => {
+    const failure = new Error('purge down');
+    vi.mocked(purgeExpiredCaptionText).mockRejectedValueOnce(failure);
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as {
+      jobs: Array<{ name: string; run: () => Promise<void> }>;
+    };
+    await deps.jobs.find((j) => j.name === 'video-upload-sweep')!.run();
+    expect(sweepExpiredVideoUploads).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      '[scheduler/video-upload-sweep] expired caption text not purged; the next sweep retries',
+      failure,
+    );
   });
 
   it('video-upload sweep tick logs when it removed uploads', async () => {

@@ -42,7 +42,7 @@ function mockEditPage(state: BibleState): void {
       return;
     }
     state.stored = body.bible;
-    request.reply({ statusCode: 200, body: { success: true, bible: body.bible, bibleUpdatedAt: body.bible === null ? null : new Date().toISOString() } });
+    request.reply({ statusCode: 200, body: { success: true, bible: body.bible, bibleUpdatedAt: body.bible === null ? null : new Date().toISOString(), version: body.bible === null ? null : 1 } });
   }).as('putBible');
 }
 

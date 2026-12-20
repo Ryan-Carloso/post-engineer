@@ -37,6 +37,7 @@ function tumblrAccountFromPayload(payload: OAuthPopupMessage): TumblrAccountData
 export function useTumblrOAuth() {
   const queryClient = useQueryClient();
   return useOAuthFlow({
+    provider: 'tumblr',
     startUrl: '/api/tumblr-connect/start',
     popupTitle: 'Tumblr OAuth',
     successType: 'tumblr-oauth-success',

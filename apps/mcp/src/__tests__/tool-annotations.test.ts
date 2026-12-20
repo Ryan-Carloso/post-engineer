@@ -42,6 +42,7 @@ const DESTRUCTIVE_TOOLS = [
   'scripts_write',
   'pipeline_posts_write',
   'prompts_write',
+  'experiments_write',
   'publish_video',
   'live_write',
 ];

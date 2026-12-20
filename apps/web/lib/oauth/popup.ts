@@ -8,15 +8,26 @@ export type OAuthErrorCode =
   | 'popup-closed'
   | 'oauth-failed';
 
+export interface OAuthPopupDiagnostics {
+  elapsed_ms: number;
+  flow_id_present: boolean;
+  mirror_present: boolean;
+  mirror_flow_match: boolean;
+  mirror_fresh: boolean;
+  mirror_payload_type: string | null;
+}
+
 export class OAuthError extends Error {
   readonly code: OAuthErrorCode;
   readonly detail?: string;
+  readonly diagnostics?: OAuthPopupDiagnostics;
 
-  constructor(code: OAuthErrorCode, detail?: string) {
+  constructor(code: OAuthErrorCode, detail?: string, diagnostics?: OAuthPopupDiagnostics) {
     super(code);
     this.name = 'OAuthError';
     this.code = code;
     this.detail = detail;
+    this.diagnostics = diagnostics;
   }
 }
 
@@ -104,6 +115,14 @@ interface StoredOAuthPopupResult {
 
 type OAuthPopupOutcome = { ok: true } | { ok: false; error?: string };
 
+const CLOSED_POLL_MS = 250;
+const CLOSED_GRACE_MS = 2000;
+
+interface MirrorSnapshot {
+  present: boolean;
+  stored: StoredOAuthPopupResult | null;
+}
+
 export function waitForOAuthPopup(
   popup: Window,
   options: {
@@ -115,6 +134,7 @@ export function waitForOAuthPopup(
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let settled = false;
+    let closedAt: number | null = null;
     const startedAt = Date.now();
 
     function cleanup(): void {
@@ -123,22 +143,41 @@ export function waitForOAuthPopup(
       window.removeEventListener('storage', handleStorageMirror);
     }
 
-    function settle(outcome: OAuthPopupOutcome): void {
+    function diagnostics(snapshot: MirrorSnapshot): OAuthPopupDiagnostics {
+      const stored = snapshot.stored;
+      const payloadType = stored?.payload?.type;
+      const elapsed_ms = Date.now() - startedAt;
+      const flow_id_present = Boolean(options.flowId);
+      const mirror_present = snapshot.present;
+      const mirror_flow_match = Boolean(options.flowId) && stored?.flowId === options.flowId;
+      const mirror_fresh = typeof stored?.at === 'number' && stored.at >= startedAt;
+      const mirror_payload_type = typeof payloadType === 'string' ? payloadType : null;
+      return {
+        elapsed_ms,
+        flow_id_present,
+        mirror_present,
+        mirror_flow_match,
+        mirror_fresh,
+        mirror_payload_type,
+      };
+    }
+
+    function settle(outcome: OAuthPopupOutcome, snapshot?: MirrorSnapshot): void {
       if (settled) return;
       settled = true;
       cleanup();
       popup.close();
       if (outcome.ok) resolve();
-      else reject(new OAuthError('oauth-failed', outcome.error));
+      else reject(new OAuthError('oauth-failed', outcome.error, diagnostics(snapshot ?? readMirror())));
     }
 
-    function handlePayload(message: OAuthPopupMessage | null): void {
+    function handlePayload(message: OAuthPopupMessage | null, snapshot?: MirrorSnapshot): void {
       if (!message || typeof message !== 'object') return;
       if (message.type === options.successType) {
         options.onSuccess?.(message);
-        settle({ ok: true });
+        settle({ ok: true }, snapshot);
       } else if (message.type === options.errorType) {
-        settle({ ok: false, error: message.error });
+        settle({ ok: false, error: message.error }, snapshot);
       }
     }
 
@@ -148,29 +187,56 @@ export function waitForOAuthPopup(
       handlePayload(event.data as OAuthPopupMessage | null);
     }
 
+    function parseMirror(raw: string | null): MirrorSnapshot {
+      if (typeof raw !== 'string') return { present: false, stored: null };
+      try {
+        const stored = JSON.parse(raw) as StoredOAuthPopupResult;
+        if (!stored || typeof stored !== 'object') return { present: true, stored: null };
+        return { present: true, stored };
+      } catch {
+        return { present: true, stored: null };
+      }
+    }
+
+    function readMirror(): MirrorSnapshot {
+      try {
+        return parseMirror(window.localStorage?.getItem(OAUTH_POPUP_RESULT_STORAGE_KEY) ?? null);
+      } catch {
+        return { present: false, stored: null };
+      }
+    }
+
+    function settleFromMirror(snapshot: MirrorSnapshot): boolean {
+      const stored = snapshot.stored;
+      if (!stored) return false;
+      if (!options.flowId || stored.flowId !== options.flowId) return false;
+      if (typeof stored.at !== 'number' || stored.at < startedAt) return false;
+      const payload = stored.payload ?? null;
+      if (!payload || (payload.type !== options.successType && payload.type !== options.errorType)) {
+        return false;
+      }
+      handlePayload(payload, snapshot);
+      return settled;
+    }
+
     function handleStorageMirror(event: StorageEvent): void {
       if (settled) return;
       if (event.key !== OAUTH_POPUP_RESULT_STORAGE_KEY || typeof event.newValue !== 'string') return;
-      let stored: StoredOAuthPopupResult;
-      try {
-        stored = JSON.parse(event.newValue) as StoredOAuthPopupResult;
-      } catch {
-        return;
-      }
-      if (!stored || typeof stored !== 'object') return;
-      if (!options.flowId || stored.flowId !== options.flowId) return;
-      if (typeof stored.at !== 'number' || stored.at < startedAt) return;
-      handlePayload(stored.payload ?? null);
+      settleFromMirror(parseMirror(event.newValue));
     }
 
     const checkClosed = setInterval(() => {
-      if (settled) return;
-      if (popup.closed) {
+      if (settled || !popup.closed) return;
+      const now = Date.now();
+      if (closedAt === null) closedAt = now;
+      const snapshot = readMirror();
+      if (settleFromMirror(snapshot)) return;
+      if (now - closedAt >= CLOSED_GRACE_MS) {
         settled = true;
         cleanup();
-        reject(new OAuthError('popup-closed'));
+        reject(new OAuthError('popup-closed', undefined, diagnostics(snapshot)));
       }
-    }, 1000);
+    }, CLOSED_POLL_MS);
 
     window.addEventListener('message', handleMessage);
     window.addEventListener('storage', handleStorageMirror);

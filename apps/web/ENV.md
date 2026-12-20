@@ -68,6 +68,8 @@ descriptions live here, not in `.env.example`.
 | `E2E_FAKE_NETWORKS_PORT` | Cypress only. Port of that fake network server. Defaults to 3457. |
 | `RESEND_API_KEY` | Optional. Resend API key for owner failure email. Mail stays off when this is empty. |
 | `ACCOUNT_BREAK_FROM` | Optional. From address for that owner email. Used with RESEND_API_KEY. |
+| `THREESPEAK_EMBED_API_KEY` | Required for 3Speak uploads. API key for the 3Speak embed upload service (`embed2.3speak.tv`). Connecting a Hive account validates the posting key on chain and does not need it. |
+| `THREESPEAK_EMBED_API_URL` | Optional. Base URL of the 3Speak embed upload service. Defaults to https://embed2.3speak.tv. |
 
 ## Native scheduling E2E (fake networks)
 

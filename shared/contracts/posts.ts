@@ -4,6 +4,7 @@ import { defineEndpoint } from './endpoint.js';
 import { FirstCommentWarningSchema } from './first-comment.js';
 import { LiveCountSchema, MetricsRowSchema, METRICS_WINDOWS } from './metrics.js';
 import { NATIVE_PROVIDERS, SOCIAL_PROVIDERS } from './providers.js';
+import { PostThumbnailTagsSchema } from './thumbnail-tags.js';
 
 const NATIVE_STATUSES = ['scheduled', 'out_of_sync', 'confirmed', 'cancelled', 'unknown'] as const;
 
@@ -70,6 +71,7 @@ const SlotPostSchema = z.object({
   postUrl: z.string().nullable(),
   media: SlotMediaSchema.nullable().optional(),
   customThumbnailUrl: z.string().nullable().optional(),
+  thumbnailTags: PostThumbnailTagsSchema.nullable().optional(),
   retry: z.enum(['available', 'media_expired']).nullable(),
   dispatch: SlotDispatchSchema.optional(),
 });

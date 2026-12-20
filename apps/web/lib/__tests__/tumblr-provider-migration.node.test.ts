@@ -7,7 +7,7 @@ import { REQUIRED_COLUMNS } from '@/lib/schema-expectations.gen';
 
 const repoRoot = findRepoRoot(import.meta.url);
 const sql = readFileSync(
-  join(repoRoot, 'supabase', 'migrations', '147_tumblr-provider.sql'),
+  join(repoRoot, 'supabase', 'migrations', '152_tumblr-provider.sql'),
   'utf8',
 );
 const readme = readFileSync(join(repoRoot, 'supabase', 'README.md'), 'utf8');
@@ -33,7 +33,7 @@ function functionBody(name: string): string {
   return flat.slice(start);
 }
 
-describe('147_tumblr-provider.sql', () => {
+describe('152_tumblr-provider.sql', () => {
   it('adds the tumblr account collection and pending OAuth columns', () => {
     expect(flat).toContain('add column if not exists tumblr_account_ids text[] not null default \'{}\'');
     expect(flat).toContain('add column if not exists pending_tokens text');
@@ -81,7 +81,7 @@ describe('147_tumblr-provider.sql', () => {
   });
 
   it('is listed in supabase/README.md', () => {
-    expect(readme).toContain('147_tumblr-provider.sql');
+    expect(readme).toContain('152_tumblr-provider.sql');
   });
 });
 

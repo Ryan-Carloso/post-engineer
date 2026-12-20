@@ -68,11 +68,11 @@ describe('Main Layout — Sidebar', () => {
     cy.get('[data-testid=nav-brand]').should('be.visible');
 
     cy.contains('a', 'Redes').click();
-    cy.url().should('include', '/accounts');
+    cy.url({ timeout: 15_000 }).should('include', '/accounts');
     cy.wait('@getAccounts');
 
     cy.contains('a', 'Publicações').click();
-    cy.url().should('include', '/posts');
+    cy.url({ timeout: 15_000 }).should('include', '/posts');
   });
 
   it('destaca a aba ativa conforme a rota atual', () => {

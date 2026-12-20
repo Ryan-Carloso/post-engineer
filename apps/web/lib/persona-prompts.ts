@@ -25,6 +25,12 @@ export type PromptPersonaWriteOutcome =
   | { kind: 'not_found' }
   | { kind: 'unknown_persona' };
 
+export async function listPromptIdsForPersona(db: Db, personaId: string): Promise<string[]> {
+  const { data, error } = await db.from('persona_prompts').select('prompt_id').eq('persona_id', personaId);
+  if (error !== null) throw new PersonaPromptStoreError('list persona prompt ids', error);
+  return data.map((row) => row.prompt_id);
+}
+
 export async function listPromptPersonas(db: Db, promptId: string, ownerId: string): Promise<PromptPersona[]> {
   const { data: personas, error: personasError } = await db
     .from('personas')
