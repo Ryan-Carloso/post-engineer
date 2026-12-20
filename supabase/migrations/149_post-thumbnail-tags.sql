@@ -83,6 +83,12 @@ begin
       set tags = excluded.tags, source = excluded.source, updated_at = excluded.updated_at
       where t.user_id = excluded.user_id and (excluded.source = 'owner' or t.source = 'agent')
     returning t.tags, t.source, t.updated_at;
+  if not found and exists (
+    select 1 from public.post_thumbnail_tags t
+    where t.scheduled_post_id = p_post_id and t.user_id <> p_user_id
+  ) then
+    raise exception 'post not found' using errcode = 'PT404';
+  end if;
 end;
 $$;
 

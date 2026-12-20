@@ -96,6 +96,20 @@ select pg_temp.expect_state(
   $$select pg_temp.set_tags('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '40000000-0000-0000-0000-000000000002', pg_temp.tags('persona', 'happy', 'red'), 'owner')$$,
   'PT404', 'a post of another user is not found');
 
+update public.post_thumbnail_tags set user_id = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
+  where scheduled_post_id = '40000000-0000-0000-0000-000000000001';
+
+select pg_temp.expect_state(
+  $$select pg_temp.set_tags('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '40000000-0000-0000-0000-000000000001', pg_temp.tags('persona', 'happy', 'red'), 'owner')$$,
+  'PT404', 'tags stored under another user are not found rather than owner set');
+
+select pg_temp.expect_value(
+  $$select source || '/' || (tags->>'background') || '/' || user_id from public.post_thumbnail_tags where scheduled_post_id = '40000000-0000-0000-0000-000000000001'$$,
+  'owner/yellow/cccccccc-cccc-cccc-cccc-cccccccccccc', 'tags stored under another user stay untouched');
+
+update public.post_thumbnail_tags set user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+  where scheduled_post_id = '40000000-0000-0000-0000-000000000001';
+
 select pg_temp.expect_state(
   $$select pg_temp.set_tags('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '40000000-0000-0000-0000-000000000001', pg_temp.tags('persona', 'happy', 'red'), 'bot')$$,
   'PT400', 'an unknown source is refused');
