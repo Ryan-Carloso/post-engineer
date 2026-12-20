@@ -250,6 +250,7 @@ describe('PUT /api/persona/bible', () => {
     ['a multi-line reason', { personaId: PERSONA_ID, bible: BIBLE, reason: 'a\nb' }, 'reason'],
     ['a too long reason', { personaId: PERSONA_ID, bible: BIBLE, reason: 'x'.repeat(PERSONA_BIBLE_REASON_MAX_LENGTH + 1) }, 'reason'],
     ['a reason on a clear', { personaId: PERSONA_ID, bible: null, reason: 'start over' }, 'reason'],
+    ['a reason on a version-only clear', { personaId: PERSONA_ID, bible: { version: 1 }, reason: 'start over' }, 'reason'],
   ])('answers 400 for %s', async (_label, body, field) => {
     const { saves } = setup();
     const res = await PUT(putRequest(body));
