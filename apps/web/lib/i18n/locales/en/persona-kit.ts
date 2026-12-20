@@ -4,6 +4,7 @@ export const personaKitStrings = {
     stepIdentidade: 'Identity',
     stepPersonalidade: 'Personality',
     stepRoteiros: 'Scripts',
+    stepPrompts: 'Prompts',
     stepPipeline: 'Pipeline',
     stepContas: 'Accounts',
     stepResultados: 'Results',
@@ -17,7 +18,7 @@ export const personaKitStrings = {
     descIdentidade: 'Name, photo, identity card and memory.',
     descPersonalidade: 'Voice, audience and pillars.',
     descRoteiros: 'Scripts of this persona.',
+    descPrompts: 'Prompts of this persona and steps suggested in the pipeline.',
     notFound: 'Persona not found.',
-    openPrompts: 'Open prompts',
   },
 };

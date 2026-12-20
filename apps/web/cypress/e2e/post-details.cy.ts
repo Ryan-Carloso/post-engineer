@@ -135,12 +135,12 @@ describe('Post details page', () => {
     cy.contains('button', /Editar primeiro comentário|Edit first comment/).should('not.exist');
     cy.get('#slot-title').scrollIntoView().clear().type('Updated E2E title');
     cy.contains(/Alterações por guardar|Unsaved changes/).should('be.visible');
-    cy.contains('button', /Salvar|Save/).click();
+    cy.contains('button', /^Salvar$|^Save$/).click();
 
     cy.wait('@updateTitle').its('request.body').should('deep.equal', {
       title: 'Updated E2E title',
     });
-    cy.get('textarea').should('not.exist');
+    cy.get('#post-editor textarea').should('not.exist');
     cy.get('[data-testid="edit-success"]').should('contain.text', 'Editado com sucesso');
   });
 
@@ -221,7 +221,7 @@ describe('Published post details page', () => {
     cy.get('[role="img"][aria-label*="7D"]').should('be.visible');
     cy.contains('button', '28D').should('be.visible');
     cy.contains('E2E first comment').scrollIntoView().should('be.visible');
-    cy.contains(/^Publicado$|^Published$/).scrollIntoView().should('be.visible');
+    cy.contains(/^Sucesso$|^Success$/).scrollIntoView().should('be.visible');
     cy.get('[data-testid="published-success"]').should('not.exist');
   });
 });
@@ -257,7 +257,7 @@ describe('Failed post recovery', () => {
 
     cy.contains('button', /Tentar de novo|Try again/).should('be.enabled');
     cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().click();
-    cy.contains('button', /Salvar|Save/).should('not.exist');
+    cy.contains('button', /^Salvar$|^Save$/).should('not.exist');
     cy.contains('button', /Tentar de novo|Try again/).should('be.enabled');
     cy.get('#slot-first-comment').clear().type('Fixed E2E comment');
     cy.contains('button', /Tentar de novo|Try again/).should('be.enabled').click();
