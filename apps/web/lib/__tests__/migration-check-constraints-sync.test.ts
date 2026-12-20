@@ -24,7 +24,16 @@ import {
   POST_CAPTION_RETRY_STATUSES,
   POST_CAPTION_STATUSES,
 } from '@/lib/post-captions/caption-schedule';
-import { THUMBNAIL_TAG_SOURCES } from '@/lib/contracts/thumbnail-tags';
+import { THUMBNAIL_TAG_KEYS, THUMBNAIL_TAG_SOURCES } from '@/lib/contracts/thumbnail-tags';
+import {
+  EXPERIMENT_ARMS,
+  EXPERIMENT_METRIC_BY_VARIABLE,
+  EXPERIMENT_METRICS,
+  EXPERIMENT_PROVIDER,
+  EXPERIMENT_STATUSES,
+  EXPERIMENT_STOPPERS,
+  EXPERIMENT_VARIABLES,
+} from '@/lib/contracts/experiment-tests';
 import { LIVE_DESTINATION_STATUSES, LIVE_SESSION_STATUSES } from '@/lib/contracts/live';
 import { ACCOUNT_PROVIDERS, LIVE_PROVIDERS } from '@/lib/contracts/providers';
 
@@ -78,6 +87,16 @@ const EXPECTED: Record<string, readonly string[]> = {
   post_captions_retry_check: POST_CAPTION_RETRY_STATUSES,
   post_captions_video_id_check: POST_CAPTION_NO_VIDEO_STATUSES,
   post_thumbnail_tags_source_check: THUMBNAIL_TAG_SOURCES,
+  experiments_provider_check: [EXPERIMENT_PROVIDER],
+  experiments_variable_check: EXPERIMENT_VARIABLES,
+  experiments_metric_check: EXPERIMENT_METRICS,
+  experiments_variable_metric_check: Object.entries(EXPERIMENT_METRIC_BY_VARIABLE).flatMap(([variable, metric]) => (metric === 'views_lift' ? [variable] : [])),
+  experiments_status_check: EXPERIMENT_STATUSES,
+  experiments_lifecycle_check: ['queued', 'awaiting_owner'],
+  experiments_stopped_by_check: EXPERIMENT_STOPPERS,
+  experiments_result_check: ['finished'],
+  experiments_thumbnail_tag_check: THUMBNAIL_TAG_KEYS,
+  experiment_assignments_arm_check: EXPERIMENT_ARMS,
   video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
   persona_pipeline_items_status_check: PIPELINE_ITEM_STATUSES,
   social_accounts_provider_check: ACCOUNT_PROVIDERS,

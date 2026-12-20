@@ -130,6 +130,10 @@ POST   /api/pipeline/items                                    enqueue an item on
 POST   /api/pipeline/claim                                    claim the next pipeline item at a node
 POST   /api/pipeline/submit                                   submit a claimed pipeline item
 GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
+GET    /api/experiments/tests                                 list a persona's A/B tests with their status and result (?personaId=<uuid>)
+POST   /api/experiments/tests                                 queue an A/B test of one variable on one YouTube account of a persona
+POST   /api/experiments/tests/next-variant                    pick the test variant of the next post (null when no test needs it)
+POST   /api/experiments/tests/{id}/stop                       stop a queued or running test; the next queued one starts
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt
 POST   /api/prompts                                           create prompt

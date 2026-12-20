@@ -50,7 +50,7 @@
 
 ## MCP tools
 
-25 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool only reads or only writes: a name ending in _write changes something.
+26 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool only reads or only writes: a name ending in _write changes something.
 
 - Publishing: `publish_video` (`from_file`, `create_upload`, `complete_upload`, `publish_upload`,
   `publish_existing`): a video or an image you made elsewhere, now or at a scheduled time.
@@ -67,7 +67,9 @@
   `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native`).
   A cancel is previewed first and only cancels with the token the preview returned.
 - Posts and measurement: `posts` (`list`, `get`), each post carrying its id, publish time and upload id;
-  `insights` (`post_metrics`, `last_day`, `retention_curve`, `publish_failures`), `experiments` (`results`).
+  `insights` (`post_metrics`, `last_day`, `retention_curve`, `publish_failures`), `experiments` (`results`, `tests`).
+- A/B tests: `experiments_write` (`queue`, `next_variant`, `stop`). One test runs per persona and YouTube
+  account; before each post the server picks its variant, and the test ends by itself once measured.
 - Prompt library: `prompts` (`list`, `get`, `versions`, `personas`), `prompts_write` (`create`, `update`,
   `delete`, `restore`, `link_personas`).
 - Scripts: `scripts` (`list`, `get`), `scripts_write` (`create`, `next`, `release`). A prompt

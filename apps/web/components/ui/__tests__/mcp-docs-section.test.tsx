@@ -83,7 +83,7 @@ describe('McpDocsSection', () => {
     expect(within(tools).getByText('Available tools').closest('summary')).not.toBeNull();
   });
 
-  it('renders the tools grid with the 25 tools and the actions of each', () => {
+  it('renders the tools grid with the 26 tools and the actions of each', () => {
     render(<McpDocsSection />);
 
     const grid = screen.getByTestId('mcp-tools-grid');
@@ -109,6 +109,7 @@ describe('McpDocsSection', () => {
       'scripts',
       'scripts_write',
       'experiments',
+      'experiments_write',
       'prompts',
       'prompts_write',
       'pipeline_posts',
@@ -135,7 +136,8 @@ describe('McpDocsSection', () => {
       insights: 'post_metrics · last_day · retention_curve · publish_failures',
       scripts: 'list · get',
       scripts_write: 'create · next · release',
-      experiments: 'results',
+      experiments: 'results · tests',
+      experiments_write: 'queue · next_variant · stop',
       prompts: 'list · get · versions · personas',
       prompts_write: 'create · update · delete · restore · link_personas',
       pipeline_posts: 'queue',

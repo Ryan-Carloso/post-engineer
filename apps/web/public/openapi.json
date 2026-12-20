@@ -1852,6 +1852,11 @@
                     "format": "uuid",
                     "description": "YouTube only, with media.kind upload: a completed JPEG or PNG upload (at most 2 MB) set as the custom thumbnail once the video is live. Rejected with 400 when youtube is not in publishing.providers. Single use like the video: 409 when another post already holds it, and it is removed after the post publishes (kept with the video while a failed post can be retried). YouTube needs a verified channel for custom thumbnails: when it refuses, the video stays live and the account result carries a THUMBNAIL_CHANNEL_UNVERIFIED or THUMBNAIL_FAILED warnings code."
                   },
+                  "experimentAssignmentId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "mode scheduled, YouTube only: the assignmentId from POST /api/experiments/tests/next-variant. It must belong to the running test of this persona and one of the YouTube accounts of the post: 404 unknown, 409 when the test ended or another post already carries it."
+                  },
                   "idempotencyKey": {
                     "type": "string",
                     "description": "Retry with the same key: scheduled replays the schedule, asap replays the recorded posts per account."
@@ -12165,6 +12170,1458 @@
           }
         ],
         "description": "Mint a fresh single-use pairing code for the local runner, invalidating the previous one."
+      }
+    },
+    "/api/experiments/tests": {
+      "get": {
+        "operationId": "get_experiments_tests",
+        "summary": "experiments tests",
+        "tags": [
+          "experiments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "personaId": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "variable": {
+                            "type": "string",
+                            "enum": [
+                              "hook",
+                              "thumbnail",
+                              "title"
+                            ]
+                          },
+                          "metric": {
+                            "type": "string",
+                            "enum": [
+                              "retention",
+                              "views_lift"
+                            ]
+                          },
+                          "hypothesis": {
+                            "type": "string"
+                          },
+                          "variantA": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "description"
+                            ]
+                          },
+                          "variantB": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "description"
+                            ]
+                          },
+                          "thumbnailTag": {
+                            "type": "string",
+                            "enum": [
+                              "face",
+                              "expression",
+                              "text",
+                              "arrow",
+                              "xMark",
+                              "circle",
+                              "background"
+                            ],
+                            "nullable": true
+                          },
+                          "targetPerVariant": {
+                            "type": "integer"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "awaiting_owner",
+                              "running",
+                              "finished",
+                              "stopped"
+                            ]
+                          },
+                          "stoppedBy": {
+                            "type": "string",
+                            "enum": [
+                              "owner",
+                              "agent"
+                            ],
+                            "nullable": true
+                          },
+                          "queuePosition": {
+                            "type": "integer"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "startedAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "endedAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "result": {
+                            "type": "object",
+                            "properties": {
+                              "metric": {
+                                "type": "string",
+                                "enum": [
+                                  "retention",
+                                  "views_lift"
+                                ]
+                              },
+                              "window": {
+                                "type": "string"
+                              },
+                              "pairs": {
+                                "type": "integer"
+                              },
+                              "label": {
+                                "type": "string",
+                                "enum": [
+                                  "insufficient",
+                                  "no_signal",
+                                  "indicative",
+                                  "clear"
+                                ]
+                              },
+                              "leader": {
+                                "type": "string",
+                                "enum": [
+                                  "a",
+                                  "b"
+                                ],
+                                "nullable": true
+                              },
+                              "pValue": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "difference": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "Median of variant B minus median of variant A."
+                              },
+                              "arms": {
+                                "type": "object",
+                                "properties": {
+                                  "a": {
+                                    "type": "object",
+                                    "properties": {
+                                      "posts": {
+                                        "type": "integer"
+                                      },
+                                      "median": {
+                                        "type": "number",
+                                        "nullable": true
+                                      },
+                                      "lift": {
+                                        "type": "number",
+                                        "nullable": true
+                                      },
+                                      "pValue": {
+                                        "type": "number",
+                                        "nullable": true
+                                      },
+                                      "label": {
+                                        "type": "string",
+                                        "enum": [
+                                          "insufficient",
+                                          "no_signal",
+                                          "indicative",
+                                          "clear"
+                                        ]
+                                      },
+                                      "direction": {
+                                        "type": "string",
+                                        "enum": [
+                                          "above",
+                                          "below"
+                                        ],
+                                        "nullable": true
+                                      }
+                                    },
+                                    "required": [
+                                      "posts",
+                                      "median",
+                                      "lift",
+                                      "pValue",
+                                      "label",
+                                      "direction"
+                                    ]
+                                  },
+                                  "b": {
+                                    "type": "object",
+                                    "properties": {
+                                      "posts": {
+                                        "type": "integer"
+                                      },
+                                      "median": {
+                                        "type": "number",
+                                        "nullable": true
+                                      },
+                                      "lift": {
+                                        "type": "number",
+                                        "nullable": true
+                                      },
+                                      "pValue": {
+                                        "type": "number",
+                                        "nullable": true
+                                      },
+                                      "label": {
+                                        "type": "string",
+                                        "enum": [
+                                          "insufficient",
+                                          "no_signal",
+                                          "indicative",
+                                          "clear"
+                                        ]
+                                      },
+                                      "direction": {
+                                        "type": "string",
+                                        "enum": [
+                                          "above",
+                                          "below"
+                                        ],
+                                        "nullable": true
+                                      }
+                                    },
+                                    "required": [
+                                      "posts",
+                                      "median",
+                                      "lift",
+                                      "pValue",
+                                      "label",
+                                      "direction"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "a",
+                                  "b"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "metric",
+                              "window",
+                              "pairs",
+                              "label",
+                              "leader",
+                              "pValue",
+                              "difference",
+                              "arms"
+                            ],
+                            "nullable": true,
+                            "description": "Set once the test finished: the paired comparison of A and B and each variant against the account median."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "personaId",
+                          "provider",
+                          "accountId",
+                          "variable",
+                          "metric",
+                          "hypothesis",
+                          "variantA",
+                          "variantB",
+                          "thumbnailTag",
+                          "targetPerVariant",
+                          "status",
+                          "stoppedBy",
+                          "queuePosition",
+                          "createdAt",
+                          "startedAt",
+                          "endedAt",
+                          "result"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A persona-scoped API key that does not include this persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "personaId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Lists the A/B tests of a persona, newest first (at most 50): queued, running, finished with their result, and stopped."
+      },
+      "post": {
+        "operationId": "post_experiments_write_queue",
+        "summary": "experiments write queue",
+        "tags": [
+          "experiments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "test": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "personaId": {
+                          "type": "string"
+                        },
+                        "provider": {
+                          "type": "string"
+                        },
+                        "accountId": {
+                          "type": "string"
+                        },
+                        "variable": {
+                          "type": "string",
+                          "enum": [
+                            "hook",
+                            "thumbnail",
+                            "title"
+                          ]
+                        },
+                        "metric": {
+                          "type": "string",
+                          "enum": [
+                            "retention",
+                            "views_lift"
+                          ]
+                        },
+                        "hypothesis": {
+                          "type": "string"
+                        },
+                        "variantA": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "description"
+                          ]
+                        },
+                        "variantB": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "description"
+                          ]
+                        },
+                        "thumbnailTag": {
+                          "type": "string",
+                          "enum": [
+                            "face",
+                            "expression",
+                            "text",
+                            "arrow",
+                            "xMark",
+                            "circle",
+                            "background"
+                          ],
+                          "nullable": true
+                        },
+                        "targetPerVariant": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "awaiting_owner",
+                            "running",
+                            "finished",
+                            "stopped"
+                          ]
+                        },
+                        "stoppedBy": {
+                          "type": "string",
+                          "enum": [
+                            "owner",
+                            "agent"
+                          ],
+                          "nullable": true
+                        },
+                        "queuePosition": {
+                          "type": "integer"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "endedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string",
+                              "enum": [
+                                "retention",
+                                "views_lift"
+                              ]
+                            },
+                            "window": {
+                              "type": "string"
+                            },
+                            "pairs": {
+                              "type": "integer"
+                            },
+                            "label": {
+                              "type": "string",
+                              "enum": [
+                                "insufficient",
+                                "no_signal",
+                                "indicative",
+                                "clear"
+                              ]
+                            },
+                            "leader": {
+                              "type": "string",
+                              "enum": [
+                                "a",
+                                "b"
+                              ],
+                              "nullable": true
+                            },
+                            "pValue": {
+                              "type": "number",
+                              "nullable": true
+                            },
+                            "difference": {
+                              "type": "number",
+                              "nullable": true,
+                              "description": "Median of variant B minus median of variant A."
+                            },
+                            "arms": {
+                              "type": "object",
+                              "properties": {
+                                "a": {
+                                  "type": "object",
+                                  "properties": {
+                                    "posts": {
+                                      "type": "integer"
+                                    },
+                                    "median": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "lift": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "pValue": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "enum": [
+                                        "insufficient",
+                                        "no_signal",
+                                        "indicative",
+                                        "clear"
+                                      ]
+                                    },
+                                    "direction": {
+                                      "type": "string",
+                                      "enum": [
+                                        "above",
+                                        "below"
+                                      ],
+                                      "nullable": true
+                                    }
+                                  },
+                                  "required": [
+                                    "posts",
+                                    "median",
+                                    "lift",
+                                    "pValue",
+                                    "label",
+                                    "direction"
+                                  ]
+                                },
+                                "b": {
+                                  "type": "object",
+                                  "properties": {
+                                    "posts": {
+                                      "type": "integer"
+                                    },
+                                    "median": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "lift": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "pValue": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "enum": [
+                                        "insufficient",
+                                        "no_signal",
+                                        "indicative",
+                                        "clear"
+                                      ]
+                                    },
+                                    "direction": {
+                                      "type": "string",
+                                      "enum": [
+                                        "above",
+                                        "below"
+                                      ],
+                                      "nullable": true
+                                    }
+                                  },
+                                  "required": [
+                                    "posts",
+                                    "median",
+                                    "lift",
+                                    "pValue",
+                                    "label",
+                                    "direction"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "a",
+                                "b"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "window",
+                            "pairs",
+                            "label",
+                            "leader",
+                            "pValue",
+                            "difference",
+                            "arms"
+                          ],
+                          "nullable": true,
+                          "description": "Set once the test finished: the paired comparison of A and B and each variant against the account median."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "personaId",
+                        "provider",
+                        "accountId",
+                        "variable",
+                        "metric",
+                        "hypothesis",
+                        "variantA",
+                        "variantB",
+                        "thumbnailTag",
+                        "targetPerVariant",
+                        "status",
+                        "stoppedBy",
+                        "queuePosition",
+                        "createdAt",
+                        "startedAt",
+                        "endedAt",
+                        "result"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, or accountId is not a YouTube publishing account of the persona (VALIDATION_FAILED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A persona-scoped API key that does not include this persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Persona not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The test queue of this persona and account is full (EXPERIMENT_QUEUE_FULL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "personaId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The YouTube channel id the persona publishes to."
+                  },
+                  "variable": {
+                    "type": "string",
+                    "enum": [
+                      "hook",
+                      "thumbnail",
+                      "title"
+                    ]
+                  },
+                  "hypothesis": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "variantA": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "description": "What to do for this variant."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "variantB": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "description": "What to do for this variant."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "targetPerVariant": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 20,
+                    "description": "Posts per variant; 10 recommended."
+                  },
+                  "thumbnailTag": {
+                    "type": "string",
+                    "enum": [
+                      "face",
+                      "expression",
+                      "text",
+                      "arrow",
+                      "xMark",
+                      "circle",
+                      "background"
+                    ],
+                    "description": "Thumbnail tests only: the thumbnail tag that differs between the variants."
+                  }
+                },
+                "required": [
+                  "personaId",
+                  "accountId",
+                  "variable",
+                  "hypothesis",
+                  "variantA",
+                  "variantB",
+                  "targetPerVariant"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Queues an A/B test of one variable on one YouTube publishing account of the persona. It starts at once when no test runs there, otherwise when the running one ends. A hook test is scored on retention, a thumbnail or title test on views lift against the account median, both on the 7d window."
+      }
+    },
+    "/api/experiments/tests/next-variant": {
+      "post": {
+        "operationId": "post_experiments_write_next_variant",
+        "summary": "experiments write next variant",
+        "tags": [
+          "experiments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "assignment": {
+                      "type": "object",
+                      "properties": {
+                        "assignmentId": {
+                          "type": "string",
+                          "description": "Pass it as experimentAssignmentId when you schedule the post."
+                        },
+                        "experimentId": {
+                          "type": "string"
+                        },
+                        "variable": {
+                          "type": "string",
+                          "enum": [
+                            "hook",
+                            "thumbnail",
+                            "title"
+                          ]
+                        },
+                        "arm": {
+                          "type": "string",
+                          "enum": [
+                            "a",
+                            "b"
+                          ]
+                        },
+                        "armIndex": {
+                          "type": "integer"
+                        },
+                        "variant": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "description"
+                          ]
+                        },
+                        "thumbnailTag": {
+                          "type": "string",
+                          "enum": [
+                            "face",
+                            "expression",
+                            "text",
+                            "arrow",
+                            "xMark",
+                            "circle",
+                            "background"
+                          ],
+                          "nullable": true
+                        },
+                        "expiresAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "assignmentId",
+                        "experimentId",
+                        "variable",
+                        "arm",
+                        "armIndex",
+                        "variant",
+                        "thumbnailTag",
+                        "expiresAt"
+                      ],
+                      "nullable": true,
+                      "description": "null when no test runs for this persona and account or both variants already have their posts: publish without a test."
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, or accountId is not a YouTube publishing account of the persona (VALIDATION_FAILED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A persona-scoped API key that does not include this persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Persona not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "personaId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The YouTube channel id the persona publishes to."
+                  }
+                },
+                "required": [
+                  "personaId",
+                  "accountId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Picks the variant of the next post of the persona on that account. The server alternates the variants so both stay balanced and holds the assignment for 48 hours; make the post as the variant says and schedule it with experimentAssignmentId."
+      }
+    },
+    "/api/experiments/tests/{id}/stop": {
+      "post": {
+        "operationId": "post_experiments_write_stop",
+        "summary": "experiments write stop",
+        "tags": [
+          "experiments"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "test": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "personaId": {
+                          "type": "string"
+                        },
+                        "provider": {
+                          "type": "string"
+                        },
+                        "accountId": {
+                          "type": "string"
+                        },
+                        "variable": {
+                          "type": "string",
+                          "enum": [
+                            "hook",
+                            "thumbnail",
+                            "title"
+                          ]
+                        },
+                        "metric": {
+                          "type": "string",
+                          "enum": [
+                            "retention",
+                            "views_lift"
+                          ]
+                        },
+                        "hypothesis": {
+                          "type": "string"
+                        },
+                        "variantA": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "description"
+                          ]
+                        },
+                        "variantB": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "description"
+                          ]
+                        },
+                        "thumbnailTag": {
+                          "type": "string",
+                          "enum": [
+                            "face",
+                            "expression",
+                            "text",
+                            "arrow",
+                            "xMark",
+                            "circle",
+                            "background"
+                          ],
+                          "nullable": true
+                        },
+                        "targetPerVariant": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "awaiting_owner",
+                            "running",
+                            "finished",
+                            "stopped"
+                          ]
+                        },
+                        "stoppedBy": {
+                          "type": "string",
+                          "enum": [
+                            "owner",
+                            "agent"
+                          ],
+                          "nullable": true
+                        },
+                        "queuePosition": {
+                          "type": "integer"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "endedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string",
+                              "enum": [
+                                "retention",
+                                "views_lift"
+                              ]
+                            },
+                            "window": {
+                              "type": "string"
+                            },
+                            "pairs": {
+                              "type": "integer"
+                            },
+                            "label": {
+                              "type": "string",
+                              "enum": [
+                                "insufficient",
+                                "no_signal",
+                                "indicative",
+                                "clear"
+                              ]
+                            },
+                            "leader": {
+                              "type": "string",
+                              "enum": [
+                                "a",
+                                "b"
+                              ],
+                              "nullable": true
+                            },
+                            "pValue": {
+                              "type": "number",
+                              "nullable": true
+                            },
+                            "difference": {
+                              "type": "number",
+                              "nullable": true,
+                              "description": "Median of variant B minus median of variant A."
+                            },
+                            "arms": {
+                              "type": "object",
+                              "properties": {
+                                "a": {
+                                  "type": "object",
+                                  "properties": {
+                                    "posts": {
+                                      "type": "integer"
+                                    },
+                                    "median": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "lift": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "pValue": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "enum": [
+                                        "insufficient",
+                                        "no_signal",
+                                        "indicative",
+                                        "clear"
+                                      ]
+                                    },
+                                    "direction": {
+                                      "type": "string",
+                                      "enum": [
+                                        "above",
+                                        "below"
+                                      ],
+                                      "nullable": true
+                                    }
+                                  },
+                                  "required": [
+                                    "posts",
+                                    "median",
+                                    "lift",
+                                    "pValue",
+                                    "label",
+                                    "direction"
+                                  ]
+                                },
+                                "b": {
+                                  "type": "object",
+                                  "properties": {
+                                    "posts": {
+                                      "type": "integer"
+                                    },
+                                    "median": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "lift": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "pValue": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "enum": [
+                                        "insufficient",
+                                        "no_signal",
+                                        "indicative",
+                                        "clear"
+                                      ]
+                                    },
+                                    "direction": {
+                                      "type": "string",
+                                      "enum": [
+                                        "above",
+                                        "below"
+                                      ],
+                                      "nullable": true
+                                    }
+                                  },
+                                  "required": [
+                                    "posts",
+                                    "median",
+                                    "lift",
+                                    "pValue",
+                                    "label",
+                                    "direction"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "a",
+                                "b"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "window",
+                            "pairs",
+                            "label",
+                            "leader",
+                            "pValue",
+                            "difference",
+                            "arms"
+                          ],
+                          "nullable": true,
+                          "description": "Set once the test finished: the paired comparison of A and B and each variant against the account median."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "personaId",
+                        "provider",
+                        "accountId",
+                        "variable",
+                        "metric",
+                        "hypothesis",
+                        "variantA",
+                        "variantB",
+                        "thumbnailTag",
+                        "targetPerVariant",
+                        "status",
+                        "stoppedBy",
+                        "queuePosition",
+                        "createdAt",
+                        "startedAt",
+                        "endedAt",
+                        "result"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such test, or a persona-scoped API key whose scope does not hold the test persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The test already ended (EXPERIMENT_ENDED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Stops a queued or running test; the next queued test of that persona and account starts. A browser session stops it as the owner, an API key or OAuth caller as the agent."
       }
     }
   }

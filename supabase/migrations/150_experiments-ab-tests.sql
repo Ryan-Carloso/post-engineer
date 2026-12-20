@@ -127,10 +127,12 @@ begin
 end $$;
 
 revoke all on table public.experiments from public;
-revoke all on table public.experiments from anon, authenticated;
+revoke all on table public.experiments from anon;
+revoke all on table public.experiments from authenticated;
 grant select on table public.experiments to authenticated;
 revoke all on table public.experiment_assignments from public;
-revoke all on table public.experiment_assignments from anon, authenticated;
+revoke all on table public.experiment_assignments from anon;
+revoke all on table public.experiment_assignments from authenticated;
 grant select on table public.experiment_assignments to authenticated;
 
 create or replace function public.experiment_lock_key(p_persona_id uuid, p_provider text, p_account_id text)
@@ -146,7 +148,6 @@ create or replace function public.experiment_start_next(p_persona_id uuid, p_pro
 returns void
 language plpgsql
 volatile
-security definer
 set search_path = public
 as $$
 begin
@@ -375,14 +376,26 @@ alter function public.assign_experiment_variant(uuid, uuid, text, text, integer)
 alter function public.stop_experiment(uuid, uuid, text) set statement_timeout = '30s';
 alter function public.finish_experiment(uuid, uuid, jsonb) set statement_timeout = '30s';
 
-revoke execute on function public.experiment_lock_key(uuid, text, text) from public, anon, authenticated;
-revoke execute on function public.experiment_start_next(uuid, text, text) from public, anon, authenticated;
+revoke execute on function public.experiment_lock_key(uuid, text, text) from public;
+revoke execute on function public.experiment_lock_key(uuid, text, text) from anon;
+revoke execute on function public.experiment_lock_key(uuid, text, text) from authenticated;
+revoke execute on function public.experiment_start_next(uuid, text, text) from public;
+revoke execute on function public.experiment_start_next(uuid, text, text) from anon;
+revoke execute on function public.experiment_start_next(uuid, text, text) from authenticated;
 
-revoke execute on function public.queue_experiment(uuid, uuid, text, text, text, text, text, text, text, text, text, text, integer, integer) from public, anon, authenticated;
+revoke execute on function public.queue_experiment(uuid, uuid, text, text, text, text, text, text, text, text, text, text, integer, integer) from public;
+revoke execute on function public.queue_experiment(uuid, uuid, text, text, text, text, text, text, text, text, text, text, integer, integer) from anon;
+revoke execute on function public.queue_experiment(uuid, uuid, text, text, text, text, text, text, text, text, text, text, integer, integer) from authenticated;
 grant execute on function public.queue_experiment(uuid, uuid, text, text, text, text, text, text, text, text, text, text, integer, integer) to service_role;
-revoke execute on function public.assign_experiment_variant(uuid, uuid, text, text, integer) from public, anon, authenticated;
+revoke execute on function public.assign_experiment_variant(uuid, uuid, text, text, integer) from public;
+revoke execute on function public.assign_experiment_variant(uuid, uuid, text, text, integer) from anon;
+revoke execute on function public.assign_experiment_variant(uuid, uuid, text, text, integer) from authenticated;
 grant execute on function public.assign_experiment_variant(uuid, uuid, text, text, integer) to service_role;
-revoke execute on function public.stop_experiment(uuid, uuid, text) from public, anon, authenticated;
+revoke execute on function public.stop_experiment(uuid, uuid, text) from public;
+revoke execute on function public.stop_experiment(uuid, uuid, text) from anon;
+revoke execute on function public.stop_experiment(uuid, uuid, text) from authenticated;
 grant execute on function public.stop_experiment(uuid, uuid, text) to service_role;
-revoke execute on function public.finish_experiment(uuid, uuid, jsonb) from public, anon, authenticated;
+revoke execute on function public.finish_experiment(uuid, uuid, jsonb) from public;
+revoke execute on function public.finish_experiment(uuid, uuid, jsonb) from anon;
+revoke execute on function public.finish_experiment(uuid, uuid, jsonb) from authenticated;
 grant execute on function public.finish_experiment(uuid, uuid, jsonb) to service_role;
