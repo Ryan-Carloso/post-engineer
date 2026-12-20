@@ -73,7 +73,7 @@ afterEach(() => {
 
 describe('persona bible proposals and history client', () => {
   it('sends a reason with the bible only when one is given', async () => {
-    const { api, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null } });
+    const { api, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null, version: null } });
     await setPersonaBible(api, MARIA, null, 'cleanup');
     expect(seen[0]?.body).toEqual({ personaId: MARIA, bible: null, reason: 'cleanup' });
   });
@@ -127,7 +127,7 @@ describe('persona_bible_write propose and persona_bible history', () => {
   });
 
   it('set passes the reason through', async () => {
-    const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null } });
+    const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null, version: null } });
     await call('persona_bible_write', { action: 'set', persona: MARIA, bible: null, reason: 'cleanup' });
     expect(seen.at(-1)?.body).toEqual({ personaId: MARIA, bible: null, reason: 'cleanup' });
   });
