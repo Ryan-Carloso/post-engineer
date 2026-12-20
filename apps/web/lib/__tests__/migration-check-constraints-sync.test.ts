@@ -18,6 +18,7 @@ import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
 import { PIPELINE_ITEM_STATUSES } from '@/lib/contracts/persona-pipeline';
 import { PRIVACY_STATUSES } from '@/lib/types';
 import { PERSONA_MEMORY_KINDS } from '@/lib/contracts/persona-memory';
+import { PERSONA_BIBLE_AUTHORS } from '@/lib/contracts/persona-bible';
 import { LIVE_DESTINATION_STATUSES, LIVE_SESSION_STATUSES } from '@/lib/contracts/live';
 import { ACCOUNT_PROVIDERS, LIVE_PROVIDERS } from '@/lib/contracts/providers';
 
@@ -66,6 +67,7 @@ function parseEnumChecks(): Map<string, EnumCheck> {
 
 const EXPECTED: Record<string, readonly string[]> = {
   persona_memories_kind_check: PERSONA_MEMORY_KINDS,
+  persona_bible_versions_author_check: PERSONA_BIBLE_AUTHORS,
   video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
   persona_pipeline_items_status_check: PIPELINE_ITEM_STATUSES,
   social_accounts_provider_check: ACCOUNT_PROVIDERS,

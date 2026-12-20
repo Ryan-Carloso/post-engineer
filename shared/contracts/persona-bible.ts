@@ -3,13 +3,17 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 
 import {
+  PERSONA_BIBLE_AUTHORS,
+  PERSONA_BIBLE_EVIDENCE_MAX_POSTS,
   PERSONA_BIBLE_ITEM_MAX_LENGTH,
   PERSONA_BIBLE_LIST_FIELDS,
   PERSONA_BIBLE_LIST_MAX_ITEMS,
   PERSONA_BIBLE_MAX_BYTES,
+  PERSONA_BIBLE_REASON_MAX_LENGTH,
   PERSONA_BIBLE_TEXT_FIELDS,
   PERSONA_BIBLE_TEXT_MAX_LENGTH,
   PERSONA_BIBLE_VERSION,
+  PERSONA_BIBLE_VERSIONS_MAX_LIMIT,
 } from './persona-bible-limits.js';
 
 export * from './persona-bible-limits.js';
@@ -84,15 +88,74 @@ export const GetPersonaBibleResponseSchema = z.object({
   bibleUpdatedAt: z.string().nullable(),
 });
 
-const SetPersonaBibleBodySchema = z.strictObject({
-  personaId: z.string().min(1),
-  bible: PersonaBibleSchema.nullable(),
-});
+export const PersonaBibleReasonSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(PERSONA_BIBLE_REASON_MAX_LENGTH)
+  .refine((value) => !hasControlCharacter(value, false), { message: 'must be a single line without control characters' });
+
+const SetPersonaBibleBodySchema = z
+  .strictObject({
+    personaId: z.string().min(1),
+    bible: PersonaBibleSchema.nullable(),
+    reason: PersonaBibleReasonSchema.optional(),
+  })
+  .refine((body) => body.reason === undefined || (body.bible !== null && !isPersonaBibleEmpty(body.bible)), {
+    message: 'a cleared bible takes no reason',
+    path: ['reason'],
+  });
 
 export const SetPersonaBibleResponseSchema = z.object({
   success: z.literal(true),
   bible: PersonaBibleSchema.nullable(),
   bibleUpdatedAt: z.string().nullable(),
+});
+
+export const SavedPersonaBibleResponseSchema = SetPersonaBibleResponseSchema.extend({
+  version: z.number().int().positive().nullable(),
+});
+
+const versionNumber = z.number().int().positive();
+
+export const PersonaBibleAuthorSchema = z.enum(PERSONA_BIBLE_AUTHORS);
+export type PersonaBibleAuthor = z.infer<typeof PersonaBibleAuthorSchema>;
+
+const PersonaBibleVersionSchema = z.object({
+  version: versionNumber,
+  author: PersonaBibleAuthorSchema,
+  reason: z.string().nullable(),
+  evidencePostIds: z.array(z.string()).min(1).max(PERSONA_BIBLE_EVIDENCE_MAX_POSTS).nullable(),
+  restoredFrom: versionNumber.nullable(),
+  createdAt: z.string(),
+  bible: PersonaBibleSchema,
+});
+
+export type PersonaBibleVersion = z.infer<typeof PersonaBibleVersionSchema>;
+
+export const ListPersonaBibleVersionsQuerySchema = z.strictObject({
+  personaId: z.string().min(1),
+  limit: z.coerce.number().int().min(1).max(PERSONA_BIBLE_VERSIONS_MAX_LIMIT).optional(),
+  before: z.coerce.number().int().min(2).optional(),
+});
+
+export const ListPersonaBibleVersionsResponseSchema = z.object({
+  success: z.literal(true),
+  versions: z.array(PersonaBibleVersionSchema),
+  nextBefore: versionNumber.nullable(),
+});
+
+export const RollbackPersonaBibleBodySchema = z.strictObject({
+  personaId: z.string().min(1),
+  version: versionNumber,
+});
+
+export const RollbackPersonaBibleResponseSchema = z.object({
+  success: z.literal(true),
+  bible: PersonaBibleSchema,
+  bibleUpdatedAt: z.string(),
+  version: versionNumber,
+  restoredFrom: versionNumber,
 });
 
 export const getPersonaBible = defineEndpoint({
@@ -105,5 +168,12 @@ export const setPersonaBible = defineEndpoint({
   method: 'PUT',
   path: '/api/persona/bible',
   body: SetPersonaBibleBodySchema,
-  response: SetPersonaBibleResponseSchema,
+  response: SavedPersonaBibleResponseSchema,
+});
+
+export const listPersonaBibleVersions = defineEndpoint({
+  method: 'GET',
+  path: '/api/persona/bible/versions',
+  query: ListPersonaBibleVersionsQuerySchema,
+  response: ListPersonaBibleVersionsResponseSchema,
 });

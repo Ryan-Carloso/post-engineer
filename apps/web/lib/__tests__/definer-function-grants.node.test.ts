@@ -154,6 +154,7 @@ describe('definer-function-grants', () => {
         'reset_post_metrics_windows',
         'retain_slot_media',
         'retry_failed_slot',
+        'save_persona_bible',
         'save_persona_pipeline',
         'revoke_access',
         'rotate_mcp_refresh_token',

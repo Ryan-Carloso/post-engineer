@@ -86,7 +86,7 @@ POST   /api/persona/photo-upload-url                          mint a signed uplo
 DELETE /api/persona                                           delete persona
 GET    /api/persona/delete-preview                            get persona delete preview
 GET    /api/persona/bible                                     read a persona's bible (who the persona is, tone, pillars)
-PUT    /api/persona/bible                                     replace a persona's bible (null clears it)
+PUT    /api/persona/bible                                     replace a persona's bible (null clears it; each save is a version)
 GET    /api/persona/context                                   read a persona's context pack (bible, memories, recent posts with metrics)
 GET    /api/persona/memory                                    list a persona's shared memories (pinned first)
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
@@ -146,8 +146,10 @@ POST   /api/live/{id}/pairing                                 mint a fresh singl
 
 Not in this list: session-only routes (OAuth callbacks, API key management,
 logout, GET /api/health, PUT /api/live/rumble-key), the pairing-code-only
-POST /api/live/pairing/exchange the local runner calls, and the public
-GET /api/version.
+POST /api/live/pairing/exchange the local runner calls, the public
+GET /api/version, and the web app's persona bible history
+(GET /api/persona/bible/versions) and owner-only rollback
+(POST /api/persona/bible/rollback).
 
 ================================================================================
 SOCIAL ACCOUNTS
