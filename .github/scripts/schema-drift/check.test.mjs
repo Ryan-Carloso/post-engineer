@@ -13,7 +13,7 @@ describe('parseExpectations', () => {
     const expected = parseExpectations(expectationsText);
     assert.ok('scheduled_posts' in expected);
     assert.ok(expected.scheduled_posts.includes('dispatch_set_at'));
-    assert.deepEqual(expected.oauth_states, ['code_verifier']);
+    assert.deepEqual(expected.oauth_states, ['code_verifier', 'encrypted_context']);
   });
 
   it('refuses a file it cannot read, instead of checking nothing', () => {
