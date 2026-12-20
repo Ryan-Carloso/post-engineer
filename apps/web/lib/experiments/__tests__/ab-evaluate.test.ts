@@ -56,7 +56,7 @@ describe('evaluateTest', () => {
     const withBaseline = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, BASELINE);
     const otherBaseline = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, { views: [400, 400, 400, 400, 400], retention: [] });
     expect(otherBaseline).toMatchObject({ label: withBaseline?.label, leader: withBaseline?.leader, pValue: withBaseline?.pValue, difference: withBaseline?.difference });
-    expect(otherBaseline?.arms.b.lift).toBe(0.52);
+    expect(otherBaseline?.arms.b).toMatchObject({ lift: 0.52 });
   });
 
   it('uses only the first target posts of each arm by publish time', () => {
