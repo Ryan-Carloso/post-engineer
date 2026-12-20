@@ -1,9 +1,9 @@
-import { pathToFileURL } from 'node:url';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { backfillFailed, BACKFILL_PHASES, runDispatchBackfill, type BackfillReport } from '@/lib/dispatch/backfill';
 import { isWakeupDispatch, readWakeupConfig } from '@/lib/dispatch/config';
 import { createWakeupClient, type WakeupClient } from '@/lib/dispatch/wakeup-client';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { runIfMain } from './run-main';
 
 export const USAGE = [
   'usage (from apps/web): node --experimental-transform-types --import ./scripts/ts-loader.mjs scripts/backfill-dispatch.ts [--dry-run] [--batch-size N]',
@@ -96,12 +96,4 @@ export async function main(
   return backfillFailed(report) ? 1 : 0;
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv.slice(2), process.env, console.log).then(
-    (code) => process.exit(code),
-    (error: unknown) => {
-      console.error(`${error instanceof Error ? error.message : String(error)}\n\n${USAGE}`);
-      process.exit(2);
-    },
-  );
-}
+runIfMain(import.meta.url, USAGE, (argv) => main(argv, process.env, console.log));

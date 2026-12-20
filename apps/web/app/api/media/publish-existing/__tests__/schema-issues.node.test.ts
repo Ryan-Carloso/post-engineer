@@ -75,6 +75,7 @@ describe('parsePublishExistingBody issues', () => {
     [{ promptVersionId: 'nope' }, 'promptVersionId must be a UUID.', 'promptVersionId'],
     [{ thumbnailUploadId: 'nope' }, 'thumbnailUploadId must be a UUID.', 'thumbnailUploadId'],
     [{ scriptId: 'nope' }, 'scriptId must be a UUID.', 'scriptId'],
+    [{ experimentAssignmentId: 'nope' }, 'experimentAssignmentId must be a UUID.', 'experimentAssignmentId'],
     [
       { publishing: publishing({ schedule: { publishAt: '', timezone: 'UTC' } }) },
       'publishing.schedule.publishAt is required.',
@@ -117,6 +118,7 @@ describe('checkPublishExistingSemantics issues', () => {
         promptVersionId: undefined,
         thumbnailUploadId: undefined,
         scriptId: undefined,
+        experimentAssignmentId: undefined,
         idempotencyKey: undefined,
       },
     });
@@ -147,6 +149,19 @@ describe('checkPublishExistingSemantics issues', () => {
         'promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.',
         'promptVersionId',
       ),
+    ]);
+  });
+
+  it('keeps a test assignment for scheduled YouTube posts only', () => {
+    const youtube = publishing({ providers: ['youtube'] });
+    expect(issuesOf(input({ experimentAssignmentId: OTHER_ID, publishing: youtube, firstComment: 'Link in bio' }))).toEqual([]);
+    expect(
+      issuesOf(input({ experimentAssignmentId: OTHER_ID, publishing: publishing({ providers: ['youtube'], mode: 'asap', schedule: undefined }) })),
+    ).toContainEqual(
+      issue('experimentAssignmentId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'experimentAssignmentId'),
+    );
+    expect(issuesOf(input({ experimentAssignmentId: OTHER_ID }))).toEqual([
+      issue('experimentAssignmentId only applies to YouTube: add youtube to publishing.providers.', 'experimentAssignmentId'),
     ]);
   });
 

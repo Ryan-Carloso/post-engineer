@@ -400,4 +400,51 @@ describe('PersonaPipelineEditor', () => {
     expect(recipe).toHaveTextContent('pipeline_posts_write (action: claim)');
     expect(recipe).toHaveTextContent(PERSONA_ID);
   });
+
+  it('suggests persona prompts matching the selected step kind without pinning a prompt', async () => {
+    const stored = defaultPersonaPipelineGraph();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (String(url).startsWith('/api/prompts')) {
+          return Response.json({
+            success: true,
+            prompts: [
+              { slug: 'video-prompt', title: 'Video prompt', source: 'own', visibility: 'private', verified: false, kind: 'video' },
+              { slug: 'script-prompt', title: 'Script prompt', source: 'own', visibility: 'private', verified: false, kind: 'script' },
+              { slug: 'community-video', title: 'Community video', source: 'community', visibility: 'public', verified: false, kind: 'video' },
+            ],
+          });
+        }
+        return Response.json({
+          success: true,
+          pipeline: 'default',
+          name: 'Pipeline',
+          isDefault: true,
+          version: 1,
+          nodes: stored.nodes,
+          edges: stored.edges,
+          queue: { ready: 0, claimed: 0, oldestReadyAt: null },
+          counts: {},
+        });
+      }),
+    );
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'generate' }));
+    expect(await screen.findByTestId('pipeline-node-prompt-video-prompt')).toHaveTextContent('Video prompt');
+    expect(screen.queryByTestId('pipeline-node-prompt-script-prompt')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pipeline-node-prompt-community-video')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-node-prompts')).toHaveTextContent(enDictionary.personaPipeline.nodePromptTitle);
+    expect(screen.getByTestId('pipeline-node-prompts')).toHaveTextContent(enDictionary.personaPipeline.nodePromptHint);
+    expect(screen.getByTestId('pipeline-node-prompts-manage')).toHaveAttribute('href', `/personas/${PERSONA_ID}/prompts`);
+
+    fireEvent.click(screen.getByRole('button', { name: 'ideas' }));
+    expect(await screen.findByTestId('pipeline-node-prompt-script-prompt')).toHaveTextContent('Script prompt');
+    expect(screen.queryByTestId('pipeline-node-prompt-video-prompt')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'schedule' }));
+    expect(await screen.findByTestId('pipeline-node-prompts-empty')).toHaveTextContent(
+      enDictionary.personaPipeline.nodePromptEmpty.replace('{kind}', enDictionary.userPrompts.kindGeneral),
+    );
+  });
 });
