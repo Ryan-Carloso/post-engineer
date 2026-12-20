@@ -57,7 +57,7 @@ import { verifyThumbnailUpload } from './thumbnail-media';
 import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
-import { publishExistingInputPlanFailure } from './plan-validation';
+import { publishExistingPlanOrClaimFailure } from './experiment-claim';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 
@@ -285,7 +285,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;
-  const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, ROUTE);
+  const planFailure = await publishExistingPlanOrClaimFailure(supabase, { input, userId, personaId, accountIds }, ROUTE);
   if (planFailure !== null) return planFailure;
 
   const queued = queuesAsap(input);

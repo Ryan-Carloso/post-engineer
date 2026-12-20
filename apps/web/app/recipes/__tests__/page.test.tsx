@@ -1,28 +1,20 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@/lib/i18n/provider', () => {
   const translations: Record<string, string> = {
-    'recipes.title': 'Prompts',
+    'recipes.title': 'API and MCP setup',
     'recipes.subtitle':
-      'Persona videos, published by your agent. MCP-first: create your key, install the MCP, and send the post.',
-    'recipes.whyMcpTitle': 'Why MCP-first?',
-    'recipes.whyMcpRoutinesTitle': 'Routines',
-    'recipes.whyMcpRoutinesBody': 'Say it once, the agent repeats it.',
-    'recipes.whyMcpAutomationTitle': 'Automation',
-    'recipes.whyMcpAutomationBody': 'Ask your agent, the post shows up.',
+      'Create your API key, connect your agent over MCP, and start publishing with your account.',
     'recipes.stepKeyTitle': 'Create your API key',
     'recipes.stepKeyHint': 'It connects your agent to your account.',
     'recipes.stepSetupTitle': 'Send the setup prompt to your agent',
     'recipes.stepSetupHint': 'Paste it into your agent.',
-    'recipes.agentFindsPrompts': 'Your agent finds the right prompt on its own via MCP.',
     'recipes.signInCta': 'Sign in or create an account',
     'recipes.signInHint': 'Sign in to create your API key.',
     'apiKeys.copyPrompt': 'Copy prompt',
     'apiKeys.docsCopied': 'Copied!',
-    'userPrompts.stepTitle': 'Your prompts',
-    'userPrompts.stepHint': 'Write your own prompts.',
   };
   return {
     useI18n: () => ({
@@ -33,14 +25,6 @@ vi.mock('@/lib/i18n/provider', () => {
     }),
   };
 });
-
-vi.mock('../components/my-prompts-section', () => ({
-  default: () => <div data-testid="my-prompts-section" />,
-}));
-
-vi.mock('../components/role-setup-recipes', () => ({
-  default: () => <div data-testid="role-setup-recipes" />,
-}));
 
 vi.mock('@/components/ui/api-keys-section', () => ({
   default: ({ onKeyCreated }: { onKeyCreated?: () => void }) => (
@@ -54,7 +38,7 @@ import RecipesPage from '../page';
 import { SignedInProvider } from '@/components/session-gate';
 import { buildInstallPrompt } from '@/lib/mcp-install-prompt';
 
-function renderHub(signedIn: boolean) {
+function renderPage(signedIn: boolean) {
   return render(
     <SignedInProvider signedIn={signedIn}>
       <RecipesPage />
@@ -62,7 +46,7 @@ function renderHub(signedIn: boolean) {
   );
 }
 
-describe('/recipes prompts hub', () => {
+describe('/recipes setup page', () => {
   beforeEach(() => {
     Object.defineProperty(window.navigator, 'clipboard', {
       value: { writeText: vi.fn().mockResolvedValue(undefined) },
@@ -71,95 +55,38 @@ describe('/recipes prompts hub', () => {
     });
   });
 
-
-
-  it('lays out numbered steps in order: key, setup, then your prompts as step 3', () => {
-    renderHub(true);
-    const steps = screen.getAllByRole('region');
-    expect(steps.map((step) => step.getAttribute('aria-labelledby'))).toEqual([
-      'hub-step-1',
-      'hub-step-2',
-      'hub-step-3',
-    ]);
-    expect(within(steps[2]).getByRole('heading', { name: 'Your prompts' })).toBeInTheDocument();
-    expect(within(steps[2]).getByTestId('my-prompts-section')).toBeInTheDocument();
-    expect(within(steps[2]).getByText('3')).toBeInTheDocument();
-    expect(within(steps[0]).getByRole('heading', { name: 'Create your API key' })).toBeInTheDocument();
-    expect(within(steps[0]).getByText('It connects your agent to your account.')).toBeInTheDocument();
-    expect(within(steps[0]).getByText('1')).toBeInTheDocument();
-    expect(
-      within(steps[1]).getByRole('heading', { name: 'Send the setup prompt to your agent' }),
-    ).toBeInTheDocument();
-    expect(within(steps[1]).getByText('Paste it into your agent.')).toBeInTheDocument();
-    expect(within(steps[1]).getByText('2')).toBeInTheDocument();
-  });
-
-
-
-  it('hides the prompt manager from a visitor who is not signed in, so nothing fetches for them', () => {
-    renderHub(false);
-    expect(screen.queryByTestId('my-prompts-section')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Your prompts' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('region')).toHaveLength(2);
-  });
-
-  it('shows the key manager to a signed-in visitor', () => {
-    renderHub(true);
+  it('shows only the API key and MCP setup steps, with no prompts or role recipes', () => {
+    renderPage(true);
+    expect(screen.getByRole('heading', { name: 'API and MCP setup' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Create your API key' })).toBeInTheDocument();
     expect(screen.getByTestId('api-keys-section')).toBeInTheDocument();
-    expect(screen.queryByTestId('recipes-sign-in-cta')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Send the setup prompt to your agent' })).toBeInTheDocument();
+    expect(screen.queryByTestId('recipes-hub')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('my-prompts-section')).not.toBeInTheDocument();
+    expect(screen.queryByText('Role setup recipes')).not.toBeInTheDocument();
   });
 
-  it('shows a sign-in call to action to a signed-out visitor, returning to the hub', () => {
-    renderHub(false);
-    expect(screen.queryByTestId('api-keys-section')).not.toBeInTheDocument();
-    const cta = screen.getByRole('link', { name: 'Sign in or create an account' });
-    expect(cta).toHaveAttribute('href', '/login?next=/recipes');
-    expect(screen.getByText('Sign in to create your API key.')).toBeInTheDocument();
-  });
-
-
-  it('keeps the placeholder in the setup prompt after a key is created in step 1', () => {
-    renderHub(true);
-    fireEvent.click(screen.getByTestId('api-keys-section'));
+  it('keeps the install prompt as a placeholder, never carrying a real key', () => {
+    renderPage(true);
     const prompt = screen.getByTestId('mcp-install-prompt');
     expect(prompt.textContent).toBe(buildInstallPrompt('en'));
     expect(prompt.textContent).toContain('<MY_API_KEY>');
     expect(prompt.textContent).not.toContain('pe_live_');
   });
 
-  it('scrolls to step 2 and highlights it briefly once a key is created', () => {
-    vi.useFakeTimers();
-    try {
-      const scrollIntoView = vi.fn();
-      window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-      renderHub(true);
-      expect(scrollIntoView).not.toHaveBeenCalled();
-      expect(screen.getByTestId('hub-step-2')).toHaveAttribute('data-highlighted', 'false');
-
-      fireEvent.click(screen.getByTestId('api-keys-section'));
-
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
-      expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByTestId('hub-step-2'));
-      expect(screen.getByTestId('hub-step-2')).toHaveAttribute('data-highlighted', 'true');
-
-      act(() => {
-        vi.advanceTimersByTime(2600);
-      });
-      expect(screen.getByTestId('hub-step-2')).toHaveAttribute('data-highlighted', 'false');
-    } finally {
-      vi.useRealTimers();
-    }
+  it('shows a sign-in call to action to a visitor who is not signed in', () => {
+    renderPage(false);
+    expect(screen.queryByTestId('api-keys-section')).not.toBeInTheDocument();
+    const cta = screen.getByRole('link', { name: 'Sign in or create an account' });
+    expect(cta).toHaveAttribute('href', '/login?next=/recipes');
+    expect(screen.getByText('Sign in to create your API key.')).toBeInTheDocument();
+    expect(screen.getByTestId('mcp-install-prompt')).toBeInTheDocument();
   });
 
-  it('renders the why-MCP and role setup sections with their copy', () => {
-    renderHub(true);
-    expect(screen.getByRole('heading', { name: 'Why MCP-first?' })).toBeInTheDocument();
-    expect(screen.getByText('Routines')).toBeInTheDocument();
-    expect(screen.getByText('Say it once, the agent repeats it.')).toBeInTheDocument();
-    expect(screen.getByText('Automation')).toBeInTheDocument();
-    expect(screen.getByText('Ask your agent, the post shows up.')).toBeInTheDocument();
-    expect(screen.getByText('personaPipeline.setupRecipeTitle')).toBeInTheDocument();
-    expect(screen.getByText('personaPipeline.setupRecipeSubtitle')).toBeInTheDocument();
-    expect(screen.getByTestId('role-setup-recipes')).toBeInTheDocument();
+  it('highlights the setup step after a key is created', () => {
+    renderPage(true);
+    expect(screen.getByTestId('hub-step-2')).toHaveAttribute('data-highlighted', 'false');
+    fireEvent.click(screen.getByTestId('api-keys-section'));
+    expect(screen.getByTestId('hub-step-2')).toHaveAttribute('data-highlighted', 'true');
   });
 });

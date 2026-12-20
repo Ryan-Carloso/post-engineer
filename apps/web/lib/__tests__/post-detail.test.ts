@@ -35,8 +35,9 @@ function chain(result: { data: unknown; error: unknown }) {
   const limit = vi.fn(async () => result);
   const order = vi.fn(() => ({ limit, order }));
   const eq = vi.fn(() => ({ single, maybeSingle, eq, order, limit }));
-  const select = vi.fn(() => ({ eq, order }));
-  return { select, eq, single, maybeSingle, order, limit };
+  const inFilter = vi.fn(async () => result);
+  const select = vi.fn(() => ({ eq, order, in: inFilter }));
+  return { select, eq, single, maybeSingle, order, limit, in: inFilter };
 }
 
 function mockSupabase(tables: Record<string, { data: unknown; error: unknown }>) {
@@ -140,6 +141,30 @@ describe('getSlotPost', () => {
     expect(detail?.prompt).toBeNull();
     expect(detail).not.toHaveProperty('generation');
     expect(detail?.slot).not.toHaveProperty('progress');
+  });
+
+  it('returns the stored thumbnail tags, and none when their read fails', async () => {
+    const tags = { face: 'real_person', expression: 'happy', text: 'long', arrow: false, xMark: true, circle: false, background: 'dark' };
+    const { supabase, chains } = mockSupabase({
+      scheduled_posts: { data: SLOT_ROW, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      post_thumbnail_tags: {
+        data: [{ scheduled_post_id: 'slot-1', tags, source: 'agent', updated_at: '2026-12-20T10:00:00Z' }],
+        error: null,
+      },
+    });
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    expect(detail?.slot.thumbnailTags).toEqual({ tags, source: 'agent', updatedAt: '2026-12-20T10:00:00Z' });
+    expect(chains['post_thumbnail_tags'].in).toHaveBeenCalledWith('scheduled_post_id', ['slot-1']);
+
+    const failing = mockSupabase({
+      scheduled_posts: { data: SLOT_ROW, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      post_thumbnail_tags: { data: null, error: { code: '57014', message: 'timeout' } },
+    });
+    const fallback = await getSlotPost(failing.supabase, 'slot-1', 'user-1', null);
+    expect(fallback?.slot.thumbnailTags).toBeNull();
+    expect(logger.warn).toHaveBeenCalledWith('[post-detail] thumbnail tags lookup failed', expect.objectContaining({ slotId: 'slot-1' }));
   });
 
   it('marks a ready slot whose wake-up was never set, in wake-up mode', async () => {

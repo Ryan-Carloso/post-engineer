@@ -233,7 +233,7 @@ describe('list optimistic updates', () => {
     await waitFor(() => expect(result.current.isPending).toBe(true));
     expect(client.getQueryData(['persona-bible', 'p1'])).toBeUndefined();
 
-    pending.resolve(jsonResponse({ success: true, bible: null, bibleUpdatedAt: 't1' }));
+    pending.resolve(jsonResponse({ success: true, bible: null, bibleUpdatedAt: 't1', version: null }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 

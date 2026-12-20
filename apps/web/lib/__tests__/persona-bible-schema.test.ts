@@ -6,6 +6,7 @@ import {
   PERSONA_BIBLE_MAX_BYTES,
   PERSONA_BIBLE_TEXT_FIELDS,
   PERSONA_BIBLE_TEXT_MAX_LENGTH,
+  ListPersonaBibleVersionsResponseSchema,
   PersonaBibleSchema,
   isPersonaBibleEmpty,
   parsePersonaBibleValue,
@@ -56,6 +57,27 @@ describe('persona bible contract', () => {
     const many = Object.fromEntries(PERSONA_BIBLE_TEXT_FIELDS.map((name) => [name, 'é'.repeat(PERSONA_BIBLE_TEXT_MAX_LENGTH)]));
     const parsed = parsePersonaBibleValue({ version: 1, ...many });
     expect(parsed).toEqual({ ok: false, error: `bible: at most ${PERSONA_BIBLE_MAX_BYTES} bytes` });
+  });
+
+  it('parses a saved-version history page and refuses a version without its bible', () => {
+    const page = {
+      success: true,
+      versions: [
+        {
+          version: 2,
+          author: 'agent',
+          reason: 'test',
+          evidencePostIds: ['post-1'],
+          restoredFrom: null,
+          createdAt: '2026-12-11T00:00:00Z',
+          bible: { version: 1, tone: 'warm' },
+        },
+      ],
+      nextBefore: 2,
+    };
+    expect(ListPersonaBibleVersionsResponseSchema.parse(page)).toEqual(page);
+    const broken = { ...page, versions: [{ ...page.versions[0], bible: null }] };
+    expect(ListPersonaBibleVersionsResponseSchema.safeParse(broken).success).toBe(false);
   });
 
   it('treats a version-only bible as empty', () => {

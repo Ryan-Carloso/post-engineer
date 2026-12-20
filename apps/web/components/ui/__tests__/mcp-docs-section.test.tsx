@@ -83,7 +83,7 @@ describe('McpDocsSection', () => {
     expect(within(tools).getByText('Available tools').closest('summary')).not.toBeNull();
   });
 
-  it('renders the tools grid with the 25 tools and the actions of each', () => {
+  it('renders the tools grid with the 26 tools and the actions of each', () => {
     render(<McpDocsSection />);
 
     const grid = screen.getByTestId('mcp-tools-grid');
@@ -109,6 +109,7 @@ describe('McpDocsSection', () => {
       'scripts',
       'scripts_write',
       'experiments',
+      'experiments_write',
       'prompts',
       'prompts_write',
       'pipeline_posts',
@@ -121,8 +122,8 @@ describe('McpDocsSection', () => {
       personas: 'list · get · get_pipeline',
       personas_write: 'create · update · delete · set_pipeline',
       persona_media: 'get_card · render_prompt',
-      persona_bible: 'get',
-      persona_bible_write: 'set',
+      persona_bible: 'get · history',
+      persona_bible_write: 'set · propose',
       persona_memory: 'context · list',
       persona_memory_write: 'add · update · delete',
       accounts: 'list · get_persona_publishing · list_boards',
@@ -130,12 +131,13 @@ describe('McpDocsSection', () => {
       tool_config: 'get',
       tool_config_write: 'save',
       schedules: 'list · get_slot',
-      schedules_write: 'cancel · update_slot_title · delete_slot · retry_slot · retry_dispatch · replace_media · resync_native',
+      schedules_write: 'cancel · update_slot_title · delete_slot · retry_slot · retry_dispatch · replace_media · resync_native · set_thumbnail_tags',
       posts: 'list · get',
       insights: 'post_metrics · last_day · retention_curve · publish_failures',
       scripts: 'list · get',
       scripts_write: 'create · next · release',
-      experiments: 'results',
+      experiments: 'results · tests',
+      experiments_write: 'queue · next_variant · stop',
       prompts: 'list · get · versions · personas',
       prompts_write: 'create · update · delete · restore · link_personas',
       pipeline_posts: 'queue',

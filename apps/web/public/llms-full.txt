@@ -138,8 +138,10 @@ POST   /api/persona/photo-upload-url                          mint a signed uplo
 DELETE /api/persona                                           delete persona
 GET    /api/persona/delete-preview                            get persona delete preview
 GET    /api/persona/bible                                     read a persona's bible (who the persona is, tone, pillars)
-PUT    /api/persona/bible                                     replace a persona's bible (null clears it)
-GET    /api/persona/context                                   read a persona's context pack (bible, memories, recent posts with metrics)
+PUT    /api/persona/bible                                     replace a persona's bible (null clears it; each save is a version)
+GET    /api/persona/bible/versions                            list a persona's saved bible versions, newest first (?personaId=, limit, before)
+POST   /api/persona/bible/proposals                           propose a bible change backed by a clear test (only backed style list items apply at once)
+GET    /api/persona/context                                   read a persona's context pack (bible, memories, recent posts with metrics, thumbnail tags, spoken words and views lift)
 GET    /api/persona/memory                                    list a persona's shared memories (pinned first)
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
 PATCH  /api/persona/memory/{id}                               change a memory (kind, content, pinned)
@@ -168,6 +170,7 @@ POST   /api/schedule/slots/{slotId}/dispatch                  set the wake-up of
 POST   /api/schedule/slots/{slotId}/replace-media             replace the media of a failed or expired slot
 POST   /api/schedule/slots/{slotId}/native/resync             remove the post scheduled on YouTube, Facebook or Fanvue and upload it again
 GET    /api/posts/{id}                                        get post
+PUT    /api/posts/{id}/thumbnail-tags                         set what a YouTube post thumbnail shows (fixed tags; owner tags are final for agents)
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
 GET    /api/metrics/retention-curve                           get YouTube retention curve
@@ -181,6 +184,10 @@ POST   /api/pipeline/items                                    enqueue an item on
 POST   /api/pipeline/claim                                    claim the next pipeline item at a node
 POST   /api/pipeline/submit                                   submit a claimed pipeline item
 GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
+GET    /api/experiments/tests                                 list a persona's A/B tests with their status and result (?personaId=<uuid>)
+POST   /api/experiments/tests                                 queue an A/B test of one variable on one YouTube account of a persona
+POST   /api/experiments/tests/next-variant                    pick the test variant of the next post (null when no test needs it)
+POST   /api/experiments/tests/{id}/stop                       stop a queued or running test; the next queued one starts
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt
 POST   /api/prompts                                           create prompt
@@ -198,8 +205,11 @@ POST   /api/live/{id}/pairing                                 mint a fresh singl
 
 Not in this list: session-only routes (OAuth callbacks, API key management,
 logout, GET /api/health, PUT /api/live/rumble-key), the pairing-code-only
-POST /api/live/pairing/exchange the local runner calls, and the public
-GET /api/version.
+POST /api/live/pairing/exchange the local runner calls, the public
+GET /api/version, and the owner-only web routes: persona bible rollback
+(POST /api/persona/bible/rollback), the bible proposal review
+(GET /api/persona/bible/proposals, POST /api/persona/bible/proposals/{id}/approve
+and /reject).
 
 ================================================================================
 SOCIAL ACCOUNTS
@@ -234,13 +244,13 @@ The same API key works everywhere.
 
 ## MCP tools
 
-25 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
+26 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
 
 - `personas` — Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node and the matched template. Actions: `list`, `get`, `get_pipeline`.
 - `personas_write` — Create, update and delete personas (avatar, language, niche) and save a pipeline graph. Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `create`, `update`, `delete`, `set_pipeline`.
 - `persona_media` — A persona's identity card and the image prompts rendered from it, for your own image tool. Actions: `get_card`, `render_prompt`.
-- `persona_bible` — Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`.
-- `persona_bible_write` — Write the persona bible: the reference every writer reads before writing for the persona. Actions: `set`.
+- `persona_bible` — Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`, `history`.
+- `persona_bible_write` — Write the persona bible, or propose a change backed by a clear test: the reference every writer reads before writing for the persona. Actions: `set`, `propose`.
 - `persona_memory` — Shared memory of a persona: context (bible, newest memories, recent posts with metrics) before you write, and the memories themselves. Actions: `context`, `list`.
 - `persona_memory_write` — Add what you learned or the user decided to a persona's shared memory, change it, or delete it. Actions: `add`, `update`, `delete`.
 - `accounts` — List social accounts, read which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id. Actions: `list`, `get_persona_publishing`, `list_boards`.
@@ -248,12 +258,13 @@ The same API key works everywhere.
 - `tool_config` — Read the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned. Actions: `get`.
 - `tool_config_write` — Save the search tool and the licensed stock sources. Keys are stored encrypted and never returned. Actions: `save`.
 - `schedules` — Your publishing schedules, read-only: the recurring rule of each one, and one post of a schedule by postId. Actions: `list`, `get_slot`.
-- `schedules_write` — Change a post: cancel a schedule (it previews what would be removed and returns the token the confirmed call needs), retitle, delete, retry, replace the media or resync it on the network. Actions: `cancel`, `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native`.
+- `schedules_write` — Change a post: cancel a schedule (it previews what would be removed and returns the token the confirmed call needs), retitle, delete, retry, replace the media, resync it on the network or tag what its thumbnail shows. Actions: `cancel`, `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native`, `set_thumbnail_tags`.
 - `posts` — Your published and scheduled posts, read-only: list them with their status, links and media, or read one in full with its metrics. Actions: `list`, `get`.
 - `insights` — Post metrics, the last-24-hours metrics, the YouTube retention curve and publish failures by network and category. Actions: `post_metrics`, `last_day`, `retention_curve`, `publish_failures`.
 - `scripts` — Video scripts between a prompt and a video, read-only: list them and read one with its sources and scene. Actions: `list`, `get`.
 - `scripts_write` — Save a script for a persona with its outfit and sources, take the next one to make the video, or give it back. Actions: `create`, `next`, `release`.
-- `experiments` — Compare your prompts inside each publishing account: per account, each prompt version with its results. Actions: `results`.
+- `experiments` — Compare your prompts inside each publishing account: per account, each prompt version with its results. Also lists the A/B tests of a persona with their results. Actions: `results`, `tests`.
+- `experiments_write` — Run A/B tests of a persona on one YouTube account: queue a test of one variable (hook, thumbnail or title), ask which variant the next post gets, or stop a test. Actions: `queue`, `next_variant`, `stop`.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
 - `prompts` — The prompt library, read-only: list prompts (optionally filtered by kind: script, video, image or general) and read one by slug, read their version history, and see which personas use one. Actions: `list`, `get`, `versions`, `personas`.
 - `prompts_write` — Write your own prompts: create (with a kind: script, video, image or general), update, delete and restore versions, and link a prompt to personas. A public prompt never shows who uses it. Actions: `create`, `update`, `delete`, `restore`, `link_personas`.

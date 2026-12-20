@@ -35,6 +35,7 @@ describe('persona form fields', () => {
     expect([...form.keys()]).toEqual([]);
   });
 
+
   it('update sends an explicit AI label', () => {
     const form = new FormData();
     appendUpdatePersonaFields(form, { personaId: 'p-1', aiLabel: false });
