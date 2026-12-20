@@ -14,7 +14,7 @@ export interface PersonaBibleVersionPage {
   nextBefore: number | null;
 }
 
-export interface PersonaBibleRollback {
+interface PersonaBibleRollback {
   version: number;
   restoredFrom: number;
 }

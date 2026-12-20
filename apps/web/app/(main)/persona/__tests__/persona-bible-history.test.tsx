@@ -137,12 +137,12 @@ describe('PersonaBibleHistory', () => {
   });
 
   it('shows the old bible at once, then confirms the new version and refreshes the history', async () => {
-    let release: (response: Response) => void = () => undefined;
+    const resolvers: Array<(response: Response) => void> = [];
     let listed = THREE;
     stubFetch({
       versions: () => Response.json({ success: true, versions: listed, nextBefore: null }),
       rollback: () => new Promise<Response>((resolve) => {
-        release = resolve;
+        resolvers.push(resolve);
       }),
     });
     renderSection();
@@ -158,7 +158,8 @@ describe('PersonaBibleHistory', () => {
     });
 
     listed = [version(4, 'owner', 'rollback to v2'), ...THREE];
-    release(Response.json({ success: true, bible: bible('tone 2'), bibleUpdatedAt: '2026-12-04T10:00:00.000Z', version: 4, restoredFrom: 2 }));
+    expect(resolvers).toHaveLength(1);
+    resolvers[0](Response.json({ success: true, bible: bible('tone 2'), bibleUpdatedAt: '2026-12-04T10:00:00.000Z', version: 4, restoredFrom: 2 }));
     expect(await screen.findByTestId('persona-bible-rollback-done')).toHaveTextContent('Done: v2 is back, saved as v4.');
     expect(await screen.findByTestId('persona-bible-version-4')).toHaveTextContent('Restored v2');
     expect(tone()).toHaveValue('tone 2');
