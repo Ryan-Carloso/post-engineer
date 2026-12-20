@@ -283,7 +283,7 @@ export const SlotDetail = ({
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0" data-testid="detail-main-column">
           {mediaNode}
-          {isThumbnailTaggable(providers, publishLinks.map((link) => link.provider)) && <ThumbnailTagsSection postId={slot.id} detailId={detailId ?? slot.id} stored={slot.thumbnailTags} />}
+          {isThumbnailTaggable(providers, publishLinks.map((link) => link.provider)) && <ThumbnailTagsSection postId={slot.id} detailId={detailId ?? slot.id} stored={slot.thumbnailTags ?? null} />}
           {dispatchNode}
           {(!editing || slot.status === 'expired') && failureNode}
           {captionNode}
