@@ -44,6 +44,7 @@ export const ERROR_CODES = {
   TELEGRAM_BOT_CANNOT_POST: 'TELEGRAM_BOT_CANNOT_POST',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   IMAGE_PROVIDER_UNSUPPORTED: 'IMAGE_PROVIDER_UNSUPPORTED',
+  MEDIA_PROVIDER_UNSUPPORTED: 'MEDIA_PROVIDER_UNSUPPORTED',
   VIDEO_UPLOAD_CONSUMED: 'VIDEO_UPLOAD_CONSUMED',
   IDEMPOTENCY_KEY_CONSUMED: 'IDEMPOTENCY_KEY_CONSUMED',
   VIDEO_UPLOAD_SCHEDULED: 'VIDEO_UPLOAD_SCHEDULED',
@@ -132,6 +133,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
     'The bot cannot post there yet. Make it an administrator who can post (channel) or allow it to send messages (group), then try again.',
   INTERNAL_ERROR: 'Something went wrong. Please try again later.',
   IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram and WordPress.',
+  MEDIA_PROVIDER_UNSUPPORTED: 'One or more selected providers cannot publish this media type.',
   VIDEO_UPLOAD_CONSUMED: 'This video upload was already used. Upload it again to publish.',
   IDEMPOTENCY_KEY_CONSUMED:
     'This idempotency key belongs to a schedule that was deleted. Send the request again with a new idempotency key.',

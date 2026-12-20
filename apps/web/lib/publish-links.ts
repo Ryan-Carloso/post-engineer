@@ -56,6 +56,15 @@ const POST_URL_FROM_ID: Record<SocialProvider, ((postId: string) => string | nul
   wordpress: null,
 };
 
+function directPublishUrl(provider: PublishProvider, record: Record<string, unknown>): string | null {
+  const fields = provider === 'wordpress' ? ['permalink', 'videoUrl'] : ['videoUrl', 'permalink'];
+  for (const field of fields) {
+    const value = readString(record, field);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
 export function resolvePublishLinks(
   publishResults: unknown,
 ): PublishLink[] {
@@ -73,7 +82,7 @@ export function resolvePublishLinks(
 
     const typed = provider as PublishProvider;
     const accountId = readString(record, 'accountId') ?? undefined;
-    const direct = readString(record, 'permalink') ?? readString(record, 'videoUrl');
+    const direct = directPublishUrl(typed, record);
     if (direct !== null) {
       if (isHttpsUrl(direct)) links.push({ provider: typed, url: direct, accountId });
       continue;

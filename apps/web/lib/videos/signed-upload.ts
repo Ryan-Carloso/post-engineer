@@ -447,7 +447,7 @@ export function assertUploadFitsProviders(row: VideoUploadRow, providers: readon
   throw new VideoUploadError(
     `This upload is a ${mediaKind}: ${unsupported.join(', ')} cannot publish ${mediaKind} media.`,
     400,
-    'IMAGE_PROVIDER_UNSUPPORTED',
+    'MEDIA_PROVIDER_UNSUPPORTED',
   );
 }
 

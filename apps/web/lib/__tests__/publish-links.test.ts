@@ -76,6 +76,25 @@ describe('resolvePublishLinks', () => {
     expect(resolvePublishLinks([{ provider: 'wordpress', postId: '55' }])).toEqual([]);
   });
 
+  it('keeps preferring videoUrl over permalink for providers other than WordPress', () => {
+    expect(
+      resolvePublishLinks([
+        {
+          provider: 'youtube',
+          accountId: 'UC1',
+          videoUrl: 'https://www.youtube.com/watch?v=abc123',
+          permalink: 'https://example.com/youtube-post',
+        },
+      ]),
+    ).toEqual([
+      {
+        provider: 'youtube',
+        url: 'https://www.youtube.com/watch?v=abc123',
+        accountId: 'UC1',
+      },
+    ]);
+  });
+
   it('omits a provider with neither a URL nor an id', () => {
     expect(resolvePublishLinks([{ provider: 'linkedin' }])).toEqual([]);
   });
