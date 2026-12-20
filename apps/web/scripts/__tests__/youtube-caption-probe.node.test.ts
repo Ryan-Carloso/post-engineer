@@ -34,7 +34,7 @@ import type { CaptionProbeResult, CaptionTrack } from '@/lib/youtube-captions';
 
 const ACCOUNT = '3f1c2b9e-8d4a-4c6b-9a1e-2b7d5c8e9f01';
 const VIDEO = 'dQw4w9WgXcQ';
-const FULL_ENV: NodeJS.ProcessEnv = Object.fromEntries(REQUIRED_ENV.map((name) => [name, `value-${name}`]));
+const FULL_ENV: Record<string, string> = Object.fromEntries(REQUIRED_ENV.map((name) => [name, `value-${name}`]));
 
 const ASR: CaptionTrack = {
   id: 'asr-1',

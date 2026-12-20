@@ -1,4 +1,3 @@
-import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import type { OAuth2Client } from 'google-auth-library';
 import { createGoogleOAuth2Client } from '@/lib/youtube';
@@ -16,6 +15,7 @@ import {
   type CaptionProbeResult,
   type CaptionTrack,
 } from '@/lib/youtube-captions';
+import { runIfMain } from './run-main';
 
 export const REQUIRED_ENV = [
   'NEXT_PUBLIC_SUPABASE_URL',
@@ -86,7 +86,7 @@ export function parseArgs(argv: readonly string[]): ProbeArgs {
   return { account: args.account, video: args.video, format: args.format === undefined ? 'srt' : args.format };
 }
 
-export function assertEnv(env: NodeJS.ProcessEnv): void {
+export function assertEnv(env: Readonly<Record<string, string | undefined>>): void {
   const missing = REQUIRED_ENV.filter((name) => {
     const value = env[name];
     return value === undefined || value.trim() === '';
@@ -155,7 +155,7 @@ const DEFAULT_RUNTIME: ProbeRuntime = { loadClient: loadStoredYouTubeClient, pro
 
 export async function main(
   argv: readonly string[],
-  env: NodeJS.ProcessEnv,
+  env: Readonly<Record<string, string | undefined>>,
   log: (line: string) => void,
   runtime: ProbeRuntime = DEFAULT_RUNTIME,
 ): Promise<number> {
@@ -167,12 +167,4 @@ export async function main(
   return result.kind === 'ok' ? 0 : 1;
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv.slice(2), process.env, console.log).then(
-    (code) => process.exit(code),
-    (error: unknown) => {
-      console.error(`${error instanceof Error ? error.message : String(error)}\n\n${USAGE}`);
-      process.exit(2);
-    },
-  );
-}
+runIfMain(import.meta.url, USAGE, (argv) => main(argv, process.env, console.log));
