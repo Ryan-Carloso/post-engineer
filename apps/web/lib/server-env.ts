@@ -12,7 +12,7 @@ export function missingServerEnv(env: NodeJS.ProcessEnv = process.env): string[]
   return REQUIRED_SERVER_ENV.filter((name) => !env[name]?.trim());
 }
 
-export function tokenEncryptionKeyProblem(env: NodeJS.ProcessEnv = process.env): string | null {
+export function tokenEncryptionKeyProblem(env: Readonly<Record<string, string | undefined>> = process.env): string | null {
   const raw = env.TOKEN_ENCRYPTION_KEY;
   if (raw === undefined || raw.trim().length === 0) return null;
   const decoded = Buffer.from(raw.trim(), 'base64');

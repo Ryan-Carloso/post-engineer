@@ -86,6 +86,7 @@ describe('GET /api/posts/[id]', () => {
         postUrl: 'https://example.com/posts/slot-1',
         media: null,
         customThumbnailUrl: null,
+        thumbnailTags: null,
         retry: null,
       },
       schedule: {
@@ -158,6 +159,7 @@ describe('GET /api/posts/[id]', () => {
         postUrl: 'https://example.com/posts/slot-1',
         media: null,
         customThumbnailUrl: 'https://signed.test/thumb.jpg',
+        thumbnailTags: null,
         retry: null,
       },
       schedule: {

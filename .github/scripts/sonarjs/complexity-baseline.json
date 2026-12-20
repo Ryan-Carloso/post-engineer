@@ -5,7 +5,7 @@
   "apps/mcp/src/errors.ts": 18,
   "apps/mcp/src/http-transport.ts": 26,
   "apps/web/app/(main)/posts/new/post-composer.tsx": 30,
-  "apps/web/app/(main)/posts/page.tsx": 31,
+  "apps/web/app/(main)/posts/page.tsx": 21,
   "apps/web/app/api/api-keys/[id]/route.ts": 24,
   "apps/web/app/api/instagram-auth/callback/route.ts": 21,
   "apps/web/app/api/linkedin-auth/callback/route.ts": 16,

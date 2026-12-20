@@ -64,7 +64,7 @@ export function registerPersonaMemoryTools(server: McpServer, client: PostEngine
     server,
     'persona_memory',
     actionDescription(
-      `Shared memory of a persona, read-only: the same memories for every agent and for the person in the web app. Call context first, before you write a script, caption or prompt for the persona: it returns the persona bible, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with their views, likes and comments, so you do not repeat a topic and you follow what worked. list: the memories, optionally of one kind. To add a memory, use persona_memory_write; check list first so you do not add a duplicate. ${MEMORY_GUIDE}`,
+      `Shared memory of a persona, read-only: the same memories for every agent and for the person in the web app. Call context first, before you write a script, caption or prompt for the persona: it returns the persona bible, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with views, likes, comments, thumbnail tags, caption and lift, so you do not repeat a topic and you follow what worked. list: the memories, optionally of one kind. To add a memory, use persona_memory_write; check list first so you do not add a duplicate. ${MEMORY_GUIDE}`,
       MEMORY_READ_SPECS,
     ),
     MEMORY_READ_SPECS,
