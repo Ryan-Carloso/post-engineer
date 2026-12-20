@@ -3,11 +3,11 @@ import { isYouTubeVideoId } from '@/lib/youtube-captions';
 
 const VIDEO_ID = '[A-Za-z0-9_-]{11}';
 const QUERY_TEXT = '[A-Za-z0-9_.~%=&+-]*';
-const PARAM_NOT_V = '[A-Za-uw-z_][A-Za-z0-9_]*=[A-Za-z0-9_.~%+-]*';
+const PARAM_NOT_V = '(v[A-Za-z0-9_]+|[A-Za-uw-z_][A-Za-z0-9_]*)=[A-Za-z0-9_.~%+-]*';
 
 export const CAPTION_VIDEO_URL_PATTERN = [
   String.raw`^https?://(www\.|m\.)?(`,
-  String.raw`youtube\.com/watch\?v=${VIDEO_ID}(&${QUERY_TEXT})?`,
+  String.raw`youtube\.com/watch\?(${PARAM_NOT_V}&)*v=${VIDEO_ID}(&${QUERY_TEXT})?`,
   String.raw`|youtube\.com/shorts/${VIDEO_ID}(\?${PARAM_NOT_V}(&${PARAM_NOT_V})*)?`,
   String.raw`|youtu\.be/${VIDEO_ID}(\?${QUERY_TEXT})?`,
   String.raw`)(#${QUERY_TEXT})?$`,
