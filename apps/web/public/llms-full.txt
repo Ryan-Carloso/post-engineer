@@ -247,7 +247,7 @@ The same API key works everywhere.
 - `tool_config` — Read the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned. Actions: `get`.
 - `tool_config_write` — Save the search tool and the licensed stock sources. Keys are stored encrypted and never returned. Actions: `save`.
 - `schedules` — Your publishing schedules, read-only: the recurring rule of each one, and one post of a schedule by postId. Actions: `list`, `get_slot`.
-- `schedules_write` — Change a post: cancel a schedule (it previews what would be removed and returns the token the confirmed call needs), retitle, delete, retry, replace the media or resync it on the network. Actions: `cancel`, `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native`.
+- `schedules_write` — Change a post: cancel a schedule (it previews what would be removed and returns the token the confirmed call needs), retitle, delete, retry, replace the media, resync it on the network or tag what its thumbnail shows. Actions: `cancel`, `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native`, `set_thumbnail_tags`.
 - `posts` — Your published and scheduled posts, read-only: list them with their status, links and media, or read one in full with its metrics. Actions: `list`, `get`.
 - `insights` — Post metrics, the last-24-hours metrics, the YouTube retention curve and publish failures by network and category. Actions: `post_metrics`, `last_day`, `retention_curve`, `publish_failures`.
 - `scripts` — Video scripts between a prompt and a video, read-only: list them and read one with its sources and scene. Actions: `list`, `get`.

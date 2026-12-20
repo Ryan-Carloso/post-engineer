@@ -11,7 +11,7 @@ export const TOOL_DESCRIPTIONS = [
   ['tool_config', 'Read the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned.'],
   ['tool_config_write', 'Save the search tool and the licensed stock sources. Keys are stored encrypted and never returned.'],
   ['schedules', 'Your publishing schedules, read-only: the recurring rule of each one, and one post of a schedule by postId.'],
-  ['schedules_write', 'Change a post: cancel a schedule (it previews what would be removed and returns the token the confirmed call needs), retitle, delete, retry, replace the media or resync it on the network.'],
+  ['schedules_write', 'Change a post: cancel a schedule (it previews what would be removed and returns the token the confirmed call needs), retitle, delete, retry, replace the media, resync it on the network or tag what its thumbnail shows.'],
   ['posts', 'Your published and scheduled posts, read-only: list them with their status, links and media, or read one in full with its metrics.'],
   ['insights', 'Post metrics, the last-24-hours metrics, the YouTube retention curve and publish failures by network and category.'],
   ['scripts', 'Video scripts between a prompt and a video, read-only: list them and read one with its sources and scene.'],

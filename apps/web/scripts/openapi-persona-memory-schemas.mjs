@@ -1,12 +1,16 @@
 import {
+  PERSONA_CONTEXT_DESCRIPTION_MAX_CHARS,
+  PERSONA_CONTEXT_LIFT_BASELINE_POSTS,
   PERSONA_CONTEXT_MEMORY_LIMIT,
   PERSONA_CONTEXT_POST_LIMIT,
+  PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS,
   PERSONA_MEMORY_CONTENT_MAX_LENGTH,
   PERSONA_MEMORY_KINDS,
   PERSONA_MEMORY_LIST_MAX_LIMIT,
   PERSONA_MEMORY_MAX_PER_PERSONA,
   PERSONA_MEMORY_SOURCE_MAX_LENGTH,
 } from '../../../shared/contracts/persona-memory-limits.ts';
+import { thumbnailTagsSchema } from './openapi-thumbnail-tags-schemas.mjs';
 
 const kind = {
   type: 'string',
@@ -41,13 +45,39 @@ export function personaMemoryOperationSchemas({ success, object, str }) {
       views: nullableNumber,
       likes: nullableNumber,
       comments: nullableNumber,
+      description: { ...nullableStr, description: `At most ${PERSONA_CONTEXT_DESCRIPTION_MAX_CHARS} characters.` },
+      thumbnailUrl: nullableStr,
+      thumbnailTags: { ...thumbnailTagsSchema(object), nullable: true },
+      spokenText: { ...nullableStr, description: `What the YouTube caption says was spoken, at most ${PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS} characters; null without a caption or once its text is purged.` },
+      scriptMismatch: { type: 'boolean', nullable: true, description: 'True when the spoken words strayed from the script.' },
+      averageViewPercentage: nullableNumber,
+      viewsLift: {
+        ...nullableNumber,
+        description: `Views divided by the median views of the persona's other published posts among the last ${PERSONA_CONTEXT_LIFT_BASELINE_POSTS}; null with fewer than 5 of them.`,
+      },
     },
-    ['id', 'title', 'status', 'slotAt', 'publishedAt', 'views', 'likes', 'comments'],
+    [
+      'id',
+      'title',
+      'status',
+      'slotAt',
+      'publishedAt',
+      'views',
+      'likes',
+      'comments',
+      'description',
+      'thumbnailUrl',
+      'thumbnailTags',
+      'spokenText',
+      'scriptMismatch',
+      'averageViewPercentage',
+      'viewsLift',
+    ],
   );
   const bible = { type: 'object', nullable: true, description: 'The persona bible (see GET /api/persona/bible), or null.' };
   return {
     'GET /api/persona/context': {
-      description: `Everything an agent reads before it writes for a persona: its name, bible, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with summed views, likes and comments.`,
+      description: `Everything an agent reads before it writes for a persona: its name, bible, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift.`,
       query: [{ name: 'personaId', required: true }],
       response: success({
         persona: object({ id: str, name: str }, ['id', 'name']),
