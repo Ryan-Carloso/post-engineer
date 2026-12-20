@@ -13772,7 +13772,7 @@
                             ],
                             "additionalProperties": false,
                             "nullable": false,
-                            "description": "Who the persona is: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines). At most 16384 bytes. null when nobody wrote one yet."
+                            "description": "The bible saved at this version: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines)."
                           }
                         },
                         "required": [

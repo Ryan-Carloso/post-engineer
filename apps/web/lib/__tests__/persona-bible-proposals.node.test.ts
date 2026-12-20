@@ -229,6 +229,9 @@ describe('approveProposal and rejectProposal', () => {
     expect(await approveProposal(SUPABASE, USER, 'prop-1')).toEqual({ kind: 'bible_changed' });
     vi.mocked(loadTest).mockResolvedValueOnce(null);
     expect(await rejectProposal(SUPABASE, USER, 'prop-1')).toEqual({ kind: 'not_found' });
+    vi.mocked(loadProposal).mockResolvedValueOnce(APPLIED);
+    expect(await rejectProposal(SUPABASE, USER, 'prop-1')).toEqual({ kind: 'already_decided' });
+    expect(decideProposal).not.toHaveBeenCalledWith(SUPABASE, USER, expect.objectContaining({ bible: null }));
   });
 
   it('refuses to approve a change that no longer fits the bible', async () => {

@@ -165,6 +165,7 @@ export async function approveProposal(supabase: SupabaseClient, userId: string, 
 export async function rejectProposal(supabase: SupabaseClient, userId: string, proposalId: string): Promise<DecideResult> {
   const context = await pendingContext(supabase, userId, proposalId);
   if (context === null) return { kind: 'not_found' };
+  if (context.row.status !== 'pending') return { kind: 'already_decided' };
   const outcome = await decideProposal(supabase, userId, {
     proposalId,
     decidedBy: 'owner',

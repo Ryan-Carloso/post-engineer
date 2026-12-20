@@ -82,7 +82,7 @@ export function personaBibleOperationSchemas({ success, object, str }) {
               evidencePostIds: { type: 'array', items: str, maxItems: PERSONA_BIBLE_EVIDENCE_MAX_POSTS, nullable: true },
               restoredFrom: { type: 'integer', nullable: true },
               createdAt: str,
-              bible: { ...bible, nullable: false },
+              bible: { ...bible, nullable: false, description: 'The bible saved at this version: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines).' },
             },
             ['version', 'author', 'reason', 'evidencePostIds', 'restoredFrom', 'createdAt', 'bible'],
           ),
