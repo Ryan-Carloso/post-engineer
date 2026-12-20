@@ -1,5 +1,6 @@
 import {
   COMPARISON_LABELS,
+  EXPERIMENT_ACCOUNT_ID_MAX_CHARS,
   EXPERIMENT_ARMS,
   EXPERIMENT_HYPOTHESIS_MAX_CHARS,
   EXPERIMENT_METRICS,
@@ -94,7 +95,7 @@ export function experimentTestOperationSchemas({ success, object, str }) {
     nullable: true,
     description: 'null when no test runs for this persona and account or both variants already have their posts: publish without a test.',
   };
-  const personaAccount = { personaId: { type: 'string', format: 'uuid' }, accountId: { type: 'string', minLength: 1, description: 'The YouTube channel id the persona publishes to.' } };
+  const personaAccount = { personaId: { type: 'string', format: 'uuid' }, accountId: { type: 'string', minLength: 1, maxLength: EXPERIMENT_ACCOUNT_ID_MAX_CHARS, description: 'The YouTube channel id the persona publishes to.' } };
   return {
     'GET /api/experiments/tests': {
       description: 'Lists the A/B tests of a persona, newest first (at most 50): queued, running, finished with their result, and stopped.',
