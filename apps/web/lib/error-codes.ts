@@ -134,7 +134,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   POST_NOT_FOUND: 'Post not found.',
   THUMBNAIL_TAGS_OWNER_SET: 'The owner set these thumbnail tags, so an agent cannot change them. Ask the owner to change them in the app.',
   EXPERIMENT_NOT_FOUND: 'Test not found.',
-  EXPERIMENT_ENDED: 'This test already ended: publish without experimentAssignmentId, or ask for the next variant again.',
+  EXPERIMENT_ENDED: 'This test already ended.',
   EXPERIMENT_QUEUE_FULL: 'The test queue of this persona and account is full: wait for a test to end or stop a queued one.',
   EXPERIMENT_ASSIGNMENT_NOT_FOUND: 'Unknown experimentAssignmentId: pass the assignmentId that experiments_write (action: next_variant) returned.',
   EXPERIMENT_ASSIGNMENT_USED: 'This assignment already carries another post: ask experiments_write (action: next_variant) for a new one.',

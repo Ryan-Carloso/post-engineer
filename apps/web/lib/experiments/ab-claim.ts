@@ -44,7 +44,13 @@ export async function checkExperimentClaim(supabase: SupabaseClient, input: Expe
   if (!row.success) throw new Error(`experiment assignment returned an unexpected shape: ${z.prettifyError(row.error)}`);
   const test = row.data.experiments;
   if (test.persona_id !== input.personaId) return refused(404, ERROR_CODES.EXPERIMENT_ASSIGNMENT_NOT_FOUND, notFound);
-  if (test.status !== 'running') return refused(409, ERROR_CODES.EXPERIMENT_ENDED, errorMessage(ERROR_CODES.EXPERIMENT_ENDED));
+  if (test.status !== 'running') {
+    return refused(
+      409,
+      ERROR_CODES.EXPERIMENT_ENDED,
+      `${errorMessage(ERROR_CODES.EXPERIMENT_ENDED)} Publish without experimentAssignmentId, or ask experiments_write (action: next_variant) again.`,
+    );
+  }
   const targets = input.accountIds[EXPERIMENT_PROVIDER];
   if (test.provider !== EXPERIMENT_PROVIDER || targets === undefined || !targets.includes(test.account_id)) {
     return refused(
