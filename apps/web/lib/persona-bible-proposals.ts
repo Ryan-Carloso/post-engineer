@@ -124,13 +124,14 @@ async function applyAs(
   apply: { row: ProposalRow; test: ExperimentTest; persona: ProposalPersona; bible: PersonaBible; decidedBy: 'owner' | 'auto' },
 ): Promise<DecideResult> {
   const reason = apply.decidedBy === 'owner' ? approvedReason(apply.row.reason) : apply.row.reason;
+  const evidence = await testEvidencePostIds(supabase, userId, apply.test.id);
   const outcome = await decideProposal(supabase, userId, {
     proposalId: apply.row.id,
     decidedBy: apply.decidedBy,
     bible: apply.bible,
     baseBibleUpdatedAt: apply.persona.bibleUpdatedAt,
     reason,
-    evidencePostIds: await testEvidencePostIds(supabase, userId, apply.test.id),
+    evidencePostIds: evidence.length === 0 ? null : evidence,
   });
   if (outcome.kind !== 'decided') return outcome;
   return { kind: 'decided', proposal: proposalView(outcome.row, apply.test, apply.persona.bible) };

@@ -163,6 +163,5 @@ export async function testEvidencePostIds(supabase: SupabaseClient, userId: stri
     .flatMap((post) => (post.publishedAt === null ? [] : [{ ...post, publishedAt: post.publishedAt }]))
     .sort((left, right) => left.publishedAt.localeCompare(right.publishedAt) || left.id.localeCompare(right.id));
   const ids = (['a', 'b'] as const).flatMap((arm) => published.filter((post) => post.arm === arm).slice(0, perArm).map((post) => post.id));
-  if (ids.length === 0) throw new Error('the finished test has no published posts to cite as evidence');
   return ids;
 }
