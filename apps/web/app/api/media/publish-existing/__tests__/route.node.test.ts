@@ -146,6 +146,7 @@ interface FakeConfig {
   liveUploadSlotsError?: unknown;
   ledgerClaims?: Record<string, Record<string, unknown>>;
   ledgerClaimError?: unknown;
+  mastodonLimitsReads?: { data: unknown; error: unknown }[];
 }
 
 function insertedSlotRows(
@@ -279,6 +280,8 @@ function fakeSupabase(config: FakeConfig = {}) {
         result = { data: config.liveUploadSlots ?? [], error: config.liveUploadSlotsError ?? null };
       } else if (this.table === 'scheduled_posts') {
         result = { data: config.existingSlots ?? [], error: null };
+      } else if (this.table === 'social_accounts' && this.selectedColumns?.includes('account_metadata')) {
+        result = config.mastodonLimitsReads?.shift() ?? { data: config.socialRows ?? [], error: null };
       } else if (this.table === 'social_accounts') {
         result = { data: config.socialRows ?? [], error: null };
       } else if (this.table === 'personas') {
@@ -1494,6 +1497,45 @@ describe('POST /api/media/publish-existing', () => {
       expect(body.code).toBe('INTERNAL_ERROR');
       expect(logger.error).toHaveBeenCalledWith('[publish-existing] persona ai_label lookup failed', dbError, { userId: USER_ID });
       expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+      const releases = client.__rpcCalls.filter(
+        (call) => call.fn === 'record_publish_ledger' && call.args.p_status === 'failed',
+      );
+      expect(releases).toHaveLength(1);
+    });
+
+    it('answers a logged 500 and releases the publish ledger when the Mastodon limits load fails after the claim', async () => {
+      const limitsRow = { provider_account_id: 'md-1', account_metadata: {} };
+      const client = fakeSupabase({
+        socialRows: [{ provider: 'mastodon', provider_account_id: 'md-1' }],
+        boundRows: [{ provider: 'mastodon', provider_account_id: 'md-1' }],
+        mastodonLimitsReads: [
+          { data: [limitsRow], error: null },
+          { data: null, error: { message: 'db down' } },
+        ],
+      });
+      vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+      const response = await POST(
+        jsonRequest({
+          media: { kind: 'upload', uploadId: UPLOAD_ID },
+          title: 'Porto walk',
+          description: 'Walking the riverside.',
+          personaId: PERSONA_ID,
+          publishing: { mode: 'asap', providers: ['mastodon'], accounts: { mastodon: ['md-1'] } },
+          idempotencyKey: 'mastodon-limits-key',
+        }),
+      );
+      expect(response.status).toBe(500);
+      const body = await response.json();
+      expect(body.code).toBe('INTERNAL_ERROR');
+      expect(logger.error).toHaveBeenCalledWith(
+        '[publish-existing] plan validation failed',
+        expect.objectContaining({ message: 'Failed to load Mastodon account limits: db down' }),
+        { userId: USER_ID },
+      );
+      expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+      const claims = client.__rpcCalls.filter((call) => call.fn === 'claim_publish_ledger');
+      expect(claims).toHaveLength(1);
       const releases = client.__rpcCalls.filter(
         (call) => call.fn === 'record_publish_ledger' && call.args.p_status === 'failed',
       );

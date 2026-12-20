@@ -197,12 +197,21 @@ function publishStatuses(publishes: ProviderPublish[]): Array<{ status: string }
   return publishes.flatMap((publish) => publish.results.map((result) => ({ status: result.success ? 'published' : 'failed' })));
 }
 
+async function validateHeldMediaPlan(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<void> {
+  try {
+    await validatePublishExistingContextWithAccounts(ctx.supabase, ctx);
+  } catch (error) {
+    if (ledger !== null) await releaseAsapLedger(ledger, error);
+    throw error;
+  }
+}
+
 export async function publishHeldMedia(
   ctx: PublishExistingContext,
   ledger: AsapLedger | null,
   keepMediaOnFailure = false,
 ): Promise<ProviderPublish[]> {
-  await validatePublishExistingContextWithAccounts(ctx.supabase, ctx);
+  await validateHeldMediaPlan(ctx, ledger);
   const { userId, input } = ctx;
   const providers: Provider[] = input.publishing.providers;
   const publishes: ProviderPublish[] = [];

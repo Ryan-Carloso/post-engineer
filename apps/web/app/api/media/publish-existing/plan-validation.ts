@@ -2,7 +2,8 @@ import type { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { apiErrorResponse } from '@/lib/api-error';
-import { ERROR_CODES } from '@/lib/error-codes';
+import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
+import { logger } from '@/lib/logger';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateRequiredPublishFields } from '@/lib/publisher/required-fields';
 import {
@@ -110,7 +111,13 @@ export async function publishExistingPlanFailureWithAccounts(
     await validatePublishExistingPlanWithAccounts(supabase, fields);
     return null;
   } catch (error) {
-    if (!(error instanceof PublishPlanError)) throw error;
+    if (!(error instanceof PublishPlanError)) {
+      logger.error('[publish-existing] plan validation failed', error, { userId: fields.userId });
+      return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+        route,
+        code: ERROR_CODES.INTERNAL_ERROR,
+      });
+    }
     return apiErrorResponse(400, error.message, {
       route,
       code: ERROR_CODES.VALIDATION_FAILED,

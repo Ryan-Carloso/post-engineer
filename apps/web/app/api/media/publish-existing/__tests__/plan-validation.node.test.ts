@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
+
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 import {
@@ -15,6 +17,7 @@ import {
 } from '../plan-validation';
 import type { PublishExistingContext } from '../context';
 import type { PublishExistingRequest } from '../schema';
+import { logger } from '@/lib/logger';
 
 function accountIds(overrides: Partial<Record<SocialProvider, string[]>> = {}): Record<SocialProvider, string[]> {
   const ids = {} as Record<SocialProvider, string[]>;
@@ -313,6 +316,22 @@ describe('account-aware publish-existing validation', () => {
     await expect(
       validatePublishExistingPlanWithAccounts(client, mastodonFields()),
     ).rejects.toThrow('Failed to load Mastodon account limits: db down');
+  });
+
+  it('answers a logged 500 instead of throwing when the limits query fails', async () => {
+    const { client } = fakeLimitsClient([], { message: 'db down' });
+    const response = await publishExistingPlanFailureWithAccounts(
+      client,
+      mastodonFields(),
+      'POST /api/media/publish-existing',
+    );
+    expect(response?.status).toBe(500);
+    await expect(response?.json()).resolves.toMatchObject({ success: false, code: 'INTERNAL_ERROR' });
+    expect(logger.error).toHaveBeenCalledWith(
+      '[publish-existing] plan validation failed',
+      expect.objectContaining({ message: 'Failed to load Mastodon account limits: db down' }),
+      { userId: 'user-1' },
+    );
   });
 
   it('rejects a blank account owner before querying the limits', async () => {

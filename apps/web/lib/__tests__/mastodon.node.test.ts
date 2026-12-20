@@ -91,10 +91,10 @@ const INSTANCE_DOCUMENT = {
   configuration: {
     statuses: {
       max_characters: 500,
+      max_media_attachments: 6,
       characters_reserved_per_url: 23,
     },
     media_attachments: {
-      max_media_attachments: 4,
       image_size_limit: 8 * 1024 * 1024,
       video_size_limit: 40 * 1024 * 1024,
       description_limit: 1500,
@@ -241,7 +241,7 @@ describe('Mastodon instance inspection', () => {
       limits: {
         maxCharacters: 500,
         charactersReservedPerUrl: 23,
-        maxMediaAttachments: 4,
+        maxMediaAttachments: 6,
         imageSizeLimit: 8 * 1024 * 1024,
         videoSizeLimit: 40 * 1024 * 1024,
         descriptionLimit: 1500,
@@ -275,9 +275,8 @@ describe('Mastodon instance inspection', () => {
         domain: 'mastodon.example',
         version: '4.3.0',
         configuration: {
-          statuses: { max_characters: 500, characters_reserved_per_url: 23 },
+          statuses: { max_characters: 500, max_media_attachments: 0, characters_reserved_per_url: 23 },
           media_attachments: {
-            max_media_attachments: 0,
             image_size_limit: 1024,
             video_size_limit: 2048,
             description_limit: 500,
@@ -288,6 +287,31 @@ describe('Mastodon instance inspection', () => {
     );
     const info = await fetchMastodonInstance('mastodon.example', deps);
     expect(info.limits.maxMediaAttachments).toBe(0);
+  });
+
+  it('prefers statuses max_media_attachments and falls back to media_attachments', async () => {
+    const both = harness(() =>
+      jsonResponse({
+        domain: 'mastodon.example',
+        version: '4.3.0',
+        configuration: {
+          statuses: { max_characters: 500, max_media_attachments: 2, characters_reserved_per_url: 23 },
+          media_attachments: { max_media_attachments: 9 },
+        },
+      }),
+    );
+    expect((await fetchMastodonInstance('mastodon.example', both.deps)).limits.maxMediaAttachments).toBe(2);
+    const legacyOnly = harness(() =>
+      jsonResponse({
+        domain: 'mastodon.example',
+        version: '4.3.0',
+        configuration: {
+          statuses: { max_characters: 500, characters_reserved_per_url: 23 },
+          media_attachments: { max_media_attachments: 9 },
+        },
+      }),
+    );
+    expect((await fetchMastodonInstance('mastodon.example', legacyOnly.deps)).limits.maxMediaAttachments).toBe(9);
   });
 
   it('rejects non-Mastodon documents with not_mastodon', async () => {
