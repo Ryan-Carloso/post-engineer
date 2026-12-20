@@ -16,6 +16,7 @@ export interface ContentUploadAccountResult {
   permalink?: string;
   error?: string;
   errorCode?: string;
+  detail?: string;
   warnings?: PublishWarningCode[];
   pendingRemote?: PendingRemote;
 }

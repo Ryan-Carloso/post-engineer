@@ -42,6 +42,7 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: vi.fn(),
   useTelegramAccountsQuery: vi.fn(),
+  useTumblrAccountsQuery: vi.fn(),
 }));
 
 vi.mock('@/lib/session-expiry', async (importOriginal) => {
@@ -96,6 +97,9 @@ vi.mock('@/lib/pinterest-accounts', () => ({
 }));
 vi.mock('@/lib/oauth/fanvue-handler', () => ({
   useFanvueOAuth: vi.fn(),
+}));
+vi.mock('@/lib/oauth/tumblr-handler', () => ({
+  useTumblrOAuth: vi.fn(),
 }));
 vi.mock('@/lib/fanvue-accounts', () => ({
   useFanvueAccountsQuery: vi.fn(),
@@ -170,7 +174,7 @@ import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
 import { trackClientEvent } from '@/lib/client-analytics';
 import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
-import { useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
+import { useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery } from '@/lib/social-accounts-queries';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { useInstagramOAuth } from '@/lib/oauth/instagram-handler';
@@ -181,6 +185,7 @@ import { usePinterestOAuth } from '@/lib/oauth/pinterest-handler';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
+import { useTumblrOAuth } from '@/lib/oauth/tumblr-handler';
 
 function createWrapper() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -204,6 +209,7 @@ function failEveryAccountList(message: string): void {
   vi.mocked(useFanvueAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useTumblrAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue(failed);
 }
 
@@ -250,6 +256,8 @@ beforeEach(() => {
   vi.mocked(useFanvueOAuth).mockReturnValue(fanvueOAuth);
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useTumblrAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useTumblrOAuth).mockReturnValue(tumblrOAuth);
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useLinkedInOAuth).mockReturnValue({
     startOAuth: vi.fn().mockResolvedValue(undefined),
@@ -266,6 +274,7 @@ const threadsOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as u
 const facebookOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as unknown as ReturnType<typeof useFacebookOAuth>;
 const pinterestOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as unknown as ReturnType<typeof usePinterestOAuth>;
 const fanvueOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as unknown as ReturnType<typeof useFanvueOAuth>;
+const tumblrOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as unknown as ReturnType<typeof useTumblrOAuth>;
 
 describe('app/(main)/accounts/page — AccountsPage', () => {
 
@@ -290,7 +299,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
     vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
     rerender(<AccountsPage />);
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(12);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
     expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
   });
 
@@ -315,7 +324,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(12);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
   });
 
 
@@ -909,7 +918,7 @@ describe('Facebook Pages accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: false, status, json: async () => body }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[9]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[10]);
     fireEvent.change(await screen.findByTestId('threespeak-handle-input'), { target: { value: 'alice' } });
     fireEvent.change(screen.getByTestId('threespeak-password-input'), { target: { value: '5K-posting-key' } });
     fireEvent.click(screen.getByTestId('threespeak-connect-button'));
@@ -943,7 +952,7 @@ describe('Facebook Pages accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, accountId: 'row-1', username: 'alice' }) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[9]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[10]);
     fireEvent.change(await screen.findByTestId('threespeak-handle-input'), { target: { value: 'alice' } });
     fireEvent.change(screen.getByTestId('threespeak-password-input'), { target: { value: '5K-posting-key' } });
     fireEvent.click(screen.getByTestId('threespeak-connect-button'));
@@ -956,7 +965,7 @@ describe('Facebook Pages accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[9]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[10]);
     fireEvent.click(await screen.findByTestId('threespeak-connect-button'));
     expect(fetchMock).not.toHaveBeenCalled();
   });

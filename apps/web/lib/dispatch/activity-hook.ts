@@ -7,6 +7,7 @@ export const ACTIVITY_MAX_ACCOUNTS = 20;
 export interface TokenAccountExpiry {
   id: string;
   expiresAt: string;
+  provider: string;
 }
 
 export interface ActivityHookStore {
@@ -25,7 +26,7 @@ export interface ActivityHookDeps {
   store: ActivityHookStore;
   seedNative(slotIds: readonly string[]): Promise<readonly string[]>;
   syncSlots(slotIds: readonly string[]): Promise<readonly string[]>;
-  syncToken(accountId: string, expiresAt: string): Promise<string>;
+  syncToken(accountId: string, expiresAt: string, provider?: string): Promise<string>;
   syncMetrics(userId: string): Promise<string>;
   clock: () => Date;
   logger: ActivityLogger;
@@ -70,7 +71,7 @@ const rearmSlots: Step = async (deps, userId, now, report) => {
 
 const rearmTokens: Step = async (deps, userId, now, report) => {
   const accounts = await deps.store.tokenAccounts(userId, now);
-  report.tokens = countSet(await Promise.all(accounts.map((account) => deps.syncToken(account.id, account.expiresAt))));
+  report.tokens = countSet(await Promise.all(accounts.map((account) => deps.syncToken(account.id, account.expiresAt, account.provider))));
 };
 
 const rearmMetrics: Step = async (deps, userId, now, report) => {

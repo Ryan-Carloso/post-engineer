@@ -123,6 +123,20 @@ export interface FanvueAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface TumblrAccountData {
+  provider: 'tumblr';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  blogIdentifier: string;
+  blogName: string;
+  blogTitle?: string | null;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export type PublicAccountItem =
   | AccountData
   | InstagramAccountData
@@ -135,7 +149,8 @@ export type PublicAccountItem =
   | RumbleAccountData
   | FanvueAccountData
   | KickAccountData
-  | TelegramAccountData;
+  | TelegramAccountData
+  | TumblrAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -361,6 +376,27 @@ const kickDef: ProviderDef<true> = {
   },
 };
 
+const tumblrDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const blogName = asOptionalString(metadata.blogName) ?? record.accountName ?? record.providerAccountId;
+    const blogIdentifier = asOptionalString(metadata.blogIdentifier) ?? record.providerAccountId;
+    return {
+      provider: 'tumblr',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      blogIdentifier,
+      blogName,
+      blogTitle: asOptionalString(metadata.blogTitle) ?? null,
+      profilePictureUrl: asOptionalString(metadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const telegramDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -396,6 +432,7 @@ export const PROVIDER_REGISTRY = {
   fanvue: fanvueDef,
   kick: kickDef,
   telegram: telegramDef,
+  tumblr: tumblrDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

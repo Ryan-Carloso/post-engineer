@@ -7,7 +7,7 @@ export const mcpToolDescPt = {
   toolDescPersonaMemoryWrite: 'Adicione, altere e apague os aprendizados da memória da persona',
   toolDescPersonaMedia: 'O cartão de identidade de uma persona e os prompts de imagem gerados a partir dele',
   toolDescAccounts: 'Suas contas sociais e os ids que toda publicação pede',
-  toolDescAccountsWrite: 'Conecte e desconecte contas e escolha onde a persona publica',
+  toolDescAccountsWrite: 'Conecte e desconecte contas, inclusive escolhendo um blog do Tumblr, e escolha onde a persona publica',
   toolDescToolConfig: 'Configuração salva de pesquisa e stock — chaves criptografadas, nunca exibidas',
   toolDescToolConfigWrite: 'Salve a configuração de pesquisa e stock',
   toolDescLive: 'Sua live multistream: status dos destinos, links e erros — as chaves nunca são exibidas',

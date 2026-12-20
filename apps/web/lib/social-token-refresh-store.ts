@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 import { decryptTokens, encryptTokens } from '@/lib/token-crypto';
 import { logger } from '@/lib/logger';
+import { TOKEN_REFRESH_PROVIDERS } from '@/lib/contracts/providers';
 import type {
   SaveRefreshedResult,
   TokenRefreshCandidate,
@@ -11,13 +12,43 @@ import type {
   TokenRefreshStore,
 } from '@/lib/social-token-refresh';
 
-const CANDIDATE_COLUMNS = 'id, user_id, provider, provider_account_id, encrypted_tokens, updated_at';
+const CANDIDATE_COLUMNS = 'id, user_id, provider, provider_account_id, encrypted_tokens, token_expires_at, updated_at';
 
 function isRefreshProvider(
   value: string,
   providers: readonly TokenRefreshProvider[],
 ): value is TokenRefreshProvider {
   return providers.some((provider) => provider === value);
+}
+
+type CandidateRow = {
+  id: string;
+  user_id: string;
+  provider: string;
+  provider_account_id: string;
+  encrypted_tokens: string;
+  token_expires_at: string | null;
+  updated_at: string;
+};
+
+function toCandidate(row: CandidateRow): TokenRefreshCandidate | null {
+  try {
+    return {
+      id: row.id,
+      userId: row.user_id,
+      provider: row.provider as TokenRefreshProvider,
+      providerAccountId: row.provider_account_id,
+      tokens: decryptTokens(row.encrypted_tokens),
+      tokenExpiresAt: row.token_expires_at,
+      updatedAt: row.updated_at,
+    };
+  } catch (decryptError) {
+    logger.error('[token-refresh] stored token could not be decrypted', decryptError, {
+      provider: row.provider,
+      accountId: row.provider_account_id,
+    });
+    return null;
+  }
 }
 
 export function createTokenRefreshStore(supabase: SupabaseClient<Database>): TokenRefreshStore {
@@ -39,23 +70,47 @@ export function createTokenRefreshStore(supabase: SupabaseClient<Database>): Tok
       const candidates: TokenRefreshCandidate[] = [];
       for (const row of data ?? []) {
         if (!isRefreshProvider(row.provider, providers)) continue;
-        try {
-          candidates.push({
-            id: row.id,
-            userId: row.user_id,
-            provider: row.provider,
-            providerAccountId: row.provider_account_id,
-            tokens: decryptTokens(row.encrypted_tokens),
-            updatedAt: row.updated_at,
-          });
-        } catch (decryptError) {
-          logger.error('[token-refresh] stored token could not be decrypted', decryptError, {
-            provider: row.provider,
-            accountId: row.provider_account_id,
-          });
-        }
+        const candidate = toCandidate(row);
+        if (candidate !== null) candidates.push(candidate);
       }
       return candidates;
+    },
+
+    async getCandidate(accountId): Promise<TokenRefreshCandidate | null> {
+      const { data, error } = await supabase
+        .from('social_accounts')
+        .select(CANDIDATE_COLUMNS)
+        .eq('id', accountId)
+        .maybeSingle();
+      if (error) {
+        throw new Error(`Failed to read social account token: ${error.message}`);
+      }
+      if (data === null || data === undefined) return null;
+      if (!isRefreshProvider(data.provider, TOKEN_REFRESH_PROVIDERS)) return null;
+      return toCandidate(data);
+    },
+
+    async acquireLease(accountId, ownerId, now, leaseMs): Promise<boolean> {
+      const { data, error } = await supabase.rpc('acquire_social_token_refresh_lease', {
+        p_account_id: accountId,
+        p_lease_id: ownerId,
+        p_now: now.toISOString(),
+        p_lease: `${Math.round(leaseMs / 1000)} seconds`,
+      });
+      if (error) {
+        throw new Error(`Failed to acquire token refresh lease: ${error.message}`);
+      }
+      return data === true;
+    },
+
+    async releaseLease(accountId, ownerId): Promise<void> {
+      const { error } = await supabase.rpc('release_social_token_refresh_lease', {
+        p_account_id: accountId,
+        p_lease_id: ownerId,
+      });
+      if (error) {
+        throw new Error(`Failed to release token refresh lease: ${error.message}`);
+      }
     },
 
     async saveRefreshed(candidate, tokens, expiresAt): Promise<SaveRefreshedResult> {

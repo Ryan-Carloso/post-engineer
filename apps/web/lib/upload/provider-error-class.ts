@@ -124,6 +124,14 @@ export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalo
     rateLimitCodes: [],
     contentCodes: [],
   },
+  tumblr: {
+    uploadLimit: ['rate_limit_exceeded', 'rate_limited'],
+    auth: ['invalid_grant', 'invalid_token', 'revoked', 'invalid_client', 'unauthorized'],
+    content: ['content_rejected', 'invalid_content', 'invalid_media'],
+    transient: ['transient'],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
 };
 
 const UPLOAD_LIMIT_PHRASE = /rate limit|quota exceeded|too many requests|upload limit/i;

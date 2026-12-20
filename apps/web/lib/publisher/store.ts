@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { loadPlanAccountLimits } from '@/lib/publisher/plan';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
 import { retainSlotMedia } from '@/lib/publisher/retain-slot-media';
@@ -102,6 +103,10 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
         (bound[row.provider] ??= []).push(row.provider_account_id);
       }
       return bound;
+    },
+
+    async accountPublishLimits(userId, schedule) {
+      return loadPlanAccountLimits(supabase, userId, schedule);
     },
 
     async updateSlot(slotId, fields) {

@@ -6,23 +6,27 @@ import { syncTokenAlarm } from '@/lib/dispatch/token-alarm';
 import { InstagramService } from '@/lib/instagram';
 import { logger } from '@/lib/logger';
 import { notifyAccountBreak } from '@/lib/owner-alert-mail';
-import { refreshTokenIfNeededWith, type TokenRefreshDeps, type TokenRefreshResult } from '@/lib/social-token-refresh';
+import { refreshAccountTokenNowWith, refreshTokenIfNeededWith, type TokenRefreshDeps, type TokenRefreshResult } from '@/lib/social-token-refresh';
 import { createTokenRefreshStore } from '@/lib/social-token-refresh-store';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { refreshThreadsToken } from '@/lib/threads';
+import { refreshTumblrTokenFromPayload } from '@/lib/tumblr';
 
 export function createTokenRefreshDeps(now: () => Date = () => new Date()): TokenRefreshDeps {
   return {
     store: createTokenRefreshStore(createSupabaseServiceClient()),
     refreshers: {
-      instagram: async (accessToken) => {
+      instagram: async (tokens) => {
+        const accessToken = typeof tokens.access_token === 'string' ? tokens.access_token : '';
         const token = await new InstagramService().refreshLongLivedToken(accessToken);
         return { accessToken: token.accessToken, expiresInSeconds: token.expiresIn };
       },
-      threads: async (accessToken) => {
+      threads: async (tokens) => {
+        const accessToken = typeof tokens.access_token === 'string' ? tokens.access_token : '';
         const token = await refreshThreadsToken(accessToken);
         return { accessToken: token.access_token, expiresInSeconds: token.expires_in };
       },
+      tumblr: async (tokens) => refreshTumblrTokenFromPayload(tokens),
     },
     isUnauthorized: isUnauthorizedError,
     reportBroken: async (candidate, error) => {
@@ -38,7 +42,7 @@ export function createTokenRefreshDeps(now: () => Date = () => new Date()): Toke
         logger.error('[token-refresh] owner alert failed', notifyError);
       }
     },
-    rearm: (accountId, expiresAt) => syncTokenAlarm(accountId, expiresAt),
+    rearm: (accountId, expiresAt, provider) => syncTokenAlarm(accountId, expiresAt, provider),
     track: trackApiEvent,
     logger,
     now,
@@ -47,4 +51,8 @@ export function createTokenRefreshDeps(now: () => Date = () => new Date()): Toke
 
 export function refreshTokenIfNeeded(accountId: string, now?: () => Date): Promise<TokenRefreshResult | 'not_due'> {
   return refreshTokenIfNeededWith(createTokenRefreshDeps(now), accountId);
+}
+
+export function refreshAccountTokenNow(accountId: string, now?: () => Date): Promise<TokenRefreshResult> {
+  return refreshAccountTokenNowWith(createTokenRefreshDeps(now), accountId);
 }

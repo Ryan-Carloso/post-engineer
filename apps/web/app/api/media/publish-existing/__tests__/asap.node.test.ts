@@ -15,7 +15,7 @@ const mockDispatchPublish = vi.hoisted(() =>
   vi.fn(async (provider: string) => ({
     provider,
     success: true,
-    results: [{ accountId: provider === 'youtube' ? 'UC1' : 'ig-1', success: true, videoId: 'vid-1' }],
+    results: [{ accountId: provider === 'youtube' ? 'UC1' : provider === 'telegram' ? 'tg-1' : 'ig-1', success: true, videoId: 'vid-1' }],
   })),
 );
 vi.mock('@/lib/videos/publish-uploaded', () => ({
@@ -44,7 +44,7 @@ vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
 });
 
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
-vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn(), logUploadError: vi.fn() } }));
 const mockMarkVideoScriptUsed = vi.hoisted(() => vi.fn(async (_supabase: unknown, _userId: string, _scriptId: string, _source: string) => {}));
 vi.mock('@/lib/video-scripts/mark-used', () => ({ markVideoScriptUsed: mockMarkVideoScriptUsed }));
 
@@ -70,6 +70,14 @@ describe('PartialPublishError', () => {
 import type { PublishExistingContext } from '../context';
 import type { Provider } from '../providers-validation';
 
+function limitsSupabase(): PublishExistingContext['supabase'] {
+  const chain: Record<string, unknown> = {
+    eq: () => chain,
+    in: async () => ({ data: [], error: null }),
+  };
+  return { from: () => ({ select: () => chain }) } as unknown as PublishExistingContext['supabase'];
+}
+
 function imageCtx(): PublishExistingContext {
   const accountIds = {
     youtube: ['UC1'],
@@ -82,12 +90,13 @@ function imageCtx(): PublishExistingContext {
     '3speak': [],
     rumble: [],
     fanvue: [],
-    telegram: [],
+    telegram: ['tg-1'],
+    tumblr: [],
   } satisfies Record<Provider, string[]>;
   return {
     aiLabel: false,
     route: 'POST /api/media/publish-existing',
-    supabase: {} as never,
+    supabase: limitsSupabase(),
     userId: 'user-1',
     request: new Request('https://example.com/api/media/publish-existing', { method: 'POST' }),
     input: {
@@ -97,7 +106,7 @@ function imageCtx(): PublishExistingContext {
       personaId: '33333333-3333-4333-8333-333333333333',
       publishing: {
         mode: 'asap',
-        providers: ['youtube', 'instagram'],
+        providers: ['telegram', 'instagram'],
         accounts: undefined,
         schedule: undefined,
         pinterestBoardId: null,
@@ -136,8 +145,8 @@ describe('publishHeldMedia', () => {
     expect(error).toBeInstanceOf(PartialPublishError);
     const partial = error as PartialPublishError;
     expect(partial.publishes).toHaveLength(1);
-    expect(partial.publishes[0]?.provider).toBe('youtube');
-    expect(partial.publishes[0]?.results[0]).toMatchObject({ accountId: 'UC1', success: true });
+    expect(partial.publishes[0]?.provider).toBe('telegram');
+    expect(partial.publishes[0]?.results[0]).toMatchObject({ accountId: 'tg-1', success: true });
     expect(partial.message).toBe('form failed');
     expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
   });
@@ -148,7 +157,7 @@ describe('publishHeldMedia', () => {
     const publishes = await publishHeldMedia(imageCtx(), null);
 
     expect(publishes).toHaveLength(2);
-    expect(publishes.map((publish) => publish.provider)).toEqual(['youtube', 'instagram']);
+    expect(publishes.map((publish) => publish.provider)).toEqual(['telegram', 'instagram']);
   });
 
   describe('held upload retention', () => {
@@ -212,7 +221,7 @@ describe('publishHeldMedia', () => {
         return new FormData();
       });
       const ctx = uploadCtx();
-      const twoProviders = { ...ctx, input: { ...ctx.input, publishing: { ...ctx.input.publishing, providers: ['youtube', 'instagram'] as Provider[] } } };
+      const twoProviders = { ...ctx, input: { ...ctx.input, publishing: { ...ctx.input.publishing, providers: ['telegram', 'instagram'] as Provider[] } } };
 
       const error = await publishHeldMedia(twoProviders, null, true).then(
         () => null,
@@ -323,7 +332,7 @@ describe('publishExistingMediaAsap near-duplicate copy warning', () => {
 
   it('leaves the linked script in production when every provider failed', async () => {
     const failed = (provider: string) => ({ provider, success: false, results: [{ accountId: 'UC1', success: false }] });
-    mockDispatchPublish.mockResolvedValueOnce(failed('youtube') as never).mockResolvedValueOnce(failed('instagram') as never);
+    mockDispatchPublish.mockResolvedValueOnce(failed('telegram') as never).mockResolvedValueOnce(failed('instagram') as never);
     const ctx = imageCtx();
     ctx.input = { ...ctx.input, scriptId: 'script-1' };
 

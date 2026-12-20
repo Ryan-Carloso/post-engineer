@@ -56,6 +56,29 @@ describe('resolvePublishLinks', () => {
     ]);
   });
 
+  it('uses the Tumblr permalink built from the blog name and returned post id', () => {
+    expect(
+      resolvePublishLinks([
+        {
+          provider: 'tumblr',
+          accountId: 'uuid-1',
+          postId: '987654',
+          permalink: 'https://alpha.tumblr.com/post/987654',
+        },
+      ]),
+    ).toEqual([
+      {
+        provider: 'tumblr',
+        url: 'https://alpha.tumblr.com/post/987654',
+        accountId: 'uuid-1',
+      },
+    ]);
+  });
+
+  it('does not invent a Tumblr link when only the post id is present', () => {
+    expect(resolvePublishLinks([{ provider: 'tumblr', postId: '987654' }])).toEqual([]);
+  });
+
   it('omits a provider with neither a URL nor an id', () => {
     expect(resolvePublishLinks([{ provider: 'linkedin' }])).toEqual([]);
   });

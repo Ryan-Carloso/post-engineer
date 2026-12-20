@@ -14,7 +14,7 @@ function harness(overrides: Partial<ActivityHookStore> = {}, deps: Partial<Activ
     claim: vi.fn(async () => true),
     nativeSeedSlots: vi.fn(async () => []),
     rearmSlots: vi.fn(async () => ['slot-1', 'slot-2']),
-    tokenAccounts: vi.fn(async () => [{ id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z' }]),
+    tokenAccounts: vi.fn(async () => [{ id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'instagram' }]),
     metricsAlarmStale: vi.fn(async () => true),
     ...overrides,
   };
@@ -111,14 +111,14 @@ describe('runActivityHookWith', () => {
   it('sets every Instagram and Threads token alarm again from its stored expiry', async () => {
     const h = harness({
       tokenAccounts: vi.fn(async () => [
-        { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z' },
-        { id: 'acct-2', expiresAt: '2030-01-05T00:00:00.000Z' },
+        { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'instagram' },
+        { id: 'acct-2', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'tumblr' },
       ]),
     });
     const report = await runActivityHookWith(h.deps, USER);
     expect(h.store.tokenAccounts).toHaveBeenCalledWith(USER, NOW);
-    expect(h.deps.syncToken).toHaveBeenCalledWith('acct-1', '2030-02-01T00:00:00.000Z');
-    expect(h.deps.syncToken).toHaveBeenCalledWith('acct-2', '2030-01-05T00:00:00.000Z');
+    expect(h.deps.syncToken).toHaveBeenCalledWith('acct-1', '2030-02-01T00:00:00.000Z', 'instagram');
+    expect(h.deps.syncToken).toHaveBeenCalledWith('acct-2', '2030-01-05T00:00:00.000Z', 'tumblr');
     expect(report.tokens).toBe(2);
   });
 

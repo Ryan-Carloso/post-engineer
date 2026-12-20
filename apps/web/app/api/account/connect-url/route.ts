@@ -63,6 +63,7 @@ const REDIRECT_ENV: Record<OAuthConnectProvider, [string, string]> = {
   pinterest: ['PINTEREST_REDIRECT_URI_LOCAL', 'PINTEREST_REDIRECT_URI'],
   fanvue: ['FANVUE_REDIRECT_URI_LOCAL', 'FANVUE_REDIRECT_URI'],
   kick: ['KICK_REDIRECT_URI_LOCAL', 'KICK_REDIRECT_URI'],
+  tumblr: ['TUMBLR_REDIRECT_URI_LOCAL', 'TUMBLR_REDIRECT_URI'],
 };
 
 async function postHandler(request: NextRequest): Promise<NextResponse> {

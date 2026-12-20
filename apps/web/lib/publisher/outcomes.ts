@@ -117,6 +117,7 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   outcome.retryAt = null;
   delete outcome.nextEventAt;
   delete outcome.pendingRemote;
+  delete outcome.detail;
 }
 
 export interface InProgressWait {
@@ -147,6 +148,7 @@ function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date
   outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
   outcome.retryAt = retryAt.toISOString();
   stampRetryEvent(outcome, retryAt.toISOString());
+  delete outcome.detail;
 }
 
 export function processingOutcome(outcome: AccountOutcome, remote: PendingRemote, now: Date): void {
@@ -183,11 +185,13 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     delete outcome.nextEventAt;
     delete outcome.pendingRemote;
     delete outcome.uploadState;
+    delete outcome.detail;
   }
 }
 
 export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
   delete outcome.uploadState;
+  delete outcome.detail;
   outcome.error = scrubErrorText(message, 200);
   if (errorCode === 'publish_in_progress') {
     const wait = inProgressWait(outcome.inProgressWaitSeconds ?? 0);
@@ -242,6 +246,7 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   outcome.error = null;
   outcome.retryAt = null;
   delete outcome.nextEventAt;
+  delete outcome.detail;
   for (const name of LINK_FIELDS) {
     const value = source[name];
     if (typeof value === 'string' && value !== '') outcome[name] = value;

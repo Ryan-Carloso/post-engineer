@@ -314,6 +314,39 @@ describe('PostFailureNotice', () => {
     expect(screen.queryByText(raw)).toBeNull();
   });
 
+  it('uses the Tumblr label for upload-limit and publish_unknown notices', () => {
+    const upload = render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="publishing"
+        error={null}
+        retry={null}
+        providerFailures={[
+          { provider: 'tumblr', accountId: 'blog-1', code: 'upload_limit', status: 'retrying', requiresUser: false, notice: 'raw' },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent(
+      'posts.failureUploadLimit:{"provider":"Tumblr"}',
+    );
+    upload.unmount();
+    const raw = 'Tumblr may already have published this post, but the publish record was lost.';
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error={null}
+        retry="available"
+        userNotices={[{ provider: 'tumblr', accountId: 'blog-1', code: 'publish_unknown', notice: raw, requiresUser: true }]}
+        providerFailures={[
+          { provider: 'tumblr', accountId: 'blog-1', code: 'publish_unknown', status: 'failed', requiresUser: true, notice: raw },
+        ]}
+      />,
+    );
+    expect(screen.getByText('posts.userNoticeUnknown:{"provider":"Tumblr"}')).toBeInTheDocument();
+    expect(screen.queryByText(raw)).toBeNull();
+  });
+
   it('keeps the scrubbed detail of an account-action failure in the details disclosure', () => {
     render(
       <PostFailureNotice

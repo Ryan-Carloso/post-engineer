@@ -20,7 +20,7 @@ import {
 } from '@/lib/videos/signed-upload';
 import { scheduleAccountColumns } from '@/app/api/media/publish-existing/account-columns';
 import { violatedConstraint } from '@/app/api/media/publish-existing/constraint-violations';
-import { validatePublishExistingPlan } from '@/app/api/media/publish-existing/plan-validation';
+import { validatePublishExistingPlanAsync } from '@/app/api/media/publish-existing/plan-validation';
 import { buildSlotRows } from '@/app/api/media/publish-existing/slot-rows';
 
 export interface DirectSlotDeps {
@@ -62,9 +62,15 @@ function accountRecord(provider: SocialProvider, accountIds: string[]): Record<S
   return Object.fromEntries(SOCIAL_PROVIDERS.map((name) => [name, name === provider ? accountIds : []])) as Record<SocialProvider, string[]>;
 }
 
-function validateDirectPlan(userId: string, input: PublishUploadedInput, text: { title: string | null; description: string }): void {
+async function validateDirectPlan(
+  deps: DirectSlotDeps,
+  userId: string,
+  input: PublishUploadedInput,
+  text: { title: string | null; description: string },
+  row: VideoUploadRow,
+): Promise<void> {
   try {
-    validatePublishExistingPlan({
+    await validatePublishExistingPlanAsync(deps.supabase, {
       userId,
       personaId: input.personaId,
       providers: [input.provider],
@@ -76,6 +82,8 @@ function validateDirectPlan(userId: string, input: PublishUploadedInput, text: {
       youtubePrivacy: input.provider === 'youtube' ? (input.privacyStatus ?? null) : null,
       mediaKind: 'upload',
       mediaRef: input.uploadId,
+      mediaContentType: row.detected_content_type ?? row.declared_content_type ?? null,
+      mediaSizeBytes: row.size_bytes,
       requireMedia: true,
     });
   } catch (error) {
@@ -178,9 +186,9 @@ export async function queueDirectPublish(
   logId: string,
 ): Promise<DirectSlot> {
   const text = directSlotText(input);
-  validateDirectPlan(userId, input, text);
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);
+  await validateDirectPlan(deps, userId, input, text, row);
   const slotAt = now.toISOString();
   const extended = await deps.store.updateUpload(row.id, 'ready', {
     expires_at: uploadHoldUntil(now),

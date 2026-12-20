@@ -25,12 +25,19 @@ function stored(token: string, expiresInMs: number | null) {
 beforeEach(() => vi.clearAllMocks());
 
 describe('expiresWithinRefreshWindow', () => {
-  it('is true only for a live token that expires inside the 10-day window', () => {
+  it('is true only for a live token that expires inside the 10-day default window', () => {
     const now = Date.parse('2030-01-01T00:00:00.000Z');
     expect(expiresWithinRefreshWindow(new Date(now + 2 * DAY).toISOString(), now)).toBe(true);
     expect(expiresWithinRefreshWindow(new Date(now + 30 * DAY).toISOString(), now)).toBe(false);
     expect(expiresWithinRefreshWindow(new Date(now - DAY).toISOString(), now)).toBe(false);
     expect(expiresWithinRefreshWindow(null, now)).toBe(false);
+  });
+
+  it('uses the five-minute window for Tumblr tokens', () => {
+    const now = Date.parse('2030-01-01T00:00:00.000Z');
+    expect(expiresWithinRefreshWindow(new Date(now + 2 * 60 * 1000).toISOString(), now, 'tumblr')).toBe(true);
+    expect(expiresWithinRefreshWindow(new Date(now + 15 * 60 * 1000).toISOString(), now, 'tumblr')).toBe(false);
+    expect(expiresWithinRefreshWindow(new Date(now + 15 * 60 * 1000).toISOString(), now, 'instagram')).toBe(true);
   });
 });
 
@@ -49,6 +56,19 @@ describe('getFreshSocialAccountTokens', () => {
     expect(h.refreshTokenIfNeeded).toHaveBeenCalledWith('row-1');
     expect(h.getSocialAccountTokens).toHaveBeenCalledTimes(2);
     expect(result.tokens.access_token).toBe('new');
+  });
+
+  it('refreshes a Tumblr token only when it expires within five minutes', async () => {
+    h.getSocialAccountTokens.mockResolvedValue(stored('still-fresh', 15 * 60 * 1000));
+    const near = await getFreshSocialAccountTokens(supabase, 'u1', 'tumblr', 'blog-1');
+    expect(near.tokens.access_token).toBe('still-fresh');
+    expect(h.refreshTokenIfNeeded).not.toHaveBeenCalled();
+
+    h.getSocialAccountTokens.mockResolvedValueOnce(stored('old-tu', 2 * 60 * 1000)).mockResolvedValueOnce(stored('new-tu', 42 * 60 * 1000));
+    h.refreshTokenIfNeeded.mockResolvedValue('refreshed');
+    const refreshed = await getFreshSocialAccountTokens(supabase, 'u1', 'tumblr', 'blog-1');
+    expect(h.refreshTokenIfNeeded).toHaveBeenCalledWith('row-1');
+    expect(refreshed.tokens.access_token).toBe('new-tu');
   });
 
   it('publishes with the current token when the refresh fails or was not needed', async () => {

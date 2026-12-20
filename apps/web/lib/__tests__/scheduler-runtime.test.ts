@@ -65,13 +65,19 @@ vi.mock('../instagram', () => ({
 vi.mock('../threads', () => ({
   refreshThreadsToken: vi.fn().mockResolvedValue({ access_token: 'th-new', expires_in: 200 }),
 }));
+vi.mock('../tumblr', () => ({
+  refreshTumblrTokenFromPayload: vi.fn().mockResolvedValue({ accessToken: 'tu-new', refreshToken: 'tu-refresh-2', expiresInSeconds: 2520 }),
+}));
 vi.mock('../owner-alert-mail', () => ({ notifyAccountBreak: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../dispatch/token-alarm', () => ({ syncTokenAlarm: vi.fn().mockResolvedValue('scheduled') }));
 
 import { flushPostHog } from '../posthog-server';
 import { refreshExpiringSocialTokens } from '../social-token-refresh';
 import { createTokenRefreshStore } from '../social-token-refresh-store';
 import { refreshThreadsToken } from '../threads';
+import { refreshTumblrTokenFromPayload } from '../tumblr';
 import { notifyAccountBreak } from '../owner-alert-mail';
+import { syncTokenAlarm } from '../dispatch/token-alarm';
 import { isUnauthorizedError } from '../account-break';
 import { collectPostMetrics, createPostMetricsStore } from '../metrics/post-metrics';
 import { logger } from '../logger';
@@ -332,12 +338,24 @@ describe('social-token-refresh tick', () => {
     expect(flushPostHog).toHaveBeenCalled();
   });
 
-  it('maps both provider refresh answers to the shared shape', async () => {
+  it('maps every provider refresh answer to the shared shape', async () => {
     const { refreshDeps } = await runTick();
 
-    await expect(refreshDeps.refreshers.instagram('ig-old')).resolves.toEqual({ accessToken: 'ig-new', expiresInSeconds: 100 });
-    await expect(refreshDeps.refreshers.threads('th-old')).resolves.toEqual({ accessToken: 'th-new', expiresInSeconds: 200 });
+    await expect(refreshDeps.refreshers.instagram({ access_token: 'ig-old' })).resolves.toEqual({ accessToken: 'ig-new', expiresInSeconds: 100 });
+    await expect(refreshDeps.refreshers.threads({ access_token: 'th-old' })).resolves.toEqual({ accessToken: 'th-new', expiresInSeconds: 200 });
+    await expect(refreshDeps.refreshers.tumblr({ access_token: 'tu-old', refresh_token: 'tu-refresh-1' })).resolves.toEqual({ accessToken: 'tu-new', refreshToken: 'tu-refresh-2', expiresInSeconds: 2520 });
     expect(refreshThreadsToken).toHaveBeenCalledWith('th-old');
+    expect(refreshTumblrTokenFromPayload).toHaveBeenCalledWith({ access_token: 'tu-old', refresh_token: 'tu-refresh-1' });
+  });
+
+  it('re-arms a refreshed token with its provider window', async () => {
+    const { refreshDeps } = await runTick();
+    const candidate = {
+      id: 'row-1', userId: 'u1', provider: 'tumblr' as const, providerAccountId: 'blog-uuid',
+      tokens: { access_token: 'old', refresh_token: 'refresh-1' }, updatedAt: 't',
+    };
+    await refreshDeps.rearm(candidate.id, new Date('2030-01-01T00:42:00.000Z'), candidate.provider);
+    expect(vi.mocked(syncTokenAlarm)).toHaveBeenCalledWith('row-1', new Date('2030-01-01T00:42:00.000Z'), 'tumblr');
   });
 
   it('emails the owner about a dead account through the deduped account-break alert', async () => {

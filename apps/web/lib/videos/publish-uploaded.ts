@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { ValidationError } from '@/lib/errors';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
 import { isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
@@ -150,6 +151,8 @@ function normalizePublishResponse(
     if (typeof item.mediaId === 'string') result.mediaId = item.mediaId;
     if (typeof item.permalink === 'string') result.permalink = item.permalink;
     if (typeof item.error === 'string') result.error = item.error;
+    if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
+    if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
     const warnings = narrowFirstCommentWarnings(item.warnings);
     if (warnings.length > 0) result.warnings = warnings;
     results.push(result);

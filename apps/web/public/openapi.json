@@ -144,6 +144,7 @@
                       "facebook",
                       "pinterest",
                       "fanvue",
+                      "tumblr",
                       "kick"
                     ]
                   }
@@ -329,7 +330,8 @@
                 "3speak",
                 "rumble",
                 "fanvue",
-                "telegram"
+                "telegram",
+                "tumblr"
               ]
             }
           },
@@ -2818,6 +2820,12 @@
                               "type": "string"
                             }
                           },
+                          "tumblr_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "days_of_week": {
                             "type": "array",
                             "items": {
@@ -4608,7 +4616,8 @@
                         "3speak",
                         "rumble",
                         "fanvue",
-                        "telegram"
+                        "telegram",
+                        "tumblr"
                       ]
                     },
                     "slot": {
@@ -4768,7 +4777,8 @@
                       "3speak",
                       "rumble",
                       "fanvue",
-                      "telegram"
+                      "telegram",
+                      "tumblr"
                     ]
                   },
                   "accountIds": {

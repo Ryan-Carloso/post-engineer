@@ -13,6 +13,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   fanvue: 'Fanvue',
   kick: 'Kick',
   telegram: 'Telegram',
+  tumblr: 'Tumblr',
 };
 
 export function scheduleAccountIds(schedule: {
@@ -27,6 +28,7 @@ export function scheduleAccountIds(schedule: {
   rumbleAccountIds?: string[];
   fanvueAccountIds?: string[];
   telegramAccountIds?: string[];
+  tumblrAccountIds?: string[];
 }): string[] {
   return [
     ...(schedule.youtubeAccountIds ?? []),
@@ -40,6 +42,7 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.rumbleAccountIds ?? []),
     ...(schedule.fanvueAccountIds ?? []),
     ...(schedule.telegramAccountIds ?? []),
+    ...(schedule.tumblrAccountIds ?? []),
   ];
 }
 
@@ -106,6 +109,10 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
+  },
+  tumblr: (account) => {
+    if (account.provider !== 'tumblr') throw new Error(`accountOption: tumblr builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'tumblr', label: account.blogName ?? account.accountName ?? account.providerAccountId };
   },
 };
 

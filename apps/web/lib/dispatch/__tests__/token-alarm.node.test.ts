@@ -8,7 +8,7 @@ import {
   syncTokenAlarmWith,
   tokenAlarmAt,
 } from '@/lib/dispatch/token-alarm';
-import { TOKEN_REFRESH_WINDOW_MS } from '@/lib/social-token-refresh';
+import { TOKEN_REFRESH_WINDOW_MS, TUMBLR_TOKEN_REFRESH_WINDOW_MS } from '@/lib/social-token-refresh';
 import { alarmHarness } from '@/test/alarm-deps';
 
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => ({ from: vi.fn() }) }));
@@ -32,6 +32,14 @@ describe('tokenAlarmAt', () => {
   it('is always after the fire that re-arms it, so the Worker accepts the higher version', () => {
     expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, NOW)).toEqual(new Date(NOW.getTime() + 1));
   });
+
+  it('uses the five-minute Tumblr window when the provider is known', () => {
+    expect(tokenAlarmAt(EXPIRES, NOW, null, 'tumblr')).toEqual(
+      new Date(EXPIRES.getTime() - TUMBLR_TOKEN_REFRESH_WINDOW_MS),
+    );
+    expect(tokenAlarmAt(new Date(NOW.getTime() + 10 * 60 * 1000), NOW, null, 'tumblr')).toEqual(new Date(NOW.getTime() + 5 * 60 * 1000));
+    expect(tokenAlarmAt(new Date(NOW.getTime() + 4 * 60 * 1000), NOW, null, 'tumblr')).toEqual(NOW);
+  });
 });
 
 describe('syncTokenAlarmWith', () => {
@@ -39,6 +47,13 @@ describe('syncTokenAlarmWith', () => {
     const h = alarmHarness({}, { now: NOW });
     expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES.toISOString())).toBe('scheduled');
     expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, DUE, DUE.getTime());
+  });
+
+  it('arms a Tumblr account at expiry minus five minutes', async () => {
+    const h = alarmHarness({}, { now: NOW });
+    const due = new Date(EXPIRES.getTime() - TUMBLR_TOKEN_REFRESH_WINDOW_MS);
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES.toISOString(), 'tumblr')).toBe('scheduled');
+    expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, due, due.getTime());
   });
 
   it('sets nothing for a token without expiry or already expired', async () => {
@@ -63,6 +78,16 @@ describe('resyncTokenAlarmWith', () => {
     );
     expect(await resyncTokenAlarmWith(h.deps, ACCOUNT, NOW)).toBe('scheduled');
     expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, DUE, DUE.getTime());
+  });
+
+  it('re-arms a Tumblr account with the five-minute window', async () => {
+    const h = alarmHarness(
+      { social_accounts: { [ACCOUNT]: { provider: 'tumblr', token_expires_at: EXPIRES.toISOString() } } },
+      { now: NOW },
+    );
+    const due = new Date(EXPIRES.getTime() - TUMBLR_TOKEN_REFRESH_WINDOW_MS);
+    expect(await resyncTokenAlarmWith(h.deps, ACCOUNT, NOW)).toBe('scheduled');
+    expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, due, due.getTime());
   });
 
   it('sets nothing for a deleted account or another provider', async () => {

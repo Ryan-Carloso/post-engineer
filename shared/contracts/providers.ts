@@ -10,6 +10,7 @@ export const SOCIAL_PROVIDERS = [
   'rumble',
   'fanvue',
   'telegram',
+  'tumblr',
 ] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
@@ -25,6 +26,7 @@ export const ACCOUNT_PROVIDERS = [
   'rumble',
   'fanvue',
   'telegram',
+  'tumblr',
   'kick',
 ] as const;
 export type AccountProvider = (typeof ACCOUNT_PROVIDERS)[number];
@@ -34,6 +36,9 @@ export function isAccountProvider(value: unknown): value is AccountProvider {
 }
 
 export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
+export const TOKEN_REFRESH_PROVIDERS = ['instagram', 'threads', 'tumblr'] as const satisfies readonly SocialProvider[];
+export type TokenRefreshProvider = (typeof TOKEN_REFRESH_PROVIDERS)[number];
+
 
 export const NATIVE_PROVIDERS = ['youtube', 'facebook', 'fanvue'] as const satisfies readonly SocialProvider[];
 
@@ -67,8 +72,38 @@ export function isOAuthConnectProvider(value: unknown): value is OAuthConnectPro
   return typeof value === 'string' && (OAUTH_CONNECT_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const IMAGE_PROVIDERS = ['instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', 'telegram'] as const satisfies readonly SocialProvider[];
-type ImageProvider = (typeof IMAGE_PROVIDERS)[number];
+export type ProviderMediaKind = 'image' | 'video';
+
+interface ProviderMediaCapability {
+  image: boolean;
+  video: boolean;
+  maxItems: number;
+}
+
+export const PROVIDER_MEDIA_CAPABILITIES = {
+  youtube: { image: false, video: true, maxItems: 1 },
+  instagram: { image: true, video: true, maxItems: 1 },
+  bluesky: { image: true, video: true, maxItems: 1 },
+  linkedin: { image: true, video: true, maxItems: 1 },
+  threads: { image: true, video: true, maxItems: 1 },
+  facebook: { image: true, video: true, maxItems: 1 },
+  pinterest: { image: true, video: true, maxItems: 1 },
+  '3speak': { image: false, video: true, maxItems: 1 },
+  rumble: { image: false, video: true, maxItems: 1 },
+  fanvue: { image: false, video: true, maxItems: 1 },
+  telegram: { image: true, video: true, maxItems: 1 },
+  tumblr: { image: true, video: true, maxItems: 1 },
+} as const satisfies Record<SocialProvider, ProviderMediaCapability>;
+
+type ImageProvider = {
+  [Provider in SocialProvider]: (typeof PROVIDER_MEDIA_CAPABILITIES)[Provider]['image'] extends true ? Provider : never;
+}[SocialProvider];
+
+export const IMAGE_PROVIDERS = SOCIAL_PROVIDERS.filter((provider): provider is ImageProvider => PROVIDER_MEDIA_CAPABILITIES[provider].image);
+
+export function providerAcceptsMediaKind(provider: SocialProvider, kind: ProviderMediaKind): boolean {
+  return PROVIDER_MEDIA_CAPABILITIES[provider][kind];
+}
 
 export function isImageProvider(value: unknown): value is ImageProvider {
   return typeof value === 'string' && (IMAGE_PROVIDERS as readonly string[]).includes(value);
@@ -118,6 +153,7 @@ export const PUBLISH_ACCOUNT_FIELDS: Record<SocialProvider, string> = {
   rumble: 'rumbleAccountIds',
   fanvue: 'fanvueAccountIds',
   telegram: 'telegramAccountIds',
+  tumblr: 'tumblrAccountIds',
 };
 
 export const SCHEDULE_ACCOUNT_COLUMNS = {
@@ -132,4 +168,5 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   rumble: 'rumble_account_ids',
   fanvue: 'fanvue_account_ids',
   telegram: 'telegram_account_ids',
+  tumblr: 'tumblr_account_ids',
 } as const satisfies Record<SocialProvider, string>;

@@ -12,8 +12,14 @@ function hasLink(result: Record<string, unknown>): boolean {
   });
 }
 
-function failure(error: string, errorCode: string | null = null): AccountTarget {
-  return { kind: 'failed', source: { error, errorCode } };
+function failure(error: string, errorCode: string | null = null, detail: string | null = null): AccountTarget {
+  const source: Record<string, unknown> = { error, errorCode };
+  if (detail !== null && detail !== '') source.detail = detail;
+  return { kind: 'failed', source };
+}
+
+function detailOf(result: Record<string, unknown>): string | null {
+  return typeof result.detail === 'string' && result.detail !== '' ? result.detail : null;
 }
 
 function errorCodeOf(result: Record<string, unknown>): string | null {
@@ -25,7 +31,7 @@ export function interpretResult(result: Record<string, unknown>): AccountTarget 
     return result.success === false ? { kind: 'failed', source: result } : { kind: 'published', source: result };
   }
   const message = typeof result.error === 'string' && result.error !== '' ? result.error : DEFAULT_FAILURE;
-  const parked = failure(message, errorCodeOf(result));
+  const parked = failure(message, errorCodeOf(result), detailOf(result));
   if (result.pendingRemote !== undefined) parked.source.pendingRemote = result.pendingRemote;
   return parked;
 }
@@ -40,6 +46,7 @@ function placeholderTarget(results: Record<string, unknown>[]): AccountTarget {
   return failure(
     typeof withError?.error === 'string' ? withError.error : DEFAULT_FAILURE,
     withCode === undefined ? null : errorCodeOf(withCode),
+    withError === undefined ? null : detailOf(withError),
   );
 }
 

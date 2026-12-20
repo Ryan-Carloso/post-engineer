@@ -1,3 +1,5 @@
+import { TumblrError } from './errors';
+
 export type AccountBreakClass =
   | 'token_undecryptable'
   | 'unauthorized'
@@ -30,7 +32,12 @@ export function httpStatusOf(error: unknown): number | undefined {
   );
 }
 
+const TUMBLR_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token', 'revoked', 'invalid_client']);
+
 export function isUnauthorizedError(error: unknown): boolean {
+  if (error instanceof TumblrError) {
+    return TUMBLR_CREDENTIAL_CODES.has(error.code) || error.status === 401 || error.status === 403;
+  }
   if (httpStatusOf(error) === 401) return true;
   if (isMetaInvalidToken(error)) return true;
   if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;

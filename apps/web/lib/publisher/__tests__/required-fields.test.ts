@@ -29,7 +29,11 @@ const scheduleRow = {
 function boundClient(rows: unknown[], error: unknown = null): SupabaseClient {
   const chain = {
     select: () => chain,
-    eq: async () => ({ data: rows, error }),
+    eq: () => chain,
+    in: async () => ({ data: rows, error }),
+    maybeSingle: async () => ({ data: null, error }),
+    then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+      Promise.resolve({ data: rows, error }).then(resolve, reject),
   };
   return { from: () => chain } as unknown as SupabaseClient;
 }

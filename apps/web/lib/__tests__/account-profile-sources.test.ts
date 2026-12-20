@@ -17,6 +17,7 @@ vi.mock('@/lib/youtube-channel', () => ({ fetchYouTubeChannel: vi.fn() }));
 vi.mock('@/lib/pinterest', () => ({ fetchPinterestUserProfile: vi.fn(), refreshPinterestAccessToken: vi.fn() }));
 vi.mock('@/lib/fanvue', () => ({ fetchFanvueProfile: vi.fn() }));
 vi.mock('@/lib/fanvue-tokens', () => ({ getValidFanvueAccessToken: vi.fn() }));
+vi.mock('@/lib/tumblr', () => ({ fetchTumblrBlogInfo: vi.fn() }));
 
 import { PROFILE_SOURCES } from '@/lib/account-profile-sources';
 import { getSocialAccountTokens, updateSocialAccountTokens, type SocialAccountRecord } from '@/lib/social-accounts';
@@ -29,6 +30,7 @@ import { fetchYouTubeChannel } from '@/lib/youtube-channel';
 import { fetchPinterestUserProfile, refreshPinterestAccessToken } from '@/lib/pinterest';
 import { fetchFanvueProfile } from '@/lib/fanvue';
 import { getValidFanvueAccessToken } from '@/lib/fanvue-tokens';
+import { fetchTumblrBlogInfo } from '@/lib/tumblr';
 import { ACCOUNT_PROVIDERS, YOUTUBE_PLACEHOLDER_ACCOUNT_ID } from '@/lib/providers/registry';
 
 const supabase = {} as never;
@@ -50,6 +52,7 @@ describe('PROFILE_SOURCES', () => {
     vi.mocked(refreshPinterestAccessToken).mockReset();
     vi.mocked(fetchFanvueProfile).mockReset();
     vi.mocked(getValidFanvueAccessToken).mockReset();
+    vi.mocked(fetchTumblrBlogInfo).mockReset();
   });
 
   it('covers every provider', () => {
@@ -237,6 +240,54 @@ describe('PROFILE_SOURCES', () => {
     const fetched = await PROFILE_SOURCES.fanvue.fetch(supabase, 'u1', record('fanvue', 'fv-1'));
     expect(fetched.accountName).toBe('maker');
     expect(fetched.metadata.name).toBe('maker');
+  });
+
+  it('tumblr reads the selected blog with the stored token and prefers the blog title', async () => {
+    vi.mocked(fetchTumblrBlogInfo).mockResolvedValue({
+      identifier: 'blog-uuid-1',
+      uuid: 'blog-uuid-1',
+      name: 'alpha',
+      title: 'Alpha Blog',
+      url: 'https://alpha.tumblr.com',
+      avatarUrl: 'https://64.media.tumblr.com/avatar.jpg',
+    });
+    const stored = record('tumblr', 'blog-uuid-1', { blogIdentifier: 'blog-uuid-1', blogName: 'alpha' });
+    expect(PROFILE_SOURCES.tumblr.applies(stored)).toBe(true);
+    const fetched = await PROFILE_SOURCES.tumblr.fetch(supabase, 'u1', stored);
+    expect(getSocialAccountTokens).toHaveBeenCalledWith(supabase, 'u1', 'tumblr', 'blog-uuid-1');
+    expect(fetchTumblrBlogInfo).toHaveBeenCalledWith('blog-uuid-1', 'tok');
+    expect(fetched).toEqual({
+      accountName: 'Alpha Blog',
+      pictureUrl: 'https://64.media.tumblr.com/avatar.jpg',
+      metadata: {
+        blogIdentifier: 'blog-uuid-1',
+        blogName: 'alpha',
+        blogTitle: 'Alpha Blog',
+        profilePictureUrl: 'https://64.media.tumblr.com/avatar.jpg',
+      },
+    });
+    expect(PROFILE_SOURCES.tumblr.pictureKey).toBe('profilePictureUrl');
+  });
+
+  it('tumblr falls back to the provider account id and the blog name when metadata and title are absent', async () => {
+    vi.mocked(fetchTumblrBlogInfo).mockResolvedValue({
+      identifier: 'beta',
+      uuid: undefined,
+      name: 'beta',
+      title: null,
+      url: null,
+      avatarUrl: null,
+    });
+    const fetched = await PROFILE_SOURCES.tumblr.fetch(supabase, 'u1', record('tumblr', 'beta'));
+    expect(fetchTumblrBlogInfo).toHaveBeenCalledWith('beta', 'tok');
+    expect(fetched.accountName).toBe('beta');
+    expect(fetched.pictureUrl).toBeNull();
+    expect(fetched.metadata).toMatchObject({
+      blogIdentifier: 'beta',
+      blogName: 'beta',
+      blogTitle: undefined,
+      profilePictureUrl: undefined,
+    });
   });
 
   it('rumble never resyncs: there is no profile API, so the stored channel id stands', async () => {

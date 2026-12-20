@@ -53,6 +53,10 @@ descriptions live here, not in `.env.example`.
 | `KICK_CLIENT_SECRET` | Per network: Kick. Required to go live there. |
 | `KICK_REDIRECT_URI` | Per network: Kick. Production OAuth callback URL. |
 | `KICK_REDIRECT_URI_LOCAL` | Per network: Kick. Local OAuth callback URL. |
+| `TUMBLR_CLIENT_ID` | Per network: Tumblr. Required to connect a blog. |
+| `TUMBLR_CLIENT_SECRET` | Per network: Tumblr. Required to connect a blog. |
+| `TUMBLR_REDIRECT_URI` | Per network: Tumblr. Production OAuth callback URL. |
+| `TUMBLR_REDIRECT_URI_LOCAL` | Per network: Tumblr. Local OAuth callback URL. |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Optional. Browser PostHog project key. Telemetry stays off when this is empty. |
 | `NEXT_PUBLIC_POSTHOG_HOST` | Optional. PostHog ingest host, for example https://eu.i.posthog.com. |
 | `POSTHOG_API_KEY` | Optional. Server PostHog key. Falls back to NEXT_PUBLIC_POSTHOG_KEY when unset. |

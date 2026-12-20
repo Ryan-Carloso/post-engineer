@@ -1,11 +1,46 @@
+import { randomUUID } from 'node:crypto';
 import type { SocialTokenPayload } from '@/lib/social-accounts';
+import {
+  TOKEN_REFRESH_PROVIDERS,
+  type SocialProvider,
+  type TokenRefreshProvider,
+} from '@/lib/contracts/providers';
 
-export const TOKEN_REFRESH_PROVIDERS = ['instagram', 'threads'] as const;
-export type TokenRefreshProvider = (typeof TOKEN_REFRESH_PROVIDERS)[number];
+export { TOKEN_REFRESH_PROVIDERS, type TokenRefreshProvider };
 
 export const TOKEN_REFRESH_WINDOW_MS = 10 * 24 * 60 * 60 * 1000;
+export const TUMBLR_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
+
+const TOKEN_REFRESH_WINDOWS_MS: Record<TokenRefreshProvider, number> = {
+  instagram: TOKEN_REFRESH_WINDOW_MS,
+  threads: TOKEN_REFRESH_WINDOW_MS,
+  tumblr: TUMBLR_TOKEN_REFRESH_WINDOW_MS,
+};
+
+const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
+  youtube: TOKEN_REFRESH_WINDOW_MS,
+  instagram: TOKEN_REFRESH_WINDOW_MS,
+  bluesky: TOKEN_REFRESH_WINDOW_MS,
+  linkedin: TOKEN_REFRESH_WINDOW_MS,
+  threads: TOKEN_REFRESH_WINDOW_MS,
+  facebook: TOKEN_REFRESH_WINDOW_MS,
+  pinterest: TOKEN_REFRESH_WINDOW_MS,
+  '3speak': TOKEN_REFRESH_WINDOW_MS,
+  rumble: TOKEN_REFRESH_WINDOW_MS,
+  fanvue: TOKEN_REFRESH_WINDOW_MS,
+  telegram: TOKEN_REFRESH_WINDOW_MS,
+  tumblr: TUMBLR_TOKEN_REFRESH_WINDOW_MS,
+};
+
+export function tokenRefreshWindowMs(provider: string | null | undefined): number {
+  if (provider === null || provider === undefined) return TOKEN_REFRESH_WINDOW_MS;
+  return (DEFAULT_REFRESH_WINDOW_BY_PROVIDER as Record<string, number>)[provider] ?? TOKEN_REFRESH_WINDOW_MS;
+}
 
 export const TOKEN_REFRESH_BATCH_LIMIT = 50;
+const TOKEN_REFRESH_LEASE_MS = 60_000;
+const TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS = 8;
+const TOKEN_REFRESH_LEASE_POLL_MS = 100;
 
 export const TOKEN_REFRESH_FAILED_EVENT = 'social_token_refresh_failed';
 
@@ -15,11 +50,13 @@ export interface TokenRefreshCandidate {
   provider: TokenRefreshProvider;
   providerAccountId: string;
   tokens: SocialTokenPayload;
+  tokenExpiresAt?: string | null;
   updatedAt: string;
 }
 
 interface RefreshedToken {
   accessToken: string;
+  refreshToken?: string;
   expiresInSeconds: number;
 }
 
@@ -38,12 +75,16 @@ export interface TokenRefreshStore {
     tokens: SocialTokenPayload,
     expiresAt: Date,
   ): Promise<SaveRefreshedResult>;
+  getCandidate?(accountId: string): Promise<TokenRefreshCandidate | null>;
+  acquireLease?(accountId: string, ownerId: string, now: Date, leaseMs: number): Promise<boolean>;
+  releaseLease?(accountId: string, ownerId: string): Promise<void>;
 }
 
-type TokenRefresher = (accessToken: string) => Promise<RefreshedToken>;
+export type TokenRefresher = (tokens: SocialTokenPayload) => Promise<RefreshedToken>;
 
 interface TokenRefreshLogger {
   info(message: string, metadata?: Record<string, unknown>): void;
+  warn?(message: string, metadata?: Record<string, unknown>): void;
   error(message: string, cause: unknown, metadata?: Record<string, unknown>): void;
 }
 
@@ -52,10 +93,11 @@ export interface TokenRefreshDeps {
   refreshers: Record<TokenRefreshProvider, TokenRefresher>;
   isUnauthorized: (error: unknown) => boolean;
   reportBroken: (candidate: TokenRefreshCandidate, error: unknown) => Promise<void>;
-  rearm: (accountId: string, expiresAt: Date) => Promise<unknown>;
+  rearm: (accountId: string, expiresAt: Date, provider?: TokenRefreshProvider) => Promise<unknown>;
   track: (event: string, properties: Record<string, unknown>) => void;
   logger: TokenRefreshLogger;
   now: () => Date;
+  wait?: (ms: number) => Promise<void>;
 }
 
 export interface TokenRefreshReport {
@@ -73,12 +115,45 @@ function validateRefreshed(provider: TokenRefreshProvider, refreshed: RefreshedT
   if (!Number.isFinite(refreshed.expiresInSeconds) || refreshed.expiresInSeconds <= 0) {
     throw new Error(`${provider} token refresh returned an invalid expires_in`);
   }
+  if (
+    refreshed.refreshToken !== undefined &&
+    (typeof refreshed.refreshToken !== 'string' || refreshed.refreshToken === '')
+  ) {
+    throw new Error(`${provider} token refresh returned an invalid refresh_token`);
+  }
   return refreshed;
 }
 
 export type TokenRefreshResult = 'refreshed' | 'row_changed' | 'skipped' | 'unauthorized' | 'failed';
 
-async function refreshCandidate(deps: TokenRefreshDeps, candidate: TokenRefreshCandidate): Promise<TokenRefreshResult> {
+function isCandidateDue(candidate: TokenRefreshCandidate, now: Date): boolean {
+  if (typeof candidate.tokenExpiresAt !== 'string' || candidate.tokenExpiresAt === '') return true;
+  const expires = Date.parse(candidate.tokenExpiresAt);
+  if (!Number.isFinite(expires)) return true;
+  const windowMs = tokenRefreshWindowMs(candidate.provider);
+  return expires <= now.getTime() + windowMs;
+}
+
+function defaultWait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function tokenSnapshot(tokens: SocialTokenPayload): string {
+  return `${String(tokens.access_token ?? '')}\u0000${String(tokens.refresh_token ?? '')}`;
+}
+
+function candidateChanged(before: TokenRefreshCandidate, current: TokenRefreshCandidate): boolean {
+  return (
+    before.updatedAt !== current.updatedAt ||
+    before.tokenExpiresAt !== current.tokenExpiresAt ||
+    tokenSnapshot(before.tokens) !== tokenSnapshot(current.tokens)
+  );
+}
+
+async function refreshCandidateOnce(
+  deps: TokenRefreshDeps,
+  candidate: TokenRefreshCandidate,
+): Promise<TokenRefreshResult> {
   const accessToken = candidate.tokens.access_token;
   if (typeof accessToken !== 'string' || accessToken === '') {
     deps.logger.error('[token-refresh] stored token has no access_token', null, {
@@ -90,14 +165,16 @@ async function refreshCandidate(deps: TokenRefreshDeps, candidate: TokenRefreshC
   try {
     const refreshed = validateRefreshed(
       candidate.provider,
-      await deps.refreshers[candidate.provider](accessToken),
+      await deps.refreshers[candidate.provider](candidate.tokens),
     );
     const expiresAt = new Date(deps.now().getTime() + refreshed.expiresInSeconds * 1000);
-    const saved = await deps.store.saveRefreshed(
-      candidate,
-      { ...candidate.tokens, access_token: refreshed.accessToken, expiry_date: expiresAt.getTime() },
-      expiresAt,
-    );
+    const nextTokens: SocialTokenPayload = {
+      ...candidate.tokens,
+      access_token: refreshed.accessToken,
+      expiry_date: expiresAt.getTime(),
+      ...(refreshed.refreshToken !== undefined ? { refresh_token: refreshed.refreshToken } : {}),
+    };
+    const saved = await deps.store.saveRefreshed(candidate, nextTokens, expiresAt);
     if (saved === 'row_changed') {
       deps.logger.info('[token-refresh] account changed during refresh, kept the newer row', {
         provider: candidate.provider,
@@ -105,7 +182,7 @@ async function refreshCandidate(deps: TokenRefreshDeps, candidate: TokenRefreshC
       });
       return 'row_changed';
     }
-    await deps.rearm(candidate.id, expiresAt);
+    await deps.rearm(candidate.id, expiresAt, candidate.provider);
     return 'refreshed';
   } catch (error) {
     const unauthorized = deps.isUnauthorized(error);
@@ -126,6 +203,69 @@ async function refreshCandidate(deps: TokenRefreshDeps, candidate: TokenRefreshC
   }
 }
 
+async function refreshCandidate(
+  deps: TokenRefreshDeps,
+  initial: TokenRefreshCandidate,
+): Promise<TokenRefreshResult> {
+  if (deps.store.acquireLease === undefined) {
+    return refreshCandidateOnce(deps, initial);
+  }
+  const ownerId = randomUUID();
+  const wait = deps.wait ?? defaultWait;
+  let candidate = initial;
+  for (let attempt = 0; attempt < TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS; attempt += 1) {
+    const acquired = await deps.store.acquireLease(
+      initial.id,
+      ownerId,
+      deps.now(),
+      TOKEN_REFRESH_LEASE_MS,
+    );
+    if (acquired) {
+      try {
+        const fresh = deps.store.getCandidate === undefined
+          ? candidate
+          : await deps.store.getCandidate(initial.id);
+        if (fresh === null) return 'skipped';
+        if (candidateChanged(initial, fresh) && !isCandidateDue(fresh, deps.now())) {
+          deps.logger.info('[token-refresh] another run already refreshed the account', {
+            provider: fresh.provider,
+            accountId: fresh.providerAccountId,
+          });
+          return 'skipped';
+        }
+        return await refreshCandidateOnce(deps, fresh);
+      } finally {
+        try {
+          await deps.store.releaseLease?.(initial.id, ownerId);
+        } catch (releaseError) {
+          deps.logger.error('[token-refresh] lease release failed', releaseError, {
+            provider: initial.provider,
+            accountId: initial.providerAccountId,
+          });
+        }
+      }
+    }
+    const refreshedByOther = deps.store.getCandidate === undefined
+      ? null
+      : await deps.store.getCandidate(initial.id);
+    if (refreshedByOther === null && deps.store.getCandidate !== undefined) return 'skipped';
+    if (refreshedByOther !== null && candidateChanged(initial, refreshedByOther) && !isCandidateDue(refreshedByOther, deps.now())) {
+      deps.logger.info('[token-refresh] another run already refreshed the account', {
+        provider: refreshedByOther.provider,
+        accountId: refreshedByOther.providerAccountId,
+      });
+      return 'skipped';
+    }
+    if (refreshedByOther !== null) candidate = refreshedByOther;
+    if (attempt + 1 < TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS) await wait(TOKEN_REFRESH_LEASE_POLL_MS);
+  }
+  deps.logger.info('[token-refresh] account is being refreshed by another run', {
+    provider: initial.provider,
+    accountId: initial.providerAccountId,
+  });
+  return 'skipped';
+}
+
 function tally(report: TokenRefreshReport, result: TokenRefreshResult): void {
   if (result === 'refreshed') report.refreshed += 1;
   if (result === 'skipped' || result === 'row_changed') report.skipped += 1;
@@ -133,19 +273,29 @@ function tally(report: TokenRefreshReport, result: TokenRefreshResult): void {
   if (result === 'unauthorized') report.unauthorized += 1;
 }
 
-function refreshWindow(deps: TokenRefreshDeps): { now: Date; before: Date } {
-  const now = deps.now();
-  return { now, before: new Date(now.getTime() + TOKEN_REFRESH_WINDOW_MS) };
+function sortCandidates(candidates: TokenRefreshCandidate[]): TokenRefreshCandidate[] {
+  return candidates.sort((a, b) => {
+    const left = a.tokenExpiresAt ? Date.parse(a.tokenExpiresAt) : 0;
+    const right = b.tokenExpiresAt ? Date.parse(b.tokenExpiresAt) : 0;
+    if (left !== right) return left - right;
+    return a.id.localeCompare(b.id);
+  });
 }
 
 export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promise<TokenRefreshReport> {
-  const { now, before } = refreshWindow(deps);
-  const listed = await deps.store.listExpiring(
-    TOKEN_REFRESH_PROVIDERS,
-    now,
-    before,
-    TOKEN_REFRESH_BATCH_LIMIT + 1,
-  );
+  const now = deps.now();
+  const listed: TokenRefreshCandidate[] = [];
+  for (const provider of TOKEN_REFRESH_PROVIDERS) {
+    const before = new Date(now.getTime() + tokenRefreshWindowMs(provider));
+    const rows = await deps.store.listExpiring(
+      [provider],
+      now,
+      before,
+      TOKEN_REFRESH_BATCH_LIMIT + 1,
+    );
+    listed.push(...rows);
+  }
+  sortCandidates(listed);
   const truncated = listed.length > TOKEN_REFRESH_BATCH_LIMIT;
   const candidates = listed.slice(0, TOKEN_REFRESH_BATCH_LIMIT);
   const report: TokenRefreshReport = { refreshed: 0, failed: 0, unauthorized: 0, skipped: 0, truncated };
@@ -162,12 +312,32 @@ export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promi
   return report;
 }
 
+const MAX_REFRESH_WINDOW_MS = Math.max(...Object.values(TOKEN_REFRESH_WINDOWS_MS));
+
 export async function refreshTokenIfNeededWith(
   deps: TokenRefreshDeps,
   accountId: string,
 ): Promise<TokenRefreshResult | 'not_due'> {
-  const { now, before } = refreshWindow(deps);
-  const [candidate] = await deps.store.listExpiring(TOKEN_REFRESH_PROVIDERS, now, before, 1, accountId);
+  const now = deps.now();
+  const [candidate] = await deps.store.listExpiring(
+    TOKEN_REFRESH_PROVIDERS,
+    now,
+    new Date(now.getTime() + MAX_REFRESH_WINDOW_MS),
+    1,
+    accountId,
+  );
   if (candidate === undefined) return 'not_due';
+  if (!isCandidateDue(candidate, now)) return 'not_due';
+  return refreshCandidate(deps, candidate);
+}
+
+export async function refreshAccountTokenNowWith(
+  deps: TokenRefreshDeps,
+  accountId: string,
+): Promise<TokenRefreshResult> {
+  const candidate = deps.store.getCandidate === undefined
+    ? null
+    : await deps.store.getCandidate(accountId);
+  if (candidate === null) return 'skipped';
   return refreshCandidate(deps, candidate);
 }

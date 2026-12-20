@@ -572,7 +572,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     const updateCall = client.calls.find((c) => c.op === 'update');
     expect(updateCall).toBeDefined();
     expect(updateCall?.args?.[0]).toEqual({ title: 'Novo tema' });
-    const inCall = client.calls.find((c) => c.op === 'in');
+    const inCall = client.calls.find((c) => c.op === 'in' && c.args?.[0] === 'status');
     expect(inCall?.args?.[0]).toBe('status');
     expect(inCall?.args?.[1]).toEqual(['ready']);
     expect(syncSlotDispatch).not.toHaveBeenCalled();
@@ -999,7 +999,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
     expect(response.status).toBe(200);
     expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({ title: 'Fixed title' });
-    expect(client.calls.find((c) => c.op === 'in')?.args?.[1]).toEqual(['failed']);
+    expect(client.calls.find((c) => c.op === 'in' && c.args?.[0] === 'status')?.args?.[1]).toEqual(['failed']);
   });
 
   it('re-queues a failed slot when its scheduled time moves', async () => {

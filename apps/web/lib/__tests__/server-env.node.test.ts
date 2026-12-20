@@ -22,6 +22,24 @@ describe('missingServerEnv', () => {
   });
 });
 
+describe('optional provider configuration', () => {
+  it('does not require Tumblr OAuth variables to boot the server', () => {
+    for (const name of [
+      'TUMBLR_CLIENT_ID',
+      'TUMBLR_CLIENT_SECRET',
+      'TUMBLR_REDIRECT_URI',
+      'TUMBLR_REDIRECT_URI_LOCAL',
+    ]) {
+      expect(REQUIRED_SERVER_ENV).not.toContain(name);
+    }
+    const envWithoutTumblr = Object.fromEntries(
+      Object.entries(fullEnv).filter(([key]) => !key.startsWith('TUMBLR_')),
+    ) as NodeJS.ProcessEnv;
+    expect(missingServerEnv(envWithoutTumblr)).toEqual([]);
+    expect(() => assertServerEnv(envWithoutTumblr)).not.toThrow();
+  });
+});
+
 describe('tokenEncryptionKeyProblem', () => {
   it('accepts a key that decodes to 32 bytes', () => {
     expect(tokenEncryptionKeyProblem(fullEnv)).toBeNull();

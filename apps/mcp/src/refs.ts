@@ -88,6 +88,7 @@ const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {
   rumble: 'providerAccountId',
   fanvue: 'providerAccountId',
   telegram: 'providerAccountId',
+  tumblr: 'providerAccountId',
 };
 
 function accountOf(entry: unknown): { provider: string; id: string; aliases: string[]; names: string[]; label: string } | null {

@@ -1,22 +1,128 @@
 [
-  {"file":"apps/web/app/.well-known/openai-apps-challenge/route.ts","method":"GET","kind":"oauth-discovery","reason":"Static directory challenge token read from one environment variable; no database call and the app portal must fetch it."},
-  {"file":"apps/web/app/.well-known/muse-challenge/[token]/route.ts","method":"GET","kind":"oauth-discovery","reason":"Static directory challenge token compared against one environment variable; no database call and the Muse portal must fetch it."},
-  {"file":"apps/web/app/.well-known/jwks.json/route.ts","method":"GET","kind":"oauth-discovery","reason":"Serves the public signing keys from memory; MCP clients fetch it to verify tokens and it touches no database."},
-  {"file":"apps/web/app/.well-known/oauth-authorization-server/route.ts","method":"GET","kind":"oauth-discovery","reason":"Static RFC 8414 metadata built from config; no database call."},
-  {"file":"apps/web/app/.well-known/oauth-protected-resource/route.ts","method":"GET","kind":"oauth-discovery","reason":"Static RFC 9728 metadata built from config; no database call."},
-  {"file":"apps/web/app/auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Supabase sign-in redirect exchanging a single-use code; throttling it would fail logins with no retry path."},
-  {"file":"apps/web/app/api/facebook-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
-  {"file":"apps/web/app/api/fanvue-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
-  {"file":"apps/web/app/api/kick-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
-  {"file":"apps/web/app/api/google-oauth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
-  {"file":"apps/web/app/api/instagram-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
-  {"file":"apps/web/app/api/linkedin-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
-  {"file":"apps/web/app/api/pinterest-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
-  {"file":"apps/web/app/api/threads-auth/callback/route.ts","method":"GET","kind":"oauth-callback","reason":"Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."},
-  {"file":"apps/web/app/api/internal/collect-metrics/route.ts","method":"POST","kind":"signed-webhook","reason":"Called only by the wake-up Worker with an HMAC signature over the body and a 5 minute timestamp window; unsigned calls are refused before any database work."},
-  {"file":"apps/web/app/api/internal/publish-slot/route.ts","method":"POST","kind":"signed-webhook","reason":"Called only by the wake-up Worker with an HMAC signature over the body and a 5 minute timestamp window; unsigned calls are refused before any database work."},
-  {"file":"apps/web/app/api/internal/expire-media/route.ts","method":"POST","kind":"signed-webhook","reason":"Called only by the wake-up Worker with an HMAC signature over the body and a 5 minute timestamp window; unsigned calls are refused before any database work."},
-  {"file":"apps/web/app/api/internal/refresh-token/route.ts","method":"POST","kind":"signed-webhook","reason":"Called only by the wake-up Worker with an HMAC signature over the body and a 5 minute timestamp window; unsigned calls are refused before any database work."},
-  {"file":"apps/web/app/api/logout/route.ts","method":"POST","kind":"session-teardown","reason":"Browser-session sign-out only (no API key or OAuth path); a 429 would leave the user unable to sign out."},
-  {"file":"apps/web/app/api/coverage/route.ts","method":"GET","kind":"test-only","reason":"Returns the in-memory Istanbul coverage map for E2E runs; 204 in production builds and no service call."}
+  {
+    "file": "apps/web/app/.well-known/openai-apps-challenge/route.ts",
+    "method": "GET",
+    "kind": "oauth-discovery",
+    "reason": "Static directory challenge token read from one environment variable; no database call and the app portal must fetch it."
+  },
+  {
+    "file": "apps/web/app/.well-known/muse-challenge/[token]/route.ts",
+    "method": "GET",
+    "kind": "oauth-discovery",
+    "reason": "Static directory challenge token compared against one environment variable; no database call and the Muse portal must fetch it."
+  },
+  {
+    "file": "apps/web/app/.well-known/jwks.json/route.ts",
+    "method": "GET",
+    "kind": "oauth-discovery",
+    "reason": "Serves the public signing keys from memory; MCP clients fetch it to verify tokens and it touches no database."
+  },
+  {
+    "file": "apps/web/app/.well-known/oauth-authorization-server/route.ts",
+    "method": "GET",
+    "kind": "oauth-discovery",
+    "reason": "Static RFC 8414 metadata built from config; no database call."
+  },
+  {
+    "file": "apps/web/app/.well-known/oauth-protected-resource/route.ts",
+    "method": "GET",
+    "kind": "oauth-discovery",
+    "reason": "Static RFC 9728 metadata built from config; no database call."
+  },
+  {
+    "file": "apps/web/app/auth/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Supabase sign-in redirect exchanging a single-use code; throttling it would fail logins with no retry path."
+  },
+  {
+    "file": "apps/web/app/api/facebook-auth/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  },
+  {
+    "file": "apps/web/app/api/fanvue-auth/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  },
+  {
+    "file": "apps/web/app/api/kick-auth/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  },
+  {
+    "file": "apps/web/app/api/google-oauth/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  },
+  {
+    "file": "apps/web/app/api/instagram-auth/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  },
+  {
+    "file": "apps/web/app/api/linkedin-auth/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  },
+  {
+    "file": "apps/web/app/api/pinterest-auth/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  },
+  {
+    "file": "apps/web/app/api/threads-auth/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  },
+  {
+    "file": "apps/web/app/api/internal/collect-metrics/route.ts",
+    "method": "POST",
+    "kind": "signed-webhook",
+    "reason": "Called only by the wake-up Worker with an HMAC signature over the body and a 5 minute timestamp window; unsigned calls are refused before any database work."
+  },
+  {
+    "file": "apps/web/app/api/internal/publish-slot/route.ts",
+    "method": "POST",
+    "kind": "signed-webhook",
+    "reason": "Called only by the wake-up Worker with an HMAC signature over the body and a 5 minute timestamp window; unsigned calls are refused before any database work."
+  },
+  {
+    "file": "apps/web/app/api/internal/expire-media/route.ts",
+    "method": "POST",
+    "kind": "signed-webhook",
+    "reason": "Called only by the wake-up Worker with an HMAC signature over the body and a 5 minute timestamp window; unsigned calls are refused before any database work."
+  },
+  {
+    "file": "apps/web/app/api/internal/refresh-token/route.ts",
+    "method": "POST",
+    "kind": "signed-webhook",
+    "reason": "Called only by the wake-up Worker with an HMAC signature over the body and a 5 minute timestamp window; unsigned calls are refused before any database work."
+  },
+  {
+    "file": "apps/web/app/api/logout/route.ts",
+    "method": "POST",
+    "kind": "session-teardown",
+    "reason": "Browser-session sign-out only (no API key or OAuth path); a 429 would leave the user unable to sign out."
+  },
+  {
+    "file": "apps/web/app/api/coverage/route.ts",
+    "method": "GET",
+    "kind": "test-only",
+    "reason": "Returns the in-memory Istanbul coverage map for E2E runs; 204 in production builds and no service call."
+  },
+  {
+    "file": "apps/web/app/api/tumblr-connect/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  }
 ]

@@ -96,6 +96,18 @@
     },
     "PUT /api/live/rumble-key": {
       "kind": "bearer-rejected"
+    },
+    "GET /api/tumblr-connect/start": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/tumblr-connect/callback": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/tumblr-connect/blogs": {
+      "kind": "web-only"
+    },
+    "POST /api/tumblr-connect/select": {
+      "kind": "web-only"
     }
   }
 }

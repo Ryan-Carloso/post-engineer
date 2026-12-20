@@ -63,9 +63,11 @@ export function openOAuthPopup(
   return popup;
 }
 
-interface OAuthPopupMessage {
+export interface OAuthPopupMessage {
   type?: string;
   error?: string;
+  code?: string;
+  account?: unknown;
 }
 
 export const OAUTH_POPUP_RESULT_STORAGE_KEY = 'post-engineer.oauth-popup-result';
@@ -104,7 +106,12 @@ type OAuthPopupOutcome = { ok: true } | { ok: false; error?: string };
 
 export function waitForOAuthPopup(
   popup: Window,
-  options: { successType: string; errorType: string; flowId?: string | null }
+  options: {
+    successType: string;
+    errorType: string;
+    flowId?: string | null;
+    onSuccess?: (payload: OAuthPopupMessage) => void;
+  }
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let settled = false;
@@ -128,6 +135,7 @@ export function waitForOAuthPopup(
     function handlePayload(message: OAuthPopupMessage | null): void {
       if (!message || typeof message !== 'object') return;
       if (message.type === options.successType) {
+        options.onSuccess?.(message);
         settle({ ok: true });
       } else if (message.type === options.errorType) {
         settle({ ok: false, error: message.error });

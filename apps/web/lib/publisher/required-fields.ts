@@ -1,6 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
-import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
+import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
+import { isImageUploadContentType } from '@/lib/contracts/videos';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
+import {
+  PublishPlanError,
+  loadPlanAccountLimits,
+  validatePublishPlan,
+  type PublishPlanMedia,
+} from '@/lib/publisher/plan';
 import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
 
 export interface RequiredPublishFields {
@@ -12,7 +19,10 @@ export interface RequiredPublishFields {
   youtubePrivacy?: string | null;
   mediaKind?: string | null;
   mediaRef?: string | null;
+  mediaContentType?: string | null;
+  mediaSizeBytes?: number | null;
   requireMedia?: boolean;
+  accountLimits?: Readonly<Record<string, AccountPublishLimits>>;
 }
 
 export interface StoredPublishSlot {
@@ -20,6 +30,7 @@ export interface StoredPublishSlot {
   description: string | null;
   media_kind: string | null;
   media_ref: string | null;
+  media_content_type?: string | null;
   youtube_tags: string[] | null;
   youtube_privacy: string | null;
 }
@@ -47,10 +58,33 @@ export function publishScheduleFromRow(raw: unknown): PublishSchedule {
   };
 }
 
+function kindFromContentType(contentType: string | null | undefined): ProviderMediaKind | null {
+  if (typeof contentType !== 'string' || contentType.trim() === '') return null;
+  return isImageUploadContentType(contentType) ? 'image' : 'video';
+}
+
+export function planMediaFromFields(fields: Pick<RequiredPublishFields, 'mediaKind' | 'mediaRef' | 'mediaContentType' | 'mediaSizeBytes'>): PublishPlanMedia | null {
+  if (fields.mediaKind === 'image') {
+    return {
+      kind: 'image',
+      contentType: fields.mediaContentType ?? null,
+      sizeBytes: fields.mediaSizeBytes ?? null,
+    };
+  }
+  if (fields.mediaKind === 'upload' || fields.mediaKind === 'video') {
+    const contentType = fields.mediaContentType ?? null;
+    const kind = kindFromContentType(contentType) ?? (fields.mediaKind === 'video' ? 'video' : null);
+    return { kind, contentType, sizeBytes: fields.mediaSizeBytes ?? null };
+  }
+  return null;
+}
+
 export function validateRequiredPublishFields(fields: RequiredPublishFields): void {
   validatePublishPlan(fields.schedule, fields.title ?? '', fields.description ?? '', fields.boundAccounts, {
     tags: fields.youtubeTags ?? null,
     privacy: fields.youtubePrivacy ?? null,
+    media: planMediaFromFields(fields),
+    accountLimits: fields.accountLimits ?? {},
   });
   if (fields.requireMedia === true && (fields.mediaKind !== 'upload' && fields.mediaKind !== 'image' || !fields.mediaRef)) {
     throw new PublishPlanError('media is required: attach a video or image upload before publishing');
@@ -77,6 +111,39 @@ export async function loadPersonaBoundAccounts(
   return bound;
 }
 
+interface UploadMediaFacts {
+  contentType: string | null;
+  sizeBytes: number | null;
+}
+
+async function loadUploadMediaFacts(
+  supabase: SupabaseClient,
+  mediaRef: string | null,
+): Promise<UploadMediaFacts> {
+  if (mediaRef === null || mediaRef === '') return { contentType: null, sizeBytes: null };
+  const { data, error } = await supabase
+    .from('video_uploads')
+    .select('declared_content_type, detected_content_type, size_bytes')
+    .eq('id', mediaRef)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to load upload media facts: ${error.message}`);
+  if (data === null || typeof data !== 'object') return { contentType: null, sizeBytes: null };
+  const row = data as {
+    declared_content_type?: unknown;
+    detected_content_type?: unknown;
+    size_bytes?: unknown;
+  };
+  const contentType =
+    typeof row.detected_content_type === 'string' && row.detected_content_type !== ''
+      ? row.detected_content_type
+      : typeof row.declared_content_type === 'string' && row.declared_content_type !== ''
+        ? row.declared_content_type
+        : null;
+  const sizeBytes =
+    typeof row.size_bytes === 'number' && Number.isFinite(row.size_bytes) ? row.size_bytes : null;
+  return { contentType, sizeBytes };
+}
+
 export async function validateStoredPublishSlot(
   supabase: SupabaseClient,
   slot: StoredPublishSlot,
@@ -84,6 +151,11 @@ export async function validateStoredPublishSlot(
 ): Promise<void> {
   const schedule = publishScheduleFromRow(scheduleRow);
   const boundAccounts = schedule.personaId === null ? null : await loadPersonaBoundAccounts(supabase, schedule.personaId);
+  const accountLimits = schedule.userId === null ? {} : await loadPlanAccountLimits(supabase, schedule.userId, schedule);
+  const uploadFacts =
+    slot.media_kind === 'upload'
+      ? await loadUploadMediaFacts(supabase, slot.media_ref)
+      : { contentType: slot.media_content_type ?? null, sizeBytes: null };
   validateRequiredPublishFields({
     schedule,
     title: slot.title,
@@ -93,6 +165,9 @@ export async function validateStoredPublishSlot(
     youtubePrivacy: slot.youtube_privacy,
     mediaKind: slot.media_kind,
     mediaRef: slot.media_ref,
+    mediaContentType: uploadFacts.contentType,
+    mediaSizeBytes: uploadFacts.sizeBytes,
+    accountLimits,
     requireMedia: true,
   });
 }

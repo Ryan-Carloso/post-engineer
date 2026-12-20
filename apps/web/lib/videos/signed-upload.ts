@@ -19,7 +19,7 @@ import {
   type UploadContentType,
   type VideoUploadContentType,
 } from '@/lib/contracts/videos';
-import { IMAGE_PROVIDERS, isImageProvider } from '@/lib/contracts/providers';
+import { IMAGE_PROVIDERS, PROVIDER_MEDIA_CAPABILITIES, isSocialProvider, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 
 export { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload-store';
@@ -420,14 +420,34 @@ export interface ClaimedVideoUpload {
   release(): Promise<void>;
 }
 
+function uploadMediaKindOf(contentType: string | null): ProviderMediaKind | null {
+  if (contentType === null || !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) return null;
+  return isImageUploadContentType(contentType) ? 'image' : 'video';
+}
+
 export function assertUploadFitsProviders(row: VideoUploadRow, providers: readonly string[]): void {
-  if (!isImageUploadContentType(row.detected_content_type ?? row.declared_content_type)) return;
-  const videoOnly = providers.filter((provider) => !isImageProvider(provider));
-  if (videoOnly.length === 0) return;
+  const contentType = row.detected_content_type ?? row.declared_content_type;
+  if (contentType !== null && !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+    throw new VideoUploadError(UPLOAD_CONTENT_TYPE_MESSAGE, 400, 'VIDEO_UPLOAD_INVALID_CONTENT_TYPE');
+  }
+  const kind = uploadMediaKindOf(contentType);
+  if (kind === null) return;
+  const unsupported = providers.filter((provider) => {
+    if (!isSocialProvider(provider)) return true;
+    return !PROVIDER_MEDIA_CAPABILITIES[provider as SocialProvider][kind];
+  });
+  if (unsupported.length === 0) return;
+  if (kind === 'image') {
+    throw new VideoUploadError(
+      `This upload is an image: ${unsupported.join(', ')} publish${unsupported.length === 1 ? 'es' : ''} video only. Images go to ${IMAGE_PROVIDERS.join(', ')}.`,
+      400,
+      'IMAGE_PROVIDER_UNSUPPORTED',
+    );
+  }
   throw new VideoUploadError(
-    `This upload is an image: ${videoOnly.join(', ')} publish${videoOnly.length === 1 ? 'es' : ''} video only. Images go to ${IMAGE_PROVIDERS.join(', ')}.`,
+    `This upload is a video: ${unsupported.join(', ')} do not accept video media.`,
     400,
-    'IMAGE_PROVIDER_UNSUPPORTED',
+    'VIDEO_PROVIDER_UNSUPPORTED',
   );
 }
 

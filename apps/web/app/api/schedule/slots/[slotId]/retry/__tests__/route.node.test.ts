@@ -74,6 +74,7 @@ function mockClient(options: { slot?: unknown; schedule?: unknown; rpcResult?: u
   Object.assign(chain, {
     select: vi.fn(() => chain),
     eq: vi.fn(() => chain),
+    in: vi.fn(() => chain),
     single: vi.fn(async () => {
       const slot = 'slot' in options ? options.slot : failedSlot;
       return slot === null ? { data: null, error: { code: 'PGRST116' } } : { data: slot, error: null };

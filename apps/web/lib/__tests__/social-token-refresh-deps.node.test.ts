@@ -40,8 +40,8 @@ describe('refreshTokenIfNeeded', () => {
     h.listExpiring.mockResolvedValue([candidate]);
     h.refreshThreadsToken.mockResolvedValue({ access_token: 'new', expires_in: 100 });
     expect(await refreshTokenIfNeeded('row-1', () => NOW)).toBe('refreshed');
-    expect(h.listExpiring).toHaveBeenCalledWith(['instagram', 'threads'], NOW, expect.any(Date), 1, 'row-1');
-    expect(h.syncTokenAlarm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 100_000));
+    expect(h.listExpiring).toHaveBeenCalledWith(['instagram', 'threads', 'tumblr'], NOW, expect.any(Date), 1, 'row-1');
+    expect(h.syncTokenAlarm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 100_000), 'threads');
   });
 
   it('emails the owner before answering an unauthorized refresh', async () => {

@@ -125,6 +125,7 @@ describe('definer-function-grants', () => {
     const { definers, triggers } = finalSchema();
     expect([...definers].sort()).toEqual(
       [
+        'acquire_social_token_refresh_lease',
         'claim_activity_hook',
         'claim_next_pipeline_item',
         'claim_next_publish_slot',
@@ -151,6 +152,7 @@ describe('definer-function-grants', () => {
         'record_publish_ledger',
         'register_mcp_refresh_token',
         'release_owner_alert',
+        'release_social_token_refresh_lease',
         'reset_post_metrics_windows',
         'retain_slot_media',
         'retry_failed_slot',

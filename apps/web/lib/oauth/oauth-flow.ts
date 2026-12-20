@@ -10,6 +10,7 @@ import {
   openOAuthPopup,
   toOAuthErrorMessage,
   waitForOAuthPopup,
+  type OAuthPopupMessage,
 } from './popup';
 
 interface OAuthFlowConfig {
@@ -18,9 +19,10 @@ interface OAuthFlowConfig {
   successType: string;
   errorType: string;
   queryKey: readonly string[];
+  onSuccess?: (payload: OAuthPopupMessage) => void;
 }
 
-export function useOAuthFlow({ startUrl, popupTitle, successType, errorType, queryKey }: OAuthFlowConfig) {
+export function useOAuthFlow({ startUrl, popupTitle, successType, errorType, queryKey, onSuccess }: OAuthFlowConfig) {
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const [isLoading, setIsLoading] = useState(false);
@@ -53,6 +55,7 @@ export function useOAuthFlow({ startUrl, popupTitle, successType, errorType, que
         successType,
         errorType,
         flowId: await oauthPopupFlowIdFromUrl(authUrlData.auth_url),
+        ...(onSuccess === undefined ? {} : { onSuccess }),
       });
 
       await queryClient.invalidateQueries({ queryKey });

@@ -16,6 +16,7 @@ import { fetchLinkedInMemberProfile } from './linkedin';
 import { fetchBlueskyPublicProfile } from './bluesky-profile';
 import { createGoogleOAuth2Client } from './youtube';
 import { fetchYouTubeChannel } from './youtube-channel';
+import { fetchTumblrBlogInfo } from './tumblr';
 
 export interface FetchedProfile {
   accountName: string | null;
@@ -216,6 +217,33 @@ const kick: ProfileSource = {
   },
 };
 
+const tumblr: ProfileSource = {
+  pictureKey: 'profilePictureUrl',
+  applies: always,
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const metadata = record.accountMetadata;
+    const blogIdentifier =
+      typeof metadata.blogIdentifier === 'string' && metadata.blogIdentifier !== ''
+        ? metadata.blogIdentifier
+        : record.providerAccountId;
+    const blog = await fetchTumblrBlogInfo(
+      blogIdentifier,
+      await accessToken(supabase, userId, record, preloadedAccessToken),
+    );
+    const accountName = blog.title !== null && blog.title.trim() !== '' ? blog.title : blog.name;
+    return {
+      accountName,
+      pictureUrl: blog.avatarUrl,
+      metadata: {
+        blogIdentifier: blog.identifier,
+        blogName: blog.name,
+        blogTitle: blog.title ?? undefined,
+        profilePictureUrl: blog.avatarUrl ?? undefined,
+      },
+    };
+  },
+};
+
 const telegram: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: () => false,
@@ -237,4 +265,5 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   fanvue,
   kick,
   telegram,
+  tumblr,
 };
