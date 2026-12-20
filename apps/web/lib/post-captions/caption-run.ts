@@ -6,6 +6,7 @@ import { scriptMatch, srtToText } from './caption-words';
 import {
   CAPTION_PROBE_MAX_MS,
   CAPTIONS_PER_RUN,
+  POST_CAPTION_NO_VIDEO_STATUSES,
   captionTextPurgeAfter,
   nextCaptionAttemptAt,
   type PostCaptionStatus,
@@ -160,7 +161,7 @@ async function collectOne(deps: CaptionRunDeps, report: CaptionRunReport, post: 
   const target = captionTarget(post.publishOutcomes);
   if (target === null) {
     deps.logger.warn('[post-captions] post has no YouTube video id; it is not tried again', { postId: post.postId });
-    await saveRow(deps, report, captionRow(post, null, { status: 'not_found', fetched: null }, deps.now()));
+    await saveRow(deps, report, captionRow(post, null, { status: POST_CAPTION_NO_VIDEO_STATUSES[0], fetched: null }, deps.now()));
     return 'done';
   }
   if (deps.now().getTime() + CAPTION_PROBE_MAX_MS > deps.deadline.getTime()) return 'deferred';

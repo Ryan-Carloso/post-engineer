@@ -11,6 +11,8 @@ export const POST_CAPTION_STATUSES = [
 ] as const;
 export type PostCaptionStatus = (typeof POST_CAPTION_STATUSES)[number];
 
+export const POST_CAPTION_NO_VIDEO_STATUSES = ['not_found'] as const satisfies readonly PostCaptionStatus[];
+
 export const POST_CAPTION_RETRY_STATUSES = ['not_ready', 'quota_exceeded', 'failed'] as const satisfies readonly PostCaptionStatus[];
 
 const HOUR_MS = 3_600_000;

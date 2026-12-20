@@ -19,7 +19,11 @@ import { PIPELINE_ITEM_STATUSES } from '@/lib/contracts/persona-pipeline';
 import { PRIVACY_STATUSES } from '@/lib/types';
 import { PERSONA_MEMORY_KINDS } from '@/lib/contracts/persona-memory';
 import { PERSONA_BIBLE_AUTHORS } from '@/lib/contracts/persona-bible';
-import { POST_CAPTION_RETRY_STATUSES, POST_CAPTION_STATUSES } from '@/lib/post-captions/caption-schedule';
+import {
+  POST_CAPTION_NO_VIDEO_STATUSES,
+  POST_CAPTION_RETRY_STATUSES,
+  POST_CAPTION_STATUSES,
+} from '@/lib/post-captions/caption-schedule';
 import { LIVE_DESTINATION_STATUSES, LIVE_SESSION_STATUSES } from '@/lib/contracts/live';
 import { ACCOUNT_PROVIDERS, LIVE_PROVIDERS } from '@/lib/contracts/providers';
 
@@ -71,6 +75,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   persona_bible_versions_author_check: PERSONA_BIBLE_AUTHORS,
   post_captions_status_check: POST_CAPTION_STATUSES,
   post_captions_retry_check: POST_CAPTION_RETRY_STATUSES,
+  post_captions_video_id_check: POST_CAPTION_NO_VIDEO_STATUSES,
   video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
   persona_pipeline_items_status_check: PIPELINE_ITEM_STATUSES,
   social_accounts_provider_check: ACCOUNT_PROVIDERS,
