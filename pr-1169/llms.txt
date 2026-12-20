@@ -1,0 +1,87 @@
+# Post Engineer
+
+> Post Engineer lets AI agents schedule and auto-publish videos and images
+> they made elsewhere to YouTube, Instagram, LinkedIn, Threads, Facebook Pages,
+> Bluesky, Rumble and more. Personas group the publishing accounts of one
+> brand or character. Post Engineer does not generate media: bring the file
+> from your own tool. Publishing is free during the closed beta; request access on Discord.
+> Post Engineer is open source under the Apache-2.0 license
+> (https://github.com/Ryan-Carloso/post-engineer).
+
+## Platform
+
+- [Post Engineer](https://post-engineer.com/): create an account, create
+  personas, connect social accounts, schedule automated posting.
+- [API keys](https://post-engineer.com/recipes): generate the API key used by
+  the MCP server.
+- [Prompts and recipes](https://post-engineer.com/recipes): ready-made prompts
+  for the MCP server.
+
+## HTTP API
+
+- [OpenAPI spec](https://post-engineer.com/openapi.json): every endpoint callable
+  with an API key (`Authorization: Bearer pe_live_...`).
+- [API documentation](https://post-engineer.com/api-documentation.txt): auth,
+  errors and the publishing flow.
+
+## MCP server
+
+- [npm package](https://www.npmjs.com/package/post-engineer-mcp): run locally
+  with `npx -y post-engineer-mcp@latest` and `POST_ENGINEER_API_KEY`.
+  Requires Node.js 20.10+.
+- [MCP server docs](https://github.com/Ryan-Carloso/post-engineer/tree/main/apps/mcp):
+  setup, tool list, prompts, and social account ID mapping.
+- [Repository](https://github.com/Ryan-Carloso/post-engineer): the Post Engineer
+  monorepo (web, engine, MCP server).
+
+## Docs
+
+- [Documentation](https://post-engineer.com/docs): agent guides for Post Engineer.
+- [MCP server](https://post-engineer.com/docs/mcp): connect Claude and other agents with the MCP server, locally or remotely.
+- [HTTP API](https://post-engineer.com/docs/api): call the HTTP API with a bearer key.
+- [Use cases](https://post-engineer.com/docs/use-cases): daily videos, series and scheduled campaigns.
+- [Integrations](https://post-engineer.com/docs/integrations): every network Post Engineer publishes to.
+- [Help](https://post-engineer.com/help): guides for using Post Engineer, in Portuguese and English.
+- [First steps](https://post-engineer.com/help/primeiros-passos): create a persona, upload a first video and publish it.
+- [Connect accounts](https://post-engineer.com/help/conectar-contas): connect social accounts to publish videos to them.
+- [Help in English](https://post-engineer.com/en/help): guides for using Post Engineer.
+- [First steps in English](https://post-engineer.com/en/help/primeiros-passos): create a persona, upload a first video and publish it.
+- [Connect accounts in English](https://post-engineer.com/en/help/conectar-contas): connect social accounts to publish videos to them.
+
+## MCP tools
+
+26 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool only reads or only writes: a name ending in _write changes something.
+
+- Publishing: `publish_video` (`from_file`, `create_upload`, `complete_upload`, `publish_upload`,
+  `publish_existing`): a video or an image you made elsewhere, now or at a scheduled time.
+- Personas: `personas` (`list`, `get`, `get_pipeline`), `personas_write` (`create`, `update`, `delete`,
+  `set_pipeline`). A delete is previewed first, then confirmed with its token.
+- Persona media and identity: `persona_media` (`get_card`, `render_prompt`), `persona_bible` (`get`,
+  `history`), `persona_bible_write` (`set`, `propose`). The bible is who the persona is: tone and content
+  pillars to read before you write for it. `propose` turns a clear test result into a bible change; only a
+  change of backed style list items applies at once; the rest waits for the owner.
+- Persona memory: `persona_memory` (`context`, `list`), `persona_memory_write` (`add`, `update`,
+  `delete`). Shared memory every agent reads; call context before you write for the persona.
+- Accounts: `accounts` (`list`, `get_persona_publishing`, `list_boards`), `accounts_write` (`connect`,
+  `disconnect`, `set_persona_publishing`).
+- Schedule and posts: `schedules` (`list`, `get_slot`), `schedules_write` (`cancel`,
+  `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native`).
+  A cancel is previewed first and only cancels with the token the preview returned.
+- Posts and measurement: `posts` (`list`, `get`), each post carrying its id, publish time and upload id;
+  `insights` (`post_metrics`, `last_day`, `retention_curve`, `publish_failures`), `experiments` (`results`, `tests`).
+- A/B tests: `experiments_write` (`queue`, `next_variant`, `stop`). One test runs per persona and YouTube
+  account; before each post the server picks its variant, and the test ends by itself once measured.
+- Prompt library: `prompts` (`list`, `get`, `versions`, `personas`), `prompts_write` (`create`, `update`,
+  `delete`, `restore`, `link_personas`).
+- Scripts: `scripts` (`list`, `get`), `scripts_write` (`create`, `next`, `release`). A prompt
+  writes a video script for a persona and its outfit, and the agent that makes the video takes the next
+  one in the queue.
+- Tool configuration: `tool_config` (`get`), `tool_config_write` (`save`). The saved search tool and
+  licensed stock sources; keys are stored encrypted and only presence and the last 4 are ever returned.
+- Pipeline: `pipeline_posts` (`queue`), `pipeline_posts_write` (`enqueue`, `claim`, `submit`). The agent
+  puts a payload on the persona pipeline, takes the next item at a node and hands the finished work back.
+  The graph and the queue are the persona's own pipeline.
+- Live: `live` (`get`), `live_write` (`create`, `end`, `pairing_code`). Go live on YouTube, Facebook
+  and Rumble at once; create returns a session id and a pairing code for the local runner, never stream keys.
+- Prompts: `/daily-news` (daily news becomes a post), `/github-prs`
+  (GitHub PRs become posts), `/full-setup` (full setup becomes posts).
