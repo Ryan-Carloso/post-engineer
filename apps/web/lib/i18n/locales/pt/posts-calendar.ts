@@ -67,6 +67,7 @@ export const postsCalendarStrings = {
     failureSuspended: 'A conta do {provider} está suspensa. A publicação volta quando a suspensão cair — reconectar não resolve.',
     failureScopes: 'A conta do {provider} precisa de mais permissões. Reconecte e aceite todas as permissões pedidas.',
     failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
+    failureRetryAt: 'Nova tentativa automática marcada para {retryAt}. Não precisa fazer nada; não fique esperando por ela agora.',
     failureUnknown: '{provider} não publicou. Não foi possível confirmar o motivo.',
     failureAccessLapsedRemoved:
       'O {provider} não publicou porque o acesso desta conta acabou. O item agendado foi removido do {provider}: restaure o acesso e remarque a publicação.',

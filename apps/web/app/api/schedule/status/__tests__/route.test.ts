@@ -424,7 +424,7 @@ describe('GET query contracts', () => {
       'id, slot_at, status, title, error, published_at, schedule_id, media_kind, media_ref, media_content_type, media_expires_at',
     );
     expect(client.chain.select).toHaveBeenCalledWith(
-      'id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, media_kind, media_ref, media_content_type, media_expires_at',
+      'id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, publish_not_before, media_kind, media_ref, media_content_type, media_expires_at',
     );
     expect(client.chain.select).toHaveBeenCalledWith('id');
   });
