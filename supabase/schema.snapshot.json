@@ -1776,7 +1776,7 @@
             },
             "constraints": {
                 "social_accounts_pkey": "PRIMARY KEY (id)",
-                "social_accounts_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'kick'::text, 'wordpress'::text])))",
+                "social_accounts_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'wordpress'::text, 'kick'::text])))",
                 "social_accounts_user_provider_account_key": "UNIQUE (user_id, provider, provider_account_id)"
             }
         },

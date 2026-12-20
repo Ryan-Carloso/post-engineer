@@ -3,7 +3,7 @@ import {
   mediaKindForContentType,
   isMediaKind,
   providerSupportsMedia,
-} from '@/lib/contracts/providers';
+} from '../../../../shared/contracts/providers';
 
 describe('provider media capabilities', () => {
   it('recognizes media kinds', () => {
