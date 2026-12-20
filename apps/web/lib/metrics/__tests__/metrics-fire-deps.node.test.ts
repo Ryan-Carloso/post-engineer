@@ -4,6 +4,7 @@ const collectPostMetrics = vi.fn();
 const createUserPostMetricsStore = vi.fn(() => ({ listDuePosts: 'user-store' }));
 const syncMetricsAlarm = vi.fn();
 const collectUserCaptions = vi.fn();
+const evaluateUserExperiments = vi.fn();
 const purgeExpiredCaptionText = vi.fn();
 
 const claimRows: { rows: unknown[]; error: { message: string } | null } = { rows: [], error: null };
@@ -44,6 +45,9 @@ vi.mock('@/lib/supabase/service', () => ({
 }));
 vi.mock('@/lib/post-captions/caption-deps', () => ({
   collectUserCaptions: (...args: unknown[]) => collectUserCaptions(...args),
+}));
+vi.mock('@/lib/experiments/ab-run', () => ({
+  evaluateUserExperiments: (...args: unknown[]) => evaluateUserExperiments(...args),
 }));
 vi.mock('@/lib/post-captions/caption-store', () => ({
   purgeExpiredCaptionText: (...args: unknown[]) => purgeExpiredCaptionText(...args),
@@ -115,6 +119,12 @@ describe('createMetricsFireDeps', () => {
     const deadline = new Date(5_000);
     await createMetricsFireDeps().collectCaptions(USER, deadline);
     expect(collectUserCaptions).toHaveBeenCalledWith(expect.anything(), USER, deadline);
+  });
+
+  it('evaluates that user\'s tests with the service client and the logger', async () => {
+    evaluateUserExperiments.mockResolvedValue({ running: 0, finished: 0, errors: 0 });
+    await expect(createMetricsFireDeps().evaluateExperiments(USER)).resolves.toEqual({ running: 0, finished: 0, errors: 0 });
+    expect(evaluateUserExperiments).toHaveBeenCalledWith(expect.anything(), USER, expect.objectContaining({ error: expect.any(Function) }));
   });
 
   it('purges expired caption text of every user with the service client', async () => {

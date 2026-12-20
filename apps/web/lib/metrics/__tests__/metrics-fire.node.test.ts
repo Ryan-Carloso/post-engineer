@@ -16,6 +16,7 @@ function deps(claim: MetricsClaim, rearm: MetricsAlarmResult | 'interval' = 'sch
     purgeCaptionText: vi.fn(async () => 0),
     collect: vi.fn(async () => ({ checked: 3, recorded: 5, errors: [], truncated: false })),
     collectCaptions: vi.fn(async () => ({ saved: 1, deferred: 0, errors: 0 })),
+    evaluateExperiments: vi.fn(async () => ({ running: 1, finished: 0, errors: 0 })),
     rearm: vi.fn(async () => rearm),
     flush: vi.fn(async () => undefined),
     logger: { warn: vi.fn(), error: vi.fn() },
@@ -171,6 +172,43 @@ describe('answerMetricsFire', () => {
       expect.any(Error),
       { userId: USER },
     );
+  });
+
+  it('evaluates tests after captions and before the next alarm', async () => {
+    const d = deps({ outcome: 'claimed' });
+    const answer = await answerMetricsFire(d, USER, 4);
+    if (answer.status !== 202) throw new Error('expected a claim');
+    await answer.work();
+    expect(d.evaluateExperiments).toHaveBeenCalledWith(USER);
+    const evaluated = vi.mocked(d.evaluateExperiments).mock.invocationCallOrder[0];
+    expect(vi.mocked(d.collectCaptions).mock.invocationCallOrder[0]).toBeLessThan(evaluated);
+    expect(evaluated).toBeLessThan(vi.mocked(d.rearm).mock.invocationCallOrder[0]);
+  });
+
+  it('keeps metrics, captions and the next alarm when test evaluation fails', async () => {
+    const d = deps({ outcome: 'claimed' });
+    vi.mocked(d.evaluateExperiments).mockRejectedValue(new Error('tests down'));
+    const answer = await answerMetricsFire(d, USER, 4);
+    if (answer.status !== 202) throw new Error('expected a claim');
+    await expect(answer.work()).resolves.toBeUndefined();
+    expect(d.collect).toHaveBeenCalledWith(USER);
+    expect(d.collectCaptions).toHaveBeenCalledTimes(1);
+    expect(d.rearm).toHaveBeenCalledWith(USER, true);
+    expect(d.logger.error).toHaveBeenCalledWith(expect.stringContaining('test evaluation failed'), expect.any(Error), { userId: USER });
+  });
+
+  it('warns with the counts when some tests were not evaluated', async () => {
+    const d = deps({ outcome: 'claimed' });
+    vi.mocked(d.evaluateExperiments).mockResolvedValue({ running: 2, finished: 1, errors: 1 });
+    const answer = await answerMetricsFire(d, USER, 4);
+    if (answer.status !== 202) throw new Error('expected a claim');
+    await answer.work();
+    expect(d.logger.warn).toHaveBeenCalledWith(expect.stringContaining('tests were not evaluated'), {
+      userId: USER,
+      running: 2,
+      finished: 1,
+      errors: 1,
+    });
   });
 
   it('still collects captions when the metrics collection failed', async () => {
