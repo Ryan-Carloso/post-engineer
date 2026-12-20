@@ -326,7 +326,7 @@ describe('GET /api/persona/context', () => {
     expect(warn).toHaveBeenCalledWith('[persona-context] lift metrics truncated, lift left empty', expect.objectContaining({ cap: PERSONA_CONTEXT_METRIC_ROW_CAP }));
   });
 
-  it('truncates the post metrics at the row cap and still answers the context', async () => {
+  it('leaves the post totals empty when the post metrics pass the row cap', async () => {
     const warn = vi.spyOn(logger, 'warn');
     setup({
       post_metrics: {
@@ -339,9 +339,9 @@ describe('GET /api/persona/context', () => {
     expect(response.status).toBe(200);
     const body = PersonaContextResponseSchema.parse(await response.json());
     expect(body.recentPosts[0]?.id).toBe(POST_A);
-    expect(body.recentPosts[0]?.views).toBe(7 * PERSONA_CONTEXT_METRIC_ROW_CAP);
+    expect(body.recentPosts[0]?.views).toBeNull();
     expect(warn).toHaveBeenCalledWith(
-      '[persona-context] post metrics truncated',
+      '[persona-context] post metrics truncated, totals left empty',
       expect.objectContaining({ cap: PERSONA_CONTEXT_METRIC_ROW_CAP, posts: 2 }),
     );
   });
