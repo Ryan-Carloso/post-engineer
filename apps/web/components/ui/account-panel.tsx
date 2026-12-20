@@ -302,7 +302,7 @@ function ApiKeysRow({ compact = false }: { compact?: boolean }) {
       <span className="shrink-0 [&>svg]:size-5">
         <KeyIcon />
       </span>
-      {t('nav.prompts')}
+      {t('nav.setup')}
     </Link>
   );
 }

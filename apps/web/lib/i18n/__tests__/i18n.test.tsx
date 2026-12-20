@@ -58,9 +58,9 @@ describe('i18n dictionaries', () => {
     }
   });
 
-  it('names the prompts destination the same on the page as in the nav in both locales', () => {
+  it('names the setup destination on the page after its nav name in both locales', () => {
     for (const dictionary of [ptDictionary, enDictionary]) {
-      expect(dictionary.recipes.title).toBe(dictionary.nav.prompts);
+      expect(dictionary.recipes.title.toLowerCase()).toContain(dictionary.nav.setup.toLowerCase());
     }
   });
 

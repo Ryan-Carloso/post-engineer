@@ -65,6 +65,9 @@ vi.mock('../../../posts/scripts/scripts-list', () => ({
 vi.mock('../../../metrics/metrics-dashboard', () => ({
   MetricsDashboard: ({ personaId }: { personaId: string }) => <section data-testid="kit-metrics">{personaId}</section>,
 }));
+vi.mock('../persona-prompts-section', () => ({
+  default: ({ personaId }: { personaId: string }) => <section data-testid="kit-prompts">{personaId}</section>,
+}));
 
 import { PersonaKit } from '../persona-kit';
 
@@ -78,10 +81,10 @@ describe('PersonaKit', () => {
 
   it('offers one card per area on the hub and loads no area', () => {
     render(<PersonaKit personaId="p-1" />);
-    for (const step of ['pipeline', 'contas', 'resultados', 'identidade', 'personalidade', 'roteiros']) {
+    for (const step of ['pipeline', 'prompts', 'contas', 'resultados', 'identidade', 'personalidade', 'roteiros']) {
       expect(screen.getByTestId(`persona-kit-card-${step}`)).toHaveAttribute('href', `/personas/p-1/${step}`);
     }
-    for (const testId of ['pipeline-section', 'identity-section', 'bible-section', 'accounts-section', 'kit-scripts', 'kit-metrics']) {
+    for (const testId of ['pipeline-section', 'kit-prompts', 'identity-section', 'bible-section', 'accounts-section', 'kit-scripts', 'kit-metrics']) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }
     expect(screen.getByTestId('persona-kit-name')).toHaveTextContent('Emma');
@@ -90,6 +93,7 @@ describe('PersonaKit', () => {
 
   it.each([
     ['pipeline', 'pipeline-section'],
+    ['prompts', 'kit-prompts'],
     ['personalidade', 'bible-section'],
     ['roteiros', 'kit-scripts'],
     ['resultados', 'kit-metrics'],

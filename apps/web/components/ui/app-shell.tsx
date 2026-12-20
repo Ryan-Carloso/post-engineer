@@ -11,14 +11,15 @@ import { BetaUsage } from '@/components/beta-usage';
 import {
   AccountsIcon,
   CalendarIcon,
+  ComposeIcon,
   KeyIcon,
   SparklesIcon,
 } from '@/lib/ui';
 
 interface NavItem {
   href: string;
-  labelKey: 'nav.accounts' | 'nav.persona' | 'nav.posts' | 'nav.prompts';
-  hintKey: 'nav.accountsHint' | 'nav.personaHint' | 'nav.postsHint' | 'nav.promptsHint';
+  labelKey: 'nav.accounts' | 'nav.persona' | 'nav.posts' | 'nav.prompts' | 'nav.setup';
+  hintKey: 'nav.accountsHint' | 'nav.personaHint' | 'nav.postsHint' | 'nav.promptsHint' | 'nav.setupHint';
   icon: () => React.JSX.Element;
 }
 
@@ -26,8 +27,12 @@ function onRoute(route: string, pathname: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`);
 }
 
+const PROMPT_DETAIL_ROUTE = /^\/recipes\/[^/]+$/;
+
 function isNavActive(href: string, pathname: string): boolean {
   if (href === '/personas') return onRoute(href, pathname) || onRoute('/persona', pathname);
+  if (href === '/prompts') return onRoute(href, pathname) || PROMPT_DETAIL_ROUTE.test(pathname);
+  if (href === '/recipes') return pathname === '/recipes';
   return onRoute(href, pathname);
 }
 
@@ -58,7 +63,8 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
     { href: '/posts', labelKey: 'nav.posts', hintKey: 'nav.postsHint', icon: CalendarIcon },
     { href: '/accounts', labelKey: 'nav.accounts', hintKey: 'nav.accountsHint', icon: AccountsIcon },
     { href: '/personas', labelKey: 'nav.persona', hintKey: 'nav.personaHint', icon: SparklesIcon },
-    { href: '/recipes', labelKey: 'nav.prompts', hintKey: 'nav.promptsHint', icon: KeyIcon },
+    { href: '/prompts', labelKey: 'nav.prompts', hintKey: 'nav.promptsHint', icon: ComposeIcon },
+    { href: '/recipes', labelKey: 'nav.setup', hintKey: 'nav.setupHint', icon: KeyIcon },
   ];
 
   return (
@@ -142,13 +148,14 @@ const MobileNavigation = () => {
   const tabs: Array<{
     href: string;
     labelKey: NavItem['labelKey'];
-    shortLabelKey?: 'nav.promptsShort';
+    shortLabelKey?: 'nav.promptsShort' | 'nav.setupShort';
     icon: () => React.JSX.Element;
   }> = [
     { href: '/posts', labelKey: 'nav.posts', icon: CalendarIcon },
     { href: '/personas', labelKey: 'nav.persona', icon: SparklesIcon },
     { href: '/accounts', labelKey: 'nav.accounts', icon: AccountsIcon },
-    { href: '/recipes', labelKey: 'nav.prompts', shortLabelKey: 'nav.promptsShort', icon: KeyIcon },
+    { href: '/prompts', labelKey: 'nav.prompts', shortLabelKey: 'nav.promptsShort', icon: ComposeIcon },
+    { href: '/recipes', labelKey: 'nav.setup', shortLabelKey: 'nav.setupShort', icon: KeyIcon },
   ];
 
   return (

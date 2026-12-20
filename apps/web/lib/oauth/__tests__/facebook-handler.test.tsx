@@ -15,14 +15,18 @@ vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({ t: vi.fn((key: string) => key) }),
 }));
 
+vi.mock('@/lib/client-analytics', () => ({ trackClientEvent: vi.fn() }));
+
 vi.mock('@/lib/oauth/popup', () => ({
   OAuthError: class OAuthError extends Error {
     readonly code: string;
     readonly detail?: string;
-    constructor(code: string, detail?: string) {
+    readonly diagnostics?: Record<string, unknown>;
+    constructor(code: string, detail?: string, diagnostics?: Record<string, unknown>) {
       super(code);
       this.code = code;
       this.detail = detail;
+      this.diagnostics = diagnostics;
     }
   },
   openOAuthPopup: (...args: unknown[]) => mockOpenOAuthPopup(...args),
@@ -32,6 +36,8 @@ vi.mock('@/lib/oauth/popup', () => ({
 }));
 
 import { useFacebookOAuth } from '@/lib/oauth/facebook-handler';
+import { trackClientEvent } from '@/lib/client-analytics';
+import { OAuthError } from '@/lib/oauth/popup';
 
 function jsonResponse(data: unknown): Response {
   return {
@@ -74,10 +80,11 @@ describe('useFacebookOAuth', () => {
     );
     expect(mockRefresh).toHaveBeenCalledWith({ queryKey: ['social-accounts'] });
     expect(result.current.error).toBeNull();
+    expect(trackClientEvent).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 
-  it('surfaces the popup error and leaves the accounts untouched', async () => {
+  it('surfaces the popup error, leaves the accounts untouched and reports the failure', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ success: true, auth_url: 'https://x' })));
     mockWaitForOAuthPopup.mockRejectedValue(new Error('No Facebook Pages were found'));
     mockToOAuthErrorMessage.mockReturnValue('Falhou');
@@ -89,6 +96,40 @@ describe('useFacebookOAuth', () => {
 
     expect(result.current.error).toBe('Falhou');
     expect(mockRefresh).not.toHaveBeenCalled();
+    expect(trackClientEvent).toHaveBeenCalledWith('oauth_connect_failed', {
+      provider: 'facebook',
+      code: 'unknown',
+      detail: 'No Facebook Pages were found',
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('refreshes the accounts and reports diagnostics when the popup closed without a result', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ success: true, auth_url: 'https://x' })));
+    const diagnostics = {
+      elapsed_ms: 17250,
+      flow_id_present: true,
+      mirror_present: false,
+      mirror_flow_match: false,
+      mirror_fresh: false,
+      mirror_payload_type: null,
+    };
+    mockWaitForOAuthPopup.mockRejectedValue(new OAuthError('popup-closed', undefined, diagnostics));
+    mockToOAuthErrorMessage.mockReturnValue('A janela do OAuth foi fechada antes de concluir.');
+
+    const { result } = renderHook(() => useFacebookOAuth(), { wrapper });
+    await act(async () => {
+      await result.current.startOAuth();
+    });
+
+    expect(result.current.error).toBe('A janela do OAuth foi fechada antes de concluir.');
+    expect(mockRefresh).toHaveBeenCalledWith({ queryKey: ['social-accounts'] });
+    expect(trackClientEvent).toHaveBeenCalledWith('oauth_connect_failed', {
+      provider: 'facebook',
+      code: 'popup-closed',
+      detail: undefined,
+      ...diagnostics,
+    });
     vi.unstubAllGlobals();
   });
 });
