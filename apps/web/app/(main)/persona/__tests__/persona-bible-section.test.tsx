@@ -44,7 +44,7 @@ function stubFetch(handlers: { get?: () => Response; put?: (body: unknown) => Re
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       calls.push({ method, url, body });
       if (url.startsWith('/api/persona/bible/versions')) return Response.json({ success: true, versions: [], nextBefore: null });
-      if (method === 'PUT') return handlers.put?.(body) ?? Response.json({ success: true, bible: null, bibleUpdatedAt: null });
+      if (method === 'PUT') return handlers.put?.(body) ?? Response.json({ success: true, bible: null, bibleUpdatedAt: null, version: null });
       return handlers.get?.() ?? Response.json({ success: true, bible: null, bibleUpdatedAt: null });
     }),
   );
@@ -92,7 +92,7 @@ describe('PersonaBibleSection', () => {
   it('saves the edited bible, drops blank lines and shows the saved state', async () => {
     stubFetch({
       get: () => Response.json({ success: true, bible: STORED, bibleUpdatedAt: null }),
-      put: (body) => Response.json({ success: true, bible: (body as { bible: unknown }).bible, bibleUpdatedAt: '2026-12-02T10:00:00.000Z' }),
+      put: (body) => Response.json({ success: true, bible: (body as { bible: unknown }).bible, bibleUpdatedAt: '2026-12-02T10:00:00.000Z', version: 2 }),
     });
     renderSection(PERSONA_ID);
     await waitFor(() => expect(field('summary')).toHaveValue(STORED.summary));
