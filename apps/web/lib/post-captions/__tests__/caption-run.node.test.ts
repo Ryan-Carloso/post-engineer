@@ -102,13 +102,17 @@ describe('collectPostCaptions', () => {
     expect(d.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'scope_missing', nextAttemptAt: null }));
   });
 
-  it('records a video whose channel is no longer connected as not found without spending budget', async () => {
+  it('retries a video whose channel is not connected yet without spending budget', async () => {
     const d = deps([due()]);
     vi.mocked(d.resolveTarget).mockResolvedValue(null);
     await collectPostCaptions(d);
     expect(d.probe).not.toHaveBeenCalled();
     expect(d.takeBudget).not.toHaveBeenCalled();
-    expect(d.save).toHaveBeenCalledWith(expect.objectContaining({ videoId: VIDEO, status: 'not_found', nextAttemptAt: null }));
+    expect(d.save).toHaveBeenCalledWith(expect.objectContaining({
+      videoId: VIDEO,
+      status: 'failed',
+      nextAttemptAt: new Date(NOW.getTime() + 24 * HOUR),
+    }));
   });
 
   it('resolves the channel before it takes a budget unit', async () => {
