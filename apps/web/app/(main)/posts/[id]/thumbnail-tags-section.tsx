@@ -182,6 +182,9 @@ export function ThumbnailTagsSection({
 }): React.JSX.Element {
   const { t } = useI18n();
   const save = useSaveThumbnailTagsMutation(postId);
+  const storedKey = stored === null ? 'untagged' : stored.updatedAt;
+  const [formKey, setFormKey] = useState(storedKey);
+  if (!save.isPending && formKey !== storedKey) setFormKey(storedKey);
   return (
     <section aria-label={t('posts.thumbnailTagsTitle')} className="mt-6">
       <SectionLabel as="h2">{t('posts.thumbnailTagsTitle')}</SectionLabel>
@@ -190,7 +193,7 @@ export function ThumbnailTagsSection({
         {t(sourceNote(stored))}
       </p>
       <ThumbnailTagsForm
-        key={stored === null ? 'untagged' : stored.updatedAt}
+        key={formKey}
         postId={postId}
         stored={stored}
         pending={save.isPending}

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { PostDetail } from '@/lib/api';
@@ -92,7 +92,7 @@ describe('ThumbnailTagsSection', () => {
     expect(queryClient.getQueryData<PostDetail>(['post-detail', POST_ID])?.slot.thumbnailTags?.updatedAt).toBe('2026-12-20T10:00:00.000Z');
   });
 
-  it('rolls back to the stored tags and says so when the save fails', async () => {
+  it('rolls back the stored tags but keeps the owner draft when the save fails', async () => {
     const user = userEvent.setup();
     const queryClient = setup(AGENT_TAGS);
     const { settle } = deferredFetch();
@@ -104,7 +104,36 @@ describe('ThumbnailTagsSection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('posts.thumbnailTagsError');
     expect(queryClient.getQueryData<PostDetail>(['post-detail', POST_ID])?.slot.thumbnailTags).toEqual(AGENT_TAGS);
     expect(screen.getByTestId('thumbnail-tags-source')).toHaveTextContent('posts.thumbnailTagsByAgent');
-    expect(screen.getByRole('combobox', { name: 'posts.thumbnailTagText' })).toHaveTextContent('posts.thumbnailTextShort');
+    expect(screen.getByRole('combobox', { name: 'posts.thumbnailTagText' })).toHaveTextContent('posts.thumbnailTextLong');
+    expect(screen.getByRole('button', { name: 'posts.thumbnailTagsSave' })).toBeEnabled();
+  });
+
+  it('keeps the owner draft of a first save that fails', async () => {
+    const user = userEvent.setup();
+    setup(null);
+    const { settle } = deferredFetch();
+    await choose(user, 'posts.thumbnailTagFace', 'posts.thumbnailFaceNone');
+    await choose(user, 'posts.thumbnailTagText', 'posts.thumbnailTextNone');
+    await choose(user, 'posts.thumbnailTagBackground', 'posts.thumbnailBackgroundDark');
+    await user.click(screen.getByRole('button', { name: 'posts.thumbnailTagsSave' }));
+    settle(Response.json({ success: false, error: 'boom' }, { status: 500 }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('posts.thumbnailTagsError');
+    expect(screen.getByTestId('thumbnail-tags-source')).toHaveTextContent('posts.thumbnailTagsEmpty');
+    expect(screen.getByRole('combobox', { name: 'posts.thumbnailTagBackground' })).toHaveTextContent('posts.thumbnailBackgroundDark');
+    expect(screen.getByRole('button', { name: 'posts.thumbnailTagsSave' })).toBeEnabled();
+  });
+
+  it('shows newer stored tags that arrive while no save runs', async () => {
+    const queryClient = setup(AGENT_TAGS);
+    act(() => {
+      queryClient.setQueryData(
+        ['post-detail', POST_ID],
+        detailWith({ ...AGENT_TAGS, tags: { ...AGENT_TAGS.tags, background: 'green' }, updatedAt: '2026-12-20T11:00:00.000Z' }),
+      );
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'posts.thumbnailTagBackground' })).toHaveTextContent('posts.thumbnailBackgroundGreen'),
+    );
   });
 
   it('asks for every tag before the first save, with no expression for a thumbnail without a face', async () => {
