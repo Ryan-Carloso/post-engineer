@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, RumbleError, ValidationError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, RumbleError, ValidationError, WordpressError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
 import { classifyProviderError } from './provider-error-class';
@@ -28,29 +28,83 @@ function providerCodeOf(error: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
+function detailOf(error: unknown): string | undefined {
+  if (!(error instanceof WordpressError)) return undefined;
+  return typeof error.detail === 'string' && error.detail.trim() !== '' ? error.detail : undefined;
+}
+
+function retryAfterOf(error: unknown): number | undefined {
+  if (!(error instanceof WordpressError)) return undefined;
+  const seconds = error.retryAfterSeconds;
+  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : undefined;
+}
+
 export function classifyUploadAccountError(
   error: unknown,
   code?: UploadAccountErrorCode,
-): { error: string; errorCode: UploadAccountErrorCode } {
+): { error: string; errorCode: UploadAccountErrorCode; detail?: string; retryAfterSeconds?: number } {
   const message = messageOf(error);
-  if (code !== undefined && code !== 'publish_rejected') return { error: message, errorCode: code };
+  const detail = detailOf(error);
+  const retryAfterSeconds = retryAfterOf(error);
+  const withDetail = {
+    ...(detail === undefined ? {} : { detail }),
+    ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+  };
+  if (code !== undefined && code !== 'publish_rejected') {
+    return { error: message, errorCode: code, ...withDetail };
+  }
   const classified = codeForError(error, message);
   if (code === 'publish_rejected' && !SPECIFIC_UPGRADE.has(classified)) {
-    return { error: message, errorCode: 'publish_rejected' };
+    return { error: message, errorCode: 'publish_rejected', ...withDetail };
   }
-  return { error: message, errorCode: classified };
+  return { error: message, errorCode: classified, ...withDetail };
 }
 
 export function accountFailure(
   accountId: string,
   error: unknown,
   code?: UploadAccountErrorCode,
-): { accountId: string; success: false; error: string; errorCode: UploadAccountErrorCode } {
+): {
+  accountId: string;
+  success: false;
+  error: string;
+  errorCode: UploadAccountErrorCode;
+  detail?: string;
+  retryAfterSeconds?: number;
+} {
   return { accountId, success: false, ...classifyUploadAccountError(error, code) };
+}
+
+function wordpressErrorCode(error: WordpressError): UploadAccountErrorCode {
+  if (error.ambiguous) return 'publish_unknown';
+  switch (error.code) {
+    case 'invalid_credential':
+      return 'token_expired';
+    case 'permission_denied':
+      return 'permission_denied';
+    case 'rest_disabled':
+    case 'invalid_url':
+    case 'insecure_url':
+    case 'unsafe_host':
+    case 'cross_origin_redirect':
+    case 'invalid_rest_link':
+    case 'port_blocked':
+    case 'invalid_response':
+    case 'redirect_not_followed':
+      return 'provider_unavailable';
+    case 'media_rejected':
+    case 'content_rejected':
+      return 'content_rejected';
+    case 'rate_limited':
+      return 'upload_limit';
+    default:
+      return 'transient';
+  }
 }
 
 function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof AccountNotFoundError) return 'disconnected';
+  if (error instanceof WordpressError) return wordpressErrorCode(error);
   if (error instanceof AuthError) {
     return error.authType === 'account_not_found' ? 'disconnected' : 'token_expired';
   }

@@ -63,6 +63,10 @@ export const postsCalendarStrings = {
     failureRejected: '{provider} did not publish. The exact reason was not recognized.',
     failureSuspended: 'The {provider} account is suspended. Publishing resumes when the suspension is lifted — reconnecting will not fix it.',
     failureScopes: 'The {provider} account needs more permissions. Reconnect and accept every permission requested.',
+    failurePermissionDenied:
+      '{provider} refused this post because the connected user does not have permission to publish or upload media. Check the account role and permissions on the provider, then retry the post.',
+    failureProviderUnavailable:
+      '{provider} could not be reached at the configured site URL or its API is blocked. Check the site URL and that the REST API is enabled and not blocked, then retry the post.',
     failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',
     failureUnknown: '{provider} did not publish. The exact reason could not be confirmed.',
     failureAccessLapsedRemoved:

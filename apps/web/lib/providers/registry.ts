@@ -112,6 +112,20 @@ export interface TelegramAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface WordpressAccountData {
+  provider: 'wordpress';
+  recordId: string;
+  providerAccountId: string;
+  siteUrl: string;
+  home: string;
+  siteName: string | null;
+  username: string;
+  avatar?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface FanvueAccountData {
   provider: 'fanvue';
   recordId: string;
@@ -135,7 +149,8 @@ export type PublicAccountItem =
   | RumbleAccountData
   | FanvueAccountData
   | KickAccountData
-  | TelegramAccountData;
+  | TelegramAccountData
+  | WordpressAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -383,6 +398,26 @@ const telegramDef: ProviderDef<false> = {
   },
 };
 
+const wordpressDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const siteUrl = asOptionalString(metadata.siteUrl) ?? record.providerAccountId.replace(/:\d+$/, '');
+    return {
+      provider: 'wordpress',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      siteUrl,
+      home: asOptionalString(metadata.home) ?? siteUrl,
+      siteName: asOptionalString(metadata.siteName) ?? record.accountName ?? null,
+      username: asOptionalString(metadata.username) ?? record.accountName,
+      avatar: asOptionalString(metadata.avatar),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 export const PROVIDER_REGISTRY = {
   youtube: youtubeDef,
   instagram: instagramDef,
@@ -396,6 +431,7 @@ export const PROVIDER_REGISTRY = {
   fanvue: fanvueDef,
   kick: kickDef,
   telegram: telegramDef,
+  wordpress: wordpressDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

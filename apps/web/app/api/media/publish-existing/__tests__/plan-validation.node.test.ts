@@ -102,8 +102,10 @@ describe('validatePublishExistingPlan', () => {
     };
     const ids = accountIds({ youtube: ['UC1'] });
     expect(publishExistingInputPlanFailure(base, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')).toBeNull();
-    const image = { ...base, media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const };
-    expect(publishExistingInputPlanFailure(image, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')).toBeNull();
+    const imageProviderIds = accountIds({ instagram: ['ig-1'] });
+    const image = { ...base, media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const, publishing: { ...base.publishing, providers: ['instagram'] } };
+    expect(publishExistingInputPlanFailure(image, 'user-1', '33333333-3333-4333-8333-333333333333', imageProviderIds, 'POST /x')).toBeNull();
+    expect(publishExistingInputPlanFailure({ ...base, media: image.media }, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
     const blank = { ...base, description: ' ' };
     expect(publishExistingInputPlanFailure(blank, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
   });
@@ -133,7 +135,7 @@ describe('validatePublishExistingPlan', () => {
     } as unknown as PublishExistingContext;
     expect(() => validatePublishExistingContext(ctx)).not.toThrow();
     expect(publishExistingContextFailure(ctx)).toBeNull();
-    const imageCtx = { ...ctx, uploadRow: null, image: { buffer: Buffer.from('x'), contentType: 'image/png' } } as unknown as PublishExistingContext;
+    const imageCtx = { ...ctx, accountIds: accountIds({ instagram: ['ig-1'] }), uploadRow: null, image: { buffer: Buffer.from('x'), contentType: 'image/png' }, input: { ...input, publishing: { ...input.publishing, providers: ['instagram'] } } } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(imageCtx)).toBeNull();
     const bareCtx = { ...ctx, uploadRow: null, image: null } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(bareCtx)?.status).toBe(400);

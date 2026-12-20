@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
-import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
+import { PublishPlanError, publishMediaChoice, validatePublishPlan } from '@/lib/publisher/plan';
+import { assertWordpressAccountConstraints, loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
 import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
 
 export interface RequiredPublishFields {
@@ -12,6 +13,7 @@ export interface RequiredPublishFields {
   youtubePrivacy?: string | null;
   mediaKind?: string | null;
   mediaRef?: string | null;
+  mediaContentType?: string | null;
   requireMedia?: boolean;
 }
 
@@ -20,6 +22,7 @@ export interface StoredPublishSlot {
   description: string | null;
   media_kind: string | null;
   media_ref: string | null;
+  media_content_type?: string | null;
   youtube_tags: string[] | null;
   youtube_privacy: string | null;
 }
@@ -48,10 +51,17 @@ export function publishScheduleFromRow(raw: unknown): PublishSchedule {
 }
 
 export function validateRequiredPublishFields(fields: RequiredPublishFields): void {
-  validatePublishPlan(fields.schedule, fields.title ?? '', fields.description ?? '', fields.boundAccounts, {
-    tags: fields.youtubeTags ?? null,
-    privacy: fields.youtubePrivacy ?? null,
-  });
+  validatePublishPlan(
+    fields.schedule,
+    fields.title ?? '',
+    fields.description ?? '',
+    fields.boundAccounts,
+    {
+      tags: fields.youtubeTags ?? null,
+      privacy: fields.youtubePrivacy ?? null,
+    },
+    publishMediaChoice(fields.mediaKind, fields.mediaContentType),
+  );
   if (fields.requireMedia === true && (fields.mediaKind !== 'upload' && fields.mediaKind !== 'image' || !fields.mediaRef)) {
     throw new PublishPlanError('media is required: attach a video or image upload before publishing');
   }
@@ -93,6 +103,20 @@ export async function validateStoredPublishSlot(
     youtubePrivacy: slot.youtube_privacy,
     mediaKind: slot.media_kind,
     mediaRef: slot.media_ref,
+    mediaContentType: slot.media_content_type ?? null,
     requireMedia: true,
   });
+  if (schedule.providers.includes('wordpress')) {
+    const accountIds = schedule.accountIds.wordpress;
+    if (slot.media_kind === 'upload' && typeof slot.media_ref === 'string' && slot.media_ref !== '') {
+      const media = await loadUploadMediaConstraintFacts(supabase, slot.media_ref);
+      await assertWordpressAccountConstraints(supabase, 'wordpress', accountIds, media);
+    } else if (slot.media_kind === 'image' && typeof slot.media_content_type === 'string' && slot.media_content_type !== '') {
+      await assertWordpressAccountConstraints(supabase, 'wordpress', accountIds, {
+        kind: 'image',
+        contentType: slot.media_content_type,
+        sizeBytes: 0,
+      });
+    }
+  }
 }

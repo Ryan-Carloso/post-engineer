@@ -58,6 +58,8 @@ import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingInputPlanFailure } from './plan-validation';
+import { PublishPlanError } from '@/lib/publisher/plan';
+import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -130,6 +132,61 @@ async function replayExisting(
     return replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
   }
   return replayAsapQueue(supabase, scheduleId, userId, ROUTE, copyWarning);
+}
+
+async function checkWordpressMediaConstraints(
+  supabase: PublishExistingContext['supabase'],
+  accountIds: readonly string[],
+  uploadRow: VideoUploadRow | null,
+  ledger: AsapLedger | null,
+): Promise<NextResponse | null> {
+  try {
+    await assertWordpressAccountConstraints(
+      supabase,
+      'wordpress',
+      accountIds,
+      uploadRow === null ? null : mediaConstraintFactsFromUpload(uploadRow),
+    );
+    return null;
+  } catch (error) {
+    if (ledger !== null) await releaseAsapLedger(ledger, 'account media constraint failed');
+    if (error instanceof PublishPlanError) {
+      return apiErrorResponse(400, error.message, {
+        route: ROUTE,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'media',
+      });
+    }
+    throw error;
+  }
+}
+
+async function resolvePublishAiLabel(
+  supabase: PublishExistingContext['supabase'],
+  input: PublishExistingContext['input'],
+  personaId: string,
+  userId: string,
+  ledger: AsapLedger | null,
+): Promise<{ ok: true; aiLabel: boolean } | { ok: false; response: NextResponse }> {
+  if (input.publishing.mode !== 'asap') return { ok: true, aiLabel: false };
+  const { data: personaRow, error: personaError } = await supabase
+    .from('personas')
+    .select('ai_label')
+    .eq('id', personaId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (personaError) {
+    if (ledger !== null) await releaseAsapLedger(ledger, personaError);
+    logger.error('[publish-existing] persona ai_label lookup failed', personaError, { userId });
+    return {
+      ok: false,
+      response: apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+        route: ROUTE,
+        code: ERROR_CODES.INTERNAL_ERROR,
+      }),
+    };
+  }
+  return { ok: true, aiLabel: personaRow?.ai_label === true };
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -251,25 +308,19 @@ async function postHandler(request: Request): Promise<NextResponse> {
     if (ledger !== null) await releaseAsapLedger(ledger, 'media verification failed');
     return verified;
   }
-
-  let aiLabel = false;
-  if (input.publishing.mode === 'asap') {
-    const { data: personaRow, error: personaError } = await supabase
-      .from('personas')
-      .select('ai_label')
-      .eq('id', personaId)
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (personaError) {
-      if (ledger !== null) await releaseAsapLedger(ledger, personaError);
-      logger.error('[publish-existing] persona ai_label lookup failed', personaError, { userId });
-      return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-        route: ROUTE,
-        code: ERROR_CODES.INTERNAL_ERROR,
-      });
-    }
-    aiLabel = personaRow?.ai_label === true;
+  if (input.publishing.providers.includes('wordpress')) {
+    const constraintFailure = await checkWordpressMediaConstraints(
+      supabase,
+      accountIds.wordpress,
+      verified.uploadRow,
+      ledger,
+    );
+    if (constraintFailure !== null) return constraintFailure;
   }
+
+  const aiLabelResult = await resolvePublishAiLabel(supabase, input, personaId, userId, ledger);
+  if (!aiLabelResult.ok) return aiLabelResult.response;
+  const aiLabel = aiLabelResult.aiLabel;
 
   const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
   if (input.publishing.mode === 'scheduled') {

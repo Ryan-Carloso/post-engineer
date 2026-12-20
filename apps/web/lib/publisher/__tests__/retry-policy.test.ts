@@ -50,6 +50,8 @@ describe('decidePublishRetry', () => {
       'publish_unknown',
       'account_suspended',
       'insufficient_scopes',
+      'permission_denied',
+      'provider_unavailable',
     ]) {
       expect(decidePublishRetry(code, 1)).toMatchObject({ action: 'fail', requiresUser: true, exhausted: false, code });
     }
@@ -60,6 +62,21 @@ describe('decidePublishRetry', () => {
       requiresUser: true,
       exhausted: false,
     });
+  });
+
+  it('honors a longer Retry-After on a retryable failure and never shortens the computed delay', () => {
+    expect(decidePublishRetry('upload_limit', 1, 8 * 60 * 60)).toMatchObject({
+      action: 'later',
+      delaySeconds: 8 * 60 * 60,
+      code: 'upload_limit',
+    });
+    expect(decidePublishRetry('upload_limit', 1, 60).delaySeconds).toBe(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0]);
+    expect(decidePublishRetry('transient', 1, 90)).toMatchObject({
+      action: 'backoff',
+      delaySeconds: 90,
+      code: 'transient',
+    });
+    expect(decidePublishRetry('transient', 1, 5).delaySeconds).toBe(30);
   });
 
   it('does not retry an unknown rejection, and still treats a missing code as transient', () => {

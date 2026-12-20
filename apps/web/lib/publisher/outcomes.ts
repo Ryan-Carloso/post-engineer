@@ -144,6 +144,7 @@ function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date
   outcome.requiresUser = false;
   outcome.notice = null;
   outcome.error = null;
+  delete outcome.detail;
   outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
   outcome.retryAt = retryAt.toISOString();
   stampRetryEvent(outcome, retryAt.toISOString());
@@ -186,9 +187,21 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
   }
 }
 
-export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
+export function failOutcome(
+  outcome: AccountOutcome,
+  message: string,
+  errorCode: string | null,
+  now: Date,
+  detail?: string | null,
+  retryAfterSeconds?: number | null,
+): void {
   delete outcome.uploadState;
   outcome.error = scrubErrorText(message, 200);
+  if (typeof detail === 'string' && detail.trim() !== '') {
+    outcome.detail = scrubErrorText(detail, 300);
+  } else {
+    delete outcome.detail;
+  }
   if (errorCode === 'publish_in_progress') {
     const wait = inProgressWait(outcome.inProgressWaitSeconds ?? 0);
     if (wait.exhausted) {
@@ -212,7 +225,11 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
     stampRetryEvent(outcome, retryAt);
     return;
   }
-  const decision = decidePublishRetry(errorCode, attemptsOf(outcome));
+  const retryAfter =
+    typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+      ? Math.ceil(retryAfterSeconds)
+      : null;
+  const decision = decidePublishRetry(errorCode, attemptsOf(outcome), retryAfter);
   outcome.requiresUser = decision.requiresUser;
   if (decision.action === 'fail') {
     delete outcome.pendingRemote;
@@ -240,6 +257,7 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   outcome.requiresUser = false;
   outcome.notice = null;
   outcome.error = null;
+  delete outcome.detail;
   outcome.retryAt = null;
   delete outcome.nextEventAt;
   for (const name of LINK_FIELDS) {

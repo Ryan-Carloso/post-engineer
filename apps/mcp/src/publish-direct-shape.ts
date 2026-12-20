@@ -36,11 +36,11 @@ export const PublishVideoDirectShape = {
   title: z
     .string()
     .optional()
-    .describe('YouTube/Rumble/Fanvue: required video title. Pinterest: pin title (optional).'),
+    .describe('YouTube/Rumble/Fanvue/WordPress: required title. Pinterest: pin title (optional).'),
   description: z
     .string()
     .optional()
-    .describe('YouTube/Rumble/Fanvue: required video description. Pinterest: pin description (optional; caption is used when omitted).'),
+    .describe('YouTube/Rumble/Fanvue/WordPress: required description (WordPress renders it as escaped post HTML). Pinterest: pin description (optional; caption is used when omitted).'),
   tags: z
     .array(z.string())
     .optional()

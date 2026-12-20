@@ -62,7 +62,7 @@ describe('contracts shared source', () => {
       const provider = (variant.shape as { provider: { value: string } }).provider.value;
       expect(registry).toContain(`provider: '${provider}'`);
     }
-    expect(PublicAccountItemSchema.options).toHaveLength(12);
+    expect(PublicAccountItemSchema.options).toHaveLength(13);
     for (const name of ['AccountData', 'InstagramAccountData', 'BlueskyAccountData', 'LinkedinAccountData', 'ThreadsAccountData', 'FacebookAccountData', 'PinterestAccountData', 'ThreespeakAccountData', 'RumbleAccountData', 'FanvueAccountData', 'KickAccountData']) {
       expect(registry).toContain(name);
     }

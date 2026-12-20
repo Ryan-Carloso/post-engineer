@@ -20,6 +20,7 @@ export interface PublishExistingPlanFields {
   youtubePrivacy?: string | null;
   mediaKind?: string | null;
   mediaRef?: string | null;
+  mediaContentType?: string | null;
   requireMedia?: boolean;
 }
 
@@ -42,6 +43,7 @@ export function validatePublishExistingPlan(fields: PublishExistingPlanFields): 
     youtubePrivacy: fields.youtubePrivacy ?? null,
     mediaKind: fields.mediaKind ?? null,
     mediaRef: fields.mediaRef ?? null,
+    mediaContentType: fields.mediaContentType ?? null,
     requireMedia: fields.requireMedia ?? false,
   });
 }
@@ -83,6 +85,7 @@ export function publishExistingInputPlanFailure(
       youtubePrivacy: input.privacyStatus ?? null,
       mediaKind: input.media.kind,
       mediaRef: input.media.kind === 'upload' ? input.media.uploadId : 'inline-image',
+      mediaContentType: input.media.kind === 'image' ? input.media.contentType : null,
       requireMedia: true,
     },
     route,
@@ -92,12 +95,15 @@ export function publishExistingInputPlanFailure(
 function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
   let mediaKind: string | null = null;
   let mediaRef: string | null = null;
+  let mediaContentType: string | null = null;
   if (ctx.uploadRow !== null) {
     mediaKind = 'upload';
     mediaRef = ctx.uploadRow.id;
+    mediaContentType = ctx.uploadRow.detected_content_type ?? ctx.uploadRow.declared_content_type;
   } else if (ctx.image !== null) {
     mediaKind = 'image';
     mediaRef = 'inline-image';
+    mediaContentType = ctx.image.contentType;
   }
   return {
     userId: ctx.userId,
@@ -111,6 +117,7 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
     youtubePrivacy: ctx.input.privacyStatus ?? null,
     mediaKind,
     mediaRef,
+    mediaContentType,
     requireMedia: true,
   };
 }

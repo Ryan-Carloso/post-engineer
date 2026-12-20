@@ -53,6 +53,7 @@ const POST_URL_FROM_ID: Record<SocialProvider, ((postId: string) => string | nul
   rumble: null,
   fanvue: null,
   telegram: null,
+  wordpress: null,
 };
 
 export function resolvePublishLinks(
@@ -72,7 +73,7 @@ export function resolvePublishLinks(
 
     const typed = provider as PublishProvider;
     const accountId = readString(record, 'accountId') ?? undefined;
-    const direct = readString(record, 'videoUrl') ?? readString(record, 'permalink');
+    const direct = readString(record, 'permalink') ?? readString(record, 'videoUrl');
     if (direct !== null) {
       if (isHttpsUrl(direct)) links.push({ provider: typed, url: direct, accountId });
       continue;

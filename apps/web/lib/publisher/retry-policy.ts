@@ -11,6 +11,8 @@ const USER_CODES: readonly string[] = [
   'disconnected',
   'account_suspended',
   'insufficient_scopes',
+  'permission_denied',
+  'provider_unavailable',
 ];
 
 export interface FailureDisposition {
@@ -41,7 +43,11 @@ export type PublishRetryDecision =
   | { action: 'backoff' | 'later'; delaySeconds: number; code: string; requiresUser: false; exhausted: false }
   | { action: 'fail'; delaySeconds: null; code: string; requiresUser: boolean; exhausted: boolean };
 
-export function decidePublishRetry(errorCode: string | null, attempts: number): PublishRetryDecision {
+export function decidePublishRetry(
+  errorCode: string | null,
+  attempts: number,
+  retryAfterSeconds: number | null = null,
+): PublishRetryDecision {
   const disposition = failureDisposition(errorCode);
   if (disposition.retry === 'none') {
     return {
@@ -59,9 +65,13 @@ export function decidePublishRetry(errorCode: string | null, attempts: number): 
     const code = disposition.retry === 'later' ? 'upload_limit' : 'retries_exhausted';
     return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };
   }
+  const delaySeconds =
+    retryAfterSeconds !== null && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > delay
+      ? Math.ceil(retryAfterSeconds)
+      : delay;
   return {
     action: disposition.retry === 'later' ? 'later' : 'backoff',
-    delaySeconds: delay,
+    delaySeconds,
     code: disposition.code,
     requiresUser: false,
     exhausted: false,

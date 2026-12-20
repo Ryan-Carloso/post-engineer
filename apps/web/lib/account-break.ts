@@ -36,6 +36,7 @@ export function isUnauthorizedError(error: unknown): boolean {
   if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;
   if (isNamedCode(error, 'ThreespeakError', 'invalid_credentials')) return true;
   if (isNamedCode(error, 'RumbleError', 'invalid_token')) return true;
+  if (isNamedCode(error, 'WordpressError', 'invalid_credential')) return true;
   return error instanceof Error && /^unauthorized$/i.test(error.message.trim());
 }
 

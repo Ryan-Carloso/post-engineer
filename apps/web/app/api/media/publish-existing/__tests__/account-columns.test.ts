@@ -41,6 +41,7 @@ describe('account-columns', () => {
       threespeak_account_ids: [],
       fanvue_account_ids: [],
       telegram_account_ids: [],
+      wordpress_account_ids: [],
     });
   });
 

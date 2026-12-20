@@ -13,6 +13,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   '3speak': 'accounts.threespeakDescription',
   rumble: 'accounts.rumbleDescription',
   telegram: 'accounts.telegramDescription',
+  wordpress: 'accounts.wordpressDescription',
 };
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
@@ -142,5 +143,17 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     submitLabelKey: 'accounts.telegramConnect',
     securityHintKey: 'accounts.telegramSecurityHint',
     errorKey: 'accounts.telegramConnectError',
+  },
+  wordpress: {
+    endpoint: '/api/wordpress-connect',
+    handleField: 'username',
+    passwordField: 'applicationPassword',
+    titleKey: 'accounts.wordpressConnectTitle',
+    hintKey: 'accounts.wordpressConnectHint',
+    handleLabelKey: 'accounts.wordpressUsernameLabel',
+    passwordLabelKey: 'accounts.wordpressApplicationPasswordLabel',
+    submitLabelKey: 'accounts.wordpressConnect',
+    securityHintKey: 'accounts.wordpressSecurityHint',
+    errorKey: 'accounts.wordpressConnectError',
   },
 };

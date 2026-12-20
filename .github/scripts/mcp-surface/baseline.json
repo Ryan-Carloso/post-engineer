@@ -1,12 +1,12 @@
 {
   "purpose": "Bytes each tool costs in tools/list. Only ever goes down: raising an entry is a deliberate change reviewed with the reason in the pull request.",
   "toolCount": 25,
-  "totalBytes": 67547,
+  "totalBytes": 67648,
   "tools": {
     "accounts": 1382,
     "accounts_write": 2982,
     "experiments": 1994,
-    "insights": 4327,
+    "insights": 4339,
     "live": 694,
     "live_write": 1820,
     "persona_bible": 923,
@@ -21,7 +21,7 @@
     "posts": 2036,
     "prompts": 3254,
     "prompts_write": 2802,
-    "publish_video": 9973,
+    "publish_video": 10062,
     "schedules": 1260,
     "schedules_write": 3321,
     "scripts": 1293,
