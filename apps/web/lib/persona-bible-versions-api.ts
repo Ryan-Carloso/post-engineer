@@ -86,10 +86,7 @@ export function useRollbackPersonaBibleMutation(personaId: string | null) {
       await queryClient.cancelQueries({ queryKey: [PERSONA_BIBLE_QUERY_KEY, personaId] });
       const snapshot = queryClient.getQueryData<PersonaBibleState>([PERSONA_BIBLE_QUERY_KEY, personaId]);
       if (snapshot !== undefined) {
-        queryClient.setQueryData<PersonaBibleState>([PERSONA_BIBLE_QUERY_KEY, personaId], {
-          bible: target.bible,
-          bibleUpdatedAt: snapshot.bibleUpdatedAt,
-        });
+        queryClient.setQueryData<PersonaBibleState>([PERSONA_BIBLE_QUERY_KEY, personaId], { ...snapshot, bible: target.bible });
       }
       return { snapshot };
     },
