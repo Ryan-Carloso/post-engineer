@@ -151,7 +151,7 @@ begin
   order by existing.version desc
   limit 1;
 
-  if v_newest_version is not null and v_newest_bible = p_bible then
+  if p_restored_from is null and v_newest_version is not null and v_newest_bible = p_bible then
     if v_current_bible is not distinct from p_bible then
       return query select v_newest_version, v_current_saved_at;
       return;
