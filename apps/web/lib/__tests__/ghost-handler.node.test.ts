@@ -8,6 +8,15 @@ vi.mock('@/lib/social-accounts', () => ({
   getSocialAccountTokens: vi.fn(),
   touchSocialAccount: vi.fn(),
 }));
+vi.mock('@/lib/logger', () => ({
+  logger: {
+    warn: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+    generateLogId: vi.fn(() => 'log-1'),
+  },
+}));
 vi.mock('@/lib/upload/account-unauthorized', () => ({
   rememberDeadCredential: vi.fn(),
   reportAccountUnauthorized: vi.fn(),
@@ -23,6 +32,7 @@ vi.mock('@/lib/ghost', async (importOriginal) => {
 
 import { GhostError } from '@/lib/errors';
 import { publishGhostPost, uploadGhostImage } from '@/lib/ghost';
+import { logger } from '@/lib/logger';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { handleGhostUpload } from '@/lib/upload/ghost-handler';
@@ -109,6 +119,30 @@ describe('handleGhostUpload', () => {
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), OWNER, 'ghost', ADMIN_BASE);
     expect(reportAccountUnauthorized).not.toHaveBeenCalled();
     expect(rememberDeadCredential).not.toHaveBeenCalled();
+  });
+
+  it('reports success when touching the account fails after the post is published', async () => {
+    const touchError = new Error('social_accounts update failed');
+    vi.mocked(touchSocialAccount).mockRejectedValueOnce(touchError);
+
+    const result = await handleGhostUpload(formData(), OWNER);
+
+    expect(result).toEqual({
+      success: true,
+      results: [
+        {
+          accountId: ADMIN_BASE,
+          success: true,
+          postId: 'post-1',
+          permalink: 'https://blog.example.com/my-post/',
+        },
+      ],
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[publish-ghost] last_used_at touch failed after publishing',
+      { accountId: ADMIN_BASE, error: touchError },
+    );
+    expect(reportAccountUnauthorized).not.toHaveBeenCalled();
   });
 
   it('accepts an image sent in the image or file field and defaults the filename', async () => {

@@ -1,6 +1,7 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import { buildGhostPostHtml, parseGhostAdminKey, publishGhostPost, uploadGhostImage } from '@/lib/ghost';
+import { logger } from '@/lib/logger';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
@@ -116,7 +117,14 @@ async function publishGhostAccount(
     const post = signal === undefined
       ? await publishGhostPost(accountId, key, postInput)
       : await publishGhostPost(accountId, key, postInput, { signal });
-    await touchSocialAccount(supabase, ownerUserId, 'ghost', accountId);
+    try {
+      await touchSocialAccount(supabase, ownerUserId, 'ghost', accountId);
+    } catch (error) {
+      logger.warn('[publish-ghost] last_used_at touch failed after publishing', {
+        accountId,
+        error,
+      });
+    }
     return {
       accountId,
       success: true,
