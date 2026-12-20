@@ -1,13 +1,9 @@
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
-
-import { findRepoRoot } from '@/test/repo-root';
-
-type Providers = typeof import('@/lib/contracts/providers');
-const { mediaKindForContentType, isMediaKind, providerSupportsMedia } =
-  (await import(pathToFileURL(join(findRepoRoot(import.meta.url), 'shared/contracts/providers.ts')).href)) as unknown as Providers;
+import {
+  mediaKindForContentType,
+  isMediaKind,
+  providerSupportsMedia,
+} from '../../../../shared/contracts/providers';
 
 describe('provider media capabilities', () => {
   it('recognizes media kinds', () => {
