@@ -30,6 +30,7 @@ import { isSeededOutcome } from '@/lib/native/seed';
 import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
+import type { AccountLimitMap } from '@/lib/publisher/account-limits';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import {
   publishSlotAccounts,
@@ -169,27 +170,50 @@ async function bindingReadFailed(
   return 'deferred';
 }
 
+interface BoundPlanValidation {
+  check: PlanCheck;
+  accountLimits: AccountLimitMap;
+}
+
 async function validateBoundPlan(
   deps: PublishSlotDeps,
   slot: PublishSlot,
   title: string,
   description: string,
   now: Date,
-): Promise<PlanCheck> {
+): Promise<BoundPlanValidation> {
   const personaId = slot.schedule.personaId;
   let bound: Record<string, string[]> | null = null;
   try {
     if (personaId !== null) bound = await deps.store.personaBoundAccounts(personaId);
   } catch (error) {
-    return bindingReadFailed(deps, slot, error, now);
+    return { check: await bindingReadFailed(deps, slot, error, now), accountLimits: {} };
+  }
+  let accountLimits: AccountLimitMap = {};
+  const userId = slot.schedule.userId ?? slot.userId;
+  if (userId !== null && slot.schedule.providers.includes('ghost')) {
+    try {
+      accountLimits = deps.store.accountLimits === undefined
+        ? {}
+        : await deps.store.accountLimits(userId, slot.schedule.providers, slot.schedule.accountIds);
+    } catch (error) {
+      return { check: await bindingReadFailed(deps, slot, error, now), accountLimits: {} };
+    }
   }
   try {
-    validatePublishPlan(slot.schedule, title, description, bound, { tags: slot.youtubeTags, privacy: slot.youtubePrivacy });
+    validatePublishPlan(
+      slot.schedule,
+      title,
+      description,
+      bound,
+      { tags: slot.youtubeTags, privacy: slot.youtubePrivacy },
+      accountLimits,
+    );
   } catch (error) {
-    if (error instanceof PublishPlanError) return { failure: error.message };
+    if (error instanceof PublishPlanError) return { check: { failure: error.message }, accountLimits };
     throw error;
   }
-  return 'ok';
+  return { check: 'ok', accountLimits };
 }
 
 export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Promise<boolean> {
@@ -202,9 +226,10 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   const wait = workWait(deps);
 
   const plan = await validateBoundPlan(deps, slot, slot.title ?? '', description, now);
-  if (plan === 'deferred') return false;
-  if (plan !== 'ok') {
-    await failSlotPermanently(deps, slot, plan.failure, plan.attempts === undefined ? {} : { attempts: plan.attempts });
+  if (plan.check === 'deferred') return false;
+  if (plan.check !== 'ok') {
+    const failure = plan.check;
+    await failSlotPermanently(deps, slot, failure.failure, failure.attempts === undefined ? {} : { attempts: failure.attempts });
     return false;
   }
 
@@ -231,7 +256,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   );
   if (resolved === null) return false;
   try {
-    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait);
+    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait, plan.accountLimits);
   } finally {
     await resolved.release?.();
   }
@@ -410,6 +435,7 @@ async function publishResolvedSlot(
   media: SlotMedia,
   { title, description, personaName }: { title: string; description: string; personaName: string },
   wait: PublishWait | undefined,
+  accountLimits: AccountLimitMap,
 ): Promise<boolean> {
   const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
@@ -432,6 +458,7 @@ async function publishResolvedSlot(
     ...(syncDispatch === undefined ? {} : { syncAlarm: () => syncDispatch(slot.id) }),
     ...(deps.renewLedger === undefined ? {} : { renewLedger: deps.renewLedger }),
     track: deps.track,
+    accountLimits,
   });
 
   await reportAccountResults(deps, slot, result);

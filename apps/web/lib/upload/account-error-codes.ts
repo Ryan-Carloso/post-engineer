@@ -5,6 +5,7 @@ export const USER_ACCOUNT_ERROR_CODES = [
   'disconnected',
   'account_suspended',
   'insufficient_scopes',
+  'invalid_site_url',
 ] as const;
 
 export type UserAccountErrorCode = (typeof USER_ACCOUNT_ERROR_CODES)[number];

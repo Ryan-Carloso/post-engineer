@@ -6,6 +6,7 @@ import { isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { narrowFirstCommentWarnings } from '@/lib/first-comment/form-field';
 import { PUBLISH_HANDLERS } from '@/lib/upload/publish-handlers';
+import { parsePendingRemote } from '@/lib/upload/remote-work';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 
 export interface PublishUploadedInput {
@@ -150,6 +151,9 @@ function normalizePublishResponse(
     if (typeof item.mediaId === 'string') result.mediaId = item.mediaId;
     if (typeof item.permalink === 'string') result.permalink = item.permalink;
     if (typeof item.error === 'string') result.error = item.error;
+    if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
+    const pendingRemote = parsePendingRemote(item.pendingRemote);
+    if (pendingRemote !== null) result.pendingRemote = pendingRemote;
     const warnings = narrowFirstCommentWarnings(item.warnings);
     if (warnings.length > 0) result.warnings = warnings;
     results.push(result);

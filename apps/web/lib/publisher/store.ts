@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
 import { retainSlotMedia } from '@/lib/publisher/retain-slot-media';
+import { loadAccountLimits } from '@/lib/publisher/account-limits';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import { redactCredentialFragments } from '@/lib/scrub';
 import { mediaKey, readMedia, removeMedia } from '@/lib/storage/media-store';
@@ -179,6 +180,14 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
 
     async markScriptUsed(scriptId, userId) {
       await markVideoScriptUsed(supabase, userId, scriptId, 'publisher');
+    },
+
+    async accountLimits(userId, providers, accountIds) {
+      try {
+        return await loadAccountLimits(supabase, userId, providers, accountIds);
+      } catch (error) {
+        throw new PublisherStoreError('account limits read', error instanceof Error ? error.message : String(error));
+      }
     },
   };
 }

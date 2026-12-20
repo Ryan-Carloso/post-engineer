@@ -11,6 +11,7 @@ const USER_CODES: readonly string[] = [
   'disconnected',
   'account_suspended',
   'insufficient_scopes',
+  'invalid_site_url',
 ];
 
 export interface FailureDisposition {

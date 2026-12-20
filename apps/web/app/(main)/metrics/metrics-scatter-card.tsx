@@ -28,12 +28,14 @@ const SHAPE_SWATCH_CLASS: Record<ScatterShape, string> = {
   wye: 'rounded-none [clip-path:polygon(50%_100%,0_0,100%_0)]',
 };
 
+const UNKNOWN_PROVIDER_INDEX_BASE = 11;
+
 function stableProviderIndex(provider: string): number {
   const known = (SOCIAL_PROVIDERS as readonly string[]).indexOf(provider);
   if (known >= 0) return known;
   let hash = 0;
   for (const char of provider) hash = (hash * 31 + char.charCodeAt(0)) % 997;
-  return SOCIAL_PROVIDERS.length + hash;
+  return UNKNOWN_PROVIDER_INDEX_BASE + hash;
 }
 
 function scatterProviderStyle(provider: string): { color: string; shape: ScatterShape } {

@@ -8,7 +8,7 @@ import { TRANSIENT_HTTP_STATUSES } from '@/lib/upload/account-error';
 
 describe('publish code sync (scheduler ↔ upload route)', () => {
   it('pins the two code sets that must stay disjoint', () => {
-    expect(USER_ACCOUNT_ERROR_CODES.length).toBe(6);
+    expect(USER_ACCOUNT_ERROR_CODES.length).toBe(7);
     expect(TRANSIENT_HTTP_STATUSES.size).toBeGreaterThan(0);
   });
 

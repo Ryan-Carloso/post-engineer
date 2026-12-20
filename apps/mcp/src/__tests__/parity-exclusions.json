@@ -96,6 +96,9 @@
     },
     "PUT /api/live/rumble-key": {
       "kind": "bearer-rejected"
+    },
+    "POST /api/ghost-connect": {
+      "kind": "web-only"
     }
   }
 }

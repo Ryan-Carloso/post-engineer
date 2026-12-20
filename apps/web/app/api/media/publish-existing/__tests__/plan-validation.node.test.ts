@@ -68,6 +68,41 @@ describe('validatePublishExistingPlan', () => {
     });
   });
 
+  it('answers 400 naming title or description when a Ghost site limit is exceeded, without truncating', async () => {
+    const ghost = {
+      providers: ['ghost'] as SocialProvider[],
+      accountIds: accountIds({ ghost: ['https://blog.example.com/ghost'] }),
+      title: 'Too long for this site',
+      description: 'Body copy',
+      accountLimits: { ghost: { 'https://blog.example.com/ghost': { titleMaxChars: 5, bodyMaxChars: 4 } } },
+    };
+    const titleResponse = publishExistingPlanFailure(fields(ghost), 'POST /api/media/publish-existing');
+    expect(titleResponse?.status).toBe(400);
+    await expect(titleResponse?.json()).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_FAILED',
+      field: 'title',
+      error: 'ghost publish title is too long for this site: 22 characters; the site allows at most 5',
+    });
+    const bodyResponse = publishExistingPlanFailure(
+      fields({ ...ghost, title: 'Fine' }),
+      'POST /api/media/publish-existing',
+    );
+    expect(bodyResponse?.status).toBe(400);
+    await expect(bodyResponse?.json()).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_FAILED',
+      field: 'description',
+      error: 'ghost publish description is too long for this site: 9 characters; the site allows at most 4',
+    });
+    expect(
+      publishExistingPlanFailure(
+        fields({ ...ghost, title: 'Fine', description: 'Body', accountLimits: { ghost: { 'https://blog.example.com/ghost': { titleMaxChars: 4, bodyMaxChars: 4 } } } }),
+        'POST /api/media/publish-existing',
+      ),
+    ).toBeNull();
+  });
+
   it('returns no failure for a complete plan', () => {
     expect(publishExistingPlanFailure(fields(), 'POST /api/media/publish-existing')).toBeNull();
   });

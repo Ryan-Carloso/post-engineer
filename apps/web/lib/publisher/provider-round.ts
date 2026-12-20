@@ -30,6 +30,7 @@ import {
   uploadPendingOutcome,
   upsertOutcome,
 } from '@/lib/publisher/outcomes';
+import type { AccountLimitMap } from '@/lib/publisher/account-limits';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
@@ -278,14 +279,23 @@ export interface ProviderRound {
   syncAlarm?: () => Promise<unknown>;
   renewLedger?: RenewLedger;
   track?: (event: string, properties: Record<string, unknown>) => void;
+  accountLimits?: AccountLimitMap;
 }
 
 async function planOrFail(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<ProviderPlan | null> {
   try {
-    return buildProviderPlan(provider, round.title, round.slot.schedule, round.description, started.map((item) => item.accountId), {
-      tags: round.slot.youtubeTags,
-      privacy: round.slot.youtubePrivacy,
-    });
+    return buildProviderPlan(
+      provider,
+      round.title,
+      round.slot.schedule,
+      round.description,
+      started.map((item) => item.accountId),
+      {
+        tags: round.slot.youtubeTags,
+        privacy: round.slot.youtubePrivacy,
+      },
+      round.accountLimits ?? {},
+    );
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;
     for (const outcome of started) failOutcome(outcome, error.message, 'content_rejected', round.clock());

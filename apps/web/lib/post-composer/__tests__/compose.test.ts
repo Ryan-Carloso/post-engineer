@@ -184,6 +184,7 @@ describe('post-composer compose', () => {
       'facebook',
       'pinterest',
       'telegram',
+      'ghost',
     ]);
     expect(providersForMedia('video')).toContain('youtube');
   });

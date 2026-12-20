@@ -174,6 +174,70 @@ describe('noticesFromOutcomes', () => {
     expect(retrying.providerFailures[0]?.notice).not.toContain('finished');
   });
 
+  it('surfaces a Ghost invalid site URL as a user notice in every slot state', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      {
+        provider: 'ghost',
+        accountId: 'https://blog.example.com/ghost',
+        status: 'failed',
+        code: 'invalid_site_url',
+        requiresUser: false,
+        notice: '',
+        error: 'Ghost Admin API returned HTML at https://blog.example.com/ghost/ghost/api/admin/site/',
+      },
+    ]);
+    expect(userNotices).toEqual([
+      expect.objectContaining({
+        provider: 'ghost',
+        code: 'invalid_site_url',
+        requiresUser: true,
+        notice:
+          "Ghost did not publish because its saved site URL or API path does not point to the provider's API. " +
+          'Reconnect Ghost with the correct Admin API URL.',
+      }),
+    ]);
+    expect(providerFailures[0]).toMatchObject({ code: 'invalid_site_url', status: 'failed', requiresUser: true });
+    expect(providerFailures[0]?.notice).toBe(userNotices[0]?.notice);
+    expect(providerFailures[0]?.detail).toContain('returned HTML');
+    expect(userNotices[0]?.notice).not.toContain('returned HTML');
+  });
+
+  it('surfaces a Ghost upload_limit while publishing, retrying or failed, with the remote detail only in the failure detail', () => {
+    const outcome = (status: string, error = '429 rate limited: remote Ghost text') => ({
+      provider: 'ghost',
+      accountId: 'https://blog.example.com/ghost',
+      status,
+      code: 'upload_limit',
+      requiresUser: false,
+      notice: null,
+      error,
+    });
+    const publishing = presentPublishRow({
+      id: 'slot-ghost',
+      status: 'publishing',
+      publish_outcomes: [outcome('retrying')],
+    });
+    expect(publishing.userNotices).toBeUndefined();
+    expect(publishing.providerFailures).toEqual([
+      expect.objectContaining({ provider: 'ghost', code: 'upload_limit', status: 'retrying', requiresUser: false }),
+    ]);
+    const failures = publishing.providerFailures as Array<{ notice: string; detail?: string }>;
+    expect(failures[0]?.notice).toContain('upload or rate limit');
+    expect(failures[0]?.notice).not.toContain('remote Ghost text');
+    expect(failures[0]?.detail).toContain('remote Ghost text');
+    expect(failures[0]?.notice).not.toContain('finished');
+
+    const failed = noticesFromOutcomes([outcome('failed')]);
+    expect(failed.providerFailures[0]?.notice).toContain('Automatic retries are finished');
+    expect(failed.providerFailures[0]?.detail).toContain('remote Ghost text');
+    expect(failed.providerFailures[0]?.notice).not.toContain('remote Ghost text');
+    expect(failed.userNotices).toEqual([]);
+
+    const retrying = noticesFromOutcomes([outcome('retrying')]);
+    expect(retrying.providerFailures[0]?.notice).not.toContain('finished');
+    expect(retrying.providerFailures[0]?.detail).toContain('remote Ghost text');
+  });
+
   it('scrubs secrets from the provider failure detail and the slot error', () => {
     const presented = presentPublishRow({
       id: 'slot-1',

@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, RumbleError, ValidationError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, GhostError, RumbleError, ValidationError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
 import { classifyProviderError } from './provider-error-class';
@@ -14,6 +14,7 @@ const SPECIFIC_UPGRADE: ReadonlySet<UploadAccountErrorCode> = new Set([
   'token_missing',
   'disconnected',
   'email_not_verified',
+  'invalid_site_url',
 ]);
 
 function messageOf(error: unknown): string {
@@ -62,8 +63,36 @@ function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
   return providerTypedErrorCode(error);
 }
 
+function ghostTypedErrorCode(error: GhostError): UploadAccountErrorCode | null {
+  switch (error.code) {
+    case 'unauthorized':
+      return 'token_expired';
+    case 'forbidden':
+      return 'insufficient_scopes';
+    case 'not_found':
+    case 'invalid_url':
+    case 'url_not_allowed':
+    case 'invalid_response':
+    case 'invalid_key':
+      return 'invalid_site_url';
+    case 'content_rejected':
+    case 'too_large':
+      return 'content_rejected';
+    case 'rate_limited':
+      return 'upload_limit';
+    case 'transient':
+    case 'timeout':
+      return 'transient';
+    case 'publish_unknown':
+      return 'publish_unknown';
+    default:
+      return null;
+  }
+}
+
 function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof ValidationError) return 'content_rejected';
+  if (error instanceof GhostError) return ghostTypedErrorCode(error);
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
   if (isMetaInvalidToken(error)) return 'token_expired';

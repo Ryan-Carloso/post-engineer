@@ -84,6 +84,7 @@ const EMPTY_BINDING = {
   rumble: [],
   fanvue: [],
   telegram: [],
+  ghost: [],
 };
 
 function mockSupabase(

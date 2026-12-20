@@ -2,7 +2,8 @@ import {
   COMMENT_PROVIDERS,
   IMAGE_PROVIDERS,
   SOCIAL_PROVIDERS,
-  isImageProvider,
+  isSocialProvider,
+  providerAcceptsMedia,
   type SocialProvider,
 } from '@/lib/contracts/providers';
 import {
@@ -63,6 +64,7 @@ type ComposerIssueKey =
   | 'composer.validationPersona'
   | 'composer.validationPersonaAccounts'
   | 'composer.validationImageProviders'
+  | 'composer.validationVideoProviders'
   | 'composer.validationTitle'
   | 'composer.validationTitleLong'
   | 'composer.validationDescription'
@@ -138,7 +140,12 @@ export function mediaMaxBytes(contentType: MediaContentType): number {
 }
 
 export function providersForMedia(kind: ComposerMediaKind | null): readonly SocialProvider[] {
-  return kind === 'image' ? IMAGE_PROVIDERS : SOCIAL_PROVIDERS;
+  if (kind === null) return SOCIAL_PROVIDERS;
+  return SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMedia(provider, kind));
+}
+
+function mediaCanPublishTo(provider: string, kind: ComposerMediaKind): boolean {
+  return isSocialProvider(provider) && providerAcceptsMedia(provider, kind);
 }
 
 export function selectedProviders(
@@ -275,12 +282,23 @@ export function buildSubmission(
   }
   if (
     draft.mediaKind === 'image' &&
-    providers.some((provider) => !isImageProvider(provider))
+    providers.some((provider) => !mediaCanPublishTo(provider, 'image'))
   ) {
     issues.push({
       field: 'accounts',
       key: 'composer.validationImageProviders',
       vars: { providers: IMAGE_PROVIDERS.join(', ') },
+    });
+  }
+  if (
+    draft.mediaKind === 'video' &&
+    providers.some((provider) => !mediaCanPublishTo(provider, 'video'))
+  ) {
+    const rejecting = providers.filter((provider) => !mediaCanPublishTo(provider, 'video'));
+    issues.push({
+      field: 'accounts',
+      key: 'composer.validationVideoProviders',
+      vars: { providers: rejecting.join(', ') },
     });
   }
 

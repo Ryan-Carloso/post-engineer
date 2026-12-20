@@ -1,4 +1,5 @@
 import type { NativeNetwork } from '@/lib/native/types';
+import type { AccountLimitMap } from '@/lib/publisher/account-limits';
 import { runNativeEvents } from '@/lib/publisher/native-events';
 import { indexOutcomes, outcomeKey } from '@/lib/publisher/outcomes';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
@@ -72,6 +73,7 @@ export interface PublishAccountsInput {
   syncAlarm?: () => Promise<unknown>;
   renewLedger?: RenewLedger;
   track?: (event: string, properties: Record<string, unknown>) => void;
+  accountLimits?: AccountLimitMap;
 }
 
 export interface NativeUploadTarget {
@@ -180,6 +182,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     ...(input.syncAlarm === undefined ? {} : { syncAlarm: input.syncAlarm }),
     ...(input.renewLedger === undefined ? {} : { renewLedger: input.renewLedger }),
     ...(input.track === undefined ? {} : { track: input.track }),
+    ...(input.accountLimits === undefined ? {} : { accountLimits: input.accountLimits }),
   };
 
   if (await nativeExpired(input, persistOutcomes)) {

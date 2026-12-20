@@ -50,6 +50,7 @@ const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])
   ['rumble', 'rumbleAccountIds'],
   ['fanvue', 'fanvueAccountIds'],
   ['telegram', 'telegramAccountIds'],
+  ['ghost', 'ghostAccountIds'],
 ];
 
 function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(

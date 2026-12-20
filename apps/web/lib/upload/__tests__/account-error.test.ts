@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, InstagramApiError, RumbleError, ThreadsError, ValidationError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, ValidationError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
 
@@ -40,6 +40,27 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new AccountNotFoundError('Social account not found for threads/x')).errorCode).toBe('disconnected');
     expect(classifyUploadAccountError(new AuthError('Account x not found', 'account_not_found')).errorCode).toBe('disconnected');
     expect(classifyUploadAccountError(new AuthError('Failed to load account token', 'invalid_token')).errorCode).toBe('token_expired');
+  });
+
+  it.each([
+    ['unauthorized', 'token_expired'],
+    ['forbidden', 'insufficient_scopes'],
+    ['not_found', 'invalid_site_url'],
+    ['invalid_url', 'invalid_site_url'],
+    ['url_not_allowed', 'invalid_site_url'],
+    ['invalid_response', 'invalid_site_url'],
+    ['invalid_key', 'invalid_site_url'],
+    ['content_rejected', 'content_rejected'],
+    ['too_large', 'content_rejected'],
+    ['rate_limited', 'upload_limit'],
+    ['transient', 'transient'],
+    ['timeout', 'transient'],
+    ['publish_unknown', 'publish_unknown'],
+  ] as const)('maps a typed GhostError(%s) to %s', (ghostCode, expected) => {
+    const error = new GhostError(ghostCode, `Ghost failure: ${ghostCode}`);
+    const classified = classifyUploadAccountError(error);
+    expect(classified.errorCode).toBe(expected);
+    expect(classified.error).toBe(error.message);
   });
 
   it('maps a dead Meta token (HTTP 400 + code 190) to token_expired, not publish_rejected', () => {

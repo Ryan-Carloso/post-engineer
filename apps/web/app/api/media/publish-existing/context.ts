@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { AccountNeedsReconnectWarning } from '@/lib/account-needs-reconnect';
+import type { AccountLimitMap } from '@/lib/publisher/account-limits';
 import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import type { VideoUploadRow } from '@/lib/videos/signed-upload';
 import type { Provider } from './providers-validation';
@@ -16,6 +17,7 @@ export interface PublishExistingContext {
   request: Request;
   input: PublishExistingRequest;
   accountIds: Record<Provider, string[]>;
+  accountLimits: AccountLimitMap;
   reconnectWarning: AccountNeedsReconnectWarning | null;
   copyWarning: NearDuplicateCopyWarning | null;
   uploadRow: VideoUploadRow | null;

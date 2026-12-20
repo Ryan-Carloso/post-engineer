@@ -83,6 +83,7 @@ function imageCtx(): PublishExistingContext {
     rumble: [],
     fanvue: [],
     telegram: [],
+    ghost: [],
   } satisfies Record<Provider, string[]>;
   return {
     aiLabel: false,
@@ -111,6 +112,7 @@ function imageCtx(): PublishExistingContext {
       idempotencyKey: undefined,
     },
     accountIds,
+    accountLimits: {},
     reconnectWarning: null,
     copyWarning: null,
     uploadRow: null,

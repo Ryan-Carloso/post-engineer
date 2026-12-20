@@ -37,7 +37,7 @@ export function reportAccountUnauthorized(
     });
   }
   const breakClass = classifyAccountBreak(error);
-  if (breakClass === 'unauthorized' || breakClass === 'token_undecryptable' || breakClass === 'insufficient_scopes') {
+  if (breakClass === 'unauthorized' || breakClass === 'token_undecryptable' || breakClass === 'insufficient_scopes' || breakClass === 'invalid_site_url') {
     rememberDeadCredential(provider, accountId, ownerUserId);
   }
   if (breakClass === null) return;

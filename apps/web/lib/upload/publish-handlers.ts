@@ -10,6 +10,7 @@ import { handleLinkedinUpload } from '@/lib/upload/linkedin-handler';
 import { handlePinterestUpload } from '@/lib/upload/pinterest-handler';
 import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
+import { handleGhostUpload } from '@/lib/upload/ghost-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 import type { PublishCall } from '@/lib/upload/remote-work';
@@ -59,4 +60,5 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
     handleFanvueUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   telegram: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleTelegramUpload(formData, ownerUserId, waits?.signal),
+  ghost: (formData, ownerUserId) => handleGhostUpload(formData, ownerUserId),
 };

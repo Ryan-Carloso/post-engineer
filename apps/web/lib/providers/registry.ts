@@ -112,6 +112,19 @@ export interface TelegramAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface GhostAccountData {
+  provider: 'ghost';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  siteTitle?: string;
+  siteUrl?: string;
+  icon?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface FanvueAccountData {
   provider: 'fanvue';
   recordId: string;
@@ -135,7 +148,8 @@ export type PublicAccountItem =
   | RumbleAccountData
   | FanvueAccountData
   | KickAccountData
-  | TelegramAccountData;
+  | TelegramAccountData
+  | GhostAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -383,6 +397,24 @@ const telegramDef: ProviderDef<false> = {
   },
 };
 
+const ghostDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    return {
+      provider: 'ghost',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      siteTitle: asOptionalString(metadata.siteTitle),
+      siteUrl: asOptionalString(metadata.siteUrl),
+      icon: asOptionalString(metadata.icon),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 export const PROVIDER_REGISTRY = {
   youtube: youtubeDef,
   instagram: instagramDef,
@@ -396,6 +428,7 @@ export const PROVIDER_REGISTRY = {
   fanvue: fanvueDef,
   kick: kickDef,
   telegram: telegramDef,
+  ghost: ghostDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

@@ -1,10 +1,11 @@
-import { AuthError, InstagramApiError, ValidationError } from '@/lib/errors';
+import { AuthError, GhostError, InstagramApiError, ValidationError } from '@/lib/errors';
 import { TRANSIENT_HTTP_STATUSES } from '@/lib/upload/account-error';
 import type { UploadAccountErrorCode } from '@/lib/upload/account-error-codes';
 
 export function uploadErrorStatus(error: unknown): number {
   if (error instanceof ValidationError) return 400;
   if (error instanceof InstagramApiError) return error.statusCode || 500;
+  if (error instanceof GhostError) return error.statusCode || 500;
   if (error instanceof AuthError) return 401;
   return 500;
 }

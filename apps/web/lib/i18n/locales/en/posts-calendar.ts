@@ -63,6 +63,8 @@ export const postsCalendarStrings = {
     failureRejected: '{provider} did not publish. The exact reason was not recognized.',
     failureSuspended: 'The {provider} account is suspended. Publishing resumes when the suspension is lifted — reconnecting will not fix it.',
     failureScopes: 'The {provider} account needs more permissions. Reconnect and accept every permission requested.',
+    failureSiteUrl:
+      'The {provider} account has the wrong site URL or API path. Reconnect it with the correct Admin API URL.',
     failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',
     failureUnknown: '{provider} did not publish. The exact reason could not be confirmed.',
     failureAccessLapsedRemoved:
@@ -73,6 +75,8 @@ export const postsCalendarStrings = {
     cardPersonaLabel: 'Persona',
     userNoticeEmail:
       '{provider} did not publish because the email on this account is not verified. This is a problem with your account. Only you can fix it: verify the email on {provider}.',
+    userNoticeSiteUrl:
+      '{provider} did not publish because its saved site URL or API path is wrong. This is a problem with your account. Only you can fix it: reconnect {provider} with the correct Admin API URL.',
     userNoticeReconnect:
       '{provider} did not publish because the account needs to be reconnected. This is a problem with your account. Only you can fix it: reconnect {provider}.',
     userNoticeUnknown:

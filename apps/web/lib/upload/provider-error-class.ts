@@ -9,6 +9,7 @@ type ProviderErrorClass =
   | 'content_rejected'
   | 'account_suspended'
   | 'insufficient_scopes'
+  | 'invalid_site_url'
   | 'unknown';
 
 export interface ClassifiedProviderError {
@@ -117,6 +118,14 @@ export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalo
     contentCodes: [],
   },
   telegram: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  ghost: {
     uploadLimit: [],
     auth: [],
     content: [],

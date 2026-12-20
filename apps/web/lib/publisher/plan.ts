@@ -5,6 +5,7 @@ import { PINTEREST_DESCRIPTION_MAX_CHARS, PINTEREST_TITLE_MAX_CHARS } from '@/li
 import { RUMBLE_TITLE_MAX_LENGTH } from '@/lib/rumble';
 import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
 import { THREADS_TEXT_MAX_CHARS } from '@/lib/threads';
+import type { AccountLimitMap } from '@/lib/publisher/account-limits';
 import { truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
 import type { PublishSchedule } from '@/lib/publisher/types';
 
@@ -53,6 +54,7 @@ interface PlanContext {
   schedule: PublishSchedule;
   accountIds: string[];
   youtube: YoutubePublishOptions;
+  accountLimits: AccountLimitMap;
 }
 
 interface YoutubeChoice {
@@ -135,6 +137,34 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     },
   },
   telegram: accountsSpec('telegram', (ctx) => [['caption', truncateChars(ctx.copy, TELEGRAM_CAPTION_MAX_LENGTH)]]),
+  ghost: {
+    fields: (ctx) => [
+      ['title', ctx.title],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('ghost', ctx);
+      ensure(ctx.title.trim() !== '', 'ghost publish requires a non-empty title');
+      ensure(ctx.copy.trim() !== '', 'ghost publish requires a non-empty description');
+      const limits = ctx.accountLimits.ghost ?? {};
+      const titleLength = Array.from(ctx.title).length;
+      const copyLength = Array.from(ctx.copy).length;
+      for (const accountId of ctx.accountIds) {
+        const limit = limits[accountId];
+        if (limit === undefined) continue;
+        if (limit.titleMaxChars !== undefined && titleLength > limit.titleMaxChars) {
+          throw new PublishPlanError(
+            `ghost publish title is too long for this site: ${titleLength} characters; the site allows at most ${limit.titleMaxChars}`,
+          );
+        }
+        if (limit.bodyMaxChars !== undefined && copyLength > limit.bodyMaxChars) {
+          throw new PublishPlanError(
+            `ghost publish description is too long for this site: ${copyLength} characters; the site allows at most ${limit.bodyMaxChars}`,
+          );
+        }
+      }
+    },
+  },
 };
 
 export function buildProviderPlan(
@@ -144,6 +174,7 @@ export function buildProviderPlan(
   description: string,
   onlyAccounts: readonly string[] | null = null,
   youtube: YoutubeChoice = {},
+  accountLimits: AccountLimitMap = {},
 ): ProviderPlan {
   const copy = description.trim();
   if (copy === '') throw new PublishPlanError('slot has no video description: the agent must send one');
@@ -156,6 +187,7 @@ export function buildProviderPlan(
     schedule,
     accountIds,
     youtube: youtubePublishOptions(title, youtube.tags, youtube.privacy),
+    accountLimits,
   };
   const spec = PROVIDER_SPECS[provider];
   spec.validate(ctx);
@@ -172,13 +204,14 @@ export function validatePublishPlan(
   description: string,
   boundAccounts: Record<string, string[]> | null,
   youtube: YoutubeChoice = {},
+  accountLimits: AccountLimitMap = {},
 ): void {
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
   for (const provider of schedule.providers) {
     if (!(SOCIAL_PROVIDERS as readonly string[]).includes(provider)) {
       throw new PublishPlanError(`unsupported publish provider: ${provider}`);
     }
-    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube);
+    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube, accountLimits);
     if (boundAccounts === null) continue;
     const bound = boundAccounts[provider] ?? [];
     for (const accountId of plan.accountIds) {

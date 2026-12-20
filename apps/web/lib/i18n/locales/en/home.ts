@@ -75,7 +75,7 @@ export const landing = {
   faqBetaQ: 'How does the beta work?',
   faqBetaA: `The first ${BETA_SEATS} accounts join for free and publish up to ${betaMonthlyPostLimitLabel()} posts per month. Once the seats are taken, join the Discord for the next one.`,
   faqPlatformsQ: 'Which platforms are supported?',
-  faqPlatformsA: 'YouTube, LinkedIn, Bluesky, Pinterest, Telegram, 3Speak, Rumble and Fanvue connect today. Instagram, Threads and Facebook Pages are not self-serve yet: Meta has not approved us for production, so talk to us on WhatsApp and we enable them manually.',
+  faqPlatformsA: 'YouTube, LinkedIn, Bluesky, Pinterest, Telegram, 3Speak, Rumble, Fanvue and Ghost connect today. Instagram, Threads and Facebook Pages are not self-serve yet: Meta has not approved us for production, so talk to us on WhatsApp and we enable them manually.',
   faqOpenSourceQ: 'Is it open source?',
   faqOpenSourceA: 'Yes, under the Apache 2.0 license. The source is on GitHub.',
   faqPipelineQ: 'What is the pipeline?',

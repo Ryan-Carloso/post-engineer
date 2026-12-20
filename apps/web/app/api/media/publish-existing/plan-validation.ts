@@ -2,6 +2,7 @@ import type { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
+import type { AccountLimitMap } from '@/lib/publisher/account-limits';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateRequiredPublishFields } from '@/lib/publisher/required-fields';
 import type { PublishExistingContext } from './context';
@@ -21,6 +22,7 @@ export interface PublishExistingPlanFields {
   mediaKind?: string | null;
   mediaRef?: string | null;
   requireMedia?: boolean;
+  accountLimits?: AccountLimitMap;
 }
 
 export function validatePublishExistingPlan(fields: PublishExistingPlanFields): void {
@@ -43,6 +45,7 @@ export function validatePublishExistingPlan(fields: PublishExistingPlanFields): 
     mediaKind: fields.mediaKind ?? null,
     mediaRef: fields.mediaRef ?? null,
     requireMedia: fields.requireMedia ?? false,
+    accountLimits: fields.accountLimits ?? {},
   });
 }
 
@@ -69,6 +72,7 @@ export function publishExistingInputPlanFailure(
   personaId: string | null,
   accountIds: Record<Provider, string[]>,
   route: string,
+  accountLimits: AccountLimitMap = {},
 ): NextResponse | null {
   return publishExistingPlanFailure(
     {
@@ -84,6 +88,7 @@ export function publishExistingInputPlanFailure(
       mediaKind: input.media.kind,
       mediaRef: input.media.kind === 'upload' ? input.media.uploadId : 'inline-image',
       requireMedia: true,
+      accountLimits,
     },
     route,
   );
@@ -112,6 +117,7 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
     mediaKind,
     mediaRef,
     requireMedia: true,
+    accountLimits: ctx.accountLimits,
   };
 }
 

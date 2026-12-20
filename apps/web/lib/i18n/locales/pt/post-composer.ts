@@ -89,6 +89,7 @@ export const postComposerStrings = {
     validationPersona: 'Escolha uma persona para publicar.',
     validationPersonaAccounts: 'Esta persona não tem contas de publicação ligadas.',
     validationImageProviders: 'Imagem só publica em {providers}. Troque as contas ou envie um vídeo.',
+    validationVideoProviders: 'Vídeo não publica em {providers}. Troque as contas ou envie uma imagem.',
     validationTitle: 'Escreva um título.',
     validationTitleLong: 'O título passa de {count} caracteres.',
     validationDescription: 'Escreva uma descrição.',

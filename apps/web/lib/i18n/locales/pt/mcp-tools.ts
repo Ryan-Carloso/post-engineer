@@ -7,7 +7,7 @@ export const mcpToolDescPt = {
   toolDescPersonaMemoryWrite: 'Adicione, altere e apague os aprendizados da memória da persona',
   toolDescPersonaMedia: 'O cartão de identidade de uma persona e os prompts de imagem gerados a partir dele',
   toolDescAccounts: 'Suas contas sociais e os ids que toda publicação pede',
-  toolDescAccountsWrite: 'Conecte e desconecte contas e escolha onde a persona publica',
+  toolDescAccountsWrite: 'Conecte e desconecte contas (Ghost e outros sites de conexão direta conectam na página de contas) e escolha onde a persona publica',
   toolDescToolConfig: 'Configuração salva de pesquisa e stock — chaves criptografadas, nunca exibidas',
   toolDescToolConfigWrite: 'Salve a configuração de pesquisa e stock',
   toolDescLive: 'Sua live multistream: status dos destinos, links e erros — as chaves nunca são exibidas',
@@ -21,7 +21,7 @@ export const mcpToolDescPt = {
   toolDescExperiments: 'Compara seus prompts em cada conta',
   toolDescPrompts: 'Leia prompts e as versões salvas deles',
   toolDescPromptsWrite: 'Escreva prompts: crie, altere, apague, restaure uma versão e vincule personas',
-  toolDescPublishVideo: 'Envie um vídeo ou imagem pronto e publique agora ou agende',
+  toolDescPublishVideo: 'Envie um vídeo ou imagem pronto e publique agora ou agende; Ghost aceita apenas imagens',
   toolDescPipelinePosts: 'A fila do pipeline da persona: o que espera em cada etapa',
   toolDescPipelinePostsWrite: 'Coloque trabalho na fila e entregue: enfileirar, reivindicar e submeter',
 } as const;

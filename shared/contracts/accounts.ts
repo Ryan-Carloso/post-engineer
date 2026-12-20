@@ -134,6 +134,17 @@ const TelegramAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const GhostAccountSchema = z.object({
+  provider: z.literal('ghost'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  siteTitle: z.string().optional(),
+  siteUrl: z.string().optional(),
+  icon: z.string().optional(),
+  ...accountTimestamps,
+});
+
 export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   YoutubeAccountSchema,
   InstagramAccountSchema,
@@ -147,6 +158,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   FanvueAccountSchema,
   KickAccountSchema,
   TelegramAccountSchema,
+  GhostAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
@@ -182,6 +194,11 @@ export const TelegramConnectBodySchema = z.object({
   chatType: z.enum(['channel', 'group'], {
     error: () => 'chatType must be channel or group.',
   }),
+});
+
+export const GhostConnectBodySchema = z.object({
+  adminApiUrl: nonBlank('Ghost Admin API URL is required.'),
+  adminApiKey: nonBlank('Ghost Admin API key is required.'),
 });
 
 const DisconnectAccountQuerySchema = z.strictObject({
@@ -288,6 +305,13 @@ export const TelegramConnectResponseSchema = z.object({
   title: z.string(),
 });
 
+export const GhostConnectResponseSchema = z.object({
+  success: z.literal(true),
+  accountId: z.string(),
+  siteTitle: z.string(),
+  siteUrl: z.string(),
+});
+
 const PinterestBoardSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -311,6 +335,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   rumble: z.array(z.string()),
   fanvue: z.array(z.string()),
   telegram: z.array(z.string()),
+  ghost: z.array(z.string()),
 });
 
 export const PersonaPublishingAccountsResponseSchema = z.object({

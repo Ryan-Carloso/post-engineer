@@ -13,6 +13,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   '3speak': 'accounts.threespeakDescription',
   rumble: 'accounts.rumbleDescription',
   telegram: 'accounts.telegramDescription',
+  ghost: 'accounts.ghostDescription',
 };
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
@@ -142,5 +143,17 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     submitLabelKey: 'accounts.telegramConnect',
     securityHintKey: 'accounts.telegramSecurityHint',
     errorKey: 'accounts.telegramConnectError',
+  },
+  ghost: {
+    endpoint: '/api/ghost-connect',
+    handleField: 'adminApiUrl',
+    passwordField: 'adminApiKey',
+    titleKey: 'accounts.ghostConnectTitle',
+    hintKey: 'accounts.ghostConnectHint',
+    handleLabelKey: 'accounts.ghostAdminUrlLabel',
+    passwordLabelKey: 'accounts.ghostAdminKeyLabel',
+    submitLabelKey: 'accounts.ghostConnect',
+    securityHintKey: 'accounts.ghostSecurityHint',
+    errorKey: 'accounts.ghostConnectError',
   },
 };

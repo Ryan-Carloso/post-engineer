@@ -13,6 +13,7 @@ vi.mock('@/lib/upload/rumble-handler', () => ({ handleRumbleUpload: vi.fn() }));
 vi.mock('@/lib/upload/threads-handler', () => ({ handleThreadsUpload: vi.fn() }));
 vi.mock('@/lib/upload/threespeak-handler', () => ({ handleThreespeakUpload: vi.fn() }));
 vi.mock('@/lib/upload/telegram-handler', () => ({ handleTelegramUpload: vi.fn() }));
+vi.mock('@/lib/upload/ghost-handler', () => ({ handleGhostUpload: vi.fn() }));
 
 import { ValidationError } from '@/lib/errors';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
@@ -23,6 +24,7 @@ import { handleLinkedinUpload } from '@/lib/upload/linkedin-handler';
 import { handlePinterestUpload } from '@/lib/upload/pinterest-handler';
 import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
+import { handleGhostUpload } from '@/lib/upload/ghost-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
@@ -44,6 +46,7 @@ const HANDLER_BY_PROVIDER = {
   '3speak': handleThreespeakUpload,
   rumble: handleRumbleUpload,
   telegram: handleTelegramUpload,
+  ghost: handleGhostUpload,
 } as const satisfies Record<SocialProvider, unknown>;
 
 beforeEach(() => {
@@ -238,6 +241,15 @@ describe('parsePublishBody', () => {
     expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'fanvue', accountIds: ['x'], title: 'T' })).toThrow(
       /description/,
     );
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'ghost', accountIds: ['https://blog.example.com/ghost'], description: 'D' })).toThrow(
+      /title/,
+    );
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'ghost', accountIds: ['https://blog.example.com/ghost'], title: 'T' })).toThrow(
+      /description/,
+    );
+    expect(
+      parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'ghost', accountIds: ['https://blog.example.com/ghost'], title: 'T', description: 'D' }).provider,
+    ).toBe('ghost');
     expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['   '], caption: 'c' })).toThrow(
       /account/,
     );
@@ -331,5 +343,32 @@ describe('dispatchPublish', () => {
     } as never);
     const published = await dispatchPublish('instagram', form(), USER, 'log-1', 1);
     expect(published.results[0]?.warnings).toEqual(['FIRST_COMMENT_FAILED']);
+  });
+
+  it('keeps the Ghost error code and pending remote state in the normalized answer', async () => {
+    const pendingRemote = {
+      id: 'post-1',
+      checks: 1,
+      firstCheckAt: '2026-12-20T12:00:00.000Z',
+    };
+    vi.mocked(handleGhostUpload).mockResolvedValueOnce({
+      success: false,
+      results: [
+        { accountId: 'site-1', success: false, error: 'Ghost post creation outcome is unknown.', errorCode: 'publish_unknown' },
+        { accountId: 'site-2', success: false, error: 'processing', errorCode: 'publish_processing', pendingRemote },
+        { accountId: 'site-3', success: false, error: 'bad', errorCode: 42, pendingRemote: { id: '' } },
+      ],
+    } as never);
+    const result = await dispatchPublish('ghost', form(), USER, 'log-1', 1);
+    expect(result).toEqual({
+      success: false,
+      provider: 'ghost',
+      logId: 'log-1',
+      results: [
+        { accountId: 'site-1', success: false, error: 'Ghost post creation outcome is unknown.', errorCode: 'publish_unknown' },
+        { accountId: 'site-2', success: false, error: 'processing', errorCode: 'publish_processing', pendingRemote },
+        { accountId: 'site-3', success: false, error: 'bad' },
+      ],
+    });
   });
 });

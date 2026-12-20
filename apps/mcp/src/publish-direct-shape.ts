@@ -25,7 +25,7 @@ export const PublishVideoDirectShape = {
   persona: PERSONA_REF.describe('The persona this post goes out under, by name or id. Target accounts must be bound to this persona.'),
   provider: z
     .enum(SOCIAL_PROVIDERS)
-    .describe('The social platform to publish the video to.'),
+    .describe('The social platform to publish to. Ghost: images only, use publish_existing.'),
   videoPath: z
     .string()
     .min(1, 'videoPath is required')
@@ -36,11 +36,11 @@ export const PublishVideoDirectShape = {
   title: z
     .string()
     .optional()
-    .describe('YouTube/Rumble/Fanvue: required video title. Pinterest: pin title (optional).'),
+    .describe('YouTube/Rumble/Fanvue: required title. Ghost: required post title. Pinterest: pin title (optional).'),
   description: z
     .string()
     .optional()
-    .describe('YouTube/Rumble/Fanvue: required video description. Pinterest: pin description (optional; caption is used when omitted).'),
+    .describe('YouTube/Rumble/Fanvue: required description. Ghost: required post body (rendered as paragraphs). Pinterest: optional pin description (caption used when omitted).'),
   tags: z
     .array(z.string())
     .optional()

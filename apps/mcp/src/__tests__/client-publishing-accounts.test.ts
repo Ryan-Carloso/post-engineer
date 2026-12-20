@@ -14,6 +14,7 @@ const FULL_DEFAULTS = {
   rumble: [],
   fanvue: [],
   telegram: [],
+  ghost: [],
 };
 
 function mockClient(payload: unknown): PostEngineerClient {
