@@ -3,7 +3,7 @@ import { getNativeAdapter, type NativeAdapterDeps, type NativeEdit, type NativeT
 import type { NativeNetwork } from '@/lib/native/types';
 
 const NOW = new Date('2026-12-11T12:00:00.000Z');
-const PUBLISH_AT = new Date('2026-12-20T18:00:00.000Z');
+const PUBLISH_AT = new Date('2027-12-20T18:00:00.000Z');
 const TOKEN = 'token-abc';
 
 function fetchMock(): ReturnType<typeof vi.fn<typeof fetch>> {
