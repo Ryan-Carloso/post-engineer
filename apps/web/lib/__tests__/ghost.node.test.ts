@@ -396,6 +396,20 @@ describe('fetchGhostSite', () => {
     });
   });
 
+  it.each(['ENOTFOUND', 'ECONNREFUSED', 'EHOSTUNREACH', 'CERT_HAS_EXPIRED', 'DEPTH_ZERO_SELF_SIGNED_CERT'])(
+    'marks pre-send connection failure %s as not sent',
+    async (code) => {
+      const key = freshKey();
+      const { deps } = harness(() => {
+        throw Object.assign(new Error(code), { code });
+      });
+      await expect(fetchGhostSite('https://blog.example.com/ghost', key, deps)).rejects.toMatchObject({
+        code: 'transient',
+        requestSent: false,
+      });
+    },
+  );
+
   it('forwards the abort signal to the request and rejects before any network call when already aborted', async () => {
     const key = freshKey();
     const controller = new AbortController();
@@ -744,6 +758,27 @@ describe('publishGhostPost', () => {
     await expect(publishGhostPost(base, key2, { title: 'T', html: '<p>x</p>' }, rateLimited.deps)).rejects.toMatchObject({
       code: 'rate_limited',
       retryAfterSeconds: 30,
+    });
+  });
+
+  it('keeps definitely-unsent connection failures distinct from publish_unknown', async () => {
+    const key2 = freshKey();
+    for (const code of ['ENOTFOUND', 'ECONNREFUSED', 'EHOSTUNREACH', 'CERT_HAS_EXPIRED']) {
+      const { deps, calls } = harness(() => {
+        throw Object.assign(new Error(code), { code });
+      });
+      await expect(publishGhostPost(base, key2, { title: 'T', html: '<p>x</p>' }, deps)).rejects.toMatchObject({
+        code: 'transient',
+        requestSent: false,
+      });
+      expect(calls).toHaveLength(1);
+    }
+
+    const reset = harness(() => {
+      throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+    });
+    await expect(publishGhostPost(base, key2, { title: 'T', html: '<p>x</p>' }, reset.deps)).rejects.toMatchObject({
+      code: 'publish_unknown',
     });
   });
 

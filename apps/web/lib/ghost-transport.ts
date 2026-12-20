@@ -60,6 +60,36 @@ async function resolvePinnedAddresses(
   throw new GhostError('transient', 'Ghost Admin API host could not be resolved.');
 }
 
+const PRE_SEND_ERROR_CODES = new Set<string>([
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EAI_FAIL',
+  'EAI_NODATA',
+  'EAI_NONAME',
+  'ECONNREFUSED',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EHOSTDOWN',
+  'ENETDOWN',
+  'EADDRNOTAVAIL',
+  'CERT_HAS_EXPIRED',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_UNTRUSTED',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+  'EPROTO',
+  'ERR_SSL_WRONG_VERSION_NUMBER',
+  'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA',
+]);
+
+function errorCodeOf(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return null;
+  return typeof error.code === 'string' ? error.code : null;
+}
+
 async function performPinnedRequest(
   url: string,
   addresses: readonly string[],
@@ -86,7 +116,8 @@ async function performPinnedRequest(
     if (message.includes('timeout') || (error instanceof Error && error.name === 'TimeoutError')) {
       throw new GhostError('timeout', 'Ghost Admin API request timed out.', 0, undefined, true);
     }
-    throw new GhostError('transient', 'Ghost Admin API request failed.', 0, undefined, true);
+    const neverSent = PRE_SEND_ERROR_CODES.has(errorCodeOf(error) ?? '');
+    throw new GhostError('transient', 'Ghost Admin API request failed.', 0, undefined, !neverSent);
   }
 }
 
