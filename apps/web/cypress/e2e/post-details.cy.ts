@@ -221,7 +221,7 @@ describe('Published post details page', () => {
     cy.get('[role="img"][aria-label*="7D"]').should('be.visible');
     cy.contains('button', '28D').should('be.visible');
     cy.contains('E2E first comment').scrollIntoView().should('be.visible');
-    cy.contains(/^Publicado$|^Published$/).scrollIntoView().should('be.visible');
+    cy.contains(/^Sucesso$|^Success$/).scrollIntoView().should('be.visible');
     cy.get('[data-testid="published-success"]').should('not.exist');
   });
 });

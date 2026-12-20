@@ -19,7 +19,7 @@ export default function PromptDetailPage() {
         <div>
           <p className="leading-relaxed text-ink-soft">{t('recipes.notFound')}</p>
           <Link
-            href="/recipes"
+            href="/prompts"
             className="mt-4 inline-block font-medium text-brand hover:underline"
           >
             ← {t('recipes.backToPrompts')}

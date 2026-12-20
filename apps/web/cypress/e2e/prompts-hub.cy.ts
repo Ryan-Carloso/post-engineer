@@ -24,18 +24,21 @@ function stubPrompts() {
   }).as('getPrompt');
 }
 
-describe('Prompts hub', () => {
-  it('tells the visitor the agent finds prompts on its own via MCP', () => {
+describe('Setup page and prompt detail', () => {
+  it('shows the API key and MCP setup steps to a visitor', () => {
     visitEnglish('/recipes');
-    cy.contains('h1', 'Prompts').should('be.visible');
-    cy.contains('Your agent finds the right prompt on its own via MCP').should('be.visible');
+    cy.contains('h1', 'API and MCP setup').should('be.visible');
+    cy.contains('h2', 'Create your API key').should('be.visible');
+    cy.contains('h2', 'Send the setup prompt to your agent').should('be.visible');
     cy.get('[data-testid="public-prompts-section"]').should('not.exist');
+    cy.get('[data-testid="my-prompts-section"]').should('not.exist');
   });
 
-  it('tells a Portuguese visitor the agent finds prompts on its own via MCP', () => {
+  it('shows a Portuguese visitor the setup steps', () => {
     cy.visit('/recipes');
-    cy.contains('Seu agente encontra o prompt certo sozinho via MCP').should('be.visible');
-    cy.get('[data-testid="public-prompts-section"]').should('not.exist');
+    cy.contains('h1', 'Setup da API e MCP').should('be.visible');
+    cy.contains('h2', 'Crie sua API key').should('be.visible');
+    cy.contains('h2', 'Mande o prompt de setup ao seu agente').should('be.visible');
   });
 
   it('shows a signed-out visitor the sign-in step and the setup prompt', () => {
@@ -50,7 +53,7 @@ describe('Prompts hub', () => {
       .should('contain', '<MY_API_KEY>');
   });
 
-  it('redirects the old /api-keys page to the hub', () => {
+  it('redirects the old /api-keys page to the setup page', () => {
     visitEnglish('/api-keys');
     cy.location('pathname').should('eq', '/recipes');
   });
@@ -63,6 +66,7 @@ describe('Prompts hub', () => {
     cy.contains('Version 2').should('be.visible');
     cy.get('[data-testid="full-prompt"]').should('contain', 'Pick one story of the day.');
     cy.contains('button', 'Copy this prompt').should('be.visible');
+    cy.get('a[href="/prompts"]').should('be.visible');
   });
 
   it('shows a not-found line with a back link for an unknown slug', () => {
@@ -70,7 +74,7 @@ describe('Prompts hub', () => {
     visitEnglish('/recipes/no-such-prompt');
     cy.wait('@missing');
     cy.contains('This prompt does not exist yet.').should('be.visible');
-    cy.get('a[href="/recipes"]').should('be.visible');
+    cy.get('a[href="/prompts"]').should('be.visible');
   });
 });
 

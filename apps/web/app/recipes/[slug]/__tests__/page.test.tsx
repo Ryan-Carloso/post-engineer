@@ -30,6 +30,6 @@ describe('prompt detail route', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /Back to prompts/ }),
-    ).toHaveAttribute('href', '/recipes');
+    ).toHaveAttribute('href', '/prompts');
   });
 });
