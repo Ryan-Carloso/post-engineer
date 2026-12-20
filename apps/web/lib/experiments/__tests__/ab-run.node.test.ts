@@ -72,14 +72,14 @@ function setup(options: Setup = {}) {
     return options.testMetrics ?? { data: TEST_METRICS };
   });
   const rpc = vi.fn(async () => ({ data: options.finished ?? true, error: null }));
-  const supabase: Pick<SupabaseClient, 'from' | 'rpc'> = Object.assign(client, { rpc });
+  const supabase = Object.assign(client, { rpc }) as unknown as SupabaseClient;
   return { supabase, calls, rpc, logger: { error: vi.fn() } };
 }
 
 describe('evaluateUserExperiments', () => {
   it('finishes a test whose arms reached the target with the result of the comparison', async () => {
     const { supabase, rpc, logger, calls } = setup();
-    const report = await evaluateUserExperiments(supabase as SupabaseClient, USER, logger);
+    const report = await evaluateUserExperiments(supabase, USER, logger);
     expect(report).toEqual({ running: 1, finished: 1, errors: 0 });
     expect(rpc).toHaveBeenCalledWith('finish_experiment', expect.objectContaining({ p_user_id: USER, p_experiment_id: 'exp-1' }));
     const firstCall: unknown[] = rpc.mock.calls[0];
@@ -95,20 +95,20 @@ describe('evaluateUserExperiments', () => {
 
   it('leaves a test running while an arm still lacks measured posts', async () => {
     const { supabase, rpc, logger } = setup({ testMetrics: { data: TEST_METRICS.slice(0, 9) } });
-    await expect(evaluateUserExperiments(supabase as SupabaseClient, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
+    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('ignores linked posts that are not published yet', async () => {
     const posts = POSTS.map((row, index) => (index === 9 ? { ...row, status: 'ready', published_at: null } : row));
     const { supabase, rpc, logger } = setup({ posts: { data: posts } });
-    await evaluateUserExperiments(supabase as SupabaseClient, USER, logger);
+    await evaluateUserExperiments(supabase, USER, logger);
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('counts a test that ended meanwhile as not finished by this run', async () => {
     const { supabase, logger } = setup({ finished: false });
-    await expect(evaluateUserExperiments(supabase as SupabaseClient, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
+    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
   });
 
   it('logs a failing test and goes on with the others', async () => {
@@ -116,13 +116,13 @@ describe('evaluateUserExperiments', () => {
       tests: { data: [TEST_ROW, { ...TEST_ROW, id: 'exp-2', account_id: 'UC-two', queue_position: 2 }] },
       assignments: { error: { code: '500', message: 'down' } },
     });
-    await expect(evaluateUserExperiments(supabase as SupabaseClient, USER, logger)).resolves.toEqual({ running: 2, finished: 0, errors: 2 });
+    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 2, finished: 0, errors: 2 });
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('test evaluation failed'), expect.any(Error), { userId: USER, experimentId: 'exp-1' });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('fails loudly when the running tests cannot be read', async () => {
     const { supabase, logger } = setup({ tests: { error: { code: '500', message: 'down' } } });
-    await expect(evaluateUserExperiments(supabase as SupabaseClient, USER, logger)).rejects.toThrow('running experiment read failed');
+    await expect(evaluateUserExperiments(supabase, USER, logger)).rejects.toThrow('running experiment read failed');
   });
 });
