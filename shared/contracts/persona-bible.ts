@@ -188,19 +188,14 @@ const PERSONA_BIBLE_FIELDS = [...PERSONA_BIBLE_TEXT_FIELDS, ...PERSONA_BIBLE_LIS
 
 export type PersonaBibleField = (typeof PERSONA_BIBLE_FIELDS)[number];
 
+const textChange = bibleText.nullable().optional();
+const listChange = bibleList.nullable().optional();
+const changesShape = {
+  summary: textChange, backstory: textChange, audience: textChange, tone: textChange, notes: textChange,
+  values: listChange, catchphrases: listChange, avoid: listChange, pillars: listChange, exampleHooks: listChange,
+};
 export const PersonaBibleChangesSchema = z
-  .strictObject({
-    summary: bibleText.nullable().optional(),
-    backstory: bibleText.nullable().optional(),
-    audience: bibleText.nullable().optional(),
-    tone: bibleText.nullable().optional(),
-    notes: bibleText.nullable().optional(),
-    values: bibleList.nullable().optional(),
-    catchphrases: bibleList.nullable().optional(),
-    avoid: bibleList.nullable().optional(),
-    pillars: bibleList.nullable().optional(),
-    exampleHooks: bibleList.nullable().optional(),
-  })
+  .strictObject(changesShape)
   .refine((changes) => Object.keys(changes).length >= 1, { message: 'name at least one bible field to change' })
   .refine((changes) => Object.keys(changes).length <= PERSONA_BIBLE_PROPOSAL_MAX_FIELDS, {
     message: `change at most ${PERSONA_BIBLE_PROPOSAL_MAX_FIELDS} bible fields per proposal`,
@@ -267,64 +262,62 @@ export function proposalBoundsError(bible: PersonaBible | null, changes: Persona
   return null;
 }
 
+const proposePersonaId = z.string().min(1);
+const proposeExperimentId = z.string().uuid();
 export const ProposePersonaBibleBodySchema = z.strictObject({
-  personaId: z.string().min(1),
-  experimentId: z.string().uuid(),
-  changes: PersonaBibleChangesSchema,
+  personaId: proposePersonaId, experimentId: proposeExperimentId, changes: PersonaBibleChangesSchema,
 });
 
 const BibleFieldValueSchema = z.union([z.string(), z.array(z.string())]).nullable();
 
+const proposalFieldName = z.enum(PERSONA_BIBLE_FIELDS);
+const proposalFieldLayer = z.enum(PERSONA_BIBLE_LAYERS);
 const ProposalFieldSchema = z.object({
-  field: z.enum(PERSONA_BIBLE_FIELDS),
-  layer: z.enum(PERSONA_BIBLE_LAYERS),
-  before: BibleFieldValueSchema,
-  after: BibleFieldValueSchema,
+  field: proposalFieldName, layer: proposalFieldLayer, before: BibleFieldValueSchema, after: BibleFieldValueSchema,
 });
 
 export type PersonaBibleProposalField = z.infer<typeof ProposalFieldSchema>;
 
+const proposalTestId = z.string();
+const proposalTestHypothesis = z.string();
+const proposalTestLabel = z.enum(COMPARISON_LABELS);
+const proposalTestWinner = z.string().nullable();
+const proposalTestCount = z.number().int().nonnegative();
+const proposalTestDifference = z.number().nullable();
 const ProposalTestSchema = z.object({
-  id: z.string(),
-  hypothesis: z.string(),
-  label: z.enum(COMPARISON_LABELS),
-  winner: z.string().nullable(),
-  pairs: z.number().int().nonnegative(),
-  postsA: z.number().int().nonnegative(),
-  postsB: z.number().int().nonnegative(),
-  difference: z.number().nullable(),
+  id: proposalTestId, hypothesis: proposalTestHypothesis, label: proposalTestLabel, winner: proposalTestWinner,
+  pairs: proposalTestCount, postsA: proposalTestCount, postsB: proposalTestCount, difference: proposalTestDifference,
 });
 
+const proposalId = z.string();
+const proposalPersonaId = z.string();
+const proposalExperimentId = z.string();
+const proposalLayer = z.enum(PERSONA_BIBLE_LAYERS);
+const proposalStatus = z.enum(PERSONA_BIBLE_PROPOSAL_STATUSES);
+const proposalReasonText = z.string();
+const proposalDecidedBy = z.enum(PERSONA_BIBLE_PROPOSAL_DECIDERS).nullable();
+const proposalAppliedVersion = versionNumber.nullable();
+const proposalCreatedAt = z.string();
+const proposalDecidedAt = z.string().nullable();
+const proposalFields = z.array(ProposalFieldSchema);
 const PersonaBibleProposalSchema = z.object({
-  id: z.string(),
-  personaId: z.string(),
-  experimentId: z.string(),
-  layer: z.enum(PERSONA_BIBLE_LAYERS),
-  status: z.enum(PERSONA_BIBLE_PROPOSAL_STATUSES),
-  reason: z.string(),
-  decidedBy: z.enum(PERSONA_BIBLE_PROPOSAL_DECIDERS).nullable(),
-  appliedVersion: versionNumber.nullable(),
-  createdAt: z.string(),
-  decidedAt: z.string().nullable(),
-  fields: z.array(ProposalFieldSchema),
-  test: ProposalTestSchema,
+  id: proposalId, personaId: proposalPersonaId, experimentId: proposalExperimentId, layer: proposalLayer,
+  status: proposalStatus, reason: proposalReasonText, decidedBy: proposalDecidedBy,
+  appliedVersion: proposalAppliedVersion, createdAt: proposalCreatedAt, decidedAt: proposalDecidedAt,
+  fields: proposalFields, test: ProposalTestSchema,
 });
 
 export type PersonaBibleProposal = z.infer<typeof PersonaBibleProposalSchema>;
 
+const proposalResponseSuccess = z.literal(true);
 export const PersonaBibleProposalResponseSchema = z.object({
-  success: z.literal(true),
-  proposal: PersonaBibleProposalSchema,
+  success: proposalResponseSuccess, proposal: PersonaBibleProposalSchema,
 });
-
+const proposalsList = z.array(PersonaBibleProposalSchema);
 export const ListPersonaBibleProposalsResponseSchema = z.object({
-  success: z.literal(true),
-  proposals: z.array(PersonaBibleProposalSchema),
+  success: proposalResponseSuccess, proposals: proposalsList,
 });
-
 export const proposePersonaBibleChange = defineEndpoint({
-  method: 'POST',
-  path: '/api/persona/bible/proposals',
-  body: ProposePersonaBibleBodySchema,
-  response: PersonaBibleProposalResponseSchema,
+  method: 'POST', path: '/api/persona/bible/proposals',
+  body: ProposePersonaBibleBodySchema, response: PersonaBibleProposalResponseSchema,
 });
