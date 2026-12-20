@@ -61,6 +61,7 @@ table['POST /api/persona/memory'] = 'persona_memory_added';
 table['PATCH /api/persona/memory/[id]'] = 'persona_memory_updated';
 table['DELETE /api/persona/memory/[id]'] = 'persona_memory_deleted';
 table['PUT /api/persona/pipeline'] = 'persona_pipeline_saved';
+table['PUT /api/posts/[id]/thumbnail-tags'] = 'post_thumbnail_tags_saved';
 table['PATCH /api/prompts/[slug]'] = 'prompt_updated';
 table['PATCH /api/schedule/slots/[slotId]'] = 'schedule_slot_updated';
 table['GET /api/scripts'] = 'scripts_listed';

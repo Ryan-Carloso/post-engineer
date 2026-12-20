@@ -116,8 +116,11 @@ function mockSlotsClient(options: {
     data: options.promptVersionError ? null : (options.promptVersion ?? null),
     error: options.promptVersionError ?? null,
   }));
+  const thumbnailTagsChain = { select: () => ({ in: async () => ({ data: [], error: null }) }) };
   const from = vi.fn((table: string) =>
-    table === 'prompt_versions'
+    table === 'post_thumbnail_tags'
+      ? thumbnailTagsChain
+      : table === 'prompt_versions'
       ? promptVersionsChain
       : table === 'scheduled_posts'
         ? postsChain
