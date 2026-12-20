@@ -11,8 +11,16 @@ work_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 
 count=$(python3 .github/scripts/review-chunks.py split "$diff_file" \
   --target-bytes 25000 --max-chunks 6 --prefix chunk)
+if [ "$count" -eq 0 ]; then
+  echo "No reviewable diff; nothing to review." >&2
+  printf 'No material findings.\n\nVerdict: APPROVE\n' > review.md
+  cp review.md review-raw.md
+  : > review-stderr.txt
+  echo "$model" > attempt-winner.txt
+  exit 0
+fi
 limit=30m
-echo "Large diff: reviewing $count chunks in parallel with $model (timeout $limit each)."
+echo "Reviewing $count chunk(s) in parallel with $model (timeout $limit each)."
 
 pids=()
 
