@@ -39,6 +39,7 @@ export const personaBibleStrings = {
     historyAuthorAgent: 'Agente',
     historyNoReason: 'Sem motivo informado',
     historyRollbackReason: 'Volta para a v{version}',
+    historyDirtyHint: 'Salve ou desfaça as edições acima antes de voltar para uma versão, para não perdê-las.',
     historyLoadMore: 'Mostrar versões anteriores',
     rollback: 'Voltar para esta versão',
     rollbackConfirm: 'Voltar para a v{version}? A versão atual continua no histórico.',
@@ -46,6 +47,6 @@ export const personaBibleStrings = {
     rollbackCancel: 'Cancelar',
     rollbackPending: 'Voltando...',
     rollbackDone: 'Pronto: a v{version} voltou e foi salva como v{saved}.',
-    rollbackError: 'Não conseguimos voltar para esta versão. Nada mudou. Tente de novo.',
+    rollbackError: 'Não conseguimos confirmar a volta para esta versão. Confira o histórico: se ela não aparecer, tente de novo.',
   },
 } as const;

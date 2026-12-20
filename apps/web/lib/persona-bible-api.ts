@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   GetPersonaBibleResponseSchema,
   SetPersonaBibleResponseSchema,
@@ -8,6 +8,7 @@ import { HttpStatusError } from './errors';
 
 export const PERSONA_BIBLE_QUERY_KEY = 'persona-bible';
 export const PERSONA_BIBLE_VERSIONS_QUERY_KEY = 'persona-bible-versions';
+export const PERSONA_BIBLE_WRITE_KEY = 'persona-bible-write';
 
 export interface PersonaBibleState {
   bible: PersonaBible | null;
@@ -65,9 +66,14 @@ export function usePersonaBibleQuery(personaId: string | null) {
   });
 }
 
+export function usePersonaBibleWriting(personaId: string | null): boolean {
+  return useIsMutating({ mutationKey: [PERSONA_BIBLE_WRITE_KEY, personaId] }) > 0;
+}
+
 export function useSavePersonaBibleMutation(personaId: string | null) {
   const queryClient = useQueryClient();
   return useMutation<PersonaBibleState, Error, PersonaBible | null, { snapshot: PersonaBibleState | undefined }>({
+    mutationKey: [PERSONA_BIBLE_WRITE_KEY, personaId, 'save'],
     mutationFn: (bible) => {
       if (personaId === null) throw new Error('personaId is required.');
       return savePersonaBible(personaId, bible);

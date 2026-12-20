@@ -39,6 +39,7 @@ export const personaBibleStrings = {
     historyAuthorAgent: 'Agent',
     historyNoReason: 'No reason given',
     historyRollbackReason: 'Restored v{version}',
+    historyDirtyHint: 'Save or undo your edits above before restoring a version, so they are not lost.',
     historyLoadMore: 'Show older versions',
     rollback: 'Restore this version',
     rollbackConfirm: 'Restore v{version}? The current version stays in the history.',
@@ -46,6 +47,6 @@ export const personaBibleStrings = {
     rollbackCancel: 'Cancel',
     rollbackPending: 'Restoring...',
     rollbackDone: 'Done: v{version} is back, saved as v{saved}.',
-    rollbackError: 'We could not restore this version. Nothing changed. Try again.',
+    rollbackError: 'We could not confirm the restore. Check the history: if the version is not there, try again.',
   },
 } as const;

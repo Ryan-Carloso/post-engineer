@@ -5,6 +5,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import type { PersonaBibleAuthor, PersonaBibleVersion } from '@/lib/contracts/persona-bible';
 import { usePersonaBibleVersionsQuery, useRollbackPersonaBibleMutation } from '@/lib/persona-bible-versions-api';
+import { usePersonaBibleWriting } from '@/lib/persona-bible-api';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
 
@@ -28,16 +29,19 @@ function useReasonText(): (item: PersonaBibleVersion) => string {
 interface PersonaBibleHistoryProps {
   personaId: string;
   hasBible: boolean;
+  draftDirty: boolean;
 }
 
-export function PersonaBibleHistory({ personaId, hasBible }: PersonaBibleHistoryProps) {
+export function PersonaBibleHistory({ personaId, hasBible, draftDirty }: PersonaBibleHistoryProps) {
   const { t } = useI18n();
   const query = usePersonaBibleVersionsQuery(personaId);
   const rollback = useRollbackPersonaBibleMutation(personaId);
+  const writing = usePersonaBibleWriting(personaId);
   const [confirming, setConfirming] = useState<number | null>(null);
   const [status, setStatus] = useState<HistoryStatus>({ kind: 'idle' });
   const versions = query.data?.pages.flatMap((page) => page.versions);
   const currentVersion = hasBible && versions !== undefined && versions.length > 0 ? versions[0].version : null;
+  const restorable = versions !== undefined && versions.some((item) => item.version !== currentVersion);
 
   const handleRollback = (target: PersonaBibleVersion) => {
     setConfirming(null);
@@ -59,6 +63,9 @@ export function PersonaBibleHistory({ personaId, hasBible }: PersonaBibleHistory
       {versions !== undefined && versions.length === 0 ? (
         <p className="text-sm text-muted-text" data-testid="persona-bible-history-empty">{t('personaBible.historyEmpty')}</p>
       ) : null}
+      {draftDirty && restorable ? (
+        <p className="text-xs text-muted-text" data-testid="persona-bible-history-dirty">{t('personaBible.historyDirtyHint')}</p>
+      ) : null}
       {versions !== undefined && versions.length > 0 ? (
         <ol className="space-y-2" data-testid="persona-bible-history-list">
           {versions.map((item) => (
@@ -67,7 +74,7 @@ export function PersonaBibleHistory({ personaId, hasBible }: PersonaBibleHistory
               item={item}
               current={item.version === currentVersion}
               confirming={confirming === item.version}
-              busy={rollback.isPending}
+              busy={writing || draftDirty}
               onAsk={() => setConfirming(item.version)}
               onCancel={() => setConfirming(null)}
               onConfirm={() => handleRollback(item)}

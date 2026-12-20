@@ -47,6 +47,7 @@ interface Handlers {
   current?: { bible: unknown; bibleUpdatedAt: string | null };
   versions?: (url: string) => Response;
   rollback?: (body: unknown) => Response | Promise<Response>;
+  save?: (body: unknown) => Response | Promise<Response>;
 }
 
 let calls: Call[] = [];
@@ -64,6 +65,9 @@ function stubFetch(handlers: Handlers): void {
       }
       if (url === '/api/persona/bible/rollback') {
         return (await handlers.rollback?.(body)) ?? Response.json({ success: false }, { status: 500 });
+      }
+      if (method === 'PUT') {
+        return (await handlers.save?.(body)) ?? Response.json({ success: false }, { status: 500 });
       }
       return Response.json({ success: true, ...(handlers.current ?? { bible: bible('tone 3'), bibleUpdatedAt: '2026-12-03T10:00:00.000Z' }) });
     }),
@@ -188,6 +192,69 @@ describe('PersonaBibleHistory', () => {
     expect(tone()).toHaveValue('tone 2');
   });
 
+  it('keeps Save disabled while a restore is running', async () => {
+    const resolvers: Array<(response: Response) => void> = [];
+    stubFetch({
+      versions: () => Response.json({ success: true, versions: THREE, nextBefore: null }),
+      rollback: () => new Promise<Response>((resolve) => {
+        resolvers.push(resolve);
+      }),
+    });
+    renderSection();
+    fireEvent.click(await screen.findByTestId('persona-bible-rollback-2'));
+    fireEvent.click(screen.getByTestId('persona-bible-rollback-confirm-2'));
+    await waitFor(() => expect(screen.getByTestId('persona-bible-save')).toBeDisabled());
+    expect(tone()).toBeDisabled();
+    resolvers[0](Response.json({ success: true, bible: bible('tone 2'), bibleUpdatedAt: '2026-12-04T10:00:00.000Z', version: 4, restoredFrom: 2 }));
+    await waitFor(() => expect(screen.getByTestId('persona-bible-save')).toBeEnabled());
+  });
+
+  it('keeps every restore button disabled while a save is running', async () => {
+    const resolvers: Array<(response: Response) => void> = [];
+    stubFetch({
+      versions: () => Response.json({ success: true, versions: THREE, nextBefore: null }),
+      save: () => new Promise<Response>((resolve) => {
+        resolvers.push(resolve);
+      }),
+    });
+    renderSection();
+    fireEvent.click(await screen.findByTestId('persona-bible-rollback-2'));
+    fireEvent.click(screen.getByTestId('persona-bible-save'));
+    await waitFor(() => expect(screen.getByTestId('persona-bible-rollback-confirm-2')).toBeDisabled());
+    expect(screen.getByTestId('persona-bible-rollback-1')).toBeDisabled();
+    expect(calls.filter((call) => call.url === '/api/persona/bible/rollback')).toEqual([]);
+    resolvers[0](Response.json({ success: true, bible: bible('tone 3'), bibleUpdatedAt: '2026-12-04T10:00:00.000Z', version: 3 }));
+    await waitFor(() => expect(screen.getByTestId('persona-bible-rollback-1')).toBeEnabled());
+  });
+
+  it('blocks restoring while the form has unsaved edits and explains why', async () => {
+    stubFetch({ versions: () => Response.json({ success: true, versions: THREE, nextBefore: null }) });
+    renderSection();
+    await waitFor(() => expect(tone()).toHaveValue('tone 3'));
+    expect(await screen.findByTestId('persona-bible-rollback-2')).toBeEnabled();
+    expect(screen.queryByTestId('persona-bible-history-dirty')).not.toBeInTheDocument();
+
+    fireEvent.change(tone(), { target: { value: 'tone 3 and a bit' } });
+    expect(screen.getByTestId('persona-bible-history-dirty')).toHaveTextContent(copy.historyDirtyHint);
+    expect(screen.getByTestId('persona-bible-rollback-2')).toBeDisabled();
+    expect(screen.getByTestId('persona-bible-rollback-1')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('persona-bible-rollback-2'));
+    expect(screen.queryByTestId('persona-bible-rollback-confirm-2')).not.toBeInTheDocument();
+
+    fireEvent.change(tone(), { target: { value: 'tone 3' } });
+    expect(screen.queryByTestId('persona-bible-history-dirty')).not.toBeInTheDocument();
+    expect(screen.getByTestId('persona-bible-rollback-2')).toBeEnabled();
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
+  it('gives no unsaved-edits hint when there is no version to restore', async () => {
+    stubFetch({ versions: () => Response.json({ success: true, versions: [version(3, 'owner', null)], nextBefore: null }) });
+    renderSection();
+    await screen.findByTestId('persona-bible-version-3');
+    fireEvent.change(tone(), { target: { value: 'edited' } });
+    expect(screen.queryByTestId('persona-bible-history-dirty')).not.toBeInTheDocument();
+  });
+
   it('puts the current bible back and explains when the rollback fails', async () => {
     stubFetch({
       versions: () => Response.json({ success: true, versions: THREE, nextBefore: null }),
@@ -199,6 +266,27 @@ describe('PersonaBibleHistory', () => {
     fireEvent.click(screen.getByTestId('persona-bible-rollback-confirm-2'));
     expect(await screen.findByText(copy.rollbackError)).toBeInTheDocument();
     expect(tone()).toHaveValue('tone 3');
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/persona/bible?'))).toHaveLength(2));
+  });
+
+  it('shows the server bible after a failed rollback, in case it went through', async () => {
+    let current = { bible: bible('tone 3'), bibleUpdatedAt: '2026-12-03T10:00:00.000Z' };
+    stubFetch({
+      get current() {
+        return current;
+      },
+      versions: () => Response.json({ success: true, versions: THREE, nextBefore: null }),
+      rollback: () => {
+        current = { bible: bible('tone 2'), bibleUpdatedAt: '2026-12-04T10:00:00.000Z' };
+        return Response.json({ success: false }, { status: 502 });
+      },
+    });
+    renderSection();
+    await waitFor(() => expect(tone()).toHaveValue('tone 3'));
+    fireEvent.click(await screen.findByTestId('persona-bible-rollback-2'));
+    fireEvent.click(screen.getByTestId('persona-bible-rollback-confirm-2'));
+    expect(await screen.findByText(copy.rollbackError)).toBeInTheDocument();
+    await waitFor(() => expect(tone()).toHaveValue('tone 2'));
   });
 
   it('says when the history cannot be loaded', async () => {

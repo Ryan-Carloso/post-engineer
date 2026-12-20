@@ -14,6 +14,7 @@ import {
 import {
   PersonaBibleSaveError,
   usePersonaBibleQuery,
+  usePersonaBibleWriting,
   useSavePersonaBibleMutation,
   type PersonaBibleState,
 } from '@/lib/persona-bible-api';
@@ -124,7 +125,9 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
   const { t } = useI18n();
   const query = usePersonaBibleQuery(personaId);
   const mutation = useSavePersonaBibleMutation(personaId);
+  const writing = usePersonaBibleWriting(personaId);
   const [status, setStatus] = useState<BibleStatus>({ kind: 'idle' });
+  const [draftDirty, setDraftDirty] = useState(false);
   const notice = saveFirstNotice(personaId, t('personaBible.saveFirst'), 'persona-bible-save-first', t('personaBible.loading'), query.isPending);
   return (
     <PersonaSection
@@ -139,10 +142,18 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
       retrying={query.isFetching}
     >
       {personaId !== null && query.isSuccess ? (
-        <PersonaBibleForm key={query.dataUpdatedAt} stored={query.data} mutation={mutation} status={status} onStatus={setStatus} />
+        <PersonaBibleForm
+          key={query.dataUpdatedAt}
+          stored={query.data}
+          mutation={mutation}
+          writing={writing}
+          status={status}
+          onStatus={setStatus}
+          onDirtyChange={setDraftDirty}
+        />
       ) : null}
       {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
-      {personaId !== null && query.isSuccess ? <PersonaBibleHistory personaId={personaId} hasBible={query.data.bible !== null} /> : null}
+      {personaId !== null && query.isSuccess ? <PersonaBibleHistory personaId={personaId} hasBible={query.data.bible !== null} draftDirty={draftDirty} /> : null}
     </PersonaSection>
   );
 }
@@ -150,14 +161,24 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
 interface PersonaBibleFormProps {
   stored: PersonaBibleState;
   mutation: ReturnType<typeof useSavePersonaBibleMutation>;
+  writing: boolean;
   status: BibleStatus;
   onStatus: (status: BibleStatus) => void;
+  onDirtyChange: (dirty: boolean) => void;
 }
 
-function PersonaBibleForm({ stored, mutation, status, onStatus }: PersonaBibleFormProps) {
+function PersonaBibleForm({ stored, mutation, writing, status, onStatus, onDirtyChange }: PersonaBibleFormProps) {
   const { t, locale } = useI18n();
-  const [draft, setDraft] = useState<PersonaBibleDraft>(() => bibleToDraft(stored.bible));
-  const disabled = mutation.isPending;
+  const [initial] = useState<PersonaBibleDraft>(() => bibleToDraft(stored.bible));
+  const [draft, setDraft] = useState<PersonaBibleDraft>(initial);
+  const disabled = writing;
+  const dirty = PERSONA_BIBLE_FIELD_ORDER.some((field) => draft[field] !== initial[field]);
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   const handleSave = () => {
     const bible = draftToBible(draft);

@@ -5,7 +5,12 @@ import {
   type PersonaBibleVersion,
 } from './contracts/persona-bible';
 import { HttpStatusError } from './errors';
-import { PERSONA_BIBLE_QUERY_KEY, PERSONA_BIBLE_VERSIONS_QUERY_KEY, type PersonaBibleState } from './persona-bible-api';
+import {
+  PERSONA_BIBLE_QUERY_KEY,
+  PERSONA_BIBLE_VERSIONS_QUERY_KEY,
+  PERSONA_BIBLE_WRITE_KEY,
+  type PersonaBibleState,
+} from './persona-bible-api';
 
 const FIRST_PAGE: number | null = null;
 
@@ -72,6 +77,7 @@ export function usePersonaBibleVersionsQuery(personaId: string | null) {
 export function useRollbackPersonaBibleMutation(personaId: string | null) {
   const queryClient = useQueryClient();
   return useMutation<RollbackResult, Error, PersonaBibleVersion, { snapshot: PersonaBibleState | undefined }>({
+    mutationKey: [PERSONA_BIBLE_WRITE_KEY, personaId, 'rollback'],
     mutationFn: (target) => {
       if (personaId === null) throw new Error('personaId is required.');
       return postRollback(personaId, target.version);
@@ -91,6 +97,7 @@ export function useRollbackPersonaBibleMutation(personaId: string | null) {
       if (context?.snapshot !== undefined) {
         queryClient.setQueryData([PERSONA_BIBLE_QUERY_KEY, personaId], context.snapshot);
       }
+      void queryClient.invalidateQueries({ queryKey: [PERSONA_BIBLE_QUERY_KEY, personaId] });
     },
     onSuccess: (result) => {
       queryClient.setQueryData<PersonaBibleState>([PERSONA_BIBLE_QUERY_KEY, personaId], result.state);
