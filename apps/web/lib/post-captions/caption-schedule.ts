@@ -20,8 +20,8 @@ export const CAPTION_DUE_AFTER_HOURS = 72;
 export const CAPTION_LOOKBACK_HOURS = 672;
 export const CAPTION_MAX_ATTEMPTS = 5;
 const CAPTION_RETRY_BASE_HOURS = 24;
-const CAPTION_ALARM_SLACK_DAYS = 1;
-const CAPTION_TEXT_KEEP_DAYS = CAPTION_TEXT_MAX_STORAGE_DAYS - CAPTION_ALARM_SLACK_DAYS;
+const CAPTION_PURGE_SLACK_DAYS = 2;
+const CAPTION_TEXT_KEEP_DAYS = CAPTION_TEXT_MAX_STORAGE_DAYS - CAPTION_PURGE_SLACK_DAYS;
 const CAPTION_DAILY_QUOTA_UNITS = 5_000;
 export const CAPTION_DAILY_BUDGET = Math.floor(CAPTION_DAILY_QUOTA_UNITS / CAPTION_PROBE_QUOTA_UNITS);
 export const CAPTION_BUDGET_WINDOW_MS = 2 * DAY_MS;
@@ -44,8 +44,15 @@ export function captionTextPurgeAfter(fetchedAt: Date): Date {
   return new Date(fetchedAt.getTime() + CAPTION_TEXT_KEEP_DAYS * DAY_MS);
 }
 
+const QUOTA_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 export function captionBudgetKey(now: Date): string {
-  return `youtube-captions:${now.toISOString().slice(0, 10)}`;
+  return `youtube-captions:${QUOTA_DAY.format(now)}`;
 }
 
 export async function takeCaptionBudget(

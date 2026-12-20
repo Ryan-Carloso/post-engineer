@@ -37,10 +37,10 @@ describe('nextCaptionAttemptAt', () => {
 });
 
 describe('captionTextPurgeAfter', () => {
-  it('purges a day before the 30-day limit, since the alarm may run up to a day late', () => {
+  it('purges two days before the 30-day limit, so a purge alarm held back a day still lands in time', () => {
     const purge = captionTextPurgeAfter(NOW);
-    expect(purge).toEqual(new Date('2027-01-18T10:00:00Z'));
-    expect(purge.getTime() - NOW.getTime()).toBeLessThan(CAPTION_TEXT_MAX_STORAGE_DAYS * 24 * HOUR);
+    expect(purge).toEqual(new Date('2027-01-17T10:00:00Z'));
+    expect(CAPTION_TEXT_MAX_STORAGE_DAYS * 24 * HOUR - (purge.getTime() - NOW.getTime())).toBe(48 * HOUR);
   });
 });
 
@@ -50,9 +50,15 @@ describe('caption budget', () => {
     expect(CAPTION_DAILY_BUDGET * CAPTION_PROBE_QUOTA_UNITS).toBeLessThanOrEqual(5_000);
   });
 
-  it('counts per UTC day', () => {
-    expect(captionBudgetKey(new Date('2026-12-20T23:59:59Z'))).toBe('youtube-captions:2026-12-20');
-    expect(captionBudgetKey(new Date('2026-12-21T00:00:00Z'))).toBe('youtube-captions:2026-12-21');
+  it('counts per YouTube quota day, which turns at midnight Pacific time', () => {
+    expect(captionBudgetKey(new Date('2026-12-21T07:59:59Z'))).toBe('youtube-captions:2026-12-20');
+    expect(captionBudgetKey(new Date('2026-12-21T08:00:00Z'))).toBe('youtube-captions:2026-12-21');
+    expect(captionBudgetKey(new Date('2026-12-21T00:00:00Z'))).toBe('youtube-captions:2026-12-20');
+  });
+
+  it('follows Pacific daylight time in summer', () => {
+    expect(captionBudgetKey(new Date('2026-07-01T06:59:59Z'))).toBe('youtube-captions:2026-06-30');
+    expect(captionBudgetKey(new Date('2026-07-01T07:00:00Z'))).toBe('youtube-captions:2026-07-01');
   });
 
   it('allows a probe while the day count is within the budget', async () => {
