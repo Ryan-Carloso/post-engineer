@@ -84,6 +84,9 @@ select pg_temp.published('30000000-0000-0000-0000-000000000004', 'bbbbbbbb-bbbb-
 select pg_temp.published('30000000-0000-0000-0000-000000000005', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2026-11-01T00:00:00Z',
   '[{"provider": "youtube", "status": "published", "accountId": "UC-b", "videoUrl": "https://youtu.be/defghijklmn"}]',
   null);
+select pg_temp.published('30000000-0000-0000-0000-000000000007', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2026-12-01T00:00:00Z',
+  '[{"provider": "youtube", "status": "published", "accountId": "UC-b", "videoUrl": "https://youtube.com/watch?v=abcdefghijkl"}]',
+  null);
 select pg_temp.published('30000000-0000-0000-0000-000000000006', 'cccccccc-cccc-cccc-cccc-cccccccccccc', '2026-12-01T00:00:00Z',
   '[{"provider": "youtube", "status": "published", "accountId": "UC-c", "videoUrl": "https://youtu.be/efghijklmno"}]',
   null);
@@ -91,6 +94,59 @@ select pg_temp.published('30000000-0000-0000-0000-000000000006', 'cccccccc-cccc-
 select pg_temp.expect_value(
   $$select public.post_caption_video_url('[{"provider": "youtube", "status": "failed", "accountId": "a", "videoUrl": "https://youtu.be/abcdefghijk"}, {"provider": "youtube", "status": "published", "accountId": "b", "videoUrl": "https://youtu.be/bcdefghijkl"}]')$$,
   'https://youtu.be/bcdefghijkl', 'the first YouTube outcome that did not fail gives the video');
+
+create temp table caption_video_urls (url text primary key, accepted boolean not null);
+
+insert into caption_video_urls (url, accepted) values
+  ('https://www.youtube.com/watch?v=abcdefghijk', true),
+  ('https://youtube.com/watch?v=abcdefghijk&t=10s', true),
+  ('http://m.youtube.com/watch?v=abcdefghijk#t=3', true),
+  ('https://www.youtube.com/watch?v=abc-efg_ijk&v=zzzzzzzzzzz', true),
+  ('https://youtube.com/shorts/abcdefghijk', true),
+  ('https://www.youtube.com/shorts/abcdefghijk?feature=share', true),
+  ('https://youtube.com/shorts/abcdefghijk?feature=share&si=x-Y_1#top', true),
+  ('https://youtu.be/abcdefghijk', true),
+  ('https://www.youtu.be/abcdefghijk?si=AbC-12_x', true),
+  ('https://youtu.be/abcdefghijk#t=5', true),
+  ('https://youtube.com/watch?v=abcdefghijkl', false),
+  ('https://youtube.com/watch?v=abcdefghij', false),
+  ('https://youtube.com/watch?v=abcdefghijk?x=1', false),
+  ('https://youtube.com/watch?v=abcdefghij%6B', false),
+  ('https://youtube.com/watch?feature=share&v=abcdefghijk', false),
+  ('https://youtube.com/shorts/abcdefghijk?v=bcdefghijkl', false),
+  ('https://youtube.com/shorts/abcdefghijk&x=1', false),
+  ('https://youtube.com/shorts/abcdefghijk/extra', false),
+  ('https://youtu.be/abcdefghijk/extra', false),
+  ('https://youtu.be/abcdefghijkl', false),
+  ('https://example.com/watch?v=abcdefghijk', false),
+  ('https://evil.example/?next=youtu.be/abcdefghijk', false),
+  ('https://youtube.com.evil.example/shorts/abcdefghijk', false),
+  ('https://YOUTUBE.com/shorts/abcdefghijk', false),
+  ('https://youtube.com:443/shorts/abcdefghijk', false),
+  ('https://user@youtube.com/shorts/abcdefghijk', false),
+  ('ftp://youtube.com/shorts/abcdefghijk', false),
+  ('youtu.be/abcdefghijk', false),
+  (' https://youtu.be/abcdefghijk', false),
+  ('https://youtu.be/abcdefghijk ', false),
+  ('', false);
+
+do $$
+declare
+  v_url text;
+begin
+  select u.url into v_url
+  from caption_video_urls u
+  where (public.post_caption_video_url(jsonb_build_array(jsonb_build_object(
+      'provider', 'youtube', 'status', 'published', 'accountId', 'UC-b', 'videoUrl', u.url))) is not null) <> u.accepted
+  limit 1;
+  if found then
+    raise exception 'post_caption_video_url disagrees with the code caption parser on %', quote_literal(v_url);
+  end if;
+end $$;
+
+select pg_temp.expect_value(
+  $$select public.post_caption_video_url('[{"provider": "youtube", "status": "published", "accountId": "", "videoUrl": "https://youtu.be/abcdefghijk"}, {"provider": "youtube", "status": "published", "accountId": 7, "videoUrl": "https://youtu.be/bcdefghijkl"}]')::text$$,
+  null, 'an outcome without an account id string gives no video, as in the code');
 
 select pg_temp.expect_value(
   $$select public.post_caption_video_url('{"provider": "youtube"}')::text$$,
@@ -103,7 +159,7 @@ select pg_temp.expect_value(
 select pg_temp.expect_value(
   $$select pg_temp.due('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2026-12-04T07:00:00Z')$$,
   '01/0/true,02/0/false',
-  'YouTube posts past 3 days are due once, with their script; failed, other-network, too-old and other users posts are not');
+  'YouTube posts past 3 days are due once, with their script; failed, unreadable, other-network, too-old and other users posts are not');
 
 select pg_temp.expect_value(
   $$select script_hook || '|' || script_body from public.find_user_captions_due('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2026-12-04T07:00:00Z', 50)
@@ -205,6 +261,31 @@ select pg_temp.expect_state(
     values ('30000000-0000-0000-0000-000000000006', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'efghijklmno', 'pending', 1)$$,
   '23514', 'the status is one of the known outcomes');
 
+select pg_temp.expect_state(
+  $$insert into public.post_captions (scheduled_post_id, user_id, video_id, status, attempts)
+    values ('30000000-0000-0000-0000-000000000006', 'cccccccc-cccc-cccc-cccc-cccccccccccc', null, 'failed', 1)$$,
+  '23514', 'only a video the code could not read is stored without a video id');
+
+select pg_temp.expect_state(
+  $$insert into public.post_captions (scheduled_post_id, user_id, video_id, status, attempts)
+    values ('30000000-0000-0000-0000-000000000006', 'dddddddd-dddd-dddd-dddd-dddddddddddd', 'efghijklmno', 'not_found', 1)$$,
+  '23503', 'a caption belongs to an existing user');
+
+select pg_temp.published('30000000-0000-0000-0000-000000000008', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2026-12-10T00:00:00Z',
+  '[{"provider": "youtube", "status": "published", "accountId": "UC-b", "videoUrl": "https://youtu.be/ghijklmnopq"}]',
+  null);
+
+select pg_temp.expect_value(
+  $$select pg_temp.due('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2026-12-14T00:00:00Z')$$,
+  '08/0/false', 'a new YouTube post is due');
+
+insert into public.post_captions (scheduled_post_id, user_id, video_id, status, attempts)
+values ('30000000-0000-0000-0000-000000000008', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', null, 'not_found', 1);
+
+select pg_temp.expect_value(
+  $$select pg_temp.due('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2026-12-14T00:00:00Z')$$,
+  '', 'a video the code could not read is never due again');
+
 insert into public.post_captions (scheduled_post_id, user_id, video_id, status, attempts, track_id, language, fetched_at, raw_text, text_purge_after, char_count)
 values ('30000000-0000-0000-0000-000000000006', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'efghijklmno', 'ok', 1, 't', 'en',
   '2026-12-04T07:00:00Z', 'abc', '2027-01-02T07:00:00Z', 3);
@@ -231,8 +312,24 @@ select pg_temp.expect_value(
   null, 'nothing left to fetch or purge wakes nobody');
 
 select pg_temp.expect_value(
+  $$select (metrics_alarm_at is null)::text from public.user_profiles where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc'$$,
+  'true', 'the other user has no alarm of their own to purge their text');
+
+select pg_temp.expect_value(
   $$select public.purge_expired_caption_text('2027-01-02T07:00:00Z', null)::text$$,
-  '1', 'the global purge removes every expired text');
+  '1', 'the global purge any users metrics fire runs removes every expired text');
+
+select pg_temp.expect_value(
+  $$select (raw_text is null)::text || '/' || char_count from public.post_captions where scheduled_post_id = '30000000-0000-0000-0000-000000000006'$$,
+  'true/3', 'the expired text of a user whose alarm is unset is purged by another users fire');
+
+select pg_temp.expect_value(
+  $$select string_agg(p.proname, ',' order by p.proname) from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and p.proname in ('find_user_captions_due', 'next_caption_event', 'purge_expired_caption_text', 'plan_metrics_alarm')
+      and 'statement_timeout=30s' = any(p.proconfig)$$,
+  'find_user_captions_due,next_caption_event,plan_metrics_alarm,purge_expired_caption_text',
+  'the caption and alarm functions keep a 30s statement timeout');
 
 select pg_temp.expect_value(
   $$select (has_table_privilege('authenticated', 'public.post_captions', 'select')

@@ -35,6 +35,18 @@ describe('supabase/migrations/148_post-captions.sql', () => {
     expect(sql).toContain('create table if not exists public.post_captions');
     expect(sql).toContain('scheduled_post_id uuid primary key');
     expect(sql).toContain('references public.scheduled_posts(id) on delete cascade');
+    expect(sql).toContain('foreign key (user_id) references public.user_profiles(id) on delete cascade');
+  });
+
+  it('stores no video id only for a post whose video the code could not read', () => {
+    expect(sql).toContain('  video_id text,');
+    expect(sql).toContain("check (case when video_id is null then status = 'not_found' else video_id ~ '^[A-Za-z0-9_-]{11}$' end)");
+  });
+
+  it('caps the functions the alarm and the fire call at a 30s statement timeout', () => {
+    for (const fn of SERVICE_FUNCTIONS.filter((name) => !name.startsWith('post_caption_video_url'))) {
+      expect(sql).toContain(`alter function public.${fn} set statement_timeout = '30s';`);
+    }
   });
 
   it('mirrors the statuses, retries and attempt bound of the code', () => {

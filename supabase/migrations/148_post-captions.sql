@@ -1,7 +1,7 @@
 create table if not exists public.post_captions (
   scheduled_post_id uuid primary key,
   user_id uuid not null,
-  video_id text not null,
+  video_id text,
   status text not null,
   attempts integer not null,
   next_attempt_at timestamptz,
@@ -17,6 +17,8 @@ create table if not exists public.post_captions (
   updated_at timestamptz not null default now(),
   constraint post_captions_scheduled_post_id_fkey
     foreign key (scheduled_post_id) references public.scheduled_posts(id) on delete cascade,
+  constraint post_captions_user_id_fkey
+    foreign key (user_id) references public.user_profiles(id) on delete cascade,
   constraint post_captions_status_check
     check (status in ('ok', 'not_ready', 'forbidden', 'quota_exceeded', 'scope_missing', 'not_found', 'failed')),
   constraint post_captions_retry_check
@@ -24,7 +26,7 @@ create table if not exists public.post_captions (
   constraint post_captions_attempts_check
     check (attempts between 1 and 5),
   constraint post_captions_video_id_check
-    check (video_id ~ '^[A-Za-z0-9_-]{11}$'),
+    check (case when video_id is null then status = 'not_found' else video_id ~ '^[A-Za-z0-9_-]{11}$' end),
   constraint post_captions_shape_check
     check (
       case
@@ -89,8 +91,9 @@ as $$
     with ordinality o(outcome, position)
   where o.outcome->>'provider' = 'youtube'
     and (o.outcome->>'status') is distinct from 'failed'
-    and (o.outcome->>'accountId') is not null
-    and (o.outcome->>'videoUrl') ~ '(youtu\.be/|[?&]v=|/shorts/)[A-Za-z0-9_-]{11}'
+    and jsonb_typeof(o.outcome->'accountId') = 'string'
+    and (o.outcome->>'accountId') <> ''
+    and (o.outcome->>'videoUrl') ~ '^https?://(www\.|m\.)?(youtube\.com/watch\?v=[A-Za-z0-9_-]{11}(&[A-Za-z0-9_.~%=&+-]*)?|youtube\.com/shorts/[A-Za-z0-9_-]{11}(\?[A-Za-uw-z_][A-Za-z0-9_]*=[A-Za-z0-9_.~%+-]*(&[A-Za-uw-z_][A-Za-z0-9_]*=[A-Za-z0-9_.~%+-]*)*)?|youtu\.be/[A-Za-z0-9_-]{11}(\?[A-Za-z0-9_.~%=&+-]*)?)(#[A-Za-z0-9_.~%=&+-]*)?$'
   order by o.position
   limit 1;
 $$;
@@ -229,6 +232,11 @@ begin
   return jsonb_build_object('outcome', 'planned', 'at', v_at, 'version', v_version, 'fired_at', v_fired_at);
 end;
 $$;
+
+alter function public.find_user_captions_due(uuid, timestamptz, integer) set statement_timeout = '30s';
+alter function public.next_caption_event(uuid, timestamptz) set statement_timeout = '30s';
+alter function public.purge_expired_caption_text(timestamptz, uuid) set statement_timeout = '30s';
+alter function public.plan_metrics_alarm(uuid, timestamptz, boolean) set statement_timeout = '30s';
 
 revoke execute on function public.post_caption_video_url(jsonb) from public;
 revoke execute on function public.post_caption_video_url(jsonb) from anon;
