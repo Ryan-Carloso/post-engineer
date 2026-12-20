@@ -22,14 +22,11 @@ export {
   wordpressProviderAccountId,
 } from '@/lib/wordpress-core';
 export type {
-  LinkEntry,
   WordpressAccountLimits,
   WordpressConnectionInfo,
   WordpressDeps,
   WordpressMediaInput,
   WordpressRestRoot,
-  WordpressSiteInfo,
-  WordpressUserInfo,
 } from '@/lib/wordpress-core';
 export {
   checkWordpressCredential,

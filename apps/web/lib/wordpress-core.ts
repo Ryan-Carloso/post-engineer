@@ -15,7 +15,7 @@ export const WORDPRESS_FRONT_MAX_BYTES = 512_000;
 const WORDPRESS_DETAIL_MAX_CHARS = 300;
 export const WORDPRESS_USER_AGENT = 'PostEngineer/1.0 (+https://post-engineer.com)';
 
-export type WordpressRequest = (
+type WordpressRequest = (
   url: string,
   addresses: readonly string[],
   options: PinnedRequestOptions,
@@ -174,7 +174,7 @@ export function sameOrigin(left: string, right: string): boolean {
   }
 }
 
-export interface LinkEntry {
+interface LinkEntry {
   url: string;
   rel: string | null;
 }
