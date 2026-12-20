@@ -100,6 +100,17 @@ select pg_temp.expect_value(
 
 select pg_temp.finish('ana', 'clear');
 
+select pg_temp.expect_value(
+  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd61', 'UC-ana', 'ana-two')$$,
+  'running', 'the next test starts once the first finished');
+
+select pg_temp.finish('ana-two', 'indicative');
+
+select pg_temp.expect_state(
+  $$select * from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
+    pg_temp.id_of('ana-two'), '{"tone": "warm"}', 'style', 'test ana-two')$$,
+  'PT422', 'a finished test without a clear result cannot back a proposal');
+
 select pg_temp.expect_state(
   $$select * from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd62',
     pg_temp.id_of('ana'), '{"tone": "warm"}', 'style', 'test ana')$$,
