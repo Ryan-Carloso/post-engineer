@@ -4,7 +4,6 @@ export interface PromptListFilter {
   q?: string;
   source?: PromptSource;
   kind?: PromptKind;
-  personaId?: string;
 }
 
 interface Searchable {

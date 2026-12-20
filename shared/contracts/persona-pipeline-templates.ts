@@ -32,7 +32,7 @@ const PipelineRosterEntrySchema = z.strictObject({
 
 export type PipelineRosterEntry = z.infer<typeof PipelineRosterEntrySchema>;
 
-export type PipelineRoleDefinition = Omit<PipelineRosterEntry, 'nodeId'>;
+type PipelineRoleDefinition = Omit<PipelineRosterEntry, 'nodeId'>;
 
 const PipelineTemplateSchema = z.strictObject({
   slug: PipelineTemplateSlugSchema,

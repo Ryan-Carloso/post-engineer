@@ -54,15 +54,16 @@ async function listPersonaPrompts(
 async function getHandler(request: Request): Promise<NextResponse> {
   const caller = await resolvePromptCaller(request, GET_ROUTE, RATE_LIMITS.promptsRead, { allowAnonymous: true });
   if (caller instanceof NextResponse) return caller;
-  const filter = readListFilter(request, GET_ROUTE);
-  if (!filter.ok) return filter.response;
+  const parsed = readListFilter(request, GET_ROUTE);
+  if (!parsed.ok) return parsed.response;
+  const { filter, personaId } = parsed;
   try {
     const db = createSupabaseServiceClient();
-    const { source, kind, personaId } = filter.filter;
+    const { source, kind } = filter;
     if (personaId !== undefined) {
-      return await listPersonaPrompts(db, caller, filter.filter, personaId);
+      return await listPersonaPrompts(db, caller, filter, personaId);
     }
-    const terms = searchTerms(filter.filter.q);
+    const terms = searchTerms(filter.q);
     const reader = caller.access === 'public' ? null : caller.userId;
     const wantsOwn = source === undefined || source === 'own';
     const wantsCommunity = source === undefined || source === 'community';
@@ -83,7 +84,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
       success: true,
       prompts: filterPromptSummaries(
         [...own.map((row) => promptSummaryBody(row, 'own')), ...community],
-        filter.filter,
+        filter,
       ),
     });
   } catch (error) {

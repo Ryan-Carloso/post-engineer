@@ -40,9 +40,12 @@ function buildSuggestions(graph: PersonaPipelineGraph | null, t: Translate): Map
   for (const node of graph.nodes) {
     const kind = resolveStepRecipeContext(node, templateSlug).promptKind;
     const label = t(PIPELINE_NODE_LABEL[node.type]);
-    const labels = suggestions.get(kind) ?? [];
-    if (!labels.includes(label)) labels.push(label);
-    suggestions.set(kind, labels);
+    const labels = suggestions.get(kind);
+    if (labels === undefined) {
+      suggestions.set(kind, [label]);
+    } else if (!labels.includes(label)) {
+      labels.push(label);
+    }
   }
   return suggestions;
 }
@@ -101,7 +104,7 @@ function LinkedPromptCard({
   onUnlink,
 }: LinkedPromptCardProps): React.ReactElement {
   const { t } = useI18n();
-  const labels = suggestions.get(legacyPromptKind(prompt.kind)) ?? [];
+  const labels = suggestions.get(legacyPromptKind(prompt.kind));
   return (
     <Card as="li" padding="sm" data-testid={`persona-prompt-linked-${prompt.slug}`} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -110,7 +113,7 @@ function LinkedPromptCard({
       </div>
       {pipelineLoaded ? (
         <p className="text-xs text-muted-text" data-testid={`persona-prompt-pipeline-${prompt.slug}`}>
-          {labels.length > 0
+          {labels !== undefined && labels.length > 0
             ? t('userPrompts.personaPromptsPipelineNodes', { nodes: labels.join(', ') })
             : t('userPrompts.personaPromptsPipelineNone')}
         </p>
@@ -217,7 +220,6 @@ export default function PersonaPromptsSection({ personaId }: { personaId: string
   const allOwnLoaded = listingPrompts(allQuery.data);
   const allOwn = allOwnLoaded === null ? null : allOwnLoaded.filter((prompt) => prompt.source === 'own');
   const loading = linkedQuery.isPending || allQuery.isPending;
-  const loadFailed = !loading && (linked === null || allOwn === null);
 
   const pipelineGraph = pipelineQuery.data?.ok === true ? pipelineQuery.data.value.graph : null;
   const pipelineLoaded = pipelineGraph !== null;
@@ -241,7 +243,7 @@ export default function PersonaPromptsSection({ personaId }: { personaId: string
     );
   }
 
-  if (loadFailed) {
+  if (linked === null || allOwn === null) {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-3" data-testid="persona-prompts-section">
         <InlineFieldError className="mt-0" data-testid="persona-prompts-load-error" message={t('userPrompts.personaPromptsLoadError')} />
@@ -259,9 +261,9 @@ export default function PersonaPromptsSection({ personaId }: { personaId: string
     );
   }
 
-  const linkedPrompts = linked ?? [];
+  const linkedPrompts = linked;
   const linkedSlugs = new Set(linkedPrompts.map((prompt) => prompt.slug));
-  const otherPrompts = (allOwn ?? []).filter((prompt) => !linkedSlugs.has(prompt.slug));
+  const otherPrompts = allOwn.filter((prompt) => !linkedSlugs.has(prompt.slug));
 
   const toggleLink = (prompt: PromptSummary, isLinked: boolean): void => {
     toggle.mutate({ prompt, personaId, linked: isLinked });

@@ -40,7 +40,7 @@ export interface FakeUserPromptsDb {
   linkPromptPersona: (promptId: string, personaId: string) => void;
 }
 
-export interface FakePersonaPromptLink {
+interface FakePersonaPromptLink {
   prompt_id: string;
   persona_id: string;
 }
