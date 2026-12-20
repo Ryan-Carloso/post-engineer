@@ -116,7 +116,7 @@ const versionNumber = z.number().int().positive();
 export const PersonaBibleAuthorSchema = z.enum(PERSONA_BIBLE_AUTHORS);
 export type PersonaBibleAuthor = z.infer<typeof PersonaBibleAuthorSchema>;
 
-export const PersonaBibleVersionSchema = z.object({
+const PersonaBibleVersionSchema = z.object({
   version: versionNumber,
   author: PersonaBibleAuthorSchema,
   reason: z.string().nullable(),
@@ -171,11 +171,4 @@ export const listPersonaBibleVersions = defineEndpoint({
   path: '/api/persona/bible/versions',
   query: ListPersonaBibleVersionsQuerySchema,
   response: ListPersonaBibleVersionsResponseSchema,
-});
-
-export const rollbackPersonaBible = defineEndpoint({
-  method: 'POST',
-  path: '/api/persona/bible/rollback',
-  body: RollbackPersonaBibleBodySchema,
-  response: RollbackPersonaBibleResponseSchema,
 });
