@@ -50,6 +50,11 @@ describe('supabase/migrations/149_post-thumbnail-tags.sql', () => {
     expect(sql).toContain("raise exception 'post not found' using errcode = 'PT404'");
   });
 
+  it('answers not found rather than owner set when the stored tags belong to another user', () => {
+    expect(sql).toContain('if not found and exists (');
+    expect(sql).toContain('where t.scheduled_post_id = p_post_id and t.user_id <> p_user_id');
+  });
+
   it('lets owners read their rows and keeps every write on the service role', () => {
     expect(sql).toContain('for select to authenticated using (auth.uid() = user_id)');
     expect(sql).toContain('revoke all on table public.post_thumbnail_tags from anon, authenticated;');
