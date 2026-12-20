@@ -116,6 +116,11 @@ describe('proposalBoundsError', () => {
     expect(proposalBoundsError(crowded, { catchphrases: ['a', 'b', 'c', 'd', 'e'] })).toBeNull();
   });
 
+  it('refuses a proposal that nulls the last bible field', () => {
+    expect(proposalBoundsError({ version: 1, tone: 'calm' }, { tone: null })).toContain('cannot clear the whole bible');
+    expect(proposalBoundsError(null, { tone: null })).toContain('cannot clear the whole bible');
+  });
+
   it('compares items without case', () => {
     expect(proposalBoundsError(BIBLE, { catchphrases: ['BORA', 'Sem Drama'] })).toBeNull();
   });

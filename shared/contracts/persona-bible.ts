@@ -243,6 +243,9 @@ function itemChanges(before: readonly string[], after: readonly string[]): { add
 }
 
 export function proposalBoundsError(bible: PersonaBible | null, changes: PersonaBibleChanges): string | null {
+  if (isPersonaBibleEmpty(applyBibleChanges(bible, changes))) {
+    return 'changes: a proposal cannot clear the whole bible';
+  }
   for (const field of changedBibleFields(changes)) {
     const after = changes[field];
     const before = bible === null ? undefined : bible[field];
