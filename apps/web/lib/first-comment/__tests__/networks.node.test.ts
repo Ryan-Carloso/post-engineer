@@ -86,11 +86,24 @@ describe('postInstagramFirstComment', () => {
 });
 
 describe('postThreadsFirstComment', () => {
-  it('creates a reply container with reply_to_id, then publishes it', async () => {
+  const noSleep = async (): Promise<void> => undefined;
+  const notVisible = (): Response =>
+    reply(400, {
+      error: { message: 'The requested resource does not exist', type: 'OAuthException', code: 24, error_subcode: 4279009 },
+    });
+
+  it('creates a reply container with reply_to_id, waits for it, then publishes it', async () => {
     fetchMock
       .mockResolvedValueOnce(reply(200, { id: 'container-9' }))
+      .mockResolvedValueOnce(reply(200, { status: 'FINISHED' }))
       .mockResolvedValueOnce(reply(200, { id: 'reply-10' }));
-    const id = await postThreadsFirstComment({ accessToken: 'th-tok', userId: 'u-1', postId: 'post-5', text: 'Hello' });
+    const id = await postThreadsFirstComment({
+      accessToken: 'th-tok',
+      userId: 'u-1',
+      postId: 'post-5',
+      text: 'Hello',
+      sleep: noSleep,
+    });
     expect(id).toBe('reply-10');
     const first = lastCall(0);
     expect(first.url).toBe('https://graph.threads.com/v1.0/u-1/threads');
@@ -101,9 +114,10 @@ describe('postThreadsFirstComment', () => {
       reply_to_id: 'post-5',
       access_token: 'th-tok',
     });
-    const second = lastCall(1);
-    expect(second.url).toBe('https://graph.threads.com/v1.0/u-1/threads_publish');
-    expect(new URLSearchParams(String(second.init.body)).get('creation_id')).toBe('container-9');
+    expect(lastCall(1).url).toContain('https://graph.threads.com/v1.0/container-9?');
+    const third = lastCall(2);
+    expect(third.url).toBe('https://graph.threads.com/v1.0/u-1/threads_publish');
+    expect(new URLSearchParams(String(third.init.body)).get('creation_id')).toBe('container-9');
   });
 
   it('does not publish when the container fails', async () => {
@@ -112,6 +126,96 @@ describe('postThreadsFirstComment', () => {
       providerCode: 10,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('polls through IN_PROGRESS until the container is FINISHED', async () => {
+    const sleep = vi.fn(async (): Promise<void> => undefined);
+    fetchMock
+      .mockResolvedValueOnce(reply(200, { id: 'container-9' }))
+      .mockResolvedValueOnce(reply(200, { status: 'IN_PROGRESS' }))
+      .mockResolvedValueOnce(reply(200, { status: 'IN_PROGRESS' }))
+      .mockResolvedValueOnce(reply(200, { status: 'FINISHED' }))
+      .mockResolvedValueOnce(reply(200, { id: 'reply-10' }));
+    const id = await postThreadsFirstComment({ accessToken: 't', userId: 'u', postId: 'p', text: 'x', sleep });
+    expect(id).toBe('reply-10');
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps polling while the container status read answers 4279009', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply(200, { id: 'container-9' }))
+      .mockResolvedValueOnce(notVisible())
+      .mockResolvedValueOnce(reply(200, { status: 'FINISHED' }))
+      .mockResolvedValueOnce(reply(200, { id: 'reply-10' }));
+    const id = await postThreadsFirstComment({ accessToken: 't', userId: 'u', postId: 'p', text: 'x', sleep: noSleep });
+    expect(id).toBe('reply-10');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('retries threads_publish on 4279009 with the same creation_id', async () => {
+    const sleep = vi.fn(async (): Promise<void> => undefined);
+    fetchMock
+      .mockResolvedValueOnce(reply(200, { id: 'container-9' }))
+      .mockResolvedValueOnce(reply(200, { status: 'FINISHED' }))
+      .mockResolvedValueOnce(notVisible())
+      .mockResolvedValueOnce(reply(200, { id: 'reply-10' }));
+    const id = await postThreadsFirstComment({ accessToken: 't', userId: 'u', postId: 'p', text: 'x', sleep });
+    expect(id).toBe('reply-10');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    for (const index of [2, 3]) {
+      expect(lastCall(index).url).toBe('https://graph.threads.com/v1.0/u/threads_publish');
+      expect(new URLSearchParams(String(lastCall(index).init.body)).get('creation_id')).toBe('container-9');
+    }
+    expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up after the publish retries keep answering 4279009', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply(200, { id: 'container-9' }))
+      .mockResolvedValueOnce(reply(200, { status: 'FINISHED' }))
+      .mockImplementation(async () => notVisible());
+    const error = await postThreadsFirstComment({ accessToken: 't', userId: 'u', postId: 'p', text: 'x', sleep: noSleep }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(FirstCommentError);
+    expect(error).toMatchObject({ statusCode: 400, reason: '4279009' });
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+
+  it('does not retry a publish failure that is not 4279009', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply(200, { id: 'container-9' }))
+      .mockResolvedValueOnce(reply(200, { status: 'FINISHED' }))
+      .mockResolvedValueOnce(reply(400, { error: { message: 'no permission', code: 10 } }));
+    await expect(
+      postThreadsFirstComment({ accessToken: 't', userId: 'u', postId: 'p', text: 'x', sleep: noSleep }),
+    ).rejects.toMatchObject({ providerCode: 10 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('throws without publishing when the container status is ERROR', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply(200, { id: 'container-9' }))
+      .mockResolvedValueOnce(reply(200, { status: 'ERROR', error_message: 'container failed' }));
+    const error = await postThreadsFirstComment({ accessToken: 't', userId: 'u', postId: 'p', text: 'x', sleep: noSleep }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(FirstCommentError);
+    expect(error).toMatchObject({ message: expect.stringContaining('THREADS_REPLY_FAILED') });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws without publishing when the container never finishes', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply(200, { id: 'container-9' }))
+      .mockImplementation(async () => reply(200, { status: 'IN_PROGRESS' }));
+    const error = await postThreadsFirstComment({ accessToken: 't', userId: 'u', postId: 'p', text: 'x', sleep: noSleep }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(FirstCommentError);
+    expect(error).toMatchObject({ message: expect.stringContaining('THREADS_REPLY_FAILED') });
+    expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('threads_publish'))).toBe(true);
   });
 });
 
@@ -207,11 +311,14 @@ describe('every first comment carries the invocation deadline', () => {
     expect(signal.aborted).toBe(true);
   });
 
-  it('Threads, on the container and on the publish', async () => {
-    fetchMock.mockImplementation(async () => reply(200, { id: 'c1' }));
+  it('Threads, on the container, the status read and the publish', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes('fields=status') ? reply(200, { status: 'FINISHED' }) : reply(200, { id: 'c1' }),
+    );
     const call = new AbortController();
     await postThreadsFirstComment({ accessToken: 't', userId: 'u', postId: 'p', text: 'x', signal: call.signal });
-    const signals = [signalOf(0), signalOf(1)];
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const signals = [signalOf(0), signalOf(1), signalOf(2)];
     call.abort();
     for (const signal of signals) expect(signal.aborted).toBe(true);
   });
