@@ -33,14 +33,22 @@ export interface FakeUserPromptsDb {
   client: SupabaseClient<Database>;
   rows: UserPromptRow[];
   versions: FakePromptVersion[];
+  personaPrompts: FakePersonaPromptLink[];
   queries: string[];
   failNext: (code: string) => void;
   beforeNextUpdate: (hook: () => void) => void;
+  linkPromptPersona: (promptId: string, personaId: string) => void;
+}
+
+interface FakePersonaPromptLink {
+  prompt_id: string;
+  persona_id: string;
 }
 
 export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): FakeUserPromptsDb {
   const rows: UserPromptRow[] = [];
   const versions: FakePromptVersion[] = [];
+  const personaPrompts: FakePersonaPromptLink[] = [];
   const queries: string[] = [];
   let pendingFailure: string | null = null;
   let pendingUpdateHook: (() => void) | null = null;
@@ -321,9 +329,49 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
     }
   }
 
+  class PersonaPromptQuery implements PromiseLike<Outcome> {
+    private filters: Array<(link: FakePersonaPromptLink) => boolean> = [];
+    private label: string[] = ['persona_prompts'];
+
+    select(columns: string): this {
+      this.label.push(`select ${columns}`);
+      return this;
+    }
+
+    eq(column: keyof FakePersonaPromptLink, value: unknown): this {
+      if (column !== 'prompt_id' && column !== 'persona_id') {
+        throw new Error(`unsupported persona_prompts filter ${String(column)}`);
+      }
+      this.filters.push((link) => link[column] === value);
+      this.label.push(`eq ${column}=${String(value)}`);
+      return this;
+    }
+
+    private run(): Outcome {
+      queries.push(this.label.join(' '));
+      if (pendingFailure !== null) {
+        const code = pendingFailure;
+        pendingFailure = null;
+        return { data: null, error: { code, message: 'forced failure' } };
+      }
+      const links = personaPrompts
+        .filter((link) => this.filters.every((filter) => filter(link)))
+        .map((link) => ({ prompt_id: link.prompt_id, persona_id: link.persona_id }));
+      return { data: links, error: null };
+    }
+
+    then<Result1 = Outcome, Result2 = never>(
+      onfulfilled?: ((value: Outcome) => Result1 | PromiseLike<Result1>) | null,
+      onrejected?: ((reason: unknown) => Result2 | PromiseLike<Result2>) | null,
+    ): PromiseLike<Result1 | Result2> {
+      return Promise.resolve(this.run()).then(onfulfilled, onrejected);
+    }
+  }
+
   const client = {
-    from(table: string): Query | VersionQuery {
+    from(table: string): Query | VersionQuery | PersonaPromptQuery {
       if (table === 'prompt_versions') return new VersionQuery();
+      if (table === 'persona_prompts') return new PersonaPromptQuery();
       if (table !== 'user_prompts') throw new Error(`unexpected table ${table}`);
       return new Query();
     },
@@ -333,12 +381,16 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
     client: client as unknown as SupabaseClient<Database>,
     rows,
     versions,
+    personaPrompts,
     queries,
     failNext: (code: string) => {
       pendingFailure = code;
     },
     beforeNextUpdate: (hook: () => void) => {
       pendingUpdateHook = hook;
+    },
+    linkPromptPersona: (promptId: string, personaId: string) => {
+      personaPrompts.push({ prompt_id: promptId, persona_id: personaId });
     },
   };
 }

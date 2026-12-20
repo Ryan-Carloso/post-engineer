@@ -4,6 +4,7 @@ export const PROTECTED_PREFIXES = [
   '/persona',
   '/personas',
   '/posts',
+  '/prompts',
 ] as const;
 
 export function isProtectedPath(pathname: string): boolean {
