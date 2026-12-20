@@ -27,7 +27,7 @@ import { isSeededOutcome } from '@/lib/native/seed';
 import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
-import { bindingReadFailed, type PlanCheck } from '@/lib/publisher/publish-slot-plan';
+import { bindingReadFailed, uploadFactsReadFailed, type PlanCheck } from '@/lib/publisher/publish-slot-plan';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { planMediaFromFields, uploadMediaFactsFromRow, type UploadMediaFacts } from '@/lib/publisher/required-fields';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
@@ -139,15 +139,42 @@ function soonestEvent(outcomes: AccountOutcome[], slotAt: string | null, now: Da
 
 async function loadSlotUploadFacts(deps: PublishSlotDeps, slot: PublishSlot): Promise<UploadMediaFacts | null> {
   if (slot.mediaKind !== 'upload' || slot.mediaRef === null || slot.mediaRef.trim() === '') return null;
+  const upload = await deps.store.getVideoUpload(slot.mediaRef);
+  return upload === null ? null : uploadMediaFactsFromRow(upload);
+}
+
+async function validateMediaPlan(
+  deps: PublishSlotDeps,
+  slot: PublishSlot,
+  title: string,
+  description: string,
+  bound: Record<string, string[]> | null,
+  planOptions: {
+    tags: string[] | undefined;
+    privacy: string | undefined;
+    accountLimits: Record<string, AccountPublishLimits>;
+  },
+  now: Date,
+): Promise<PlanCheck | null> {
+  let uploadFacts: UploadMediaFacts | null = null;
   try {
-    const upload = await deps.store.getVideoUpload(slot.mediaRef);
-    return upload === null ? null : uploadMediaFactsFromRow(upload);
+    uploadFacts = await loadSlotUploadFacts(deps, slot);
   } catch (error) {
-    logger.warn('[publisher] upload media facts read failed, using slot fields', {
-      slotId: slot.id,
-      reason: scrubErrorText(errorMessageOf(error), 200),
-    });
+    return uploadFactsReadFailed(deps, slot, error, now);
+  }
+  const media = planMediaFromFields({
+    mediaKind: slot.mediaKind,
+    mediaRef: slot.mediaRef,
+    mediaContentType: uploadFacts?.contentType ?? slot.mediaContentType,
+    mediaSizeBytes: uploadFacts?.sizeBytes ?? null,
+  });
+  if (media === null) return null;
+  try {
+    validatePublishPlan(slot.schedule, title, description, bound, { ...planOptions, media });
     return null;
+  } catch (error) {
+    if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
+    throw error;
   }
 }
 
@@ -183,20 +210,20 @@ async function validateBoundPlan(
   };
   try {
     validatePublishPlan(slot.schedule, title, description, bound, planOptions);
-    const uploadFacts = await loadSlotUploadFacts(deps, slot);
-    const media = planMediaFromFields({
-      mediaKind: slot.mediaKind,
-      mediaRef: slot.mediaRef,
-      mediaContentType: uploadFacts?.contentType ?? slot.mediaContentType,
-      mediaSizeBytes: uploadFacts?.sizeBytes ?? null,
-    });
-    if (media !== null) {
-      validatePublishPlan(slot.schedule, title, description, bound, { ...planOptions, media });
-    }
   } catch (error) {
     if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
     throw error;
   }
+  const mediaCheck = await validateMediaPlan(
+    deps,
+    slot,
+    title,
+    description,
+    bound,
+    planOptions,
+    now,
+  );
+  if (mediaCheck !== null) return mediaCheck;
   return { status: 'ok', accountLimits };
 }
 

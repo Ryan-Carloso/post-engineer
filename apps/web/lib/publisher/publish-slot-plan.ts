@@ -19,22 +19,28 @@ export type PlanCheck =
   | { status: 'deferred' }
   | ({ status: 'failed' } & PlanFailure);
 
-export async function bindingReadFailed(
+interface ReadFailureCopy {
+  logMessage: string;
+  failureDescription: string;
+}
+
+async function deferOnReadFailure(
   deps: PlanDeps,
   slot: PublishSlot,
   error: unknown,
   now: Date,
+  copy: ReadFailureCopy,
 ): Promise<PlanCheck> {
   const reason = scrubErrorText(errorMessageOf(error), 200);
   const attempts = slot.attempts + 1;
   if (attempts > MAX_PUBLISH_ATTEMPTS) {
     return {
       status: 'failed',
-      failure: `the persona's bound accounts could not be read after ${MAX_PUBLISH_ATTEMPTS} retries: ${reason}`,
+      failure: `${copy.failureDescription} could not be read after ${MAX_PUBLISH_ATTEMPTS} retries: ${reason}`,
       attempts,
     };
   }
-  logger.warn('[publisher] binding read failed, leaving the slot for the next tick', {
+  logger.warn(`[publisher] ${copy.logMessage}, leaving the slot for the next tick`, {
     slotId: slot.id,
     attempts,
     reason,
@@ -44,4 +50,28 @@ export async function bindingReadFailed(
     publish_attempts: attempts,
   });
   return { status: 'deferred' };
+}
+
+export function bindingReadFailed(
+  deps: PlanDeps,
+  slot: PublishSlot,
+  error: unknown,
+  now: Date,
+): Promise<PlanCheck> {
+  return deferOnReadFailure(deps, slot, error, now, {
+    logMessage: 'binding read failed',
+    failureDescription: "the persona's bound accounts",
+  });
+}
+
+export function uploadFactsReadFailed(
+  deps: PlanDeps,
+  slot: PublishSlot,
+  error: unknown,
+  now: Date,
+): Promise<PlanCheck> {
+  return deferOnReadFailure(deps, slot, error, now, {
+    logMessage: 'upload media facts read failed',
+    failureDescription: 'the upload media facts',
+  });
 }

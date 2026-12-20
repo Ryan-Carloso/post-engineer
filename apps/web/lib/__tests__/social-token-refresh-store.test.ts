@@ -58,11 +58,11 @@ beforeEach(() => {
 });
 
 describe('createTokenRefreshStore.listExpiring', () => {
-  it('reads only the given providers with a token expiring inside the window, expired included, soonest first', async () => {
+  it('reads only the given providers with a token expiring before the window when no lower bound is given', async () => {
     const { chain, calls } = builder({ data: [row], error: null });
     const { supabase, from } = client(chain);
 
-    const result = await createTokenRefreshStore(supabase).listExpiring(['instagram', 'threads'], after, before, 51);
+    const result = await createTokenRefreshStore(supabase).listExpiring(['instagram', 'threads'], null, before, 51);
 
     expect(from).toHaveBeenCalledWith('social_accounts');
     expect(calls.in).toEqual([['provider', ['instagram', 'threads']]]);
@@ -83,6 +83,16 @@ describe('createTokenRefreshStore.listExpiring', () => {
         updatedAt: row.updated_at,
       },
     ]);
+  });
+
+  it('applies the lower bound when after is given', async () => {
+    const { chain, calls } = builder({ data: [row], error: null });
+    const { supabase } = client(chain);
+
+    await createTokenRefreshStore(supabase).listExpiring(['instagram'], after, before, 51);
+
+    expect(calls.gt).toEqual([['token_expires_at', after.toISOString()]]);
+    expect(calls.lt).toEqual([['token_expires_at', before.toISOString()]]);
   });
 
   it('skips and logs a row whose token cannot be decrypted, keeping the others', async () => {

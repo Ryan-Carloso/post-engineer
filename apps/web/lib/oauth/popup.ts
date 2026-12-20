@@ -175,7 +175,7 @@ export function waitForOAuthPopup(
       if (!message || typeof message !== 'object') return;
       if (message.type === options.successType) {
         try {
-          options.onSuccess?.(message);
+          if (!settled) options.onSuccess?.(message);
         } finally {
           settle({ ok: true }, snapshot);
         }

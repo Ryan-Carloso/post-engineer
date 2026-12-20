@@ -5,7 +5,11 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { PublishPlanError, fieldForPlanError, loadPlanAccountLimits } from '@/lib/publisher/plan';
-import { loadUploadMediaFacts, validateRequiredPublishFields } from '@/lib/publisher/required-fields';
+import {
+  loadUploadMediaFacts,
+  uploadMediaFactsFromRow,
+  validateRequiredPublishFields,
+} from '@/lib/publisher/required-fields';
 import type { PublishExistingContext } from './context';
 import type { Provider } from './providers-validation';
 import type { PublishExistingRequest } from './schema';
@@ -162,10 +166,11 @@ export async function publishExistingInputPlanFailureAsync(
 ): Promise<NextResponse | null> {
   const fields = inputPlanFields(input, userId, personaId, accountIds);
   if (fields.mediaKind === 'upload') {
-    const uploadFacts = await loadUploadMediaFacts(supabase, fields.mediaRef ?? null);
-    if (uploadFacts === null) return null;
-    fields.mediaContentType = uploadFacts.contentType;
-    fields.mediaSizeBytes = uploadFacts.sizeBytes;
+    const uploadFacts = await loadUploadMediaFacts(supabase, fields.mediaRef ?? null, userId);
+    if (uploadFacts !== null) {
+      fields.mediaContentType = uploadFacts.contentType;
+      fields.mediaSizeBytes = uploadFacts.sizeBytes;
+    }
   }
   return publishExistingPlanFailureAsync(supabase, fields, route);
 }
@@ -178,8 +183,9 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
   if (ctx.uploadRow !== null) {
     mediaKind = 'upload';
     mediaRef = ctx.uploadRow.id;
-    mediaContentType = ctx.uploadRow.detected_content_type ?? ctx.uploadRow.declared_content_type ?? null;
-    mediaSizeBytes = ctx.uploadRow.size_bytes;
+    const uploadFacts = uploadMediaFactsFromRow(ctx.uploadRow);
+    mediaContentType = uploadFacts.contentType;
+    mediaSizeBytes = uploadFacts.sizeBytes;
   } else if (ctx.image !== null) {
     mediaKind = 'image';
     mediaRef = 'inline-image';

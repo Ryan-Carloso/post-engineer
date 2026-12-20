@@ -96,17 +96,11 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
     media: planMediaFromFields(fields),
     accountLimits: fields.accountLimits ?? {},
   });
-  if (isUploadMediaKind(fields.mediaKind)) {
-    if (typeof fields.mediaContentType !== 'string' || fields.mediaContentType.trim() === '') {
-      throw new PublishPlanError('upload media is missing its content type');
-    }
-    if (
-      typeof fields.mediaSizeBytes !== 'number' ||
-      !Number.isFinite(fields.mediaSizeBytes) ||
-      fields.mediaSizeBytes <= 0
-    ) {
-      throw new PublishPlanError('upload media is missing its size');
-    }
+  if (
+    isUploadMediaKind(fields.mediaKind) &&
+    (typeof fields.mediaContentType !== 'string' || fields.mediaContentType.trim() === '')
+  ) {
+    throw new PublishPlanError('upload media is missing its content type');
   }
 }
 
@@ -138,12 +132,14 @@ export interface UploadMediaFacts {
 export async function loadUploadMediaFacts(
   supabase: SupabaseClient,
   mediaRef: string | null,
+  userId: string,
 ): Promise<UploadMediaFacts | null> {
   if (mediaRef === null || mediaRef.trim() === '') return null;
   const { data, error } = await supabase
     .from('video_uploads')
     .select('declared_content_type, detected_content_type, size_bytes')
     .eq('id', mediaRef)
+    .eq('user_id', userId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load upload media facts: ${error.message}`);
   if (!isRecord(data)) return null;
@@ -183,11 +179,13 @@ export async function validateStoredPublishSlot(
   let mediaContentType = slot.media_content_type ?? null;
   let mediaSizeBytes: number | null = null;
   if (slot.media_kind === 'upload') {
-    const uploadFacts = await loadUploadMediaFacts(supabase, slot.media_ref);
+    const uploadFacts = schedule.userId === null
+      ? null
+      : await loadUploadMediaFacts(supabase, slot.media_ref, schedule.userId);
     if (uploadFacts === null) {
       throw new PublishPlanError('slot upload media facts are missing');
     }
-    mediaContentType = uploadFacts.contentType;
+    mediaContentType = uploadFacts.contentType ?? slot.media_content_type ?? null;
     mediaSizeBytes = uploadFacts.sizeBytes;
   }
   validateRequiredPublishFields({

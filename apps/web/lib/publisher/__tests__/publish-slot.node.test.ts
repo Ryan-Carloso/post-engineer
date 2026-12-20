@@ -589,16 +589,34 @@ describe('publishSlot', () => {
     expect(store.openVideoUpload).not.toHaveBeenCalled();
   });
 
-  it('falls back to the slot media fields when the upload facts cannot be read', async () => {
+  it('defers the slot for the next tick when the upload facts cannot be read', async () => {
     const getVideoUpload = vi
       .fn()
       .mockRejectedValueOnce(new Error('facts down'))
       .mockResolvedValue(readyUpload());
-    const { deps } = build(publishedOk(), { getVideoUpload });
-    expect(await publishSlot(deps, makeSlot())).toBe(true);
-    expect(logger.warn).toHaveBeenCalledWith('[publisher] upload media facts read failed, using slot fields', {
+    const { deps, store, events } = build(publishedOk(), { getVideoUpload });
+    expect(await publishSlot(deps, makeSlot())).toBe(false);
+    expect(store.updates).toEqual([{ publish_not_before: '2026-11-27T12:01:00.000Z', publish_attempts: 1 }]);
+    expect(events).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledWith('[publisher] upload media facts read failed, leaving the slot for the next tick', {
       slotId: SLOT_ID,
+      attempts: 1,
       reason: 'facts down',
+    });
+    expect(await publishSlot(deps, makeSlot({ attempts: 1 }))).toBe(true);
+  });
+
+  it('fails the slot after the third upload facts retry instead of deferring it forever', async () => {
+    const { deps, store } = build(publishedOk(), {
+      getVideoUpload: vi.fn(async () => {
+        throw new Error('facts down');
+      }),
+    });
+    await publishSlot(deps, makeSlot({ attempts: 3 }));
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      publish_attempts: 4,
+      error: 'the upload media facts could not be read after 3 retries: facts down',
     });
   });
 

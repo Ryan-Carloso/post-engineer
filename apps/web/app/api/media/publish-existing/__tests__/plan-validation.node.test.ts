@@ -135,16 +135,26 @@ describe('validatePublishExistingPlan', () => {
         )
       )?.status,
     ).toBe(400);
-    expect(
-      await publishExistingInputPlanFailureAsync(
-        factsClient(null),
-        base,
-        'user-1',
-        '33333333-3333-4333-8333-333333333333',
-        ids,
-        'POST /x',
-      ),
-    ).toBeNull();
+    const otherUserFacts = await publishExistingInputPlanFailureAsync(
+      factsClient(facts, 'another-user'),
+      base,
+      'user-1',
+      '33333333-3333-4333-8333-333333333333',
+      ids,
+      'POST /x',
+    );
+    expect(otherUserFacts?.status).toBe(400);
+    await expect(otherUserFacts?.json()).resolves.toMatchObject({ field: 'media' });
+    const missingFacts = await publishExistingInputPlanFailureAsync(
+      factsClient(null, 'user-1', true),
+      base,
+      'user-1',
+      '33333333-3333-4333-8333-333333333333',
+      ids,
+      'POST /x',
+    );
+    expect(missingFacts?.status).toBe(400);
+    await expect(missingFacts?.json()).resolves.toMatchObject({ field: 'media' });
     const image = {
       ...base,
       media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const,
@@ -202,13 +212,30 @@ describe('validatePublishExistingPlan', () => {
   });
 });
 
-function factsClient(facts: Record<string, unknown> | null): SupabaseClient {
+function factsClient(
+  facts: Record<string, unknown> | null,
+  ownerId = 'user-1',
+  requireOwnerFilter = false,
+): SupabaseClient {
   const chain = (table: string) => {
+    const filters: Array<[string, unknown]> = [];
     const builder: Record<string, unknown> = {};
     builder.select = () => builder;
-    builder.eq = () => builder;
+    builder.eq = (column: string, value: unknown) => {
+      filters.push([column, value]);
+      return builder;
+    };
     builder.in = async () => ({ data: [], error: null });
-    builder.maybeSingle = async () => ({ data: table === 'video_uploads' ? facts : null, error: null });
+    builder.maybeSingle = async () => {
+      const id = filters.find(([column]) => column === 'id')?.[1];
+      const userId = filters.find(([column]) => column === 'user_id')?.[1];
+      const matchesId = id === '00000000-0000-4000-8000-000000000001';
+      const matchesOwner = userId === undefined ? !requireOwnerFilter : userId === ownerId;
+      return {
+        data: table === 'video_uploads' && matchesId && matchesOwner ? facts : null,
+        error: null,
+      };
+    };
     builder.then = (resolve: (value: unknown) => void) => resolve({ data: [], error: null });
     return builder;
   };
