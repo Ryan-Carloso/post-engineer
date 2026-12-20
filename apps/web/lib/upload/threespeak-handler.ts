@@ -48,6 +48,7 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
 }> {
   const supabase = createSupabaseServiceClient();
   const { accountId, ownerUserId } = input;
+  let finalState: PendingUpload['state'] | undefined;
   try {
     const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, '3speak', accountId);
     const postingKey = tokens.access_token;
@@ -61,7 +62,11 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
       return { result: accountFailure(accountId, '3Speak Hive username not found', 'token_missing'), pending: null };
     }
 
-    const upload = createThreespeakResumableUpload({ filename: input.filename, contentType: input.contentType });
+    const upload = createThreespeakResumableUpload({
+      owner: username,
+      filename: input.filename,
+      contentType: input.contentType,
+    });
     const resumed = input.hop === undefined ? undefined : hopState(input.hop, accountId, 'threespeak');
     const step = await stepUpload(upload, resumed, input.buffer, input.hop?.deadline);
     if (!step.done) {
@@ -71,12 +76,12 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
       };
     }
 
+    finalState = step.result.state;
     const published = await publishThreespeakUploadedVideo({
       username,
       postingKey,
-      videoUrl: step.result.videoUrl,
-      filename: input.filename,
-      size: input.buffer.length,
+      embedPermlink: step.result.permlink,
+      embedUrl: step.result.embedUrl,
       duration: parseMp4DurationSeconds(input.buffer) ?? 0,
       caption: input.caption,
       ...(input.signal === undefined ? {} : { signal: input.signal }),
@@ -88,15 +93,21 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
         accountId,
         success: true,
         postId: published.videoId,
-        ...(published.permalink === null ? {} : { permalink: published.permalink }),
+        permalink: published.permalink,
       },
       pending: null,
     };
   } catch (error) {
     reportAccountUnauthorized('3speak', accountId, ownerUserId, error);
+    let pending: PendingUpload | null = null;
+    if (input.hop !== undefined && finalState !== undefined) {
+      pending = { accountId, state: finalState, reason: 'failed' };
+    } else if (input.hop !== undefined) {
+      pending = pendingAfterFailure(accountId, error);
+    }
     return {
       result: accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error')),
-      pending: input.hop === undefined ? null : pendingAfterFailure(accountId, error),
+      pending,
     };
   }
 }

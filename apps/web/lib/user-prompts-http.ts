@@ -218,11 +218,17 @@ export function promptDetailBody(row: UserPromptRow, source: PromptSource, versi
   };
 }
 
-export function readListFilter(request: Request, route: string): { ok: true; filter: PromptListFilter } | { ok: false; response: NextResponse } {
+export function readListFilter(
+  request: Request,
+  route: string,
+): { ok: true; filter: PromptListFilter; personaId: string | undefined } | { ok: false; response: NextResponse } {
   const raw: Record<string, string> = {};
   for (const [key, value] of new URL(request.url).searchParams) raw[key] = value;
   const parsed = ListPromptsQuerySchema.safeParse(raw);
-  if (parsed.success) return { ok: true, filter: parsed.data };
+  if (parsed.success) {
+    const { personaId, ...filter } = parsed.data;
+    return { ok: true, filter, personaId };
+  }
   const issue = parsed.error.issues[0];
   const field = issue.path.length > 0 ? issue.path.join('.') : undefined;
   return {

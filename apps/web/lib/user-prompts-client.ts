@@ -9,6 +9,7 @@ import {
   RestorePromptVersionResponseSchema,
   legacyPromptKind,
   type PromptKind,
+  type PromptSource,
   type PromptVisibility,
 } from '@/lib/contracts/prompts';
 import type { TranslationKey } from '@/lib/i18n';
@@ -84,10 +85,25 @@ async function call<Schema extends z.ZodType>(
 
 const promptPath = (slug: string): string => `/api/prompts/${encodeURIComponent(slug)}`;
 
+export interface PromptListOptions {
+  source?: PromptSource;
+  personaId?: string;
+}
+
+function promptListPath(kind: PromptKind | undefined, options: PromptListOptions): string {
+  const params = new URLSearchParams();
+  if (kind !== undefined) params.set('kind', kind);
+  if (options.source !== undefined) params.set('source', options.source);
+  if (options.personaId !== undefined) params.set('personaId', options.personaId);
+  const query = params.toString();
+  return query === '' ? '/api/prompts' : `/api/prompts?${query}`;
+}
+
 export const fetchPrompts = (
   kind?: PromptKind,
+  options: PromptListOptions = {},
 ): Promise<PromptCall<z.output<typeof ListPromptsResponseSchema>>> =>
-  call(kind === undefined ? '/api/prompts' : `/api/prompts?kind=${encodeURIComponent(kind)}`, ListPromptsResponseSchema);
+  call(promptListPath(kind, options), ListPromptsResponseSchema);
 
 export const fetchPrompt = (slug: string): Promise<PromptCall<z.output<typeof GetPromptResponseSchema>>> =>
   call(promptPath(slug), GetPromptResponseSchema);

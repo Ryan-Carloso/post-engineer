@@ -144,11 +144,11 @@ describe('AccountPanel', () => {
 
 
 
-  it('renders the API key row linking to the prompts hub, named like the nav tab', () => {
+  it('renders the API key row linking to the setup page, named like the nav tab', () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
     const link = screen.getByTestId('profile-api-keys-link');
     expect(link).toHaveAttribute('href', '/recipes');
-    expect(link).toHaveTextContent('nav.prompts');
+    expect(link).toHaveTextContent('nav.setup');
     expect(within(link).getByTestId('icon-key')).toBeInTheDocument();
   });
 
