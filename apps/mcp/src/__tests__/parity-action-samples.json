@@ -304,8 +304,7 @@
             "UC1"
           ]
         },
-        "pipelineTemplate": "default",
-        "isRealPerson": false
+        "pipelineTemplate": "default"
       }
     },
     {
@@ -318,8 +317,7 @@
           ]
         },
         "avatarPath": "{{tmp:face.png}}",
-        "pipelineTemplate": "default",
-        "isRealPerson": false
+        "pipelineTemplate": "default"
       }
     }
   ],

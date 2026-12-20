@@ -36,7 +36,6 @@ export function usePersonaEditForm(editingPersonaId: string | null) {
     store.setPhoto(null);
     store.setStoredPhotoUrl(persona.photoUrl ?? persona.avatarUrl ?? null);
     store.setAiLabel(persona.aiLabel === true);
-    store.setIsRealPerson(persona.isRealPerson);
     methods.setValue('name', persona.name);
   }, [editingPersona, methods]);
 

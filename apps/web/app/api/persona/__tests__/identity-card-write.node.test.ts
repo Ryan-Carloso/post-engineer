@@ -146,7 +146,6 @@ function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?
 function createRequest(card?: string, photoUploadId?: string): Request {
   const formData = new FormData();
   formData.set('name', 'Maria');
-  formData.set('isRealPerson', 'false');
   formData.set('publishingAccounts', JSON.stringify({ youtube: ['acct-1'] }));
   if (card !== undefined) formData.set('identityCard', card);
   if (photoUploadId !== undefined) formData.set('photoUploadId', photoUploadId);

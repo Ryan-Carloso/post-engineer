@@ -51,7 +51,6 @@ describe('persona scope enforcement for scoped api keys', () => {
     mockScopedAuth();
     const formData = new FormData();
     formData.set('name', 'New');
-    formData.set('isRealPerson', 'false');
     const request = new Request('http://localhost:3434/api/persona', {
       method: 'POST',
       body: formData,

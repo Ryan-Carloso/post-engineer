@@ -97,7 +97,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   experiments_metric_check: EXPERIMENT_METRICS,
   experiments_variable_metric_check: Object.entries(EXPERIMENT_METRIC_BY_VARIABLE).flatMap(([variable, metric]) => (metric === 'views_lift' ? [variable] : [])),
   experiments_status_check: EXPERIMENT_STATUSES,
-  experiments_lifecycle_check: ['queued', 'awaiting_owner'],
+  experiments_lifecycle_check: ['queued'],
   experiments_stopped_by_check: EXPERIMENT_STOPPERS,
   experiments_result_check: ['finished'],
   experiments_thumbnail_tag_check: THUMBNAIL_TAG_KEYS,

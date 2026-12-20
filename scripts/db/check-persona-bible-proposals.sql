@@ -69,111 +69,75 @@ insert into public.user_profiles (id, access_until) values
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2027-06-01T00:00:00Z'),
   ('cccccccc-cccc-cccc-cccc-cccccccccccc', '2027-06-01T00:00:00Z');
 
-insert into public.personas (id, user_id, name, is_real_person, bible, bible_updated_at) values
-  ('dddddddd-dddd-dddd-dddd-dddddddddd61', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Fiction', false, '{"version": 1, "tone": "calm"}', '2026-12-01T00:00:00Z'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd62', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Real', true, null, null),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd63', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'Foreign', false, null, null);
+insert into public.personas (id, user_id, name, bible, bible_updated_at) values
+  ('dddddddd-dddd-dddd-dddd-dddddddddd61', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Ana', '{"version": 1, "tone": "calm"}', '2026-12-01T00:00:00Z'),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd62', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Bia', null, null),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd63', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'Foreign', null, null);
 
 insert into public.persona_default_accounts (persona_id, provider, provider_account_id) values
-  ('dddddddd-dddd-dddd-dddd-dddddddddd61', 'youtube', 'UC-fiction'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd62', 'youtube', 'UC-real');
-
-select pg_temp.expect_state(
-  $$insert into public.personas (user_id, name) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Nameless')$$,
-  '23502', 'a new persona must say whether it is a real person');
+  ('dddddddd-dddd-dddd-dddd-dddddddddd61', 'youtube', 'UC-ana'),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd62', 'youtube', 'UC-bia');
 
 select pg_temp.expect_value(
-  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd61', 'UC-fiction', 'fiction')$$,
-  'running', 'a test of a fictional persona starts at once');
+  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd61', 'UC-ana', 'ana')$$,
+  'running', 'a queued test starts at once when the slot is free');
 
 select pg_temp.expect_value(
-  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd62', 'UC-real', 'real-one')$$,
-  'awaiting_owner', 'a test of a real-person persona waits for the owner');
+  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd62', 'UC-bia', 'bia-one')$$,
+  'running', 'a test of another persona starts at once too');
 
 select pg_temp.expect_value(
-  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd62', 'UC-real', 'real-two')$$,
-  'awaiting_owner', 'a second test of a real-person persona waits for the owner too');
-
-select pg_temp.expect_state(
-  $$select * from public.decide_experiment('cccccccc-cccc-cccc-cccc-cccccccccccc', pg_temp.id_of('real-one'), true)$$,
-  'PT404', 'another user cannot approve the test');
-
-select pg_temp.expect_state(
-  $$select * from public.decide_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('fiction'), true)$$,
-  'PT409', 'a test that is not awaiting the owner cannot be approved');
+  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd62', 'UC-bia', 'bia-two')$$,
+  'queued', 'a second test queues behind the running one');
 
 select pg_temp.expect_value(
-  $$select status from public.decide_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('real-one'), true)$$,
-  'running', 'an approved test starts when the slot is free');
+  $$select status || ':' || stopped_by from public.stop_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('bia-two'), 'agent')$$,
+  'stopped:agent', 'an agent may withdraw a queued test');
 
 select pg_temp.expect_value(
-  $$select status from public.decide_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('real-two'), true)$$,
-  'queued', 'an approved test queues behind the running one');
+  $$select status || ':' || stopped_by from public.stop_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('bia-one'), 'owner')$$,
+  'stopped:owner', 'the owner stops a running test');
 
-select pg_temp.expect_value(
-  $$select pg_temp.queue('dddddddd-dddd-dddd-dddd-dddddddddd62', 'UC-real', 'real-three')$$,
-  'awaiting_owner', 'a third test waits for the owner');
-
-select pg_temp.expect_value(
-  $$select status || ':' || stopped_by from public.decide_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('real-three'), false)$$,
-  'stopped:owner', 'a rejected test is stopped by the owner');
-
-select pg_temp.expect_state(
-  $$select * from public.stop_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('real-one'), 'agent')$$,
-  'PT403', 'an agent cannot stop a running test of a real-person persona');
-
-select pg_temp.expect_value(
-  $$select pg_temp.status_of('real-one')$$,
-  'running', 'the refused stop leaves the test running');
-
-select pg_temp.expect_value(
-  $$select status || ':' || stopped_by from public.stop_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('real-two'), 'agent')$$,
-  'stopped:agent', 'an agent may still withdraw a queued test of a real-person persona');
-
-select pg_temp.expect_value(
-  $$select status || ':' || stopped_by from public.stop_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('real-one'), 'owner')$$,
-  'stopped:owner', 'the owner stops a running test of a real-person persona');
-
-select pg_temp.finish('fiction', 'clear');
+select pg_temp.finish('ana', 'clear');
 
 select pg_temp.expect_state(
   $$select * from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd62',
-    pg_temp.id_of('fiction'), '{"tone": "warm"}', 'style', 'test fiction')$$,
+    pg_temp.id_of('ana'), '{"tone": "warm"}', 'style', 'test ana')$$,
   'PT422', 'a test of another persona cannot back a proposal');
 
 select pg_temp.expect_state(
   $$select * from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd62',
-    pg_temp.id_of('real-one'), '{"tone": "warm"}', 'style', 'test real')$$,
+    pg_temp.id_of('bia-one'), '{"tone": "warm"}', 'style', 'test bia')$$,
   'PT422', 'a stopped test cannot back a proposal');
 
 select pg_temp.expect_state(
   $$select * from public.propose_persona_bible_change('cccccccc-cccc-cccc-cccc-cccccccccccc', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
-    pg_temp.id_of('fiction'), '{"tone": "warm"}', 'style', 'test fiction')$$,
+    pg_temp.id_of('ana'), '{"tone": "warm"}', 'style', 'test ana')$$,
   'PT404', 'another user cannot propose for the persona');
 
 select pg_temp.expect_state(
   $$select * from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
-    pg_temp.id_of('fiction'), '{"version": 1}', 'style', 'test fiction')$$,
+    pg_temp.id_of('ana'), '{"version": 1}', 'style', 'test ana')$$,
   '23514', 'a proposal cannot change the bible version');
 
 select pg_temp.expect_state(
   $$select * from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
-    pg_temp.id_of('fiction'), '{"tone": "warm"}', 'voice', 'test fiction')$$,
+    pg_temp.id_of('ana'), '{"tone": "warm"}', 'voice', 'test ana')$$,
   '23514', 'the layer is core or style');
 
 select pg_temp.expect_value(
   $$select status from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
-    pg_temp.id_of('fiction'), '{"tone": "warm"}', 'style', 'test fiction')$$,
+    pg_temp.id_of('ana'), '{"tone": "warm"}', 'style', 'test ana')$$,
   'pending', 'a clear finished test of the persona backs a proposal');
 
 select pg_temp.expect_state(
   $$select * from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
-    pg_temp.id_of('fiction'), '{"tone": "loud"}', 'style', 'test fiction')$$,
+    pg_temp.id_of('ana'), '{"tone": "loud"}', 'style', 'test ana')$$,
   'PT409', 'one test backs one proposal');
 
 select pg_temp.expect_state(
   $$select * from public.decide_persona_bible_proposal('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-    (select id from public.persona_bible_proposals), 'auto', '{"version": 1, "tone": "warm"}', '2026-11-01T00:00:00Z', 'test fiction', null)$$,
+    (select id from public.persona_bible_proposals), 'auto', '{"version": 1, "tone": "warm"}', '2026-11-01T00:00:00Z', 'test ana', null)$$,
   'PT412', 'a bible that changed since it was read is not overwritten');
 
 select pg_temp.expect_state(
@@ -188,7 +152,7 @@ select pg_temp.expect_state(
 
 select pg_temp.expect_value(
   $$select status || ':' || decided_by || ':' || applied_version from public.decide_persona_bible_proposal('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-    (select id from public.persona_bible_proposals), 'auto', '{"version": 1, "tone": "warm"}', '2026-12-01T00:00:00Z', 'test fiction',
+    (select id from public.persona_bible_proposals), 'auto', '{"version": 1, "tone": "warm"}', '2026-12-01T00:00:00Z', 'test ana',
     array['eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01']::uuid[])$$,
   'applied:auto:1', 'an applied proposal saves a bible version');
 
@@ -228,7 +192,7 @@ select pg_temp.expect_state(
   '42501', 'the owner cannot write proposals directly');
 
 select pg_temp.expect_state(
-  $$select * from public.decide_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('fiction'), true)$$,
+  $$select * from public.decide_persona_bible_proposal('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', gen_random_uuid(), 'owner', null, null, null, null)$$,
   '42501', 'a client cannot call the decision functions');
 
 reset role;

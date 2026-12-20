@@ -34,10 +34,10 @@ begin
 end;
 $$;
 
-insert into public.personas (id, user_id, name, is_real_person)
+insert into public.personas (id, user_id, name)
 values
-  ('dddddddd-dddd-dddd-dddd-dddddddddd11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Maya', false),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd12', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Other', false);
+  ('dddddddd-dddd-dddd-dddd-dddddddddd11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Maya'),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd12', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Other');
 
 select pg_temp.expect_state(
   $$select public.save_persona_pipeline(

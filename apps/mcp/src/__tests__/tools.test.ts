@@ -487,12 +487,12 @@ describe('MCP Tool Handlers', () => {
 
 describe('schema bounds', () => {
   it('CreatePersonaSchema accepts a persona without a photo', () => {
-    expect(CreatePersonaSchema.safeParse({ accounts: { youtube: ['acct-1'] }, isRealPerson: false, name: 'x' }).success).toBe(true);
+    expect(CreatePersonaSchema.safeParse({ accounts: { youtube: ['acct-1'] }, name: 'x' }).success).toBe(true);
   });
 
   it('CreatePersonaSchema rejects an empty name and an empty avatarPath', () => {
-    expect(CreatePersonaSchema.safeParse({ accounts: { youtube: ['acct-1'] }, isRealPerson: false, name: '' }).success).toBe(false);
-    expect(CreatePersonaSchema.safeParse({ accounts: { youtube: ['acct-1'] }, isRealPerson: false, name: 'x', avatarPath: '' }).success).toBe(false);
+    expect(CreatePersonaSchema.safeParse({ accounts: { youtube: ['acct-1'] }, name: '' }).success).toBe(false);
+    expect(CreatePersonaSchema.safeParse({ accounts: { youtube: ['acct-1'] }, name: 'x', avatarPath: '' }).success).toBe(false);
   });
 
   it('UpdatePersonaSchema requires a personaId and accepts a name alone', () => {
@@ -503,13 +503,12 @@ describe('schema bounds', () => {
   it('persona schemas drop the removed generation fields instead of forwarding them', () => {
     const created = CreatePersonaSchema.parse({
       accounts: { youtube: ['acct-1'] },
-      isRealPerson: false,
       name: 'x',
       voiceId: 'chatterbox:kokoro_am_michael',
       language: 'pt-BR',
       faceQuality: 'ok',
     });
-    expect(Object.keys(created).sort()).toEqual(['accounts', 'isRealPerson', 'name']);
+    expect(Object.keys(created).sort()).toEqual(['accounts', 'name']);
     const updated = UpdatePersonaSchema.parse({ personaId: 'p1', faceQuality: 'ultra' });
     expect(Object.keys(updated)).toEqual(['personaId']);
   });
@@ -527,7 +526,7 @@ describe('schema bounds', () => {
 
 describe('persona account binding', () => {
   it('CreatePersonaSchema rejects a persona with no bound account (issue #572)', () => {
-    const base = { name: 'X', isRealPerson: false };
+    const base = { name: 'X' };
     const missing = CreatePersonaSchema.safeParse(base);
     expect(missing.success).toBe(false);
     expect(JSON.stringify(missing.error?.issues)).toContain('"accounts"');
@@ -563,7 +562,6 @@ describe('handleLibraryCall message contracts', () => {
       CreatePersonaSchema.parse({
         accounts: { youtube: ['acct-1'] },
         name: 'Alex AI',
-        isRealPerson: false,
       })
     );
     expect(response.isError).toBe(true);

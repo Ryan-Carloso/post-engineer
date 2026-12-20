@@ -51,7 +51,7 @@ const TEST: ExperimentTest = ExperimentTestSchema.parse({
   result: { metric: 'retention', window: '7d', pairs: 10, label: 'clear', leader: 'b', pValue: 0.002, difference: 6.5, arms: { a: ARM, b: ARM } },
 });
 const BIBLE = { version: 1 as const, summary: 'Ana teaches money', tone: 'calm' };
-const FICTIONAL = { isRealPerson: false, bible: BIBLE, bibleUpdatedAt: '2026-12-05T00:00:00Z' };
+const PERSONA_ROW = { bible: BIBLE, bibleUpdatedAt: '2026-12-05T00:00:00Z' };
 const ROW: ProposalRow = {
   id: 'prop-1',
   persona_id: PERSONA,
@@ -70,7 +70,7 @@ const BODY = { personaId: PERSONA, experimentId: TEST_ID, changes: { exampleHook
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(loadProposalPersona).mockResolvedValue(FICTIONAL);
+  vi.mocked(loadProposalPersona).mockResolvedValue(PERSONA_ROW);
   vi.mocked(loadTest).mockResolvedValue(TEST);
   vi.mocked(insertProposal).mockResolvedValue({ kind: 'proposed', row: ROW });
   vi.mocked(testEvidencePostIds).mockResolvedValue(['post-1', 'post-2']);
@@ -91,7 +91,7 @@ describe('proposalReason', () => {
 });
 
 describe('proposeBibleChange', () => {
-  it('applies a list change backed by the test variable of a fictional persona at once as auto, citing the test posts', async () => {
+  it('applies a list change backed by the test variable at once as auto, citing the test posts', async () => {
     const result = await proposeBibleChange(SUPABASE, USER, BODY);
     expect(result).toMatchObject({ kind: 'proposed', proposal: { status: 'applied', decidedBy: 'auto', appliedVersion: 3, layer: 'style' } });
     expect(insertProposal).toHaveBeenCalledWith(SUPABASE, USER, {
@@ -105,7 +105,7 @@ describe('proposeBibleChange', () => {
       proposalId: 'prop-1',
       decidedBy: 'auto',
       bible: { ...BIBLE, exampleHooks: ['Why do you still pay rent?'] },
-      baseBibleUpdatedAt: FICTIONAL.bibleUpdatedAt,
+      baseBibleUpdatedAt: PERSONA_ROW.bibleUpdatedAt,
       reason: proposalReason(TEST),
       evidencePostIds: ['post-1', 'post-2'],
     });
@@ -135,7 +135,7 @@ describe('proposeBibleChange', () => {
     expect(decideProposal).not.toHaveBeenCalled();
   });
 
-  it('keeps a text change, a removal and a field the test variable does not back pending on a fictional persona', async () => {
+  it('keeps a text change, a removal and a field the test variable does not back pending', async () => {
     const thumbnail: ExperimentTest = { ...TEST, variable: 'thumbnail', metric: 'views_lift', thumbnailTag: 'face' };
     const cases: Array<{ changes: ProposalRow['changes']; test: ExperimentTest }> = [
       { changes: { tone: 'curious, opens with a question' }, test: TEST },
@@ -143,7 +143,7 @@ describe('proposeBibleChange', () => {
       { changes: { pillars: ['budget', 'debt'] }, test: TEST },
       { changes: { exampleHooks: ['Why do you still pay rent?'] }, test: thumbnail },
     ];
-    vi.mocked(loadProposalPersona).mockResolvedValue({ ...FICTIONAL, bible: { ...BIBLE, exampleHooks: ['old hook'], pillars: ['budget'] } });
+    vi.mocked(loadProposalPersona).mockResolvedValue({ ...PERSONA_ROW, bible: { ...BIBLE, exampleHooks: ['old hook'], pillars: ['budget'] } });
     for (const { changes, test } of cases) {
       vi.mocked(loadTest).mockResolvedValueOnce(test);
       vi.mocked(insertProposal).mockResolvedValueOnce({ kind: 'proposed', row: { ...ROW, changes } });
@@ -153,11 +153,6 @@ describe('proposeBibleChange', () => {
     expect(decideProposal).not.toHaveBeenCalled();
   });
 
-  it('keeps every change of a real-person persona pending', async () => {
-    vi.mocked(loadProposalPersona).mockResolvedValue({ ...FICTIONAL, isRealPerson: true });
-    expect(await proposeBibleChange(SUPABASE, USER, BODY)).toMatchObject({ kind: 'proposed', proposal: { status: 'pending' } });
-    expect(decideProposal).not.toHaveBeenCalled();
-  });
 
   it('leaves the proposal pending when the bible changed between the read and the save', async () => {
     vi.mocked(decideProposal).mockResolvedValue({ kind: 'bible_changed' });
@@ -181,7 +176,7 @@ describe('proposeBibleChange', () => {
   it('refuses a change over the bounds and one that would leave the bible empty', async () => {
     const crowded = { ...BODY, changes: { pillars: ['a', 'b', 'c', 'd'] } };
     expect(await proposeBibleChange(SUPABASE, USER, crowded)).toMatchObject({ kind: 'invalid', field: 'changes', message: expect.stringContaining('at most 3') });
-    vi.mocked(loadProposalPersona).mockResolvedValue({ ...FICTIONAL, bible: { version: 1, tone: 'calm' } });
+    vi.mocked(loadProposalPersona).mockResolvedValue({ ...PERSONA_ROW, bible: { version: 1, tone: 'calm' } });
     expect(await proposeBibleChange(SUPABASE, USER, { ...BODY, changes: { tone: null } })).toMatchObject({ kind: 'invalid', field: 'changes' });
     expect(insertProposal).not.toHaveBeenCalled();
   });
@@ -237,7 +232,7 @@ describe('approveProposal and rejectProposal', () => {
   });
 
   it('refuses to approve a change that no longer fits the bible', async () => {
-    vi.mocked(loadProposalPersona).mockResolvedValue({ ...FICTIONAL, bible: { version: 1, summary: 'only' } });
+    vi.mocked(loadProposalPersona).mockResolvedValue({ ...PERSONA_ROW, bible: { version: 1, summary: 'only' } });
     vi.mocked(loadProposal).mockResolvedValue({ ...ROW, changes: { summary: null } });
     expect(await approveProposal(SUPABASE, USER, 'prop-1')).toMatchObject({ kind: 'invalid' });
   });

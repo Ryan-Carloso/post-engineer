@@ -140,7 +140,7 @@ export async function proposeBibleChange(supabase: SupabaseClient, userId: strin
   if (inserted.kind === 'persona_not_found' || inserted.kind === 'test_used') return inserted;
   if (inserted.kind === 'test_not_eligible') return { kind: 'invalid', field: 'experimentId', message: NOT_ELIGIBLE };
   const pending: ProposeResult = { kind: 'proposed', proposal: proposalView(inserted.row, test, persona.bible) };
-  if (layer !== 'style' || persona.isRealPerson || !proposalAutoApplies(test.variable, body.changes)) return pending;
+  if (layer !== 'style' || !proposalAutoApplies(test.variable, body.changes)) return pending;
   const applied = await applyAs(supabase, userId, { row: inserted.row, test, persona, bible: merged.bible, decidedBy: 'auto' });
   return applied.kind === 'decided' ? { kind: 'proposed', proposal: applied.proposal } : pending;
 }

@@ -32,9 +32,6 @@ async function postHandler(request: Request, context: { params: Promise<{ id: st
   if (outcome.kind === 'ended') {
     return apiErrorResponse(409, errorMessage(ERROR_CODES.EXPERIMENT_ENDED), { route: ROUTE, code: ERROR_CODES.EXPERIMENT_ENDED, field: 'id' });
   }
-  if (outcome.kind === 'owner_only') {
-    return apiErrorResponse(403, errorMessage(ERROR_CODES.REAL_PERSON_OWNER_ONLY), { route: ROUTE, code: ERROR_CODES.REAL_PERSON_OWNER_ONLY, field: 'id' });
-  }
   return NextResponse.json({ success: true, test: outcome.test });
 }
 

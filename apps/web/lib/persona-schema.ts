@@ -3,7 +3,7 @@ import {
   parsePublishingAccountsField,
   type PersonaDefaultAccounts,
 } from './persona-publishing-accounts';
-import { AI_LABEL_FORM_VALUES, invalidAiLabelMessage, invalidRealPersonMessage } from './ai-label-form';
+import { AI_LABEL_FORM_VALUES, invalidAiLabelMessage } from './ai-label-form';
 import type { IdentityCard } from './contracts/persona-identity-card';
 import { parseIdentityCardField } from '@/app/api/persona/identity-card-field';
 import { readPhotoUploadField } from './persona-photo-field';
@@ -20,8 +20,6 @@ export const personaFormSchema = z.object({
   name: optionalText(z.string().trim().min(1)),
   aiLabel: optionalText(z.enum(AI_LABEL_FORM_VALUES)),
 });
-
-const RealPersonFieldSchema = z.enum(AI_LABEL_FORM_VALUES);
 
 const FIELD_ERRORS: Record<string, (value: unknown) => string> = {
   aiLabel: (value) => invalidAiLabelMessage(value),
@@ -42,7 +40,6 @@ export type ParsedPersonaForm = {
   values: {
     name: string;
     aiLabel: boolean | null;
-    isRealPerson: boolean;
     identityCard: IdentityCard | null;
     publishingAccounts: PersonaDefaultAccounts;
     pipelineTemplate: PipelineTemplateSlug;
@@ -64,13 +61,6 @@ export function parsePersonaForm(formData: FormData, mode?: PersonaFormMode): Pa
     return { ok: false, ...fieldError(parsed.error, entries) };
   }
   const values = parsed.data;
-
-  const rawRealPerson = formData.get('isRealPerson');
-  const isRealPerson = RealPersonFieldSchema.safeParse(rawRealPerson);
-  if (!isRealPerson.success) {
-    const error = rawRealPerson === null ? 'isRealPerson is required: true or false.' : invalidRealPersonMessage(rawRealPerson);
-    return { ok: false, error, field: 'isRealPerson' };
-  }
 
   const photo = readPhotoUploadField(formData);
   if (!photo.ok) {
@@ -113,7 +103,6 @@ export function parsePersonaForm(formData: FormData, mode?: PersonaFormMode): Pa
       values: {
         name: values.name,
         aiLabel: values.aiLabel === undefined ? null : values.aiLabel === 'true',
-        isRealPerson: isRealPerson.data === 'true',
         identityCard: identityCard.status === 'set' ? identityCard.card : null,
         publishingAccounts: binding.accounts,
         pipelineTemplate,

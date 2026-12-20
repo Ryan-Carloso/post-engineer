@@ -35,13 +35,11 @@ export type ProposalRow = z.infer<typeof ProposalRowSchema>;
 const PROPOSAL_COLUMNS = 'id, persona_id, experiment_id, changes, layer, status, reason, decided_by, applied_version, created_at, decided_at';
 
 const PersonaRowSchema = z.object({
-  is_real_person: z.boolean(),
   bible: z.unknown(),
   bible_updated_at: z.string().nullable(),
 });
 
 export interface ProposalPersona {
-  isRealPerson: boolean;
   bible: PersonaBible | null;
   bibleUpdatedAt: string | null;
 }
@@ -84,7 +82,7 @@ function singleRow(data: unknown, what: string): ProposalRow {
 export async function loadProposalPersona(supabase: SupabaseClient, userId: string, personaId: string): Promise<ProposalPersona | null> {
   const { data, error } = await supabase
     .from('personas')
-    .select('is_real_person, bible, bible_updated_at')
+    .select('bible, bible_updated_at')
     .eq('id', personaId)
     .eq('user_id', userId)
     .maybeSingle();
@@ -92,10 +90,10 @@ export async function loadProposalPersona(supabase: SupabaseClient, userId: stri
   if (data === null) return null;
   const row = PersonaRowSchema.safeParse(data);
   if (!row.success) throw new Error('proposal persona returned an unexpected shape');
-  if (row.data.bible === null) return { isRealPerson: row.data.is_real_person, bible: null, bibleUpdatedAt: row.data.bible_updated_at };
+  if (row.data.bible === null) return { bible: null, bibleUpdatedAt: row.data.bible_updated_at };
   const bible = parsePersonaBibleValue(row.data.bible, 'bible');
   if (!bible.ok) throw new Error(`the stored persona bible is invalid: ${bible.error}`);
-  return { isRealPerson: row.data.is_real_person, bible: bible.value, bibleUpdatedAt: row.data.bible_updated_at };
+  return { bible: bible.value, bibleUpdatedAt: row.data.bible_updated_at };
 }
 
 export async function insertProposal(

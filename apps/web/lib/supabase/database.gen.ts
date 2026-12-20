@@ -85,7 +85,7 @@ export interface Database {
         variant_b_description: string;
         thumbnail_tag: 'face' | 'expression' | 'text' | 'arrow' | 'xMark' | 'circle' | 'background' | null;
         target_per_variant: number;
-        status: 'queued' | 'awaiting_owner';
+        status: 'queued' | 'running' | 'finished' | 'stopped';
         queue_position: number;
         stopped_by: 'owner' | 'agent' | null;
         result: Json | null;
@@ -108,7 +108,7 @@ export interface Database {
         variant_b_description: string;
         thumbnail_tag?: 'face' | 'expression' | 'text' | 'arrow' | 'xMark' | 'circle' | 'background' | null;
         target_per_variant: number;
-        status: 'queued' | 'awaiting_owner';
+        status: 'queued' | 'running' | 'finished' | 'stopped';
         queue_position: number;
         stopped_by?: 'owner' | 'agent' | null;
         result?: Json | null;
@@ -131,7 +131,7 @@ export interface Database {
         variant_b_description?: string;
         thumbnail_tag?: 'face' | 'expression' | 'text' | 'arrow' | 'xMark' | 'circle' | 'background' | null;
         target_per_variant?: number;
-        status?: 'queued' | 'awaiting_owner';
+        status?: 'queued' | 'running' | 'finished' | 'stopped';
         queue_position?: number;
         stopped_by?: 'owner' | 'agent' | null;
         result?: Json | null;
@@ -606,7 +606,6 @@ export interface Database {
         ai_label: boolean;
         bible: Json | null;
         bible_updated_at: string | null;
-        is_real_person: boolean;
         };
         Insert: {
         id?: string;
@@ -619,7 +618,6 @@ export interface Database {
         ai_label?: boolean;
         bible?: Json | null;
         bible_updated_at?: string | null;
-        is_real_person: boolean;
         };
         Update: {
         id?: string;
@@ -632,7 +630,6 @@ export interface Database {
         ai_label?: boolean;
         bible?: Json | null;
         bible_updated_at?: string | null;
-        is_real_person?: boolean;
         };
         Relationships: [];
       };

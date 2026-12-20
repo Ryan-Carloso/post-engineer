@@ -90,12 +90,12 @@ describe('remote schemas reject local paths', () => {
 
   it('create_persona remote schema requires at least one bound account (issue #572)', () => {
     expect(CreatePersonaRemoteSchema.safeParse({ name: 'Ava' }).success).toBe(false);
-    expect(CreatePersonaRemoteSchema.safeParse({ name: 'Ava', isRealPerson: false, accounts: { youtube: [] } }).success).toBe(false);
-    expect(CreatePersonaRemoteSchema.safeParse({ name: 'Ava', isRealPerson: false, accounts: { youtube: ['UC-1'] } }).success).toBe(true);
+    expect(CreatePersonaRemoteSchema.safeParse({ name: 'Ava', accounts: { youtube: [] } }).success).toBe(false);
+    expect(CreatePersonaRemoteSchema.safeParse({ name: 'Ava', accounts: { youtube: ['UC-1'] } }).success).toBe(true);
   });
 
   it('persona remote schemas reject smuggled path fields', () => {
-    expect(CreatePersonaRemoteSchema.safeParse({ name: 'Ava', isRealPerson: false, accounts: { youtube: ['UC-1'] }, avatarPath: '/etc/passwd' }).success).toBe(false);
+    expect(CreatePersonaRemoteSchema.safeParse({ name: 'Ava', accounts: { youtube: ['UC-1'] }, avatarPath: '/etc/passwd' }).success).toBe(false);
     expect(UpdatePersonaRemoteSchema.safeParse({ personaId: 'p1', avatarPath: '/etc/passwd' }).success).toBe(false);
   });
 });
@@ -107,7 +107,7 @@ describe('remote smuggled paths are rejected before the handler, never read', ()
     try {
       const result = await mcpClient.callTool({
         name: 'personas_write',
-        arguments: { action: 'create', name: 'Ava', isRealPerson: false, accounts: { youtube: ['UC-1'] }, avatarPath: '/etc/passwd' },
+        arguments: { action: 'create', name: 'Ava', accounts: { youtube: ['UC-1'] }, avatarPath: '/etc/passwd' },
       });
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result.content)).toContain('avatarPath');

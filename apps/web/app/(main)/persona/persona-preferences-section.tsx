@@ -29,27 +29,6 @@ const PersonaAiLabelField = () => {
   );
 };
 
-const PersonaRealPersonField = () => {
-  const isRealPerson = usePersonaStore((s) => s.isRealPerson);
-  const { t } = useI18n();
-  return (
-    <SectionHeader
-      title={t('personas.realPersonLabel')}
-      titleAs="label"
-      htmlFor="persona-real-person"
-      description={t('personas.realPersonHint')}
-      actions={
-        <Switch
-          id="persona-real-person"
-          data-testid="persona-real-person"
-          checked={isRealPerson}
-          onCheckedChange={(checked) => usePersonaStore.getState().setIsRealPerson(checked)}
-          className="mt-0.5"
-        />
-      }
-    />
-  );
-};
 
 export function PersonaPreferencesSection() {
   const { t } = useI18n();
@@ -58,7 +37,6 @@ export function PersonaPreferencesSection() {
       <SectionDivider label={t('personas.preferencesLabel')} />
       <Card className="mt-4 space-y-5">
         <PersonaAiLabelField />
-        <PersonaRealPersonField />
       </Card>
     </section>
   );

@@ -20,8 +20,8 @@ alter table public.video_scripts drop constraint video_scripts_status_check;
 alter table public.video_scripts rename column release_note to review_note;
 alter table public.video_scripts rename constraint video_scripts_release_note_check to video_scripts_review_note_check;
 
-insert into public.personas (id, user_id, name, is_real_person)
-values ('dddddddd-dddd-dddd-dddd-dddddddddd46', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Maya', false);
+insert into public.personas (id, user_id, name)
+values ('dddddddd-dddd-dddd-dddd-dddddddddd46', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Maya');
 
 insert into public.schedules (id, user_id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, times)
 values ('46000000-0000-0000-0000-0000000000cc', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', null, array['youtube'], array['yt-1'], '{}', '{}', '{}', '{}');

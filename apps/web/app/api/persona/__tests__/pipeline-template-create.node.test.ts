@@ -154,7 +154,6 @@ function signIn(auth: Record<string, unknown>): void {
 function createRequest(fields: Record<string, string> = {}): Request {
   const form = new FormData();
   form.set('name', 'Projeto Europa');
-  form.set('isRealPerson', 'false');
   form.set('publishingAccounts', JSON.stringify({ youtube: ['acct-1'] }));
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
   return new Request('http://localhost/api/persona', { method: 'POST', body: form });

@@ -5,14 +5,10 @@ import {
   PersonaBibleProposalResponseSchema,
   type PersonaBibleProposal,
 } from './contracts/persona-bible';
-import { ExperimentTestSchema, ListExperimentTestsResponseSchema, type ExperimentTest } from './contracts/experiment-tests';
 import { HttpStatusError } from './errors';
 import { PERSONA_BIBLE_QUERY_KEY, PERSONA_BIBLE_VERSIONS_QUERY_KEY, PERSONA_BIBLE_WRITE_KEY } from './persona-bible-api';
 
 const PERSONA_BIBLE_PROPOSALS_QUERY_KEY = 'persona-bible-proposals';
-const PERSONA_TESTS_AWAITING_QUERY_KEY = 'persona-tests-awaiting-owner';
-
-const DecidedTestResponseSchema = z.object({ success: z.literal(true), test: ExperimentTestSchema });
 
 export interface OwnerDecision {
   id: string;
@@ -32,22 +28,10 @@ async function fetchProposals(personaId: string): Promise<PersonaBibleProposal[]
   return (await readJson(response, ListPersonaBibleProposalsResponseSchema, 'Bible proposals request')).proposals;
 }
 
-async function fetchAwaitingTests(personaId: string): Promise<ExperimentTest[]> {
-  const response = await fetch(`/api/experiments/tests?personaId=${encodeURIComponent(personaId)}`);
-  const tests = (await readJson(response, ListExperimentTestsResponseSchema, 'Persona tests request')).tests;
-  return tests.filter((test) => test.status === 'awaiting_owner');
-}
-
 async function postProposalDecision(decision: OwnerDecision): Promise<PersonaBibleProposal> {
   const action = decision.approve ? 'approve' : 'reject';
   const response = await fetch(`/api/persona/bible/proposals/${encodeURIComponent(decision.id)}/${action}`, { method: 'POST' });
   return (await readJson(response, PersonaBibleProposalResponseSchema, `Bible proposal ${action}`)).proposal;
-}
-
-async function postTestDecision(decision: OwnerDecision): Promise<ExperimentTest> {
-  const action = decision.approve ? 'approve' : 'reject';
-  const response = await fetch(`/api/experiments/tests/${encodeURIComponent(decision.id)}/${action}`, { method: 'POST' });
-  return (await readJson(response, DecidedTestResponseSchema, `Test ${action}`)).test;
 }
 
 export function usePersonaBibleProposalsQuery(personaId: string) {
@@ -58,19 +42,11 @@ export function usePersonaBibleProposalsQuery(personaId: string) {
   });
 }
 
-export function usePersonaTestsAwaitingQuery(personaId: string) {
-  return useQuery({
-    queryKey: [PERSONA_TESTS_AWAITING_QUERY_KEY, personaId],
-    queryFn: () => fetchAwaitingTests(personaId),
-    staleTime: 30_000,
-  });
-}
-
 function useOptimisticDecision<T extends { id: string }, R>(personaId: string, listKey: string, post: (decision: OwnerDecision) => Promise<R>, onApplied: () => void) {
   const queryClient = useQueryClient();
   const key = [listKey, personaId];
   return useMutation<R, Error, OwnerDecision, { snapshot: T[] | undefined }>({
-    mutationKey: listKey === PERSONA_BIBLE_PROPOSALS_QUERY_KEY ? [PERSONA_BIBLE_WRITE_KEY, personaId, 'proposal'] : [listKey, personaId, 'decide'],
+    mutationKey: [PERSONA_BIBLE_WRITE_KEY, personaId, 'proposal'],
     mutationFn: post,
     onMutate: async (decision) => {
       await queryClient.cancelQueries({ queryKey: key });
@@ -96,6 +72,3 @@ export function useDecideProposalMutation(personaId: string) {
   });
 }
 
-export function useDecideTestMutation(personaId: string) {
-  return useOptimisticDecision<ExperimentTest, ExperimentTest>(personaId, PERSONA_TESTS_AWAITING_QUERY_KEY, postTestDecision, () => undefined);
-}

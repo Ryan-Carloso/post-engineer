@@ -39,32 +39,8 @@ const PROPOSAL = {
   ],
   test: { id: TEST_ID, hypothesis: 'Questions keep viewers', label: 'clear', winner: 'Question', pairs: 10, postsA: 10, postsB: 10, difference: 6.5 },
 };
-const AWAITING_ID = '55555555-5555-4555-8555-555555555555';
-const AWAITING = {
-  id: AWAITING_ID,
-  personaId: PERSONA_ID,
-  provider: 'youtube',
-  accountId: 'UC-ana',
-  variable: 'hook',
-  metric: 'retention',
-  hypothesis: 'A cold open keeps viewers',
-  variantA: { name: 'Cold open', description: 'Start mid-action' },
-  variantB: { name: 'Intro', description: 'Start with an intro' },
-  thumbnailTag: null,
-  targetPerVariant: 10,
-  status: 'awaiting_owner',
-  stoppedBy: null,
-  queuePosition: 3,
-  createdAt: '2026-12-11T00:00:00Z',
-  startedAt: null,
-  endedAt: null,
-  result: null,
-};
-const RUNNING = { ...AWAITING, id: '66666666-6666-4666-8666-666666666666', status: 'running', startedAt: '2026-12-11T00:00:00Z' };
-
 interface Handlers {
   proposals?: () => Response;
-  tests?: () => Response;
   decide?: (url: string) => Response | Promise<Response>;
 }
 
@@ -80,7 +56,7 @@ function stubFetch(handlers: Handlers): void {
         return (await handlers.decide?.(url)) ?? Response.json({ success: false }, { status: 500 });
       }
       if (url.startsWith('/api/persona/bible/proposals')) return handlers.proposals?.() ?? Response.json({ success: true, proposals: [PROPOSAL] });
-      return handlers.tests?.() ?? Response.json({ success: true, tests: [AWAITING, RUNNING] });
+      return Response.json({ success: false }, { status: 500 });
     }),
   );
 }
@@ -151,22 +127,4 @@ describe('PersonaBibleProposals', () => {
     expect(await screen.findByText(copy.proposalsLoadError)).toBeInTheDocument();
   });
 
-  it('lists only the tests awaiting the owner and approves one', async () => {
-    stubFetch({ decide: () => Response.json({ success: true, test: { ...AWAITING, status: 'queued' } }) });
-    renderProposals();
-    const item = await screen.findByTestId(`persona-test-awaiting-${AWAITING_ID}`);
-    expect(within(item).getByText('A cold open keeps viewers')).toBeInTheDocument();
-    expect(within(item).getByText('A: Cold open · B: Intro · 10 posts per variant')).toBeInTheDocument();
-    expect(screen.queryByTestId(`persona-test-awaiting-${RUNNING.id}`)).not.toBeInTheDocument();
-    fireEvent.click(within(item).getByTestId(`persona-test-awaiting-${AWAITING_ID}-approve`));
-    fireEvent.click(screen.getByTestId(`persona-test-awaiting-${AWAITING_ID}-confirm`));
-    await waitFor(() => expect(posted).toEqual([`/api/experiments/tests/${AWAITING_ID}/approve`]));
-  });
-
-  it('hides the tests block when nothing waits', async () => {
-    stubFetch({ tests: () => Response.json({ success: true, tests: [RUNNING] }) });
-    renderProposals();
-    await screen.findByTestId(`persona-bible-proposal-${PROPOSAL_ID}`);
-    expect(screen.queryByTestId('persona-tests-awaiting')).not.toBeInTheDocument();
-  });
 });

@@ -153,7 +153,6 @@ export const useUploadStore = create<UploadFormState>()(
 interface PersonaFormState {
   name: string;
   aiLabel: boolean;
-  isRealPerson: boolean;
   photo: File | null;
   storedPhotoUrl: string | null;
   result: CreatePersonaResult | null;
@@ -174,7 +173,6 @@ interface PersonaFormState {
   setLoadedPublishingAccounts: (accounts: PersonaDefaultAccounts) => void;
   setName: (value: string) => void;
   setAiLabel: (value: boolean) => void;
-  setIsRealPerson: (value: boolean) => void;
   setPhoto: (file: File | null) => void;
   setStoredPhotoUrl: (url: string | null) => void;
   setResult: (result: CreatePersonaResult | null) => void;
@@ -186,7 +184,6 @@ interface PersonaFormState {
 const initialPersonaState = {
   name: '',
   aiLabel: false,
-  isRealPerson: false,
   photo: null,
   storedPhotoUrl: null,
   result: null,
@@ -204,7 +201,6 @@ export const usePersonaStore = create<PersonaFormState>()(
     ...initialPersonaState,
     setName: (name) => set({ name }),
     setAiLabel: (aiLabel) => set({ aiLabel }),
-    setIsRealPerson: (isRealPerson) => set({ isRealPerson }),
     setPhoto: (photo) => set({ photo }),
     setStoredPhotoUrl: (storedPhotoUrl) => set({ storedPhotoUrl }),
     setResult: (result) => set({ result }),
@@ -227,7 +223,6 @@ export const usePersonaStore = create<PersonaFormState>()(
       formData.append('name', s.name.trim());
       formData.append('publishingAccounts', JSON.stringify(s.publishingAccounts));
       formData.append('aiLabel', String(s.aiLabel));
-      formData.append('isRealPerson', String(s.isRealPerson));
       formData.append('pipelineTemplate', PIPELINE_DEFAULT_SLUG);
       if (s.photo) formData.append('photo', s.photo);
       const identityCard = identityCardFormValue(s.identityCardDraft, s.identityCardLoaded);
@@ -239,7 +234,6 @@ export const usePersonaStore = create<PersonaFormState>()(
       const formData = new FormData();
       formData.append('name', s.name.trim());
       formData.append('aiLabel', String(s.aiLabel));
-      formData.append('isRealPerson', String(s.isRealPerson));
       if (s.photo) formData.append('photo', s.photo);
       const identityCard = identityCardFormValue(s.identityCardDraft, s.identityCardLoaded);
       if (identityCard !== null) formData.append('identityCard', identityCard);

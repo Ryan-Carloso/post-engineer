@@ -29,7 +29,7 @@ describe('usePersonaStore', () => {
     const formData = usePersonaStore.getState().buildPersonaFormData();
     expect(formData.get('name')).toBe('Ana');
     expect(formData.has('photo')).toBe(false);
-    expect([...formData.keys()].sort()).toEqual(['aiLabel', 'isRealPerson', 'name', 'pipelineTemplate', 'publishingAccounts']);
+    expect([...formData.keys()].sort()).toEqual(['aiLabel', 'name', 'pipelineTemplate', 'publishingAccounts']);
   });
 
   it('sends the default pipeline template explicitly on create', () => {

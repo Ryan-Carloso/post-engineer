@@ -22,7 +22,6 @@ import {
 import { readBoundedText } from '@/lib/oauth/dcr-limits';
 import { loadPersonaBible } from '@/lib/persona-bible-store';
 import { savePersonaBibleVersion } from '@/lib/persona-bible-versions-store';
-import { refuseAgentBibleWriteOnRealPerson } from '@/lib/real-person-gate';
 
 const GET_ROUTE = 'GET /api/persona/bible';
 const PUT_ROUTE = 'PUT /api/persona/bible';
@@ -113,10 +112,6 @@ async function putHandler(request: Request): Promise<NextResponse> {
   if (body instanceof NextResponse) return body;
   const personaId = checkPersonaId(caller, body.personaId, PUT_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
-  if (caller.author === 'agent') {
-    const refused = await refuseAgentBibleWriteOnRealPerson(caller.userId, personaId, PUT_ROUTE);
-    if (refused) return refused;
-  }
 
   const saved = await savePersonaBibleVersion(
     { personaId, userId: caller.userId, bible: body.bible, author: caller.author, reason: body.reason, restoredFrom: null },

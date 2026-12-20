@@ -8,7 +8,6 @@ function values(overrides: Partial<ParsedPersonaForm['values']> = {}): ParsedPer
   return {
     name: '  Maria  ',
     aiLabel: null,
-    isRealPerson: false,
     identityCard: null,
     publishingAccounts: emptyPersonaDefaultAccounts(),
     pipelineTemplate: 'default',
@@ -27,14 +26,10 @@ describe('buildPersonaInsertRow', () => {
       name: 'Maria',
       photo_path: 'u1/p1/photo.png',
       identity_card: null,
-      is_real_person: false,
       ai_label: false,
     });
   });
 
-  it('stores the real-person flag the form carried', () => {
-    expect(buildPersonaInsertRow({ ...base, values: values({ isRealPerson: true }) }).is_real_person).toBe(true);
-  });
 
   it('stores null when the persona has no card', () => {
     expect(buildPersonaInsertRow({ ...base, values: values() }).identity_card).toBeNull();

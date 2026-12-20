@@ -47,7 +47,6 @@ function apiResponse(url: string): Response {
           name: 'Maria',
           createdAt: '2026-01-01T00:00:00Z',
           aiLabel: false,
-          isRealPerson: false,
           boundAccounts: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [] },
         },
       ],

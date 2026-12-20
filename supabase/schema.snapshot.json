@@ -64,12 +64,6 @@
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
-                },
-                {
-                    "name": "is_real_person",
-                    "type": "boolean",
-                    "default": null,
-                    "notNull": true
                 }
             ],
             "policies": {
@@ -405,11 +399,11 @@
                 "experiments_pkey": "PRIMARY KEY (id)",
                 "experiments_metric_check": "CHECK ((metric = ANY (ARRAY['retention'::text, 'views_lift'::text])))",
                 "experiments_result_check": "CHECK (((result IS NOT NULL) = (status = 'finished'::text)))",
-                "experiments_status_check": "CHECK ((status = ANY (ARRAY['queued'::text, 'awaiting_owner'::text, 'running'::text, 'finished'::text, 'stopped'::text])))",
+                "experiments_status_check": "CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'finished'::text, 'stopped'::text])))",
                 "experiments_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
                 "experiments_provider_check": "CHECK ((provider = 'youtube'::text))",
                 "experiments_variable_check": "CHECK ((variable = ANY (ARRAY['hook'::text, 'thumbnail'::text, 'title'::text])))",
-                "experiments_lifecycle_check": "CHECK ((((status = ANY (ARRAY['queued'::text, 'awaiting_owner'::text])) AND (started_at IS NULL) AND (ended_at IS NULL)) OR ((status = 'running'::text) AND (started_at IS NOT NULL) AND (ended_at IS NULL)) OR ((status = 'finished'::text) AND (started_at IS NOT NULL) AND (ended_at IS NOT NULL)) OR ((status = 'stopped'::text) AND (ended_at IS NOT NULL))))",
+                "experiments_lifecycle_check": "CHECK ((((status = 'queued'::text) AND (started_at IS NULL) AND (ended_at IS NULL)) OR ((status = 'running'::text) AND (started_at IS NOT NULL) AND (ended_at IS NULL)) OR ((status = 'finished'::text) AND (started_at IS NOT NULL) AND (ended_at IS NOT NULL)) OR ((status = 'stopped'::text) AND (ended_at IS NOT NULL))))",
                 "experiments_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "experiments_account_id_check": "CHECK (((char_length(btrim(account_id)) >= 1) AND (char_length(btrim(account_id)) <= 200)))",
                 "experiments_hypothesis_check": "CHECK (((char_length(btrim(hypothesis)) >= 1) AND (char_length(btrim(hypothesis)) <= 300)))",

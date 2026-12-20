@@ -108,12 +108,6 @@
     },
     "POST /api/persona/bible/proposals/[id]/reject": {
       "kind": "bearer-rejected"
-    },
-    "POST /api/experiments/tests/[id]/approve": {
-      "kind": "bearer-rejected"
-    },
-    "POST /api/experiments/tests/[id]/reject": {
-      "kind": "bearer-rejected"
     }
   }
 }

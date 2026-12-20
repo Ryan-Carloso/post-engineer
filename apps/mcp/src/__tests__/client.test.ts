@@ -50,14 +50,14 @@ describe('PostEngineerClient', () => {
       text: async () => JSON.stringify({ success: true, personaId: 'persona-123' }),
     });
 
-    const result = await client.createPersona({ accounts: { youtube: ['acct-1'] }, name: 'No Photo', isRealPerson: false });
+    const result = await client.createPersona({ accounts: { youtube: ['acct-1'] }, name: 'No Photo' });
 
     expect(global.fetch).toHaveBeenCalledWith(`${baseUrl}/api/persona`, expect.objectContaining({ method: 'POST' }));
     const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
     expect(formData.get('name')).toBe('No Photo');
     expect(JSON.parse(String(formData.get('publishingAccounts')))).toEqual({ youtube: ['acct-1'] });
     expect(formData.has('photo')).toBe(false);
-    expect([...formData.keys()].sort()).toEqual(['aiLabel', 'isRealPerson', 'name', 'publishingAccounts']);
+    expect([...formData.keys()].sort()).toEqual(['aiLabel', 'name', 'publishingAccounts']);
     expect(result).toEqual({ success: true, personaId: 'persona-123' });
   });
 
@@ -67,7 +67,7 @@ describe('PostEngineerClient', () => {
       status: 200,
       text: async () => JSON.stringify({ success: true }),
     });
-    await expect(client.createPersona({ accounts: { youtube: ['acct-1'] }, name: 'X', isRealPerson: false })).rejects.toThrow(
+    await expect(client.createPersona({ accounts: { youtube: ['acct-1'] }, name: 'X' })).rejects.toThrow(
       'Malformed response from POST /api/persona',
     );
   });
@@ -89,8 +89,8 @@ describe('PostEngineerClient', () => {
     const mockList = {
       authenticated: true,
       personas: [
-        { id: 'p1', name: 'Persona 1', createdAt: '2026-01-01T00:00:00Z', aiLabel: false, isRealPerson: false, boundAccounts: emptyAccounts },
-        { id: 'p2', name: 'Persona 2', createdAt: '2026-01-02T00:00:00Z', aiLabel: false, isRealPerson: false, boundAccounts: emptyAccounts },
+        { id: 'p1', name: 'Persona 1', createdAt: '2026-01-01T00:00:00Z', aiLabel: false, boundAccounts: emptyAccounts },
+        { id: 'p2', name: 'Persona 2', createdAt: '2026-01-02T00:00:00Z', aiLabel: false, boundAccounts: emptyAccounts },
       ],
     };
 

@@ -226,9 +226,9 @@ describe('prompt kinds', () => {
 
 describe('persona create pipelineTemplate', () => {
   it('accepts catalog slugs optionally and rejects unknown slugs', () => {
-    expect(PE.CreatePersonaBodySchema.parse({ name: 'x', isRealPerson: 'false' }).pipelineTemplate).toBeUndefined();
-    expect(PE.CreatePersonaBodySchema.parse({ name: 'x', isRealPerson: 'false', pipelineTemplate: 'default' }).pipelineTemplate).toBe('default');
-    expect(() => PE.CreatePersonaBodySchema.parse({ name: 'x', isRealPerson: 'false', pipelineTemplate: 'auto' })).toThrow();
-    expect(() => PE.CreatePersonaBodySchema.parse({ name: 'x', isRealPerson: 'false', pipelineTemplate: 'bogus' })).toThrow();
+    expect(PE.CreatePersonaBodySchema.parse({ name: 'x' }).pipelineTemplate).toBeUndefined();
+    expect(PE.CreatePersonaBodySchema.parse({ name: 'x', pipelineTemplate: 'default' }).pipelineTemplate).toBe('default');
+    expect(() => PE.CreatePersonaBodySchema.parse({ name: 'x', pipelineTemplate: 'auto' })).toThrow();
+    expect(() => PE.CreatePersonaBodySchema.parse({ name: 'x', pipelineTemplate: 'bogus' })).toThrow();
   });
 });

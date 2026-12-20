@@ -85,10 +85,9 @@ describe('decideProposal', () => {
 });
 
 describe('reads', () => {
-  it('loads the persona flag and its validated bible', async () => {
-    const { supabase } = client({}, () => ({ data: { is_real_person: true, bible: { version: 1, tone: 'calm' }, bible_updated_at: '2026-12-01T00:00:00Z' } }));
+  it('loads the validated bible', async () => {
+    const { supabase } = client({}, () => ({ data: { bible: { version: 1, tone: 'calm' }, bible_updated_at: '2026-12-01T00:00:00Z' } }));
     await expect(loadProposalPersona(supabase, 'u', 'persona-1')).resolves.toEqual({
-      isRealPerson: true,
       bible: { version: 1, tone: 'calm' },
       bibleUpdatedAt: '2026-12-01T00:00:00Z',
     });
@@ -96,7 +95,7 @@ describe('reads', () => {
 
   it('answers null for an unknown persona and throws on a broken stored bible', async () => {
     await expect(loadProposalPersona(client({}, () => ({ data: null })).supabase, 'u', 'p')).resolves.toBeNull();
-    const broken = client({}, () => ({ data: { is_real_person: false, bible: { version: 2 }, bible_updated_at: null } }));
+    const broken = client({}, () => ({ data: { bible: { version: 2 }, bible_updated_at: null } }));
     await expect(loadProposalPersona(broken.supabase, 'u', 'p')).rejects.toThrow('stored persona bible is invalid');
   });
 

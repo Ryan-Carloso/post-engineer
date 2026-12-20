@@ -88,7 +88,7 @@ GET    /api/persona/delete-preview                            get persona delete
 GET    /api/persona/bible                                     read a persona's bible (who the persona is, tone, pillars)
 PUT    /api/persona/bible                                     replace a persona's bible (null clears it; each save is a version)
 GET    /api/persona/bible/versions                            list a persona's saved bible versions, newest first (?personaId=, limit, before)
-POST   /api/persona/bible/proposals                           propose a bible change backed by a clear test (list items it backs apply at once on a fictional persona)
+POST   /api/persona/bible/proposals                           propose a bible change backed by a clear test (list items it backs apply at once)
 GET    /api/persona/context                                   read a persona's context pack (bible, memories, recent posts with metrics, thumbnail tags, spoken words and views lift)
 GET    /api/persona/memory                                    list a persona's shared memories (pinned first)
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
@@ -157,8 +157,7 @@ POST /api/live/pairing/exchange the local runner calls, the public
 GET /api/version, and the owner-only web routes: persona bible rollback
 (POST /api/persona/bible/rollback), the bible proposal review
 (GET /api/persona/bible/proposals, POST /api/persona/bible/proposals/{id}/approve
-and /reject) and the test approval of a real-person persona
-(POST /api/experiments/tests/{id}/approve and /reject).
+and /reject).
 
 ================================================================================
 SOCIAL ACCOUNTS

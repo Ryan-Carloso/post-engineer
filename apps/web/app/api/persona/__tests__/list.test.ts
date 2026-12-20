@@ -29,7 +29,6 @@ const PERSONAS = [
     photo_path: `${USER_ID}/foto.png`,
     avatar_url: null,
     created_at: '2026-08-29T00:00:00Z',
-    is_real_person: false,
   },
   {
     id: 'p-2',
@@ -37,7 +36,6 @@ const PERSONAS = [
     photo_path: null,
     avatar_url: 'data:image/png;base64,IA',
     created_at: '2026-08-29T01:00:00Z',
-    is_real_person: false,
   },
 ];
 
@@ -106,7 +104,6 @@ function mockSupabase(
       photo_path: string | null;
       avatar_url: string | null;
       created_at: string;
-      is_real_person: boolean;
     }>;
   } = {},
 ) {
@@ -222,7 +219,7 @@ describe('GET /api/persona/list', () => {
       avatarUrl: 'data:image/png;base64,IA',
     });
     expect(robo.photoUrl).toBeUndefined();
-    expect(Object.keys(ana).sort()).toEqual(['aiLabel', 'boundAccounts', 'createdAt', 'id', 'isRealPerson', 'name', 'photoUrl']);
+    expect(Object.keys(ana).sort()).toEqual(['aiLabel', 'boundAccounts', 'createdAt', 'id', 'name', 'photoUrl']);
   });
 
   it('returns the bound publishing accounts per persona', async () => {
@@ -252,7 +249,6 @@ describe('GET /api/persona/list', () => {
           photo_path: null,
           avatar_url: null,
           created_at: '2026-08-29T00:00:00Z',
-          is_real_person: false,
         },
       ],
       bindings: [],
@@ -380,7 +376,6 @@ describe('GET /api/persona/list', () => {
           photo_path: sharedPath,
           avatar_url: null,
           created_at: '2026-08-29T00:00:00Z',
-          is_real_person: false,
         },
         {
           id: 'p-2',
@@ -388,7 +383,6 @@ describe('GET /api/persona/list', () => {
           photo_path: sharedPath,
           avatar_url: null,
           created_at: '2026-08-29T01:00:00Z',
-          is_real_person: false,
         },
       ],
       bindings: [],
@@ -437,7 +431,6 @@ describe('GET /api/persona/list', () => {
                     photo_path: photoPath,
                     avatar_url: null,
                     created_at: '2026-08-29T00:00:00Z',
-                    is_real_person: false,
                   },
                 ],
                 error: null,

@@ -1,11 +1,10 @@
-import { invalidAiLabelMessage, invalidRealPersonMessage, parseAiLabelFormValue } from '@/lib/ai-label-form';
+import { invalidAiLabelMessage, parseAiLabelFormValue } from '@/lib/ai-label-form';
 import { readPhotoUploadField } from '@/lib/persona-photo-field';
 import { parseIdentityCardField, type IdentityCardField } from './identity-card-field';
 
 export interface PersonaPatchBody {
   name: string | null;
   aiLabel: boolean | null;
-  isRealPerson: boolean | null;
   photoUploadId: string | null;
   identityCard: IdentityCardField;
 }
@@ -34,19 +33,10 @@ export async function parsePatchBody(request: Request): Promise<ParsePatchResult
     return { ok: false, error: invalidAiLabelMessage(rawAiLabel), logMessage: 'Invalid aiLabel. Use true or false.' };
   }
 
-  const rawRealPerson = formData.get('isRealPerson');
-  const isRealPerson = parseAiLabelFormValue(typeof rawRealPerson === 'string' ? rawRealPerson : null);
-  if (!isRealPerson.ok) {
-    return { ok: false, error: invalidRealPersonMessage(rawRealPerson), logMessage: 'Invalid isRealPerson. Use true or false.' };
-  }
-
   const identityCard = parseIdentityCardField(formData.get('identityCard'));
   if (identityCard.status === 'invalid') {
     return { ok: false, error: identityCard.error };
   }
 
-  return {
-    ok: true,
-    value: { name, aiLabel: aiLabel.value, isRealPerson: isRealPerson.value, photoUploadId: photo.uploadId, identityCard },
-  };
+  return { ok: true, value: { name, aiLabel: aiLabel.value, photoUploadId: photo.uploadId, identityCard } };
 }

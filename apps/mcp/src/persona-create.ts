@@ -9,7 +9,6 @@ export const CreatePersonaShape = {
   name: z.string().min(1, 'Name is required').describe('Name of the persona'),
   ...PersonaAvatarFields,
   aiLabel: z.boolean().optional().describe('Label this persona\'s videos AI-generated when publishing.'),
-  isRealPerson: z.boolean().describe('Real person: owner approves tests and bible changes.'),
   identityCard: IdentityCardField.nullable().optional().describe('create: null/omitted = no card. update: null removes, omitted keeps.'),
   pipelineTemplate: PipelineTemplateSlugSchema.optional().describe('Pipeline template: default. Omitted: default.'),
   accounts: createPersonaAccountsField,

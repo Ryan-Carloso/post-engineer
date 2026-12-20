@@ -421,7 +421,6 @@ describe('prompts write actions', () => {
           name: 'Ana',
           createdAt: '2026-11-24T10:00:00Z',
           aiLabel: false,
-          isRealPerson: false,
           boundAccounts: {
             youtube: [],
             instagram: [],

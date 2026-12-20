@@ -4,14 +4,7 @@ import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import type { PersonaBibleField, PersonaBibleLayer, PersonaBibleProposal, PersonaBibleProposalField } from '@/lib/contracts/persona-bible';
-import type { ExperimentTest } from '@/lib/contracts/experiment-tests';
-import {
-  useDecideProposalMutation,
-  useDecideTestMutation,
-  usePersonaBibleProposalsQuery,
-  usePersonaTestsAwaitingQuery,
-  type OwnerDecision,
-} from '@/lib/persona-bible-proposals-api';
+import { useDecideProposalMutation, usePersonaBibleProposalsQuery, type OwnerDecision } from '@/lib/persona-bible-proposals-api';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
 
@@ -122,18 +115,6 @@ function ProposalItem({ proposal, controls }: { proposal: PersonaBibleProposal; 
   );
 }
 
-function TestItem({ test, controls }: { test: ExperimentTest; controls: React.ReactNode }) {
-  const { t } = useI18n();
-  return (
-    <li className="rounded-xl border border-line p-3" data-testid={`persona-test-awaiting-${test.id}`}>
-      <p className="text-sm font-semibold text-ink">{test.hypothesis}</p>
-      <p className="mt-1 text-xs text-muted-text">
-        {t('personaBible.testVariants', { a: test.variantA.name, b: test.variantB.name, count: String(test.targetPerVariant) })}
-      </p>
-      {controls}
-    </li>
-  );
-}
 
 function useDecisionState() {
   const [confirming, setConfirming] = useState<OwnerDecision | null>(null);
@@ -144,16 +125,13 @@ function useDecisionState() {
 export function PersonaBibleProposals({ personaId, draftDirty }: { personaId: string; draftDirty: boolean }) {
   const { t } = useI18n();
   const proposals = usePersonaBibleProposalsQuery(personaId);
-  const tests = usePersonaTestsAwaitingQuery(personaId);
   const decideProposal = useDecideProposalMutation(personaId);
-  const decideTest = useDecideTestMutation(personaId);
   const proposalState = useDecisionState();
-  const testState = useDecisionState();
 
-  const run = (mutation: typeof decideProposal | typeof decideTest, state: ReturnType<typeof useDecisionState>, decision: OwnerDecision) => {
+  const run = (state: ReturnType<typeof useDecisionState>, decision: OwnerDecision) => {
     state.setConfirming(null);
     state.setFailed(false);
-    mutation.mutate(decision, { onError: () => state.setFailed(true) });
+    decideProposal.mutate(decision, { onError: () => state.setFailed(true) });
   };
 
   return (
@@ -185,7 +163,7 @@ export function PersonaBibleProposals({ personaId, draftDirty }: { personaId: st
                     busy={decideProposal.isPending || draftDirty}
                     confirmKeys={{ approve: 'personaBible.proposalConfirmApprove', reject: 'personaBible.proposalConfirmReject' }}
                     onAsk={proposalState.setConfirming}
-                    onConfirm={(decision) => run(decideProposal, proposalState, decision)}
+                    onConfirm={(decision) => run(proposalState, decision)}
                   />
                 }
               />
@@ -194,35 +172,6 @@ export function PersonaBibleProposals({ personaId, draftDirty }: { personaId: st
         ) : null}
         {proposalState.failed ? <InlineFieldError message={t('personaBible.decisionError')} /> : null}
       </div>
-      {tests.data !== undefined && tests.data.length > 0 ? (
-        <div className="space-y-3" data-testid="persona-tests-awaiting">
-          <div>
-            <h3 className="text-sm font-semibold text-ink">{t('personaBible.testsAwaitingTitle')}</h3>
-            <p className="text-xs text-muted-text">{t('personaBible.testsAwaitingNote')}</p>
-          </div>
-          <ol className="space-y-2">
-            {tests.data.map((test) => (
-              <TestItem
-                key={test.id}
-                test={test}
-                controls={
-                  <DecisionControls
-                    id={test.id}
-                    testId={`persona-test-awaiting-${test.id}`}
-                    confirming={testState.confirming}
-                    busy={decideTest.isPending}
-                    confirmKeys={{ approve: 'personaBible.testConfirmApprove', reject: 'personaBible.testConfirmReject' }}
-                    onAsk={testState.setConfirming}
-                    onConfirm={(decision) => run(decideTest, testState, decision)}
-                  />
-                }
-              />
-            ))}
-          </ol>
-        </div>
-      ) : null}
-      {tests.isError ? <InlineFieldError message={t('personaBible.testsAwaitingLoadError')} /> : null}
-      {testState.failed ? <InlineFieldError message={t('personaBible.decisionError')} /> : null}
     </div>
   );
 }

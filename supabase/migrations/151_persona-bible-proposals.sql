@@ -1,9 +1,3 @@
-alter table public.personas add column if not exists is_real_person boolean;
-
-update public.personas set is_real_person = false where is_real_person is null;
-
-alter table public.personas alter column is_real_person set not null;
-
 create table if not exists public.persona_bible_proposals (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,
@@ -64,74 +58,6 @@ revoke all on table public.persona_bible_proposals from public;
 revoke all on table public.persona_bible_proposals from anon;
 revoke all on table public.persona_bible_proposals from authenticated;
 grant select on table public.persona_bible_proposals to authenticated;
-
-create or replace function public.experiments_owner_gate()
-returns trigger
-language plpgsql
-volatile
-set search_path = public
-as $$
-begin
-  if tg_op = 'INSERT' then
-    if new.status = 'queued' and exists (
-      select 1 from public.personas p where p.id = new.persona_id and p.is_real_person
-    ) then
-      new.status := 'awaiting_owner';
-    end if;
-    return new;
-  end if;
-  if old.status = 'running' and new.status = 'stopped' and new.stopped_by = 'agent' and exists (
-    select 1 from public.personas p where p.id = new.persona_id and p.is_real_person
-  ) then
-    raise exception 'only the owner can stop a running test of a real-person persona' using errcode = 'PT403';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists experiments_owner_gate_insert on public.experiments;
-create trigger experiments_owner_gate_insert
-  before insert on public.experiments
-  for each row execute function public.experiments_owner_gate();
-
-drop trigger if exists experiments_owner_gate_update on public.experiments;
-create trigger experiments_owner_gate_update
-  before update on public.experiments
-  for each row execute function public.experiments_owner_gate();
-
-create or replace function public.decide_experiment(p_user_id uuid, p_experiment_id uuid, p_approve boolean)
-returns setof public.experiments
-language plpgsql
-volatile
-security definer
-set search_path = public
-as $$
-declare
-  v_experiment public.experiments%rowtype;
-begin
-  if p_approve is null then
-    raise exception 'approve must be true or false' using errcode = 'PT400';
-  end if;
-  select * into v_experiment from public.experiments e
-  where e.id = p_experiment_id and e.user_id = p_user_id
-  for update;
-  if not found then
-    raise exception 'test not found' using errcode = 'PT404';
-  end if;
-  if v_experiment.status <> 'awaiting_owner' then
-    raise exception 'the test is not awaiting the owner' using errcode = 'PT409';
-  end if;
-  if p_approve then
-    update public.experiments set status = 'queued' where id = p_experiment_id;
-    perform public.experiment_start_next(v_experiment.persona_id, v_experiment.provider, v_experiment.account_id);
-  else
-    update public.experiments
-       set status = 'stopped', stopped_by = 'owner', ended_at = now()
-     where id = p_experiment_id;
-  end if;
-  return query select * from public.experiments e where e.id = p_experiment_id;
-end;
-$$;
 
 create or replace function public.propose_persona_bible_change(
   p_user_id uuid,
@@ -236,17 +162,9 @@ begin
 end;
 $$;
 
-alter function public.decide_experiment(uuid, uuid, boolean) set statement_timeout = '30s';
 alter function public.propose_persona_bible_change(uuid, uuid, uuid, jsonb, text, text) set statement_timeout = '30s';
 alter function public.decide_persona_bible_proposal(uuid, uuid, text, jsonb, timestamptz, text, uuid[]) set statement_timeout = '30s';
 
-revoke execute on function public.experiments_owner_gate() from public;
-revoke execute on function public.experiments_owner_gate() from anon;
-revoke execute on function public.experiments_owner_gate() from authenticated;
-revoke execute on function public.decide_experiment(uuid, uuid, boolean) from public;
-revoke execute on function public.decide_experiment(uuid, uuid, boolean) from anon;
-revoke execute on function public.decide_experiment(uuid, uuid, boolean) from authenticated;
-grant execute on function public.decide_experiment(uuid, uuid, boolean) to service_role;
 revoke execute on function public.propose_persona_bible_change(uuid, uuid, uuid, jsonb, text, text) from public;
 revoke execute on function public.propose_persona_bible_change(uuid, uuid, uuid, jsonb, text, text) from anon;
 revoke execute on function public.propose_persona_bible_change(uuid, uuid, uuid, jsonb, text, text) from authenticated;
@@ -255,3 +173,74 @@ revoke execute on function public.decide_persona_bible_proposal(uuid, uuid, text
 revoke execute on function public.decide_persona_bible_proposal(uuid, uuid, text, jsonb, timestamptz, text, uuid[]) from anon;
 revoke execute on function public.decide_persona_bible_proposal(uuid, uuid, text, jsonb, timestamptz, text, uuid[]) from authenticated;
 grant execute on function public.decide_persona_bible_proposal(uuid, uuid, text, jsonb, timestamptz, text, uuid[]) to service_role;
+
+alter table public.experiments drop constraint if exists experiments_status_check;
+alter table public.experiments add constraint experiments_status_check
+  check (status in ('queued', 'running', 'finished', 'stopped'));
+
+alter table public.experiments drop constraint if exists experiments_lifecycle_check;
+alter table public.experiments add constraint experiments_lifecycle_check check (
+  status = 'queued' and started_at is null and ended_at is null
+  or status = 'running' and started_at is not null and ended_at is null
+  or status = 'finished' and started_at is not null and ended_at is not null
+  or status = 'stopped' and ended_at is not null
+);
+
+create or replace function public.queue_experiment(
+  p_user_id uuid,
+  p_persona_id uuid,
+  p_provider text,
+  p_account_id text,
+  p_variable text,
+  p_metric text,
+  p_hypothesis text,
+  p_variant_a_name text,
+  p_variant_a_description text,
+  p_variant_b_name text,
+  p_variant_b_description text,
+  p_thumbnail_tag text,
+  p_target_per_variant integer,
+  p_queue_max integer
+)
+returns setof public.experiments
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_account_id text := btrim(p_account_id);
+  v_id uuid;
+begin
+  if not exists (select 1 from public.personas p where p.id = p_persona_id and p.user_id = p_user_id) then
+    raise exception 'persona not found' using errcode = 'PT404';
+  end if;
+  if not exists (
+    select 1 from public.persona_default_accounts d
+    where d.persona_id = p_persona_id and d.provider = p_provider and d.provider_account_id = v_account_id
+  ) then
+    raise exception 'the account is not a publishing account of the persona' using errcode = 'PT422';
+  end if;
+  perform public.experiment_lock_key(p_persona_id, p_provider, v_account_id);
+  if (
+    select count(*) from public.experiments e
+    where e.persona_id = p_persona_id and e.provider = p_provider and e.account_id = v_account_id
+      and e.status = 'queued'
+  ) >= p_queue_max then
+    raise exception 'the test queue of this persona and account is full' using errcode = 'PT409';
+  end if;
+  insert into public.experiments (
+    user_id, persona_id, provider, account_id, variable, metric, hypothesis,
+    variant_a_name, variant_a_description, variant_b_name, variant_b_description,
+    thumbnail_tag, target_per_variant, status
+  )
+  values (
+    p_user_id, p_persona_id, p_provider, v_account_id, p_variable, p_metric, btrim(p_hypothesis),
+    btrim(p_variant_a_name), btrim(p_variant_a_description), btrim(p_variant_b_name), btrim(p_variant_b_description),
+    p_thumbnail_tag, p_target_per_variant, 'queued'
+  )
+  returning id into v_id;
+  perform public.experiment_start_next(p_persona_id, p_provider, v_account_id);
+  return query select * from public.experiments e where e.id = v_id;
+end;
+$$;

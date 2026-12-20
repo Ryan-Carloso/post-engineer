@@ -7,6 +7,5 @@ export interface PersonaRecord {
   avatarUrl?: string;
   photoUrl?: string;
   aiLabel: boolean;
-  isRealPerson: boolean;
   boundAccounts?: PersonaDefaultAccounts;
 }

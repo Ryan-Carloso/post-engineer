@@ -29,7 +29,6 @@ import { attachCreationTotal } from '@/lib/creation-totals';
 import { scopedPersonaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
-import { loadPatchablePersona } from './real-person-guard';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -190,8 +189,13 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   }
   const patch = parsedPatch.value;
 
-  const persona = await loadPatchablePersona(supabase, { personaId, userId: user.id }, auth, patch.isRealPerson);
-  if (persona instanceof NextResponse) return persona;
+  const { data: persona, error: selectError } = await supabase
+    .from('personas')
+    .select('id, name, photo_path')
+    .eq('id', personaId)
+    .eq('user_id', user.id)
+    .single();
+  if (selectError || !persona) return routeErrorResponse(404, 'Persona not found.', 'PATCH /api/persona');
 
   const updates: Database['public']['Tables']['personas']['Update'] = {};
   const stalePaths: string[] = [];

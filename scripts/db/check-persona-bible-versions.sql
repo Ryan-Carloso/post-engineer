@@ -34,10 +34,10 @@ begin
 end;
 $$;
 
-insert into public.personas (id, user_id, name, is_real_person)
+insert into public.personas (id, user_id, name)
 values
-  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana', false),
-  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee12', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Bia', false);
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana'),
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee12', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Bia');
 
 select pg_temp.expect_value(
   $$select version::text from public.save_persona_bible(
