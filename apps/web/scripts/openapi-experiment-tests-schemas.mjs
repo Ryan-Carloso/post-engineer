@@ -127,7 +127,7 @@ export function experimentTestOperationSchemas({ success, object, str }) {
         additionalProperties: false,
       },
       response: success({ test }),
-      extraResponses: { ...scopeDenied, 400: `Invalid input, or ${unbound}`, 404: 'Persona not found.', 409: 'The test queue of this persona and account is full (EXPERIMENT_QUEUE_FULL).' },
+      extraResponses: { 201: 'Test queued.', ...scopeDenied, 400: `Invalid input, or ${unbound}`, 404: 'Persona not found.', 409: 'The test queue of this persona and account is full (EXPERIMENT_QUEUE_FULL).' },
     },
     'POST /api/experiments/tests/next-variant': {
       description:
