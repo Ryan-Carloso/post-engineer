@@ -43,6 +43,7 @@ function stubFetch(handlers: { get?: () => Response; put?: (body: unknown) => Re
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       calls.push({ method, url, body });
+      if (url.startsWith('/api/persona/bible/versions')) return Response.json({ success: true, versions: [], nextBefore: null });
       if (method === 'PUT') return handlers.put?.(body) ?? Response.json({ success: true, bible: null, bibleUpdatedAt: null });
       return handlers.get?.() ?? Response.json({ success: true, bible: null, bibleUpdatedAt: null });
     }),

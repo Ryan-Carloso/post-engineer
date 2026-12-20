@@ -47,6 +47,7 @@ import { SelectField } from '@/components/ui/select';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { PersonaBibleHistory } from './persona-bible-history';
 
 interface PersonaSectionProps {
   testId: string;
@@ -141,6 +142,7 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
         <PersonaBibleForm key={query.dataUpdatedAt} stored={query.data} mutation={mutation} status={status} onStatus={setStatus} />
       ) : null}
       {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
+      {personaId !== null && query.isSuccess ? <PersonaBibleHistory personaId={personaId} hasBible={query.data.bible !== null} /> : null}
     </PersonaSection>
   );
 }

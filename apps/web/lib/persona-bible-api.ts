@@ -6,7 +6,8 @@ import {
 } from './contracts/persona-bible';
 import { HttpStatusError } from './errors';
 
-const PERSONA_BIBLE_QUERY_KEY = 'persona-bible';
+export const PERSONA_BIBLE_QUERY_KEY = 'persona-bible';
+export const PERSONA_BIBLE_VERSIONS_QUERY_KEY = 'persona-bible-versions';
 
 export interface PersonaBibleState {
   bible: PersonaBible | null;
@@ -89,6 +90,7 @@ export function useSavePersonaBibleMutation(personaId: string | null) {
     },
     onSuccess: (saved) => {
       queryClient.setQueryData([PERSONA_BIBLE_QUERY_KEY, personaId], saved);
+      void queryClient.invalidateQueries({ queryKey: [PERSONA_BIBLE_VERSIONS_QUERY_KEY, personaId] });
     },
   });
 }
