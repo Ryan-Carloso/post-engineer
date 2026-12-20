@@ -85,7 +85,7 @@ function publishFetch(options: {
   let broadcastBody: Record<string, unknown> | null = null;
   let linkBody: Record<string, unknown> | null = null;
   const fetchFn = (async (url: string, init?: RequestInit) => {
-    if (url.startsWith(EMBED_BASE)) {
+    if (new URL(url).origin === EMBED_BASE) {
       linkBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
       if (options.linkFailure === true) throw new Error('link down');
       return jsonResponse({ success: true }, options.linkStatus ?? 200);
@@ -433,6 +433,15 @@ describe('createThreespeakUploadToken', () => {
       message: '3Speak upload token request failed.',
     });
   });
+
+  it('rethrows a caller abort instead of wrapping it as an upload failure', async () => {
+    const aborted = (async () => {
+      throw new DOMException('The operation was aborted.', 'AbortError');
+    }) as typeof fetch;
+    await expect(createThreespeakUploadToken('alice', { fetchFn: aborted })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+  });
 });
 
 describe('linkThreespeakHivePost', () => {
@@ -490,6 +499,25 @@ describe('linkThreespeakHivePost', () => {
         fetchFn,
       ),
     ).rejects.toMatchObject({ code: 'publish_failed', status: 404 });
+  });
+
+  it('rethrows a caller abort instead of wrapping it as a link failure', async () => {
+    const aborted = (async () => {
+      throw new DOMException('The operation was aborted.', 'AbortError');
+    }) as typeof fetch;
+    await expect(
+      linkThreespeakHivePost(
+        {
+          embedPermlink: 'abc12345',
+          hiveAuthor: 'alice',
+          hivePermlink: 'abc12345',
+          hiveTitle: 'Hello',
+          hiveBody: 'body',
+          hiveTags: ['3speak'],
+        },
+        aborted,
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
 

@@ -104,7 +104,7 @@ describe('3Speak cover upload across invocations', () => {
 
     const step = await stepUpload(upload(fetchFn), undefined, VIDEO);
 
-    expect(step).toEqual({ done: true, result: { permlink: PERMLINK, embedUrl: EMBED_URL } });
+    expect(step).toEqual({ done: true, result: { permlink: PERMLINK, embedUrl: EMBED_URL, state: stateAt(VIDEO.length, VIDEO.length) } });
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
       `POST ${TOKEN_URL}`,
       `POST ${UPLOAD_URL}`,
@@ -136,7 +136,14 @@ describe('3Speak cover upload across invocations', () => {
 
     const step = await stepUpload(upload(fetchFn), undefined, VIDEO);
 
-    expect(step).toEqual({ done: true, result: { permlink: PERMLINK, embedUrl: EMBED_URL } });
+    expect(step).toEqual({
+      done: true,
+      result: {
+        permlink: PERMLINK,
+        embedUrl: EMBED_URL,
+        state: { ...stateAt(VIDEO.length, VIDEO.length), sessionUri: `${UPLOAD_URL}/up-9` },
+      },
+    });
   });
 
   it('uploads a large file in 5MB chunks', async () => {
@@ -249,13 +256,33 @@ describe('3Speak cover upload across invocations', () => {
 
     const step = await stepUpload(upload(fetchFn), stateAt(VIDEO.length, 4), VIDEO);
 
-    expect(step).toEqual({ done: true, result: { permlink: PERMLINK, embedUrl: EMBED_URL } });
+    expect(step).toEqual({
+      done: true,
+      result: {
+        permlink: PERMLINK,
+        embedUrl: EMBED_URL,
+        state: { ...stateAt(VIDEO.length, VIDEO.length), restarts: 1 },
+      },
+    });
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
       `HEAD ${SESSION_URL}`,
       `POST ${TOKEN_URL}`,
       `POST ${UPLOAD_URL}`,
       `PATCH ${SESSION_URL}`,
     ]);
+  });
+
+  it('completes from a saved finished state without touching the upload session', async () => {
+    const { fetchFn, calls } = recordingFetch(() => new Response(null, { status: 404 }));
+    const finished = stateAt(VIDEO.length, VIDEO.length);
+
+    const step = await stepUpload(upload(fetchFn), finished, VIDEO);
+
+    expect(step).toEqual({
+      done: true,
+      result: { permlink: PERMLINK, embedUrl: EMBED_URL, state: finished },
+    });
+    expect(calls).toEqual([]);
   });
 
   it('surfaces a daily-limit refusal from token minting with status 429', async () => {

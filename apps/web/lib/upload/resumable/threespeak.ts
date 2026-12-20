@@ -19,6 +19,7 @@ export interface ThreespeakUploadState extends ResumableStateBase {
 export interface ThreespeakUploadResult {
   permlink: string;
   embedUrl: string;
+  state: ThreespeakUploadState;
 }
 
 export interface ThreespeakUploadContext {
@@ -110,6 +111,9 @@ function threespeakProtocol(
       };
     },
     async verify(state, signal) {
+      if (state.offset >= state.total) {
+        return { kind: 'done', result: { permlink: state.permlink, embedUrl: state.embedUrl, state } };
+      }
       const response = await fetchFn(state.sessionUri, {
         method: 'HEAD',
         headers: { 'Tus-Resumable': TUS_VERSION, ...bearer(state.token) },
@@ -124,7 +128,7 @@ function threespeakProtocol(
     },
     async send(state, bytes, signal) {
       if (state.offset >= state.total) {
-        return { kind: 'done', result: { permlink: state.permlink, embedUrl: state.embedUrl } };
+        return { kind: 'done', result: { permlink: state.permlink, embedUrl: state.embedUrl, state } };
       }
       const end = Math.min(state.total, state.offset + chunkBytes);
       const response = await fetchFn(state.sessionUri, {

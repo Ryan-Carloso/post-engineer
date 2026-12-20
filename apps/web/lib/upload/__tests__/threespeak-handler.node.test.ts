@@ -33,7 +33,8 @@ const STATE: ThreespeakUploadState = {
   restarts: 0,
 };
 
-type Step = { done: true; result: { permlink: string; embedUrl: string } } | { done: false; state: ThreespeakUploadState };
+type Step = { done: true; result: { permlink: string; embedUrl: string; state: ThreespeakUploadState } } | { done: false; state: ThreespeakUploadState };
+const FINAL_STATE: ThreespeakUploadState = { ...STATE, offset: STATE.total };
 
 function uploadStub(step: Step, seen: { state: ThreespeakUploadState | undefined } = { state: undefined }) {
   return {
@@ -67,7 +68,7 @@ beforeEach(() => {
     permalink: 'https://3speak.tv/watch?v=alice/abc12345',
   });
   vi.mocked(createThreespeakResumableUpload).mockReturnValue(
-    uploadStub({ done: true, result: { permlink: 'abc12345', embedUrl: EMBED_URL } }) as never,
+    uploadStub({ done: true, result: { permlink: 'abc12345', embedUrl: EMBED_URL, state: FINAL_STATE } }) as never,
   );
 });
 
@@ -189,7 +190,7 @@ describe('handleThreespeakUpload across invocations', () => {
   it('resumes the saved upload on the next hop and publishes once it is complete', async () => {
     const seen: { state: ThreespeakUploadState | undefined } = { state: undefined };
     vi.mocked(createThreespeakResumableUpload).mockReturnValue(
-      uploadStub({ done: true, result: { permlink: 'abc12345', embedUrl: EMBED_URL } }, seen) as never,
+      uploadStub({ done: true, result: { permlink: 'abc12345', embedUrl: EMBED_URL, state: FINAL_STATE } }, seen) as never,
     );
     const hop: UploadHop = { states: { alice: STATE } };
     const result = await handleThreespeakUpload(formData(), 'user-1', hop);
@@ -200,8 +201,23 @@ describe('handleThreespeakUpload across invocations', () => {
     expect(result.pending).toEqual([]);
   });
 
+  it('keeps the finished upload state in pending when publishing fails after the upload', async () => {
+    vi.mocked(publishThreespeakUploadedVideo).mockRejectedValueOnce(
+      new ThreespeakError('publish_failed', 'Hive post published but 3Speak embed link failed.', { status: 500 }),
+    );
+    const hop: UploadHop = { states: { alice: STATE } };
+    const result = await handleThreespeakUpload(formData(), 'user-1', hop);
+
+    expect(result.pending).toEqual([{ accountId: 'alice', state: FINAL_STATE, reason: 'failed' }]);
+    expect(result.results[0]).toMatchObject({
+      accountId: 'alice',
+      success: false,
+      error: 'Hive post published but 3Speak embed link failed.',
+    });
+  });
+
   it('fails the account without a resume state when the upload session cannot be restarted', async () => {
-    const upload = uploadStub({ done: true, result: { permlink: 'abc12345', embedUrl: EMBED_URL } });
+    const upload = uploadStub({ done: true, result: { permlink: 'abc12345', embedUrl: EMBED_URL, state: FINAL_STATE } });
     vi.mocked(createThreespeakResumableUpload).mockReturnValue(upload as never);
     upload.continue.mockRejectedValueOnce(
       new ThreespeakError('upload_failed', '3Speak upload failed: the upload made no progress', { status: 503 }),

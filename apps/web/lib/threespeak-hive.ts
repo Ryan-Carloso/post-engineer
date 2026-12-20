@@ -32,12 +32,9 @@ class HiveRpcError extends Error {
   readonly status?: number;
 
   constructor(message: string, options: { rpc: boolean; status?: number; cause?: unknown }) {
-    super(message);
+    super(message, options.cause === undefined ? undefined : { cause: options.cause });
     this.name = 'HiveRpcError';
     this.rpc = options.rpc;
-    if (options?.cause !== undefined) {
-      (this as { cause?: unknown }).cause = options.cause;
-    }
     if (options?.status !== undefined) this.status = options.status;
   }
 }

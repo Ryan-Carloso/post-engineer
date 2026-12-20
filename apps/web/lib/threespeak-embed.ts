@@ -10,6 +10,10 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -109,6 +113,7 @@ export async function createThreespeakUploadToken(
       signal: withCallSignal(options.callSignal, THREESPEAK_REQUEST_TIMEOUT_MS),
     });
   } catch (error) {
+    if (isAbortError(error)) throw error;
     throw new ThreespeakError('upload_failed', '3Speak upload token request failed.', {
       cause: error,
     });
@@ -166,6 +171,7 @@ export async function linkThreespeakHivePost(
       },
     );
   } catch (error) {
+    if (isAbortError(error)) throw error;
     throw new ThreespeakError('publish_failed', '3Speak Hive link failed.', { cause: error });
   }
   if (!response.ok) {

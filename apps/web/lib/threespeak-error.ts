@@ -3,12 +3,9 @@ export class ThreespeakError extends Error {
   readonly status?: number;
 
   constructor(code: ThreespeakError['code'], message: string, options?: { cause?: unknown; status?: number }) {
-    super(message);
+    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = 'ThreespeakError';
     this.code = code;
-    if (options?.cause !== undefined) {
-      (this as { cause?: unknown }).cause = options.cause;
-    }
     if (options?.status !== undefined) this.status = options.status;
   }
 }

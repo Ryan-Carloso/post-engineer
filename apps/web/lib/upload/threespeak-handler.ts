@@ -48,6 +48,7 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
 }> {
   const supabase = createSupabaseServiceClient();
   const { accountId, ownerUserId } = input;
+  let finalState: PendingUpload['state'] | undefined;
   try {
     const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, '3speak', accountId);
     const postingKey = tokens.access_token;
@@ -75,6 +76,7 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
       };
     }
 
+    finalState = step.result.state;
     const published = await publishThreespeakUploadedVideo({
       username,
       postingKey,
@@ -97,9 +99,15 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
     };
   } catch (error) {
     reportAccountUnauthorized('3speak', accountId, ownerUserId, error);
+    let pending: PendingUpload | null = null;
+    if (input.hop !== undefined && finalState !== undefined) {
+      pending = { accountId, state: finalState, reason: 'failed' };
+    } else if (input.hop !== undefined) {
+      pending = pendingAfterFailure(accountId, error);
+    }
     return {
       result: accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error')),
-      pending: input.hop === undefined ? null : pendingAfterFailure(accountId, error),
+      pending,
     };
   }
 }
