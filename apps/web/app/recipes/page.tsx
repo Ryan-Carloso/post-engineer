@@ -9,9 +9,6 @@ import { PageHeader } from '@/components/ui/page-header';
 import { ComposeIcon } from '@/lib/ui';
 import HubStep from './components/hub-step';
 import SignInCta from './components/sign-in-cta';
-import MyPromptsSection from './components/my-prompts-section';
-import WhyMcpSection from './components/why-mcp-section';
-import RoleSetupSection from './components/role-setup-section';
 
 const SETUP_HIGHLIGHT_MS = 2500;
 
@@ -19,10 +16,12 @@ export default function RecipesPage() {
   const { t } = useI18n();
   const signedIn = useSignedIn();
   const [keyCreations, setKeyCreations] = useState(0);
-  const [promptCopied, setPromptCopied] = useState(false);
   const [highlightSetup, setHighlightSetup] = useState(false);
   const setupRef = useRef<HTMLElement>(null);
-  const markPromptCopied = useCallback(() => setPromptCopied(true), []);
+
+  const onKeyCreated = useCallback(() => {
+    setKeyCreations((count) => count + 1);
+  }, []);
 
   const [prevKeyCreations, setPrevKeyCreations] = useState(0);
   if (prevKeyCreations !== keyCreations) {
@@ -44,35 +43,24 @@ export default function RecipesPage() {
   return (
     <div className="mx-auto flex w-full max-w-375 flex-col gap-8 lg:gap-10">
       <PageHeader variant="dark" icon={<ComposeIcon />} title={t('recipes.title')} description={t('recipes.subtitle')} />
-      <WhyMcpSection />
-      <HubStep number={1} title={t('recipes.stepKeyTitle')} hint={t('recipes.stepKeyHint')}>
-        {signedIn ? (
-          <ApiKeysSection onKeyCreated={() => setKeyCreations((count) => count + 1)} />
-        ) : (
-          <SignInCta label={t('recipes.signInCta')} hint={t('recipes.signInHint')} />
-        )}
-      </HubStep>
-      <HubStep
-        number={2}
-        title={t('recipes.stepSetupTitle')}
-        hint={t('recipes.stepSetupHint')}
-        sectionRef={setupRef}
-        highlighted={highlightSetup}
-      >
-        <McpDocsSection onPromptCopied={markPromptCopied} />
-      </HubStep>
-      <p className="text-sm leading-relaxed text-ink-soft">{t('recipes.agentFindsPrompts')}</p>
-      {signedIn ? (
-        <HubStep
-          number={3}
-          title={t('userPrompts.stepTitle')}
-          hint={t('userPrompts.stepHint')}
-          dimmed={!promptCopied}
-        >
-          <MyPromptsSection />
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 lg:gap-10">
+        <HubStep number={1} title={t('recipes.stepKeyTitle')} hint={t('recipes.stepKeyHint')}>
+          {signedIn ? (
+            <ApiKeysSection onKeyCreated={onKeyCreated} />
+          ) : (
+            <SignInCta label={t('recipes.signInCta')} hint={t('recipes.signInHint')} />
+          )}
         </HubStep>
-      ) : null}
-      {signedIn ? <RoleSetupSection /> : null}
+        <HubStep
+          number={2}
+          title={t('recipes.stepSetupTitle')}
+          hint={t('recipes.stepSetupHint')}
+          sectionRef={setupRef}
+          highlighted={highlightSetup}
+        >
+          <McpDocsSection />
+        </HubStep>
+      </div>
     </div>
   );
 }

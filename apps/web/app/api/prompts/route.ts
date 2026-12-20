@@ -6,10 +6,11 @@ import {
   promptSlugCandidate,
   promptSlugFromTitle,
 } from '@/lib/contracts/prompts';
-import { filterPromptSummaries, searchTerms } from '@/lib/prompt-search';
+import { filterPromptSummaries, searchTerms, type PromptListFilter } from '@/lib/prompt-search';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createUserPrompt, listOwnPromptSlugs, listOwnUserPrompts, listPublicUserPrompts } from '@/lib/user-prompts';
+import { listPromptIdsForPersona } from '@/lib/persona-prompts';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { currentUserPromptVersion } from '@/lib/prompt-versions';
@@ -22,10 +23,33 @@ import {
   resolvePromptCaller,
   slugTaken,
   storeFailure,
+  type PromptCaller,
 } from '@/lib/user-prompts-http';
 
 const GET_ROUTE = 'GET /api/prompts';
 const POST_ROUTE = 'POST /api/prompts';
+
+async function listPersonaPrompts(
+  db: ReturnType<typeof createSupabaseServiceClient>,
+  caller: PromptCaller,
+  filter: PromptListFilter,
+  personaId: string,
+): Promise<NextResponse> {
+  const ownerId = caller.userId;
+  if (ownerId === null) {
+    return apiErrorResponse(401, 'Unauthorized.', { route: GET_ROUTE });
+  }
+  if (caller.access !== 'manage' || filter.source === 'community') {
+    return NextResponse.json({ success: true, prompts: [] });
+  }
+  const terms = searchTerms(filter.q);
+  const linkedIds = await listPromptIdsForPersona(db, personaId);
+  const linked = await listOwnUserPrompts(db, ownerId, terms, filter.kind, linkedIds);
+  return NextResponse.json({
+    success: true,
+    prompts: filterPromptSummaries(linked.map((row) => promptSummaryBody(row, 'own')), filter),
+  });
+}
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const caller = await resolvePromptCaller(request, GET_ROUTE, RATE_LIMITS.promptsRead, { allowAnonymous: true });
@@ -34,11 +58,14 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (!filter.ok) return filter.response;
   try {
     const db = createSupabaseServiceClient();
-    const { source, kind } = filter.filter;
+    const { source, kind, personaId } = filter.filter;
+    if (personaId !== undefined) {
+      return await listPersonaPrompts(db, caller, filter.filter, personaId);
+    }
     const terms = searchTerms(filter.filter.q);
+    const reader = caller.access === 'public' ? null : caller.userId;
     const wantsOwn = source === undefined || source === 'own';
     const wantsCommunity = source === undefined || source === 'community';
-    const reader = caller.access === 'public' ? null : caller.userId;
     const own = !wantsOwn || reader === null ? [] : await listOwnUserPrompts(db, reader, terms, kind);
     const publicPrompts = wantsCommunity ? await listPublicUserPrompts(db, terms, kind) : [];
     const slugOwner = wantsCommunity ? reader : null;
