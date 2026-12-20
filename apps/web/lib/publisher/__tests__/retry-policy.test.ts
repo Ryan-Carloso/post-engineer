@@ -63,17 +63,18 @@ describe('decidePublishRetry', () => {
     });
   });
 
-  it('treats provider_unavailable as a transient outage and retries it', () => {
+  it('treats provider_unavailable as a user-action failure that does not retry', () => {
     expect(failureDisposition('provider_unavailable')).toEqual({
-      code: 'transient',
-      requiresUser: false,
-      retry: 'backoff',
+      code: 'provider_unavailable',
+      requiresUser: true,
+      retry: 'none',
     });
     expect(decidePublishRetry('provider_unavailable', 1)).toMatchObject({
-      action: 'backoff',
-      delaySeconds: 30,
-      code: 'transient',
-      requiresUser: false,
+      action: 'fail',
+      delaySeconds: null,
+      code: 'provider_unavailable',
+      requiresUser: true,
+      exhausted: false,
     });
   });
 
