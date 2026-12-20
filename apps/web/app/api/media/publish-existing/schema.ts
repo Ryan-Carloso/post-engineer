@@ -91,7 +91,7 @@ export interface PublishExistingRequest {
   promptVersionId: string | undefined;
   thumbnailUploadId: string | undefined;
   scriptId?: string | undefined;
-  experimentAssignmentId?: string | undefined;
+  experimentAssignmentId?: string;
   idempotencyKey: string | undefined;
 }
 
@@ -165,6 +165,18 @@ function youtubeAsapMetadataIssues(
   return issues;
 }
 
+function experimentAssignmentIssues(input: z.infer<typeof BodySchema>): ValidationIssue[] {
+  if (input.experimentAssignmentId === undefined) return [];
+  const issues: ValidationIssue[] = [];
+  if (input.publishing.mode === 'asap') {
+    issues.push(invalid('experimentAssignmentId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'experimentAssignmentId'));
+  }
+  if (!input.publishing.providers.includes('youtube')) {
+    issues.push(invalid('experimentAssignmentId only applies to YouTube: add youtube to publishing.providers.', 'experimentAssignmentId'));
+  }
+  return issues;
+}
+
 export function checkPublishExistingSemantics(
   input: z.infer<typeof BodySchema>,
 ): Checked<PublishExistingRequest> {
@@ -201,12 +213,7 @@ export function checkPublishExistingSemantics(
     issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
   }
 
-  if (mode === 'asap' && input.experimentAssignmentId !== undefined) {
-    issues.push(invalid('experimentAssignmentId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'experimentAssignmentId'));
-  }
-  if (input.experimentAssignmentId !== undefined && !input.publishing.providers.includes('youtube')) {
-    issues.push(invalid('experimentAssignmentId only applies to YouTube: add youtube to publishing.providers.', 'experimentAssignmentId'));
-  }
+  issues.push(...experimentAssignmentIssues(input));
 
   if (input.thumbnailUploadId !== undefined) {
     const issue = thumbnailIssue(input.media, input.thumbnailUploadId, input.publishing.providers);

@@ -108,7 +108,7 @@ export const ExperimentTestSchema = z.object({
 
 export type ExperimentTest = z.infer<typeof ExperimentTestSchema>;
 
-export const ExperimentAssignmentSchema = z.object({
+const ExperimentAssignmentSchema = z.object({
   assignmentId: z.string(),
   experimentId: z.string(),
   variable: z.enum(EXPERIMENT_VARIABLES),

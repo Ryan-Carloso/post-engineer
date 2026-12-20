@@ -5,6 +5,8 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { checkExperimentClaim } from '@/lib/experiments/ab-claim';
 import { logger } from '@/lib/logger';
+import type { PublishExistingRequest } from './schema';
+import { publishExistingInputPlanFailure } from './plan-validation';
 
 export async function experimentClaimFailure(
   supabase: SupabaseClient,
@@ -20,4 +22,15 @@ export async function experimentClaimFailure(
     logger.error('[publish-existing] experiment assignment check failed', error, { userId: claim.userId });
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
+}
+
+export async function publishExistingPlanOrClaimFailure(
+  supabase: SupabaseClient,
+  plan: { input: PublishExistingRequest; userId: string; personaId: string; accountIds: Record<string, string[]> },
+  route: string,
+): Promise<NextResponse | null> {
+  const { input, userId, personaId, accountIds } = plan;
+  const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, route);
+  if (planFailure !== null) return planFailure;
+  return experimentClaimFailure(supabase, { userId, personaId, assignmentId: input.experimentAssignmentId, accountIds }, route);
 }

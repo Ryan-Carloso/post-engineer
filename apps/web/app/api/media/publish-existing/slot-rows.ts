@@ -12,7 +12,7 @@ export interface SlotRowInput {
   youtubePrivacy: string | undefined;
   thumbnailUploadId: string | undefined;
   scriptId?: string | undefined;
-  experimentAssignmentId?: string | undefined;
+  experimentAssignmentId?: string;
 }
 
 export function buildSlotRows(input: SlotRowInput) {

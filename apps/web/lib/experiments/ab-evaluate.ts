@@ -61,10 +61,14 @@ function direction(lift: number | null): 'above' | 'below' | null {
   return lift > 1 ? 'above' : 'below';
 }
 
+function ratiosAgainstAccount(metric: ExperimentMetric, values: readonly number[], retentionBaseline: number | null): number[] {
+  if (metric === 'views_lift') return [...values];
+  if (retentionBaseline === null) return [];
+  return values.map((value) => value / retentionBaseline);
+}
+
 function armResult(metric: ExperimentMetric, values: readonly number[], retentionBaseline: number | null): ExperimentArmResult {
-  const ratios = metric === 'views_lift'
-    ? [...values]
-    : retentionBaseline === null ? [] : values.map((value) => value / retentionBaseline);
+  const ratios = ratiosAgainstAccount(metric, values, retentionBaseline);
   const above = ratios.filter((ratio) => ratio > 1).length;
   const below = ratios.filter((ratio) => ratio < 1).length;
   const pValue = ratios.length === 0 ? null : signTestPValue(above, below);
