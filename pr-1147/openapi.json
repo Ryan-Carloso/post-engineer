@@ -1163,14 +1163,6 @@
                     "type": "string",
                     "description": "Create only: JSON object of account ids per provider."
                   },
-                  "isRealPerson": {
-                    "type": "string",
-                    "enum": [
-                      "true",
-                      "false"
-                    ],
-                    "description": "Required on create. true when the persona is a real person: its A/B tests and every bible change wait for the owner. Optional on update; an API key or OAuth app cannot turn it off."
-                  },
                   "pipelineTemplate": {
                     "type": "string",
                     "enum": [
@@ -1180,8 +1172,7 @@
                   }
                 },
                 "required": [
-                  "name",
-                  "isRealPerson"
+                  "name"
                 ]
               }
             }
@@ -1285,14 +1276,6 @@
                   "publishingAccounts": {
                     "type": "string",
                     "description": "Create only: JSON object of account ids per provider."
-                  },
-                  "isRealPerson": {
-                    "type": "string",
-                    "enum": [
-                      "true",
-                      "false"
-                    ],
-                    "description": "Required on create. true when the persona is a real person: its A/B tests and every bible change wait for the owner. Optional on update; an API key or OAuth app cannot turn it off."
                   },
                   "pipelineTemplate": {
                     "type": "string",
@@ -8643,7 +8626,7 @@
             }
           },
           "403": {
-            "description": "A persona-scoped API key that does not include this persona, or an agent writing the bible of a real-person persona (REAL_PERSON_OWNER_ONLY).",
+            "description": "A persona-scoped API key that does not include this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12300,7 +12283,6 @@
                             "type": "string",
                             "enum": [
                               "queued",
-                              "awaiting_owner",
                               "running",
                               "finished",
                               "stopped"
@@ -12686,7 +12668,6 @@
                           "type": "string",
                           "enum": [
                             "queued",
-                            "awaiting_owner",
                             "running",
                             "finished",
                             "stopped"
@@ -13364,7 +13345,6 @@
                           "type": "string",
                           "enum": [
                             "queued",
-                            "awaiting_owner",
                             "running",
                             "finished",
                             "stopped"
@@ -13792,7 +13772,7 @@
                             ],
                             "additionalProperties": false,
                             "nullable": false,
-                            "description": "Who the persona is: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines). At most 16384 bytes. null when nobody wrote one yet."
+                            "description": "The bible saved at this version: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines)."
                           }
                         },
                         "required": [
@@ -14248,7 +14228,7 @@
             }
           }
         },
-        "description": "Proposes a change to the persona bible backed by a finished test of the persona labelled clear; one test backs one proposal. changes names 1 to 2 bible fields with a new value or null; a list adds or removes at most 3 items, at most 1 new catchphrase keeping at most 6. Core fields (summary, backstory, audience, values, avoid) and every change of a real-person persona wait for the owner; on a fictional persona, a change that only sets list items its test variable backs (hook: exampleHooks, catchphrases; title: exampleHooks, pillars; thumbnail: none) is saved at once as a new version authored by agent, and any other change waits for the owner."
+        "description": "Proposes a change to the persona bible backed by a finished test of the persona labelled clear; one test backs one proposal. changes names 1 to 2 bible fields with a new value or null; a list adds or removes at most 3 items, at most 1 new catchphrase keeping at most 6. Core fields (summary, backstory, audience, values, avoid) wait for the owner; a change that only sets list items its test variable backs (hook: exampleHooks, catchphrases; title: exampleHooks, pillars; thumbnail: none) is saved at once as a new version authored by agent, and any other change waits for the owner."
       }
     }
   }
