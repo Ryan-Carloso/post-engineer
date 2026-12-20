@@ -30,6 +30,54 @@ export interface PublishProviderFailure {
   requiresUser: boolean;
   notice: string;
   detail?: string;
+  nextRetryAt?: string;
+}
+
+export interface RetrySchedule {
+  nextRetryAt: string | null;
+  retryNotice: string | null;
+}
+
+const FAR_RETRY_MS = 60 * 60 * 1000;
+
+function retryAtOf(row: Record<string, unknown>): string | null {
+  const retryAt = textOf(row.retryAt);
+  if (retryAt === '' || Number.isNaN(Date.parse(retryAt))) return null;
+  return retryAt;
+}
+
+export function retryWarningNotice(nextRetryAt: string, now: Date): string | null {
+  const waitMs = Date.parse(nextRetryAt) - now.getTime();
+  if (Number.isNaN(waitMs) || waitMs <= FAR_RETRY_MS) return null;
+  const hours = Math.round(waitMs / (60 * 60 * 1000));
+  return (
+    `Automatic retry is scheduled for ${nextRetryAt}, about ${hours} hours from now. ` +
+    'Warn the user about this wait instead of letting them expect it sooner; no action is needed.'
+  );
+}
+
+function retryingRetryAts(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const candidates: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const row: Record<string, unknown> = { ...item };
+    if (row.status !== 'retrying') continue;
+    const retryAt = retryAtOf(row);
+    if (retryAt !== null) candidates.push(retryAt);
+  }
+  return candidates;
+}
+
+export function retryScheduleFromOutcomes(raw: unknown, now: Date, publishNotBefore?: unknown): RetrySchedule {
+  const candidates = retryingRetryAts(raw);
+  if (candidates.length === 0 && typeof publishNotBefore === 'string' && publishNotBefore !== '') {
+    if (!Number.isNaN(Date.parse(publishNotBefore))) candidates.push(publishNotBefore);
+  }
+  candidates.sort();
+  const nextRetryAt = candidates[0] ?? null;
+  const retryNotice = nextRetryAt === null ? null : retryWarningNotice(nextRetryAt, now);
+  return { nextRetryAt, retryNotice };
 }
 
 export function providerLabel(provider: string): string {
@@ -138,23 +186,31 @@ interface PresentedFailure {
   failure: PublishProviderFailure;
 }
 
-function presentedFailure(row: Record<string, unknown>): PresentedFailure | null {
+function presentedFailure(row: Record<string, unknown>, now: Date): PresentedFailure | null {
   const retryingUploadLimit = row.status === 'retrying' && row.code === 'upload_limit';
-  if (row.status !== 'failed' && !retryingUploadLimit) return null;
+  const retryingDayRetry = row.status === 'retrying' && row.dayRetryUsed === true;
+  if (row.status !== 'failed' && !retryingUploadLimit && !retryingDayRetry) return null;
   const provider = textOf(row.provider);
   const accountId = textOf(row.accountId);
-  const code = presentedCode(row);
-  const notice = scrubSecretValues(failureNotice(provider, code, textOf(row.notice), row.status === 'failed'));
+  const code = retryingDayRetry ? 'retries_exhausted' : presentedCode(row);
+  const nextRetryAt = row.status === 'retrying' ? retryAtOf(row) : null;
+  const baseNotice = retryingDayRetry
+    ? providerFailureNotice(provider, 'retries_exhausted')
+    : failureNotice(provider, code, textOf(row.notice), row.status === 'failed');
+  const warning = nextRetryAt === null ? null : retryWarningNotice(nextRetryAt, now);
+  const notice = scrubSecretValues(warning === null ? baseNotice : `${baseNotice} ${warning}`);
   const requiresUser = presentedRequiresUser(code, row.requiresUser);
   const userNotice =
     requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
   const detail = scrubSecretValues(textOf(row.error));
-  const failure: PublishProviderFailure = { provider, accountId, code, status: retryingUploadLimit ? 'retrying' : 'failed', requiresUser, notice };
+  const status = retryingUploadLimit || retryingDayRetry ? 'retrying' : 'failed';
+  const failure: PublishProviderFailure = { provider, accountId, code, status, requiresUser, notice };
   if (detail !== '') failure.detail = detail;
+  if (nextRetryAt !== null) failure.nextRetryAt = nextRetryAt;
   return { key: `${provider}:${accountId}:${code}`, userNotice, failure };
 }
 
-export function noticesFromOutcomes(raw: unknown): {
+export function noticesFromOutcomes(raw: unknown, now: Date = new Date()): {
   userNotices: PublishUserNotice[];
   providerFailures: PublishProviderFailure[];
 } {
@@ -174,7 +230,7 @@ export function noticesFromOutcomes(raw: unknown): {
       }
       continue;
     }
-    const presented = presentedFailure(row);
+    const presented = presentedFailure(row, now);
     if (presented === null || seen.has(presented.key)) continue;
     seen.add(presented.key);
     if (presented.userNotice !== null) userNotices.push(presented.userNotice);
@@ -183,12 +239,15 @@ export function noticesFromOutcomes(raw: unknown): {
   return { userNotices, providerFailures };
 }
 
-export function presentPublishRow(row: Record<string, unknown>): Record<string, unknown> {
-  const { publish_outcomes: outcomes, ...rest } = row;
+export function presentPublishRow(row: Record<string, unknown>, now: Date = new Date()): Record<string, unknown> {
+  const { publish_outcomes: outcomes, publish_not_before: publishNotBefore, ...rest } = row;
   if (typeof rest.error === 'string') rest.error = scrubSecretValues(rest.error);
-  const { userNotices, providerFailures } = noticesFromOutcomes(outcomes);
+  const { userNotices, providerFailures } = noticesFromOutcomes(outcomes, now);
   if (userNotices.length > 0) rest.userNotices = userNotices;
   if (providerFailures.length > 0) rest.providerFailures = providerFailures;
+  const schedule = retryScheduleFromOutcomes(outcomes, now, rest.status === 'publishing' ? publishNotBefore : undefined);
+  if (schedule.nextRetryAt !== null) rest.nextRetryAt = schedule.nextRetryAt;
+  if (schedule.retryNotice !== null) rest.retryNotice = schedule.retryNotice;
   return rest;
 }
 

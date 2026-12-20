@@ -291,3 +291,106 @@ describe('upload session URIs in publish results', () => {
     expect(presented.error).toBe('upload to [upload-url] timed out');
   });
 });
+
+describe('scheduled retry warning', () => {
+  const now = new Date('2026-12-20T21:45:00.000Z');
+
+  it('warns when a day retry parks the slot for 24 hours', () => {
+    const retryAt = '2026-12-21T21:32:30.000Z';
+    const presented = presentPublishRow(
+      {
+        id: 's-day',
+        status: 'publishing',
+        publish_not_before: retryAt,
+        publish_outcomes: [
+          {
+            provider: '3speak',
+            accountId: 'checkthefillings',
+            status: 'retrying',
+            code: 'transient',
+            attempts: 2,
+            dayRetryUsed: true,
+            retryAt,
+            notice: null,
+          },
+        ],
+      },
+      now,
+    );
+    expect(presented.nextRetryAt).toBe(retryAt);
+    expect(presented.retryNotice).toContain(retryAt);
+    expect(presented.retryNotice).toContain('24 hours');
+    const failures = presented.providerFailures as Array<Record<string, unknown>>;
+    expect(failures).toHaveLength(1);
+    expect(failures[0].status).toBe('retrying');
+    expect(failures[0].nextRetryAt).toBe(retryAt);
+    expect(String(failures[0].notice)).toContain(retryAt);
+  });
+
+  it('warns when an upload-limit retry is scheduled 6 hours out', () => {
+    const retryAt = '2026-12-21T03:45:00.000Z';
+    const presented = presentPublishRow(
+      {
+        id: 's-limit',
+        status: 'publishing',
+        publish_outcomes: [
+          {
+            provider: 'youtube',
+            accountId: 'y1',
+            status: 'retrying',
+            code: 'upload_limit',
+            attempts: 1,
+            retryAt,
+          },
+        ],
+      },
+      now,
+    );
+    expect(presented.nextRetryAt).toBe(retryAt);
+    expect(presented.retryNotice).toContain('6 hours');
+    const failures = presented.providerFailures as Array<Record<string, unknown>>;
+    expect(failures[0].nextRetryAt).toBe(retryAt);
+    expect(String(failures[0].notice)).toContain(retryAt);
+  });
+
+  it('adds no retry warning to published or terminally failed slots', () => {
+    const published = presentPublishRow(
+      {
+        id: 's-ok',
+        status: 'published',
+        publish_outcomes: [{ provider: 'youtube', accountId: 'y1', status: 'published', code: null, retryAt: null }],
+      },
+      now,
+    );
+    expect(published.nextRetryAt).toBeUndefined();
+    expect(published.retryNotice).toBeUndefined();
+    const failed = presentPublishRow(
+      {
+        id: 's-failed',
+        status: 'failed',
+        publish_outcomes: [
+          { provider: 'youtube', accountId: 'y1', status: 'failed', code: 'retries_exhausted', retryAt: null },
+        ],
+      },
+      now,
+    );
+    expect(failed.nextRetryAt).toBeUndefined();
+    expect(failed.retryNotice).toBeUndefined();
+  });
+
+  it('exposes a near retry time without the far-out warning', () => {
+    const retryAt = '2026-12-20T21:47:00.000Z';
+    const presented = presentPublishRow(
+      {
+        id: 's-near',
+        status: 'publishing',
+        publish_outcomes: [
+          { provider: 'youtube', accountId: 'y1', status: 'retrying', code: 'transient', attempts: 1, retryAt },
+        ],
+      },
+      now,
+    );
+    expect(presented.nextRetryAt).toBe(retryAt);
+    expect(presented.retryNotice).toBeUndefined();
+  });
+});
