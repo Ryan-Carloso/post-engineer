@@ -36,7 +36,10 @@ export function srtToText(srt: string): string {
       inVttBlock = false;
       continue;
     }
-    if (line.startsWith('WEBVTT')) continue;
+    if (line.startsWith('WEBVTT')) {
+      inVttBlock = true;
+      continue;
+    }
     if (isVttBlockStart(line)) {
       inVttBlock = true;
       continue;
