@@ -1103,6 +1103,7 @@ const SCHEDULE_ROW = {
   instagram_account_ids: ['ig1'],
   linkedin_account_ids: [],
   bluesky_account_ids: ['bsky1'],
+  ghost_account_ids: [],
   timezone: 'Europe/Lisbon',
   publish_mode: 'scheduled',
 };
