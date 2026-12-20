@@ -4,6 +4,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { flushPostHog } from '@/lib/posthog-server';
+import { collectUserCaptions } from '@/lib/post-captions/caption-deps';
 import { syncMetricsAlarm } from './metrics-alarm';
 import { USER_METRICS_BUDGET_MS, USER_METRICS_MAX_POSTS, type MetricsFireDeps } from './metrics-fire';
 import { collectPostMetrics, createUserPostMetricsStore } from './post-metrics';
@@ -42,8 +43,10 @@ export function createMetricsFireDeps(): MetricsFireDeps {
       maxPosts: USER_METRICS_MAX_POSTS,
       budgetMs: USER_METRICS_BUDGET_MS,
     }),
+    collectCaptions: (userId, deadline) => collectUserCaptions(supabase, userId, deadline),
     rearm: (userId, fired) => syncMetricsAlarm(userId, { fired }),
     flush: flushPostHog,
     logger,
+    now: () => new Date(),
   };
 }
