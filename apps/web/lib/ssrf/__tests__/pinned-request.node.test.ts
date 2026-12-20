@@ -4,7 +4,7 @@ import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { requestPinned } from '../pinned-request';
+import { PINNED_RESPONSE_TOO_LARGE_HEADER, requestPinned } from '../pinned-request';
 
 type PinnedLookup = (
   hostname: string,
@@ -194,5 +194,36 @@ describe('requestPinned response edges', () => {
     await expect(
       requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], { timeoutMs: 1000 }),
     ).rejects.toThrow('response had no status');
+  });
+
+  it('marks an over-cap success body as too large instead of a plain 413', async () => {
+    vi.spyOn(https, 'request').mockImplementation(((_url, _options, callback) => {
+      const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: (error?: Error) => void };
+      req.destroy = () => undefined;
+      req.end = () => {
+        const incoming = new EventEmitter() as EventEmitter & {
+          statusCode: number;
+          headers: IncomingMessage['headers'];
+          resume: () => void;
+        };
+        incoming.statusCode = 200;
+        incoming.headers = { 'content-type': 'application/json' };
+        incoming.resume = () => undefined;
+        if (callback) callback(incoming as IncomingMessage);
+        queueMicrotask(() => {
+          incoming.emit('data', Buffer.from('{"padding":"0123456789"}'));
+          incoming.emit('end');
+        });
+      };
+      return req;
+    }) as typeof https.request);
+
+    const response = await requestPinned('https://pinned.invalid/instance', ['93.184.215.14'], {
+      timeoutMs: 1000,
+      maxBytes: 8,
+    });
+    expect(response.status).toBe(413);
+    expect(response.headers.get(PINNED_RESPONSE_TOO_LARGE_HEADER)).toBe('1');
+    await expect(response.text()).resolves.toBe('');
   });
 });

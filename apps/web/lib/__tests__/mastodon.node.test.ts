@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-import type { PinnedRequestOptions } from '@/lib/ssrf/pinned-request';
+import { PINNED_RESPONSE_TOO_LARGE_HEADER, type PinnedRequestOptions } from '@/lib/ssrf/pinned-request';
 import {
   MASTODON_SCOPES,
   MastodonError,
@@ -332,6 +332,17 @@ describe('Mastodon instance inspection', () => {
   ] as const)('maps instance HTTP %i to %s', async (status, headers, code) => {
     const { deps } = harness(() => jsonResponse({ error: 'nope' }, status, headers));
     await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), code);
+  });
+
+  it('reports an over-cap instance document as too large, not endpoint unavailable', async () => {
+    const { deps } = harness(
+      () => new Response(null, { status: 413, headers: { [PINNED_RESPONSE_TOO_LARGE_HEADER]: '1' } }),
+    );
+    const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'invalid_response');
+    expect(error.message).toBe(
+      'This Mastodon instance returned a response larger than 1000000 bytes for /api/v2/instance.',
+    );
+    expect(error.statusCode).toBe(502);
   });
 
   it('treats a 400/422 instance check as not_mastodon', async () => {

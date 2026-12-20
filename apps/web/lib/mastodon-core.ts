@@ -3,7 +3,7 @@ import 'server-only';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import type { LookupAddress } from 'node:dns';
 
-import { requestPinned } from '@/lib/ssrf/pinned-request';
+import { PINNED_RESPONSE_TOO_LARGE_HEADER, requestPinned } from '@/lib/ssrf/pinned-request';
 import { resolvePublicHost } from '@/lib/ssrf/resolve-public-host';
 import type { MastodonLimits } from '@/lib/mastodon-text';
 
@@ -450,6 +450,13 @@ function unexpectedResponseError(status: number, endpoint: string, detail: strin
 }
 
 export function responseError(endpoint: string, response: Response, bodyText: string): MastodonError {
+  if (response.headers.get(PINNED_RESPONSE_TOO_LARGE_HEADER) === '1') {
+    return new MastodonError(
+      'invalid_response',
+      `This Mastodon instance returned a response larger than ${MAX_JSON_BYTES} bytes for ${endpoint}.`,
+      502,
+    );
+  }
   const status = response.status;
   const contentType = response.headers.get('content-type');
   const detail = remoteErrorDetail(bodyText);

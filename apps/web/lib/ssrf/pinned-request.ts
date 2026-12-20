@@ -2,6 +2,8 @@ import http from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import https from 'node:https';
 
+export const PINNED_RESPONSE_TOO_LARGE_HEADER = 'x-pinned-response-too-large';
+
 export interface PinnedRequestOptions {
   method?: string;
   headers?: Readonly<Record<string, string>>;
@@ -127,7 +129,9 @@ export function requestPinned(
           size += chunk.length;
           if (maxBytes !== undefined && size > maxBytes) {
             req.destroy();
-            finishResolve(new Response(null, { status: 413 }));
+            finishResolve(
+              new Response(null, { status: 413, headers: { [PINNED_RESPONSE_TOO_LARGE_HEADER]: '1' } }),
+            );
             return;
           }
           chunks.push(chunk);

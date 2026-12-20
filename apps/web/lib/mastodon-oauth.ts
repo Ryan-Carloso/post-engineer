@@ -51,7 +51,12 @@ export async function registerMastodonApp(
   const bodyText = await response.text();
   if (!response.ok) {
     const error = responseError('/api/v1/apps', response, bodyText);
-    if (response.status >= 400 && response.status < 500 && error.code !== 'rate_limited') {
+    if (
+      response.status >= 400 &&
+      response.status < 500 &&
+      error.code !== 'rate_limited' &&
+      error.code !== 'invalid_response'
+    ) {
       throw new MastodonError(
         'registration_disabled',
         'This Mastodon instance refused to register the Post Engineer app. App registration may be disabled on this server; ask its administrator or use an instance that allows registration.',
@@ -123,7 +128,7 @@ export async function exchangeMastodonCode(
   const bodyText = await response.text();
   if (!response.ok) {
     const error = responseError('/oauth/token', response, bodyText);
-    if (error.code === 'rate_limited' || error.code === 'transient') throw error;
+    if (error.code === 'rate_limited' || error.code === 'transient' || error.code === 'invalid_response') throw error;
     throw new MastodonError(
       'oauth_failed',
       'Mastodon did not authorize the connection. Try connecting again from your accounts page.',
