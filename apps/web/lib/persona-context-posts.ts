@@ -7,6 +7,7 @@ import {
   PERSONA_CONTEXT_DESCRIPTION_MAX_CHARS,
   PERSONA_CONTEXT_LIFT_BASELINE_POSTS,
   PERSONA_CONTEXT_METRIC_ROW_CAP,
+  PERSONA_CONTEXT_TOTALS_WINDOW,
   PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS,
   type PersonaContextPost,
 } from '@/lib/contracts/persona-memory';
@@ -90,6 +91,7 @@ async function readPostMetrics(supabase: SupabaseClient, userId: string, postIds
     .from('post_metrics')
     .select(CONTEXT_METRIC_COLUMNS)
     .eq('user_id', userId)
+    .eq('metrics_window', PERSONA_CONTEXT_TOTALS_WINDOW)
     .in('post_id', postIds)
     .order('collected_at', { ascending: false })
     .order('id', { ascending: true })

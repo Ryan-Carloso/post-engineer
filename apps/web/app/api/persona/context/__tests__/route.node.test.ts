@@ -26,6 +26,7 @@ import {
   PERSONA_CONTEXT_MEMORY_LIMIT,
   PERSONA_CONTEXT_METRIC_ROW_CAP,
   PERSONA_CONTEXT_POST_LIMIT,
+  PERSONA_CONTEXT_TOTALS_WINDOW,
   PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS,
   PersonaContextResponseSchema,
 } from '@/lib/contracts/persona-memory';
@@ -67,7 +68,7 @@ type Tables = Partial<Record<TableName, FakeResult>>;
 
 function tableOf(call: FakeCall): TableName {
   if (call.table === 'scheduled_posts' && opArgs(call, 'select')[0]?.[0] === 'id') return 'baseline_posts';
-  if (call.table === 'post_metrics' && opArgs(call, 'eq').some(([column]) => column === 'metrics_window')) return 'lift_metrics';
+  if (call.table === 'post_metrics' && opArgs(call, 'eq').some(([column, value]) => column === 'metrics_window' && value === '7d')) return 'lift_metrics';
   return call.table as TableName;
 }
 
@@ -286,6 +287,7 @@ describe('GET /api/persona/context', () => {
     expect(opArgs(lift, 'eq')).toEqual(expect.arrayContaining([['metrics_window', '7d'], ['provider', 'youtube']]));
     expect(opArgs(lift, 'limit')).toEqual([[PERSONA_CONTEXT_METRIC_ROW_CAP + 1]]);
     const totals = calls.find((call) => tableOf(call) === 'post_metrics') as FakeCall;
+    expect(opArgs(totals, 'eq')).toEqual(expect.arrayContaining([['metrics_window', PERSONA_CONTEXT_TOTALS_WINDOW]]));
     expect(opArgs(totals, 'limit')).toEqual([[PERSONA_CONTEXT_METRIC_ROW_CAP + 1]]);
     const baseline = calls.find((call) => tableOf(call) === 'baseline_posts') as FakeCall;
     expect(opArgs(baseline, 'not')).toEqual([['published_at', 'is', null]]);
