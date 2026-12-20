@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { loadPostSpokenText } from '../spoken-text';
+import { loadPostSpokenText, loadPostsSpokenText } from '../spoken-text';
 
 const NOW = new Date('2026-12-20T10:00:00Z');
 const SRT = '1\n00:00:00,000 --> 00:00:02,000\nOlá pessoal\n';
@@ -50,5 +50,31 @@ describe('loadPostSpokenText', () => {
     await expect(loadPostSpokenText(client({ status: 'ok' }).supabase, 'post-1', NOW)).rejects.toThrow('unexpected shape');
     await expect(loadPostSpokenText(client({ ...OK_ROW, text_purge_after: 'soon' }).supabase, 'post-1', NOW))
       .rejects.toThrow('text_purge_after is not a timestamp');
+  });
+});
+
+describe('loadPostsSpokenText', () => {
+  function batchClient(data: unknown, error: { message: string } | null = null) {
+    const inFilter = vi.fn(async () => ({ data, error }));
+    const select = vi.fn(() => ({ in: inFilter }));
+    const from = vi.fn(() => ({ select }));
+    return { supabase: { from } as unknown as SupabaseClient, from, select, inFilter };
+  }
+
+  it('reads every post in one query and keeps only the fetched captions', async () => {
+    const waiting = { scheduled_post_id: 'post-2', status: 'not_ready', raw_text: null, text_purge_after: null, script_similarity: null, script_mismatch: null };
+    const { supabase, select, inFilter } = batchClient([{ scheduled_post_id: 'post-1', ...OK_ROW }, waiting]);
+    const spoken = await loadPostsSpokenText(supabase, ['post-1', 'post-2'], NOW);
+    expect([...spoken]).toEqual([['post-1', { text: 'Olá pessoal', scriptSimilarity: 0.25, scriptMismatch: true }]]);
+    expect(select).toHaveBeenCalledWith('scheduled_post_id, status, raw_text, text_purge_after, script_similarity, script_mismatch');
+    expect(inFilter).toHaveBeenCalledWith('scheduled_post_id', ['post-1', 'post-2']);
+  });
+
+  it('reads nothing for no posts and fails fast on a read error or a malformed row', async () => {
+    const empty = batchClient([]);
+    await expect(loadPostsSpokenText(empty.supabase, [], NOW)).resolves.toEqual(new Map());
+    expect(empty.from).not.toHaveBeenCalled();
+    await expect(loadPostsSpokenText(batchClient(null, { message: 'down' }).supabase, ['post-1'], NOW)).rejects.toThrow('post caption read failed: down');
+    await expect(loadPostsSpokenText(batchClient([{ ...OK_ROW }]).supabase, ['post-1'], NOW)).rejects.toThrow('unexpected shape');
   });
 });

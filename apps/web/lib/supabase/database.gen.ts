@@ -753,6 +753,30 @@ export interface Database {
         };
         Relationships: [];
       };
+      post_thumbnail_tags: {
+        Row: {
+        scheduled_post_id: string;
+        user_id: string;
+        tags: Json;
+        source: 'agent' | 'owner';
+        updated_at: string;
+        };
+        Insert: {
+        scheduled_post_id: string;
+        user_id: string;
+        tags: Json;
+        source: 'agent' | 'owner';
+        updated_at?: string;
+        };
+        Update: {
+        scheduled_post_id?: string;
+        user_id?: string;
+        tags?: Json;
+        source?: 'agent' | 'owner';
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
       prompt_versions: {
         Row: {
         id: string;

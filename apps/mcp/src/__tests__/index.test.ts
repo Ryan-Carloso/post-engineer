@@ -40,7 +40,7 @@ const ACTIONS: Record<string, string[]> = {
   tool_config: ['get'],
   tool_config_write: ['save'],
   schedules: ['list', 'get_slot'],
-  schedules_write: ['cancel', 'update_slot_title', 'delete_slot', 'retry_slot', 'retry_dispatch', 'replace_media', 'resync_native'],
+  schedules_write: ['cancel', 'update_slot_title', 'delete_slot', 'retry_slot', 'retry_dispatch', 'replace_media', 'resync_native', 'set_thumbnail_tags'],
   posts: ['list', 'get'],
   insights: ['post_metrics', 'last_day', 'retention_curve', 'publish_failures'],
   scripts: ['list', 'get'],
