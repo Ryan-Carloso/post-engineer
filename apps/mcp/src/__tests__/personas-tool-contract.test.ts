@@ -74,6 +74,7 @@ describe('personas · create: tool vs contract', () => {
     expect(seen[0]).toMatchObject({ pipelineTemplate: 'default' });
   });
 
+
   it('the tool takes a local avatarPath that the contract carries as a multipart photo (deliberate)', () => {
     expect(CreatePersonaSchema.safeParse({ ...validCreateTool, avatarPath: '/tmp/a.jpg' }).success).toBe(true);
     expect(CreatePersonaSchema.safeParse({ ...validCreateTool, avatarPath: '' }).success).toBe(false);

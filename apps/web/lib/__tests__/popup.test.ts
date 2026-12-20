@@ -20,6 +20,20 @@ describe('oauth/popup', () => {
     expect(err.code).toBe('popup-blocked');
     expect(err.detail).toBe('bloqueado');
     expect(err.message).toBe('popup-blocked');
+    expect(err.diagnostics).toBeUndefined();
+  });
+
+  it('OAuthError carries popup diagnostics when provided', () => {
+    const diagnostics = {
+      elapsed_ms: 3200,
+      flow_id_present: true,
+      mirror_present: false,
+      mirror_flow_match: false,
+      mirror_fresh: false,
+      mirror_payload_type: null,
+    };
+    const err = new OAuthError('popup-closed', undefined, diagnostics);
+    expect(err.diagnostics).toEqual(diagnostics);
   });
 
   it('toOAuthErrorMessage prioriza o detail', () => {
@@ -80,6 +94,7 @@ describe('oauth/popup', () => {
   describe('waitForOAuthPopup', () => {
     let listeners: ((event: MessageEvent) => void)[];
     let fakePopup: { closed: boolean; close: () => void };
+    let storage: Map<string, string>;
 
     function dispatch(event: Partial<MessageEvent>): void {
       for (const listener of listeners) {
@@ -89,12 +104,22 @@ describe('oauth/popup', () => {
 
     beforeEach(() => {
       listeners = [];
+      storage = new Map();
       fakePopup = { closed: false, close: vi.fn() };
       vi.stubGlobal('window', {
         innerWidth: 1200,
         innerHeight: 900,
         open: vi.fn(),
         location: { origin: 'http://localhost' },
+        localStorage: {
+          getItem: (key: string) => storage.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            storage.set(key, value);
+          },
+          removeItem: (key: string) => {
+            storage.delete(key);
+          },
+        },
         addEventListener: (_: string, handler: (event: MessageEvent) => void) => {
           listeners.push(handler);
         },
@@ -171,18 +196,63 @@ describe('oauth/popup', () => {
       expect(outcome).toBe('pending');
     });
 
-    it('rejects with popup-closed when the window closes', async () => {
+    it('rejects with popup-closed and diagnostics after the grace period when the window closes with no result', async () => {
       vi.useFakeTimers();
       try {
         const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
           successType: 'oauth:success',
           errorType: 'oauth:error',
+          flowId: 'flow-1',
         });
+        let settled = false;
+        void promise.then(
+          () => {
+            settled = true;
+          },
+          () => {
+            settled = true;
+          },
+        );
 
         fakePopup.closed = true;
         vi.advanceTimersByTime(1100);
+        await Promise.resolve();
+        expect(settled).toBe(false);
 
-        await expect(promise).rejects.toMatchObject({ code: 'popup-closed' });
+        vi.advanceTimersByTime(2500);
+
+        await expect(promise).rejects.toMatchObject({
+          code: 'popup-closed',
+          diagnostics: {
+            flow_id_present: true,
+            mirror_present: false,
+            mirror_flow_match: false,
+            mirror_fresh: false,
+            mirror_payload_type: null,
+          },
+        });
+        const err = await promise.catch((caught: unknown) => caught);
+        expect(err).toBeInstanceOf(OAuthError);
+        expect((err as OAuthError).diagnostics?.elapsed_ms).toBeGreaterThanOrEqual(2000);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('still resolves from a late success message during the closed grace period', async () => {
+      vi.useFakeTimers();
+      try {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+          successType: 'oauth:success',
+          errorType: 'oauth:error',
+          flowId: 'flow-1',
+        });
+
+        fakePopup.closed = true;
+        vi.advanceTimersByTime(300);
+        dispatch({ origin: 'http://localhost', data: { type: 'oauth:success' } });
+
+        await expect(promise).resolves.toBeUndefined();
       } finally {
         vi.useRealTimers();
       }
@@ -311,6 +381,156 @@ describe('oauth/popup', () => {
         const outcome = await Promise.race([promise, new Promise((r) => setTimeout(r, 20, 'pending'))]);
         expect(outcome).toBe('pending');
         expect(fakePopup.close).not.toHaveBeenCalled();
+      });
+
+      it('resolves from the stored mirror when the popup is already closed and the storage event was missed', async () => {
+        vi.useFakeTimers();
+        try {
+          const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
+
+          storage.set(
+            OAUTH_POPUP_RESULT_STORAGE_KEY,
+            storedResult({ type: 'oauth:success' }),
+          );
+          fakePopup.closed = true;
+          vi.advanceTimersByTime(300);
+
+          await expect(promise).resolves.toBeUndefined();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('resolves from a mirror written during the closed grace period', async () => {
+        vi.useFakeTimers();
+        try {
+          const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
+
+          fakePopup.closed = true;
+          vi.advanceTimersByTime(300);
+          storage.set(
+            OAUTH_POPUP_RESULT_STORAGE_KEY,
+            storedResult({ type: 'oauth:success' }),
+          );
+          vi.advanceTimersByTime(300);
+
+          await expect(promise).resolves.toBeUndefined();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('rejects with the callback detail when the stored mirror holds an error and the popup closed', async () => {
+        vi.useFakeTimers();
+        try {
+          const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
+
+          storage.set(
+            OAUTH_POPUP_RESULT_STORAGE_KEY,
+            storedResult({ type: 'oauth:error', error: 'callback failed' }),
+          );
+          fakePopup.closed = true;
+          vi.advanceTimersByTime(300);
+
+          await expect(promise).rejects.toMatchObject({
+            code: 'oauth-failed',
+            detail: 'callback failed',
+            diagnostics: {
+              flow_id_present: true,
+              mirror_present: true,
+              mirror_flow_match: true,
+              mirror_fresh: true,
+              mirror_payload_type: 'oauth:error',
+            },
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('still rejects popup-closed when the stored mirror is stale, and reports it in diagnostics', async () => {
+        vi.useFakeTimers();
+        try {
+          const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
+
+          storage.set(
+            OAUTH_POPUP_RESULT_STORAGE_KEY,
+            storedResult({ type: 'oauth:success' }, Date.now() - 10_000),
+          );
+          fakePopup.closed = true;
+          vi.advanceTimersByTime(3600);
+
+          await expect(promise).rejects.toMatchObject({
+            code: 'popup-closed',
+            diagnostics: {
+              flow_id_present: true,
+              mirror_present: true,
+              mirror_flow_match: true,
+              mirror_fresh: false,
+              mirror_payload_type: 'oauth:success',
+            },
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('still rejects popup-closed when the stored mirror belongs to another flow', async () => {
+        vi.useFakeTimers();
+        try {
+          const promise = waitForOAuthPopup(fakePopup as unknown as Window, mirrorOptions);
+
+          storage.set(
+            OAUTH_POPUP_RESULT_STORAGE_KEY,
+            storedResult({ type: 'oauth:success' }, Date.now(), 'flow-2'),
+          );
+          fakePopup.closed = true;
+          vi.advanceTimersByTime(3600);
+
+          await expect(promise).rejects.toMatchObject({
+            code: 'popup-closed',
+            diagnostics: {
+              flow_id_present: true,
+              mirror_present: true,
+              mirror_flow_match: false,
+              mirror_fresh: true,
+              mirror_payload_type: 'oauth:success',
+            },
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('still rejects popup-closed from the stored mirror when the flow identifier is unknown', async () => {
+        vi.useFakeTimers();
+        try {
+          const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+            successType: 'oauth:success',
+            errorType: 'oauth:error',
+            flowId: null,
+          });
+
+          storage.set(
+            OAUTH_POPUP_RESULT_STORAGE_KEY,
+            storedResult({ type: 'oauth:success' }),
+          );
+          fakePopup.closed = true;
+          vi.advanceTimersByTime(3600);
+
+          await expect(promise).rejects.toMatchObject({
+            code: 'popup-closed',
+            diagnostics: {
+              flow_id_present: false,
+              mirror_present: true,
+              mirror_flow_match: false,
+              mirror_fresh: true,
+              mirror_payload_type: 'oauth:success',
+            },
+          });
+        } finally {
+          vi.useRealTimers();
+        }
       });
     });
   });

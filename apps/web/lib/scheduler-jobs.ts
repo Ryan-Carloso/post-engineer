@@ -10,6 +10,7 @@ import { flushPostHog } from '@/lib/posthog-server';
 import { logger } from '@/lib/logger';
 import { announcePublishScheduler, runPublishDueTick } from '@/lib/publisher/job';
 import { sweepExpiredSlotMedia } from '@/lib/publisher/slot-media-sweep';
+import { purgeExpiredCaptionText } from '@/lib/post-captions/caption-store';
 import { createScheduler, type SchedulerHandle, type SchedulerJob } from '@/lib/scheduler';
 import {
   createSupabaseVideoUploadStore,
@@ -43,7 +44,19 @@ async function runPostMetricsTick(): Promise<void> {
   await flushPostHog();
 }
 
+async function purgeCaptionTextTick(): Promise<void> {
+  try {
+    const captions = await purgeExpiredCaptionText(createSupabaseServiceClient(), new Date());
+    if (captions > 0) {
+      logger.info('[scheduler/video-upload-sweep] purged expired caption text', { purged: captions });
+    }
+  } catch (error) {
+    logger.error('[scheduler/video-upload-sweep] expired caption text not purged; the next sweep retries', error);
+  }
+}
+
 async function runVideoUploadSweepTick(): Promise<void> {
+  await purgeCaptionTextTick();
   const removed = await sweepExpiredVideoUploads(
     createSupabaseVideoUploadStore(),
     createVideoUploadStorage(),

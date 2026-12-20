@@ -8,7 +8,8 @@ import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { PERSONA_CONTEXT_MEMORY_LIMIT, PERSONA_CONTEXT_POST_LIMIT } from '@/lib/contracts/persona-memory';
 import { checkPersonaScope, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
 import { loadPersonaBible } from '@/lib/persona-bible-store';
-import { listMemories, recentPersonaPosts } from '@/lib/persona-memory-store';
+import { listMemories } from '@/lib/persona-memory-store';
+import { recentPersonaPosts } from '@/lib/persona-context-posts';
 
 const ROUTE = 'GET /api/persona/context';
 
@@ -27,7 +28,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (persona instanceof NextResponse) return persona;
   const [memories, recentPosts] = await Promise.all([
     listMemories(supabase, auth.userId, personaId, { limit: PERSONA_CONTEXT_MEMORY_LIMIT }),
-    recentPersonaPosts(supabase, auth.userId, personaId, PERSONA_CONTEXT_POST_LIMIT),
+    recentPersonaPosts(supabase, auth.userId, personaId, PERSONA_CONTEXT_POST_LIMIT, new Date()),
   ]);
   if (memories === null || recentPosts === null) {
     return apiErrorResponse(500, 'Failed to load the persona context.', { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });

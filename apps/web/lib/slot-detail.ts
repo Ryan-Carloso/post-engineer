@@ -11,6 +11,7 @@ import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-war
 import type { SlotDispatch } from '@/lib/post-detail-dispatch';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { isPublishProvider, type PublishLink } from '@/lib/publish-links';
+import { PostThumbnailTagsSchema, type PostThumbnailTags } from '@/lib/contracts/thumbnail-tags';
 
 function narrowPublishLinks(value: unknown): PublishLink[] {
   if (!Array.isArray(value)) return [];
@@ -81,6 +82,7 @@ export interface NarrowedSlotFields {
   commentWarnings: FirstCommentOutcomeWarning[];
   media: SlotMedia | null;
   customThumbnailUrl: string | null;
+  thumbnailTags: PostThumbnailTags | null;
   dispatch?: SlotDispatch;
 }
 
@@ -90,6 +92,11 @@ function narrowDispatch(value: unknown): SlotDispatch | undefined {
   if (typeof record.scheduled !== 'boolean') return undefined;
   const nativeYouTubeAt = typeof record.nativeYouTubeAt === 'string' && record.nativeYouTubeAt !== '' ? record.nativeYouTubeAt : null;
   return { scheduled: record.scheduled, nativeYouTubeAt };
+}
+
+function narrowThumbnailTags(value: unknown): PostThumbnailTags | null {
+  const parsed = PostThumbnailTagsSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 export function narrowSlotFields(slot: object): NarrowedSlotFields {
@@ -104,6 +111,7 @@ export function narrowSlotFields(slot: object): NarrowedSlotFields {
       typeof record.customThumbnailUrl === 'string' && record.customThumbnailUrl.length > 0
         ? record.customThumbnailUrl
         : null,
+    thumbnailTags: narrowThumbnailTags(record.thumbnailTags),
     ...(dispatch === undefined ? {} : { dispatch }),
   };
 }

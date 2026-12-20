@@ -1,4 +1,4 @@
-import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { personaBibleOperationSchemas } from './openapi-persona-bible-schemas.mjs'; import { personaMemoryOperationSchemas } from './openapi-persona-memory-schemas.mjs'; import { personaPipelineOperationSchemas } from './openapi-persona-pipeline-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { liveOperationSchemas } from './openapi-live-schemas.mjs'; import { NATIVE_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts'; import { MAX_PERSONA_PHOTO_BYTES, PERSONA_PHOTO_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
+import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { personaBibleOperationSchemas } from './openapi-persona-bible-schemas.mjs'; import { personaMemoryOperationSchemas } from './openapi-persona-memory-schemas.mjs'; import { thumbnailTagsOperationSchemas } from './openapi-thumbnail-tags-schemas.mjs'; import { experimentTestOperationSchemas } from './openapi-experiment-tests-schemas.mjs'; import { personaPipelineOperationSchemas } from './openapi-persona-pipeline-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { liveOperationSchemas } from './openapi-live-schemas.mjs'; import { NATIVE_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts'; import { MAX_PERSONA_PHOTO_BYTES, PERSONA_PHOTO_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
 
 const object = (properties, required = []) => ({
   type: 'object',
@@ -270,6 +270,11 @@ export const operationSchemas = {
           format: 'uuid',
           description: 'YouTube only, with media.kind upload: a completed JPEG or PNG upload (at most 2 MB) set as the custom thumbnail once the video is live. Rejected with 400 when youtube is not in publishing.providers. Single use like the video: 409 when another post already holds it, and it is removed after the post publishes (kept with the video while a failed post can be retried). YouTube needs a verified channel for custom thumbnails: when it refuses, the video stays live and the account result carries a THUMBNAIL_CHANNEL_UNVERIFIED or THUMBNAIL_FAILED warnings code.',
         },
+        experimentAssignmentId: {
+          type: 'string',
+          format: 'uuid',
+          description: 'mode scheduled, YouTube only: the assignmentId from POST /api/experiments/tests/next-variant. It must belong to the running test of this persona and one of the YouTube accounts of the post: 404 unknown, 409 when the test ended or another post already carries it.',
+        },
         idempotencyKey: {
           type: 'string',
           description: 'Retry with the same key: scheduled replays the schedule, asap replays the recorded posts per account.',
@@ -301,7 +306,7 @@ export const operationSchemas = {
       402: 'BETA_ACCESS_REQUIRED: the account has no active access window; publishing and scheduling are blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 200 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).',
     },
   },
-  ...metricsOperationSchemas({ success, object, anyObject, str }), ...videoOperationSchemas({ success, object, str }), ...promptOperationSchemas({ success, object, str }), ...personaCardOperationSchemas({ success, object, str }), ...personaBibleOperationSchemas({ success, object, str }), ...personaMemoryOperationSchemas({ success, object, str }), ...personaPipelineOperationSchemas({ success, object, str, int }), ...videoScriptOperationSchemas({ success, object, str }), ...liveOperationSchemas({ success, object, str }),
+  ...metricsOperationSchemas({ success, object, anyObject, str }), ...videoOperationSchemas({ success, object, str }), ...promptOperationSchemas({ success, object, str }), ...personaCardOperationSchemas({ success, object, str }), ...personaBibleOperationSchemas({ success, object, str }), ...personaMemoryOperationSchemas({ success, object, str }), ...thumbnailTagsOperationSchemas({ success, object, str }), ...experimentTestOperationSchemas({ success, object, str }), ...personaPipelineOperationSchemas({ success, object, str, int }), ...videoScriptOperationSchemas({ success, object, str }), ...liveOperationSchemas({ success, object, str }),
   'GET /api/posts/[id]': {
     response: success({
       slot: anyObject,

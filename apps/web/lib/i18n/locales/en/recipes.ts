@@ -1,12 +1,7 @@
 export const recipesI18nEn = {
-  title: 'Prompts',
+  title: 'API and MCP setup',
   subtitle:
-      'Persona videos, published by your agent. MCP-first: create your key, install the MCP, and send the post.',
-  whyMcpTitle: 'Why MCP-first?',
-  whyMcpRoutinesTitle: 'Routines',
-  whyMcpRoutinesBody: 'Say it once, the agent repeats it.',
-  whyMcpAutomationTitle: 'Automation',
-  whyMcpAutomationBody: 'Ask your agent, the post shows up.',
+      'Create your API key, connect your agent over MCP, and start publishing with your account.',
   copyFullPrompt: 'Copy this prompt',
   copiedPrompt: 'Copied!',
   copyExplanation:
@@ -21,7 +16,6 @@ export const recipesI18nEn = {
   stepSetupTitle: 'Send the setup prompt to your agent',
   stepSetupHint:
       'Paste it into Claude, Cursor, OpenCode, or any agent: it installs the Post Engineer MCP server. The prompt never carries your key: put the key in your agent configuration yourself.',
-  agentFindsPrompts: 'Your agent finds the right prompt on its own via MCP — just ask for the copy you need.',
   signInCta: 'Sign in or create an account',
-  signInHint: 'Sign in to create your API key. The setup prompt and the recipes below use it.',
+  signInHint: 'Sign in to create your API key. The setup prompt below uses it.',
 } as const;

@@ -4,7 +4,7 @@ const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [],
 };
-const STEPS = ['pipeline', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados'] as const;
+const STEPS = ['pipeline', 'prompts', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados'] as const;
 
 function mockKit(): void {
   cy.intercept('GET', '/api/persona/list', {
@@ -26,6 +26,7 @@ function mockKit(): void {
   cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: { version: 1, summary: 'Coach de corrida' }, bibleUpdatedAt: '2026-12-01T10:00:00.000Z' } });
   cy.intercept('GET', '/api/persona/memory*', { statusCode: 200, body: { success: true, memories: [], total: 0 } });
   cy.intercept('GET', '/api/persona/pipeline*', { statusCode: 404, body: { success: false } });
+  cy.intercept('GET', '/api/prompts*', { statusCode: 200, body: { success: true, prompts: [] } });
 }
 
 function visitKit(path: string): void {
@@ -60,6 +61,12 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       });
       card('personalidade').click();
       cy.get('[data-testid="persona-bible-summary"]').should('have.value', 'Coach de corrida');
+      cy.get('[data-testid="persona-kit"] header a').click();
+      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
+      card('prompts').click();
+      cy.get('[data-testid="persona-prompts-section"]').should('be.visible');
+      cy.get('[data-testid="persona-prompts-linked-empty"]').should('be.visible');
+      cy.get('[data-testid="persona-prompts-library-link"]').should('have.attr', 'href', '/prompts');
       cy.get('[data-testid="persona-kit"] header a').click();
       cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
       card('identidade').click();
