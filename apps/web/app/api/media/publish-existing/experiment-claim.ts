@@ -8,7 +8,7 @@ import { logger } from '@/lib/logger';
 import type { PublishExistingRequest } from './schema';
 import { publishExistingInputPlanFailure } from './plan-validation';
 
-export async function experimentClaimFailure(
+async function experimentClaimFailure(
   supabase: SupabaseClient,
   claim: { userId: string; personaId: string; assignmentId: string | undefined; accountIds: Readonly<Record<string, readonly string[] | undefined>> },
   route: string,
