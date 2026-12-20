@@ -1,5 +1,6 @@
 export const PERSONA_KIT_STEPS = [
   'pipeline',
+  'prompts',
   'identidade',
   'personalidade',
   'roteiros',
