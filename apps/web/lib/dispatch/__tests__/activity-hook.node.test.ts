@@ -122,6 +122,17 @@ describe('runActivityHookWith', () => {
     expect(report.tokens).toBe(2);
   });
 
+  it('skips a token account whose provider has no refresh window', async () => {
+    const h = harness({
+      tokenAccounts: vi.fn(async () => [
+        { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'myspace' },
+      ]),
+    });
+    const report = await runActivityHookWith(h.deps, USER);
+    expect(h.deps.syncToken).not.toHaveBeenCalled();
+    expect(report.tokens).toBe(0);
+  });
+
   it('plans the metrics alarm again only when it is unconfirmed or overdue', async () => {
     const stale = harness();
     expect((await runActivityHookWith(stale.deps, USER)).metrics).toBe(true);

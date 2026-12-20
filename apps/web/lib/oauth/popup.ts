@@ -174,8 +174,11 @@ export function waitForOAuthPopup(
     function handlePayload(message: OAuthPopupMessage | null, snapshot?: MirrorSnapshot): void {
       if (!message || typeof message !== 'object') return;
       if (message.type === options.successType) {
-        options.onSuccess?.(message);
-        settle({ ok: true }, snapshot);
+        try {
+          options.onSuccess?.(message);
+        } finally {
+          settle({ ok: true }, snapshot);
+        }
       } else if (message.type === options.errorType) {
         settle({ ok: false, error: message.error }, snapshot);
       }

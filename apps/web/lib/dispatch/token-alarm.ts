@@ -10,7 +10,7 @@ export function hasRefreshableToken(provider: string): boolean {
   return TOKEN_REFRESH_PROVIDERS.some((refreshed) => refreshed === provider);
 }
 
-export function tokenAlarmAt(expiresAt: Date, now: Date, after: Date | null, provider?: string | null): Date | null {
+export function tokenAlarmAt(expiresAt: Date, now: Date, after: Date | null, provider: string): Date | null {
   if (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= now.getTime()) return null;
   const floor = after === null ? now.getTime() : Math.max(now.getTime(), after.getTime() + 1);
   return new Date(Math.max(expiresAt.getTime() - tokenRefreshWindowMs(provider), floor));
@@ -21,7 +21,7 @@ async function setTokenAlarm(
   accountId: string,
   expiresAt: AlarmTime,
   after: Date | null,
-  provider?: string | null,
+  provider: string,
 ): Promise<AlarmSyncResult> {
   if (expiresAt === null) return 'none';
   const at = tokenAlarmAt(new Date(expiresAt), deps.clock(), after, provider);
@@ -48,7 +48,7 @@ export function syncTokenAlarmWith(
   deps: AlarmDeps,
   accountId: string,
   expiresAt: AlarmTime,
-  provider?: string | null,
+  provider: string,
 ): Promise<AlarmSyncResult> {
   return guardAlarm(deps, FAILURE_MESSAGE, { accountId }, () => setTokenAlarm(deps, accountId, expiresAt, null, provider));
 }
@@ -64,7 +64,7 @@ export function cancelTokenAlarmWith(deps: AlarmDeps, accountId: string): Promis
   });
 }
 
-export function syncTokenAlarm(accountId: string, expiresAt: AlarmTime, provider?: string | null): Promise<AlarmSyncResult> {
+export function syncTokenAlarm(accountId: string, expiresAt: AlarmTime, provider: string): Promise<AlarmSyncResult> {
   return withWakeupAlarms({ accountId }, (deps) => syncTokenAlarmWith(deps, accountId, expiresAt, provider));
 }
 

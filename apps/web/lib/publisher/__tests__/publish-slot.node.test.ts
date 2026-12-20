@@ -518,6 +518,33 @@ describe('publishSlot', () => {
     );
   });
 
+  it('uses default limits when the account limits read fails instead of consuming publish attempts', async () => {
+    const { deps, store } = build(publishedOk(), {
+      accountPublishLimits: vi.fn(async () => {
+        throw new Error('limits db down');
+      }),
+    });
+    expect(await publishSlot(deps, makeSlot())).toBe(true);
+    expect(store.updates.at(-1)).toMatchObject({ status: 'published' });
+    expect(logger.warn).toHaveBeenCalledWith('[publisher] account limits read failed, using defaults', {
+      slotId: SLOT_ID,
+      reason: 'limits db down',
+    });
+  });
+
+  it('fails the plan when an account limit rejects the copy', async () => {
+    const { deps, store } = build(publishedOk(), {
+      accountPublishLimits: vi.fn(async () => ({
+        'youtube:yt-1': { maxTextChars: 4, maxImageBytes: 10, maxVideoBytes: 10 },
+      })),
+    });
+    expect(await publishSlot(deps, makeSlot({ description: 'This description is over the limit' }))).toBe(false);
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      error: 'youtube publish text exceeds the 4-character limit for account yt-1',
+    });
+  });
+
   it('skips the binding read for a slot without a persona but still checks the plan', async () => {
     const slot = makeSlot({ schedule: makeSchedule({ personaId: null }) });
     const { deps, store } = build(publishedOk());

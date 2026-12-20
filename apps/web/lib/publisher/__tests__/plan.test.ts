@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SOCIAL_PROVIDERS, PUBLISH_ACCOUNT_FIELDS, SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import {
   AccountNotBoundError,
   PublishPlanError,
@@ -179,5 +180,31 @@ describe('validatePublishPlan', () => {
 
   it('rejects a blank description before anything else', () => {
     expect(() => validatePublishPlan(schedule, 'Porto', '  ', null)).toThrow(PublishPlanError);
+  });
+});
+
+describe('account publish limits', () => {
+  const limits = (overrides: Partial<AccountPublishLimits>): AccountPublishLimits => ({
+    maxTextChars: null,
+    maxImageBytes: 10 * 1024 * 1024,
+    maxVideoBytes: 100 * 1024 * 1024,
+    ...overrides,
+  });
+
+  it('rejects text over an account limit and ignores limits keyed for another provider', () => {
+    const schedule = scheduleFor('tumblr');
+    expect(() => buildProviderPlan('tumblr', 't', schedule, 'hello', null, {
+      accountLimits: { 'tumblr:acc-1': limits({ maxTextChars: 4 }) },
+    })).toThrow('tumblr publish text exceeds the 4-character limit for account acc-1');
+    expect(() => buildProviderPlan('tumblr', 't', schedule, 'hello', null, {
+      accountLimits: { 'instagram:acc-1': limits({ maxTextChars: 4 }) },
+    })).not.toThrow();
+  });
+
+  it('rejects media over an account media limit', () => {
+    expect(() => buildProviderPlan('instagram', 't', scheduleFor('instagram'), 'copy', null, {
+      media: { kind: 'image', contentType: 'image/png', sizeBytes: 11 },
+      accountLimits: { 'instagram:acc-1': limits({ maxImageBytes: 10 }) },
+    })).toThrow(/limit for account acc-1/);
   });
 });

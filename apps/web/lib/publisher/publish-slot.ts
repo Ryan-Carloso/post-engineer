@@ -41,7 +41,8 @@ import {
 import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { providerFailureNotice } from '@/lib/publish-user-notice';
-import { scrubErrorText } from '@/lib/publisher/scrub-error';
+import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
+import { logger } from '@/lib/logger';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishFailedMail, PublishFailure, PublishPartialMail, PublishRetryingMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
@@ -148,11 +149,18 @@ async function validateBoundPlan(
   let accountLimits: Record<string, AccountPublishLimits> = {};
   try {
     if (personaId !== null) bound = await deps.store.personaBoundAccounts(personaId);
-    if (deps.store.accountPublishLimits !== undefined && slot.userId !== null) {
-      accountLimits = await deps.store.accountPublishLimits(slot.userId, slot.schedule);
-    }
   } catch (error) {
     return bindingReadFailed(deps, slot, error, now);
+  }
+  if (deps.store.accountPublishLimits !== undefined && slot.userId !== null) {
+    try {
+      accountLimits = await deps.store.accountPublishLimits(slot.userId, slot.schedule);
+    } catch (error) {
+      logger.warn('[publisher] account limits read failed, using defaults', {
+        slotId: slot.id,
+        reason: scrubErrorText(errorMessageOf(error), 200),
+      });
+    }
   }
   try {
     validatePublishPlan(slot.schedule, title, description, bound, {

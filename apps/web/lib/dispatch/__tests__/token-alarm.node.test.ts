@@ -21,16 +21,16 @@ const DUE = new Date(EXPIRES.getTime() - TOKEN_REFRESH_WINDOW_MS);
 
 describe('tokenAlarmAt', () => {
   it('is the expiry minus the refresh window', () => {
-    expect(tokenAlarmAt(EXPIRES, NOW, null)).toEqual(DUE);
+    expect(tokenAlarmAt(EXPIRES, NOW, null, 'instagram')).toEqual(DUE);
   });
 
   it('is now for a token already inside the window, and never for an expired token', () => {
-    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, null)).toEqual(NOW);
-    expect(tokenAlarmAt(NOW, NOW, null)).toBeNull();
+    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, null, 'instagram')).toEqual(NOW);
+    expect(tokenAlarmAt(NOW, NOW, null, 'instagram')).toBeNull();
   });
 
   it('is always after the fire that re-arms it, so the Worker accepts the higher version', () => {
-    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, NOW)).toEqual(new Date(NOW.getTime() + 1));
+    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, NOW, 'instagram')).toEqual(new Date(NOW.getTime() + 1));
   });
 
   it('uses the five-minute Tumblr window when the provider is known', () => {
@@ -45,7 +45,7 @@ describe('tokenAlarmAt', () => {
 describe('syncTokenAlarmWith', () => {
   it('sets token:<accountId> at expiry minus the window, versioned by that time in ms', async () => {
     const h = alarmHarness({}, { now: NOW });
-    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES.toISOString())).toBe('scheduled');
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES.toISOString(), 'instagram')).toBe('scheduled');
     expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, DUE, DUE.getTime());
   });
 
@@ -58,14 +58,14 @@ describe('syncTokenAlarmWith', () => {
 
   it('sets nothing for a token without expiry or already expired', async () => {
     const h = alarmHarness({}, { now: NOW });
-    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, null)).toBe('none');
-    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, new Date(NOW.getTime() - 1))).toBe('none');
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, null, 'instagram')).toBe('none');
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, new Date(NOW.getTime() - 1), 'instagram')).toBe('none');
     expect(h.wakeup.set).not.toHaveBeenCalled();
   });
 
   it('logs and answers failed when the Worker is down', async () => {
     const h = alarmHarness({}, { now: NOW, failWakeup: true });
-    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES)).toBe('failed');
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES, 'instagram')).toBe('failed');
     expect(h.warn).toHaveBeenCalledTimes(1);
   });
 });
@@ -124,7 +124,7 @@ describe('interval mode', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     vi.stubEnv('PUBLISH_DISPATCH', '');
-    expect(await syncTokenAlarm(ACCOUNT, EXPIRES)).toBe('interval');
+    expect(await syncTokenAlarm(ACCOUNT, EXPIRES, 'threads')).toBe('interval');
     expect(await cancelTokenAlarm(ACCOUNT)).toBe('interval');
     expect(fetchSpy).not.toHaveBeenCalled();
   });

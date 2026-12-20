@@ -142,6 +142,20 @@ describe('oauth/popup', () => {
       expect(fakePopup.close).toHaveBeenCalled();
     });
 
+    it('closes and resolves even when onSuccess throws', async () => {
+      const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+        successType: 'oauth:success',
+        errorType: 'oauth:error',
+        onSuccess: () => {
+          throw new Error('boom');
+        },
+      });
+
+      expect(() => dispatch({ origin: 'http://localhost', data: { type: 'oauth:success' } })).toThrow('boom');
+      await expect(promise).resolves.toBeUndefined();
+      expect(fakePopup.close).toHaveBeenCalled();
+    });
+
     it('rejects with the detail in the error message', async () => {
       const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
         successType: 'oauth:success',

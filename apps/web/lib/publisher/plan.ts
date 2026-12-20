@@ -135,7 +135,7 @@ function validateProviderMedia(provider: SocialProvider, ctx: PlanContext): void
 function validateAccountLimits(provider: SocialProvider, ctx: PlanContext): void {
   const mediaKind = ctx.media === null ? null : validateMediaContentType(provider, ctx.media);
   for (const accountId of new Set(ctx.accountIds)) {
-    const limits = ctx.accountLimits[accountId] ?? accountPublishLimitsOf(null);
+    const limits = ctx.accountLimits[`${provider}:${accountId}`] ?? accountPublishLimitsOf(null);
     if (limits.maxTextChars !== null && ctx.copy.length > limits.maxTextChars) {
       throw new PublishPlanError(
         `${provider} publish text exceeds the ${limits.maxTextChars}-character limit for account ${accountId}`,
@@ -291,7 +291,7 @@ export async function loadPlanAccountLimits(
     const ids = schedule.accountIds[provider];
     if (ids === undefined || ids === null || ids.length === 0) continue;
     const loaded = await loadAccountPublishLimits({ supabase, userId, provider, accountIds: ids });
-    for (const [accountId, value] of Object.entries(loaded)) limits[accountId] = value;
+    for (const [accountId, value] of Object.entries(loaded)) limits[`${provider}:${accountId}`] = value;
   }
   return limits;
 }

@@ -70,11 +70,11 @@ async function validateDirectPlan(
   row: VideoUploadRow,
 ): Promise<void> {
   const accountIds = accountRecord(input.provider, input.accountIds);
-  const accountLimits = await loadPlanAccountLimits(deps.supabase, userId, {
-    providers: [input.provider],
-    accountIds,
-  });
   try {
+    const accountLimits = await loadPlanAccountLimits(deps.supabase, userId, {
+      providers: [input.provider],
+      accountIds,
+    });
     validatePublishExistingPlan({
       userId,
       personaId: input.personaId,
