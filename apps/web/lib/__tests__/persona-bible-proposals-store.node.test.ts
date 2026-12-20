@@ -114,12 +114,11 @@ describe('reads', () => {
 
 describe('testEvidencePostIds', () => {
   it('cites up to ten published posts per arm, oldest first', async () => {
-    const assignments = [...Array.from({ length: 12 }, (_, i) => ({ id: `a${i}`, arm: 'a' })), { id: 'b0', arm: 'b' }];
     const posts = [
-      ...Array.from({ length: 12 }, (_, i) => ({ id: `pa${String(i).padStart(2, '0')}`, status: 'published', published_at: `2026-12-${String(i + 1).padStart(2, '0')}T00:00:00Z`, experiment_assignment_id: `a${i}` })),
-      { id: 'pb', status: 'published', published_at: '2026-12-01T00:00:00Z', experiment_assignment_id: 'b0' },
+      ...Array.from({ length: 12 }, (_, i) => ({ id: `pa${String(i).padStart(2, '0')}`, status: 'published', published_at: `2026-12-${String(i + 1).padStart(2, '0')}T00:00:00Z`, experiment_assignments: { arm: 'a' } })),
+      { id: 'pb', status: 'published', published_at: '2026-12-01T00:00:00Z', experiment_assignments: { arm: 'b' } },
     ];
-    const { supabase } = client({}, (call) => (call.table === 'experiment_assignments' ? { data: assignments } : { data: posts }));
+    const { supabase } = client({}, () => ({ data: posts }));
     const ids = await testEvidencePostIds(supabase, 'u', 'exp-1');
     expect(ids).toEqual([...Array.from({ length: 10 }, (_, i) => `pa${String(i).padStart(2, '0')}`), 'pb']);
   });
