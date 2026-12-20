@@ -33,7 +33,7 @@ const TAGS = { face: 'persona', expression: 'surprised', text: 'short', arrow: t
 interface Setup {
   post?: FakeResult;
   schedule?: FakeResult;
-  rpc?: { data: unknown; error: { message: string } | null };
+  rpc?: { data: unknown; error: { code?: string; message: string } | null };
   auth?: Record<string, unknown>;
 }
 
@@ -141,6 +141,13 @@ describe('PUT /api/posts/[id]/thumbnail-tags', () => {
     setup();
     expect((await put({ tags: TAGS }, 'not-a-uuid')).status).toBe(400);
     expect((await put('{oops')).status).toBe(400);
+  });
+
+  it('answers 404 when the post is deleted before the save', async () => {
+    setup({ rpc: { data: null, error: { code: 'PT404', message: 'post not found' } } });
+    const res = await put({ tags: TAGS });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ code: ERROR_CODES.POST_NOT_FOUND, field: 'id' });
   });
 
   it('answers 500 when the save fails', async () => {

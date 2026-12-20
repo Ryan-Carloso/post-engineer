@@ -21,7 +21,12 @@ const SavedRowSchema = z.object({ tags: z.unknown(), source: z.unknown(), update
 
 export type TaggablePost = 'ok' | 'not_found';
 
-export type SaveThumbnailTagsOutcome = { kind: 'saved'; thumbnailTags: PostThumbnailTags } | { kind: 'owner_set' };
+export type SaveThumbnailTagsOutcome =
+  | { kind: 'saved'; thumbnailTags: PostThumbnailTags }
+  | { kind: 'owner_set' }
+  | { kind: 'not_found' };
+
+const POST_NOT_FOUND_CODE = 'PT404';
 
 export function thumbnailTagSourceFor(auth: { isApiKey?: boolean; isOAuth?: boolean }): ThumbnailTagSource {
   return auth.isApiKey === true || auth.isOAuth === true ? 'agent' : 'owner';
@@ -72,6 +77,7 @@ export async function savePostThumbnailTags(
     p_tags: tags,
     p_source: source,
   });
+  if (error?.code === POST_NOT_FOUND_CODE) return { kind: 'not_found' };
   if (error) throw new Error(`thumbnail tag save failed: ${error.message}`);
   const rows = z.array(SavedRowSchema).safeParse(data);
   if (!rows.success) throw new Error(`set_post_thumbnail_tags returned an unexpected shape: ${z.prettifyError(rows.error)}`);

@@ -51,6 +51,7 @@ async function putHandler(request: Request, context: { params: Promise<{ id: str
   } catch (error) {
     return apiErrorResponse(500, 'Failed to save the thumbnail tags.', { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR, cause: error });
   }
+  if (saved.kind === 'not_found') return postNotFound();
   if (saved.kind === 'owner_set') {
     return apiErrorResponse(409, errorMessage(ERROR_CODES.THUMBNAIL_TAGS_OWNER_SET), {
       route: ROUTE,
