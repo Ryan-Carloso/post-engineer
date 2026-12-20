@@ -6,6 +6,7 @@ import {
   PERSONA_BIBLE_AUTHORS,
   PERSONA_BIBLE_EVIDENCE_MAX_POSTS,
   PERSONA_BIBLE_FIELD_LAYERS,
+  PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE,
   PERSONA_BIBLE_ITEM_MAX_LENGTH,
   PERSONA_BIBLE_LIST_FIELDS,
   PERSONA_BIBLE_LIST_MAX_ITEMS,
@@ -24,7 +25,7 @@ import {
   PERSONA_BIBLE_LAYERS,
   type PersonaBibleLayer,
 } from './persona-bible-limits.js';
-import { COMPARISON_LABELS } from './experiment-tests-limits.js';
+import { COMPARISON_LABELS, type ExperimentVariable } from './experiment-tests-limits.js';
 
 export * from './persona-bible-limits.js';
 
@@ -213,6 +214,11 @@ export function changedBibleFields(changes: PersonaBibleChanges): PersonaBibleFi
 
 export function bibleChangesLayer(changes: PersonaBibleChanges): PersonaBibleLayer {
   return changedBibleFields(changes).some((field) => PERSONA_BIBLE_FIELD_LAYERS[field] === 'core') ? 'core' : 'style';
+}
+
+export function proposalAutoApplies(variable: ExperimentVariable, changes: PersonaBibleChanges): boolean {
+  const backed: readonly PersonaBibleField[] = PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE[variable];
+  return changedBibleFields(changes).every((field) => backed.includes(field) && Array.isArray(changes[field]));
 }
 
 export function applyBibleChanges(bible: PersonaBible | null, changes: PersonaBibleChanges): PersonaBible {

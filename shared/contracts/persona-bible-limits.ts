@@ -1,3 +1,5 @@
+import type { ExperimentVariable } from './experiment-tests-limits.js';
+
 export const PERSONA_BIBLE_VERSION = 1;
 export const PERSONA_BIBLE_MAX_BYTES = 16384;
 export const PERSONA_BIBLE_TEXT_MAX_LENGTH = 2000;
@@ -28,6 +30,12 @@ export const PERSONA_BIBLE_FIELD_LAYERS = {
   pillars: 'style',
   exampleHooks: 'style',
 } as const satisfies Record<(typeof PERSONA_BIBLE_TEXT_FIELDS)[number] | (typeof PERSONA_BIBLE_LIST_FIELDS)[number], PersonaBibleLayer>;
+
+export const PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE = {
+  hook: ['exampleHooks', 'catchphrases'],
+  title: ['exampleHooks', 'pillars'],
+  thumbnail: [],
+} as const satisfies Record<ExperimentVariable, ReadonlyArray<(typeof PERSONA_BIBLE_LIST_FIELDS)[number]>>;
 
 export const PERSONA_BIBLE_PROPOSAL_STATUSES = ['pending', 'applied', 'rejected'] as const;
 export const PERSONA_BIBLE_PROPOSAL_DECIDERS = ['owner', 'auto'] as const;

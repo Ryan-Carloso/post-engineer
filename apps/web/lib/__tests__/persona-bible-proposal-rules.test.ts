@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PERSONA_BIBLE_FIELD_LAYERS,
+  PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE,
   PERSONA_BIBLE_LIST_FIELDS,
   PERSONA_BIBLE_TEXT_FIELDS,
   PersonaBibleChangesSchema,
@@ -8,6 +9,7 @@ import {
   applyBibleChanges,
   bibleChangesLayer,
   changedBibleFields,
+  proposalAutoApplies,
   proposalBoundsError,
   type PersonaBible,
 } from '@/lib/contracts/persona-bible';
@@ -31,6 +33,25 @@ describe('bible layers', () => {
     expect(bibleChangesLayer({ tone: 'warm' })).toBe('style');
     expect(bibleChangesLayer({ tone: 'warm', avoid: ['politics'] })).toBe('core');
     expect(changedBibleFields({ pillars: null, tone: 'warm' })).toEqual(['tone', 'pillars']);
+  });
+});
+
+describe('proposalAutoApplies', () => {
+  it('maps each test variable to the style list fields it may back', () => {
+    expect(PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE).toEqual({ hook: ['exampleHooks', 'catchphrases'], title: ['exampleHooks', 'pillars'], thumbnail: [] });
+    for (const fields of Object.values(PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE)) {
+      for (const field of fields) expect(PERSONA_BIBLE_FIELD_LAYERS[field]).toBe('style');
+    }
+  });
+
+  it('auto-applies only list values of fields the test variable backs', () => {
+    expect(proposalAutoApplies('hook', { exampleHooks: ['why?'], catchphrases: ['bora'] })).toBe(true);
+    expect(proposalAutoApplies('title', { pillars: ['taxes'] })).toBe(true);
+    expect(proposalAutoApplies('hook', { pillars: ['taxes'] })).toBe(false);
+    expect(proposalAutoApplies('hook', { exampleHooks: ['why?'], tone: 'warm' })).toBe(false);
+    expect(proposalAutoApplies('hook', { exampleHooks: null })).toBe(false);
+    expect(proposalAutoApplies('title', { notes: 'short titles' })).toBe(false);
+    expect(proposalAutoApplies('thumbnail', { exampleHooks: ['why?'] })).toBe(false);
   });
 });
 

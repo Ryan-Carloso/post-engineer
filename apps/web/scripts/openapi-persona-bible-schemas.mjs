@@ -2,6 +2,7 @@ import {
   PERSONA_BIBLE_AUTHORS,
   PERSONA_BIBLE_EVIDENCE_MAX_POSTS,
   PERSONA_BIBLE_FIELD_LAYERS,
+  PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE,
   PERSONA_BIBLE_ITEM_MAX_LENGTH,
   PERSONA_BIBLE_LAYERS,
   PERSONA_BIBLE_LIST_FIELDS,
@@ -91,7 +92,7 @@ export function personaBibleOperationSchemas({ success, object, str }) {
       extraResponses: { 403: 'A persona-scoped API key that does not include this persona.' },
     },
     'POST /api/persona/bible/proposals': {
-      description: `Proposes a change to the persona bible backed by a finished test of the persona labelled clear; one test backs one proposal. changes names 1 to ${PERSONA_BIBLE_PROPOSAL_MAX_FIELDS} bible fields with a new value or null; a list adds or removes at most ${PERSONA_BIBLE_PROPOSAL_MAX_ITEM_CHANGES} items, at most ${PERSONA_BIBLE_PROPOSAL_MAX_NEW_CATCHPHRASES} new catchphrase keeping at most ${PERSONA_BIBLE_PROPOSAL_CATCHPHRASES_MAX}. Core fields (${Object.keys(PERSONA_BIBLE_FIELD_LAYERS).filter((field) => PERSONA_BIBLE_FIELD_LAYERS[field] === 'core').join(', ')}) and every change of a real-person persona wait for the owner; a style-only change of a fictional persona is saved at once as a new version authored by agent.`,
+      description: `Proposes a change to the persona bible backed by a finished test of the persona labelled clear; one test backs one proposal. changes names 1 to ${PERSONA_BIBLE_PROPOSAL_MAX_FIELDS} bible fields with a new value or null; a list adds or removes at most ${PERSONA_BIBLE_PROPOSAL_MAX_ITEM_CHANGES} items, at most ${PERSONA_BIBLE_PROPOSAL_MAX_NEW_CATCHPHRASES} new catchphrase keeping at most ${PERSONA_BIBLE_PROPOSAL_CATCHPHRASES_MAX}. Core fields (${Object.keys(PERSONA_BIBLE_FIELD_LAYERS).filter((field) => PERSONA_BIBLE_FIELD_LAYERS[field] === 'core').join(', ')}) and every change of a real-person persona wait for the owner; on a fictional persona, a change that only sets list items its test variable backs (${Object.entries(PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE).map(([variable, fields]) => `${variable}: ${fields.length === 0 ? 'none' : fields.join(', ')}`).join('; ')}) is saved at once as a new version authored by agent, and any other change waits for the owner.`,
       request: {
         ...object(
           {

@@ -8,6 +8,7 @@ import {
   changedBibleFields,
   isPersonaBibleEmpty,
   parsePersonaBibleValue,
+  proposalAutoApplies,
   proposalBoundsError,
   type PersonaBible,
   type PersonaBibleProposal,
@@ -44,6 +45,7 @@ export type DecideResult =
 
 const NOT_ELIGIBLE = 'experimentId must be a finished test of this persona with a clear result.';
 const APPROVED_SUFFIX = ', approved by owner';
+const REASON_WINNER_MAX_CHARS = 50;
 
 function winnerName(test: ExperimentTest): string | null {
   if (test.result === null || test.result.leader === null) return null;
@@ -52,7 +54,7 @@ function winnerName(test: ExperimentTest): string | null {
 
 export function proposalReason(test: ExperimentTest): string {
   const winner = winnerName(test);
-  const named = winner === null ? 'no variant' : JSON.stringify(winner);
+  const named = winner === null ? 'no variant' : JSON.stringify(Array.from(winner).slice(0, REASON_WINNER_MAX_CHARS).join(''));
   return `A/B test ${test.id}: ${named} won (clear)`;
 }
 
@@ -138,7 +140,7 @@ export async function proposeBibleChange(supabase: SupabaseClient, userId: strin
   if (inserted.kind === 'persona_not_found' || inserted.kind === 'test_used') return inserted;
   if (inserted.kind === 'test_not_eligible') return { kind: 'invalid', field: 'experimentId', message: NOT_ELIGIBLE };
   const pending: ProposeResult = { kind: 'proposed', proposal: proposalView(inserted.row, test, persona.bible) };
-  if (layer !== 'style' || persona.isRealPerson) return pending;
+  if (layer !== 'style' || persona.isRealPerson || !proposalAutoApplies(test.variable, body.changes)) return pending;
   const applied = await applyAs(supabase, userId, { row: inserted.row, test, persona, bible: merged.bible, decidedBy: 'auto' });
   return applied.kind === 'decided' ? { kind: 'proposed', proposal: applied.proposal } : pending;
 }

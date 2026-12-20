@@ -88,7 +88,7 @@ GET    /api/persona/delete-preview                            get persona delete
 GET    /api/persona/bible                                     read a persona's bible (who the persona is, tone, pillars)
 PUT    /api/persona/bible                                     replace a persona's bible (null clears it; each save is a version)
 GET    /api/persona/bible/versions                            list a persona's saved bible versions, newest first (?personaId=, limit, before)
-POST   /api/persona/bible/proposals                           propose a bible change backed by a clear test (style of a fictional persona applies at once)
+POST   /api/persona/bible/proposals                           propose a bible change backed by a clear test (list items it backs apply at once on a fictional persona)
 GET    /api/persona/context                                   read a persona's context pack (bible, memories, recent posts with metrics, thumbnail tags, spoken words and views lift)
 GET    /api/persona/memory                                    list a persona's shared memories (pinned first)
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
