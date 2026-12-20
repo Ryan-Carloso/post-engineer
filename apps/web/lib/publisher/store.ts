@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
-import { loadMastodonTextLimits } from '@/lib/publisher/mastodon-limits';
+import { loadMastodonTextLimits } from '@/lib/publisher/mastodon-account-limits';
 import { retainSlotMedia } from '@/lib/publisher/retain-slot-media';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import { redactCredentialFragments } from '@/lib/scrub';

@@ -1,5 +1,5 @@
 import type { PublishSlot } from '@/lib/publisher/types';
-import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
+import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-account-limits';
 import type { MediaFile } from '@/lib/storage/media-file';
 
 export interface VideoUploadRecord {

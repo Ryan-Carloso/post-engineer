@@ -40,7 +40,7 @@ function parseInstanceLimits(configuration: Record<string, unknown>): MastodonLi
       finiteNumberField(statuses, 'characters_reserved_per_url'),
       defaults.charactersReservedPerUrl,
     ),
-    maxMediaAttachments: positiveInt(
+    maxMediaAttachments: nonNegativeInt(
       finiteNumberField(media, 'max_media_attachments'),
       defaults.maxMediaAttachments,
     ),

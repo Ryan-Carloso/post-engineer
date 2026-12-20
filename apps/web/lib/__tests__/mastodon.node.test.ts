@@ -269,6 +269,27 @@ describe('Mastodon instance inspection', () => {
     expect(info.limits).toEqual(defaultMastodonLimits());
   });
 
+  it('preserves an instance media attachment limit of zero', async () => {
+    const { deps } = harness(() =>
+      jsonResponse({
+        domain: 'mastodon.example',
+        version: '4.3.0',
+        configuration: {
+          statuses: { max_characters: 500, characters_reserved_per_url: 23 },
+          media_attachments: {
+            max_media_attachments: 0,
+            image_size_limit: 1024,
+            video_size_limit: 2048,
+            description_limit: 500,
+            supported_mime_types: ['image/png'],
+          },
+        },
+      }),
+    );
+    const info = await fetchMastodonInstance('mastodon.example', deps);
+    expect(info.limits.maxMediaAttachments).toBe(0);
+  });
+
   it('rejects non-Mastodon documents with not_mastodon', async () => {
     const { deps } = harness(() => jsonResponse({ hello: 'world' }));
     await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'not_mastodon');
@@ -642,6 +663,26 @@ describe('Mastodon account identity, metadata and media contract', () => {
     expect(text).toContain('Content-Type: image/png');
     expect(body.includes(Buffer.from([1, 2, 3]))).toBe(true);
     expect(text).toContain('\r\n--boundary-1--\r\n');
+  });
+
+  it('falls back to application/octet-stream for unsafe multipart content types', () => {
+    const body = multipartFileBody('boundary-2', {
+      bytes: new Uint8Array([1]),
+      filename: 'photo.png',
+      contentType: 'image/png\r\nX-Injected: yes',
+    });
+    const text = body.toString('latin1');
+    expect(text).toContain('Content-Type: application/octet-stream\r\n\r\n');
+    expect(text).not.toContain('X-Injected');
+  });
+
+  it('accepts a valid MIME type with parameters excluded', () => {
+    const body = multipartFileBody('boundary-3', {
+      bytes: new Uint8Array([1]),
+      filename: 'photo.png',
+      contentType: '  image/png  ',
+    });
+    expect(body.toString('latin1')).toContain('Content-Type: image/png\r\n\r\n');
   });
 });
 

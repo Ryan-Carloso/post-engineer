@@ -26,13 +26,21 @@ function filenameOf(name: string): string {
   return base === '' || base === '.' || base === '..' ? 'media' : base;
 }
 
+const MIME_TYPE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$/;
+
+function contentTypeOf(value: string): string {
+  const trimmed = value.trim();
+  return MIME_TYPE_PATTERN.test(trimmed) ? trimmed : 'application/octet-stream';
+}
+
 export function multipartFileBody(
   boundary: string,
   file: { bytes: Uint8Array; filename: string; contentType: string },
 ): Buffer {
   const safeName = filenameOf(file.filename);
+  const safeContentType = contentTypeOf(file.contentType);
   const head = Buffer.from(
-    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName}"\r\nContent-Type: ${file.contentType}\r\n\r\n`,
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName}"\r\nContent-Type: ${safeContentType}\r\n\r\n`,
     'utf8',
   );
   const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
