@@ -252,3 +252,5 @@ begin
   return query select * from public.experiments e where e.id = v_id;
 end;
 $$;
+
+alter function public.queue_experiment(uuid, uuid, text, text, text, text, text, text, text, text, text, text, integer, integer) set statement_timeout = '30s';

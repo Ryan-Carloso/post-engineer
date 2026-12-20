@@ -217,6 +217,14 @@ select pg_temp.expect_state(
 
 reset role;
 
+select pg_temp.expect_value(
+  $$select string_agg(p.proname, ',' order by p.proname) from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and p.proname in ('propose_persona_bible_change', 'decide_persona_bible_proposal', 'queue_experiment')
+      and 'statement_timeout=30s' = any(p.proconfig)$$,
+  'decide_persona_bible_proposal,propose_persona_bible_change,queue_experiment',
+  'the proposal and queue functions keep a 30s statement timeout');
+
 delete from public.personas where id = 'dddddddd-dddd-dddd-dddd-dddddddddd61';
 
 select pg_temp.expect_value(
