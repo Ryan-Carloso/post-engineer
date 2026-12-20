@@ -139,8 +139,8 @@ async function readResponseText(response: Response): Promise<string> {
   }
 }
 
-function looksLikeHtml(contentType: string, raw: string): boolean {
-  if (contentType.toLowerCase().includes('text/html')) return true;
+function looksLikeHtml(contentType: string | null, raw: string): boolean {
+  if (contentType !== null && contentType.toLowerCase().includes('text/html')) return true;
   const prefix = raw.trimStart().slice(0, 200).toLowerCase();
   return prefix.startsWith('<!doctype html') || prefix.startsWith('<html') || prefix.startsWith('<head') || prefix.startsWith('<body');
 }
@@ -312,7 +312,7 @@ export async function tumblrJson(
 ): Promise<Record<string, unknown>> {
   const response = await safeTumblrFetch(url, init, fetchImpl, secrets, options);
   const raw = await readResponseText(response);
-  const contentType = response.headers.get('content-type') ?? '';
+  const contentType = response.headers.get('content-type');
   if (looksLikeHtml(contentType, raw)) {
     throw htmlPageError(options, response.status >= 400 ? response.status : 502);
   }

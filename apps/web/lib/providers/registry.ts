@@ -382,8 +382,8 @@ const tumblrDef: ProviderDef<true> = {
   toPublicAccount(record) {
     const metadata = record.accountMetadata;
     const blogName = normalizeTumblrBlogName(metadata.blogName);
-    const blogIdentifier = asOptionalString(metadata.blogIdentifier)?.trim() ?? '';
-    if (blogName === null || blogIdentifier === '') {
+    const blogIdentifier = asOptionalString(metadata.blogIdentifier)?.trim();
+    if (blogName === null || blogIdentifier === undefined || blogIdentifier === '') {
       throw new Error('Tumblr account is missing verified blog metadata. Reconnect the blog.');
     }
     return {
