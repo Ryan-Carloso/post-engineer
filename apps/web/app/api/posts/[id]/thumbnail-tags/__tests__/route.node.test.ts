@@ -41,6 +41,7 @@ function setup(options: Setup = {}) {
   const tables: Record<string, FakeResult> = {
     scheduled_posts: options.post ?? { data: { schedule_id: 'schedule-1', publish_outcomes: [] } },
     schedules: options.schedule ?? { data: { persona_id: PERSONA_ID, providers: ['youtube'] } },
+    post_thumbnail_tags: { data: [{ scheduled_post_id: POST_ID, tags: TAGS, source: 'owner', updated_at: '2026-12-20T10:00:00Z' }] },
   };
   const { client, calls } = fakeSupabase((call: FakeCall) => tables[call.table] ?? {});
   const rpc = vi.fn(async () => options.rpc ?? { data: [{ tags: TAGS, source: 'owner', updated_at: '2026-12-20T10:00:00Z' }], error: null });
@@ -90,11 +91,15 @@ describe('PUT /api/posts/[id]/thumbnail-tags', () => {
     expect(vi.mocked(applyRateLimit).mock.calls[0]?.[1]).toBe(CALLER_RATE_LIMITS.thumbnailTags.machine);
   });
 
-  it('answers 409 and keeps the owner tags when an agent writes over them', async () => {
+  it('answers 409 with the owner tags when an agent writes over them', async () => {
     setup({ auth: SCOPED_KEY, rpc: { data: [], error: null } });
     const res = await put({ tags: TAGS });
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ code: ERROR_CODES.THUMBNAIL_TAGS_OWNER_SET, field: 'tags' });
+    expect(await res.json()).toMatchObject({
+      code: ERROR_CODES.THUMBNAIL_TAGS_OWNER_SET,
+      field: 'tags',
+      thumbnailTags: { tags: TAGS, source: 'owner', updatedAt: '2026-12-20T10:00:00Z' },
+    });
   });
 
   it('lets a scoped key tag a post of a persona in its scope', async () => {
