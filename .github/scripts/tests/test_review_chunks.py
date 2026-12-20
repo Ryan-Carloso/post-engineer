@@ -255,3 +255,35 @@ def test_chunked_script_retries_failed_chunk_once_with_tighter_budget(tmp_path):
 def test_merge_conflicting_verdicts_request_changes_wins():
     review = "Verdict: REQUEST_CHANGES\n\nVerdict: APPROVE\n"
     assert chunks.merge_reviews([review]).rstrip().endswith("Verdict: REQUEST_CHANGES")
+
+
+def test_chunked_script_single_chunk_writes_review_and_winner(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    root = Path(__file__).resolve().parents[3]
+    work = tmp_path / "work"
+    (work / ".github/scripts").mkdir(parents=True)
+    shutil.copy(root / ".github/scripts/review-chunked.sh", work / ".github/scripts/")
+    shutil.copy(root / ".github/scripts/review-chunks.py", work / ".github/scripts/")
+    (work / "pr.diff").write_text(file_diff("small.ts", 200))
+    (work / "prompt.md").write_text("review")
+    (work / "context.md").write_text("context")
+    (work / "checklist.md").write_text("checklist")
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "opencode").write_text(
+        "#!/usr/bin/env bash\n"
+        "echo 'No material findings.'; echo; echo 'Verdict: APPROVE'\n"
+    )
+    (stub / "opencode").chmod(0o755)
+    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}")
+    result = subprocess.run(
+        ["bash", ".github/scripts/review-chunked.sh", "model", "title",
+         "prompt.md", "pr.diff", "context.md", "checklist.md"],
+        cwd=work, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Verdict: APPROVE" in (work / "review.md").read_text()
+    assert (work / "attempt-winner.txt").read_text().strip() == "model"

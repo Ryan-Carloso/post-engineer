@@ -12,7 +12,7 @@ work_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 count=$(python3 .github/scripts/review-chunks.py split "$diff_file" \
   --target-bytes 25000 --max-chunks 6 --prefix chunk)
 limit=30m
-echo "Large diff: reviewing $count chunks in parallel with $model (timeout $limit each)."
+echo "Reviewing $count chunk(s) in parallel with $model (timeout $limit each)."
 
 pids=()
 

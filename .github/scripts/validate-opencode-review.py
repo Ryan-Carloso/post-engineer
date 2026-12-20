@@ -8,7 +8,9 @@ Guards the design decisions of the OpenCode review workflow:
 - the job always runs; the OpenCode Go primary runs only when
   OPENCODE_GO_API_KEY is set and its absence is logged, never faked
 - the primary model is never beaten by a reserve
-- one review race, or parallel primary chunks on large diffs, no second pass
+- the Go primary always reviews in parallel chunks (race mode produced
+  0 bytes and timed out on small diffs); the race runs only without the
+  Go key, no second pass
 - both keys masked in logs and scrubbed from review.md before the comment
   is posted
 - a new PR comment per push, never updated in place (header carries head SHA)
@@ -190,17 +192,19 @@ def main() -> int:
         "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
     )
     race_section = text.split("Run OpenCode review (parallel race)", 1)[1]
-    check("large diffs review in parallel chunks, never a partial verdict",
-          all(token in race_section for token in (
+    check("the Go primary always reviews in parallel chunks, never a partial verdict",
+          'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in race_section
+          and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in race_section
+          and all(token not in race_section for token in (
               '[ "$diff_bytes" -gt 120000 ]', '[ "$diff_files" -gt 40 ]',
-              '[ "$diff_lines" -gt 1500 ]', '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"'))
+              '[ "$diff_lines" -gt 1500 ]'))
           and "--target-bytes 25000 --max-chunks 6" in chunked and "limit=30m" in chunked and "limit=12m" not in chunked and "at most $budget tool calls" in chunked and "Retry: the previous attempt produced no Verdict line" in chunked
           and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
     check("test diffs are summarized before the model diff is measured or reviewed",
           "python3 .github/scripts/review-model-diff.py pr.diff > pr.diff.model" in text
           and text.index("review-model-diff.py pr.diff") < text.index("MAX_BYTES=200000")
-          and text.index("review-model-diff.py pr.diff") < text.index("diff_bytes=$(wc -c < pr.diff)"),
+          and text.index("review-model-diff.py pr.diff") < text.index("review-chunked.sh"),
           "production diff stays full; test hunks are summarized for the strong model")
     check(
         "a reserve never beats the primary model",
