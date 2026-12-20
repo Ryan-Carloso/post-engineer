@@ -113,7 +113,7 @@ export function registerPersonaBibleTools(server: McpServer, client: PostEnginee
     server,
     'persona_bible_write',
     actionDescription(
-      "Write who a persona is: summary, backstory, audience, tone of voice, values, catchphrases, what to avoid, content pillars and example hooks. set REPLACES the whole bible, so call persona_bible (action: get) first, change only what the user asked for and send every field you want to keep (null clears it); the owner edits it in the web app too. propose: a small change cited by a clear test; list items its test backs (hook: exampleHooks, catchphrases; title: exampleHooks, pillars) apply at once, the rest waits for the owner.",
+      "Write who a persona is: summary, backstory, audience, tone of voice, values, catchphrases, what to avoid, content pillars and example hooks. set REPLACES the whole bible, so call persona_bible (action: get) first, change only what the user asked for and send every field you want to keep (null clears it); the owner edits it in the web app too. propose: a small change cited by a clear test; only a change of backed style list items (hook: exampleHooks, catchphrases; title: exampleHooks, pillars) applies at once, the rest waits for the owner.",
       BIBLE_WRITE_SPECS,
     ),
     BIBLE_WRITE_SPECS,
