@@ -67,7 +67,7 @@ describe('PostEngineerClient', () => {
       status: 200,
       text: async () => JSON.stringify({ success: true }),
     });
-    await expect(client.createPersona({ accounts: { youtube: ['acct-1'] }, name: 'X' })).rejects.toThrow(
+    await expect(client.createPersona({ accounts: { youtube: ['acct-1'] }, name: 'X', isRealPerson: false })).rejects.toThrow(
       'Malformed response from POST /api/persona',
     );
   });

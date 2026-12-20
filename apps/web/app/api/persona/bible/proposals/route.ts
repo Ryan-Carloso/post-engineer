@@ -7,7 +7,10 @@ import { ProposePersonaBibleBodySchema } from '@/lib/contracts/persona-bible';
 import { firstIssue } from '@/lib/contracts/persona-memory';
 import { checkPersonaScope, personaNotFound, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
 import { readJsonObject } from '@/lib/persona-memory-body';
-import { ownerSession } from '@/lib/owner-session-route';
+import { ownerOnlyMessage } from '@/lib/owner-session-route';
+import { requireSupabaseSession } from '@/lib/request-auth';
+import { apiErrorResponse } from '@/lib/api-error';
+import { ERROR_CODES } from '@/lib/error-codes';
 import { listProposalViews, proposeBibleChange, type ProposeResult } from '@/lib/persona-bible-proposals';
 import { proposalFailed, proposalTestUsed } from '@/lib/persona-bible-proposal-responses';
 
@@ -17,16 +20,21 @@ const POST_ROUTE = 'POST /api/persona/bible/proposals';
 const ListQuerySchema = z.strictObject({ personaId: z.string().uuid() });
 
 async function getHandler(request: Request): Promise<NextResponse> {
-  const session = await ownerSession(request, GET_ROUTE, CALLER_RATE_LIMITS.personaBible.browser, 'review bible proposals');
-  if (session instanceof NextResponse) return session;
+  const { auth, error } = await requireSupabaseSession(request);
+  if (error) return error;
+  const limited = await applyRateLimit(request, CALLER_RATE_LIMITS.personaBible.browser, auth.userId);
+  if (limited) return limited;
+  if (auth.isApiKey === true || auth.isOAuth === true) {
+    return apiErrorResponse(403, ownerOnlyMessage('review bible proposals'), { route: GET_ROUTE, code: ERROR_CODES.BROWSER_SESSION_REQUIRED });
+  }
   const query = ListQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!query.success) return personaValidationError(GET_ROUTE, firstIssue(query.error, ''), 'personaId');
   try {
-    const proposals = await listProposalViews(createSupabaseServiceClient(), session.userId, query.data.personaId);
+    const proposals = await listProposalViews(createSupabaseServiceClient(), auth.userId, query.data.personaId);
     if (proposals === null) return personaNotFound(GET_ROUTE);
     return NextResponse.json({ success: true, proposals });
-  } catch (error) {
-    return proposalFailed(GET_ROUTE, 'Failed to load the bible proposals.', error);
+  } catch (failure) {
+    return proposalFailed(GET_ROUTE, 'Failed to load the bible proposals.', failure);
   }
 }
 

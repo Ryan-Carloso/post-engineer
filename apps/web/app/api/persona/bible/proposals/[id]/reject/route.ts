@@ -1,10 +1,20 @@
+import type { NextResponse } from 'next/server';
+import { requireSupabaseSession } from '@/lib/request-auth';
+import { apiErrorResponse } from '@/lib/api-error';
+import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { ownerOnlyMessage } from '@/lib/owner-session-route';
 import { decideProposalRoute } from '@/lib/persona-bible-proposal-responses';
 
 const ROUTE = 'POST /api/persona/bible/proposals/[id]/reject';
 
-export const POST = withApiErrorReporting(
-  ROUTE,
-  (request: Request, context: { params: Promise<{ id: string }> }) => decideProposalRoute(request, context, ROUTE, false),
-  { getUserId: resolveReportingUserId },
-);
+async function postHandler(request: Request, context: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+  const { auth, error } = await requireSupabaseSession(request);
+  if (error) return error;
+  if (auth.isApiKey === true || auth.isOAuth === true) {
+    return apiErrorResponse(403, ownerOnlyMessage('reject a bible proposal'), { route: ROUTE, code: ERROR_CODES.BROWSER_SESSION_REQUIRED });
+  }
+  return decideProposalRoute(request, context, { route: ROUTE, approve: false, userId: auth.userId });
+}
+
+export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

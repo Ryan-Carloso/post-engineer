@@ -113,7 +113,7 @@ describe('persona avatar from a local file (avatarPath)', () => {
     const zero = join(dir, 'zero.jpg');
     symlinkSync('/dev/zero', zero);
     await expect(
-      client.createPersona({ accounts: { youtube: ['acct-1'] }, name: 'Ryan', avatarPath: zero }),
+      client.createPersona({ accounts: { youtube: ['acct-1'] }, name: 'Ryan', isRealPerson: false, avatarPath: zero }),
     ).rejects.toThrow(`Image "${zero}" is not a regular file.`);
     expect(fetchMock).not.toHaveBeenCalled();
   });

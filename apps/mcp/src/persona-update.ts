@@ -10,7 +10,7 @@ export const UpdatePersonaShape = {
   name: z.string().min(1).optional().describe('New name for the persona'),
   ...PersonaAvatarFields,
   aiLabel: z.boolean().optional().describe('Mark this persona\'s videos as AI-generated when publishing (YouTube, Instagram, Threads, Facebook, Pinterest).'),
-  isRealPerson: z.boolean().optional().describe('Mark it a real person; only the owner turns it off.'),
+  isRealPerson: z.boolean().optional().describe('Only the owner turns it off.'),
   identityCard: IdentityCardField.nullable().optional().describe('New identity card (replaces the stored one), or null to remove it. Omit to leave it unchanged. See persona_media (action: render_prompt) to render prompts from it.'),
 };
 

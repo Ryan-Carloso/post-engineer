@@ -448,5 +448,17 @@
       "tool": "experiments_write",
       "action": "stop"
     }
+  ],
+  "GET /api/persona/bible/versions": [
+    {
+      "tool": "persona_bible",
+      "action": "history"
+    }
+  ],
+  "POST /api/persona/bible/proposals": [
+    {
+      "tool": "persona_bible_write",
+      "action": "propose"
+    }
   ]
 }

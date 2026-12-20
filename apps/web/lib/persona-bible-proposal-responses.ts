@@ -4,11 +4,10 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { RATE_LIMITS } from '@/lib/rate-limit';
+import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { logger } from '@/lib/logger';
 import { personaValidationError } from '@/lib/persona-route-auth';
-import { ownerSession } from '@/lib/owner-session-route';
 import { approveProposal, rejectProposal, type DecideResult } from '@/lib/persona-bible-proposals';
 
 export function proposalFailed(route: string, message: string, cause: unknown): NextResponse {
@@ -40,17 +39,17 @@ function decideRefusal(route: string, result: Exclude<DecideResult, { kind: 'dec
 export async function decideProposalRoute(
   request: Request,
   context: { params: Promise<{ id: string }> },
-  route: string,
-  approve: boolean,
+  decision: { route: string; approve: boolean; userId: string },
 ): Promise<NextResponse> {
-  const session = await ownerSession(request, route, RATE_LIMITS.personaWrite, approve ? 'approve a bible proposal' : 'reject a bible proposal');
-  if (session instanceof NextResponse) return session;
+  const { route, approve, userId } = decision;
+  const limited = await applyRateLimit(request, RATE_LIMITS.personaWrite, userId);
+  if (limited) return limited;
   const { id } = await context.params;
   if (!isUuid(id)) return personaValidationError(route, 'id must be a UUID.', 'id');
   let result: DecideResult;
   try {
     const supabase = createSupabaseServiceClient();
-    result = approve ? await approveProposal(supabase, session.userId, id) : await rejectProposal(supabase, session.userId, id);
+    result = approve ? await approveProposal(supabase, userId, id) : await rejectProposal(supabase, userId, id);
   } catch (error) {
     return proposalFailed(route, approve ? 'Failed to approve the proposal.' : 'Failed to reject the proposal.', error);
   }
