@@ -4,6 +4,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateRequiredPublishFields } from '@/lib/publisher/required-fields';
+import { optionalString } from '@/lib/publisher/types';
 import type { PublishExistingContext } from './context';
 import type { Provider } from './providers-validation';
 import type { PublishExistingRequest } from './schema';
@@ -99,7 +100,8 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
   if (ctx.uploadRow !== null) {
     mediaKind = 'upload';
     mediaRef = ctx.uploadRow.id;
-    mediaContentType = ctx.uploadRow.detected_content_type ?? ctx.uploadRow.declared_content_type;
+    mediaContentType =
+      optionalString(ctx.uploadRow.detected_content_type) ?? optionalString(ctx.uploadRow.declared_content_type);
   } else if (ctx.image !== null) {
     mediaKind = 'image';
     mediaRef = 'inline-image';
