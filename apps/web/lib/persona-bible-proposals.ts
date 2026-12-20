@@ -106,7 +106,12 @@ function proposalView(row: ProposalRow, test: ExperimentTest, before: PersonaBib
 }
 
 function mergedBible(persona: ProposalPersona, row: Pick<ProposalRow, 'changes'>): { ok: true; bible: PersonaBible } | { ok: false; message: string } {
-  const merged = applyBibleChanges(persona.bible, row.changes);
+  let merged: PersonaBible;
+  try {
+    merged = applyBibleChanges(persona.bible, row.changes);
+  } catch {
+    return { ok: false, message: 'changes: the merged bible would be invalid' };
+  }
   if (isPersonaBibleEmpty(merged)) return { ok: false, message: 'changes: a proposal cannot clear the whole bible' };
   const checked = parsePersonaBibleValue(merged, 'bible');
   return checked.ok ? { ok: true, bible: checked.value } : { ok: false, message: checked.error };

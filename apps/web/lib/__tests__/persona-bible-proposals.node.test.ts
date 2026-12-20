@@ -256,6 +256,16 @@ describe('approveProposal and rejectProposal', () => {
     vi.mocked(loadProposal).mockResolvedValue({ ...ROW, changes: { summary: null } });
     expect(await approveProposal(SUPABASE, USER, 'prop-1')).toMatchObject({ kind: 'invalid' });
   });
+
+  it('refuses to approve a merge over the list item cap instead of throwing', async () => {
+    const pillars = Array.from({ length: 21 }, (_, index) => `pillar ${index}`);
+    vi.mocked(loadProposal).mockResolvedValue({ ...ROW, changes: { pillars } });
+    await expect(approveProposal(SUPABASE, USER, 'prop-1')).resolves.toEqual({
+      kind: 'invalid',
+      message: 'changes: the merged bible would be invalid',
+    });
+    expect(decideProposal).not.toHaveBeenCalled();
+  });
 });
 
 describe('listProposalViews', () => {
