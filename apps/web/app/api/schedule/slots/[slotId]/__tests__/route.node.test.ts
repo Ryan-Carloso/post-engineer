@@ -117,17 +117,13 @@ function mockSlotsClient(options: {
     error: options.promptVersionError ?? null,
   }));
   const thumbnailTagsChain = { select: () => ({ in: async () => ({ data: [], error: null }) }) };
-  const from = vi.fn((table: string) =>
-    table === 'post_thumbnail_tags'
-      ? thumbnailTagsChain
-      : table === 'prompt_versions'
-      ? promptVersionsChain
-      : table === 'scheduled_posts'
-        ? postsChain
-        : table === 'schedules'
-          ? schedulesChain
-          : personasChain,
-  );
+  const chains: Record<string, unknown> = {
+    post_thumbnail_tags: thumbnailTagsChain,
+    prompt_versions: promptVersionsChain,
+    scheduled_posts: postsChain,
+    schedules: schedulesChain,
+  };
+  const from = vi.fn((table: string) => chains[table] ?? personasChain);
   const rpc = vi.fn(async () => ({
     data: options.rpcResult ?? 'deleted',
     error: options.rpcError ?? null,
