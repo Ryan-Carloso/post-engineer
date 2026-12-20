@@ -381,10 +381,9 @@ function remoteErrorDetail(bodyText: string): string | undefined {
     const error = stringField(parsed, 'error');
     if (error !== null) return sanitizeRemoteText(error);
   }
+  if (isHtmlBody(bodyText, null)) return undefined;
   const cleaned = sanitizeRemoteText(bodyText);
-  const lower = cleaned.toLowerCase();
-  if (cleaned === '' || lower.startsWith('<!doctype') || lower.startsWith('<html')) return undefined;
-  return cleaned;
+  return cleaned === '' ? undefined : cleaned;
 }
 
 function isHtmlBody(bodyText: string, contentType: string | null): boolean {

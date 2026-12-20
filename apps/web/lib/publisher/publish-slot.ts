@@ -148,7 +148,7 @@ async function validateBoundPlan(
   try {
     if (personaId !== null) bound = await deps.store.personaBoundAccounts(personaId);
   } catch (error) {
-    return bindingReadFailed(deps.store, slot, error, now);
+    return bindingReadFailed(deps.store, slot, error, now, "the persona's bound accounts");
   }
   try {
     validatePublishPlan(

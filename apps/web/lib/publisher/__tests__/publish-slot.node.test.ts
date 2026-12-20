@@ -486,10 +486,37 @@ describe('publishSlot', () => {
     expect(published).toBe(false);
     expect(store.updates).toEqual([{ publish_not_before: '2026-11-27T12:01:00.000Z', publish_attempts: 1 }]);
     expect(events).toEqual([]);
-    expect(logger.warn).toHaveBeenCalledWith('[publisher] binding read failed, leaving the slot for the next tick', {
+    expect(logger.warn).toHaveBeenCalledWith("[publisher] could not read the persona's bound accounts, leaving the slot for the next tick", {
       slotId: SLOT_ID,
       attempts: 1,
       reason: 'db down',
+    });
+  });
+
+  it('names the Mastodon account limits when loading them fails, retries, and exhausts retries', async () => {
+    const { deps, store } = build(vi.fn<PublishFn>(), {
+      mastodonTextLimits: vi.fn(async () => {
+        throw new Error('db down');
+      }),
+    });
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+      }),
+    });
+    expect(await publishSlot(deps, slot)).toBe(false);
+    expect(store.updates).toEqual([{ publish_not_before: '2026-11-27T12:01:00.000Z', publish_attempts: 1 }]);
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[publisher] could not read the Mastodon account limits, leaving the slot for the next tick',
+      { slotId: SLOT_ID, attempts: 1, reason: 'db down' },
+    );
+
+    await publishSlot(deps, makeSlot({ ...slot, attempts: 3 }));
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      publish_attempts: 4,
+      error: 'the Mastodon account limits could not be read after 3 retries: db down',
     });
   });
 

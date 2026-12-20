@@ -18,16 +18,17 @@ export async function bindingReadFailed(
   slot: PublishSlot,
   error: unknown,
   now: Date,
+  subject: string,
 ): Promise<PlanCheck> {
   const reason = scrubErrorText(errorMessageOf(error), 200);
   const attempts = slot.attempts + 1;
   if (attempts > MAX_PUBLISH_ATTEMPTS) {
     return {
-      failure: `the persona's bound accounts could not be read after ${MAX_PUBLISH_ATTEMPTS} retries: ${reason}`,
+      failure: `${subject} could not be read after ${MAX_PUBLISH_ATTEMPTS} retries: ${reason}`,
       attempts,
     };
   }
-  logger.warn('[publisher] binding read failed, leaving the slot for the next tick', {
+  logger.warn(`[publisher] could not read ${subject}, leaving the slot for the next tick`, {
     slotId: slot.id,
     attempts,
     reason,
@@ -59,7 +60,7 @@ export async function loadSlotMastodonLimits(
     if (error instanceof PublishPlanError) {
       return { status: 'failure', failure: error.message };
     }
-    const check = await bindingReadFailed(store, slot, error, now);
+    const check = await bindingReadFailed(store, slot, error, now, 'the Mastodon account limits');
     if (check === 'deferred') return { status: 'deferred' };
     if (check === 'ok') return { status: 'ok', limits: {} };
     return {

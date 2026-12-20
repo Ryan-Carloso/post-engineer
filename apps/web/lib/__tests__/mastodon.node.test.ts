@@ -303,7 +303,8 @@ describe('Mastodon instance inspection', () => {
 
   it('maps an HTML error page with 403 to unauthorized rather than parsing HTML', async () => {
     const { deps } = harness(() => htmlResponse(403));
-    await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'unauthorized');
+    const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'unauthorized');
+    expect(error.detail).toBeUndefined();
   });
 
   it('returns endpoint_unavailable for an HTML error page with 404', async () => {
