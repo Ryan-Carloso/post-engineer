@@ -140,7 +140,7 @@ where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11';
 select pg_temp.expect_value(
   $$select version || ':' || (bible_updated_at = '2026-01-01T00:00:00Z'::timestamptz)::text from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-      '{"version":1,"tone":"dry"}'::jsonb, 'agent', 'same again', null, null)$$,
+      '{"version":1,"tone":"dry"}'::jsonb, 'agent', null, null, null)$$,
   '2:true', 'an identical save answers the newest version and its old stamp');
 
 select pg_temp.expect_value(
