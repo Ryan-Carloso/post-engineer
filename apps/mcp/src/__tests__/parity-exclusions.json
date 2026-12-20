@@ -102,6 +102,18 @@
     },
     "PUT /api/live/rumble-key": {
       "kind": "bearer-rejected"
+    },
+    "POST /api/persona/bible/rollback": {
+      "kind": "bearer-rejected"
+    },
+    "GET /api/persona/bible/proposals": {
+      "kind": "bearer-rejected"
+    },
+    "POST /api/persona/bible/proposals/[id]/approve": {
+      "kind": "bearer-rejected"
+    },
+    "POST /api/persona/bible/proposals/[id]/reject": {
+      "kind": "bearer-rejected"
     }
   }
 }

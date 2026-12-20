@@ -39,6 +39,17 @@ function isOffsetState(raw: Record<string, unknown>): boolean {
   return isHttpsUrl(raw.sessionUri) && isCount(raw.offset) && isCount(raw.total) && raw.offset <= raw.total;
 }
 
+function isThreespeakState(raw: Record<string, unknown>): boolean {
+  return (
+    isOffsetState(raw)
+    && typeof raw.token === 'string'
+    && raw.token !== ''
+    && typeof raw.permlink === 'string'
+    && raw.permlink !== ''
+    && isHttpsUrl(raw.embedUrl)
+  );
+}
+
 function isLinkedInState(raw: Record<string, unknown>): boolean {
   const expiresOk = raw.expiresAt === null || isCount(raw.expiresAt);
   return (
@@ -56,7 +67,7 @@ export function parseUploadState(raw: unknown): ResumableUploadState | null {
   if (!isRecord(raw) || raw.v !== 1 || !isCount(raw.restarts)) return null;
   if (raw.kind === 'youtube' && isOffsetState(raw)) return raw as unknown as YouTubeUploadState;
   if (raw.kind === 'linkedin' && isLinkedInState(raw)) return raw as unknown as LinkedInUploadState;
-  if (raw.kind === 'threespeak' && isOffsetState(raw)) return raw as unknown as ThreespeakUploadState;
+  if (raw.kind === 'threespeak' && isThreespeakState(raw)) return raw as unknown as ThreespeakUploadState;
   return null;
 }
 

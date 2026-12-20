@@ -57,10 +57,8 @@ import { verifyThumbnailUpload } from './thumbnail-media';
 import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
-import {
-  publishExistingContextFailureWithAccounts,
-  publishExistingInputPlanFailureWithAccounts,
-} from './plan-validation';
+import { publishExistingContextFailureWithAccounts } from './plan-validation';
+import { publishExistingPlanOrClaimFailure } from './experiment-claim';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -231,7 +229,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;
-  const planFailure = await publishExistingInputPlanFailureWithAccounts(supabase, input, userId, personaId, accountIds, ROUTE);
+  const planFailure = await publishExistingPlanOrClaimFailure(supabase, { input, userId, personaId, accountIds }, ROUTE);
   if (planFailure !== null) return planFailure;
 
   const queued = queuesAsap(input);

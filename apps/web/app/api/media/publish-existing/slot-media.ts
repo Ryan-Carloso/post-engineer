@@ -8,6 +8,7 @@ import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
 import { violatedConstraint } from './constraint-violations';
+import { EXPERIMENT_ASSIGNMENT_POST_KEY } from '@/lib/experiments/ab-claim';
 import type { PublishExistingContext } from './context';
 import { removeMedia } from '@/lib/storage/media-store';
 import { ExistingMediaError, storeScheduledImage } from './media-resolve';
@@ -41,6 +42,7 @@ export function readySlotRows(ctx: PublishExistingContext, scheduleId: string, s
     youtubePrivacy: input.privacyStatus,
     thumbnailUploadId: input.thumbnailUploadId,
     scriptId: input.scriptId,
+    experimentAssignmentId: input.experimentAssignmentId,
   }).map((row) => ({ ...row, status: 'ready', ...slotMediaColumns(media) }));
 }
 
@@ -98,13 +100,22 @@ export async function rollbackSlotInsert(
   scheduleId: string,
 ): Promise<NextResponse> {
   const { supabase, userId, route } = ctx;
-  const uploadTaken = violatedConstraint(slotsError) === UPLOAD_SLOT_REFERENCE_INDEX;
-  if (!uploadTaken) logger.error('[publish-existing] slot insert failed', slotsError, { scheduleId, userId });
+  const violated = violatedConstraint(slotsError);
+  const uploadTaken = violated === UPLOAD_SLOT_REFERENCE_INDEX;
+  const assignmentTaken = violated === EXPERIMENT_ASSIGNMENT_POST_KEY;
+  if (!uploadTaken && !assignmentTaken) logger.error('[publish-existing] slot insert failed', slotsError, { scheduleId, userId });
   await supabase.from('schedules').delete().eq('id', scheduleId).eq('user_id', userId);
   await discardStagedImage(supabase, media, scheduleId, userId);
   if (uploadTaken) {
     const taken = uploadAlreadyScheduledError();
     return apiErrorResponse(taken.status, taken.message, { route, code: taken.code, field: 'media.uploadId' });
+  }
+  if (assignmentTaken) {
+    return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.EXPERIMENT_ASSIGNMENT_USED), {
+      route,
+      code: ERROR_CODES.EXPERIMENT_ASSIGNMENT_USED,
+      field: 'experimentAssignmentId',
+    });
   }
   return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
     route,

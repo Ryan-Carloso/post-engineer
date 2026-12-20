@@ -75,11 +75,17 @@ export function median(values: number[]): number | null {
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function liftOf(videos: ComparedVideo[], index: number): number | null {
-  const others = videos.filter((_, other) => other !== index).map((video) => video.views);
-  const baseline = median(others);
+export function liftAgainstOthers(views: readonly number[], index: number): number | null {
+  const baseline = median(views.filter((_, other) => other !== index));
   if (baseline === null || baseline === 0) return null;
-  return videos[index].views / baseline;
+  return views[index] / baseline;
+}
+
+function liftOf(videos: ComparedVideo[], index: number): number | null {
+  return liftAgainstOthers(
+    videos.map((video) => video.views),
+    index,
+  );
 }
 
 export function comparisonLabel(compared: number, pValue: number, testedGroups: number): ComparisonLabel {

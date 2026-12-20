@@ -90,6 +90,7 @@ export interface PublishExistingInput {
   promptVersionId?: string;
   thumbnailUploadId?: string;
   scriptId?: string;
+  experimentAssignmentId?: string;
   idempotencyKey: string;
 }
 

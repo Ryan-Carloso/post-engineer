@@ -130,6 +130,7 @@ export const ListPromptsQuerySchema = z
     q: z.string().max(PROMPT_SEARCH_MAX_LENGTH).optional(),
     source: PromptSourceSchema.optional(),
     kind: PromptKindSchema.optional(),
+    personaId: z.string().uuid().optional(),
   })
   .strict();
 

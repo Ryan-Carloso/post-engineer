@@ -26,7 +26,23 @@ const CONTEXT = {
   bibleUpdatedAt: null,
   memories: [MEMORY],
   recentPosts: [
-    { id: 'p1', title: 'Market prices', status: 'published', slotAt: null, publishedAt: '2026-12-02T00:00:00Z', views: 950, likes: 35, comments: 3 },
+    {
+      id: 'p1',
+      title: 'Market prices',
+      status: 'published',
+      slotAt: null,
+      publishedAt: '2026-12-02T00:00:00Z',
+      views: 950,
+      likes: 35,
+      comments: 3,
+      description: 'Prices at the market.',
+      thumbnailUrl: 'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg',
+      thumbnailTags: { face: 'persona', expression: 'surprised', text: 'short', arrow: true, xMark: false, circle: false, background: 'yellow' },
+      spokenText: 'Hoje no mercado os preços subiram.',
+      scriptMismatch: false,
+      averageViewPercentage: 61.3,
+      viewsLift: 1.8,
+    },
   ],
 };
 
@@ -89,6 +105,12 @@ describe('persona memory client', () => {
     ]);
   });
 
+  it('refuses a context post whose thumbnail tags are outside the fixed lists', async () => {
+    const [post] = CONTEXT.recentPosts;
+    const { api } = setup({ 'GET /api/persona/context': { ...CONTEXT, recentPosts: [{ ...post, thumbnailTags: { ...post.thumbnailTags, background: 'purple' } }] } });
+    await expect(getPersonaContext(api, MARIA)).rejects.toBeInstanceOf(MalformedContractResponseError);
+  });
+
   it('refuses a malformed server answer', async () => {
     const { api } = setup({ 'GET /api/persona/context': { ...CONTEXT, memories: [{ ...MEMORY, kind: 'rumor' }] } });
     await expect(getPersonaContext(api, MARIA)).rejects.toBeInstanceOf(MalformedContractResponseError);
@@ -102,6 +124,9 @@ describe('persona_memory tool', () => {
     expect(result.isError).toBe(false);
     expect(result.text).toContain('Hooks with a number');
     expect(result.text).toContain('950');
+    expect(result.text).toContain('"viewsLift":1.8');
+    expect(result.text).toContain('Hoje no mercado');
+    expect(result.text).toContain('"background":"yellow"');
     expect(seen.at(-1)).toMatchObject({ method: 'GET', path: `/api/persona/context?personaId=${MARIA}` });
   });
 

@@ -96,9 +96,12 @@ export async function listOwnUserPrompts(
   ownerId: string,
   terms: string[] = [],
   kind?: PromptKind,
+  ids?: string[],
 ): Promise<UserPromptSummaryRow[]> {
+  if (ids !== undefined && ids.length === 0) return [];
   const base = db.from('user_prompts').select(SUMMARY_COLUMNS).eq('owner_id', ownerId);
-  const filtered = kind === undefined ? base : base.eq('kind', kind);
+  const scoped = ids === undefined ? base : base.in('id', ids);
+  const filtered = kind === undefined ? scoped : scoped.eq('kind', kind);
   const { data, error } = await withSearchTerms(filtered, terms)
     .order('created_at', { ascending: false })
     .order('slug', { ascending: true })

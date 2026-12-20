@@ -20,16 +20,21 @@ import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-account
 import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
 
 const MP4_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+const EMBED_URL = 'https://play.3speak.tv/embed?v=alice/abc12345';
 const STATE: ThreespeakUploadState = {
   kind: 'threespeak',
   v: 1,
-  sessionUri: 'https://uploads.3speak.tv/files/up-1',
+  sessionUri: 'https://embed.test/uploads/up-1',
+  token: 'upload-token-1',
+  permlink: 'abc12345',
+  embedUrl: EMBED_URL,
   offset: 4,
   total: 12,
   restarts: 0,
 };
 
-type Step = { done: true; result: { videoUrl: string } } | { done: false; state: ThreespeakUploadState };
+type Step = { done: true; result: { permlink: string; embedUrl: string; state: ThreespeakUploadState } } | { done: false; state: ThreespeakUploadState };
+const FINAL_STATE: ThreespeakUploadState = { ...STATE, offset: STATE.total };
 
 function uploadStub(step: Step, seen: { state: ThreespeakUploadState | undefined } = { state: undefined }) {
   return {
@@ -59,11 +64,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getSocialAccountTokens).mockResolvedValue(tokens({ access_token: '5Kpostingkey', handle: 'alice' }));
   vi.mocked(publishThreespeakUploadedVideo).mockResolvedValue({
-    videoId: 'video-1',
-    permalink: 'https://3speak.tv/watch?v=alice/my-video',
+    videoId: 'abc12345',
+    permalink: 'https://3speak.tv/watch?v=alice/abc12345',
   });
   vi.mocked(createThreespeakResumableUpload).mockReturnValue(
-    uploadStub({ done: true, result: { videoUrl: 'up-1' } }) as never,
+    uploadStub({ done: true, result: { permlink: 'abc12345', embedUrl: EMBED_URL, state: FINAL_STATE } }) as never,
   );
 });
 
@@ -72,15 +77,19 @@ describe('handleThreespeakUpload', () => {
     const result = await handleThreespeakUpload(formData({ caption: '  my post  ' }), 'user-1');
     expect(result).toEqual({
       success: true,
-      results: [{ accountId: 'alice', success: true, postId: 'video-1', permalink: 'https://3speak.tv/watch?v=alice/my-video' }],
+      results: [{ accountId: 'alice', success: true, postId: 'abc12345', permalink: 'https://3speak.tv/watch?v=alice/abc12345' }],
     });
     expect(getSocialAccountTokens).toHaveBeenCalledWith(expect.anything(), 'user-1', '3speak', 'alice');
+    expect(vi.mocked(createThreespeakResumableUpload)).toHaveBeenCalledWith({
+      owner: 'alice',
+      filename: 'clip.mp4',
+      contentType: 'video/mp4',
+    });
     expect(vi.mocked(publishThreespeakUploadedVideo).mock.calls[0][0]).toMatchObject({
       username: 'alice',
       postingKey: '5Kpostingkey',
-      videoUrl: 'up-1',
-      filename: 'clip.mp4',
-      size: MP4_BYTES.length,
+      embedPermlink: 'abc12345',
+      embedUrl: EMBED_URL,
       caption: 'my post',
     });
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), 'user-1', '3speak', 'alice');
@@ -90,12 +99,6 @@ describe('handleThreespeakUpload', () => {
     const call = new AbortController();
     await handleThreespeakUpload(formData(), 'user-1', undefined, call.signal);
     expect(vi.mocked(publishThreespeakUploadedVideo).mock.calls[0][0]).toMatchObject({ signal: call.signal });
-  });
-
-  it('omits the permalink when 3Speak returned no permlink', async () => {
-    vi.mocked(publishThreespeakUploadedVideo).mockResolvedValue({ videoId: 'video-1', permalink: null });
-    const result = await handleThreespeakUpload(formData(), 'user-1');
-    expect(result.results[0]).toEqual({ accountId: 'alice', success: true, postId: 'video-1' });
   });
 
   it.each([
@@ -160,12 +163,12 @@ describe('handleThreespeakUpload', () => {
   it('continues with the remaining accounts after one fails', async () => {
     vi.mocked(publishThreespeakUploadedVideo)
       .mockRejectedValueOnce(new Error('upload failed'))
-      .mockResolvedValueOnce({ videoId: 'video-2', permalink: null });
+      .mockResolvedValueOnce({ videoId: 'video-2', permalink: 'https://3speak.tv/watch?v=bob/video-2' });
     const result = await handleThreespeakUpload(formData({ ids: ['alice', 'bob'] }), 'user-1');
     expect(result.success).toBe(true);
     expect(result.results).toEqual([
       { accountId: 'alice', success: false, error: 'upload failed', errorCode: 'transient' },
-      { accountId: 'bob', success: true, postId: 'video-2' },
+      { accountId: 'bob', success: true, postId: 'video-2', permalink: 'https://3speak.tv/watch?v=bob/video-2' },
     ]);
   });
 });
@@ -187,19 +190,34 @@ describe('handleThreespeakUpload across invocations', () => {
   it('resumes the saved upload on the next hop and publishes once it is complete', async () => {
     const seen: { state: ThreespeakUploadState | undefined } = { state: undefined };
     vi.mocked(createThreespeakResumableUpload).mockReturnValue(
-      uploadStub({ done: true, result: { videoUrl: 'up-1' } }, seen) as never,
+      uploadStub({ done: true, result: { permlink: 'abc12345', embedUrl: EMBED_URL, state: FINAL_STATE } }, seen) as never,
     );
     const hop: UploadHop = { states: { alice: STATE } };
     const result = await handleThreespeakUpload(formData(), 'user-1', hop);
 
     expect(seen.state).toEqual(STATE);
     expect(publishThreespeakUploadedVideo).toHaveBeenCalledTimes(1);
-    expect(result.results[0]).toMatchObject({ accountId: 'alice', success: true, postId: 'video-1' });
+    expect(result.results[0]).toMatchObject({ accountId: 'alice', success: true, postId: 'abc12345' });
     expect(result.pending).toEqual([]);
   });
 
+  it('keeps the finished upload state in pending when publishing fails after the upload', async () => {
+    vi.mocked(publishThreespeakUploadedVideo).mockRejectedValueOnce(
+      new ThreespeakError('publish_failed', 'Hive post published but 3Speak embed link failed.', { status: 500 }),
+    );
+    const hop: UploadHop = { states: { alice: STATE } };
+    const result = await handleThreespeakUpload(formData(), 'user-1', hop);
+
+    expect(result.pending).toEqual([{ accountId: 'alice', state: FINAL_STATE, reason: 'failed' }]);
+    expect(result.results[0]).toMatchObject({
+      accountId: 'alice',
+      success: false,
+      error: 'Hive post published but 3Speak embed link failed.',
+    });
+  });
+
   it('fails the account without a resume state when the upload session cannot be restarted', async () => {
-    const upload = uploadStub({ done: true, result: { videoUrl: 'up-1' } });
+    const upload = uploadStub({ done: true, result: { permlink: 'abc12345', embedUrl: EMBED_URL, state: FINAL_STATE } });
     vi.mocked(createThreespeakResumableUpload).mockReturnValue(upload as never);
     upload.continue.mockRejectedValueOnce(
       new ThreespeakError('upload_failed', '3Speak upload failed: the upload made no progress', { status: 503 }),

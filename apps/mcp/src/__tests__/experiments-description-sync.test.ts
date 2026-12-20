@@ -6,7 +6,7 @@ import { findRepoRoot } from './repo-root.js';
 
 const repoRoot = findRepoRoot(import.meta.url);
 const comparison = readFileSync(join(repoRoot, 'apps', 'web', 'lib', 'experiments', 'prompt-comparison.ts'), 'utf8');
-const description = readFileSync(join(repoRoot, 'apps', 'mcp', 'src', 'intent-content.ts'), 'utf8');
+const description = readFileSync(join(repoRoot, 'apps', 'mcp', 'src', 'intent-experiments.ts'), 'utf8');
 const instructions = readFileSync(join(repoRoot, 'apps', 'mcp', 'src', 'server-instructions.ts'), 'utf8');
 const readme = readFileSync(join(repoRoot, 'apps', 'mcp', 'README.md'), 'utf8');
 
