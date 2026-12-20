@@ -9,6 +9,7 @@ export interface VideoUploadRecord {
   storage_path: string | null;
   declared_content_type: string | null;
   detected_content_type: string | null;
+  size_bytes: number | null;
   consumed_at: string | null;
 }
 

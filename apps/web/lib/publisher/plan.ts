@@ -134,11 +134,19 @@ function validateProviderMedia(provider: SocialProvider, ctx: PlanContext): void
   }
 }
 
-function validateAccountLimits(provider: SocialProvider, ctx: PlanContext): void {
+function providerTextOf(fields: readonly PlanField[]): string {
+  for (const [name, value] of fields) {
+    if (name === 'caption' || name === 'description') return value;
+  }
+  return '';
+}
+
+function validateAccountLimits(provider: SocialProvider, ctx: PlanContext, fields: readonly PlanField[]): void {
   const mediaKind = ctx.media === null ? null : validateMediaContentType(provider, ctx.media);
+  const text = providerTextOf(fields);
   for (const accountId of new Set(ctx.accountIds)) {
     const limits = ctx.accountLimits[accountLimitKey(provider, accountId)] ?? accountPublishLimitsOf(null);
-    if (limits.maxTextChars !== null && ctx.copy.length > limits.maxTextChars) {
+    if (limits.maxTextChars !== null && text.length > limits.maxTextChars) {
       throw new PublishPlanError(
         `${provider} publish text exceeds the ${limits.maxTextChars}-character limit for account ${accountId}`,
       );
@@ -247,10 +255,11 @@ export function buildProviderPlan(
   const spec = PROVIDER_SPECS[provider];
   spec.validate(ctx);
   validateProviderMedia(provider, ctx);
-  validateAccountLimits(provider, ctx);
+  const fields = spec.fields(ctx);
+  validateAccountLimits(provider, ctx, fields);
   return {
     provider,
-    fields: [...spec.fields(ctx), ...accountIds.map((id): PlanField => [PUBLISH_ACCOUNT_FIELDS[provider], id])],
+    fields: [...fields, ...accountIds.map((id): PlanField => [PUBLISH_ACCOUNT_FIELDS[provider], id])],
     accountIds,
   };
 }

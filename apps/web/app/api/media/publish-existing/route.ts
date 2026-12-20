@@ -161,6 +161,21 @@ async function promptVersionError(
   return null;
 }
 
+async function publishExistingContextPlanFailure(
+  supabase: PublishExistingContext['supabase'],
+  ctx: PublishExistingContext,
+  ledger: AsapLedger | null,
+): Promise<NextResponse | null> {
+  try {
+    const failure = await publishExistingContextFailureAsync(supabase, ctx);
+    if (failure !== null && ledger !== null) await releaseAsapLedger(ledger, 'publish plan validation failed');
+    return failure;
+  } catch (error) {
+    if (ledger !== null) await releaseAsapLedger(ledger, error);
+    throw error;
+  }
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const logId = logger.generateLogId();
   const startTime = Date.now();
@@ -283,11 +298,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
-  const contextPlanFailure = await publishExistingContextFailureAsync(supabase, ctx);
-  if (contextPlanFailure !== null) {
-    if (ledger !== null) await releaseAsapLedger(ledger, 'publish plan validation failed');
-    return contextPlanFailure;
-  }
+  const contextPlanFailure = await publishExistingContextPlanFailure(supabase, ctx, ledger);
+  if (contextPlanFailure !== null) return contextPlanFailure;
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }

@@ -29,7 +29,7 @@ import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { bindingReadFailed, type PlanCheck } from '@/lib/publisher/publish-slot-plan';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
-import { planMediaFromFields } from '@/lib/publisher/required-fields';
+import { planMediaFromFields, uploadMediaFactsFromRow, type UploadMediaFacts } from '@/lib/publisher/required-fields';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import {
   publishSlotAccounts,
@@ -137,6 +137,20 @@ function soonestEvent(outcomes: AccountOutcome[], slotAt: string | null, now: Da
   return soonest === null ? null : new Date(soonest).toISOString();
 }
 
+async function loadSlotUploadFacts(deps: PublishSlotDeps, slot: PublishSlot): Promise<UploadMediaFacts | null> {
+  if (slot.mediaKind !== 'upload' || slot.mediaRef === null || slot.mediaRef.trim() === '') return null;
+  try {
+    const upload = await deps.store.getVideoUpload(slot.mediaRef);
+    return upload === null ? null : uploadMediaFactsFromRow(upload);
+  } catch (error) {
+    logger.warn('[publisher] upload media facts read failed, using slot fields', {
+      slotId: slot.id,
+      reason: scrubErrorText(errorMessageOf(error), 200),
+    });
+    return null;
+  }
+}
+
 async function validateBoundPlan(
   deps: PublishSlotDeps,
   slot: PublishSlot,
@@ -162,18 +176,23 @@ async function validateBoundPlan(
       });
     }
   }
+  const planOptions = {
+    tags: slot.youtubeTags,
+    privacy: slot.youtubePrivacy,
+    accountLimits,
+  };
   try {
-    validatePublishPlan(slot.schedule, title, description, bound, {
-      tags: slot.youtubeTags,
-      privacy: slot.youtubePrivacy,
-      media: planMediaFromFields({
-        mediaKind: slot.mediaKind,
-        mediaRef: slot.mediaRef,
-        mediaContentType: slot.mediaContentType,
-        mediaSizeBytes: null,
-      }),
-      accountLimits,
+    validatePublishPlan(slot.schedule, title, description, bound, planOptions);
+    const uploadFacts = await loadSlotUploadFacts(deps, slot);
+    const media = planMediaFromFields({
+      mediaKind: slot.mediaKind,
+      mediaRef: slot.mediaRef,
+      mediaContentType: uploadFacts?.contentType ?? slot.mediaContentType,
+      mediaSizeBytes: uploadFacts?.sizeBytes ?? null,
     });
+    if (media !== null) {
+      validatePublishPlan(slot.schedule, title, description, bound, { ...planOptions, media });
+    }
   } catch (error) {
     if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
     throw error;

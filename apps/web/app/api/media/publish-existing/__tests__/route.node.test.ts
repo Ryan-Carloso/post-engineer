@@ -146,6 +146,8 @@ interface FakeConfig {
   liveUploadSlotsError?: unknown;
   ledgerClaims?: Record<string, Record<string, unknown>>;
   ledgerClaimError?: unknown;
+  accountLimitsErrorAt?: number;
+  accountLimitsError?: unknown;
 }
 
 function insertedSlotRows(
@@ -166,6 +168,21 @@ function scalarRead(table: string, config: FakeConfig, scheduleInsertAttempts: n
   return { data: visible ? (config.existingSchedule ?? null) : null, error: null };
 }
 
+function resolveSocialAccountsRead(
+  config: FakeConfig,
+  state: { accountLimitsReads: number },
+  selectedColumns: string[] | null,
+): { data: unknown; error: unknown } {
+  if (!selectedColumns?.includes('account_metadata')) {
+    return { data: config.socialRows ?? [], error: null };
+  }
+  state.accountLimitsReads += 1;
+  if (state.accountLimitsReads === config.accountLimitsErrorAt) {
+    return { data: null, error: config.accountLimitsError };
+  }
+  return { data: config.socialRows ?? [], error: null };
+}
+
 function fakeSupabase(config: FakeConfig = {}) {
   const insertedSchedules: Record<string, unknown>[] = [];
   const insertedSlots: Record<string, unknown>[] = [];
@@ -173,6 +190,7 @@ function fakeSupabase(config: FakeConfig = {}) {
   const removedPaths: string[] = [];
   const uploadedPaths: string[] = [];
   let scheduleInsertAttempts = 0;
+  const socialReadState = { accountLimitsReads: 0 };
   const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
   const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
     rpcCalls.push({ fn, args });
@@ -280,7 +298,7 @@ function fakeSupabase(config: FakeConfig = {}) {
       } else if (this.table === 'scheduled_posts') {
         result = { data: config.existingSlots ?? [], error: null };
       } else if (this.table === 'social_accounts') {
-        result = { data: config.socialRows ?? [], error: null };
+        result = resolveSocialAccountsRead(config, socialReadState, this.selectedColumns);
       } else if (this.table === 'personas') {
         result = { data: config.personaRows ?? [], error: null };
       } else if (this.table === 'persona_default_accounts') {
@@ -1804,6 +1822,23 @@ describe('POST /api/media/publish-existing', () => {
 
       const response = await POST(jsonRequest(asapUploadBody()));
       expect(response.status).toBe(404);
+      const records = client.__rpcCalls.filter((call) => call.fn === 'record_publish_ledger');
+      expect(records).toHaveLength(2);
+      expect(records.every((call) => call.args.p_status === 'failed')).toBe(true);
+    });
+
+    it('releases the claims as failed when loading account limits throws during context plan validation', async () => {
+      const client = fakeSupabase({
+        socialRows: socialRows(),
+        accountLimitsErrorAt: 1,
+        accountLimitsError: { message: 'limits down' },
+      });
+      vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+      mockUploadStore({ uploadRow: uploadRow() });
+
+      await expect(POST(jsonRequest(asapUploadBody()))).rejects.toThrow(
+        'Failed to load youtube account limits: limits down',
+      );
       const records = client.__rpcCalls.filter((call) => call.fn === 'record_publish_ledger');
       expect(records).toHaveLength(2);
       expect(records.every((call) => call.args.p_status === 'failed')).toBe(true);

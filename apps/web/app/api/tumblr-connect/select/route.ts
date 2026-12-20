@@ -154,6 +154,8 @@ async function connectSelectedBlog(
   const resolved = await resolveSelection(supabase, state, userId, blogIdentifier);
   if (resolved instanceof NextResponse) return resolved;
   const { blog, accessToken, selection } = resolved;
+  const consumed = await consumeTumblrPendingState(supabase, state, userId);
+  if (!consumed) return selectionExpired();
   const accountName = accountNameOf(blog);
   const tokenExpiresAt = tokenExpiresAtOf(selection.tokens);
   const record = await upsertSocialAccount(supabase, {
@@ -165,8 +167,6 @@ async function connectSelectedBlog(
     tokens: socialTokensOf(accessToken, selection.tokens, tokenExpiresAt),
     tokenExpiresAt,
   });
-  const consumed = await consumeTumblrPendingState(supabase, state, userId);
-  if (!consumed) return selectionExpired();
   reportProfileFetched('tumblr', 'connect', {
     accountName,
     pictureUrl: blog.avatarUrl,

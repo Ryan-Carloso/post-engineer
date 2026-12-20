@@ -147,7 +147,15 @@ export async function loadUploadMediaFacts(
     .maybeSingle();
   if (error) throw new Error(`Failed to load upload media facts: ${error.message}`);
   if (!isRecord(data)) return null;
-  return { contentType: uploadContentTypeOf(data), sizeBytes: uploadSizeBytesOf(data) };
+  return uploadMediaFactsFromRow(data);
+}
+
+export function uploadMediaFactsFromRow(row: {
+  declared_content_type?: unknown;
+  detected_content_type?: unknown;
+  size_bytes?: unknown;
+}): UploadMediaFacts {
+  return { contentType: uploadContentTypeOf(row), sizeBytes: uploadSizeBytesOf(row) };
 }
 
 function nonEmptyStringOf(value: unknown): string | null {

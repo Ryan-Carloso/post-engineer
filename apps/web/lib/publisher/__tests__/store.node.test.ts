@@ -148,7 +148,7 @@ describe('getSlotMediaClaimedAt', () => {
 });
 
 describe('video uploads', () => {
-  const row = { id: 'up-1', user_id: 'u', status: 'ready', storage_path: 'u/up-1.mp4', declared_content_type: 'video/mp4', detected_content_type: null, consumed_at: null };
+  const row = { id: 'up-1', user_id: 'u', status: 'ready', storage_path: 'u/up-1.mp4', declared_content_type: 'video/mp4', detected_content_type: null, size_bytes: 12, consumed_at: null };
 
   it('reads one upload by id, returning null when it is missing', async () => {
     const maybeSingle = vi.fn(async (): Promise<{ data: unknown; error: { message: string } | null }> => ({ data: row, error: null }));

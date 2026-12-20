@@ -567,6 +567,41 @@ describe('publishSlot', () => {
     });
   });
 
+  it('publishes an upload slot whose stored media content type is null by reading the upload facts', async () => {
+    const { deps, store } = build(publishedOk());
+    expect(await publishSlot(deps, makeSlot({ mediaContentType: null }))).toBe(true);
+    expect(store.getVideoUpload).toHaveBeenCalledWith(UPLOAD_ID);
+    expect(store.updates.at(-1)).toMatchObject({ status: 'published' });
+  });
+
+  it('fails the plan when the upload facts exceed an account media limit', async () => {
+    const { deps, store } = build(publishedOk(), {
+      getVideoUpload: vi.fn(async () => readyUpload({ size_bytes: 101 })),
+      accountPublishLimits: vi.fn(async () => ({
+        'youtube:yt-1': { maxTextChars: null, maxImageBytes: 1024, maxVideoBytes: 100 },
+      })),
+    });
+    expect(await publishSlot(deps, makeSlot())).toBe(false);
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      error: expect.stringMatching(/^youtube publish video media exceeds the .* MB limit for account yt-1$/),
+    });
+    expect(store.openVideoUpload).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the slot media fields when the upload facts cannot be read', async () => {
+    const getVideoUpload = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('facts down'))
+      .mockResolvedValue(readyUpload());
+    const { deps } = build(publishedOk(), { getVideoUpload });
+    expect(await publishSlot(deps, makeSlot())).toBe(true);
+    expect(logger.warn).toHaveBeenCalledWith('[publisher] upload media facts read failed, using slot fields', {
+      slotId: SLOT_ID,
+      reason: 'facts down',
+    });
+  });
+
   it('skips the binding read for a slot without a persona but still checks the plan', async () => {
     const slot = makeSlot({ schedule: makeSchedule({ personaId: null }) });
     const { deps, store } = build(publishedOk());

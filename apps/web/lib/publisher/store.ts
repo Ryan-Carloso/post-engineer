@@ -53,6 +53,8 @@ function parseUpload(raw: unknown): VideoUploadRecord | null {
     storage_path: optionalString(raw.storage_path),
     declared_content_type: optionalString(raw.declared_content_type),
     detected_content_type: optionalString(raw.detected_content_type),
+    size_bytes:
+      typeof raw.size_bytes === 'number' && Number.isFinite(raw.size_bytes) ? raw.size_bytes : null,
     consumed_at: optionalString(raw.consumed_at),
   };
 }

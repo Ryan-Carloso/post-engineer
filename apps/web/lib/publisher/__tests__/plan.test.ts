@@ -270,4 +270,20 @@ describe('account publish limits', () => {
       accountLimits: { 'instagram:acc-1': limits({ maxImageBytes: 10 }) },
     })).toThrow(/limit for account acc-1/);
   });
+
+  it('checks the account text limit against the caption the provider actually sends', () => {
+    const raw = 'b'.repeat(500);
+    expect(() => buildProviderPlan('bluesky', 't', scheduleFor('bluesky'), raw, null, {
+      accountLimits: { 'bluesky:acc-1': limits({ maxTextChars: 300 }) },
+    })).not.toThrow();
+    expect(() => buildProviderPlan('bluesky', 't', scheduleFor('bluesky'), raw, null, {
+      accountLimits: { 'bluesky:acc-1': limits({ maxTextChars: 200 }) },
+    })).toThrow('bluesky publish text exceeds the 200-character limit for account acc-1');
+    expect(() => buildProviderPlan('telegram', 't', scheduleFor('telegram'), 'x'.repeat(1500), null, {
+      accountLimits: { 'telegram:acc-1': limits({ maxTextChars: 1024 }) },
+    })).not.toThrow();
+    expect(() => buildProviderPlan('telegram', 't', scheduleFor('telegram'), 'x'.repeat(1500), null, {
+      accountLimits: { 'telegram:acc-2': limits({ maxTextChars: 1023 }) },
+    })).toThrow('telegram publish text exceeds the 1023-character limit for account acc-2');
+  });
 });

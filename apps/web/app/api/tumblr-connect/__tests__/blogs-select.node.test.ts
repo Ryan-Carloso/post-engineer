@@ -374,7 +374,7 @@ describe('POST /api/tumblr-connect/select', () => {
     expect(h.upsertSocialAccount).not.toHaveBeenCalled();
   });
 
-  it('returns 410 when the atomic consume loses the race after the upsert', async () => {
+  it('returns 410 without writing the account when the atomic consume loses the race', async () => {
     h.consumeTumblrPendingState.mockResolvedValueOnce(false);
     const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
     expect(res.status).toBe(410);
@@ -387,11 +387,11 @@ describe('POST /api/tumblr-connect/select', () => {
       'state-1',
       USER_ID,
     );
-    expect(h.upsertSocialAccount).toHaveBeenCalledTimes(1);
+    expect(h.upsertSocialAccount).not.toHaveBeenCalled();
     expect(h.reportProfileFetched).not.toHaveBeenCalled();
   });
 
-  it('upserts the Tumblr blog account with UUID and metadata before consuming the state', async () => {
+  it('consumes the pending state before upserting the Tumblr blog account with UUID and metadata', async () => {
     const order: string[] = [];
     h.readTumblrPendingSelection.mockImplementationOnce(async () => {
       order.push('read');
@@ -411,7 +411,7 @@ describe('POST /api/tumblr-connect/select', () => {
     });
     const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
     expect(res.status).toBe(200);
-    expect(order).toEqual(['read', 'validate', 'upsert', 'consume']);
+    expect(order).toEqual(['read', 'validate', 'consume', 'upsert']);
     expect(h.upsertSocialAccount).toHaveBeenCalledWith(
       { __service: 'tumblr' },
       {
