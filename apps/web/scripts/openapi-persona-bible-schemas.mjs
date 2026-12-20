@@ -136,6 +136,7 @@ export function personaBibleOperationSchemas({ success, object, str }) {
         ),
       }),
       extraResponses: {
+        201: 'Proposal created.',
         400: 'Invalid input, a test that is not a finished clear test of this persona, or a change over the bounds.',
         403: 'A persona-scoped API key that does not include this persona.',
         404: 'Persona not found.',
