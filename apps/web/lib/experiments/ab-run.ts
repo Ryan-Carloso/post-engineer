@@ -7,6 +7,7 @@ import { PERSONA_CONTEXT_LIFT_BASELINE_POSTS, PERSONA_CONTEXT_METRIC_ROW_CAP } f
 import { CONTEXT_METRIC_COLUMNS, ContextMetricRowSchema, totalsByPost, type ContextMetricRow } from '@/lib/persona-context-metrics';
 import { evaluateTest, type AccountBaseline, type MeasuredTestPost } from './ab-evaluate';
 import { finishTest, listRunningTests } from './ab-tests-store';
+import { rememberTestResult, type TestMemoryLogger } from './ab-memory';
 
 export interface ExperimentRunReport {
   running: number;
@@ -14,9 +15,7 @@ export interface ExperimentRunReport {
   errors: number;
 }
 
-interface ExperimentRunLogger {
-  error(message: string, error: unknown, metadata?: Record<string, unknown>): unknown;
-}
+type ExperimentRunLogger = TestMemoryLogger;
 
 const LinkedPostRowSchema = z.object({
   id: z.string().min(1),
@@ -86,7 +85,7 @@ async function accountBaseline(supabase: SupabaseClient, userId: string, test: E
   };
 }
 
-async function evaluateOne(supabase: SupabaseClient, userId: string, test: ExperimentTest): Promise<boolean> {
+async function evaluateOne(supabase: SupabaseClient, userId: string, test: ExperimentTest, logger: ExperimentRunLogger): Promise<boolean> {
   const linked = await linkedPosts(supabase, userId, test.id);
   const published = linked.flatMap((post) => (post.publishedAt === null ? [] : [{ ...post, publishedAt: post.publishedAt }]));
   const metrics = totalsByPost(await testPostMetrics(supabase, userId, test, published.map((post) => post.id)));
@@ -98,7 +97,9 @@ async function evaluateOne(supabase: SupabaseClient, userId: string, test: Exper
   const baseline = await accountBaseline(supabase, userId, test, new Set(linked.map((post) => post.id)));
   const result = evaluateTest(test, measured, baseline);
   if (result === null) return false;
-  return finishTest(supabase, userId, test.id, result);
+  const finished = await finishTest(supabase, userId, test.id, result);
+  if (finished) await rememberTestResult(supabase, userId, test, result, logger);
+  return finished;
 }
 
 export async function evaluateUserExperiments(
@@ -110,7 +111,7 @@ export async function evaluateUserExperiments(
   const report: ExperimentRunReport = { running: running.length, finished: 0, errors: 0 };
   for (const test of running) {
     try {
-      if (await evaluateOne(supabase, userId, test)) report.finished += 1;
+      if (await evaluateOne(supabase, userId, test, logger)) report.finished += 1;
     } catch (error) {
       report.errors += 1;
       logger.error('[experiments] test evaluation failed; the next metrics fire retries', error, { userId, experimentId: test.id });
