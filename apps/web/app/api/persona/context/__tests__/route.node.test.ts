@@ -324,9 +324,24 @@ describe('GET /api/persona/context', () => {
     expect(warn).toHaveBeenCalledWith('[persona-context] lift metrics truncated, lift left empty', expect.objectContaining({ cap: PERSONA_CONTEXT_METRIC_ROW_CAP }));
   });
 
-  it('answers 500 when the post metrics pass the row cap', async () => {
-    setup({ post_metrics: { data: Array.from({ length: PERSONA_CONTEXT_METRIC_ROW_CAP + 1 }, (_, index) => metric(POST_A, { external_id: `v${index}` })) } });
-    expect((await GET(request())).status).toBe(500);
+  it('truncates the post metrics at the row cap and still answers the context', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    setup({
+      post_metrics: {
+        data: Array.from({ length: PERSONA_CONTEXT_METRIC_ROW_CAP + 1 }, (_, index) =>
+          metric(POST_A, { external_id: `v${index}`, views: 7 }),
+        ),
+      },
+    });
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+    const body = PersonaContextResponseSchema.parse(await response.json());
+    expect(body.recentPosts[0]?.id).toBe(POST_A);
+    expect(body.recentPosts[0]?.views).toBe(7 * PERSONA_CONTEXT_METRIC_ROW_CAP);
+    expect(warn).toHaveBeenCalledWith(
+      '[persona-context] post metrics truncated',
+      expect.objectContaining({ cap: PERSONA_CONTEXT_METRIC_ROW_CAP, posts: 2 }),
+    );
   });
 
   it('answers 404 for an unknown persona and 400 without personaId', async () => {

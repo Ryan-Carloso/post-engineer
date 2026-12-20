@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { MIN_COMPARED_VIDEOS, liftAgainstOthers } from '@/lib/experiments/prompt-comparison';
-import { PERSONA_CONTEXT_LIFT_WINDOW } from '@/lib/contracts/persona-memory';
+import { liftAgainstOthers } from '@/lib/experiments/prompt-comparison';
+import { PERSONA_CONTEXT_LIFT_MIN_OTHERS, PERSONA_CONTEXT_LIFT_WINDOW } from '@/lib/contracts/persona-memory';
 import type { MetricsWindow } from '@/lib/contracts/metrics';
 
 export const LIFT_METRICS_WINDOW: MetricsWindow = PERSONA_CONTEXT_LIFT_WINDOW;
@@ -109,7 +109,7 @@ export function viewsLiftFor(
     const views = id === postId ? null : totals.get(id)?.views;
     return views === undefined || views === null ? [] : [views];
   });
-  if (others.length < MIN_COMPARED_VIDEOS) return null;
+  if (others.length < PERSONA_CONTEXT_LIFT_MIN_OTHERS) return null;
   const lift = liftAgainstOthers([own, ...others], 0);
   return lift === null ? null : roundTo(lift, 2);
 }

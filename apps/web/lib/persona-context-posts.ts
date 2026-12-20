@@ -97,7 +97,8 @@ async function readPostMetrics(supabase: SupabaseClient, userId: string, postIds
     .limit(PERSONA_CONTEXT_METRIC_ROW_CAP + 1);
   const rows = parseMetricRows(result, 'post metrics');
   if (rows.length > PERSONA_CONTEXT_METRIC_ROW_CAP) {
-    throw new Error(`post metrics exceeded ${PERSONA_CONTEXT_METRIC_ROW_CAP} rows for ${postIds.length} posts`);
+    logger.warn('[persona-context] post metrics truncated', { cap: PERSONA_CONTEXT_METRIC_ROW_CAP, posts: postIds.length });
+    return rows.slice(0, PERSONA_CONTEXT_METRIC_ROW_CAP);
   }
   return rows;
 }
