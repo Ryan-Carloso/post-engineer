@@ -85,7 +85,7 @@ export const PublishExistingShape = {
     .string()
     .regex(UUID_PATTERN, 'experimentAssignmentId must be a UUID')
     .optional()
-    .describe('mode scheduled: assignmentId from experiments_write (action: next_variant).'),
+    .describe('mode scheduled: assignmentId from experiments_write (action: next_variant); needs youtube with the test\'s account.'),
   noPrompt: z
     .boolean()
     .optional()

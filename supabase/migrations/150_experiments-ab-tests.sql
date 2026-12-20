@@ -192,6 +192,7 @@ security definer
 set search_path = public
 as $$
 declare
+  v_account_id text := btrim(p_account_id);
   v_id uuid;
 begin
   if not exists (select 1 from public.personas p where p.id = p_persona_id and p.user_id = p_user_id) then
@@ -199,14 +200,14 @@ begin
   end if;
   if not exists (
     select 1 from public.persona_default_accounts d
-    where d.persona_id = p_persona_id and d.provider = p_provider and d.provider_account_id = p_account_id
+    where d.persona_id = p_persona_id and d.provider = p_provider and d.provider_account_id = v_account_id
   ) then
     raise exception 'the account is not a publishing account of the persona' using errcode = 'PT422';
   end if;
-  perform public.experiment_lock_key(p_persona_id, p_provider, p_account_id);
+  perform public.experiment_lock_key(p_persona_id, p_provider, v_account_id);
   if (
     select count(*) from public.experiments e
-    where e.persona_id = p_persona_id and e.provider = p_provider and e.account_id = p_account_id
+    where e.persona_id = p_persona_id and e.provider = p_provider and e.account_id = v_account_id
       and e.status in ('queued', 'awaiting_owner')
   ) >= p_queue_max then
     raise exception 'the test queue of this persona and account is full' using errcode = 'PT409';
@@ -217,12 +218,12 @@ begin
     thumbnail_tag, target_per_variant, status
   )
   values (
-    p_user_id, p_persona_id, p_provider, btrim(p_account_id), p_variable, p_metric, btrim(p_hypothesis),
+    p_user_id, p_persona_id, p_provider, v_account_id, p_variable, p_metric, btrim(p_hypothesis),
     btrim(p_variant_a_name), btrim(p_variant_a_description), btrim(p_variant_b_name), btrim(p_variant_b_description),
     p_thumbnail_tag, p_target_per_variant, 'queued'
   )
   returning id into v_id;
-  perform public.experiment_start_next(p_persona_id, p_provider, p_account_id);
+  perform public.experiment_start_next(p_persona_id, p_provider, v_account_id);
   return query select * from public.experiments e where e.id = v_id;
 end;
 $$;

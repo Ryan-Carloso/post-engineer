@@ -115,6 +115,14 @@ select pg_temp.expect_value(
   $$select pg_temp.queue('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'UC-ana-2', 'title', 'views_lift', 'other-account')$$,
   'running', 'another account of the same persona runs its own test');
 
+select pg_temp.expect_value(
+  $$select pg_temp.queue('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', ' UC-ana-2 ', 'hook', 'retention', 'padded')$$,
+  'queued', 'a padded account id is trimmed before the binding check and queues behind the running test');
+
+select pg_temp.expect_value(
+  $$select account_id from public.experiments where hypothesis = 'hypothesis padded'$$,
+  'UC-ana-2', 'the test keeps the trimmed account id');
+
 select pg_temp.expect_state(
   $$select pg_temp.queue('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd02', 'UC-caio', 'hook', 'retention', 'foreign')$$,
   'PT404', 'a persona of another user is not found');
