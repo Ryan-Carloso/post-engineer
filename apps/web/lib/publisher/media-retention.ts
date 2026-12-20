@@ -9,9 +9,9 @@ interface OutcomeStatus {
   retryAt?: unknown;
 }
 
-export const PARKED_RETRY_LEASE_MS = 30 * 60 * 1000;
+const PARKED_RETRY_LEASE_MS = 30 * 60 * 1000;
 
-export function isParkedFarRetry(status: string, outcomes: unknown, publishNotBefore: string | null, now: Date): boolean {
+function isParkedFarRetry(status: string, outcomes: unknown, publishNotBefore: string | null, now: Date): boolean {
   if (status !== 'publishing' || publishNotBefore === null) return false;
   const notBefore = Date.parse(publishNotBefore);
   if (Number.isNaN(notBefore) || notBefore <= now.getTime() + PARKED_RETRY_LEASE_MS) return false;

@@ -46,7 +46,7 @@ function retryAtOf(row: Record<string, unknown>): string | null {
   return retryAt;
 }
 
-export function retryWarningNotice(nextRetryAt: string, now: Date): string | null {
+function retryWarningNotice(nextRetryAt: string, now: Date): string | null {
   const waitMs = Date.parse(nextRetryAt) - now.getTime();
   if (Number.isNaN(waitMs) || waitMs <= FAR_RETRY_MS) return null;
   const hours = Math.round(waitMs / (60 * 60 * 1000));
