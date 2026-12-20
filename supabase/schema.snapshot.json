@@ -2206,6 +2206,82 @@
                 "test_deploy_supabase_pkey": "PRIMARY KEY (id)"
             }
         },
+        "persona_bible_versions": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "bible",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "author",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "reason",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "evidence_post_ids",
+                    "type": "uuid[]",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "persona_bible_versions_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "persona_bible_versions_pkey": "PRIMARY KEY (id)",
+                "persona_bible_versions_author_check": "CHECK ((author = ANY (ARRAY['owner'::text, 'agent'::text])))",
+                "persona_bible_versions_reason_check": "CHECK (((reason IS NULL) OR ((char_length(reason) >= 1) AND (char_length(reason) <= 200))))",
+                "persona_bible_versions_version_check": "CHECK ((version > 0))",
+                "persona_bible_versions_evidence_check": "CHECK (((evidence_post_ids IS NULL) OR (((cardinality(evidence_post_ids) >= 1) AND (cardinality(evidence_post_ids) <= 20)) AND (array_position(evidence_post_ids, NULL::uuid) IS NULL))))",
+                "persona_bible_versions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "persona_bible_versions_bible_object_check": "CHECK ((jsonb_typeof(bible) = 'object'::text))",
+                "persona_bible_versions_persona_version_key": "UNIQUE (persona_id, version)"
+            }
+        },
         "persona_pipeline_items": {
             "rls": true,
             "columns": [

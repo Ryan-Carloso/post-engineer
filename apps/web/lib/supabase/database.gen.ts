@@ -243,6 +243,42 @@ export interface Database {
         };
         Relationships: [];
       };
+      persona_bible_versions: {
+        Row: {
+        id: string;
+        persona_id: string;
+        user_id: string;
+        version: number;
+        bible: Json;
+        author: 'owner' | 'agent';
+        reason: string | null;
+        evidence_post_ids: string[] | null;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        persona_id: string;
+        user_id: string;
+        version: number;
+        bible: Json;
+        author: 'owner' | 'agent';
+        reason?: string | null;
+        evidence_post_ids?: string[] | null;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        persona_id?: string;
+        user_id?: string;
+        version?: number;
+        bible?: Json;
+        author?: 'owner' | 'agent';
+        reason?: string | null;
+        evidence_post_ids?: string[] | null;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       persona_default_accounts: {
         Row: {
         persona_id: string;
