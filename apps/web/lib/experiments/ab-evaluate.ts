@@ -39,18 +39,16 @@ function baselineMedian(values: readonly number[]): number | null {
   return middle === null || middle <= 0 ? null : middle;
 }
 
-function metricValue(metric: ExperimentMetric, post: MeasuredTestPost, viewsBaseline: number | null): number | null {
-  if (metric === 'retention') return post.retention;
-  if (post.views === null || viewsBaseline === null) return null;
-  return post.views / viewsBaseline;
+function metricValue(metric: ExperimentMetric, post: MeasuredTestPost): number | null {
+  return metric === 'retention' ? post.retention : post.views;
 }
 
-function armValues(metric: ExperimentMetric, posts: readonly MeasuredTestPost[], arm: ExperimentArm, target: number, viewsBaseline: number | null): number[] {
+function armValues(metric: ExperimentMetric, posts: readonly MeasuredTestPost[], arm: ExperimentArm, target: number): number[] {
   return posts
     .filter((post) => post.arm === arm)
     .sort((left, right) => left.publishedAt.localeCompare(right.publishedAt) || left.postId.localeCompare(right.postId))
     .flatMap((post) => {
-      const value = metricValue(metric, post, viewsBaseline);
+      const value = metricValue(metric, post);
       return value === null || !Number.isFinite(value) ? [] : [value];
     })
     .slice(0, target);
@@ -61,14 +59,8 @@ function direction(lift: number | null): 'above' | 'below' | null {
   return lift > 1 ? 'above' : 'below';
 }
 
-function ratiosAgainstAccount(metric: ExperimentMetric, values: readonly number[], retentionBaseline: number | null): number[] {
-  if (metric === 'views_lift') return [...values];
-  if (retentionBaseline === null) return [];
-  return values.map((value) => value / retentionBaseline);
-}
-
-function armResult(metric: ExperimentMetric, values: readonly number[], retentionBaseline: number | null): ExperimentArmResult {
-  const ratios = ratiosAgainstAccount(metric, values, retentionBaseline);
+function armResult(values: readonly number[], accountMedian: number | null): ExperimentArmResult {
+  const ratios = accountMedian === null ? [] : values.map((value) => value / accountMedian);
   const above = ratios.filter((ratio) => ratio > 1).length;
   const below = ratios.filter((ratio) => ratio < 1).length;
   const pValue = ratios.length === 0 ? null : signTestPValue(above, below);
@@ -80,32 +72,31 @@ function armResult(metric: ExperimentMetric, values: readonly number[], retentio
     median: middle === null ? null : round(middle, 2),
     lift,
     pValue: pValue === null ? null : round(pValue, 4),
-    label: pValue === null ? 'insufficient' : comparisonLabel(ratios.length, pValue, ARMS_COMPARED_TO_ACCOUNT),
+    label: pValue === null ? 'insufficient' : comparisonLabel(above + below, pValue, ARMS_COMPARED_TO_ACCOUNT),
     direction: direction(lift),
   };
 }
 
 export function evaluateTest(test: EvaluatedTest, posts: readonly MeasuredTestPost[], baseline: AccountBaseline): ExperimentResult | null {
-  const viewsBaseline = baselineMedian(baseline.views);
-  const a = armValues(test.metric, posts, 'a', test.targetPerVariant, viewsBaseline);
-  const b = armValues(test.metric, posts, 'b', test.targetPerVariant, viewsBaseline);
+  const a = armValues(test.metric, posts, 'a', test.targetPerVariant);
+  const b = armValues(test.metric, posts, 'b', test.targetPerVariant);
   if (a.length < test.targetPerVariant || b.length < test.targetPerVariant) return null;
   const aWins = a.filter((value, index) => value > b[index]).length;
   const bWins = b.filter((value, index) => value > a[index]).length;
   const pValue = signTestPValue(aWins, bWins);
   const medianA = median(a);
   const medianB = median(b);
-  const retentionBaseline = baselineMedian(baseline.retention);
+  const accountMedian = baselineMedian(test.metric === 'retention' ? baseline.retention : baseline.views);
   let leader: ExperimentArm | null = null;
   if (aWins !== bWins) leader = aWins > bWins ? 'a' : 'b';
   return {
     metric: test.metric,
     window: EXPERIMENT_METRIC_WINDOW,
     pairs: a.length,
-    label: comparisonLabel(a.length, pValue, HEAD_TO_HEAD_GROUPS),
+    label: comparisonLabel(aWins + bWins, pValue, HEAD_TO_HEAD_GROUPS),
     leader,
     pValue: round(pValue, 4),
     difference: medianA === null || medianB === null ? null : round(medianB - medianA, 2),
-    arms: { a: armResult(test.metric, a, retentionBaseline), b: armResult(test.metric, b, retentionBaseline) },
+    arms: { a: armResult(a, accountMedian), b: armResult(b, accountMedian) },
   };
 }

@@ -17,21 +17,24 @@ function arms(aViews: number[], bViews: number[]): MeasuredTestPost[] {
 
 describe('evaluateTest', () => {
   it('waits until both arms reach the target with measured posts', () => {
-    const posts = arms([100, 100, 100, 100, 100], [100, 100, 100, 100]);
-    expect(evaluateTest({ metric: 'views_lift', targetPerVariant: 5 }, posts, BASELINE)).toBeNull();
+    const posts = arms([100, 100, 100, 100, 100, 100], [100, 100, 100, 100, 100]);
+    expect(evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, BASELINE)).toBeNull();
   });
 
   it('does not count a post without views for a views test', () => {
-    const posts = [...arms([100, 100, 100, 100], [100, 100, 100, 100, 100]), post('a', 30, null, 40)];
-    expect(evaluateTest({ metric: 'views_lift', targetPerVariant: 5 }, posts, BASELINE)).toBeNull();
+    const posts = [...arms([100, 100, 100, 100, 100], [100, 100, 100, 100, 100, 100]), post('a', 30, null, 40)];
+    expect(evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, BASELINE)).toBeNull();
   });
 
-  it('waits for a views test while the account has fewer than 5 other posts to compare with', () => {
-    const posts = arms([100, 100, 100, 100, 100], [200, 200, 200, 200, 200]);
-    expect(evaluateTest({ metric: 'views_lift', targetPerVariant: 5 }, posts, { views: [100, 100, 100, 100], retention: [] })).toBeNull();
+  it('finishes a views test on raw 7d views without an account baseline, leaving the arm lift empty', () => {
+    const posts = arms([100, 100, 100, 100, 100, 100], [200, 200, 200, 200, 200, 200]);
+    const result = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, { views: [100, 100, 100, 100], retention: [] });
+    expect(result).toMatchObject({ pairs: 6, label: 'clear', leader: 'b', difference: 100 });
+    expect(result?.arms.a).toMatchObject({ median: 100, lift: null, pValue: null, label: 'insufficient', direction: null });
+    expect(result?.arms.b).toMatchObject({ median: 200, lift: null, pValue: null, label: 'insufficient', direction: null });
   });
 
-  it('calls B the clear leader on views lift when it wins every pair', () => {
+  it('calls B the clear leader on 7d views when it wins every pair, with each arm lift against the account median', () => {
     const posts = arms([80, 90, 70, 85, 95, 75], [200, 210, 190, 220, 230, 205]);
     const result = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, BASELINE);
     expect(ExperimentResultSchema.parse(result)).toEqual(result);
@@ -42,36 +45,50 @@ describe('evaluateTest', () => {
       label: 'clear',
       leader: 'b',
       pValue: 0.0313,
-      difference: 1.25,
+      difference: 125,
     });
-    expect(result?.arms.b).toMatchObject({ posts: 6, median: 2.08, lift: 2.08, direction: 'above' });
-    expect(result?.arms.a).toMatchObject({ posts: 6, lift: 0.83, direction: 'below' });
+    expect(result?.arms.b).toMatchObject({ posts: 6, median: 207.5, lift: 2.08, direction: 'above' });
+    expect(result?.arms.a).toMatchObject({ posts: 6, median: 82.5, lift: 0.83, direction: 'below' });
+  });
+
+  it('pairs the same posts whatever the account baseline, so the leader never depends on it', () => {
+    const posts = arms([80, 90, 70, 85, 95, 75], [200, 210, 190, 220, 230, 205]);
+    const withBaseline = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, BASELINE);
+    const otherBaseline = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, { views: [400, 400, 400, 400, 400], retention: [] });
+    expect(otherBaseline).toMatchObject({ label: withBaseline?.label, leader: withBaseline?.leader, pValue: withBaseline?.pValue, difference: withBaseline?.difference });
+    expect(otherBaseline?.arms.b.lift).toBe(0.52);
   });
 
   it('uses only the first target posts of each arm by publish time', () => {
-    const posts = [...arms([100, 100, 100, 100, 100], [100, 100, 100, 100, 100]), post('b', 28, 9_000, 40)];
-    const result = evaluateTest({ metric: 'views_lift', targetPerVariant: 5 }, posts, BASELINE);
-    expect(result).toMatchObject({ pairs: 5, label: 'no_signal', leader: null, difference: 0 });
-    expect(result?.arms.b.posts).toBe(5);
+    const posts = [...arms([100, 100, 100, 100, 100, 100], [100, 100, 100, 100, 100, 100]), post('b', 28, 9_000, 40)];
+    const result = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, BASELINE);
+    expect(result).toMatchObject({ pairs: 6, leader: null, difference: 0 });
+    expect(result?.arms.b.posts).toBe(6);
+  });
+
+  it('leaves tied pairs out of the sign test, so too few decided pairs stay insufficient', () => {
+    const posts = arms([100, 100, 100, 100, 100, 100], [100, 100, 200, 200, 200, 200]);
+    const result = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, BASELINE);
+    expect(result).toMatchObject({ pairs: 6, label: 'insufficient', leader: 'b', pValue: 0.125 });
   });
 
   it('compares a hook test on retention and its lift against the account retention', () => {
     const posts = [
-      ...[60, 62, 58, 61, 63].map((retention, index) => post('a', index * 2 + 1, 100, retention)),
-      ...[40, 41, 39, 42, 38].map((retention, index) => post('b', index * 2 + 2, 100, retention)),
+      ...[60, 62, 58, 61, 63, 59].map((retention, index) => post('a', index * 2 + 1, 100, retention)),
+      ...[40, 41, 39, 42, 38, 43].map((retention, index) => post('b', index * 2 + 2, 100, retention)),
     ];
-    const result = evaluateTest({ metric: 'retention', targetPerVariant: 5 }, posts, BASELINE);
-    expect(result).toMatchObject({ metric: 'retention', pairs: 5, leader: 'a', difference: -21, label: 'indicative' });
-    expect(result?.arms.a).toMatchObject({ median: 61, lift: 1.22, direction: 'above' });
-    expect(result?.arms.b).toMatchObject({ median: 40, lift: 0.8, direction: 'below' });
+    const result = evaluateTest({ metric: 'retention', targetPerVariant: 6 }, posts, BASELINE);
+    expect(result).toMatchObject({ metric: 'retention', pairs: 6, leader: 'a', difference: -20, label: 'clear' });
+    expect(result?.arms.a).toMatchObject({ median: 60.5, lift: 1.21, direction: 'above' });
+    expect(result?.arms.b).toMatchObject({ median: 40.5, lift: 0.81, direction: 'below' });
   });
 
   it('still finishes a hook test without account retention to compare with, leaving the arm lift empty', () => {
     const posts = [
-      ...[60, 62, 58, 61, 63].map((retention, index) => post('a', index * 2 + 1, 100, retention)),
-      ...[40, 41, 39, 42, 38].map((retention, index) => post('b', index * 2 + 2, 100, retention)),
+      ...[60, 62, 58, 61, 63, 59].map((retention, index) => post('a', index * 2 + 1, 100, retention)),
+      ...[40, 41, 39, 42, 38, 43].map((retention, index) => post('b', index * 2 + 2, 100, retention)),
     ];
-    const result = evaluateTest({ metric: 'retention', targetPerVariant: 5 }, posts, { views: [], retention: [] });
+    const result = evaluateTest({ metric: 'retention', targetPerVariant: 6 }, posts, { views: [], retention: [] });
     expect(result?.arms.a).toMatchObject({ lift: null, pValue: null, label: 'insufficient', direction: null });
     expect(result?.leader).toBe('a');
   });

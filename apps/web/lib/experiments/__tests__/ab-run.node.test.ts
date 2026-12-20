@@ -20,7 +20,7 @@ const TEST_ROW = {
   variant_b_name: 'Question',
   variant_b_description: 'A question title',
   thumbnail_tag: null,
-  target_per_variant: 5,
+  target_per_variant: 6,
   status: 'running',
   stopped_by: null,
   queue_position: 1,
@@ -45,7 +45,7 @@ function metricRow(postId: string, views: number | null) {
   };
 }
 
-const POSTS = Array.from({ length: 10 }, (_, index) => ({
+const POSTS = Array.from({ length: 12 }, (_, index) => ({
   id: `post-${index}`,
   status: 'published',
   published_at: `2026-12-${String(index + 1).padStart(2, '0')}T10:00:00Z`,
@@ -82,8 +82,9 @@ describe('evaluateUserExperiments', () => {
     const firstCall: unknown[] = rpc.mock.calls[0];
     const params = firstCall[1];
     const result = ExperimentResultSchema.parse(typeof params === 'object' && params !== null && 'p_result' in params ? params.p_result : null);
-    expect(result).toMatchObject({ metric: 'views_lift', pairs: 5, leader: 'b', difference: 2 });
-    expect(result.arms.a.lift).toBe(1);
+    expect(result).toMatchObject({ metric: 'views_lift', pairs: 6, label: 'clear', leader: 'b', difference: 200 });
+    expect(result.arms.a).toMatchObject({ median: 100, lift: 1 });
+    expect(result.arms.b).toMatchObject({ median: 300, lift: 3, direction: 'above' });
     const metricsCall = calls.find((call) => call.table === 'post_metrics' && hasOp(call, 'in'));
     expect(opArgs(metricsCall ?? { table: '', ops: [] }, 'eq')).toEqual(
       expect.arrayContaining([['metrics_window', '7d'], ['account_id', 'UC-ana'], ['provider', 'youtube']]),
@@ -107,20 +108,20 @@ describe('evaluateUserExperiments', () => {
   });
 
   it('leaves a test running while an arm still lacks measured posts', async () => {
-    const { supabase, rpc, logger } = setup({ testMetrics: { data: TEST_METRICS.slice(0, 9) } });
+    const { supabase, rpc, logger } = setup({ testMetrics: { data: TEST_METRICS.slice(0, 11) } });
     await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('does not count a published post whose 7d row lacks the metric of the test, the same rule that reopens its arm', async () => {
-    const testMetrics = TEST_METRICS.map((row, index) => (index === 9 ? { ...row, views: null } : row));
+    const testMetrics = TEST_METRICS.map((row, index) => (index === 11 ? { ...row, views: null } : row));
     const { supabase, rpc, logger } = setup({ testMetrics: { data: testMetrics } });
     await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('ignores linked posts that are not published yet', async () => {
-    const posts = POSTS.map((row, index) => (index === 9 ? { ...row, status: 'ready', published_at: null } : row));
+    const posts = POSTS.map((row, index) => (index === 11 ? { ...row, status: 'ready', published_at: null } : row));
     const { supabase, rpc, logger } = setup({ posts: { data: posts } });
     await evaluateUserExperiments(supabase, USER, logger);
     expect(rpc).not.toHaveBeenCalled();

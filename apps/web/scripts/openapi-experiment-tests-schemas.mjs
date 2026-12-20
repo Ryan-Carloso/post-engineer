@@ -46,13 +46,13 @@ export function experimentTestOperationSchemas({ success, object, str }) {
         label,
         leader: { type: 'string', enum: [...EXPERIMENT_ARMS], nullable: true },
         pValue: nullableNumber,
-        difference: { ...nullableNumber, description: 'Median of variant B minus median of variant A.' },
+        difference: { ...nullableNumber, description: 'Median of variant B minus median of variant A, in 7d views for views_lift and average view percentage for retention.' },
         arms: object({ a: arm, b: arm }, ['a', 'b']),
       },
       ['metric', 'window', 'pairs', 'label', 'leader', 'pValue', 'difference', 'arms'],
     ),
     nullable: true,
-    description: 'Set once the test finished: the paired comparison of A and B and each variant against the account median.',
+    description: 'Set once the test finished: the paired comparison of A and B on the raw 7d metric (the label comes from a sign test over the pairs that are not tied), and each variant lift against the account median (null when the account has fewer than 5 other measured posts).',
   };
   const test = object(
     {
