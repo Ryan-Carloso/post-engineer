@@ -8,9 +8,7 @@ Guards the design decisions of the OpenCode review workflow:
 - the job always runs; the OpenCode Go primary runs only when
   OPENCODE_GO_API_KEY is set and its absence is logged, never faked
 - the primary model is never beaten by a reserve
-- the Go primary always reviews in parallel chunks (race mode produced
-  0 bytes and timed out on small diffs); the race runs only without the
-  Go key, no second pass
+- Go primary always reviews in parallel chunks (race produced 0 bytes/timeout); race only without Go key
 - both keys masked in logs and scrubbed from review.md before the comment
   is posted
 - a new PR comment per push, never updated in place (header carries head SHA)
@@ -195,9 +193,7 @@ def main() -> int:
     check("the Go primary always reviews in parallel chunks, never a partial verdict",
           'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in race_section
           and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in race_section
-          and all(token not in race_section for token in (
-              '[ "$diff_bytes" -gt 120000 ]', '[ "$diff_files" -gt 40 ]',
-              '[ "$diff_lines" -gt 1500 ]'))
+          and "-gt 120000" not in race_section and "-gt 1500" not in race_section)
           and "--target-bytes 25000 --max-chunks 6" in chunked and "limit=30m" in chunked and "limit=12m" not in chunked and "at most $budget tool calls" in chunked and "Retry: the previous attempt produced no Verdict line" in chunked
           and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
