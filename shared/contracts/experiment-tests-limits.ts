@@ -9,7 +9,7 @@ export const EXPERIMENT_METRIC_BY_VARIABLE = {
   thumbnail: 'views_lift',
   title: 'views_lift',
 } as const satisfies Record<ExperimentVariable, ExperimentMetric>;
-export const EXPERIMENT_STATUSES = ['queued', 'awaiting_owner', 'running', 'finished', 'stopped'] as const;
+export const EXPERIMENT_STATUSES = ['queued', 'running', 'finished', 'stopped'] as const;
 export const EXPERIMENT_STOPPERS = ['owner', 'agent'] as const;
 export type ExperimentStopper = (typeof EXPERIMENT_STOPPERS)[number];
 export const EXPERIMENT_ARMS = ['a', 'b'] as const;

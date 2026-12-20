@@ -399,11 +399,11 @@
                 "experiments_pkey": "PRIMARY KEY (id)",
                 "experiments_metric_check": "CHECK ((metric = ANY (ARRAY['retention'::text, 'views_lift'::text])))",
                 "experiments_result_check": "CHECK (((result IS NOT NULL) = (status = 'finished'::text)))",
-                "experiments_status_check": "CHECK ((status = ANY (ARRAY['queued'::text, 'awaiting_owner'::text, 'running'::text, 'finished'::text, 'stopped'::text])))",
+                "experiments_status_check": "CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'finished'::text, 'stopped'::text])))",
                 "experiments_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
                 "experiments_provider_check": "CHECK ((provider = 'youtube'::text))",
                 "experiments_variable_check": "CHECK ((variable = ANY (ARRAY['hook'::text, 'thumbnail'::text, 'title'::text])))",
-                "experiments_lifecycle_check": "CHECK ((((status = ANY (ARRAY['queued'::text, 'awaiting_owner'::text])) AND (started_at IS NULL) AND (ended_at IS NULL)) OR ((status = 'running'::text) AND (started_at IS NOT NULL) AND (ended_at IS NULL)) OR ((status = 'finished'::text) AND (started_at IS NOT NULL) AND (ended_at IS NOT NULL)) OR ((status = 'stopped'::text) AND (ended_at IS NOT NULL))))",
+                "experiments_lifecycle_check": "CHECK ((((status = 'queued'::text) AND (started_at IS NULL) AND (ended_at IS NULL)) OR ((status = 'running'::text) AND (started_at IS NOT NULL) AND (ended_at IS NULL)) OR ((status = 'finished'::text) AND (started_at IS NOT NULL) AND (ended_at IS NOT NULL)) OR ((status = 'stopped'::text) AND (ended_at IS NOT NULL))))",
                 "experiments_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "experiments_account_id_check": "CHECK (((char_length(btrim(account_id)) >= 1) AND (char_length(btrim(account_id)) <= 200)))",
                 "experiments_hypothesis_check": "CHECK (((char_length(btrim(hypothesis)) >= 1) AND (char_length(btrim(hypothesis)) <= 300)))",
@@ -2790,6 +2790,105 @@
                 "persona_pipeline_items_pipeline_id_fkey": "FOREIGN KEY (pipeline_id, persona_id, user_id) REFERENCES persona_pipelines(id, persona_id, user_id) ON DELETE CASCADE",
                 "persona_pipeline_items_output_object_check": "CHECK (((output IS NULL) OR (jsonb_typeof(output) = 'object'::text)))",
                 "persona_pipeline_items_parent_item_id_fkey": "FOREIGN KEY (parent_item_id, persona_id, user_id) REFERENCES persona_pipeline_items(id, persona_id, user_id) ON DELETE SET NULL (parent_item_id)"
+            }
+        },
+        "persona_bible_proposals": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "experiment_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "changes",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "layer",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "status",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "reason",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "decided_by",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "applied_version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "decided_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+                "persona_bible_proposals_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "persona_bible_proposals_pkey": "PRIMARY KEY (id)",
+                "persona_bible_proposals_auto_check": "CHECK (((decided_by IS DISTINCT FROM 'auto'::text) OR (layer = 'style'::text)))",
+                "persona_bible_proposals_layer_check": "CHECK ((layer = ANY (ARRAY['core'::text, 'style'::text])))",
+                "persona_bible_proposals_reason_check": "CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200)))",
+                "persona_bible_proposals_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'applied'::text, 'rejected'::text])))",
+                "persona_bible_proposals_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "persona_bible_proposals_changes_check": "CHECK (((jsonb_typeof(changes) = 'object'::text) AND (changes <> '{}'::jsonb) AND (NOT (changes ? 'version'::text))))",
+                "persona_bible_proposals_decision_check": "CHECK ((((status = 'pending'::text) AND (decided_by IS NULL) AND (decided_at IS NULL) AND (applied_version IS NULL)) OR ((status = 'applied'::text) AND (decided_by IS NOT NULL) AND (decided_at IS NOT NULL) AND (applied_version IS NOT NULL) AND (applied_version > 0)) OR ((status = 'rejected'::text) AND (decided_by = 'owner'::text) AND (decided_at IS NOT NULL) AND (applied_version IS NULL))))",
+                "persona_bible_proposals_experiment_key": "UNIQUE (experiment_id)",
+                "persona_bible_proposals_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "persona_bible_proposals_decided_by_check": "CHECK (((decided_by IS NULL) OR (decided_by = ANY (ARRAY['owner'::text, 'auto'::text]))))",
+                "persona_bible_proposals_experiment_id_fkey": "FOREIGN KEY (experiment_id) REFERENCES experiments(id) ON DELETE CASCADE",
+                "persona_bible_proposals_layer_matches_changes_check": "CHECK ((layer =\nCASE\n    WHEN (changes ?| ARRAY['summary'::text, 'backstory'::text, 'audience'::text, 'values'::text, 'avoid'::text]) THEN 'core'::text\n    ELSE 'style'::text\nEND))"
             }
         },
         "mcp_oauth_refresh_tokens": {

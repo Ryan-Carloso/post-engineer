@@ -49,6 +49,7 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { PersonaBibleHistory } from './persona-bible-history';
+import { PersonaBibleProposals } from './persona-bible-proposals';
 
 interface PersonaSectionProps {
   testId: string;
@@ -154,6 +155,7 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
       ) : null}
       {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
       {personaId !== null && query.isSuccess ? <PersonaBibleHistory personaId={personaId} hasBible={query.data.bible !== null} draftDirty={draftDirty} /> : null}
+      {personaId !== null && query.isSuccess ? <PersonaBibleProposals personaId={personaId} draftDirty={draftDirty} /> : null}
     </PersonaSection>
   );
 }

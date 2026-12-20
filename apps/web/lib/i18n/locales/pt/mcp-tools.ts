@@ -2,7 +2,7 @@ export const mcpToolDescPt = {
   toolDescPersonas: 'Liste personas, leia uma com suas contas e leia o pipeline dela',
   toolDescPersonasWrite: 'Crie, altere e apague uma persona, e defina o pipeline dela',
   toolDescPersonaBible: 'Quem a persona é: resumo, história, público, tom de voz, bordões, o que evitar e pilares de conteúdo',
-  toolDescPersonaBibleWrite: 'Escreva a bíblia da persona',
+  toolDescPersonaBibleWrite: 'Escreva a bíblia da persona ou proponha uma mudança apoiada num teste',
   toolDescPersonaMemory: 'Memória compartilhada da persona: o pacote de contexto e os aprendizados que todo agente lê',
   toolDescPersonaMemoryWrite: 'Adicione, altere e apague os aprendizados da memória da persona',
   toolDescPersonaMedia: 'O cartão de identidade de uma persona e os prompts de imagem gerados a partir dele',
