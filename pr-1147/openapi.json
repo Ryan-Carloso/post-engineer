@@ -13896,8 +13896,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Success.",
+          "201": {
+            "description": "Proposal created.",
             "content": {
               "application/json": {
                 "schema": {
