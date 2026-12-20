@@ -70,9 +70,11 @@ export type AssignOutcome =
   | { kind: 'persona_not_found' }
   | { kind: 'account_not_bound' };
 
-export type StopOutcome = { kind: 'stopped'; test: ExperimentTest } | { kind: 'not_found' } | { kind: 'ended' };
+export type StopOutcome = { kind: 'stopped'; test: ExperimentTest } | { kind: 'not_found' } | { kind: 'ended' } | { kind: 'owner_only' };
 
-const RPC_CODES = { notFound: 'PT404', unbound: 'PT422', conflict: 'PT409' } as const;
+export type DecideOutcome = { kind: 'decided'; test: ExperimentTest } | { kind: 'not_found' } | { kind: 'not_awaiting' };
+
+const RPC_CODES = { notFound: 'PT404', unbound: 'PT422', conflict: 'PT409', ownerOnly: 'PT403' } as const;
 
 function testFromRow(row: TestRow): ExperimentTest {
   return {
@@ -166,8 +168,17 @@ export async function stopTest(supabase: SupabaseClient, userId: string, testId:
   const { data, error } = await supabase.rpc('stop_experiment', { p_user_id: userId, p_experiment_id: testId, p_stopped_by: stoppedBy });
   if (error?.code === RPC_CODES.notFound) return { kind: 'not_found' };
   if (error?.code === RPC_CODES.conflict) return { kind: 'ended' };
+  if (error?.code === RPC_CODES.ownerOnly) return { kind: 'owner_only' };
   if (error) throw new Error(`experiment stop failed: ${error.message}`);
   return { kind: 'stopped', test: singleTest(data, 'stop_experiment') };
+}
+
+export async function decideTest(supabase: SupabaseClient, userId: string, testId: string, approve: boolean): Promise<DecideOutcome> {
+  const { data, error } = await supabase.rpc('decide_experiment', { p_user_id: userId, p_experiment_id: testId, p_approve: approve });
+  if (error?.code === RPC_CODES.notFound) return { kind: 'not_found' };
+  if (error?.code === RPC_CODES.conflict) return { kind: 'not_awaiting' };
+  if (error) throw new Error(`experiment decision failed: ${error.message}`);
+  return { kind: 'decided', test: singleTest(data, 'decide_experiment') };
 }
 
 export async function finishTest(supabase: SupabaseClient, userId: string, testId: string, result: ExperimentResult): Promise<boolean> {

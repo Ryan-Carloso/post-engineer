@@ -5,9 +5,11 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ListExperimentsQuerySchema, QueueExperimentBodySchema } from '@/lib/contracts/experiment-tests';
-import { checkPersonaScope, personaNotFound, personaRouteSession } from '@/lib/persona-route-auth';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { checkPersonaScope, isMachineCaller, personaNotFound, personaRouteSession, type PersonaRouteAuth } from '@/lib/persona-route-auth';
+import type { ExperimentTest } from '@/lib/contracts/experiment-tests';
 import { readJsonObject } from '@/lib/persona-memory-body';
-import { listPersonaTests, queueTest, type QueueOutcome } from '@/lib/experiments/ab-tests-store';
+import { decideTest, listPersonaTests, queueTest, type QueueOutcome } from '@/lib/experiments/ab-tests-store';
 import { accountNotBound, testFailed, testInvalid } from '@/lib/experiments/ab-route-errors';
 
 const GET_ROUTE = 'GET /api/experiments/tests';
@@ -36,6 +38,13 @@ function queueRefusal(outcome: Exclude<QueueOutcome, { kind: 'queued' }>): NextR
   return apiErrorResponse(409, errorMessage(ERROR_CODES.EXPERIMENT_QUEUE_FULL), { route: POST_ROUTE, code: ERROR_CODES.EXPERIMENT_QUEUE_FULL });
 }
 
+async function approveOwnerQueuedTest(supabase: SupabaseClient, auth: PersonaRouteAuth, test: ExperimentTest): Promise<ExperimentTest> {
+  if (test.status !== 'awaiting_owner' || isMachineCaller(auth)) return test;
+  const decided = await decideTest(supabase, auth.userId, test.id, true);
+  if (decided.kind !== 'decided') throw new Error(`the owner's own test could not be approved: ${decided.kind}`);
+  return decided.test;
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const auth = await personaRouteSession(request, POST_ROUTE);
   if (auth instanceof NextResponse) return auth;
@@ -47,14 +56,17 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (!body.success) return testInvalid(POST_ROUTE, body.error, 'body');
   const personaId = checkPersonaScope(auth.personaIds, body.data.personaId, POST_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
+  const supabase = createSupabaseServiceClient();
   let outcome: QueueOutcome;
+  let test: ExperimentTest;
   try {
-    outcome = await queueTest(createSupabaseServiceClient(), auth.userId, body.data);
+    outcome = await queueTest(supabase, auth.userId, body.data);
+    if (outcome.kind !== 'queued') return queueRefusal(outcome);
+    test = await approveOwnerQueuedTest(supabase, auth, outcome.test);
   } catch (error) {
     return testFailed(POST_ROUTE, 'Failed to queue the test.', error);
   }
-  if (outcome.kind !== 'queued') return queueRefusal(outcome);
-  return NextResponse.json({ success: true, test: outcome.test }, { status: 201 });
+  return NextResponse.json({ success: true, test }, { status: 201 });
 }
 
 export const GET = withApiErrorReporting(GET_ROUTE, getHandler, { getUserId: resolveReportingUserId });
