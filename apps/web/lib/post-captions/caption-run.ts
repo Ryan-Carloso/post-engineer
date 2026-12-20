@@ -95,7 +95,7 @@ function probeFailed(deps: CaptionRunDeps, due: DueCaption, error: unknown): Pro
 async function resolveTarget(deps: CaptionRunDeps, due: DueCaption, target: MetricsTarget): Promise<MetricsTarget | ProbeOutcome> {
   try {
     const resolved = await deps.resolveTarget(target);
-    return resolved === null ? { status: 'not_found', fetched: null } : resolved;
+    return resolved === null ? { status: 'failed', fetched: null } : resolved;
   } catch (error) {
     return probeFailed(deps, due, error);
   }
