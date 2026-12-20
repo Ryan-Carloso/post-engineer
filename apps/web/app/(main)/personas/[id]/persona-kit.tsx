@@ -26,9 +26,11 @@ import {
 } from '../../persona/persona-form-parts';
 import { MetricsDashboard } from '../../metrics/metrics-dashboard';
 import { ScriptsList } from '../../posts/scripts/scripts-list';
+import PersonaPromptsSection from './persona-prompts-section';
 
 const KIT_CARDS: readonly { step: PersonaKitStep; titleKey: TranslationKey; descriptionKey: TranslationKey }[] = [
   { step: 'pipeline', titleKey: 'personaKit.stepPipeline', descriptionKey: 'personaKit.descPipeline' },
+  { step: 'prompts', titleKey: 'personaKit.stepPrompts', descriptionKey: 'personaKit.descPrompts' },
   { step: 'contas', titleKey: 'personaKit.stepContas', descriptionKey: 'personaKit.descContas' },
   { step: 'resultados', titleKey: 'personaKit.stepResultados', descriptionKey: 'personaKit.descResultados' },
   { step: 'identidade', titleKey: 'personaKit.stepIdentidade', descriptionKey: 'personaKit.descIdentidade' },
@@ -96,8 +98,9 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
 
 function PersonaKitArea({ personaId, step }: { personaId: string; step: PersonaKitStep }) {
   if (step === 'pipeline') return <PersonaPipelineEditor personaId={personaId} />;
+  if (step === 'prompts') return <PersonaPromptsSection key={personaId} personaId={personaId} />;
   if (step === 'personalidade') return <PersonaBibleSection key={personaId} personaId={personaId} />;
-  if (step === 'roteiros') return <PersonaKitRoteiros key={personaId} personaId={personaId} />;
+  if (step === 'roteiros') return <ScriptsList key={personaId} personaId={personaId} />;
   if (step === 'resultados') return <MetricsDashboard key={personaId} personaId={personaId} />;
   return (
     <>
@@ -192,19 +195,5 @@ function PersonaKitStepAlert({ testId, message, href, action }: { testId: string
         {action}
       </Link>
     </p>
-  );
-}
-
-function PersonaKitRoteiros({ personaId }: { personaId: string }) {
-  const { t } = useI18n();
-  return (
-    <section className="space-y-4">
-      <div className="flex justify-end">
-        <Link href="/recipes" className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline">
-          {t('personaKit.openPrompts')}
-        </Link>
-      </div>
-      <ScriptsList personaId={personaId} />
-    </section>
   );
 }

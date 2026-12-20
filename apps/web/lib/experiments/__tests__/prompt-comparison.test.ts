@@ -11,6 +11,7 @@ import {
   signTestPValue,
   type ComparedVideo,
   type PromptVersionFacts,
+  liftAgainstOthers,
 } from '../prompt-comparison';
 
 const A = '11111111-1111-4111-8111-111111111111';
@@ -33,6 +34,18 @@ describe('median', () => {
     expect(median([5, 1, 3])).toBe(3);
     expect(median([4, 1, 3, 2])).toBe(2.5);
     expect(median([])).toBeNull();
+  });
+});
+
+describe('liftAgainstOthers', () => {
+  it('divides the views of one video by the median of the others', () => {
+    expect(liftAgainstOthers([600, 100, 200, 300, 400, 500], 0)).toBe(2);
+    expect(liftAgainstOthers([100, 200, 300], 1)).toBe(1);
+  });
+
+  it('has no lift without others or when their median is zero', () => {
+    expect(liftAgainstOthers([600], 0)).toBeNull();
+    expect(liftAgainstOthers([600, 0, 0], 0)).toBeNull();
   });
 });
 

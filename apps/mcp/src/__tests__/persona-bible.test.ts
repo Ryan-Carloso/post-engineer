@@ -64,7 +64,7 @@ describe('persona bible client', () => {
   });
 
   it('replaces the bible with a PUT carrying personaId and bible', async () => {
-    const { api, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null } });
+    const { api, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null, version: null } });
     await setPersonaBible(api, MARIA, null);
     expect(seen).toEqual([{ method: 'PUT', path: '/api/persona/bible', body: { personaId: MARIA, bible: null } }]);
   });
@@ -85,14 +85,14 @@ describe('persona_bible tool', () => {
   });
 
   it('set sends the whole bible', async () => {
-    const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: BIBLE, bibleUpdatedAt: '2026-12-01T00:00:00Z' } });
+    const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: BIBLE, bibleUpdatedAt: '2026-12-01T00:00:00Z', version: 1 } });
     const result = await call({ action: 'set', persona: MARIA, bible: BIBLE });
     expect(result.isError).toBe(false);
     expect(seen.at(-1)).toEqual({ method: 'PUT', path: '/api/persona/bible', body: { personaId: MARIA, bible: BIBLE } });
   });
 
   it('set with null clears the bible', async () => {
-    const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null } });
+    const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null, version: null } });
     expect((await call({ action: 'set', persona: MARIA, bible: null })).isError).toBe(false);
     expect(seen.at(-1)?.body).toEqual({ personaId: MARIA, bible: null });
   });
@@ -119,7 +119,7 @@ describe('persona_bible tool', () => {
       const read = tools.find((tool) => tool.name === 'persona_bible')?.description ?? '';
       expect(write).toContain('REPLACES the whole bible');
       expect(write).toContain('call persona_bible (action: get) first');
-      expect(read).toContain('To write the bible, use persona_bible_write');
+      expect(read).toContain('To write, use persona_bible_write');
       expect(read).not.toContain('REPLACES');
     } finally {
       await client.close();

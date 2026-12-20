@@ -143,6 +143,88 @@
       }
     }
   ],
+  "experiments.tests": [
+    {
+      "args": {
+        "action": "tests",
+        "persona": "11111111-1111-4111-8111-111111111111"
+      }
+    }
+  ],
+  "experiments_write.queue": [
+    {
+      "args": {
+        "action": "queue",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "account": "UC1",
+        "variable": "thumbnail",
+        "hypothesis": "A red X lifts views",
+        "variants": [
+          {
+            "name": "Red X",
+            "description": "Thumbnail with a red X"
+          },
+          {
+            "name": "No X",
+            "description": "Thumbnail without an X"
+          }
+        ],
+        "targetPerVariant": 10,
+        "thumbnailTag": "xMark"
+      },
+      "responses": {
+        "GET /api/account": {
+          "authenticated": true,
+          "refreshPending": false,
+          "accounts": [
+            {
+              "provider": "youtube",
+              "recordId": "rec-1",
+              "channelId": "UC1",
+              "channelName": "Maria Cooks",
+              "connectedAt": 1700000000000,
+              "lastUsed": 1700000000000
+            }
+          ],
+          "message": "Accounts retrieved from Supabase"
+        }
+      }
+    }
+  ],
+  "experiments_write.next_variant": [
+    {
+      "args": {
+        "action": "next_variant",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "account": "UC1"
+      },
+      "responses": {
+        "GET /api/account": {
+          "authenticated": true,
+          "refreshPending": false,
+          "accounts": [
+            {
+              "provider": "youtube",
+              "recordId": "rec-1",
+              "channelId": "UC1",
+              "channelName": "Maria Cooks",
+              "connectedAt": 1700000000000,
+              "lastUsed": 1700000000000
+            }
+          ],
+          "message": "Accounts retrieved from Supabase"
+        }
+      }
+    }
+  ],
+  "experiments_write.stop": [
+    {
+      "args": {
+        "action": "stop",
+        "id": "33333333-3333-4333-8333-333333333333"
+      }
+    }
+  ],
   "insights.post_metrics": [
     {
       "args": {
@@ -760,6 +842,15 @@
       }
     }
   ],
+  "persona_bible.history": [
+    {
+      "args": {
+        "action": "history",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "limit": 5
+      }
+    }
+  ],
   "personas.get_pipeline": [
     {
       "args": {
@@ -938,6 +1029,19 @@
           "catchphrases": [
             "dinheiro parado é dinheiro triste"
           ]
+        },
+        "reason": "Owner asked for a warmer tone"
+      }
+    }
+  ],
+  "persona_bible_write.propose": [
+    {
+      "args": {
+        "action": "propose",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "experimentId": "33333333-3333-4333-8333-333333333333",
+        "changes": {
+          "tone": "Curious, opens with a question"
         }
       }
     }
@@ -1005,6 +1109,23 @@
         "postId": "sl1",
         "provider": "youtube",
         "accountId": "acct-yt"
+      }
+    }
+  ],
+  "schedules_write.set_thumbnail_tags": [
+    {
+      "args": {
+        "action": "set_thumbnail_tags",
+        "postId": "sl1",
+        "tags": {
+          "face": "persona",
+          "expression": "happy",
+          "text": "short",
+          "arrow": true,
+          "xMark": false,
+          "circle": false,
+          "background": "red"
+        }
       }
     }
   ],

@@ -107,6 +107,18 @@ describe('public/openapi.json', () => {
     expect(JSON.stringify(ops['/api/live'].post)).not.toContain('Null when every destination failed.');
   });
 
+  it('documents a queued experiment test as 201 success, not 200 or Error', () => {
+    const ops = spec.paths as unknown as Record<
+      string,
+      Record<string, { responses: Record<string, { description: string; content?: unknown }> }>
+    >;
+    const responses = ops['/api/experiments/tests'].post.responses;
+    expect(responses['200']).toBeUndefined();
+    expect(responses['201'].description).toBe('Test queued.');
+    expect(JSON.stringify(responses['201'].content)).not.toContain('#/components/schemas/Error');
+    expect(JSON.stringify(responses['201'].content)).toContain('"test"');
+  });
+
   it('documents the route-specific statuses clients must handle', () => {
     const ops = spec.paths as unknown as Record<string, Record<string, { responses: Record<string, unknown> }>>;
     const statuses = (path: string, method: string): string[] => Object.keys(ops[path][method].responses);

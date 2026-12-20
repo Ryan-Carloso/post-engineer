@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { getNativeAdapter, type NativeAdapterDeps, type NativeEdit, type NativeTarget, type NativeTokenResolver } from '@/lib/native/adapter';
 import type { NativeNetwork } from '@/lib/native/types';
 
-const NOW = new Date('2026-12-11T12:00:00.000Z');
-const PUBLISH_AT = new Date('2026-12-20T18:00:00.000Z');
+const PUBLISH_AT = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+const NOW = new Date(PUBLISH_AT.getTime() - 9 * 24 * 60 * 60 * 1000);
 const TOKEN = 'token-abc';
 
 function fetchMock(): ReturnType<typeof vi.fn<typeof fetch>> {

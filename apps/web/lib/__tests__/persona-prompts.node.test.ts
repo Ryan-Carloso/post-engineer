@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import type { Database } from '@/lib/supabase/database.gen';
-import { PersonaPromptStoreError, listPromptPersonas, setPromptPersonas } from '@/lib/persona-prompts';
+import { PersonaPromptStoreError, listPromptIdsForPersona, listPromptPersonas, setPromptPersonas } from '@/lib/persona-prompts';
 
 const ALICE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ANA = '11111111-1111-4111-8111-111111111111';
@@ -93,6 +93,23 @@ describe('listPromptPersonas', () => {
       persona_prompts: { data: null, error: { message: 'down' } },
     });
     await expect(listPromptPersonas(db.client, PROMPT, ALICE)).rejects.toBeInstanceOf(PersonaPromptStoreError);
+  });
+});
+
+describe('listPromptIdsForPersona', () => {
+  it('reads the prompt ids linked to the persona', async () => {
+    const db = fakeDb({
+      persona_prompts: { data: [{ prompt_id: PROMPT }, { prompt_id: '88888888-8888-4888-8888-888888888888' }], error: null },
+    });
+    const ids = await listPromptIdsForPersona(db.client, ANA);
+    expect(ids).toEqual([PROMPT, '88888888-8888-4888-8888-888888888888']);
+    expect(db.records.map((entry) => entry.table)).toEqual(['persona_prompts']);
+    expect(db.records[0]?.calls).toEqual(['select prompt_id', `eq persona_id=${ANA}`]);
+  });
+
+  it('fails loudly when the link read fails', async () => {
+    const db = fakeDb({ persona_prompts: { data: null, error: { message: 'down' } } });
+    await expect(listPromptIdsForPersona(db.client, ANA)).rejects.toBeInstanceOf(PersonaPromptStoreError);
   });
 });
 

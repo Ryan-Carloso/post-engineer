@@ -20,7 +20,7 @@ function visitEnglish(path: string) {
   });
 }
 
-describe('Your prompts on the hub', () => {
+describe('Your prompts on the prompts page', () => {
   beforeEach(() => {
     cy.viewport(1280, 1100);
     cy.loginE2EUser();
@@ -39,7 +39,7 @@ describe('Your prompts on the hub', () => {
       });
     }).as('createPrompt');
 
-    visitEnglish('/recipes');
+    visitEnglish('/prompts');
     cy.wait('@listPrompts');
     cy.get('[data-testid="user-prompt-visibility-mine"]').scrollIntoView().should('contain', 'Private');
     cy.get('[data-testid="my-prompts-section"] [data-testid="user-prompt-shared-by-someone"]').should('not.exist');
@@ -77,7 +77,7 @@ describe('Your prompts on the hub', () => {
       request.reply({ statusCode: 200, body: { success: true, prompt: promptDetail(ownPrompt('mine', 'public'), 'Text') } });
     }).as('makePublic');
 
-    visitEnglish('/recipes');
+    visitEnglish('/prompts');
     cy.wait('@listPrompts');
     cy.get('[data-testid="user-prompt-mine"]').scrollIntoView().contains('button', 'Make public').click();
     cy.wait('@makePublic').its('request.body').should('deep.equal', { visibility: 'public' });
