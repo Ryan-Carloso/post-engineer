@@ -3,7 +3,7 @@ export const TOOL_DESCRIPTIONS = [
   ['personas_write', 'Create, update and delete personas (avatar, language, niche) and save a pipeline graph. Writes are previewed first, then confirmed. Personas are given by name or id.'],
   ['persona_media', 'A persona\'s identity card and the image prompts rendered from it, for your own image tool.'],
   ['persona_bible', 'Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona.'],
-  ['persona_bible_write', 'Write the persona bible: the reference every writer reads before writing for the persona.'],
+  ['persona_bible_write', 'Write the persona bible, or propose a change backed by a clear test: the reference every writer reads before writing for the persona.'],
   ['persona_memory', 'Shared memory of a persona: context (bible, newest memories, recent posts with metrics) before you write, and the memories themselves.'],
   ['persona_memory_write', 'Add what you learned or the user decided to a persona\'s shared memory, change it, or delete it.'],
   ['accounts', 'List social accounts, read which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id.'],
