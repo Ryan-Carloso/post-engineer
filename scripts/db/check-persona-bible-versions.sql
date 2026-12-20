@@ -174,6 +174,17 @@ select pg_temp.expect_value(
     from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
   '1:-,2:-,3:1,4:3', 'the identical restore records the version it came from');
 
+select pg_temp.expect_value(
+  $$select version::text from public.save_persona_bible(
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      '{"version":1,"tone":"warm"}'::jsonb, 'owner', 'same bible, new reason', null, null)$$,
+  '5', 'an identical save with a reason still saves a new version');
+
+select pg_temp.expect_value(
+  $$select reason from public.persona_bible_versions
+    where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11' and version = 5$$,
+  'same bible, new reason', 'the identical save keeps its reason');
+
 select pg_temp.expect_state(
   $$select * from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -228,7 +239,7 @@ set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
-  '4', 'the owner sees their versions');
+  '5', 'the owner sees their versions');
 
 reset role;
 
