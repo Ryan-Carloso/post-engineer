@@ -87,6 +87,8 @@ DELETE /api/persona                                           delete persona
 GET    /api/persona/delete-preview                            get persona delete preview
 GET    /api/persona/bible                                     read a persona's bible (who the persona is, tone, pillars)
 PUT    /api/persona/bible                                     replace a persona's bible (null clears it; each save is a version)
+GET    /api/persona/bible/versions                            list a persona's saved bible versions, newest first (?personaId=, limit, before)
+POST   /api/persona/bible/proposals                           propose a bible change backed by a clear test (only backed style list items apply at once)
 GET    /api/persona/context                                   read a persona's context pack (bible, memories, recent posts with metrics, thumbnail tags, spoken words and views lift)
 GET    /api/persona/memory                                    list a persona's shared memories (pinned first)
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
@@ -130,6 +132,10 @@ POST   /api/pipeline/items                                    enqueue an item on
 POST   /api/pipeline/claim                                    claim the next pipeline item at a node
 POST   /api/pipeline/submit                                   submit a claimed pipeline item
 GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
+GET    /api/experiments/tests                                 list a persona's A/B tests with their status and result (?personaId=<uuid>)
+POST   /api/experiments/tests                                 queue an A/B test of one variable on one YouTube account of a persona
+POST   /api/experiments/tests/next-variant                    pick the test variant of the next post (null when no test needs it)
+POST   /api/experiments/tests/{id}/stop                       stop a queued or running test; the next queued one starts
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt
 POST   /api/prompts                                           create prompt
@@ -148,9 +154,10 @@ POST   /api/live/{id}/pairing                                 mint a fresh singl
 Not in this list: session-only routes (OAuth callbacks, API key management,
 logout, GET /api/health, PUT /api/live/rumble-key), the pairing-code-only
 POST /api/live/pairing/exchange the local runner calls, the public
-GET /api/version, and the web app's persona bible history
-(GET /api/persona/bible/versions) and owner-only rollback
-(POST /api/persona/bible/rollback).
+GET /api/version, and the owner-only web routes: persona bible rollback
+(POST /api/persona/bible/rollback), the bible proposal review
+(GET /api/persona/bible/proposals, POST /api/persona/bible/proposals/{id}/approve
+and /reject).
 
 ================================================================================
 SOCIAL ACCOUNTS
