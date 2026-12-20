@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CaptionProbeResult, CaptionTrack } from '@/lib/youtube-captions';
-import { collectPostCaptions, type CaptionRunDeps, type DueCaption } from '../caption-run';
+import { CaptionRowRejected, collectPostCaptions, type CaptionRunDeps, type DueCaption } from '../caption-run';
 import { CAPTION_PROBE_MAX_MS, CAPTIONS_PER_RUN } from '../caption-schedule';
 
 const NOW = new Date('2026-12-20T10:00:00Z');
@@ -31,7 +31,6 @@ function due(overrides: Partial<DueCaption> = {}): DueCaption {
 
 function deps(posts: DueCaption[], probe: CaptionProbeResult = { kind: 'ok', tracks: [TRACK], track: TRACK, format: 'srt', text: SRT }): CaptionRunDeps {
   return {
-    purge: vi.fn(async () => 2),
     listDue: vi.fn(async () => posts),
     takeBudget: vi.fn(async () => true),
     resolveTarget: vi.fn(async (target) => target),
@@ -44,10 +43,9 @@ function deps(posts: DueCaption[], probe: CaptionProbeResult = { kind: 'ok', tra
 }
 
 describe('collectPostCaptions', () => {
-  it('purges expired text, then fetches and stores a due caption with its script match', async () => {
+  it('fetches and stores a due caption with its script match', async () => {
     const d = deps([due({ script: { hook: 'Olá pessoal', body: 'hoje é dia de treino' } })]);
-    expect(await collectPostCaptions(d)).toEqual({ purged: 2, saved: 1, deferred: 0, errors: 0 });
-    expect(d.purge).toHaveBeenCalledWith(NOW);
+    expect(await collectPostCaptions(d)).toEqual({ saved: 1, deferred: 0, errors: 0 });
     expect(d.listDue).toHaveBeenCalledWith(NOW, CAPTIONS_PER_RUN);
     expect(d.probe).toHaveBeenCalledWith({ provider: 'youtube', accountId: 'UC-a', externalId: VIDEO });
     expect(d.save).toHaveBeenCalledWith({
@@ -61,7 +59,7 @@ describe('collectPostCaptions', () => {
         language: 'pt',
         fetchedAt: NOW,
         rawText: SRT,
-        textPurgeAfter: new Date('2027-01-18T10:00:00Z'),
+        textPurgeAfter: new Date('2027-01-17T10:00:00Z'),
         charCount: Array.from(SRT).length,
         scriptSimilarity: 0.714,
         scriptMismatch: false,
@@ -104,12 +102,61 @@ describe('collectPostCaptions', () => {
     expect(d.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'scope_missing', nextAttemptAt: null }));
   });
 
-  it('records a video whose channel is no longer connected as not found', async () => {
+  it('records a video whose channel is no longer connected as not found without spending budget', async () => {
     const d = deps([due()]);
     vi.mocked(d.resolveTarget).mockResolvedValue(null);
     await collectPostCaptions(d);
     expect(d.probe).not.toHaveBeenCalled();
-    expect(d.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'not_found', nextAttemptAt: null }));
+    expect(d.takeBudget).not.toHaveBeenCalled();
+    expect(d.save).toHaveBeenCalledWith(expect.objectContaining({ videoId: VIDEO, status: 'not_found', nextAttemptAt: null }));
+  });
+
+  it('resolves the channel before it takes a budget unit', async () => {
+    const d = deps([due()]);
+    await collectPostCaptions(d);
+    expect(vi.mocked(d.resolveTarget).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(d.takeBudget).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('retries a channel lookup that throws without spending budget', async () => {
+    const d = deps([due()]);
+    vi.mocked(d.resolveTarget).mockRejectedValue(Object.assign(new Error('lookup down'), { response: { status: 503 } }));
+    await collectPostCaptions(d);
+    expect(d.takeBudget).not.toHaveBeenCalled();
+    expect(d.save).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'failed',
+      nextAttemptAt: new Date(NOW.getTime() + 24 * HOUR),
+    }));
+  });
+
+  it('drops NUL characters from the caption before storing it', async () => {
+    const d = deps([due()], { kind: 'ok', tracks: [TRACK], track: TRACK, format: 'srt', text: `a\u0000b${SRT}\u0000` });
+    await collectPostCaptions(d);
+    expect(d.save).toHaveBeenCalledWith(expect.objectContaining({
+      fetched: expect.objectContaining({ rawText: `ab${SRT}`, charCount: Array.from(`ab${SRT}`).length }),
+    }));
+  });
+
+  it('stores a final failure when the table rejects the caption, so it is never due again', async () => {
+    const d = deps([due()]);
+    vi.mocked(d.save).mockRejectedValueOnce(new CaptionRowRejected('caption row rejected'));
+    expect(await collectPostCaptions(d)).toEqual({ saved: 1, deferred: 0, errors: 1 });
+    expect(d.save).toHaveBeenLastCalledWith({
+      postId: 'post-1',
+      videoId: VIDEO,
+      status: 'failed',
+      attempts: 1,
+      nextAttemptAt: null,
+      fetched: null,
+    });
+  });
+
+  it('gives up after one final failure that the table also rejects', async () => {
+    const d = deps([due()]);
+    vi.mocked(d.save).mockRejectedValue(new CaptionRowRejected('caption row rejected'));
+    expect(await collectPostCaptions(d)).toEqual({ saved: 0, deferred: 0, errors: 2 });
+    expect(d.save).toHaveBeenCalledTimes(2);
   });
 
   it('records an unclassified error as failed, retries it later and logs no remote text', async () => {
@@ -140,22 +187,32 @@ describe('collectPostCaptions', () => {
     expect(d.probe).not.toHaveBeenCalled();
   });
 
-  it('starts no probe that could run past the deadline', async () => {
+  it('starts no lookup or probe that could run past the deadline', async () => {
     const d = { ...deps([due()]), deadline: new Date(NOW.getTime() + CAPTION_PROBE_MAX_MS - 1) };
     expect(await collectPostCaptions(d)).toMatchObject({ saved: 0, deferred: 1 });
+    expect(d.resolveTarget).not.toHaveBeenCalled();
     expect(d.takeBudget).not.toHaveBeenCalled();
   });
 
-  it('skips a post without a YouTube video id without spending budget', async () => {
-    const d = deps([due({ publishOutcomes: [{ provider: 'youtube', status: 'published', accountId: 'UC-a', videoUrl: 'https://example.com/x' }] })]);
-    expect(await collectPostCaptions(d)).toMatchObject({ saved: 0, errors: 1 });
+  it('stores a post whose video URL cannot be read as not found for good, without spending budget', async () => {
+    const d = deps([due({ attempts: 1, publishOutcomes: [{ provider: 'youtube', status: 'published', accountId: 'UC-a', videoUrl: 'https://youtube.com/watch?v=abcdefghijkl' }] })]);
+    expect(await collectPostCaptions(d)).toEqual({ saved: 1, deferred: 0, errors: 0 });
     expect(d.takeBudget).not.toHaveBeenCalled();
+    expect(d.resolveTarget).not.toHaveBeenCalled();
+    expect(d.save).toHaveBeenCalledWith({
+      postId: 'post-1',
+      videoId: null,
+      status: 'not_found',
+      attempts: 2,
+      nextAttemptAt: null,
+      fetched: null,
+    });
   });
 
-  it('keeps going when the purge or a save fails', async () => {
+  it('keeps going when a save fails', async () => {
     const d = deps([due({ postId: 'a' }), due({ postId: 'b' })]);
-    vi.mocked(d.purge).mockRejectedValue(new Error('purge down'));
     vi.mocked(d.save).mockRejectedValueOnce(new Error('write down'));
-    expect(await collectPostCaptions(d)).toEqual({ purged: 0, saved: 1, deferred: 0, errors: 2 });
+    expect(await collectPostCaptions(d)).toEqual({ saved: 1, deferred: 0, errors: 1 });
+    expect(d.save).toHaveBeenCalledTimes(2);
   });
 });

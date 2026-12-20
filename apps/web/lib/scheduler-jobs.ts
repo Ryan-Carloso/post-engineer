@@ -44,7 +44,19 @@ async function runPostMetricsTick(): Promise<void> {
   await flushPostHog();
 }
 
+async function purgeCaptionTextTick(): Promise<void> {
+  try {
+    const captions = await purgeExpiredCaptionText(createSupabaseServiceClient(), new Date());
+    if (captions > 0) {
+      logger.info('[scheduler/video-upload-sweep] purged expired caption text', { purged: captions });
+    }
+  } catch (error) {
+    logger.error('[scheduler/video-upload-sweep] expired caption text not purged; the next sweep retries', error);
+  }
+}
+
 async function runVideoUploadSweepTick(): Promise<void> {
+  await purgeCaptionTextTick();
   const removed = await sweepExpiredVideoUploads(
     createSupabaseVideoUploadStore(),
     createVideoUploadStorage(),
@@ -56,10 +68,6 @@ async function runVideoUploadSweepTick(): Promise<void> {
   const slots = await sweepExpiredSlotMedia(createSupabaseServiceClient(), new Date());
   if (slots > 0) {
     logger.info('[scheduler/video-upload-sweep] removed media of finished posts', { removed: slots });
-  }
-  const captions = await purgeExpiredCaptionText(createSupabaseServiceClient(), new Date(), null);
-  if (captions > 0) {
-    logger.info('[scheduler/video-upload-sweep] purged expired caption text', { purged: captions });
   }
 }
 

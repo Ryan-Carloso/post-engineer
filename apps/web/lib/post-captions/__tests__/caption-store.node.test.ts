@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { CaptionRowRejected } from '../caption-run';
 import { createPostCaptionStore, purgeExpiredCaptionText } from '../caption-store';
 
 const USER = '00000000-0000-4000-8000-0000000000aa';
 const NOW = new Date('2026-12-20T10:00:00Z');
 
-function client(result: { data: unknown; error: { message: string } | null }) {
+function client(result: { data: unknown; error: { message: string; code?: string } | null }) {
   const upsert = vi.fn(async () => ({ error: result.error }));
   const rpc = vi.fn(async () => result);
   const from = vi.fn(() => ({ upsert }));
@@ -95,24 +96,37 @@ describe('createPostCaptionStore', () => {
     })).rejects.toThrow('caption write failed: denied');
   });
 
-  it('purges only that user', async () => {
-    const { supabase, rpc } = client({ data: 3, error: null });
-    await expect(createPostCaptionStore(supabase, USER).purge(NOW)).resolves.toBe(3);
-    expect(rpc).toHaveBeenCalledWith('purge_expired_caption_text', { p_now: NOW.toISOString(), p_user_id: USER });
+  it('saves a terminal not-found row without a video id', async () => {
+    const { supabase, upsert } = client({ data: null, error: null });
+    await createPostCaptionStore(supabase, USER).save({
+      postId: 'post-1', videoId: null, status: 'not_found', attempts: 1, nextAttemptAt: null, fetched: null,
+    });
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+      video_id: null, status: 'not_found', next_attempt_at: null,
+    }), { onConflict: 'scheduled_post_id' });
+  });
+
+  it('throws a typed rejection when the row breaks a table check', async () => {
+    const rejected = client({ data: null, error: { message: 'violates check constraint', code: '23514' } });
+    const save = createPostCaptionStore(rejected.supabase, USER).save({
+      postId: 'post-1', videoId: 'abcdefghijk', status: 'failed', attempts: 1, nextAttemptAt: NOW, fetched: null,
+    });
+    await expect(save).rejects.toBeInstanceOf(CaptionRowRejected);
+    await expect(save).rejects.toThrow('caption row rejected: violates check constraint');
   });
 });
 
 describe('purgeExpiredCaptionText', () => {
   it('purges every user when no user is given', async () => {
     const { supabase, rpc } = client({ data: 0, error: null });
-    await expect(purgeExpiredCaptionText(supabase, NOW, null)).resolves.toBe(0);
+    await expect(purgeExpiredCaptionText(supabase, NOW)).resolves.toBe(0);
     expect(rpc).toHaveBeenCalledWith('purge_expired_caption_text', { p_now: NOW.toISOString(), p_user_id: null });
   });
 
   it('throws on an error or a missing count', async () => {
-    await expect(purgeExpiredCaptionText(client({ data: null, error: { message: 'down' } }).supabase, NOW, null))
+    await expect(purgeExpiredCaptionText(client({ data: null, error: { message: 'down' } }).supabase, NOW))
       .rejects.toThrow('caption text purge failed: down');
-    await expect(purgeExpiredCaptionText(client({ data: null, error: null }).supabase, NOW, null))
+    await expect(purgeExpiredCaptionText(client({ data: null, error: null }).supabase, NOW))
       .rejects.toThrow('purge_expired_caption_text returned no count');
   });
 });

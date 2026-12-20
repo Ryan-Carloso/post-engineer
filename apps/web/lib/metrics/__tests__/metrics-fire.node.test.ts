@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { answerMetricsFire, USER_CAPTIONS_DEADLINE_MS, type MetricsClaim, type MetricsFireDeps } from '../metrics-fire';
+import {
+  answerMetricsFire,
+  USER_CAPTIONS_BUDGET_MS,
+  USER_FIRE_DEADLINE_MS,
+  type MetricsClaim,
+  type MetricsFireDeps,
+} from '../metrics-fire';
 import type { MetricsAlarmResult } from '@/lib/dispatch/metrics-dispatch';
 
 const USER = '00000000-0000-4000-8000-0000000000aa';
@@ -7,8 +13,9 @@ const USER = '00000000-0000-4000-8000-0000000000aa';
 function deps(claim: MetricsClaim, rearm: MetricsAlarmResult | 'interval' = 'scheduled'): MetricsFireDeps {
   return {
     claim: vi.fn(async () => claim),
+    purgeCaptionText: vi.fn(async () => 0),
     collect: vi.fn(async () => ({ checked: 3, recorded: 5, errors: [], truncated: false })),
-    collectCaptions: vi.fn(async () => ({ purged: 0, saved: 1, deferred: 0, errors: 0 })),
+    collectCaptions: vi.fn(async () => ({ saved: 1, deferred: 0, errors: 0 })),
     rearm: vi.fn(async () => rearm),
     flush: vi.fn(async () => undefined),
     logger: { warn: vi.fn(), error: vi.fn() },
@@ -56,13 +63,13 @@ describe('answerMetricsFire', () => {
     );
   });
 
-  it('logs a failed collection instead of rejecting the response the route already sent', async () => {
+  it('logs a failed collection instead of rejecting the response the route already sent, and still re-arms', async () => {
     const d = deps({ outcome: 'claimed' });
     vi.mocked(d.collect).mockRejectedValue(new Error('db down'));
     const answer = await answerMetricsFire(d, USER, 4);
     if (answer.status !== 202) throw new Error('expected a claim');
     await expect(answer.work()).resolves.toBeUndefined();
-    expect(d.rearm).not.toHaveBeenCalled();
+    expect(d.rearm).toHaveBeenCalledWith(USER, true);
     expect(d.logger.error).toHaveBeenCalledWith(
       expect.stringContaining('metrics collection failed'),
       expect.any(Error),
@@ -70,16 +77,85 @@ describe('answerMetricsFire', () => {
     );
   });
 
-  it('collects captions after the alarm is re-armed, within the caption deadline', async () => {
+  it('purges expired caption text of every user before collecting metrics', async () => {
     const d = deps({ outcome: 'claimed' });
     const answer = await answerMetricsFire(d, USER, 4);
     if (answer.status !== 202) throw new Error('expected a claim');
     await answer.work();
-    expect(d.collectCaptions).toHaveBeenCalledWith(USER, new Date(1_000_000 + USER_CAPTIONS_DEADLINE_MS));
-    expect(vi.mocked(d.rearm).mock.invocationCallOrder[0]).toBeLessThan(
+    expect(d.purgeCaptionText).toHaveBeenCalledWith(new Date(1_000_000));
+    expect(vi.mocked(d.purgeCaptionText).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(d.collect).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('collects metrics and captions and re-arms when the purge fails', async () => {
+    const d = deps({ outcome: 'claimed' });
+    vi.mocked(d.purgeCaptionText).mockRejectedValue(new Error('purge down'));
+    const answer = await answerMetricsFire(d, USER, 4);
+    if (answer.status !== 202) throw new Error('expected a claim');
+    await expect(answer.work()).resolves.toBeUndefined();
+    expect(d.collect).toHaveBeenCalledWith(USER);
+    expect(d.collectCaptions).toHaveBeenCalledTimes(1);
+    expect(d.rearm).toHaveBeenCalledWith(USER, true);
+    expect(d.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('expired caption text not purged'),
+      expect.any(Error),
+      { userId: USER },
+    );
+  });
+
+  it('collects captions after metrics and plans the alarm once after both', async () => {
+    const d = deps({ outcome: 'claimed' });
+    const answer = await answerMetricsFire(d, USER, 4);
+    if (answer.status !== 202) throw new Error('expected a claim');
+    await answer.work();
+    expect(d.rearm).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(d.collect).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(d.collectCaptions).mock.invocationCallOrder[0],
     );
+    expect(vi.mocked(d.collectCaptions).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(d.rearm).mock.invocationCallOrder[0],
+    );
     expect(d.logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('gives captions their budget from the end of the metrics collection', async () => {
+    let clock = 1_000_000;
+    const d = { ...deps({ outcome: 'claimed' }), now: () => new Date(clock) };
+    vi.mocked(d.collect).mockImplementation(async () => {
+      clock += 30_000;
+      return { checked: 3, recorded: 5, errors: [], truncated: false };
+    });
+    const answer = await answerMetricsFire(d, USER, 4);
+    if (answer.status !== 202) throw new Error('expected a claim');
+    await answer.work();
+    expect(d.collectCaptions).toHaveBeenCalledWith(USER, new Date(1_030_000 + USER_CAPTIONS_BUDGET_MS));
+  });
+
+  it('never lets the caption deadline pass the route time limit', async () => {
+    let clock = 1_000_000;
+    const d = { ...deps({ outcome: 'claimed' }), now: () => new Date(clock) };
+    vi.mocked(d.collect).mockImplementation(async () => {
+      clock += USER_FIRE_DEADLINE_MS - 10_000;
+      return { checked: 3, recorded: 5, errors: [], truncated: false };
+    });
+    const answer = await answerMetricsFire(d, USER, 4);
+    if (answer.status !== 202) throw new Error('expected a claim');
+    await answer.work();
+    expect(d.collectCaptions).toHaveBeenCalledWith(USER, new Date(1_000_000 + USER_FIRE_DEADLINE_MS));
+  });
+
+  it('logs a re-arm that throws instead of rejecting', async () => {
+    const d = deps({ outcome: 'claimed' });
+    vi.mocked(d.rearm).mockRejectedValue(new Error('planner down'));
+    const answer = await answerMetricsFire(d, USER, 4);
+    if (answer.status !== 202) throw new Error('expected a claim');
+    await expect(answer.work()).resolves.toBeUndefined();
+    expect(d.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('next metrics alarm not set after the fire'),
+      expect.any(Error),
+      { userId: USER },
+    );
   });
 
   it('keeps metrics and the next alarm when caption collection fails', async () => {
@@ -108,13 +184,12 @@ describe('answerMetricsFire', () => {
 
   it('warns with the counts when some captions were not collected', async () => {
     const d = deps({ outcome: 'claimed' });
-    vi.mocked(d.collectCaptions).mockResolvedValue({ purged: 2, saved: 1, deferred: 0, errors: 1 });
+    vi.mocked(d.collectCaptions).mockResolvedValue({ saved: 1, deferred: 0, errors: 1 });
     const answer = await answerMetricsFire(d, USER, 4);
     if (answer.status !== 202) throw new Error('expected a claim');
     await answer.work();
     expect(d.logger.warn).toHaveBeenCalledWith(expect.stringContaining('captions were not collected'), {
       userId: USER,
-      purged: 2,
       saved: 1,
       deferred: 0,
       errors: 1,

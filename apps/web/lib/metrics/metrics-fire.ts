@@ -4,7 +4,8 @@ import type { PostMetricsReport } from './post-metrics';
 
 export const USER_METRICS_BUDGET_MS = 240_000;
 export const USER_METRICS_MAX_POSTS = 500;
-export const USER_CAPTIONS_DEADLINE_MS = 270_000;
+export const USER_CAPTIONS_BUDGET_MS = 120_000;
+export const USER_FIRE_DEADLINE_MS = 270_000;
 
 export type MetricsClaim =
   | { outcome: 'claimed' }
@@ -18,6 +19,7 @@ interface MetricsFireLogger {
 
 export interface MetricsFireDeps {
   claim: (userId: string, version: number) => Promise<MetricsClaim>;
+  purgeCaptionText: (now: Date) => Promise<number>;
   collect: (userId: string) => Promise<PostMetricsReport>;
   collectCaptions: (userId: string, deadline: Date) => Promise<CaptionRunReport>;
   rearm: (userId: string, fired: boolean) => Promise<MetricsAlarmResult | 'interval'>;
@@ -31,6 +33,23 @@ export type MetricsFireAnswer =
   | { status: 200; outcome: 'missing' | 'stale' | 'rearmed' }
   | { status: 503; outcome: 'rearm_failed' };
 
+async function purgeCaptionText(deps: MetricsFireDeps, userId: string): Promise<void> {
+  try {
+    await deps.purgeCaptionText(deps.now());
+  } catch (error) {
+    deps.logger.error('[collect-metrics] expired caption text not purged; the next fire of any user retries', error, { userId });
+  }
+}
+
+async function collectMetrics(deps: MetricsFireDeps, userId: string): Promise<void> {
+  try {
+    await deps.collect(userId);
+    await deps.flush();
+  } catch (error) {
+    deps.logger.error('[collect-metrics] metrics collection failed after the fire was claimed', error, { userId });
+  }
+}
+
 async function collectCaptions(deps: MetricsFireDeps, userId: string, deadline: Date): Promise<void> {
   try {
     const report = await deps.collectCaptions(userId, deadline);
@@ -42,26 +61,27 @@ async function collectCaptions(deps: MetricsFireDeps, userId: string, deadline: 
   }
 }
 
-async function collectAndRearm(deps: MetricsFireDeps, userId: string): Promise<void> {
-  const deadline = new Date(deps.now().getTime() + USER_CAPTIONS_DEADLINE_MS);
-  await collectMetricsAndRearm(deps, userId);
-  await collectCaptions(deps, userId, deadline);
-}
-
-async function collectMetricsAndRearm(deps: MetricsFireDeps, userId: string): Promise<void> {
+async function rearmAfterFire(deps: MetricsFireDeps, userId: string): Promise<void> {
   try {
-    const report = await deps.collect(userId);
-    await deps.flush();
     const next = await deps.rearm(userId, true);
     if (next === 'failed') {
-      deps.logger.warn('[collect-metrics] next metrics alarm not set; the activity hook sets it again', {
-        userId,
-        checked: report.checked,
-      });
+      deps.logger.warn('[collect-metrics] next metrics alarm not set; the activity hook sets it again', { userId });
     }
   } catch (error) {
-    deps.logger.error('[collect-metrics] metrics collection failed after the fire was claimed', error, { userId });
+    deps.logger.error('[collect-metrics] next metrics alarm not set after the fire', error, { userId });
   }
+}
+
+function captionDeadline(deps: MetricsFireDeps, startedAt: Date): Date {
+  return new Date(Math.min(deps.now().getTime() + USER_CAPTIONS_BUDGET_MS, startedAt.getTime() + USER_FIRE_DEADLINE_MS));
+}
+
+async function collectAndRearm(deps: MetricsFireDeps, userId: string): Promise<void> {
+  const startedAt = deps.now();
+  await purgeCaptionText(deps, userId);
+  await collectMetrics(deps, userId);
+  await collectCaptions(deps, userId, captionDeadline(deps, startedAt));
+  await rearmAfterFire(deps, userId);
 }
 
 export async function answerMetricsFire(

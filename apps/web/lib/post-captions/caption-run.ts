@@ -1,6 +1,7 @@
 import { httpStatusOf } from '@/lib/account-break';
-import { metricsTargets, type MetricsTarget } from '@/lib/metrics/post-metrics';
-import { isYouTubeVideoId, type CaptionProbeResult } from '@/lib/youtube-captions';
+import type { MetricsTarget } from '@/lib/metrics/post-metrics';
+import type { CaptionProbeResult } from '@/lib/youtube-captions';
+import { captionTarget } from './caption-target';
 import { scriptMatch, srtToText } from './caption-words';
 import {
   CAPTION_PROBE_MAX_MS,
@@ -35,7 +36,7 @@ export interface FetchedCaption {
 
 export interface CaptionRow {
   postId: string;
-  videoId: string;
+  videoId: string | null;
   status: PostCaptionStatus;
   attempts: number;
   nextAttemptAt: Date | null;
@@ -46,8 +47,9 @@ interface CaptionRunLogger {
   warn(message: string, metadata?: Record<string, unknown>): unknown;
 }
 
+export class CaptionRowRejected extends Error {}
+
 export interface CaptionRunDeps {
-  purge: (now: Date) => Promise<number>;
   listDue: (now: Date, limit: number) => Promise<DueCaption[]>;
   takeBudget: (now: Date) => Promise<boolean>;
   resolveTarget: (target: MetricsTarget) => Promise<MetricsTarget | null>;
@@ -59,59 +61,52 @@ export interface CaptionRunDeps {
 }
 
 export interface CaptionRunReport {
-  purged: number;
   saved: number;
   deferred: number;
   errors: number;
 }
 
-function youtubeTarget(outcomes: unknown[]): MetricsTarget | null {
-  const target = metricsTargets(outcomes).targets.find((candidate) => candidate.provider === 'youtube');
-  return target !== undefined && isYouTubeVideoId(target.externalId) ? target : null;
-}
-
 function fetchedCaption(result: Extract<CaptionProbeResult, { kind: 'ok' }>, script: CaptionScript | null, now: Date): FetchedCaption {
-  const match = script === null ? null : scriptMatch(`${script.hook} ${script.body}`, srtToText(result.text));
+  const rawText = result.text.split('\u0000').join('');
+  const match = script === null ? null : scriptMatch(`${script.hook} ${script.body}`, srtToText(rawText));
   return {
     trackId: result.track.id,
     language: result.track.language,
     fetchedAt: now,
-    rawText: result.text,
+    rawText,
     textPurgeAfter: captionTextPurgeAfter(now),
-    charCount: Array.from(result.text).length,
+    charCount: Array.from(rawText).length,
     scriptSimilarity: match === null ? null : match.similarity,
     scriptMismatch: match === null ? null : match.mismatch,
   };
 }
 
-async function probeStatus(
-  deps: CaptionRunDeps,
-  due: DueCaption,
-  target: MetricsTarget,
-): Promise<{ status: PostCaptionStatus; fetched: FetchedCaption | null }> {
+type ProbeOutcome = { status: PostCaptionStatus; fetched: FetchedCaption | null };
+
+function probeFailed(deps: CaptionRunDeps, due: DueCaption, error: unknown): ProbeOutcome {
+  deps.logger.warn('[post-captions] caption probe failed; it is retried later', {
+    postId: due.postId,
+    status: httpStatusOf(error),
+  });
+  return { status: 'failed', fetched: null };
+}
+
+async function resolveTarget(deps: CaptionRunDeps, due: DueCaption, target: MetricsTarget): Promise<MetricsTarget | ProbeOutcome> {
   try {
     const resolved = await deps.resolveTarget(target);
-    if (resolved === null) return { status: 'not_found', fetched: null };
-    const result = await deps.probe(resolved);
-    if (result.kind === 'ok') return { status: 'ok', fetched: fetchedCaption(result, due.script, deps.now()) };
-    return { status: result.kind, fetched: null };
+    return resolved === null ? { status: 'not_found', fetched: null } : resolved;
   } catch (error) {
-    deps.logger.warn('[post-captions] caption probe failed; it is retried later', {
-      postId: due.postId,
-      status: httpStatusOf(error),
-    });
-    return { status: 'failed', fetched: null };
+    return probeFailed(deps, due, error);
   }
 }
 
-async function purgeExpired(deps: CaptionRunDeps, report: CaptionRunReport): Promise<void> {
+async function probeTarget(deps: CaptionRunDeps, due: DueCaption, target: MetricsTarget): Promise<ProbeOutcome> {
   try {
-    report.purged = await deps.purge(deps.now());
+    const result = await deps.probe(target);
+    if (result.kind === 'ok') return { status: 'ok', fetched: fetchedCaption(result, due.script, deps.now()) };
+    return { status: result.kind, fetched: null };
   } catch (error) {
-    report.errors += 1;
-    deps.logger.warn('[post-captions] expired caption text not purged', {
-      error: error instanceof Error ? error.message : 'unknown error',
-    });
+    return probeFailed(deps, due, error);
   }
 }
 
@@ -126,40 +121,67 @@ async function budgetLeft(deps: CaptionRunDeps): Promise<boolean> {
   }
 }
 
+function captionRow(due: DueCaption, videoId: string | null, outcome: ProbeOutcome, now: Date): CaptionRow {
+  const attempts = due.attempts + 1;
+  return {
+    postId: due.postId,
+    videoId,
+    status: outcome.status,
+    attempts,
+    nextAttemptAt: nextCaptionAttemptAt(outcome.status, attempts, now),
+    fetched: outcome.fetched,
+  };
+}
+
+function terminalFailure(row: CaptionRow): CaptionRow | null {
+  if (row.status === 'failed' && row.nextAttemptAt === null && row.fetched === null) return null;
+  return { ...row, status: 'failed', nextAttemptAt: null, fetched: null };
+}
+
+async function saveRow(deps: CaptionRunDeps, report: CaptionRunReport, row: CaptionRow): Promise<void> {
+  try {
+    await deps.save(row);
+    report.saved += 1;
+  } catch (error) {
+    report.errors += 1;
+    deps.logger.warn('[post-captions] caption not saved', {
+      postId: row.postId,
+      status: row.status,
+      error: error instanceof Error ? error.message : 'unknown error',
+    });
+    const fallback = error instanceof CaptionRowRejected ? terminalFailure(row) : null;
+    if (fallback !== null) await saveRow(deps, report, fallback);
+  }
+}
+
+type PostStep = 'done' | 'deferred';
+
+async function collectOne(deps: CaptionRunDeps, report: CaptionRunReport, post: DueCaption): Promise<PostStep> {
+  const target = captionTarget(post.publishOutcomes);
+  if (target === null) {
+    deps.logger.warn('[post-captions] post has no YouTube video id; it is not tried again', { postId: post.postId });
+    await saveRow(deps, report, captionRow(post, null, { status: 'not_found', fetched: null }, deps.now()));
+    return 'done';
+  }
+  if (deps.now().getTime() + CAPTION_PROBE_MAX_MS > deps.deadline.getTime()) return 'deferred';
+  const resolved = await resolveTarget(deps, post, target);
+  if ('status' in resolved) {
+    await saveRow(deps, report, captionRow(post, target.externalId, resolved, deps.now()));
+    return 'done';
+  }
+  if (!(await budgetLeft(deps))) return 'deferred';
+  const outcome = await probeTarget(deps, post, resolved);
+  await saveRow(deps, report, captionRow(post, target.externalId, outcome, deps.now()));
+  return 'done';
+}
+
 export async function collectPostCaptions(deps: CaptionRunDeps): Promise<CaptionRunReport> {
-  const report: CaptionRunReport = { purged: 0, saved: 0, deferred: 0, errors: 0 };
-  await purgeExpired(deps, report);
+  const report: CaptionRunReport = { saved: 0, deferred: 0, errors: 0 };
   const due = await deps.listDue(deps.now(), CAPTIONS_PER_RUN);
   for (const [index, post] of due.entries()) {
-    const target = youtubeTarget(post.publishOutcomes);
-    if (target === null) {
-      report.errors += 1;
-      deps.logger.warn('[post-captions] post has no YouTube video id', { postId: post.postId });
-      continue;
-    }
-    if (deps.now().getTime() + CAPTION_PROBE_MAX_MS > deps.deadline.getTime() || !(await budgetLeft(deps))) {
+    if ((await collectOne(deps, report, post)) === 'deferred') {
       report.deferred = due.length - index;
       break;
-    }
-    const { status, fetched } = await probeStatus(deps, post, target);
-    const attempts = post.attempts + 1;
-    try {
-      await deps.save({
-        postId: post.postId,
-        videoId: target.externalId,
-        status,
-        attempts,
-        nextAttemptAt: nextCaptionAttemptAt(status, attempts, deps.now()),
-        fetched,
-      });
-      report.saved += 1;
-    } catch (error) {
-      report.errors += 1;
-      deps.logger.warn('[post-captions] caption not saved', {
-        postId: post.postId,
-        status,
-        error: error instanceof Error ? error.message : 'unknown error',
-      });
     }
   }
   return report;

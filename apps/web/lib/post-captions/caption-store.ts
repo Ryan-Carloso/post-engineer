@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import type { CaptionRow, CaptionRunDeps, DueCaption, FetchedCaption } from './caption-run';
+import { CaptionRowRejected, type CaptionRow, type CaptionRunDeps, type DueCaption, type FetchedCaption } from './caption-run';
 
 const DueRowSchema = z
   .object({
@@ -14,6 +14,8 @@ const DueRowSchema = z
     script_body: z.string().nullable(),
   })
   .loose();
+
+const CHECK_VIOLATION = '23514';
 
 const PurgedSchema = z.number().int().nonnegative();
 
@@ -55,14 +57,10 @@ function fetchedColumns(fetched: FetchedCaption | null): Record<string, string |
   };
 }
 
-export async function purgeExpiredCaptionText(
-  supabase: SupabaseClient,
-  now: Date,
-  userId: string | null,
-): Promise<number> {
+export async function purgeExpiredCaptionText(supabase: SupabaseClient, now: Date): Promise<number> {
   const { data, error } = await supabase.rpc('purge_expired_caption_text', {
     p_now: now.toISOString(),
-    p_user_id: userId,
+    p_user_id: null,
   });
   if (error) throw new Error(`caption text purge failed: ${error.message}`);
   const parsed = PurgedSchema.safeParse(data);
@@ -73,9 +71,8 @@ export async function purgeExpiredCaptionText(
 export function createPostCaptionStore(
   supabase: SupabaseClient,
   userId: string,
-): Pick<CaptionRunDeps, 'purge' | 'listDue' | 'save'> {
+): Pick<CaptionRunDeps, 'listDue' | 'save'> {
   return {
-    purge: (now) => purgeExpiredCaptionText(supabase, now, userId),
     async listDue(now, limit) {
       const { data, error } = await supabase.rpc('find_user_captions_due', {
         p_user_id: userId,
@@ -101,6 +98,7 @@ export function createPostCaptionStore(
         },
         { onConflict: 'scheduled_post_id' },
       );
+      if (error?.code === CHECK_VIOLATION) throw new CaptionRowRejected(`caption row rejected: ${error.message}`);
       if (error) throw new Error(`caption write failed: ${error.message}`);
     },
   };
