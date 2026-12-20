@@ -42,6 +42,7 @@ function TumblrBlogSelector(): ReactNode {
   const searchParams = useSearchParams();
   const state = searchParams.get('state');
   const flow = searchParams.get('flow');
+  const missingState = state === null || state.trim() === '';
   const [pageState, setPageState] = useState<PageState>('loading');
   const [blogs, setBlogs] = useState<TumblrBlogOption[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -49,11 +50,7 @@ function TumblrBlogSelector(): ReactNode {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (state === null || state.trim() === '') {
-      setErrorKey('accounts.tumblrSelectExpired');
-      setPageState('expired');
-      return;
-    }
+    if (state === null || state.trim() === '') return;
     let cancelled = false;
     const load = async (): Promise<void> => {
       try {
@@ -104,16 +101,16 @@ function TumblrBlogSelector(): ReactNode {
     }
   }, [flow, selected, state, submitting]);
 
-  if (pageState === 'loading') {
-    return <p role="status" className="text-muted-text">{t('accounts.tumblrSelectLoading')}</p>;
-  }
-  if (pageState === 'expired') {
+  if (missingState || pageState === 'expired') {
     return (
       <div className="flex flex-col gap-4">
         <p role="alert" className="text-destructive">{t('accounts.tumblrSelectExpired')}</p>
         <Link href="/accounts" className="text-sm font-semibold underline">{t('accounts.tumblrSelectReconnect')}</Link>
       </div>
     );
+  }
+  if (pageState === 'loading') {
+    return <p role="status" className="text-muted-text">{t('accounts.tumblrSelectLoading')}</p>;
   }
   if (pageState === 'error') {
     return (

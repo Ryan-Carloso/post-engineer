@@ -1697,41 +1697,6 @@
                 "scheduled_posts_experiment_assignment_id_fkey": "FOREIGN KEY (experiment_assignment_id) REFERENCES experiment_assignments(id) ON DELETE SET NULL"
             }
         },
-        "social_token_refresh_leases": {
-            "rls": true,
-            "columns": [
-                {
-                    "name": "account_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "lease_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "acquired_at",
-                    "type": "timestamp with time zone",
-                    "default": "now()",
-                    "notNull": true
-                },
-                {
-                    "name": "expires_at",
-                    "type": "timestamp with time zone",
-                    "default": null,
-                    "notNull": true
-                }
-            ],
-            "policies": {
-            },
-            "constraints": {
-                "social_token_refresh_leases_pkey": "PRIMARY KEY (account_id)",
-                "social_token_refresh_leases_account_id_fkey": "FOREIGN KEY (account_id) REFERENCES social_accounts(id) ON DELETE CASCADE"
-            }
-        },
         "social_accounts": {
             "rls": true,
             "columns": [
@@ -3069,6 +3034,41 @@
             "constraints": {
                 "post_metrics_daily_attempts_pkey": "PRIMARY KEY (post_id, snapshot_date)",
                 "post_metrics_daily_attempts_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE"
+            }
+        },
+        "social_token_refresh_leases": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "account_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "lease_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "acquired_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "expires_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "social_token_refresh_leases_pkey": "PRIMARY KEY (account_id)",
+                "social_token_refresh_leases_account_id_fkey": "FOREIGN KEY (account_id) REFERENCES social_accounts(id) ON DELETE CASCADE"
             }
         }
     }
