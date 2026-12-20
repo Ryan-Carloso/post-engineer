@@ -31,6 +31,10 @@ interface TumblrFormMedia {
   filename: string;
 }
 
+function defaultFilenameOf(kind: 'image' | 'video'): string {
+  return kind === 'image' ? 'image.jpg' : 'video.mp4';
+}
+
 async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | TumblrUploadResponse> {
   const raw = formData.get('video') ?? formData.get('image') ?? formData.get('file');
   if (!(raw instanceof File)) {
@@ -48,7 +52,7 @@ async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | Tumb
       bytes: new Blob([buffer], { type: raw.type }),
       contentType: raw.type,
     },
-    filename: raw.name === '' ? (kind === 'image' ? 'image.jpg' : 'video.mp4') : raw.name,
+    filename: raw.name === '' ? defaultFilenameOf(kind) : raw.name,
   };
 }
 

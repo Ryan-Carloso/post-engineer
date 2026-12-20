@@ -2,7 +2,7 @@ import 'server-only';
 
 import { redactCredentialFragments } from '@/lib/scrub';
 import { scrubSecretValues } from '@/lib/scrub-error-text';
-import { TumblrError } from '@/lib/errors';
+import { TumblrError, type TumblrErrorCode } from '@/lib/errors';
 
 const TUMBLR_API_ORIGIN = 'https://api.tumblr.com';
 
@@ -95,7 +95,18 @@ async function safeTumblrFetch(
 }
 
 function stripHtml(value: string): string {
-  return value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  let withoutTags = '';
+  let cursor = 0;
+  while (true) {
+    const start = value.indexOf('<', cursor);
+    if (start === -1) break;
+    const end = value.indexOf('>', start + 1);
+    if (end === -1) break;
+    withoutTags += `${value.slice(cursor, start)} `;
+    cursor = end + 1;
+  }
+  withoutTags += value.slice(cursor);
+  return withoutTags.replace(/\s+/g, ' ').trim();
 }
 
 function parseRetryAfter(response: Response): number | undefined {
@@ -161,57 +172,50 @@ function remoteMessageOf(body: Record<string, unknown> | null): string | null {
   return null;
 }
 
-export async function tumblrJson(
-  url: string,
-  init: RequestInit,
-  fetchImpl: typeof fetch,
-  secrets: readonly string[],
-  options: {
-    stage: 'publish' | 'token' | 'connect' | 'profile';
-    postCreation?: boolean;
-  },
-): Promise<Record<string, unknown>> {
-  const response = await safeTumblrFetch(url, init, fetchImpl, secrets);
-  const raw = await readResponseText(response);
-  const contentType = response.headers.get('content-type') ?? '';
-  if (looksLikeHtml(contentType, raw)) {
-    throw new TumblrError(
-      'api_error',
-      options.stage === 'connect'
-        ? 'Tumblr returned a login or security page instead of the API. Reconnect the blog and try again.'
-        : 'Tumblr returned an HTML page instead of the API response (login or WAF). Check the blog URL and try again.',
-      response.status >= 400 ? response.status : 502,
-    );
+const TUMBLR_TOKEN_REJECTION_CODES: readonly TumblrErrorCode[] = [
+  'invalid_grant',
+  'invalid_token',
+  'revoked',
+  'invalid_client',
+];
+
+function tokenRejectionCode(value: string | null): TumblrErrorCode | null {
+  if (value === null) return null;
+  const match = TUMBLR_TOKEN_REJECTION_CODES.find((code) => code === value);
+  return match === undefined ? null : match;
+}
+
+function throwTokenStageError(
+  response: Response,
+  body: Record<string, unknown> | null,
+  status: number,
+  detail: string | undefined,
+): never {
+  const remoteCode = tokenRejectionCode(body === null ? null : stringOf(body.error));
+  if (status === 401 || status === 403) {
+    throw new TumblrError('unauthorized', 'Tumblr rejected the credentials. Reconnect the blog.', status, { detail });
   }
-  const body = parseJsonObject(raw);
-  if (response.ok) {
-    if (body === null) {
-      throw new TumblrError('api_error', 'Tumblr returned an invalid API response.', 502);
-    }
-    return body;
+  if (status === 400 && remoteCode !== null) {
+    throw new TumblrError(remoteCode, 'Tumblr refresh token is no longer valid. Reconnect the blog.', status, { detail });
   }
-  const remote = remoteMessageOf(body);
-  const detail = remote === null ? undefined : redactSecrets(stripHtml(remote), secrets);
-  const status = response.status;
-  if (options.stage === 'token') {
-    const remoteCode = body === null ? null : stringOf(body.error);
-    if (status === 401 || status === 403) {
-      throw new TumblrError('unauthorized', 'Tumblr rejected the credentials. Reconnect the blog.', status, { detail });
-    }
-    if (status === 400 && (remoteCode === 'invalid_grant' || remoteCode === 'invalid_token' || remoteCode === 'revoked' || remoteCode === 'invalid_client')) {
-      throw new TumblrError(remoteCode, 'Tumblr refresh token is no longer valid. Reconnect the blog.', status, { detail });
-    }
-    if (status === 429) {
-      throw new TumblrError('rate_limited', 'Tumblr rate limit reached. Try again shortly.', status, {
-        retryAfterSeconds: parseRetryAfter(response),
-        detail,
-      });
-    }
-    if (status === 408 || status >= 500) {
-      throw new TumblrError('transient', 'Tumblr token service is temporarily unavailable. Try again shortly.', status, { detail });
-    }
-    throw new TumblrError('token_error', 'Tumblr could not exchange the token.', status, { detail });
+  if (status === 429) {
+    throw new TumblrError('rate_limited', 'Tumblr rate limit reached. Try again shortly.', status, {
+      retryAfterSeconds: parseRetryAfter(response),
+      detail,
+    });
   }
+  if (status === 408 || status >= 500) {
+    throw new TumblrError('transient', 'Tumblr token service is temporarily unavailable. Try again shortly.', status, { detail });
+  }
+  throw new TumblrError('token_error', 'Tumblr could not exchange the token.', status, { detail });
+}
+
+function throwApiStageError(
+  response: Response,
+  options: { postCreation?: boolean },
+  status: number,
+  detail: string | undefined,
+): never {
   if (status === 401 || status === 403) {
     throw new TumblrError('unauthorized', 'Tumblr rejected the connected blog credentials. Reconnect the blog.', status, { detail });
   }
@@ -239,6 +243,45 @@ export async function tumblrJson(
     throw new TumblrError('transient', 'Tumblr is temporarily unavailable. Try again shortly.', status, { detail });
   }
   throw new TumblrError('api_error', 'Tumblr rejected the API request.', status, { detail });
+}
+
+export async function tumblrJson(
+  url: string,
+  init: RequestInit,
+  fetchImpl: typeof fetch,
+  secrets: readonly string[],
+  options: {
+    stage: 'publish' | 'token' | 'connect' | 'profile';
+    postCreation?: boolean;
+  },
+): Promise<Record<string, unknown>> {
+  const response = await safeTumblrFetch(url, init, fetchImpl, secrets);
+  const raw = await readResponseText(response);
+  const contentTypeHeader = response.headers.get('content-type');
+  const contentType = contentTypeHeader === null ? '' : contentTypeHeader;
+  if (looksLikeHtml(contentType, raw)) {
+    throw new TumblrError(
+      'api_error',
+      options.stage === 'connect'
+        ? 'Tumblr returned a login or security page instead of the API. Reconnect the blog and try again.'
+        : 'Tumblr returned an HTML page instead of the API response (login or WAF). Check the blog URL and try again.',
+      response.status >= 400 ? response.status : 502,
+    );
+  }
+  const body = parseJsonObject(raw);
+  if (response.ok) {
+    if (body === null) {
+      throw new TumblrError('api_error', 'Tumblr returned an invalid API response.', 502);
+    }
+    return body;
+  }
+  const remote = remoteMessageOf(body);
+  const detail = remote === null ? undefined : redactSecrets(stripHtml(remote), secrets);
+  const status = response.status;
+  if (options.stage === 'token') {
+    throwTokenStageError(response, body, status, detail);
+  }
+  throwApiStageError(response, options, status, detail);
 }
 
 export function parseTokenResponse(body: Record<string, unknown>, request: string): TumblrToken {

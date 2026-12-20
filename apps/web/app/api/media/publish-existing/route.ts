@@ -133,6 +133,34 @@ async function replayExisting(
   return replayAsapQueue(supabase, scheduleId, userId, ROUTE, copyWarning);
 }
 
+async function promptVersionError(
+  supabase: PublishExistingContext['supabase'],
+  input: PublishExistingContext['input'],
+  userId: string,
+  auth: Parameters<typeof checkPromptVersion>[1]['auth'],
+): Promise<NextResponse | null> {
+  if (input.promptVersionId === undefined) return null;
+  const version = await checkPromptVersion(supabase, {
+    versionId: input.promptVersionId,
+    userId,
+    auth,
+  });
+  if (version === 'error') {
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route: ROUTE,
+      code: ERROR_CODES.INTERNAL_ERROR,
+    });
+  }
+  if (version === 'not_found') {
+    return apiErrorResponse(404, 'Unknown promptVersionId: pass the versionId returned with a prompt you can read.', {
+      route: ROUTE,
+      code: ERROR_CODES.PROMPT_NOT_FOUND,
+      field: 'promptVersionId',
+    });
+  }
+  return null;
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const logId = logger.generateLogId();
   const startTime = Date.now();
@@ -182,26 +210,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
       extra: gateFailureExtra(gate.failure),
     });
   }
-  if (input.promptVersionId !== undefined) {
-    const version = await checkPromptVersion(supabase, {
-      versionId: input.promptVersionId,
-      userId,
-      auth,
-    });
-    if (version === 'error') {
-      return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-        route: ROUTE,
-        code: ERROR_CODES.INTERNAL_ERROR,
-      });
-    }
-    if (version === 'not_found') {
-      return apiErrorResponse(404, 'Unknown promptVersionId: pass the versionId returned with a prompt you can read.', {
-        route: ROUTE,
-        code: ERROR_CODES.PROMPT_NOT_FOUND,
-        field: 'promptVersionId',
-      });
-    }
-  }
+  const promptFailure = await promptVersionError(supabase, input, userId, auth);
+  if (promptFailure !== null) return promptFailure;
 
   if (input.scriptId !== undefined) {
     const scriptFailure = await validatePublishScript(supabase, userId, input.scriptId, personaId, ROUTE);

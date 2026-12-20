@@ -286,18 +286,21 @@ export interface ProviderRound {
   track?: (event: string, properties: Record<string, unknown>) => void;
 }
 
+function mediaKindOf(contentType: string): ProviderMediaKind | null {
+  if (contentType === 'image/jpeg' || contentType === 'image/png') return 'image';
+  if (contentType === 'video/mp4' || contentType === 'video/quicktime') return 'video';
+  return null;
+}
+
+function mediaSizeBytesOf(bytes: SlotMedia['bytes']): number | null {
+  if (bytes === null) return null;
+  return bytes instanceof Blob ? bytes.size : bytes.byteLength;
+}
+
 function roundMediaPlan(round: ProviderRound): { kind: ProviderMediaKind | null; contentType: string; sizeBytes: number | null } {
   const contentType = round.media.contentType;
-  const kind: ProviderMediaKind | null =
-    contentType === 'image/jpeg' || contentType === 'image/png'
-      ? 'image'
-      : contentType === 'video/mp4' || contentType === 'video/quicktime'
-        ? 'video'
-        : null;
-  const bytes = round.media.bytes;
-  const sizeBytes =
-    bytes === null ? null : bytes instanceof Blob ? bytes.size : bytes.byteLength;
-  return { kind, contentType, sizeBytes };
+  const kind = mediaKindOf(contentType);
+  return { kind, contentType, sizeBytes: mediaSizeBytesOf(round.media.bytes) };
 }
 
 async function planOrFail(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<ProviderPlan | null> {

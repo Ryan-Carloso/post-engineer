@@ -1,10 +1,7 @@
 import { runAfterResponse } from '@/lib/after-response';
 import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
-import { logger } from '@/lib/logger';
 import {
-  BINDING_RETRY_DELAY_SECONDS,
   MAX_DISPATCH_HOPS,
-  MAX_PUBLISH_ATTEMPTS,
   SLOT_FAILED,
   SLOT_PUBLISHED,
   SLOT_PUBLISHING,
@@ -30,6 +27,7 @@ import { isSeededOutcome } from '@/lib/native/seed';
 import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
+import { bindingReadFailed, type PlanCheck } from '@/lib/publisher/publish-slot-plan';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { planMediaFromFields } from '@/lib/publisher/required-fields';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
@@ -43,7 +41,7 @@ import {
 import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { providerFailureNotice } from '@/lib/publish-user-notice';
-import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishFailedMail, PublishFailure, PublishPartialMail, PublishRetryingMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
@@ -136,43 +134,6 @@ function soonestEvent(outcomes: AccountOutcome[], slotAt: string | null, now: Da
     if (soonest === null || next.getTime() < soonest) soonest = next.getTime();
   }
   return soonest === null ? null : new Date(soonest).toISOString();
-}
-
-interface PlanFailure {
-  failure: string;
-  attempts?: number;
-}
-
-type PlanCheck =
-  | { status: 'ok'; accountLimits: Record<string, AccountPublishLimits> }
-  | { status: 'deferred' }
-  | ({ status: 'failed' } & PlanFailure);
-
-async function bindingReadFailed(
-  deps: PublishSlotDeps,
-  slot: PublishSlot,
-  error: unknown,
-  now: Date,
-): Promise<PlanCheck> {
-  const reason = scrubErrorText(errorMessageOf(error), 200);
-  const attempts = slot.attempts + 1;
-  if (attempts > MAX_PUBLISH_ATTEMPTS) {
-    return {
-      status: 'failed',
-      failure: `the persona's bound accounts could not be read after ${MAX_PUBLISH_ATTEMPTS} retries: ${reason}`,
-      attempts,
-    };
-  }
-  logger.warn('[publisher] binding read failed, leaving the slot for the next tick', {
-    slotId: slot.id,
-    attempts,
-    reason,
-  });
-  await deps.store.updateSlot(slot.id, {
-    publish_not_before: new Date(now.getTime() + BINDING_RETRY_DELAY_SECONDS * 1000).toISOString(),
-    publish_attempts: attempts,
-  });
-  return { status: 'deferred' };
 }
 
 async function validateBoundPlan(

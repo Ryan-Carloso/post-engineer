@@ -11,13 +11,14 @@ vi.mock('@/app/api/media/publish-existing/publish-form', async (importOriginal) 
   return { ...actual, buildExistingMediaForm: mockBuildExistingMediaForm };
 });
 
-const mockDispatchPublish = vi.hoisted(() =>
-  vi.fn(async (provider: string) => ({
+const mockDispatchPublish = vi.hoisted(() => {
+  const accountIds: Record<string, string> = { youtube: 'UC1', telegram: 'tg-1', instagram: 'ig-1' };
+  return vi.fn(async (provider: string) => ({
     provider,
     success: true,
-    results: [{ accountId: provider === 'youtube' ? 'UC1' : provider === 'telegram' ? 'tg-1' : 'ig-1', success: true, videoId: 'vid-1' }],
-  })),
-);
+    results: [{ accountId: accountIds[provider] ?? 'ig-1', success: true, videoId: 'vid-1' }],
+  }));
+});
 vi.mock('@/lib/videos/publish-uploaded', () => ({
   dispatchPublish: mockDispatchPublish,
 }));

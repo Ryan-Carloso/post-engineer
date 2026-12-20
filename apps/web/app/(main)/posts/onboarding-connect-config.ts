@@ -77,6 +77,7 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     queryKey: ['social-accounts'],
   },
   tumblr: {
+    provider: 'tumblr',
     startUrl: '/api/tumblr-connect/start',
     popupTitle: 'Tumblr OAuth',
     successType: 'tumblr-oauth-success',

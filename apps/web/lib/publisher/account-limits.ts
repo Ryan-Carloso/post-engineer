@@ -70,11 +70,13 @@ export async function loadAccountPublishLimits(input: LoadAccountPublishLimitsIn
     throw new Error(`Failed to load ${input.provider} account limits: ${error.message}`);
   }
   const found = new Map<string, unknown>();
-  for (const row of data ?? []) {
-    if (!isRecord(row)) continue;
-    const accountId = row.provider_account_id;
-    if (typeof accountId !== 'string') continue;
-    found.set(accountId, row.account_metadata);
+  if (data !== null && data !== undefined) {
+    for (const row of data) {
+      if (!isRecord(row)) continue;
+      const accountId = row.provider_account_id;
+      if (typeof accountId !== 'string') continue;
+      found.set(accountId, row.account_metadata);
+    }
   }
   for (const id of ids) {
     limitsById[id] = accountPublishLimitsOf(found.get(id));

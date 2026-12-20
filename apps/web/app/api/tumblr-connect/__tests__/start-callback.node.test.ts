@@ -158,7 +158,7 @@ describe('GET /api/tumblr-connect/start', () => {
     expect(state).toBeTruthy();
     const decoded = decodeOAuthState(state);
     expect(decoded).toMatchObject({ provider: 'tumblr', redirectUri: LOCAL_REDIRECT });
-    expect(res.cookies.get('oauth_state_nonce')?.value).toBe(decoded?.nonce);
+    expect((res as NextResponse).cookies.get('oauth_state_nonce')?.value).toBe(decoded?.nonce);
   });
 });
 
@@ -285,7 +285,7 @@ describe('GET /api/tumblr-connect/callback', () => {
     expect(location.pathname).toBe('/accounts/connect/tumblr');
     expect(location.searchParams.get('state')).toBe('pending-state-1');
     expect(location.searchParams.get('flow')).toBe(hashOAuthState('original-oauth-state'));
-    expect(res.cookies.get('oauth_state_nonce')?.value ?? '').toBe('');
+    expect((res as NextResponse).cookies.get('oauth_state_nonce')?.value ?? '').toBe('');
     expect(String(res.headers.get('set-cookie'))).toContain('oauth_state_nonce=;');
   });
 

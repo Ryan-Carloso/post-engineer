@@ -54,7 +54,7 @@ beforeEach(() => {
 
 describe('handleTumblrUpload', () => {
   it('publishes the image to the stored blog and records use', async () => {
-    const result = await handleTumblrUpload(formData({ caption: '  hello tumblr  ' }), 'user-1');
+    const result = await handleTumblrUpload(formData({ caption: '  hello tumblr  ' }), 'user-1', 'log-test', 0);
     expect(result).toEqual({
       success: true,
       results: [{ accountId: 'blog-uuid-1', success: true, postId: '987654', permalink: 'https://alpha.tumblr.com/post/987654' }],
@@ -75,6 +75,8 @@ describe('handleTumblrUpload', () => {
     const result = await handleTumblrUpload(
       formData({ file: new File([new Uint8Array([1, 2, 3])], 'clip.mov', { type: 'video/quicktime' }) }),
       'user-1',
+      'log-test',
+      0,
     );
     expect(result.success).toBe(true);
     expect(vi.mocked(createTumblrPost).mock.calls[0][0]).toMatchObject({
@@ -90,7 +92,7 @@ describe('handleTumblrUpload', () => {
     ['unsupported media type', { file: new File(['x'], 'a.gif', { type: 'image/gif' }) }, 'JPEG/PNG image or an MP4/MOV video'],
     ['text over the limit', { caption: 'a'.repeat(4097) }, '4096-character'],
   ])('rejects %s before calling Tumblr', async (_label, overrides, message) => {
-    const result = await handleTumblrUpload(formData(overrides), 'user-1');
+    const result = await handleTumblrUpload(formData(overrides), 'user-1', 'log-test', 0);
     expect(result.success).toBe(false);
     expect(result.results[0].error).toContain(message);
     expect(result.results[0].errorCode).toBe('content_rejected');
@@ -100,7 +102,7 @@ describe('handleTumblrUpload', () => {
   it('rejects a file over the image cap without uploading', async () => {
     const oversized = new File([PNG], 'big.png', { type: 'image/png' });
     Object.defineProperty(oversized, 'size', { value: 8 * 1024 * 1024 + 1 });
-    const result = await handleTumblrUpload(formData({ file: oversized }), 'user-1');
+    const result = await handleTumblrUpload(formData({ file: oversized }), 'user-1', 'log-test', 0);
     expect(result.results[0]).toMatchObject({ errorCode: 'content_rejected' });
     expect(String(result.results[0].error)).toContain('8 MB');
     expect(createTumblrPost).not.toHaveBeenCalled();
@@ -115,7 +117,7 @@ describe('handleTumblrUpload', () => {
       .mockResolvedValueOnce(stored({ token: 'still-old' }))
       .mockResolvedValueOnce(stored({ token: 'refreshed-access' }));
 
-    const result = await handleTumblrUpload(formData(), 'user-1');
+    const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
 
     expect(result.success).toBe(true);
     expect(refreshAccountTokenNow).toHaveBeenCalledWith('row-1');
@@ -129,7 +131,7 @@ describe('handleTumblrUpload', () => {
     vi.mocked(refreshAccountTokenNow).mockResolvedValue('refreshed');
     vi.mocked(getFreshSocialAccountTokens).mockResolvedValue(stored({ token: 'refreshed-access' }));
 
-    const result = await handleTumblrUpload(formData(), 'user-1');
+    const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
 
     expect(result.results[0]).toMatchObject({ success: false, errorCode: 'token_expired' });
     expect(createTumblrPost).toHaveBeenCalledTimes(2);
@@ -140,7 +142,7 @@ describe('handleTumblrUpload', () => {
     vi.mocked(createTumblrPost).mockRejectedValue(new TumblrError('unauthorized', 'Rejected', 401));
     vi.mocked(refreshAccountTokenNow).mockResolvedValue('failed');
 
-    const result = await handleTumblrUpload(formData(), 'user-1');
+    const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
 
     expect(result.results[0]).toMatchObject({ success: false, errorCode: 'transient' });
     expect(createTumblrPost).toHaveBeenCalledTimes(1);
@@ -150,7 +152,7 @@ describe('handleTumblrUpload', () => {
     vi.mocked(createTumblrPost).mockRejectedValue(new TumblrError('unauthorized', 'Rejected', 401));
     vi.mocked(refreshAccountTokenNow).mockResolvedValue('unauthorized');
 
-    const result = await handleTumblrUpload(formData(), 'user-1');
+    const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
 
     expect(result.results[0]).toMatchObject({ success: false, errorCode: 'token_expired' });
     expect(createTumblrPost).toHaveBeenCalledTimes(1);
@@ -165,7 +167,7 @@ describe('handleTumblrUpload', () => {
     ] as const;
     for (const [error, errorCode, detail] of cases) {
       vi.mocked(createTumblrPost).mockRejectedValueOnce(error);
-      const result = await handleTumblrUpload(formData(), 'user-1');
+      const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
       expect(result.results[0]).toMatchObject({ success: false, errorCode });
       if (detail === undefined) expect(result.results[0].detail).toBeUndefined();
       else expect(result.results[0].detail).toBe(detail);
@@ -179,7 +181,7 @@ describe('handleTumblrUpload', () => {
     vi.mocked(createTumblrPost)
       .mockRejectedValueOnce(new TumblrError('content_rejected', 'Rejected', 422))
       .mockResolvedValueOnce({ id: '2', url: 'https://alpha.tumblr.com/post/2' });
-    const result = await handleTumblrUpload(formData({ ids: ['blog-uuid-1', 'blog-uuid-2'] }), 'user-1');
+    const result = await handleTumblrUpload(formData({ ids: ['blog-uuid-1', 'blog-uuid-2'] }), 'user-1', 'log-test', 0);
     expect(result.success).toBe(true);
     expect(result.results.map((entry) => entry.success)).toEqual([false, true]);
     expect(touchSocialAccount).toHaveBeenCalledTimes(1);
@@ -188,7 +190,7 @@ describe('handleTumblrUpload', () => {
   it('reports a missing access token as an expired credential', async () => {
     vi.mocked(getSocialAccountTokens).mockResolvedValue(stored({ token: '' }));
     vi.mocked(getFreshSocialAccountTokens).mockResolvedValue(stored({ token: '' }));
-    const result = await handleTumblrUpload(formData(), 'user-1');
+    const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
     expect(result.results[0]).toMatchObject({ success: false, errorCode: 'token_expired' });
     expect(createTumblrPost).not.toHaveBeenCalled();
   });

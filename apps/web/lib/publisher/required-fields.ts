@@ -133,15 +133,21 @@ async function loadUploadMediaFacts(
     detected_content_type?: unknown;
     size_bytes?: unknown;
   };
-  const contentType =
-    typeof row.detected_content_type === 'string' && row.detected_content_type !== ''
-      ? row.detected_content_type
-      : typeof row.declared_content_type === 'string' && row.declared_content_type !== ''
-        ? row.declared_content_type
-        : null;
-  const sizeBytes =
-    typeof row.size_bytes === 'number' && Number.isFinite(row.size_bytes) ? row.size_bytes : null;
-  return { contentType, sizeBytes };
+  return { contentType: uploadContentTypeOf(row), sizeBytes: uploadSizeBytesOf(row) };
+}
+
+function nonEmptyStringOf(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null;
+}
+
+function uploadContentTypeOf(row: { declared_content_type?: unknown; detected_content_type?: unknown }): string | null {
+  const detected = nonEmptyStringOf(row.detected_content_type);
+  if (detected !== null) return detected;
+  return nonEmptyStringOf(row.declared_content_type);
+}
+
+function uploadSizeBytesOf(row: { size_bytes?: unknown }): number | null {
+  return typeof row.size_bytes === 'number' && Number.isFinite(row.size_bytes) ? row.size_bytes : null;
 }
 
 export async function validateStoredPublishSlot(

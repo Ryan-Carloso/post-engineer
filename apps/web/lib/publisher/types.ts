@@ -112,6 +112,18 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
   }
 }
 
+function attachOutcomeExtras(outcome: AccountOutcome, item: Record<string, unknown>): void {
+  if (typeof item.detail === 'string' && item.detail !== '') outcome.detail = item.detail;
+  if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
+  if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
+  if (typeof item.permalink === 'string') outcome.permalink = item.permalink;
+  if (typeof item.postId === 'string') outcome.postId = item.postId;
+  const warnings = stringList(item.warnings);
+  if (warnings.length > 0) outcome.warnings = warnings;
+  attachParkedWork(outcome, item);
+  attachScheduleState(outcome, item);
+}
+
 function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   const outcome: AccountOutcome = {
     provider: typeof item.provider === 'string' ? item.provider : '',
@@ -125,15 +137,7 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
     error: typeof item.error === 'string' ? item.error : null,
     retryAt: typeof item.retryAt === 'string' ? item.retryAt : null,
   };
-  if (typeof item.detail === 'string' && item.detail !== '') outcome.detail = item.detail;
-  if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
-  if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
-  if (typeof item.permalink === 'string') outcome.permalink = item.permalink;
-  if (typeof item.postId === 'string') outcome.postId = item.postId;
-  const warnings = stringList(item.warnings);
-  if (warnings.length > 0) outcome.warnings = warnings;
-  attachParkedWork(outcome, item);
-  attachScheduleState(outcome, item);
+  attachOutcomeExtras(outcome, item);
   return outcome;
 }
 

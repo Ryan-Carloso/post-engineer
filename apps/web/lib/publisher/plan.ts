@@ -99,7 +99,8 @@ function productMediaLimit(kind: ProviderMediaKind): number {
 }
 
 function validateMediaContentType(provider: string, media: PublishPlanMedia): ProviderMediaKind | null {
-  const contentType = media.contentType?.trim() ?? '';
+  const trimmedContentType = media.contentType?.trim();
+  const contentType = trimmedContentType === undefined ? '' : trimmedContentType;
   if (contentType !== '' && !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
     throw new PublishPlanError(`${provider} publish media content type is not supported: ${contentType}`);
   }
@@ -287,8 +288,8 @@ export async function loadPlanAccountLimits(
   const limits: Record<string, AccountPublishLimits> = {};
   for (const provider of schedule.providers) {
     if (!isSocialProvider(provider)) continue;
-    const ids = schedule.accountIds[provider] ?? [];
-    if (ids.length === 0) continue;
+    const ids = schedule.accountIds[provider];
+    if (ids === undefined || ids === null || ids.length === 0) continue;
     const loaded = await loadAccountPublishLimits({ supabase, userId, provider, accountIds: ids });
     for (const [accountId, value] of Object.entries(loaded)) limits[accountId] = value;
   }

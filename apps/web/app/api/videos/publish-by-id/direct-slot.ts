@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isTitleProvider } from '@/lib/contracts/providers';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { PublishPlanError } from '@/lib/publisher/plan';
+import { PublishPlanError, loadPlanAccountLimits, validatePublishExistingPlan } from '@/lib/publisher/plan';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
@@ -20,7 +20,6 @@ import {
 } from '@/lib/videos/signed-upload';
 import { scheduleAccountColumns } from '@/app/api/media/publish-existing/account-columns';
 import { violatedConstraint } from '@/app/api/media/publish-existing/constraint-violations';
-import { validatePublishExistingPlanAsync } from '@/app/api/media/publish-existing/plan-validation';
 import { buildSlotRows } from '@/app/api/media/publish-existing/slot-rows';
 
 export interface DirectSlotDeps {
@@ -69,12 +68,17 @@ async function validateDirectPlan(
   text: { title: string | null; description: string },
   row: VideoUploadRow,
 ): Promise<void> {
+  const accountIds = accountRecord(input.provider, input.accountIds);
+  const accountLimits = await loadPlanAccountLimits(deps.supabase, userId, {
+    providers: [input.provider],
+    accountIds,
+  });
   try {
-    await validatePublishExistingPlanAsync(deps.supabase, {
+    validatePublishExistingPlan({
       userId,
       personaId: input.personaId,
       providers: [input.provider],
-      accountIds: accountRecord(input.provider, input.accountIds),
+      accountIds,
       pinterestBoardId: input.boardId?.trim() ? input.boardId.trim() : null,
       title: text.title ?? '',
       description: text.description,
@@ -85,6 +89,7 @@ async function validateDirectPlan(
       mediaContentType: row.detected_content_type ?? row.declared_content_type ?? null,
       mediaSizeBytes: row.size_bytes,
       requireMedia: true,
+      accountLimits,
     });
   } catch (error) {
     if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));

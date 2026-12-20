@@ -138,8 +138,13 @@ function defaultWait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function tokenPart(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value);
+}
+
 function tokenSnapshot(tokens: SocialTokenPayload): string {
-  return `${String(tokens.access_token ?? '')}\u0000${String(tokens.refresh_token ?? '')}`;
+  return `${tokenPart(tokens.access_token)}\u0000${tokenPart(tokens.refresh_token)}`;
 }
 
 function candidateChanged(before: TokenRefreshCandidate, current: TokenRefreshCandidate): boolean {
@@ -203,6 +208,76 @@ async function refreshCandidateOnce(
   }
 }
 
+function alreadyRefreshed(deps: TokenRefreshDeps, candidate: TokenRefreshCandidate): TokenRefreshResult {
+  deps.logger.info('[token-refresh] another run already refreshed the account', {
+    provider: candidate.provider,
+    accountId: candidate.providerAccountId,
+  });
+  return 'skipped';
+}
+
+async function releaseLeaseQuietly(
+  deps: TokenRefreshDeps,
+  initial: TokenRefreshCandidate,
+  ownerId: string,
+): Promise<void> {
+  try {
+    await deps.store.releaseLease?.(initial.id, ownerId);
+  } catch (releaseError) {
+    deps.logger.error('[token-refresh] lease release failed', releaseError, {
+      provider: initial.provider,
+      accountId: initial.providerAccountId,
+    });
+  }
+}
+
+async function refreshHeldCandidate(
+  deps: TokenRefreshDeps,
+  initial: TokenRefreshCandidate,
+  candidate: TokenRefreshCandidate,
+  ownerId: string,
+): Promise<TokenRefreshResult> {
+  try {
+    const fresh = deps.store.getCandidate === undefined
+      ? candidate
+      : await deps.store.getCandidate(initial.id);
+    if (fresh === null) return 'skipped';
+    if (candidateChanged(initial, fresh) && !isCandidateDue(fresh, deps.now())) {
+      return alreadyRefreshed(deps, fresh);
+    }
+    return await refreshCandidateOnce(deps, fresh);
+  } finally {
+    await releaseLeaseQuietly(deps, initial, ownerId);
+  }
+}
+
+interface LeaseMiss {
+  stop: TokenRefreshResult | null;
+  candidate: TokenRefreshCandidate;
+}
+
+async function leaseMissOutcome(
+  deps: TokenRefreshDeps,
+  initial: TokenRefreshCandidate,
+  candidate: TokenRefreshCandidate,
+  wait: (ms: number) => Promise<void>,
+  lastAttempt: boolean,
+): Promise<LeaseMiss> {
+  const refreshedByOther = deps.store.getCandidate === undefined
+    ? null
+    : await deps.store.getCandidate(initial.id);
+  if (refreshedByOther === null && deps.store.getCandidate !== undefined) {
+    return { stop: 'skipped', candidate };
+  }
+  if (refreshedByOther !== null && candidateChanged(initial, refreshedByOther) && !isCandidateDue(refreshedByOther, deps.now())) {
+    return { stop: alreadyRefreshed(deps, refreshedByOther), candidate };
+  }
+  let nextCandidate = candidate;
+  if (refreshedByOther !== null) nextCandidate = refreshedByOther;
+  if (!lastAttempt) await wait(TOKEN_REFRESH_LEASE_POLL_MS);
+  return { stop: null, candidate: nextCandidate };
+}
+
 async function refreshCandidate(
   deps: TokenRefreshDeps,
   initial: TokenRefreshCandidate,
@@ -220,44 +295,16 @@ async function refreshCandidate(
       deps.now(),
       TOKEN_REFRESH_LEASE_MS,
     );
-    if (acquired) {
-      try {
-        const fresh = deps.store.getCandidate === undefined
-          ? candidate
-          : await deps.store.getCandidate(initial.id);
-        if (fresh === null) return 'skipped';
-        if (candidateChanged(initial, fresh) && !isCandidateDue(fresh, deps.now())) {
-          deps.logger.info('[token-refresh] another run already refreshed the account', {
-            provider: fresh.provider,
-            accountId: fresh.providerAccountId,
-          });
-          return 'skipped';
-        }
-        return await refreshCandidateOnce(deps, fresh);
-      } finally {
-        try {
-          await deps.store.releaseLease?.(initial.id, ownerId);
-        } catch (releaseError) {
-          deps.logger.error('[token-refresh] lease release failed', releaseError, {
-            provider: initial.provider,
-            accountId: initial.providerAccountId,
-          });
-        }
-      }
-    }
-    const refreshedByOther = deps.store.getCandidate === undefined
-      ? null
-      : await deps.store.getCandidate(initial.id);
-    if (refreshedByOther === null && deps.store.getCandidate !== undefined) return 'skipped';
-    if (refreshedByOther !== null && candidateChanged(initial, refreshedByOther) && !isCandidateDue(refreshedByOther, deps.now())) {
-      deps.logger.info('[token-refresh] another run already refreshed the account', {
-        provider: refreshedByOther.provider,
-        accountId: refreshedByOther.providerAccountId,
-      });
-      return 'skipped';
-    }
-    if (refreshedByOther !== null) candidate = refreshedByOther;
-    if (attempt + 1 < TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS) await wait(TOKEN_REFRESH_LEASE_POLL_MS);
+    if (acquired) return refreshHeldCandidate(deps, initial, candidate, ownerId);
+    const miss = await leaseMissOutcome(
+      deps,
+      initial,
+      candidate,
+      wait,
+      attempt + 1 >= TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS,
+    );
+    if (miss.stop !== null) return miss.stop;
+    candidate = miss.candidate;
   }
   deps.logger.info('[token-refresh] account is being refreshed by another run', {
     provider: initial.provider,

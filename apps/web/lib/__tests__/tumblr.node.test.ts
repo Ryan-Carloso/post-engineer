@@ -167,7 +167,7 @@ describe('Tumblr NPF payload', () => {
   it('rejects text over the character limit instead of truncating', () => {
     const long = 'a'.repeat(TUMBLR_TEXT_MAX_CHARS + 1);
     expect(() => buildTumblrNpfPayload(long)).toThrow(TumblrError);
-    expect(long.length).toBe(TUMBLR_TEXT_MAX_CHARS + 1);
+    expect(long).toHaveLength(TUMBLR_TEXT_MAX_CHARS + 1);
     expect(() => buildTumblrNpfPayload('a'.repeat(TUMBLR_TEXT_MAX_CHARS))).not.toThrow();
   });
 
