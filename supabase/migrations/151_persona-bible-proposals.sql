@@ -29,7 +29,7 @@ create table if not exists public.persona_bible_proposals (
   constraint persona_bible_proposals_reason_check check (char_length(reason) between 1 and 200),
   constraint persona_bible_proposals_decision_check check (
     status = 'pending' and decided_by is null and decided_at is null and applied_version is null
-    or status = 'applied' and decided_by is not null and decided_at is not null and applied_version > 0
+    or status = 'applied' and decided_by is not null and decided_at is not null and applied_version is not null and applied_version > 0
     or status = 'rejected' and decided_by = 'owner' and decided_at is not null and applied_version is null
   ),
   constraint persona_bible_proposals_auto_check check (decided_by is distinct from 'auto' or layer = 'style'),

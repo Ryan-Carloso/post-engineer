@@ -2884,7 +2884,7 @@
                 "persona_bible_proposals_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'applied'::text, 'rejected'::text])))",
                 "persona_bible_proposals_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
                 "persona_bible_proposals_changes_check": "CHECK (((jsonb_typeof(changes) = 'object'::text) AND (changes <> '{}'::jsonb) AND (NOT (changes ? 'version'::text))))",
-                "persona_bible_proposals_decision_check": "CHECK ((((status = 'pending'::text) AND (decided_by IS NULL) AND (decided_at IS NULL) AND (applied_version IS NULL)) OR ((status = 'applied'::text) AND (decided_by IS NOT NULL) AND (decided_at IS NOT NULL) AND (applied_version > 0)) OR ((status = 'rejected'::text) AND (decided_by = 'owner'::text) AND (decided_at IS NOT NULL) AND (applied_version IS NULL))))",
+                "persona_bible_proposals_decision_check": "CHECK ((((status = 'pending'::text) AND (decided_by IS NULL) AND (decided_at IS NULL) AND (applied_version IS NULL)) OR ((status = 'applied'::text) AND (decided_by IS NOT NULL) AND (decided_at IS NOT NULL) AND (applied_version IS NOT NULL) AND (applied_version > 0)) OR ((status = 'rejected'::text) AND (decided_by = 'owner'::text) AND (decided_at IS NOT NULL) AND (applied_version IS NULL))))",
                 "persona_bible_proposals_experiment_key": "UNIQUE (experiment_id)",
                 "persona_bible_proposals_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "persona_bible_proposals_decided_by_check": "CHECK (((decided_by IS NULL) OR (decided_by = ANY (ARRAY['owner'::text, 'auto'::text]))))",

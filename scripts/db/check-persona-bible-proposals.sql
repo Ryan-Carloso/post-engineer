@@ -179,6 +179,10 @@ select pg_temp.expect_state(
   $$update public.persona_bible_proposals set decided_by = 'auto', layer = 'core'$$,
   '23514', 'a core change is never applied automatically');
 
+select pg_temp.expect_state(
+  $$update public.persona_bible_proposals set applied_version = null$$,
+  '23514', 'an applied proposal carries its applied version');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'cccccccc-cccc-cccc-cccc-cccccccccccc', true);
 
