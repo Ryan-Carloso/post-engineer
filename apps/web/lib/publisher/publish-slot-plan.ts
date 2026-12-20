@@ -9,7 +9,7 @@ interface PlanDeps {
   store: PublisherStore;
 }
 
-export interface PlanFailure {
+interface PlanFailure {
   failure: string;
   attempts?: number;
 }

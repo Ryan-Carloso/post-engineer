@@ -78,7 +78,7 @@ async function withAccountLimits(
   };
 }
 
-export async function validatePublishExistingPlanAsync(
+async function validatePublishExistingPlanAsync(
   supabase: SupabaseClient,
   fields: PublishExistingPlanFields,
 ): Promise<void> {
