@@ -38,7 +38,7 @@ export function makeSlot(overrides: Partial<PublishSlot> = {}): PublishSlot {
     firstComment: null,
     mediaKind: 'upload',
     mediaRef: UPLOAD_ID,
-    mediaContentType: null,
+    mediaContentType: 'video/mp4',
     mediaClaimedAt: null,
     outcomes: [],
     attempts: 0,

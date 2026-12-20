@@ -54,13 +54,13 @@ export function createActivityHookStore(supabase: SupabaseClient): ActivityHookS
       if (error) throw new Error(`rearm_user_slot_dispatch failed: ${error.message}`);
       return idsOf(data, 'rearm_user_slot_dispatch');
     },
-    async tokenAccounts(userId, now) {
+    async tokenAccounts(userId, _now) {
       const { data, error } = await supabase
         .from('social_accounts')
         .select('id, provider, token_expires_at')
         .eq('user_id', userId)
         .in('provider', [...TOKEN_REFRESH_PROVIDERS])
-        .gt('token_expires_at', now.toISOString())
+        .not('token_expires_at', 'is', null)
         .order('token_expires_at', { ascending: true })
         .limit(ACTIVITY_MAX_ACCOUNTS);
       if (error) throw new Error(`social_accounts token expiry read failed: ${error.message}`);

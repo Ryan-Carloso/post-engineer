@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { classifyAccountBreak } from '@/lib/account-break';
+import { classifyAccountBreak, isServerMisconfig, isUnauthorizedError } from '@/lib/account-break';
+import { TumblrError } from '@/lib/errors';
 
 describe('classifyAccountBreak', () => {
   it('treats a short GCM tag as an undecryptable token', () => {
@@ -31,6 +32,13 @@ describe('classifyAccountBreak', () => {
     const wrapped = new Error('TOKEN_ENCRYPTION_KEY is not defined');
     wrapped.name = 'TokenDecryptError';
     expect(classifyAccountBreak(wrapped)).toBeNull();
+  });
+
+  it('treats a Tumblr invalid_client as a server misconfiguration, never a broken account', () => {
+    const error = new TumblrError('invalid_client', 'Tumblr rejected the app client credentials.', 502);
+    expect(isUnauthorizedError(error)).toBe(false);
+    expect(isServerMisconfig(error)).toBe(true);
+    expect(classifyAccountBreak(error)).toBeNull();
   });
 
   it('treats a suspended account and missing scopes as their own classes', () => {

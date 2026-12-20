@@ -12,6 +12,7 @@ import type {
   SocialProvider,
   BlueskyAccountData,
   LinkedinAccountData,
+  TumblrAccountData,
 } from '@/lib/providers/registry';
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, InstagramAccountData } from '@/lib/types';
@@ -89,6 +90,13 @@ function asLinkedin(record: SocialAccountRecord): LinkedinAccountData {
   const result = toPublicAccount(record);
   expect(result.provider).toBe('linkedin');
   if (result.provider !== 'linkedin') throw new Error('expected a linkedin item');
+  return result;
+}
+
+function asTumblr(record: SocialAccountRecord): TumblrAccountData {
+  const result = toPublicAccount(record);
+  expect(result.provider).toBe('tumblr');
+  if (result.provider !== 'tumblr') throw new Error('expected a tumblr item');
   return result;
 }
 
@@ -193,6 +201,53 @@ describe('toPublicAccount (linkedin)', () => {
     for (const kind of ['weird', undefined]) {
       const result = asLinkedin(makeRecord({ provider: 'linkedin', accountMetadata: { kind } }));
       expect(result.accountMetadata?.kind).toBeUndefined();
+    }
+  });
+});
+
+describe('toPublicAccount (tumblr)', () => {
+  const tumblrRecord = (accountMetadata: Record<string, unknown>) =>
+    makeRecord({
+      provider: 'tumblr',
+      providerAccountId: 'blog-uuid-1',
+      accountName: 'Alpha Blog',
+      accountMetadata,
+    });
+
+  it('maps verified blog metadata and normalizes the blog name', () => {
+    const result = asTumblr(
+      tumblrRecord({
+        blogIdentifier: ' blog-uuid-1 ',
+        blogName: 'https://Alpha.tumblr.com',
+        blogTitle: 'Alpha Blog',
+        profilePictureUrl: 'https://64.media.tumblr.com/avatar.jpg',
+      }),
+    );
+    expect(result).toMatchObject({
+      provider: 'tumblr',
+      recordId: 'rec_1',
+      providerAccountId: 'blog-uuid-1',
+      accountName: 'Alpha Blog',
+      blogIdentifier: 'blog-uuid-1',
+      blogName: 'alpha',
+      blogTitle: 'Alpha Blog',
+      profilePictureUrl: 'https://64.media.tumblr.com/avatar.jpg',
+    });
+  });
+
+  it('fails fast when verified blog metadata is missing or the blog name is invalid', () => {
+    const cases: Array<Record<string, unknown>> = [
+      {},
+      { blogName: 'alpha' },
+      { blogIdentifier: 'blog-uuid-1' },
+      { blogIdentifier: '   ', blogName: 'alpha' },
+      { blogIdentifier: 'blog-uuid-1', blogName: 'not a hostname' },
+      { blogIdentifier: 'blog-uuid-1', blogName: 'alpha.example' },
+    ];
+    for (const accountMetadata of cases) {
+      expect(() => toPublicAccount(tumblrRecord(accountMetadata))).toThrow(
+        'Tumblr account is missing verified blog metadata',
+      );
     }
   });
 });

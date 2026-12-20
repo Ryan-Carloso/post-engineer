@@ -67,7 +67,7 @@ const TUMBLR_ERROR_CODES: Readonly<Record<string, UploadAccountErrorCode>> = {
   invalid_grant: 'token_expired',
   invalid_token: 'token_expired',
   revoked: 'token_expired',
-  invalid_client: 'token_expired',
+  invalid_client: 'publish_rejected',
   rate_limited: 'upload_limit',
   content_rejected: 'content_rejected',
   publish_unknown: 'publish_unknown',

@@ -57,6 +57,7 @@ async function safeTumblrFetch(
   init: RequestInit,
   fetchImpl: typeof fetch,
   secrets: readonly string[],
+  options: { postCreation?: boolean } = {},
 ): Promise<Response> {
   const target = new URL(url);
   if (target.origin !== TUMBLR_API_ORIGIN || target.protocol !== 'https:') {
@@ -71,12 +72,20 @@ async function safeTumblrFetch(
     response = await fetchImpl(target.toString(), {
       ...init,
       redirect: 'manual',
-      signal: init.signal ?? timeoutSignal(),
+      signal: timeoutSignal(init.signal ?? undefined),
     });
   } catch (error) {
     const reason = error instanceof Error && error.name === 'TimeoutError'
       ? 'request timed out'
       : 'network error';
+    if (options.postCreation === true) {
+      throw new TumblrError(
+        'publish_unknown',
+        `Tumblr ${reason} while creating the post. It may already be published; check the blog before retrying.`,
+        0,
+        { detail: redactSecrets(reason, secrets) },
+      );
+    }
     throw new TumblrError(
       'transient',
       `Tumblr ${reason}. Try again shortly.`,
@@ -176,7 +185,6 @@ const TUMBLR_TOKEN_REJECTION_CODES: readonly TumblrErrorCode[] = [
   'invalid_grant',
   'invalid_token',
   'revoked',
-  'invalid_client',
 ];
 
 function tokenRejectionCode(value: string | null): TumblrErrorCode | null {
@@ -191,7 +199,24 @@ function throwTokenStageError(
   status: number,
   detail: string | undefined,
 ): never {
-  const remoteCode = tokenRejectionCode(body === null ? null : stringOf(body.error));
+  const remoteError = body === null ? null : stringOf(body.error);
+  if (remoteError === 'invalid_client') {
+    throw new TumblrError(
+      'invalid_client',
+      'Tumblr rejected the app client credentials. Check the Tumblr app configuration.',
+      502,
+      { detail },
+    );
+  }
+  if (remoteError === 'invalid_scope') {
+    throw new TumblrError(
+      'token_error',
+      'Tumblr rejected the requested scopes. Check the Tumblr app configuration.',
+      status === 401 || status === 403 ? 502 : status,
+      { detail },
+    );
+  }
+  const remoteCode = tokenRejectionCode(remoteError);
   if (status === 401 || status === 403) {
     throw new TumblrError('unauthorized', 'Tumblr rejected the credentials. Reconnect the blog.', status, { detail });
   }
@@ -225,10 +250,10 @@ function throwApiStageError(
       detail,
     });
   }
-  if (status === 504 && options.postCreation === true) {
+  if (options.postCreation === true && (status === 408 || status >= 500)) {
     throw new TumblrError(
       'publish_unknown',
-      'Tumblr timed out while creating the post. It may already be published; check the blog before retrying.',
+      'Tumblr failed while creating the post. It may already be published; check the blog before retrying.',
       status,
       { detail },
     );
@@ -245,34 +270,55 @@ function throwApiStageError(
   throw new TumblrError('api_error', 'Tumblr rejected the API request.', status, { detail });
 }
 
+interface TumblrRequestOptions {
+  stage: 'publish' | 'token' | 'connect' | 'profile';
+  postCreation?: boolean;
+}
+
+function htmlPageError(options: TumblrRequestOptions, status: number): TumblrError {
+  if (options.postCreation === true) {
+    return new TumblrError(
+      'publish_unknown',
+      'Tumblr returned an HTML page while creating the post. It may already be published; check the blog before retrying.',
+      status,
+    );
+  }
+  return new TumblrError(
+    'api_error',
+    options.stage === 'connect'
+      ? 'Tumblr returned a login or security page instead of the API. Reconnect the blog and try again.'
+      : 'Tumblr returned an HTML page instead of the API response (login or WAF). Check the blog URL and try again.',
+    status,
+  );
+}
+
+function unreadableResponseError(options: TumblrRequestOptions): TumblrError {
+  if (options.postCreation === true) {
+    return new TumblrError(
+      'publish_unknown',
+      'Tumblr returned an unreadable response while creating the post. It may already be published; check the blog before retrying.',
+      502,
+    );
+  }
+  return new TumblrError('api_error', 'Tumblr returned an invalid API response.', 502);
+}
+
 export async function tumblrJson(
   url: string,
   init: RequestInit,
   fetchImpl: typeof fetch,
   secrets: readonly string[],
-  options: {
-    stage: 'publish' | 'token' | 'connect' | 'profile';
-    postCreation?: boolean;
-  },
+  options: TumblrRequestOptions,
 ): Promise<Record<string, unknown>> {
-  const response = await safeTumblrFetch(url, init, fetchImpl, secrets);
+  const response = await safeTumblrFetch(url, init, fetchImpl, secrets, options);
   const raw = await readResponseText(response);
-  const contentTypeHeader = response.headers.get('content-type');
-  const contentType = contentTypeHeader === null ? '' : contentTypeHeader;
+  const contentType = response.headers.get('content-type') ?? '';
   if (looksLikeHtml(contentType, raw)) {
-    throw new TumblrError(
-      'api_error',
-      options.stage === 'connect'
-        ? 'Tumblr returned a login or security page instead of the API. Reconnect the blog and try again.'
-        : 'Tumblr returned an HTML page instead of the API response (login or WAF). Check the blog URL and try again.',
-      response.status >= 400 ? response.status : 502,
-    );
+    throw htmlPageError(options, response.status >= 400 ? response.status : 502);
   }
   const body = parseJsonObject(raw);
   if (response.ok) {
-    if (body === null) {
-      throw new TumblrError('api_error', 'Tumblr returned an invalid API response.', 502);
-    }
+    if (body === null) throw unreadableResponseError(options);
     return body;
   }
   const remote = remoteMessageOf(body);
@@ -284,7 +330,11 @@ export async function tumblrJson(
   throwApiStageError(response, options, status, detail);
 }
 
-export function parseTokenResponse(body: Record<string, unknown>, request: string): TumblrToken {
+export function parseTokenResponse(
+  body: Record<string, unknown>,
+  request: string,
+  options: { requireRefreshToken?: boolean; requireScopes?: readonly string[] } = {},
+): TumblrToken {
   const accessToken = stringOf(body.access_token);
   if (accessToken === null) {
     throw new TumblrError('token_error', `Tumblr ${request} returned no access token.`, 502);
@@ -294,6 +344,21 @@ export function parseTokenResponse(body: Record<string, unknown>, request: strin
     throw new TumblrError('token_error', `Tumblr ${request} returned an invalid expires_in.`, 502);
   }
   const refreshToken = stringOf(body.refresh_token) ?? undefined;
+  if (options.requireRefreshToken === true && refreshToken === undefined) {
+    throw new TumblrError('token_error', `Tumblr ${request} returned no refresh token.`, 502);
+  }
+  if (options.requireScopes !== undefined && options.requireScopes.length > 0) {
+    const scope = stringOf(body.scope);
+    const granted = scope === null ? [] : scope.split(/\s+/);
+    const missing = options.requireScopes.filter((required) => !granted.includes(required));
+    if (missing.length > 0) {
+      throw new TumblrError(
+        'token_error',
+        `Tumblr ${request} did not grant the required scopes (${missing.join(', ')}).`,
+        502,
+      );
+    }
+  }
   return {
     accessToken,
     refreshToken,

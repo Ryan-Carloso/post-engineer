@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
-import { FacebookError, InstagramApiError } from '@/lib/errors';
+import { FacebookError, InstagramApiError, TumblrError } from '@/lib/errors';
 import { classifyUploadAccountError } from '@/lib/upload/account-error';
 import {
   PROVIDER_ERROR_CATALOGS,
@@ -117,5 +117,12 @@ describe('classifyProviderError', () => {
   it('does not treat the letters MB inside a word as a file-size limit', () => {
     expect(classifyProviderError({ message: 'Rumble upload failed', status: 400 }).code).toBe('publish_rejected');
     expect(classifyProviderError({ message: 'request number 42 failed', status: 400 }).code).toBe('publish_rejected');
+  });
+
+  it('keeps Tumblr invalid_client out of the auth catalog so it never marks the account broken', () => {
+    expect(PROVIDER_ERROR_CATALOGS.tumblr.auth).not.toContain('invalid_client');
+    expect(
+      classifyUploadAccountError(new TumblrError('invalid_client', 'Tumblr rejected the app client credentials.', 502)).errorCode,
+    ).toBe('publish_rejected');
   });
 });

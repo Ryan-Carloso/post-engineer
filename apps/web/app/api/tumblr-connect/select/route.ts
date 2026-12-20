@@ -10,6 +10,9 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { consumeTumblrPendingState, readTumblrPendingSelection, type TumblrPendingSelection } from '@/lib/tumblr-pending';
 import { fetchTumblrBlogInfo, type TumblrBlog } from '@/lib/tumblr';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
+import { isServerMisconfig } from '@/lib/account-break';
+import { TumblrError } from '@/lib/errors';
 import { upsertSocialAccount, type SocialTokenPayload } from '@/lib/social-accounts';
 
 const ROUTE = 'POST /api/tumblr-connect/select';
@@ -62,6 +65,18 @@ interface ResolvedSelection {
   blog: TumblrBlog;
 }
 
+async function reportConnectFailure(error: unknown, userId: string): Promise<void> {
+  if (isServerMisconfig(error)) return;
+  await reportProfileFetchFailed('tumblr', 'connect', error, userId);
+}
+
+function verifiedBlogOf(blog: TumblrBlog): TumblrBlog | null {
+  const name = normalizeTumblrBlogName(blog.name);
+  const identifier = blog.identifier.trim();
+  if (name === null || identifier === '') return null;
+  return { ...blog, identifier, name };
+}
+
 async function resolveSelection(
   supabase: ReturnType<typeof createSupabaseServiceClient>,
   state: string,
@@ -72,14 +87,18 @@ async function resolveSelection(
   if (selection === null) return selectionExpired();
   const selected = selection.blogs.find((blog) => blog.identifier === blogIdentifier);
   if (selected === undefined) return blogNotAvailable();
+  if (normalizeTumblrBlogName(selected.name) === null) return blogNotAvailable();
   const accessToken = selection.tokens.access_token;
   if (typeof accessToken !== 'string' || accessToken === '') return selectionExpired();
   try {
-    const blog = await fetchTumblrBlogInfo(selected.identifier, accessToken);
+    const blog = verifiedBlogOf(await fetchTumblrBlogInfo(selected.identifier, accessToken));
+    if (blog === null) {
+      throw new TumblrError('api_error', 'Tumblr did not return a valid blog name for the selected blog.', 502);
+    }
     return { selection, accessToken, blog };
   } catch (error) {
     logger.warn('[tumblr-connect/select] blog validation failed', { error: error instanceof Error ? error.message : 'unknown' });
-    await reportProfileFetchFailed('tumblr', 'connect', error, userId);
+    await reportConnectFailure(error, userId);
     return apiErrorResponse(502, errorMessage(ERROR_CODES.TUMBLR_BLOG_CONNECT_FAILED), {
       route: ROUTE,
       code: ERROR_CODES.TUMBLR_BLOG_CONNECT_FAILED,
@@ -88,7 +107,7 @@ async function resolveSelection(
 }
 
 function providerAccountIdOf(blog: TumblrBlog): string {
-  return blog.uuid !== undefined && blog.uuid !== '' ? blog.uuid : blog.name;
+  return blog.uuid !== undefined && blog.uuid.trim() !== '' ? blog.uuid.trim() : blog.name;
 }
 
 function accountNameOf(blog: TumblrBlog): string {
@@ -134,8 +153,6 @@ async function connectSelectedBlog(
 ): Promise<NextResponse> {
   const resolved = await resolveSelection(supabase, state, userId, blogIdentifier);
   if (resolved instanceof NextResponse) return resolved;
-  const consumed = await consumeTumblrPendingState(supabase, state, userId);
-  if (!consumed) return selectionExpired();
   const { blog, accessToken, selection } = resolved;
   const accountName = accountNameOf(blog);
   const tokenExpiresAt = tokenExpiresAtOf(selection.tokens);
@@ -148,6 +165,8 @@ async function connectSelectedBlog(
     tokens: socialTokensOf(accessToken, selection.tokens, tokenExpiresAt),
     tokenExpiresAt,
   });
+  const consumed = await consumeTumblrPendingState(supabase, state, userId);
+  if (!consumed) return selectionExpired();
   reportProfileFetched('tumblr', 'connect', {
     accountName,
     pictureUrl: blog.avatarUrl,
@@ -184,6 +203,7 @@ async function postHandler(request: NextRequest) {
     return await connectSelectedBlog(supabase, auth.userId, input.state, input.blogIdentifier);
   } catch (error) {
     logger.error('[tumblr-connect/select] failed', error);
+    await reportConnectFailure(error, auth.userId);
     return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), {
       route: ROUTE,
       code: ERROR_CODES.INTERNAL_ERROR,

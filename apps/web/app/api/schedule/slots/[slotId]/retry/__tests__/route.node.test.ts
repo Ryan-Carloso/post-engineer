@@ -70,24 +70,38 @@ const schedule = {
 };
 
 function mockClient(options: { slot?: unknown; schedule?: unknown; rpcResult?: unknown; rpcError?: unknown } = {}) {
-  const chain: Record<string, unknown> = {};
-  Object.assign(chain, {
-    select: vi.fn(() => chain),
-    eq: vi.fn(() => chain),
-    in: vi.fn(() => chain),
-    single: vi.fn(async () => {
-      const slot = 'slot' in options ? options.slot : failedSlot;
-      return slot === null ? { data: null, error: { code: 'PGRST116' } } : { data: slot, error: null };
-    }),
-    maybeSingle: vi.fn(async () => ({ data: 'schedule' in options ? options.schedule : schedule, error: null })),
-    then: (resolve: (value: unknown) => unknown) =>
-      Promise.resolve({ data: [{ provider: 'youtube', provider_account_id: 'UC1' }], error: null }).then(resolve),
+  const from = vi.fn((table: string) => {
+    const chain: Record<string, unknown> = {};
+    Object.assign(chain, {
+      select: vi.fn(() => chain),
+      eq: vi.fn(() => chain),
+      in: vi.fn(() => chain),
+      single: vi.fn(async () => {
+        const slot = 'slot' in options ? options.slot : failedSlot;
+        return slot === null ? { data: null, error: { code: 'PGRST116' } } : { data: slot, error: null };
+      }),
+      maybeSingle: vi.fn(async () => {
+        if (table === 'schedules') {
+          return { data: 'schedule' in options ? options.schedule : schedule, error: null };
+        }
+        if (table === 'video_uploads') {
+          return {
+            data: { declared_content_type: 'video/mp4', detected_content_type: null, size_bytes: 1024 },
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      }),
+      then: (resolve: (value: unknown) => unknown) =>
+        Promise.resolve({ data: [{ provider: 'youtube', provider_account_id: 'UC1' }], error: null }).then(resolve),
+    });
+    return chain;
   });
   const rpc = vi.fn(async (_name: string, _args: Record<string, unknown>) => ({
     data: 'rpcResult' in options ? options.rpcResult : 'ok',
     error: options.rpcError ?? null,
   }));
-  return { from: vi.fn(() => chain), rpc };
+  return { from, rpc };
 }
 
 function mockAuth(auth: Record<string, unknown>) {

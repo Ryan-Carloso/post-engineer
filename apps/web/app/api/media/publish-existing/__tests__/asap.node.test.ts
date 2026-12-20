@@ -167,7 +167,7 @@ describe('publishHeldMedia', () => {
       return {
         ...ctx,
         input: { ...ctx.input, media: { kind: 'upload', uploadId: 'upload-1' }, publishing: { ...ctx.input.publishing, providers: ['youtube'] } },
-        uploadRow: { id: 'upload-1' } as never,
+        uploadRow: { id: 'upload-1', detected_content_type: 'video/mp4', declared_content_type: 'video/mp4', size_bytes: 1 } as never,
         image: null,
       };
     }

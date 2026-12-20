@@ -269,25 +269,43 @@ describe('PROFILE_SOURCES', () => {
     expect(PROFILE_SOURCES.tumblr.pictureKey).toBe('profilePictureUrl');
   });
 
-  it('tumblr falls back to the provider account id and the blog name when metadata and title are absent', async () => {
+  it('tumblr fails fast instead of falling back to the provider account id when metadata is absent', async () => {
+    await expect(PROFILE_SOURCES.tumblr.fetch(supabase, 'u1', record('tumblr', 'beta'))).rejects.toThrow(
+      'missing its blog identifier',
+    );
+    expect(fetchTumblrBlogInfo).not.toHaveBeenCalled();
+    expect(getSocialAccountTokens).not.toHaveBeenCalled();
+  });
+
+  it('tumblr uses the verified blog name when the title is absent and rejects an invalid blog name', async () => {
     vi.mocked(fetchTumblrBlogInfo).mockResolvedValue({
-      identifier: 'beta',
-      uuid: undefined,
+      identifier: 'beta-uuid',
+      uuid: 'beta-uuid',
       name: 'beta',
       title: null,
       url: null,
       avatarUrl: null,
     });
-    const fetched = await PROFILE_SOURCES.tumblr.fetch(supabase, 'u1', record('tumblr', 'beta'));
-    expect(fetchTumblrBlogInfo).toHaveBeenCalledWith('beta', 'tok');
+    const fetched = await PROFILE_SOURCES.tumblr.fetch(
+      supabase,
+      'u1',
+      record('tumblr', 'beta-uuid', { blogIdentifier: 'beta-uuid' }),
+    );
     expect(fetched.accountName).toBe('beta');
     expect(fetched.pictureUrl).toBeNull();
-    expect(fetched.metadata).toMatchObject({
-      blogIdentifier: 'beta',
-      blogName: 'beta',
-      blogTitle: undefined,
-      profilePictureUrl: undefined,
+    expect(fetched.metadata).toMatchObject({ blogIdentifier: 'beta-uuid', blogName: 'beta' });
+
+    vi.mocked(fetchTumblrBlogInfo).mockResolvedValueOnce({
+      identifier: 'beta-uuid',
+      uuid: 'beta-uuid',
+      name: 'not a hostname',
+      title: null,
+      url: null,
+      avatarUrl: null,
     });
+    await expect(
+      PROFILE_SOURCES.tumblr.fetch(supabase, 'u1', record('tumblr', 'beta-uuid', { blogIdentifier: 'beta-uuid' })),
+    ).rejects.toThrow('valid blog name');
   });
 
   it('rumble never resyncs: there is no profile API, so the stored channel id stands', async () => {

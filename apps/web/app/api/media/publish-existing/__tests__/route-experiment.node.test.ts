@@ -20,7 +20,12 @@ vi.mock('@/lib/videos/upload-slot-reference', async (importOriginal) => ({
 }));
 vi.mock('../media-resolve', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../media-resolve')>()),
-  loadReadyVideoUpload: vi.fn(async () => ({ id: UPLOAD_ID })),
+  loadReadyVideoUpload: vi.fn(async () => ({
+    id: UPLOAD_ID,
+    declared_content_type: 'video/mp4',
+    detected_content_type: 'video/mp4',
+    size_bytes: 3,
+  })),
 }));
 vi.mock('../resolve-accounts', () => ({
   resolvePublishAccounts: vi.fn(async () => ({ accountIds: { youtube: ['UC1'] }, reconnectWarning: null })),
@@ -77,7 +82,12 @@ function fakeSupabase(slotRows: Array<Record<string, unknown>>, slotError: unkno
   const query = (table: string) => {
     const builder: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'in', 'order', 'limit']) builder[method] = vi.fn(() => builder);
-    builder.maybeSingle = vi.fn(async () => ({ data: { ai_label: false }, error: null }));
+    builder.maybeSingle = vi.fn(async () => {
+      if (table === 'video_uploads') {
+        return { data: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 3 }, error: null };
+      }
+      return { data: { ai_label: false }, error: null };
+    });
     const rows: Record<string, unknown[]> = {
       personas: [{ id: PERSONA_ID, user_id: USER_ID }],
       persona_default_accounts: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],

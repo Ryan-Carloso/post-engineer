@@ -5,7 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { PublishPlanError, fieldForPlanError, loadPlanAccountLimits } from '@/lib/publisher/plan';
-import { validateRequiredPublishFields } from '@/lib/publisher/required-fields';
+import { loadUploadMediaFacts, validateRequiredPublishFields } from '@/lib/publisher/required-fields';
 import type { PublishExistingContext } from './context';
 import type { Provider } from './providers-validation';
 import type { PublishExistingRequest } from './schema';
@@ -160,11 +160,14 @@ export async function publishExistingInputPlanFailureAsync(
   accountIds: Record<Provider, string[]>,
   route: string,
 ): Promise<NextResponse | null> {
-  return publishExistingPlanFailureAsync(
-    supabase,
-    inputPlanFields(input, userId, personaId, accountIds),
-    route,
-  );
+  const fields = inputPlanFields(input, userId, personaId, accountIds);
+  if (fields.mediaKind === 'upload') {
+    const uploadFacts = await loadUploadMediaFacts(supabase, fields.mediaRef ?? null);
+    if (uploadFacts === null) return null;
+    fields.mediaContentType = uploadFacts.contentType;
+    fields.mediaSizeBytes = uploadFacts.sizeBytes;
+  }
+  return publishExistingPlanFailureAsync(supabase, fields, route);
 }
 
 function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {

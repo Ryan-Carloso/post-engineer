@@ -66,10 +66,17 @@ describe('Tumblr HTTP error classification', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('classifies a 503 as transient', async () => {
-    const fetchMock = vi.fn(async () => json(503, { meta: { msg: 'Unavailable' } }));
+  it.each([408, 500, 503])('classifies a %i while creating a post as publish_unknown', async (status) => {
+    const fetchMock = vi.fn(async () => json(status, { meta: { msg: 'Unavailable' } }));
     await expect(
       tumblrJson(FETCH_PATH, { method: 'POST' }, fetchMock as unknown as typeof fetch, [], { stage: 'publish', postCreation: true }),
+    ).rejects.toMatchObject({ code: 'publish_unknown', status });
+  });
+
+  it('classifies a 503 outside post creation as transient', async () => {
+    const fetchMock = vi.fn(async () => json(503, { meta: { msg: 'Unavailable' } }));
+    await expect(
+      tumblrJson(FETCH_PATH, { method: 'GET' }, fetchMock as unknown as typeof fetch, [], { stage: 'publish' }),
     ).rejects.toMatchObject({ code: 'transient', status: 503 });
   });
 
@@ -96,7 +103,7 @@ describe('Tumblr HTTP error classification', () => {
       [],
       { stage: 'publish', postCreation: true },
     ).catch((caught: unknown) => caught);
-    expect(error).toMatchObject({ code: 'api_error' });
+    expect(error).toMatchObject({ code: 'publish_unknown' });
     expect((error as Error).message).not.toContain('<');
     expect((error as TumblrError).detail).toBeUndefined();
   });
@@ -139,6 +146,31 @@ describe('Tumblr HTTP error classification', () => {
     expect((error as Error).message).toContain('timed out');
   });
 
+  it('classifies a network failure or timeout while creating a post as publish_unknown', async () => {
+    const timeout = Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    for (const failure of [new TypeError('fetch failed'), timeout]) {
+      const fetchMock = vi.fn(async () => {
+        throw failure;
+      });
+      await expect(
+        tumblrJson(FETCH_PATH, { method: 'POST' }, fetchMock as unknown as typeof fetch, [], {
+          stage: 'publish',
+          postCreation: true,
+        }),
+      ).rejects.toMatchObject({ code: 'publish_unknown', status: 0 });
+    }
+  });
+
+  it('classifies an unreadable 2xx response while creating a post as publish_unknown', async () => {
+    const fetchMock = vi.fn(async () => response(200, 'not json', 'application/json'));
+    await expect(
+      tumblrJson(FETCH_PATH, { method: 'POST' }, fetchMock as unknown as typeof fetch, [], {
+        stage: 'publish',
+        postCreation: true,
+      }),
+    ).rejects.toMatchObject({ code: 'publish_unknown', status: 502 });
+  });
+
   it('scrubs remote provider text and secrets out of outcome detail', async () => {
     const fetchMock = vi.fn(async () =>
       json(400, { meta: { msg: 'bad token secret-token-123 and password=abc' } }),
@@ -172,5 +204,22 @@ describe('Tumblr token endpoint error classification', () => {
     await expect(
       exchangeTumblrCode('code', undefined, { fetchImpl: fetchMock as unknown as typeof fetch }),
     ).rejects.toMatchObject({ code: 'transient', status: 503 });
+  });
+
+  it.each([401, 403])('reports a %i invalid_client as a 502 server misconfiguration', async (status) => {
+    const fetchMock = vi.fn(async () => json(status, { error: 'invalid_client' }));
+    await expect(
+      exchangeTumblrCode('code', undefined, { fetchImpl: fetchMock as unknown as typeof fetch }),
+    ).rejects.toMatchObject({ code: 'invalid_client', status: 502 });
+  });
+
+  it.each([
+    [400, 400],
+    [403, 502],
+  ])('reports a %i invalid_scope as a token_error (status %i), not a credential rejection', async (status, expected) => {
+    const fetchMock = vi.fn(async () => json(status, { error: 'invalid_scope' }));
+    await expect(
+      exchangeTumblrCode('code', undefined, { fetchImpl: fetchMock as unknown as typeof fetch }),
+    ).rejects.toMatchObject({ code: 'token_error', status: expected });
   });
 });

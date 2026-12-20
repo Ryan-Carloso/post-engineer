@@ -154,6 +154,9 @@ function normalizedResultOf(
   const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
   attachResultStrings(item, result);
   if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
+    result.retryAfterSeconds = item.retryAfterSeconds;
+  }
   const warnings = narrowFirstCommentWarnings(item.warnings);
   if (warnings.length > 0) result.warnings = warnings;
   return result;

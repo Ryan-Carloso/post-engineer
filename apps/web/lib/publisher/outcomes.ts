@@ -118,6 +118,7 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   delete outcome.nextEventAt;
   delete outcome.pendingRemote;
   delete outcome.detail;
+  delete outcome.retryAfterSeconds;
 }
 
 export interface InProgressWait {
@@ -149,6 +150,7 @@ function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date
   outcome.retryAt = retryAt.toISOString();
   stampRetryEvent(outcome, retryAt.toISOString());
   delete outcome.detail;
+  delete outcome.retryAfterSeconds;
 }
 
 export function processingOutcome(outcome: AccountOutcome, remote: PendingRemote, now: Date): void {
@@ -186,17 +188,30 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     delete outcome.pendingRemote;
     delete outcome.uploadState;
     delete outcome.detail;
+    delete outcome.retryAfterSeconds;
   }
 }
 
-export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
+export function failOutcome(
+  outcome: AccountOutcome,
+  message: string,
+  errorCode: string | null,
+  now: Date,
+  retryAfterSeconds?: number,
+): void {
   delete outcome.uploadState;
   delete outcome.detail;
+  if (typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
+    outcome.retryAfterSeconds = retryAfterSeconds;
+  } else {
+    delete outcome.retryAfterSeconds;
+  }
   outcome.error = scrubErrorText(message, 200);
   if (errorCode === 'publish_in_progress') {
     const wait = inProgressWait(outcome.inProgressWaitSeconds ?? 0);
     if (wait.exhausted) {
       delete outcome.pendingRemote;
+      delete outcome.retryAfterSeconds;
       outcome.requiresUser = true;
       outcome.status = 'failed';
       outcome.code = 'publish_unknown';
@@ -216,10 +231,11 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
     stampRetryEvent(outcome, retryAt);
     return;
   }
-  const decision = decidePublishRetry(errorCode, attemptsOf(outcome));
+  const decision = decidePublishRetry(errorCode, attemptsOf(outcome), outcome.retryAfterSeconds);
   outcome.requiresUser = decision.requiresUser;
   if (decision.action === 'fail') {
     delete outcome.pendingRemote;
+    delete outcome.retryAfterSeconds;
     outcome.status = 'failed';
     outcome.code = decision.code;
     outcome.notice = actionSentence(outcome.provider, decision.code, decision.exhausted);
@@ -247,6 +263,7 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   outcome.retryAt = null;
   delete outcome.nextEventAt;
   delete outcome.detail;
+  delete outcome.retryAfterSeconds;
   for (const name of LINK_FIELDS) {
     const value = source[name];
     if (typeof value === 'string' && value !== '') outcome[name] = value;

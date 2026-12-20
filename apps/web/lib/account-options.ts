@@ -1,4 +1,5 @@
 import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   youtube: 'YouTube',
@@ -112,7 +113,9 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   },
   tumblr: (account) => {
     if (account.provider !== 'tumblr') throw new Error(`accountOption: tumblr builder got a ${account.provider} account`);
-    return { id: account.providerAccountId, provider: 'tumblr', label: account.blogName ?? account.accountName ?? account.providerAccountId };
+    const blogName = normalizeTumblrBlogName(account.blogName);
+    if (blogName === null) throw new Error('accountOption: tumblr account is missing a valid blog name');
+    return { id: account.providerAccountId, provider: 'tumblr', label: blogName };
   },
 };
 

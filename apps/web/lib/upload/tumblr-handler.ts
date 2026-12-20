@@ -9,6 +9,7 @@ import {
   assertTumblrMediaAllowed,
   assertTumblrTextAllowed,
   createTumblrPost,
+  normalizeTumblrBlogName,
   type TumblrPostMedia,
 } from '@/lib/tumblr';
 import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
@@ -57,17 +58,26 @@ async function readFormMedia(formData: FormData): Promise<TumblrFormMedia | Tumb
 }
 
 function blogIdentityOf(
-  account: { providerAccountId: string; accountMetadata: Record<string, unknown> },
+  account: { accountMetadata: Record<string, unknown> },
 ): { blogIdentifier: string; blogName: string } {
   const metadata = account.accountMetadata;
   const blogIdentifier =
-    typeof metadata.blogIdentifier === 'string' && metadata.blogIdentifier.trim() !== ''
-      ? metadata.blogIdentifier.trim()
-      : account.providerAccountId;
-  const blogName =
-    typeof metadata.blogName === 'string' && metadata.blogName.trim() !== ''
-      ? metadata.blogName.trim()
-      : account.providerAccountId;
+    typeof metadata.blogIdentifier === 'string' ? metadata.blogIdentifier.trim() : '';
+  if (blogIdentifier === '') {
+    throw new TumblrError(
+      'unauthorized',
+      'Tumblr account is missing its blog identifier. Reconnect the blog.',
+      401,
+    );
+  }
+  const blogName = normalizeTumblrBlogName(metadata.blogName);
+  if (blogName === null) {
+    throw new TumblrError(
+      'unauthorized',
+      'Tumblr account is missing a valid blog name. Reconnect the blog.',
+      401,
+    );
+  }
   return { blogIdentifier, blogName };
 }
 
@@ -115,7 +125,9 @@ async function publishOne(input: {
     created = await attempt();
   } catch (error) {
     if (!(error instanceof TumblrError) || error.status !== 401) throw error;
+    const failedToken = accessToken;
     const refreshResult = await refreshAccountTokenNow(initial.account.id);
+    if (refreshResult === 'unauthorized') throw error;
     if (refreshResult === 'failed') {
       throw new TumblrError(
         'transient',
@@ -123,10 +135,20 @@ async function publishOne(input: {
         503,
       );
     }
-    if (refreshResult === 'unauthorized') throw error;
     fresh = await getFreshSocialAccountTokens(supabase, ownerUserId, 'tumblr', accountId);
-    accessToken = fresh.tokens.access_token;
-    if (typeof accessToken !== 'string' || accessToken === '') throw error;
+    const refreshedToken = fresh.tokens.access_token;
+    if (
+      typeof refreshedToken !== 'string' ||
+      refreshedToken === '' ||
+      refreshedToken === failedToken
+    ) {
+      throw new TumblrError(
+        'transient',
+        'Tumblr token refresh did not provide a new access token. Try again shortly.',
+        503,
+      );
+    }
+    accessToken = refreshedToken;
     created = await attempt();
   }
 
@@ -137,6 +159,41 @@ async function publishOne(input: {
     postId: created.id,
     permalink: created.url,
   };
+}
+
+function retryAfterSecondsOf(error: unknown): number | undefined {
+  return error instanceof TumblrError && typeof error.retryAfterSeconds === 'number'
+    ? error.retryAfterSeconds
+    : undefined;
+}
+
+function failedResult(accountId: string, error: unknown): ContentUploadAccountResult {
+  const classified = classifyUploadAccountError(error);
+  const detail = detailOf(error);
+  const retryAfterSeconds = retryAfterSecondsOf(error);
+  return {
+    accountId,
+    success: false,
+    error: classified.error,
+    errorCode: classified.errorCode,
+    ...(detail === undefined ? {} : { detail }),
+    ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+  };
+}
+
+async function publishAccount(input: {
+  ownerUserId: string;
+  accountId: string;
+  text: string;
+  media: TumblrFormMedia;
+  signal?: AbortSignal;
+}): Promise<ContentUploadAccountResult> {
+  try {
+    return await publishOne(input);
+  } catch (error) {
+    reportAccountUnauthorized('tumblr', input.accountId, input.ownerUserId, error);
+    return failedResult(input.accountId, error);
+  }
 }
 
 export async function handleTumblrUpload(
@@ -162,28 +219,15 @@ export async function handleTumblrUpload(
 
   const results: ContentUploadAccountResult[] = [];
   for (const accountId of accountIds) {
-    try {
-      results.push(
-        await publishOne({
-          ownerUserId,
-          accountId,
-          text,
-          media,
-          ...(signal === undefined ? {} : { signal }),
-        }),
-      );
-    } catch (error) {
-      reportAccountUnauthorized('tumblr', accountId, ownerUserId, error);
-      const classified = classifyUploadAccountError(error);
-      const detail = detailOf(error);
-      results.push({
+    results.push(
+      await publishAccount({
+        ownerUserId,
         accountId,
-        success: false,
-        error: classified.error,
-        errorCode: classified.errorCode,
-        ...(detail === undefined ? {} : { detail }),
-      });
-    }
+        text,
+        media,
+        ...(signal === undefined ? {} : { signal }),
+      }),
+    );
   }
   return { success: results.some((result) => result.success), results };
 }

@@ -166,7 +166,13 @@ export async function runDispatchBackfill(deps: BackfillDeps, options: BackfillO
     read('tokens', 'social_accounts', 'id, provider, token_expires_at', (query) =>
       query.in('provider', [...TOKEN_REFRESH_PROVIDERS]).eq('needs_reconnect', false).not('token_expires_at', 'is', null),
     ),
-    (row) => syncTokenAlarmWith(deps, String(row.id), text(row, 'token_expires_at'), text(row, 'provider')),
+    (row) => {
+      const provider = text(row, 'provider');
+      if (provider === null) {
+        return Promise.reject(new Error(`tokens backfill row ${String(row.id)} is missing its provider`));
+      }
+      return syncTokenAlarmWith(deps, String(row.id), text(row, 'token_expires_at'), provider);
+    },
   );
   const metrics = await runMetrics(deps, options);
   return { slots, uploads, slotImages, tokens, metrics };

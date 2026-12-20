@@ -11,7 +11,7 @@ import { refreshTokenIfNeeded } from '@/lib/social-token-refresh-deps';
 export function expiresWithinRefreshWindow(tokenExpiresAt: string | null, now: number, provider?: string | null): boolean {
   if (tokenExpiresAt === null) return false;
   const expires = Date.parse(tokenExpiresAt);
-  return Number.isFinite(expires) && expires > now && expires < now + tokenRefreshWindowMs(provider);
+  return Number.isFinite(expires) && expires < now + tokenRefreshWindowMs(provider);
 }
 
 async function refreshedInPlace(accountId: string, provider: TokenRefreshProvider): Promise<boolean> {

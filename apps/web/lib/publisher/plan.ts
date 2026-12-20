@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PUBLISH_ACCOUNT_FIELDS, SOCIAL_PROVIDERS, isSocialProvider, providerAcceptsMediaKind, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES, isImageUploadContentType } from '@/lib/contracts/videos';
-import { accountPublishLimitsOf, loadAccountPublishLimits, type AccountPublishLimits } from '@/lib/publisher/account-limits';
+import { accountLimitKey, accountPublishLimitsOf, loadAccountPublishLimits, type AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { truncateBlueskyCaption } from '@/lib/bluesky';
 import { FACEBOOK_TEXT_MAX_CHARS } from '@/lib/facebook';
 import { PINTEREST_DESCRIPTION_MAX_CHARS, PINTEREST_TITLE_MAX_CHARS } from '@/lib/pinterest';
@@ -98,7 +98,7 @@ function productMediaLimit(kind: ProviderMediaKind): number {
   return kind === 'image' ? MAX_IMAGE_UPLOAD_BYTES : MAX_VIDEO_UPLOAD_BYTES;
 }
 
-function validateMediaContentType(provider: string, media: PublishPlanMedia): ProviderMediaKind | null {
+function validateMediaContentType(provider: string, media: PublishPlanMedia): ProviderMediaKind {
   const trimmedContentType = media.contentType?.trim();
   const contentType = trimmedContentType === undefined ? '' : trimmedContentType;
   if (contentType !== '' && !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
@@ -111,6 +111,9 @@ function validateMediaContentType(provider: string, media: PublishPlanMedia): Pr
     }
     return fromType;
   }
+  if (media.kind === null) {
+    throw new PublishPlanError(`${provider} publish media is missing its kind or content type`);
+  }
   return media.kind;
 }
 
@@ -118,7 +121,6 @@ function validateProviderMedia(provider: SocialProvider, ctx: PlanContext): void
   const media = ctx.media;
   if (media === null) return;
   const kind = validateMediaContentType(provider, media);
-  if (kind === null) return;
   if (!providerAcceptsMediaKind(provider, kind)) {
     throw new PublishPlanError(`${provider} publish does not accept ${kind} media`);
   }
@@ -135,7 +137,7 @@ function validateProviderMedia(provider: SocialProvider, ctx: PlanContext): void
 function validateAccountLimits(provider: SocialProvider, ctx: PlanContext): void {
   const mediaKind = ctx.media === null ? null : validateMediaContentType(provider, ctx.media);
   for (const accountId of new Set(ctx.accountIds)) {
-    const limits = ctx.accountLimits[`${provider}:${accountId}`] ?? accountPublishLimitsOf(null);
+    const limits = ctx.accountLimits[accountLimitKey(provider, accountId)] ?? accountPublishLimitsOf(null);
     if (limits.maxTextChars !== null && ctx.copy.length > limits.maxTextChars) {
       throw new PublishPlanError(
         `${provider} publish text exceeds the ${limits.maxTextChars}-character limit for account ${accountId}`,
@@ -291,7 +293,7 @@ export async function loadPlanAccountLimits(
     const ids = schedule.accountIds[provider];
     if (ids === undefined || ids === null || ids.length === 0) continue;
     const loaded = await loadAccountPublishLimits({ supabase, userId, provider, accountIds: ids });
-    for (const [accountId, value] of Object.entries(loaded)) limits[`${provider}:${accountId}`] = value;
+    for (const [accountId, value] of Object.entries(loaded)) limits[accountLimitKey(provider, accountId)] = value;
   }
   return limits;
 }

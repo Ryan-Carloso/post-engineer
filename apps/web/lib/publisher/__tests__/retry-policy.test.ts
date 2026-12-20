@@ -41,6 +41,22 @@ describe('decidePublishRetry', () => {
     });
   });
 
+  it('waits for the provider Retry-After on an upload limit when it is later than the scheduled delay', () => {
+    expect(decidePublishRetry('upload_limit', 1, 90_000)).toMatchObject({
+      action: 'later',
+      delaySeconds: 90_000,
+      code: 'upload_limit',
+    });
+    expect(decidePublishRetry('upload_limit', 1, 60).delaySeconds).toBe(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0]);
+    expect(decidePublishRetry('upload_limit', 1, UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0] + 0.5).delaySeconds).toBe(
+      UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0] + 1,
+    );
+    for (const invalid of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(decidePublishRetry('upload_limit', 1, invalid).delaySeconds).toBe(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0]);
+    }
+    expect(decidePublishRetry('upload_limit', MAX_PUBLISH_ATTEMPTS, 90_000).action).toBe('fail');
+  });
+
   it('does not retry auth failures or permanent content rejections', () => {
     for (const code of [
       'token_expired',

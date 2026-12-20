@@ -136,7 +136,13 @@ function finishOutcome(
   }
   const source = target === undefined ? {} : target.source;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
-  failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, context.now);
+  failOutcome(
+    outcome,
+    message,
+    typeof source.errorCode === 'string' ? source.errorCode : null,
+    context.now,
+    typeof source.retryAfterSeconds === 'number' ? source.retryAfterSeconds : undefined,
+  );
   if (typeof source.detail === 'string' && source.detail !== '') {
     outcome.detail = scrubErrorText(source.detail, 500);
   }

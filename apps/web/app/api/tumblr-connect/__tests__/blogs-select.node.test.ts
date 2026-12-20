@@ -53,6 +53,7 @@ import { GET as blogsGET } from '@/app/api/tumblr-connect/blogs/route';
 import { POST as selectPOST } from '@/app/api/tumblr-connect/select/route';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { RATE_LIMITS } from '@/lib/rate-limit';
+import { TumblrError } from '@/lib/errors';
 
 const USER_ID = 'user-uuid-1';
 const AVATAR = 'https://64.media.tumblr.com/avatar.jpg';
@@ -261,6 +262,7 @@ describe('POST /api/tumblr-connect/select', () => {
     expect(nonJson.status).toBe(400);
     expect(await nonJson.json()).toMatchObject({ code: ERROR_CODES.VALIDATION_FAILED, field: 'body' });
     expect(h.readTumblrPendingSelection).not.toHaveBeenCalled();
+    expect(h.reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
   it('returns 410 when the pending selection expired', async () => {
@@ -287,6 +289,24 @@ describe('POST /api/tumblr-connect/select', () => {
     expect(h.fetchTumblrBlogInfo).not.toHaveBeenCalled();
     expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
     expect(h.upsertSocialAccount).not.toHaveBeenCalled();
+    expect(h.reportProfileFetchFailed).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 without fetching or reporting when the selected pending blog has an invalid name', async () => {
+    h.readTumblrPendingSelection.mockResolvedValueOnce({
+      tokens: SELECTION.tokens,
+      blogs: [{ ...BLOGS[0], name: 'not a hostname' }],
+    });
+    const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({
+      success: false,
+      code: ERROR_CODES.TUMBLR_BLOG_NOT_AVAILABLE,
+    });
+    expect(h.fetchTumblrBlogInfo).not.toHaveBeenCalled();
+    expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
+    expect(h.upsertSocialAccount).not.toHaveBeenCalled();
+    expect(h.reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 
   it('returns 410 when the pending tokens carry no access token', async () => {
@@ -321,7 +341,40 @@ describe('POST /api/tumblr-connect/select', () => {
     expect(h.upsertSocialAccount).not.toHaveBeenCalled();
   });
 
-  it('returns 410 when the atomic consume loses the race', async () => {
+  it('returns 502 and reports when the fetched blog name is invalid', async () => {
+    h.fetchTumblrBlogInfo.mockResolvedValueOnce({ ...BLOG_INFO, name: 'not a hostname' });
+    const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({
+      success: false,
+      code: ERROR_CODES.TUMBLR_BLOG_CONNECT_FAILED,
+    });
+    const [provider, trigger, reportedError, userId] = h.reportProfileFetchFailed.mock.calls[0] as [
+      string,
+      string,
+      unknown,
+      string,
+    ];
+    expect(provider).toBe('tumblr');
+    expect(trigger).toBe('connect');
+    expect(reportedError).toBeInstanceOf(TumblrError);
+    expect(reportedError).toMatchObject({ code: 'api_error', status: 502 });
+    expect(userId).toBe(USER_ID);
+    expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
+    expect(h.upsertSocialAccount).not.toHaveBeenCalled();
+  });
+
+  it('returns 502 without reporting when Tumblr rejects the app client credentials', async () => {
+    const failure = new TumblrError('invalid_client', 'Tumblr rejected the app client credentials.', 502);
+    h.fetchTumblrBlogInfo.mockRejectedValueOnce(failure);
+    const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
+    expect(res.status).toBe(502);
+    expect(h.reportProfileFetchFailed).not.toHaveBeenCalled();
+    expect(h.consumeTumblrPendingState).not.toHaveBeenCalled();
+    expect(h.upsertSocialAccount).not.toHaveBeenCalled();
+  });
+
+  it('returns 410 when the atomic consume loses the race after the upsert', async () => {
     h.consumeTumblrPendingState.mockResolvedValueOnce(false);
     const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
     expect(res.status).toBe(410);
@@ -334,11 +387,11 @@ describe('POST /api/tumblr-connect/select', () => {
       'state-1',
       USER_ID,
     );
-    expect(h.upsertSocialAccount).not.toHaveBeenCalled();
+    expect(h.upsertSocialAccount).toHaveBeenCalledTimes(1);
     expect(h.reportProfileFetched).not.toHaveBeenCalled();
   });
 
-  it('consumes the state before upserting the Tumblr blog account with UUID and metadata', async () => {
+  it('upserts the Tumblr blog account with UUID and metadata before consuming the state', async () => {
     const order: string[] = [];
     h.readTumblrPendingSelection.mockImplementationOnce(async () => {
       order.push('read');
@@ -358,7 +411,7 @@ describe('POST /api/tumblr-connect/select', () => {
     });
     const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
     expect(res.status).toBe(200);
-    expect(order).toEqual(['read', 'validate', 'consume', 'upsert']);
+    expect(order).toEqual(['read', 'validate', 'upsert', 'consume']);
     expect(h.upsertSocialAccount).toHaveBeenCalledWith(
       { __service: 'tumblr' },
       {
@@ -468,5 +521,14 @@ describe('POST /api/tumblr-connect/select', () => {
       expect.stringContaining('[tumblr-connect/select] failed'),
       failure,
     );
+    expect(h.reportProfileFetchFailed).toHaveBeenCalledWith('tumblr', 'connect', failure, USER_ID);
+  });
+
+  it('returns 500 without reporting when the outer failure is an invalid_client misconfiguration', async () => {
+    const failure = new TumblrError('invalid_client', 'Tumblr rejected the app client credentials.', 502);
+    h.upsertSocialAccount.mockRejectedValueOnce(failure);
+    const res = await selectPOST(selectRequest({ state: 'state-1', blogIdentifier: 'uuid-1' }));
+    expect(res.status).toBe(500);
+    expect(h.reportProfileFetchFailed).not.toHaveBeenCalled();
   });
 });

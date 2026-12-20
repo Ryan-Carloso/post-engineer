@@ -11,8 +11,9 @@ export function hasRefreshableToken(provider: string): boolean {
 }
 
 export function tokenAlarmAt(expiresAt: Date, now: Date, after: Date | null, provider: string): Date | null {
-  if (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= now.getTime()) return null;
+  if (Number.isNaN(expiresAt.getTime())) return null;
   const floor = after === null ? now.getTime() : Math.max(now.getTime(), after.getTime() + 1);
+  if (expiresAt.getTime() <= now.getTime()) return new Date(floor);
   return new Date(Math.max(expiresAt.getTime() - tokenRefreshWindowMs(provider), floor));
 }
 

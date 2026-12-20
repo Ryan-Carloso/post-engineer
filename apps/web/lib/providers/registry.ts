@@ -2,6 +2,7 @@ import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
 
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
 
@@ -380,8 +381,11 @@ const tumblrDef: ProviderDef<true> = {
   supportsOAuthCallback: true,
   toPublicAccount(record) {
     const metadata = record.accountMetadata;
-    const blogName = asOptionalString(metadata.blogName) ?? record.accountName ?? record.providerAccountId;
-    const blogIdentifier = asOptionalString(metadata.blogIdentifier) ?? record.providerAccountId;
+    const blogName = normalizeTumblrBlogName(metadata.blogName);
+    const blogIdentifier = asOptionalString(metadata.blogIdentifier)?.trim() ?? '';
+    if (blogName === null || blogIdentifier === '') {
+      throw new Error('Tumblr account is missing verified blog metadata. Reconnect the blog.');
+    }
     return {
       provider: 'tumblr',
       recordId: record.id,

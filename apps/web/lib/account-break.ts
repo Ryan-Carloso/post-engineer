@@ -32,10 +32,11 @@ export function httpStatusOf(error: unknown): number | undefined {
   );
 }
 
-const TUMBLR_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token', 'revoked', 'invalid_client']);
+const TUMBLR_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token', 'revoked']);
 
 export function isUnauthorizedError(error: unknown): boolean {
   if (error instanceof TumblrError) {
+    if (error.code === 'invalid_client') return false;
     return TUMBLR_CREDENTIAL_CODES.has(error.code) || error.status === 401 || error.status === 403;
   }
   if (httpStatusOf(error) === 401) return true;
@@ -73,12 +74,13 @@ function errorText(error: unknown): string {
 }
 
 export function isServerMisconfig(error: unknown): boolean {
+  if (error instanceof TumblrError && error.code === 'invalid_client') return true;
   return KEY_MISCONFIG.test(errorText(error));
 }
 
 export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
   const message = errorText(error);
-  if (KEY_MISCONFIG.test(message)) return null;
+  if (isServerMisconfig(error)) return null;
   if (ACCOUNT_SUSPENDED.test(message)) return 'account_suspended';
   if (INSUFFICIENT_SCOPES.test(message)) return 'insufficient_scopes';
   if (isNamedCode(error, 'BlueskyError', 'email_not_verified')) return 'email_not_verified';

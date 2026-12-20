@@ -15,6 +15,7 @@ export interface AccountOutcome {
   notice: string | null;
   error: string | null;
   detail?: string;
+  retryAfterSeconds?: number;
   retryAt: string | null;
   inProgressWaitSeconds?: number;
   dayRetryUsed?: boolean;
@@ -114,6 +115,9 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
 
 function attachOutcomeExtras(outcome: AccountOutcome, item: Record<string, unknown>): void {
   if (typeof item.detail === 'string' && item.detail !== '') outcome.detail = item.detail;
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
+    outcome.retryAfterSeconds = item.retryAfterSeconds;
+  }
   if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
   if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
   if (typeof item.permalink === 'string') outcome.permalink = item.permalink;

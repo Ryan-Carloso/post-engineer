@@ -117,11 +117,17 @@ function mockSlotsClient(options: {
     error: options.promptVersionError ?? null,
   }));
   const thumbnailTagsChain = { select: () => ({ in: async () => ({ data: [], error: null }) }) };
+  const videoUploadsChain = makeChain('video_uploads');
+  (videoUploadsChain as Record<string, unknown>).maybeSingle = vi.fn(async () => ({
+    data: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 1024 },
+    error: null,
+  }));
   const chains: Record<string, unknown> = {
     post_thumbnail_tags: thumbnailTagsChain,
     prompt_versions: promptVersionsChain,
     scheduled_posts: postsChain,
     schedules: schedulesChain,
+    video_uploads: videoUploadsChain,
   };
   const from = vi.fn((table: string) => chains[table] ?? personasChain);
   const rpc = vi.fn(async () => ({

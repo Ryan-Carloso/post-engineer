@@ -25,7 +25,7 @@ interface Calls {
 function builder(result: { data: unknown; error: unknown }) {
   const calls: Calls = {};
   const chain: Record<string, unknown> = {};
-  for (const method of ['select', 'in', 'gt', 'lt', 'order', 'limit', 'update', 'eq']) {
+  for (const method of ['select', 'in', 'gt', 'not', 'lt', 'order', 'limit', 'update', 'eq']) {
     chain[method] = (...args: unknown[]) => {
       (calls[method] ??= []).push(args);
       return chain;
@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 describe('createTokenRefreshStore.listExpiring', () => {
-  it('reads only the given providers with a token expiring inside the window, soonest first', async () => {
+  it('reads only the given providers with a token expiring inside the window, expired included, soonest first', async () => {
     const { chain, calls } = builder({ data: [row], error: null });
     const { supabase, from } = client(chain);
 
@@ -66,7 +66,7 @@ describe('createTokenRefreshStore.listExpiring', () => {
 
     expect(from).toHaveBeenCalledWith('social_accounts');
     expect(calls.in).toEqual([['provider', ['instagram', 'threads']]]);
-    expect(calls.gt).toEqual([['token_expires_at', after.toISOString()]]);
+    expect(calls.gt).toBeUndefined();
     expect(calls.lt).toEqual([['token_expires_at', before.toISOString()]]);
     expect(calls.order).toEqual([
       ['token_expires_at', { ascending: true }],

@@ -41,7 +41,27 @@ export type PublishRetryDecision =
   | { action: 'backoff' | 'later'; delaySeconds: number; code: string; requiresUser: false; exhausted: false }
   | { action: 'fail'; delaySeconds: null; code: string; requiresUser: boolean; exhausted: boolean };
 
-export function decidePublishRetry(errorCode: string | null, attempts: number): PublishRetryDecision {
+function retryDelay(
+  disposition: FailureDisposition,
+  attempts: number,
+  retryAfterSeconds: number | undefined,
+): number | null {
+  if (disposition.retry === 'later') {
+    const delay = delayAt(UPLOAD_LIMIT_RETRY_DELAY_SECONDS, attempts);
+    if (delay === null) return null;
+    if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
+      return delay;
+    }
+    return Math.max(delay, Math.ceil(retryAfterSeconds));
+  }
+  return delayAt(PUBLISH_RETRY_DELAY_SECONDS, attempts);
+}
+
+export function decidePublishRetry(
+  errorCode: string | null,
+  attempts: number,
+  retryAfterSeconds?: number,
+): PublishRetryDecision {
   const disposition = failureDisposition(errorCode);
   if (disposition.retry === 'none') {
     return {
@@ -52,9 +72,7 @@ export function decidePublishRetry(errorCode: string | null, attempts: number): 
       exhausted: false,
     };
   }
-  const delay = disposition.retry === 'later'
-    ? delayAt(UPLOAD_LIMIT_RETRY_DELAY_SECONDS, attempts)
-    : delayAt(PUBLISH_RETRY_DELAY_SECONDS, attempts);
+  const delay = retryDelay(disposition, attempts, retryAfterSeconds);
   if (delay === null) {
     const code = disposition.retry === 'later' ? 'upload_limit' : 'retries_exhausted';
     return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };

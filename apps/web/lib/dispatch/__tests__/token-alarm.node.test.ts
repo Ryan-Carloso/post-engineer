@@ -24,9 +24,13 @@ describe('tokenAlarmAt', () => {
     expect(tokenAlarmAt(EXPIRES, NOW, null, 'instagram')).toEqual(DUE);
   });
 
-  it('is now for a token already inside the window, and never for an expired token', () => {
+  it('is now for a token already inside the window or already expired, never after a rearm fire', () => {
     expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, null, 'instagram')).toEqual(NOW);
-    expect(tokenAlarmAt(NOW, NOW, null, 'instagram')).toBeNull();
+    expect(tokenAlarmAt(NOW, NOW, null, 'instagram')).toEqual(NOW);
+    expect(tokenAlarmAt(new Date(NOW.getTime() - DAY), NOW, null, 'instagram')).toEqual(NOW);
+    expect(tokenAlarmAt(new Date(NOW.getTime() - DAY), NOW, NOW, 'instagram')).toEqual(
+      new Date(NOW.getTime() + 1),
+    );
   });
 
   it('is always after the fire that re-arms it, so the Worker accepts the higher version', () => {
@@ -56,11 +60,12 @@ describe('syncTokenAlarmWith', () => {
     expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, due, due.getTime());
   });
 
-  it('sets nothing for a token without expiry or already expired', async () => {
+  it('sets nothing for a token without expiry, and arms an already expired token for now', async () => {
     const h = alarmHarness({}, { now: NOW });
     expect(await syncTokenAlarmWith(h.deps, ACCOUNT, null, 'instagram')).toBe('none');
-    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, new Date(NOW.getTime() - 1), 'instagram')).toBe('none');
     expect(h.wakeup.set).not.toHaveBeenCalled();
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, new Date(NOW.getTime() - 1), 'instagram')).toBe('scheduled');
+    expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, NOW, NOW.getTime());
   });
 
   it('logs and answers failed when the Worker is down', async () => {

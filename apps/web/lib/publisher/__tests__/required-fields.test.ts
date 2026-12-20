@@ -26,16 +26,28 @@ const scheduleRow = {
   pinterest_board_id: null,
 };
 
-function boundClient(rows: unknown[], error: unknown = null): SupabaseClient {
-  const chain = {
-    select: () => chain,
-    eq: () => chain,
-    in: async () => ({ data: rows, error }),
-    maybeSingle: async () => ({ data: null, error }),
-    then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
-      Promise.resolve({ data: rows, error }).then(resolve, reject),
+const UPLOAD_FACTS = { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 12 };
+
+function boundClient(
+  rows: unknown[],
+  error: unknown = null,
+  uploadFacts: Record<string, unknown> | null = UPLOAD_FACTS,
+): SupabaseClient {
+  const chainFor = (table: string) => {
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      in: async () => ({ data: rows, error }),
+      maybeSingle: async () => ({
+        data: table === 'video_uploads' ? uploadFacts : null,
+        error,
+      }),
+      then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve({ data: rows, error }).then(resolve, reject),
+    };
+    return chain;
   };
-  return { from: () => chain } as unknown as SupabaseClient;
+  return { from: (table: string) => chainFor(table) } as unknown as SupabaseClient;
 }
 
 describe('publishScheduleFromRow', () => {
@@ -112,9 +124,71 @@ describe('validateRequiredPublishFields', () => {
         boundAccounts: { youtube: ['yt-1'] },
         mediaKind: 'upload',
         mediaRef: 'upload-1',
+        mediaContentType: 'video/mp4',
+        mediaSizeBytes: 12,
         requireMedia: true,
       }),
     ).not.toThrow();
+  });
+
+  it.each([
+    ['missing content type', { mediaContentType: null, mediaSizeBytes: 12 }, 'missing its kind or content type'],
+    ['missing size', { mediaContentType: 'video/mp4', mediaSizeBytes: null }, 'upload media is missing its size'],
+  ])('rejects upload media %s', (_label, overrides, message) => {
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: makeSchedule(),
+        title: 'Porto in one minute',
+        description: 'A short guide',
+        boundAccounts: { youtube: ['yt-1'] },
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        requireMedia: true,
+        ...overrides,
+      }),
+    ).toThrow(message);
+  });
+
+  it('rejects upload media without a content type or with a non-positive size', () => {
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: makeSchedule(),
+        title: 'Porto in one minute',
+        description: 'A short guide',
+        boundAccounts: { youtube: ['yt-1'] },
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        mediaContentType: null,
+        mediaSizeBytes: 12,
+        requireMedia: true,
+      }),
+    ).toThrow('youtube publish media is missing its kind or content type');
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: makeSchedule(),
+        title: 'Porto in one minute',
+        description: 'A short guide',
+        boundAccounts: { youtube: ['yt-1'] },
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        mediaContentType: 'video/mp4',
+        mediaSizeBytes: 0,
+        requireMedia: true,
+      }),
+    ).toThrow('youtube publish media size is invalid');
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: makeSchedule(),
+        title: 'Porto in one minute',
+        description: 'A short guide',
+        boundAccounts: { youtube: ['yt-1'] },
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        mediaContentType: 'video/mp4',
+        mediaSizeBytes: null,
+        requireMedia: true,
+      }),
+    ).toThrow('upload media is missing its size');
   });
 });
 
@@ -134,6 +208,19 @@ describe('validateStoredPublishSlot', () => {
 
   it('accepts a complete stored slot', async () => {
     await expect(validateStoredPublishSlot(boundClient([]), slot, scheduleRow)).resolves.toBeUndefined();
+  });
+
+  it('rejects a stored upload slot whose upload facts are missing', async () => {
+    await expect(validateStoredPublishSlot(boundClient([], null, null), slot, scheduleRow)).rejects.toThrow(
+      'slot upload media facts are missing',
+    );
+    await expect(
+      validateStoredPublishSlot(
+        boundClient([], null, { declared_content_type: null, detected_content_type: null, size_bytes: null }),
+        slot,
+        scheduleRow,
+      ),
+    ).rejects.toThrow();
   });
 });
 

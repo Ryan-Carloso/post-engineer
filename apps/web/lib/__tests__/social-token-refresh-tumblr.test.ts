@@ -121,6 +121,7 @@ describe('Tumblr refresh failure classification', () => {
   it.each([
     ['a 503 server error', new TumblrError('transient', 'Tumblr is unavailable', 503)],
     ['a network failure', new Error('fetch failed: ECONNRESET')],
+    ['an invalid_client app misconfiguration', new TumblrError('invalid_client', 'Tumblr rejected the app client credentials.', 502)],
   ])('does not mark the account for reconnect on %s', async (_label, error) => {
     const candidate = tumblrCandidate();
     const refresher = vi.fn(async () => {
@@ -256,5 +257,78 @@ describe('token refresh single-flight lease', () => {
     expect(saveRefreshed).toHaveBeenCalledTimes(1);
     expect(releaseLease).toHaveBeenCalledTimes(2);
     expect(current.tokens.refresh_token).toBe('refresh-2');
+  });
+
+  it('releases the lease before awaiting the owner alert for a broken account', async () => {
+    const candidate = tumblrCandidate();
+    const order: string[] = [];
+    const error = new TumblrError('invalid_grant', 'Refresh token invalid', 400);
+    const store: TokenRefreshStore = {
+      listExpiring: vi.fn(async (providers) => (providers.includes('tumblr') ? [candidate] : [])),
+      saveRefreshed: vi.fn<TokenRefreshStore['saveRefreshed']>(async () => 'saved'),
+      acquireLease: vi.fn(async () => true),
+      releaseLease: vi.fn(async () => {
+        order.push('release');
+      }),
+    };
+    const reportBroken = vi.fn(async () => {
+      order.push('report');
+    });
+    const deps: TokenRefreshDeps = {
+      store,
+      refreshers: {
+        instagram: vi.fn(async () => ({ accessToken: 'ig', expiresInSeconds: 100 })),
+        threads: vi.fn(async () => ({ accessToken: 'th', expiresInSeconds: 100 })),
+        tumblr: vi.fn(async () => {
+          throw error;
+        }),
+      },
+      isUnauthorized: isUnauthorizedError,
+      reportBroken,
+      rearm: vi.fn(async () => 'scheduled'),
+      track: vi.fn(),
+      logger: { info: vi.fn(), error: vi.fn() },
+      now: () => NOW,
+    };
+
+    expect(await refreshTokenIfNeededWith(deps, 'row-tumblr')).toBe('unauthorized');
+    expect(order).toEqual(['release', 'report']);
+    expect(reportBroken).toHaveBeenCalledWith(candidate, error);
+  });
+
+  it('polls a held lease with capped exponential backoff for 16 attempts', async () => {
+    const candidate = tumblrCandidate();
+    const delays: number[] = [];
+    const acquireLease = vi.fn(async () => false);
+    const logger = { info: vi.fn(), error: vi.fn() };
+    const deps: TokenRefreshDeps = {
+      store: {
+        listExpiring: vi.fn(async (providers) => (providers.includes('tumblr') ? [candidate] : [])),
+        saveRefreshed: vi.fn<TokenRefreshStore['saveRefreshed']>(async () => 'saved'),
+        acquireLease,
+      },
+      refreshers: {
+        instagram: vi.fn(async () => ({ accessToken: 'ig', expiresInSeconds: 100 })),
+        threads: vi.fn(async () => ({ accessToken: 'th', expiresInSeconds: 100 })),
+        tumblr: vi.fn(async () => ({ accessToken: 'new', refreshToken: 'r2', expiresInSeconds: 2_520 })),
+      },
+      isUnauthorized: isUnauthorizedError,
+      reportBroken: vi.fn(async () => undefined),
+      rearm: vi.fn(async () => 'scheduled'),
+      track: vi.fn(),
+      logger,
+      now: () => NOW,
+      wait: async (ms) => {
+        delays.push(ms);
+      },
+    };
+
+    expect(await refreshTokenIfNeededWith(deps, 'row-tumblr')).toBe('skipped');
+    expect(acquireLease).toHaveBeenCalledTimes(16);
+    expect(delays).toEqual([100, 200, 400, 800, 1600, ...Array.from({ length: 10 }, () => 2000)]);
+    expect(logger.info).toHaveBeenCalledWith('[token-refresh] account is being refreshed by another run', {
+      provider: 'tumblr',
+      accountId: 'blog-uuid-1',
+    });
   });
 });

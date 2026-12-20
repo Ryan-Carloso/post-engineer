@@ -79,15 +79,34 @@ export function planMediaFromFields(fields: Pick<RequiredPublishFields, 'mediaKi
   return null;
 }
 
+function isUploadMediaKind(kind: string | null | undefined): boolean {
+  return kind === 'upload' || kind === 'video';
+}
+
 export function validateRequiredPublishFields(fields: RequiredPublishFields): void {
+  if (
+    fields.requireMedia === true &&
+    ((fields.mediaKind !== 'upload' && fields.mediaKind !== 'image') || !fields.mediaRef)
+  ) {
+    throw new PublishPlanError('media is required: attach a video or image upload before publishing');
+  }
   validatePublishPlan(fields.schedule, fields.title ?? '', fields.description ?? '', fields.boundAccounts, {
     tags: fields.youtubeTags ?? null,
     privacy: fields.youtubePrivacy ?? null,
     media: planMediaFromFields(fields),
     accountLimits: fields.accountLimits ?? {},
   });
-  if (fields.requireMedia === true && (fields.mediaKind !== 'upload' && fields.mediaKind !== 'image' || !fields.mediaRef)) {
-    throw new PublishPlanError('media is required: attach a video or image upload before publishing');
+  if (isUploadMediaKind(fields.mediaKind)) {
+    if (typeof fields.mediaContentType !== 'string' || fields.mediaContentType.trim() === '') {
+      throw new PublishPlanError('upload media is missing its content type');
+    }
+    if (
+      typeof fields.mediaSizeBytes !== 'number' ||
+      !Number.isFinite(fields.mediaSizeBytes) ||
+      fields.mediaSizeBytes <= 0
+    ) {
+      throw new PublishPlanError('upload media is missing its size');
+    }
   }
 }
 
@@ -111,29 +130,24 @@ export async function loadPersonaBoundAccounts(
   return bound;
 }
 
-interface UploadMediaFacts {
+export interface UploadMediaFacts {
   contentType: string | null;
   sizeBytes: number | null;
 }
 
-async function loadUploadMediaFacts(
+export async function loadUploadMediaFacts(
   supabase: SupabaseClient,
   mediaRef: string | null,
-): Promise<UploadMediaFacts> {
-  if (mediaRef === null || mediaRef === '') return { contentType: null, sizeBytes: null };
+): Promise<UploadMediaFacts | null> {
+  if (mediaRef === null || mediaRef.trim() === '') return null;
   const { data, error } = await supabase
     .from('video_uploads')
     .select('declared_content_type, detected_content_type, size_bytes')
     .eq('id', mediaRef)
     .maybeSingle();
   if (error) throw new Error(`Failed to load upload media facts: ${error.message}`);
-  if (data === null || typeof data !== 'object') return { contentType: null, sizeBytes: null };
-  const row = data as {
-    declared_content_type?: unknown;
-    detected_content_type?: unknown;
-    size_bytes?: unknown;
-  };
-  return { contentType: uploadContentTypeOf(row), sizeBytes: uploadSizeBytesOf(row) };
+  if (!isRecord(data)) return null;
+  return { contentType: uploadContentTypeOf(data), sizeBytes: uploadSizeBytesOf(data) };
 }
 
 function nonEmptyStringOf(value: unknown): string | null {
@@ -158,10 +172,16 @@ export async function validateStoredPublishSlot(
   const schedule = publishScheduleFromRow(scheduleRow);
   const boundAccounts = schedule.personaId === null ? null : await loadPersonaBoundAccounts(supabase, schedule.personaId);
   const accountLimits = schedule.userId === null ? {} : await loadPlanAccountLimits(supabase, schedule.userId, schedule);
-  const uploadFacts =
-    slot.media_kind === 'upload'
-      ? await loadUploadMediaFacts(supabase, slot.media_ref)
-      : { contentType: slot.media_content_type ?? null, sizeBytes: null };
+  let mediaContentType = slot.media_content_type ?? null;
+  let mediaSizeBytes: number | null = null;
+  if (slot.media_kind === 'upload') {
+    const uploadFacts = await loadUploadMediaFacts(supabase, slot.media_ref);
+    if (uploadFacts === null) {
+      throw new PublishPlanError('slot upload media facts are missing');
+    }
+    mediaContentType = uploadFacts.contentType;
+    mediaSizeBytes = uploadFacts.sizeBytes;
+  }
   validateRequiredPublishFields({
     schedule,
     title: slot.title,
@@ -171,8 +191,8 @@ export async function validateStoredPublishSlot(
     youtubePrivacy: slot.youtube_privacy,
     mediaKind: slot.media_kind,
     mediaRef: slot.media_ref,
-    mediaContentType: uploadFacts.contentType,
-    mediaSizeBytes: uploadFacts.sizeBytes,
+    mediaContentType,
+    mediaSizeBytes,
     accountLimits,
     requireMedia: true,
   });

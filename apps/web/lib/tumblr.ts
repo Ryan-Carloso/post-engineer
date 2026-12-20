@@ -1,5 +1,6 @@
 import { TumblrError } from '@/lib/errors';
 import type { SocialTokenPayload } from '@/lib/social-accounts';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 import {
   MAX_IMAGE_UPLOAD_BYTES,
   MAX_VIDEO_UPLOAD_BYTES,
@@ -20,6 +21,7 @@ export type { TumblrToken } from '@/lib/tumblr-http';
 export const TUMBLR_AUTHORIZE_URL = 'https://www.tumblr.com/oauth2/authorize';
 export const TUMBLR_TOKEN_URL = 'https://api.tumblr.com/v2/oauth2/token';
 export const TUMBLR_SCOPES = ['basic', 'write', 'offline_access'] as const;
+const TUMBLR_REQUIRED_SCOPES = ['write', 'offline_access'] as const;
 export const TUMBLR_TEXT_MAX_CHARS = 4096;
 const TUMBLR_MEDIA_MAX_BYTES = {
   image: MAX_IMAGE_UPLOAD_BYTES,
@@ -131,7 +133,10 @@ export async function exchangeTumblrCode(
     [clientSecret, code],
     { stage: 'token' },
   );
-  return parseTokenResponse(body, 'authorization');
+  return parseTokenResponse(body, 'authorization', {
+    requireRefreshToken: true,
+    requireScopes: TUMBLR_REQUIRED_SCOPES,
+  });
 }
 
 export async function refreshTumblrToken(
@@ -183,10 +188,12 @@ function avatarUrlOf(value: unknown): string | null {
   return null;
 }
 
+export { normalizeTumblrBlogName };
+
 function normalizeBlog(value: unknown): TumblrBlog | null {
   const blog = recordOf(value);
   if (blog === null) return null;
-  const name = stringOf(blog.name);
+  const name = normalizeTumblrBlogName(blog.name);
   if (name === null) return null;
   const uuid = stringOf(blog.uuid) ?? undefined;
   return {
@@ -311,9 +318,9 @@ export function buildTumblrMultipart(
 }
 
 export function tumblrPostUrl(blogName: string | null | undefined, postId: string): string | null {
-  const cleanName = typeof blogName === 'string' ? blogName.trim().replace(/^https?:\/\//i, '').replace(/\.tumblr\.com\/?$/i, '') : '';
+  const cleanName = normalizeTumblrBlogName(blogName);
   const cleanId = postId.trim();
-  if (cleanName === '' || cleanId === '') return null;
+  if (cleanName === null || cleanId === '') return null;
   return `https://${cleanName}.tumblr.com/post/${encodeURIComponent(cleanId)}`;
 }
 
@@ -324,7 +331,23 @@ export async function createTumblrPost(
   if (trimmedText === '' && (input.media === undefined || input.media === null)) {
     throw new TumblrError('content_rejected', 'Tumblr post needs text or media.', 400);
   }
-  const blogPath = encodeURIComponent(input.blogIdentifier);
+  const blogName = normalizeTumblrBlogName(input.blogName);
+  if (blogName === null) {
+    throw new TumblrError(
+      'api_error',
+      'Tumblr blog name is missing or invalid. Reconnect the blog before publishing.',
+      400,
+    );
+  }
+  const blogIdentifier = input.blogIdentifier.trim();
+  if (blogIdentifier === '') {
+    throw new TumblrError(
+      'api_error',
+      'Tumblr blog identifier is missing. Reconnect the blog before publishing.',
+      400,
+    );
+  }
+  const blogPath = encodeURIComponent(blogIdentifier);
   const url = fixedApiUrl(`/v2/blog/${blogPath}/posts`);
   const headers = authHeaders(input.accessToken);
   let init: RequestInit;
@@ -357,11 +380,19 @@ export async function createTumblrPost(
     ? String(rawId)
     : stringOf(rawId);
   if (id === null) {
-    throw new TumblrError('publish_unknown', 'Tumblr created the post but returned no post id. Check the blog before retrying.', 502);
+    throw new TumblrError(
+      'publish_unknown',
+      'Tumblr created the post but returned no post id. Check the blog before retrying.',
+      502,
+    );
   }
-  const postUrl = tumblrPostUrl(input.blogName, id);
+  const postUrl = tumblrPostUrl(blogName, id);
   if (postUrl === null) {
-    throw new TumblrError('api_error', 'Tumblr returned a post id but the blog name is missing.', 502);
+    throw new TumblrError(
+      'publish_unknown',
+      'Tumblr created the post but the blog URL could not be built. Check the blog before retrying.',
+      502,
+    );
   }
   return { id, url: postUrl };
 }

@@ -234,6 +234,10 @@ describe('tumblr-pending', () => {
       [{ identifier: 'a' }],
       [{ identifier: '', name: 'a' }],
       [{ identifier: 'a', name: '' }],
+      [{ identifier: 'a', name: 'not a hostname' }],
+      [{ identifier: 'a', name: 'a.tumblr.com.evil' }],
+      [{ identifier: 'a', name: 'https://alpha.tumblr.com/extra' }],
+      [{ identifier: '   ', name: 'alpha' }],
       [42],
       [{ identifier: 'a', name: 'b' }, null],
     ];
@@ -255,6 +259,20 @@ describe('tumblr-pending', () => {
       );
       await expect(readTumblrPendingBlogs(supabase, 'state-corrupt', 'user-1')).resolves.toBeNull();
     }
+  });
+
+  it('normalizes a valid blog name when reading the pending blogs', async () => {
+    const { supabase } = makeSupabase();
+    await storeTumblrPendingSelection(supabase, {
+      userId: 'user-1',
+      state: 'state-normalize',
+      nonce: 'nonce-1',
+      redirectUri: 'https://app.example/callback',
+      token: token(),
+      blogs: [{ ...BLOGS[0], name: 'https://Alpha.tumblr.com' }],
+    });
+    const blogs = await readTumblrPendingBlogs(supabase, 'state-normalize', 'user-1');
+    expect(blogs?.[0]?.name).toBe('alpha');
   });
 
   it('reads and decrypts tokens with parsed blogs', async () => {

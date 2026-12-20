@@ -20,7 +20,12 @@ vi.mock('@/lib/videos/upload-slot-reference', async (importOriginal) => ({
 }));
 vi.mock('../media-resolve', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../media-resolve')>()),
-  loadReadyVideoUpload: vi.fn(async () => ({ id: UPLOAD_ID })),
+  loadReadyVideoUpload: vi.fn(async () => ({
+    id: UPLOAD_ID,
+    declared_content_type: 'video/mp4',
+    detected_content_type: 'video/mp4',
+    size_bytes: 3,
+  })),
 }));
 vi.mock('../resolve-accounts', () => ({
   resolvePublishAccounts: vi.fn(async () => ({ accountIds: { youtube: ['UC1'] }, reconnectWarning: null })),
@@ -83,7 +88,13 @@ function fakeSupabase(events: string[]) {
     builder.in = vi.fn(() => builder);
     builder.order = vi.fn(() => builder);
     builder.limit = vi.fn(() => builder);
-    builder.maybeSingle = vi.fn(async () => ({ data: maybeSingleData(), error: null }));
+    builder.maybeSingle = vi.fn(async () => ({
+      data:
+        table === 'video_uploads'
+          ? { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 3 }
+          : maybeSingleData(),
+      error: null,
+    }));
     const rows: Record<string, unknown[]> = {
       personas: [{ id: PERSONA_ID, user_id: USER_ID }],
       persona_default_accounts: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],

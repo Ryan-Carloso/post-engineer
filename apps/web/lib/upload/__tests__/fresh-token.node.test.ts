@@ -25,11 +25,11 @@ function stored(token: string, expiresInMs: number | null) {
 beforeEach(() => vi.clearAllMocks());
 
 describe('expiresWithinRefreshWindow', () => {
-  it('is true only for a live token that expires inside the 10-day default window', () => {
+  it('is true for an expired or soon-expiring token and false for one outside the 10-day window', () => {
     const now = Date.parse('2030-01-01T00:00:00.000Z');
     expect(expiresWithinRefreshWindow(new Date(now + 2 * DAY).toISOString(), now)).toBe(true);
     expect(expiresWithinRefreshWindow(new Date(now + 30 * DAY).toISOString(), now)).toBe(false);
-    expect(expiresWithinRefreshWindow(new Date(now - DAY).toISOString(), now)).toBe(false);
+    expect(expiresWithinRefreshWindow(new Date(now - DAY).toISOString(), now)).toBe(true);
     expect(expiresWithinRefreshWindow(null, now)).toBe(false);
   });
 

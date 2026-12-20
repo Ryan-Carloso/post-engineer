@@ -7,6 +7,7 @@ import { decryptTokens, encryptTokens, type EncryptedTokenPayload } from '@/lib/
 import { hashOAuthState } from '@/lib/oauth-connect';
 import type { SocialTokenPayload } from '@/lib/social-accounts';
 import type { TumblrBlog, TumblrToken } from '@/lib/tumblr';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export const TUMBLR_PENDING_TTL_SECONDS = 10 * 60;
 const TUMBLR_PROVIDER = 'tumblr';
@@ -48,9 +49,9 @@ function serializeBlog(blog: TumblrBlog): Record<string, unknown> {
 
 function parseBlog(value: unknown): TumblrBlog | null {
   if (!isRecord(value)) return null;
-  const identifier = nonEmptyString(value.identifier);
-  const name = nonEmptyString(value.name);
-  if (identifier === null || name === null) return null;
+  const identifier = nonEmptyString(value.identifier)?.trim() ?? null;
+  const name = normalizeTumblrBlogName(value.name);
+  if (identifier === null || identifier === '' || name === null) return null;
   const uuid = nullableString(value.uuid);
   const title = nullableString(value.title);
   const url = nullableString(value.url);

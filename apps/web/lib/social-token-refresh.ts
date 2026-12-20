@@ -39,8 +39,9 @@ export function tokenRefreshWindowMs(provider: string | null | undefined): numbe
 
 export const TOKEN_REFRESH_BATCH_LIMIT = 50;
 const TOKEN_REFRESH_LEASE_MS = 60_000;
-const TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS = 8;
+const TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS = 16;
 const TOKEN_REFRESH_LEASE_POLL_MS = 100;
+const TOKEN_REFRESH_LEASE_MAX_POLL_MS = 2_000;
 
 export const TOKEN_REFRESH_FAILED_EVENT = 'social_token_refresh_failed';
 
@@ -93,7 +94,7 @@ export interface TokenRefreshDeps {
   refreshers: Record<TokenRefreshProvider, TokenRefresher>;
   isUnauthorized: (error: unknown) => boolean;
   reportBroken: (candidate: TokenRefreshCandidate, error: unknown) => Promise<void>;
-  rearm: (accountId: string, expiresAt: Date, provider?: TokenRefreshProvider) => Promise<unknown>;
+  rearm: (accountId: string, expiresAt: Date, provider: TokenRefreshProvider) => Promise<unknown>;
   track: (event: string, properties: Record<string, unknown>) => void;
   logger: TokenRefreshLogger;
   now: () => Date;
@@ -155,17 +156,26 @@ function candidateChanged(before: TokenRefreshCandidate, current: TokenRefreshCa
   );
 }
 
+interface RefreshOutcome {
+  result: TokenRefreshResult;
+  broken?: { candidate: TokenRefreshCandidate; error: unknown };
+}
+
+function outcome(result: TokenRefreshResult): RefreshOutcome {
+  return { result };
+}
+
 async function refreshCandidateOnce(
   deps: TokenRefreshDeps,
   candidate: TokenRefreshCandidate,
-): Promise<TokenRefreshResult> {
+): Promise<RefreshOutcome> {
   const accessToken = candidate.tokens.access_token;
   if (typeof accessToken !== 'string' || accessToken === '') {
     deps.logger.error('[token-refresh] stored token has no access_token', null, {
       provider: candidate.provider,
       accountId: candidate.providerAccountId,
     });
-    return 'skipped';
+    return outcome('skipped');
   }
   try {
     const refreshed = validateRefreshed(
@@ -185,10 +195,10 @@ async function refreshCandidateOnce(
         provider: candidate.provider,
         accountId: candidate.providerAccountId,
       });
-      return 'row_changed';
+      return outcome('row_changed');
     }
     await deps.rearm(candidate.id, expiresAt, candidate.provider);
-    return 'refreshed';
+    return outcome('refreshed');
   } catch (error) {
     const unauthorized = deps.isUnauthorized(error);
     deps.logger.error('[token-refresh] refresh failed', error, {
@@ -202,9 +212,8 @@ async function refreshCandidateOnce(
       user_id: candidate.userId,
       unauthorized,
     });
-    if (!unauthorized) return 'failed';
-    await deps.reportBroken(candidate, error);
-    return 'unauthorized';
+    if (!unauthorized) return outcome('failed');
+    return { result: 'unauthorized', broken: { candidate, error } };
   }
 }
 
@@ -236,14 +245,14 @@ async function refreshHeldCandidate(
   initial: TokenRefreshCandidate,
   candidate: TokenRefreshCandidate,
   ownerId: string,
-): Promise<TokenRefreshResult> {
+): Promise<RefreshOutcome> {
   try {
     const fresh = deps.store.getCandidate === undefined
       ? candidate
       : await deps.store.getCandidate(initial.id);
-    if (fresh === null) return 'skipped';
+    if (fresh === null) return outcome('skipped');
     if (candidateChanged(initial, fresh) && !isCandidateDue(fresh, deps.now())) {
-      return alreadyRefreshed(deps, fresh);
+      return outcome(alreadyRefreshed(deps, fresh));
     }
     return await refreshCandidateOnce(deps, fresh);
   } finally {
@@ -262,6 +271,7 @@ async function leaseMissOutcome(
   candidate: TokenRefreshCandidate,
   wait: (ms: number) => Promise<void>,
   lastAttempt: boolean,
+  attempt: number,
 ): Promise<LeaseMiss> {
   const refreshedByOther = deps.store.getCandidate === undefined
     ? null
@@ -274,8 +284,19 @@ async function leaseMissOutcome(
   }
   let nextCandidate = candidate;
   if (refreshedByOther !== null) nextCandidate = refreshedByOther;
-  if (!lastAttempt) await wait(TOKEN_REFRESH_LEASE_POLL_MS);
+  if (!lastAttempt) await wait(leasePollDelay(attempt));
   return { stop: null, candidate: nextCandidate };
+}
+
+async function resolveOutcome(deps: TokenRefreshDeps, pending: RefreshOutcome): Promise<TokenRefreshResult> {
+  if (pending.broken !== undefined) {
+    await deps.reportBroken(pending.broken.candidate, pending.broken.error);
+  }
+  return pending.result;
+}
+
+function leasePollDelay(attempt: number): number {
+  return Math.min(TOKEN_REFRESH_LEASE_POLL_MS * 2 ** attempt, TOKEN_REFRESH_LEASE_MAX_POLL_MS);
 }
 
 async function refreshCandidate(
@@ -283,7 +304,7 @@ async function refreshCandidate(
   initial: TokenRefreshCandidate,
 ): Promise<TokenRefreshResult> {
   if (deps.store.acquireLease === undefined) {
-    return refreshCandidateOnce(deps, initial);
+    return resolveOutcome(deps, await refreshCandidateOnce(deps, initial));
   }
   const ownerId = randomUUID();
   const wait = deps.wait ?? defaultWait;
@@ -295,13 +316,16 @@ async function refreshCandidate(
       deps.now(),
       TOKEN_REFRESH_LEASE_MS,
     );
-    if (acquired) return refreshHeldCandidate(deps, initial, candidate, ownerId);
+    if (acquired) {
+      return resolveOutcome(deps, await refreshHeldCandidate(deps, initial, candidate, ownerId));
+    }
     const miss = await leaseMissOutcome(
       deps,
       initial,
       candidate,
       wait,
       attempt + 1 >= TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS,
+      attempt,
     );
     if (miss.stop !== null) return miss.stop;
     candidate = miss.candidate;

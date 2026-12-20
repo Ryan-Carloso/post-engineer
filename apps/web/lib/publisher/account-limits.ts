@@ -11,6 +11,10 @@ export interface AccountPublishLimits {
   maxVideoBytes: number;
 }
 
+export function accountLimitKey(provider: SocialProvider, accountId: string): string {
+  return `${provider}:${accountId}`;
+}
+
 const DEFAULT_ACCOUNT_PUBLISH_LIMITS: AccountPublishLimits = {
   maxTextChars: null,
   maxImageBytes: MAX_IMAGE_UPLOAD_BYTES,

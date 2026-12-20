@@ -291,6 +291,28 @@ describe('publishSlot', () => {
     expect(JSON.stringify(events)).not.toContain('uploadLimitExceeded');
   });
 
+  it('waits for the provider Retry-After when it is later than the scheduled upload-limit backoff', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        {
+          accountId: 'yt-1',
+          success: false,
+          error: 'rate limited',
+          errorCode: 'upload_limit',
+          retryAfterSeconds: 90_000,
+        },
+      ]),
+    );
+    const { deps, store } = build(publish);
+    const published = await publishSlot(deps, makeSlot());
+
+    expect(published).toBe(false);
+    const expected = new Date(NOW.getTime() + 90_000 * 1000).toISOString();
+    expect(store.updates.at(-1)).toMatchObject({ status: 'publishing', publish_not_before: expected });
+    const outcomes = store.updates.at(-1)?.publish_outcomes;
+    expect(outcomes).toEqual([expect.objectContaining({ retryAt: expected, retryAfterSeconds: 90_000 })]);
+  });
+
   it('fails an upload limit after every attempt without putting the provider body in Discord or the stored error', async () => {
     const limit = 'YouTube upload session failed (HTTP 400: uploadLimitExceeded: The user has exceeded the number of videos they may upload.)';
     const publish = vi.fn<PublishFn>(async () =>
@@ -616,6 +638,7 @@ describe('publishSlot', () => {
     const slot = makeSlot({
       mediaKind: 'image',
       mediaRef: ref,
+      mediaContentType: 'image/jpeg',
       schedule: makeSchedule({ providers: ['bluesky'], accountIds: { ...emptyAccountIds(), bluesky: ['bs-1'] } }),
     });
     const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'bs-1', success: true, postId: 'p' }]));

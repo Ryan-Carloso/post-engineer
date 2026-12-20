@@ -70,8 +70,7 @@ describe('handleTumblrUpload', () => {
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), 'user-1', 'tumblr', 'blog-uuid-1');
   });
 
-  it('accepts a video and falls back to the provider account id when metadata is absent', async () => {
-    vi.mocked(getSocialAccountTokens).mockResolvedValue(stored({ metadata: {} }));
+  it('accepts a video for a verified blog', async () => {
     const result = await handleTumblrUpload(
       formData({ file: new File([new Uint8Array([1, 2, 3])], 'clip.mov', { type: 'video/quicktime' }) }),
       'user-1',
@@ -81,9 +80,25 @@ describe('handleTumblrUpload', () => {
     expect(result.success).toBe(true);
     expect(vi.mocked(createTumblrPost).mock.calls[0][0]).toMatchObject({
       blogIdentifier: 'blog-uuid-1',
-      blogName: 'blog-uuid-1',
+      blogName: 'alpha',
       media: { contentType: 'video/quicktime', filename: 'clip.mov' },
     });
+  });
+
+  it('fails fast instead of falling back to the provider account id when blog metadata is absent', async () => {
+    vi.mocked(getSocialAccountTokens).mockResolvedValue(stored({ metadata: {} }));
+    const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
+    expect(result.results[0]).toMatchObject({ success: false, errorCode: 'token_expired' });
+    expect(String(result.results[0].error)).toContain('missing its blog identifier');
+    expect(createTumblrPost).not.toHaveBeenCalled();
+  });
+
+  it('fails fast when the stored blog name is not a valid hostname label', async () => {
+    vi.mocked(getSocialAccountTokens).mockResolvedValue(stored({ metadata: { blogIdentifier: 'blog-uuid-1', blogName: 'not a name' } }));
+    const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
+    expect(result.results[0]).toMatchObject({ success: false, errorCode: 'token_expired' });
+    expect(String(result.results[0].error)).toContain('valid blog name');
+    expect(createTumblrPost).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -129,13 +144,26 @@ describe('handleTumblrUpload', () => {
   it('does not retry a second 401 after refreshing and flags the account for reconnect', async () => {
     vi.mocked(createTumblrPost).mockRejectedValue(new TumblrError('unauthorized', 'Still rejected', 401));
     vi.mocked(refreshAccountTokenNow).mockResolvedValue('refreshed');
-    vi.mocked(getFreshSocialAccountTokens).mockResolvedValue(stored({ token: 'refreshed-access' }));
+    vi.mocked(getFreshSocialAccountTokens)
+      .mockResolvedValueOnce(stored({ token: 'old-access' }))
+      .mockResolvedValueOnce(stored({ token: 'refreshed-access' }));
 
     const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
 
     expect(result.results[0]).toMatchObject({ success: false, errorCode: 'token_expired' });
     expect(createTumblrPost).toHaveBeenCalledTimes(2);
     expect(reportAccountUnauthorized).toHaveBeenCalledWith('tumblr', 'blog-uuid-1', 'user-1', expect.any(TumblrError));
+  });
+
+  it('treats a refresh that yields the same access token as transient and does not retry', async () => {
+    vi.mocked(createTumblrPost).mockRejectedValue(new TumblrError('unauthorized', 'Rejected', 401));
+    vi.mocked(refreshAccountTokenNow).mockResolvedValue('skipped');
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValue(stored({ token: TOKEN }));
+
+    const result = await handleTumblrUpload(formData(), 'user-1', 'log-test', 0);
+
+    expect(result.results[0]).toMatchObject({ success: false, errorCode: 'transient' });
+    expect(createTumblrPost).toHaveBeenCalledTimes(1);
   });
 
   it('treats a failed refresh as transient and never as a reconnect', async () => {
@@ -171,6 +199,7 @@ describe('handleTumblrUpload', () => {
       expect(result.results[0]).toMatchObject({ success: false, errorCode });
       if (detail === undefined) expect(result.results[0].detail).toBeUndefined();
       else expect(result.results[0].detail).toBe(detail);
+      if (errorCode === 'upload_limit') expect(result.results[0].retryAfterSeconds).toBe(60);
     }
   });
 

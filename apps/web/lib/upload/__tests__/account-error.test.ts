@@ -28,6 +28,12 @@ describe('classifyUploadAccountError', () => {
     ).toBe('publish_unknown');
   });
 
+  it('maps a Tumblr invalid_client app misconfiguration to publish_rejected, not token_expired', () => {
+    expect(
+      classifyUploadAccountError(new TumblrError('invalid_client', 'Tumblr rejected the app client credentials.', 502)).errorCode,
+    ).toBe('publish_rejected');
+  });
+
   it('maps a dead 3Speak posting key to token_expired', () => {
     expect(classifyUploadAccountError(new ThreespeakError('invalid_credentials', 'Invalid Hive posting key.')).errorCode).toBe('token_expired');
     expect(classifyUploadAccountError(new ThreespeakError('upload_failed', '3Speak upload failed', { status: 503 })).errorCode).toBe('transient');

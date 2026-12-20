@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 import {
   publishExistingContextFailure,
   publishExistingInputPlanFailure,
+  publishExistingInputPlanFailureAsync,
   publishExistingPlanFailure,
   validatePublishExistingContext,
   validatePublishExistingPlan,
@@ -32,6 +34,8 @@ function fields(overrides: Partial<PublishExistingPlanFields> = {}): PublishExis
     youtubePrivacy: null,
     mediaKind: 'upload',
     mediaRef: 'upload-1',
+    mediaContentType: 'video/mp4',
+    mediaSizeBytes: 12,
     requireMedia: true,
     ...overrides,
   };
@@ -86,7 +90,7 @@ describe('validatePublishExistingPlan', () => {
     await expect(response?.json()).resolves.toMatchObject({ success: false, field });
   });
 
-  it('validates an input plan for upload and inline image media', () => {
+  it('validates an input plan for upload and inline image media', async () => {
     const base: PublishExistingRequest = {
       media: { kind: 'upload', uploadId: '00000000-0000-4000-8000-000000000001' },
       title: 'Porto in one minute',
@@ -102,7 +106,45 @@ describe('validatePublishExistingPlan', () => {
       idempotencyKey: undefined,
     };
     const ids = accountIds({ youtube: ['UC1'] });
-    expect(publishExistingInputPlanFailure(base, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')).toBeNull();
+    expect(publishExistingInputPlanFailure(base, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
+    const facts = {
+      declared_content_type: 'video/mp4',
+      detected_content_type: 'video/mp4',
+      size_bytes: 12,
+    };
+    expect(
+      await publishExistingInputPlanFailureAsync(
+        factsClient(facts),
+        base,
+        'user-1',
+        '33333333-3333-4333-8333-333333333333',
+        ids,
+        'POST /x',
+      ),
+    ).toBeNull();
+    const noFacts = { declared_content_type: null, detected_content_type: null, size_bytes: null };
+    expect(
+      (
+        await publishExistingInputPlanFailureAsync(
+          factsClient(noFacts),
+          base,
+          'user-1',
+          '33333333-3333-4333-8333-333333333333',
+          ids,
+          'POST /x',
+        )
+      )?.status,
+    ).toBe(400);
+    expect(
+      await publishExistingInputPlanFailureAsync(
+        factsClient(null),
+        base,
+        'user-1',
+        '33333333-3333-4333-8333-333333333333',
+        ids,
+        'POST /x',
+      ),
+    ).toBeNull();
     const image = {
       ...base,
       media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const,
@@ -135,7 +177,12 @@ describe('validatePublishExistingPlan', () => {
       userId: 'user-1',
       input,
       accountIds: accountIds({ youtube: ['UC1'] }),
-      uploadRow: { id: 'upload-1' },
+      uploadRow: {
+        id: 'upload-1',
+        declared_content_type: 'video/mp4',
+        detected_content_type: 'video/mp4',
+        size_bytes: 12,
+      },
       image: null,
     } as unknown as PublishExistingContext;
     expect(() => validatePublishExistingContext(ctx)).not.toThrow();
@@ -150,5 +197,20 @@ describe('validatePublishExistingPlan', () => {
     expect(publishExistingContextFailure(imageCtx)).toBeNull();
     const bareCtx = { ...ctx, uploadRow: null, image: null } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(bareCtx)?.status).toBe(400);
+    const factslessCtx = { ...ctx, uploadRow: { id: 'upload-1' } } as unknown as PublishExistingContext;
+    expect(publishExistingContextFailure(factslessCtx)?.status).toBe(400);
   });
 });
+
+function factsClient(facts: Record<string, unknown> | null): SupabaseClient {
+  const chain = (table: string) => {
+    const builder: Record<string, unknown> = {};
+    builder.select = () => builder;
+    builder.eq = () => builder;
+    builder.in = async () => ({ data: [], error: null });
+    builder.maybeSingle = async () => ({ data: table === 'video_uploads' ? facts : null, error: null });
+    builder.then = (resolve: (value: unknown) => void) => resolve({ data: [], error: null });
+    return builder;
+  };
+  return { from: (table: string) => chain(table) } as unknown as SupabaseClient;
+}

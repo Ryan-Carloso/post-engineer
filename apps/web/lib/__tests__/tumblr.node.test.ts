@@ -95,6 +95,34 @@ describe('Tumblr OAuth URLs and tokens', () => {
     ).rejects.toMatchObject({ code: 'token_error' });
   });
 
+  it('rejects an authorization code answer without a refresh token', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ access_token: 'access-1', expires_in: 2520, scope: 'basic write offline_access' }),
+    );
+    await expect(
+      exchangeTumblrCode('c', undefined, { fetchImpl: fetchMock as unknown as typeof fetch }),
+    ).rejects.toMatchObject({ code: 'token_error', status: 502 });
+  });
+
+  it.each(['basic write', 'basic offline_access', ''])(
+    'rejects an authorization code answer that does not grant write and offline_access (scope %j)',
+    async (scope) => {
+      const fetchMock = vi.fn(async () =>
+        jsonResponse({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 2520, scope }),
+      );
+      await expect(
+        exchangeTumblrCode('c', undefined, { fetchImpl: fetchMock as unknown as typeof fetch }),
+      ).rejects.toMatchObject({ code: 'token_error', status: 502 });
+    },
+  );
+
+  it('accepts a refresh response that omits the refresh token and scope', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ access_token: 'access-2', expires_in: 2520 }));
+    const token = await refreshTumblrToken('refresh-1', { fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(token.accessToken).toBe('access-2');
+    expect(token.refreshToken).toBeUndefined();
+  });
+
   it('fails explicitly when the client credentials are missing', async () => {
     vi.stubEnv('TUMBLR_CLIENT_ID', '');
     expect(() => buildTumblrAuthorizationUrl('s')).toThrow('TUMBLR_ENV_MISSING: TUMBLR_CLIENT_ID');
@@ -251,6 +279,29 @@ describe('createTumblrPost', () => {
         fetchImpl: fetchMock as unknown as typeof fetch,
       }),
     ).rejects.toMatchObject({ code: 'content_rejected' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid blog name or a missing blog identifier before calling Tumblr', async () => {
+    const fetchMock = vi.fn();
+    await expect(
+      createTumblrPost({
+        blogIdentifier: 'uuid',
+        blogName: 'not a blog name',
+        accessToken: 'access-1',
+        text: 'hello',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'api_error', status: 400 });
+    await expect(
+      createTumblrPost({
+        blogIdentifier: '   ',
+        blogName: 'alpha',
+        accessToken: 'access-1',
+        text: 'hello',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'api_error', status: 400 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
