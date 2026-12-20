@@ -23,6 +23,7 @@ import {
   testEvidencePostIds,
   type ProposalRow,
 } from '@/lib/persona-bible-proposals-store';
+import { logger } from '@/lib/logger';
 import { approveProposal, listProposalViews, proposalReason, proposeBibleChange, rejectProposal } from '../persona-bible-proposals';
 
 const SUPABASE = {} as SupabaseClient;
@@ -161,9 +162,14 @@ describe('proposeBibleChange', () => {
   });
 
 
-  it('leaves the proposal pending when the bible changed between the read and the save', async () => {
+  it('leaves the proposal pending and logs when the bible changed between the read and the save', async () => {
+    const warn = vi.spyOn(logger, 'warn');
     vi.mocked(decideProposal).mockResolvedValue({ kind: 'bible_changed' });
     expect(await proposeBibleChange(SUPABASE, USER, BODY)).toMatchObject({ kind: 'proposed', proposal: { status: 'pending' } });
+    expect(warn).toHaveBeenCalledWith(
+      '[persona-bible-proposals] auto-apply left the proposal pending',
+      expect.objectContaining({ outcome: 'bible_changed' }),
+    );
   });
 
   it('refuses a test that is not a finished clear test of this persona', async () => {

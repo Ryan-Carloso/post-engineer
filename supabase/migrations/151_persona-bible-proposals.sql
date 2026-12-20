@@ -32,7 +32,13 @@ create table if not exists public.persona_bible_proposals (
     or status = 'applied' and decided_by is not null and decided_at is not null and applied_version > 0
     or status = 'rejected' and decided_by = 'owner' and decided_at is not null and applied_version is null
   ),
-  constraint persona_bible_proposals_auto_check check (decided_by is distinct from 'auto' or layer = 'style')
+  constraint persona_bible_proposals_auto_check check (decided_by is distinct from 'auto' or layer = 'style'),
+  constraint persona_bible_proposals_layer_matches_changes_check check (
+    layer = case
+      when changes ?| array['summary', 'backstory', 'audience', 'values', 'avoid'] then 'core'
+      else 'style'
+    end
+  )
 );
 
 create index if not exists persona_bible_proposals_persona_idx

@@ -16,6 +16,7 @@ import {
   type ProposePersonaBibleBodySchema,
 } from '@/lib/contracts/persona-bible';
 import type { ExperimentTest } from '@/lib/contracts/experiment-tests';
+import { logger } from '@/lib/logger';
 import type { z } from 'zod';
 import { loadTest, loadTests } from '@/lib/experiments/ab-tests-store';
 import {
@@ -157,7 +158,9 @@ export async function proposeBibleChange(supabase: SupabaseClient, userId: strin
   const pending: ProposeResult = { kind: 'proposed', proposal: proposalView(inserted.row, test, persona.bible) };
   if (layer !== 'style' || !proposalAutoApplies(test.variable, body.changes)) return pending;
   const applied = await applyAs(supabase, userId, { row: inserted.row, test, persona, bible: merged.bible, decidedBy: 'auto' });
-  return applied.kind === 'decided' ? { kind: 'proposed', proposal: applied.proposal } : pending;
+  if (applied.kind === 'decided') return { kind: 'proposed', proposal: applied.proposal };
+  logger.warn('[persona-bible-proposals] auto-apply left the proposal pending', { proposalId: inserted.row.id, outcome: applied.kind });
+  return pending;
 }
 
 async function pendingContext(supabase: SupabaseClient, userId: string, proposalId: string) {

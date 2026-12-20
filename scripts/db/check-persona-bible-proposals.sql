@@ -125,6 +125,11 @@ select pg_temp.expect_state(
     pg_temp.id_of('ana'), '{"tone": "warm"}', 'voice', 'test ana')$$,
   '23514', 'the layer is core or style');
 
+select pg_temp.expect_state(
+  $$select * from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
+    pg_temp.id_of('ana'), '{"summary": "warm"}', 'style', 'test ana')$$,
+  '23514', 'a core change labelled style is refused');
+
 select pg_temp.expect_value(
   $$select status from public.propose_persona_bible_change('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd61',
     pg_temp.id_of('ana'), '{"tone": "warm"}', 'style', 'test ana')$$,
