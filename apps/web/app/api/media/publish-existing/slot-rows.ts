@@ -16,7 +16,7 @@ export interface SlotRowInput {
 }
 
 export function buildSlotRows(input: SlotRowInput) {
-  return input.slots.map((slot) => ({
+  return input.slots.map((slot, index) => ({
     schedule_id: input.scheduleId,
     user_id: input.userId,
     slot_at: slot.slotAtISO,
@@ -29,6 +29,6 @@ export function buildSlotRows(input: SlotRowInput) {
     youtube_privacy: input.youtubePrivacy ?? null,
     thumbnail_upload_id: input.thumbnailUploadId ?? null,
     script_id: input.scriptId ?? null,
-    experiment_assignment_id: input.experimentAssignmentId ?? null,
+    experiment_assignment_id: index === 0 ? input.experimentAssignmentId ?? null : null,
   }));
 }
