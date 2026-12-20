@@ -53,6 +53,8 @@ descriptions live here, not in `.env.example`.
 | `KICK_CLIENT_SECRET` | Per network: Kick. Required to go live there. |
 | `KICK_REDIRECT_URI` | Per network: Kick. Production OAuth callback URL. |
 | `KICK_REDIRECT_URI_LOCAL` | Per network: Kick. Local OAuth callback URL. |
+| `MASTODON_REDIRECT_URI` | Per network: Mastodon. Production OAuth callback URL for posting. |
+| `MASTODON_REDIRECT_URI_LOCAL` | Per network: Mastodon. Local OAuth callback URL for posting. |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Optional. Browser PostHog project key. Telemetry stays off when this is empty. |
 | `NEXT_PUBLIC_POSTHOG_HOST` | Optional. PostHog ingest host, for example https://eu.i.posthog.com. |
 | `POSTHOG_API_KEY` | Optional. Server PostHog key. Falls back to NEXT_PUBLIC_POSTHOG_KEY when unset. |
