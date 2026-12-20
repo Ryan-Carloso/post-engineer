@@ -193,7 +193,7 @@ def main() -> int:
     check("the Go primary always reviews in parallel chunks, never a partial verdict",
           'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in race_section
           and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in race_section
-          and "-gt 120000" not in race_section and "-gt 1500" not in race_section
+          and all(v not in race_section for v in ("diff_bytes", "diff_lines", "diff_files"))
           and "--target-bytes 25000 --max-chunks 6" in chunked and "limit=30m" in chunked and "limit=12m" not in chunked and "at most $budget tool calls" in chunked and "Retry: the previous attempt produced no Verdict line" in chunked
           and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)

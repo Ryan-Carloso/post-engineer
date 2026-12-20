@@ -287,3 +287,32 @@ def test_chunked_script_single_chunk_writes_review_and_winner(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "Verdict: APPROVE" in (work / "review.md").read_text()
     assert (work / "attempt-winner.txt").read_text().strip() == "model"
+
+
+def test_chunked_script_empty_diff_approves_without_model(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    root = Path(__file__).resolve().parents[3]
+    work = tmp_path / "work"
+    (work / ".github/scripts").mkdir(parents=True)
+    shutil.copy(root / ".github/scripts/review-chunked.sh", work / ".github/scripts/")
+    shutil.copy(root / ".github/scripts/review-chunks.py", work / ".github/scripts/")
+    (work / "pr.diff").write_text("")
+    (work / "prompt.md").write_text("review")
+    (work / "context.md").write_text("context")
+    (work / "checklist.md").write_text("checklist")
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "opencode").write_text("#!/usr/bin/env bash\nexit 1\n")
+    (stub / "opencode").chmod(0o755)
+    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}")
+    result = subprocess.run(
+        ["bash", ".github/scripts/review-chunked.sh", "model", "title",
+         "prompt.md", "pr.diff", "context.md", "checklist.md"],
+        cwd=work, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Verdict: APPROVE" in (work / "review.md").read_text()
+    assert (work / "attempt-winner.txt").read_text().strip() == "model"
