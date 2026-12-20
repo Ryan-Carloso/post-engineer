@@ -25,6 +25,14 @@ describe('checkExperimentClaim', () => {
     expect(opArgs(calls[0], 'eq')).toEqual([['id', 'as-1'], ['user_id', 'user-1']]);
   });
 
+  it('accepts a lapsed assignment that carries no post yet, since evaluation cuts each arm back to the target', async () => {
+    const lapsed = { ...ASSIGNMENT, expires_at: '2026-12-01T00:00:00Z' };
+    const { result, calls } = await check({ data: lapsed });
+    expect(result).toEqual({ ok: true });
+    expect(calls.flatMap((call) => call.ops.map((op) => op.method))).not.toContain('gt');
+    expect(calls.flatMap((call) => opArgs(call, 'eq'))).not.toContainEqual(expect.arrayContaining(['expires_at']));
+  });
+
   it('answers not found for an unknown or foreign assignment', async () => {
     const { result } = await check({ data: null });
     expect(result).toMatchObject({ ok: false, status: 404, code: 'EXPERIMENT_ASSIGNMENT_NOT_FOUND' });

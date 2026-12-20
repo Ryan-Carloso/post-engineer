@@ -45,19 +45,17 @@ function metricRow(postId: string, views: number) {
   };
 }
 
-const ASSIGNMENTS = Array.from({ length: 10 }, (_, index) => ({ id: `as-${index}`, arm: index % 2 === 0 ? 'a' : 'b' }));
-const POSTS = ASSIGNMENTS.map((assignment, index) => ({
+const POSTS = Array.from({ length: 10 }, (_, index) => ({
   id: `post-${index}`,
   status: 'published',
   published_at: `2026-12-${String(index + 1).padStart(2, '0')}T10:00:00Z`,
-  experiment_assignment_id: assignment.id,
+  experiment_assignments: { arm: index % 2 === 0 ? 'a' : 'b' },
 }));
 const TEST_METRICS = POSTS.map((row, index) => metricRow(row.id, index % 2 === 0 ? 100 : 300));
 const BASELINE_METRICS = [...TEST_METRICS, ...Array.from({ length: 6 }, (_, index) => metricRow(`old-${index}`, 100))];
 
 interface Setup {
   tests?: FakeResult;
-  assignments?: FakeResult;
   posts?: FakeResult;
   testMetrics?: FakeResult;
   finished?: boolean;
@@ -66,7 +64,6 @@ interface Setup {
 function setup(options: Setup = {}) {
   const { client, calls } = fakeSupabase((call: FakeCall) => {
     if (call.table === 'experiments') return options.tests ?? { data: [TEST_ROW] };
-    if (call.table === 'experiment_assignments') return options.assignments ?? { data: ASSIGNMENTS };
     if (call.table === 'scheduled_posts') return options.posts ?? { data: POSTS };
     if (call.table === 'post_metrics' && hasOp(call, 'limit')) return { data: BASELINE_METRICS };
     return options.testMetrics ?? { data: TEST_METRICS };
@@ -93,6 +90,22 @@ describe('evaluateUserExperiments', () => {
     );
   });
 
+  it('reads only the posts linked to an assignment of the test, never the open or lapsed assignments', async () => {
+    const { supabase, logger, calls } = setup();
+    await evaluateUserExperiments(supabase, USER, logger);
+    expect(calls.some((call) => call.table === 'experiment_assignments')).toBe(false);
+    const postsCall = calls.find((call) => call.table === 'scheduled_posts');
+    expect(opArgs(postsCall ?? { table: '', ops: [] }, 'select')).toEqual([['id, status, published_at, experiment_assignments!inner(arm)']]);
+    expect(opArgs(postsCall ?? { table: '', ops: [] }, 'eq')).toEqual([['user_id', USER], ['experiment_assignments.experiment_id', 'exp-1']]);
+  });
+
+  it('fails a test whose linked posts come back without their arm', async () => {
+    const posts = POSTS.map(({ experiment_assignments: _arm, ...row }) => row);
+    const { supabase, logger, rpc } = setup({ posts: { data: posts } });
+    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 1 });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('leaves a test running while an arm still lacks measured posts', async () => {
     const { supabase, rpc, logger } = setup({ testMetrics: { data: TEST_METRICS.slice(0, 9) } });
     await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
@@ -114,7 +127,7 @@ describe('evaluateUserExperiments', () => {
   it('logs a failing test and goes on with the others', async () => {
     const { supabase, logger, rpc } = setup({
       tests: { data: [TEST_ROW, { ...TEST_ROW, id: 'exp-2', account_id: 'UC-two', queue_position: 2 }] },
-      assignments: { error: { code: '500', message: 'down' } },
+      posts: { error: { code: '500', message: 'down' } },
     });
     await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 2, finished: 0, errors: 2 });
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('test evaluation failed'), expect.any(Error), { userId: USER, experimentId: 'exp-1' });

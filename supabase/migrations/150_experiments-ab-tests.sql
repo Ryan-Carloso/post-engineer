@@ -286,28 +286,16 @@ begin
     when v_a % 2 = 0 then 'a'
     else 'b'
   end;
-  update public.experiment_assignments
-     set reserved_at = now(), expires_at = now() + make_interval(hours => p_hold_hours)
-   where id = (
-     select a.id from public.experiment_assignments a
-     where a.experiment_id = v_experiment.id and a.arm = v_arm and a.expires_at <= now()
-       and not exists (select 1 from public.scheduled_posts sp where sp.experiment_assignment_id = a.id)
-     order by a.arm_index
-     limit 1
-   )
+  insert into public.experiment_assignments (experiment_id, user_id, arm, arm_index, expires_at)
+  values (
+    v_experiment.id,
+    p_user_id,
+    v_arm,
+    (select coalesce(max(a.arm_index), 0) + 1 from public.experiment_assignments a
+      where a.experiment_id = v_experiment.id and a.arm = v_arm),
+    now() + make_interval(hours => p_hold_hours)
+  )
   returning * into v_row;
-  if not found then
-    insert into public.experiment_assignments (experiment_id, user_id, arm, arm_index, expires_at)
-    values (
-      v_experiment.id,
-      p_user_id,
-      v_arm,
-      (select coalesce(max(a.arm_index), 0) + 1 from public.experiment_assignments a
-        where a.experiment_id = v_experiment.id and a.arm = v_arm),
-      now() + make_interval(hours => p_hold_hours)
-    )
-    returning * into v_row;
-  end if;
   return next v_row;
 end;
 $$;

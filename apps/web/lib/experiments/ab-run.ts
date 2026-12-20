@@ -18,12 +18,11 @@ interface ExperimentRunLogger {
   error(message: string, error: unknown, metadata?: Record<string, unknown>): unknown;
 }
 
-const AssignmentRowSchema = z.object({ id: z.string().min(1), arm: z.enum(EXPERIMENT_ARMS) });
 const LinkedPostRowSchema = z.object({
   id: z.string().min(1),
   status: z.string().min(1),
   published_at: z.string().nullable(),
-  experiment_assignment_id: z.string().min(1),
+  experiment_assignments: z.object({ arm: z.enum(EXPERIMENT_ARMS) }),
 });
 
 interface LinkedPost {
@@ -33,25 +32,19 @@ interface LinkedPost {
 }
 
 async function linkedPosts(supabase: SupabaseClient, userId: string, testId: string): Promise<LinkedPost[]> {
-  const assignments = await supabase.from('experiment_assignments').select('id, arm').eq('experiment_id', testId).eq('user_id', userId);
-  if (assignments.error) throw new Error(`experiment assignment read failed: ${assignments.error.message}`);
-  const parsedAssignments = z.array(AssignmentRowSchema).safeParse(assignments.data);
-  if (!parsedAssignments.success) throw new Error('experiment assignments returned an unexpected shape');
-  if (parsedAssignments.data.length === 0) return [];
-  const armById = new Map(parsedAssignments.data.map((row) => [row.id, row.arm]));
   const posts = await supabase
     .from('scheduled_posts')
-    .select('id, status, published_at, experiment_assignment_id')
+    .select('id, status, published_at, experiment_assignments!inner(arm)')
     .eq('user_id', userId)
-    .in('experiment_assignment_id', [...armById.keys()]);
+    .eq('experiment_assignments.experiment_id', testId);
   if (posts.error) throw new Error(`experiment post read failed: ${posts.error.message}`);
   const parsedPosts = z.array(LinkedPostRowSchema).safeParse(posts.data);
-  if (!parsedPosts.success) throw new Error('experiment posts returned an unexpected shape');
-  return parsedPosts.data.flatMap((row) => {
-    const arm = armById.get(row.experiment_assignment_id);
-    if (arm === undefined) return [];
-    return [{ id: row.id, arm, publishedAt: row.status === 'published' ? row.published_at : null }];
-  });
+  if (!parsedPosts.success) throw new Error(`experiment posts returned an unexpected shape: ${z.prettifyError(parsedPosts.error)}`);
+  return parsedPosts.data.map((row) => ({
+    id: row.id,
+    arm: row.experiment_assignments.arm,
+    publishedAt: row.status === 'published' ? row.published_at : null,
+  }));
 }
 
 function parseMetricRows(result: { data: unknown; error: { message: string } | null }, what: string): ContextMetricRow[] {

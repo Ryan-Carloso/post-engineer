@@ -168,7 +168,7 @@ update public.experiment_assignments
 
 select pg_temp.expect_value(
   $$select pg_temp.assign('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'UC-ana')$$,
-  'b1', 'a lapsed assignment is handed out again before a new one');
+  'b4', 'a lapsed assignment is never handed out again: its arm gets a new one');
 
 update public.scheduled_posts set status = 'failed' where id = '40000000-0000-0000-0000-000000000001';
 
@@ -179,7 +179,17 @@ select pg_temp.expect_value(
 select pg_temp.expect_value(
   $$select string_agg(pg_temp.assign('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'UC-ana'), ',' order by n)
     from generate_series(1, 7) as n$$,
-  'b4,a5,a6,b5,b6,a7,none', 'no variant is handed out once both arms reach the target');
+  'b5,a5,a6,b6,b7,a7,none', 'no variant is handed out once both arms reach the target');
+
+select pg_temp.expect_state(
+  $$insert into public.scheduled_posts (schedule_id, user_id, slot_at, status, title, media_kind, media_ref, experiment_assignment_id)
+    select '55555555-5555-5555-5555-555555555551', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2026-12-03T00:00:00Z', 'pending', 'title', 'upload', 'c', a.id
+    from public.experiment_assignments a where a.arm = 'b' and a.arm_index = 1$$,
+  'ok', 'a post still claims a lapsed assignment that carries no post');
+
+select pg_temp.expect_value(
+  $$select pg_temp.assign('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'dddddddd-dddd-dddd-dddd-dddddddddd01', 'UC-ana')$$,
+  'none', 'a late claim only overshoots its arm, which evaluation cuts back to the target');
 
 select pg_temp.expect_state(
   $$select * from public.stop_experiment('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pg_temp.id_of('one'), 'robot')$$,
