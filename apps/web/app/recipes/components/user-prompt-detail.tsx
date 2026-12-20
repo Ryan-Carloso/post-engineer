@@ -18,7 +18,7 @@ export default function UserPromptDetail({ slug }: { slug: string }): React.Reac
   const query = useQuery({ queryKey: userPromptDetailKey(slug), queryFn: () => fetchPrompt(slug), staleTime: 30_000 });
 
   const backLink = (
-    <Link href="/recipes" className="text-sm text-muted-text hover:text-ink">
+    <Link href="/prompts" className="text-sm text-muted-text hover:text-ink">
       ← {t('recipes.backToPrompts')}
     </Link>
   );

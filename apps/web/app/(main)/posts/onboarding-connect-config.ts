@@ -18,9 +18,10 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
   OAuthProvider,
-  { startUrl: string; popupTitle: string; successType: string; errorType: string; queryKey: readonly string[] }
+  { provider: OAuthProvider; startUrl: string; popupTitle: string; successType: string; errorType: string; queryKey: readonly string[] }
 > = {
   youtube: {
+    provider: 'youtube',
     startUrl: '/api/google-oauth/start',
     popupTitle: 'YouTube OAuth',
     successType: 'youtube-oauth-success',
@@ -28,6 +29,7 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     queryKey: ['social-accounts'],
   },
   instagram: {
+    provider: 'instagram',
     startUrl: '/api/instagram-auth/start',
     popupTitle: 'Instagram OAuth',
     successType: 'instagram-oauth-success',
@@ -35,6 +37,7 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     queryKey: ['social-accounts'],
   },
   linkedin: {
+    provider: 'linkedin',
     startUrl: '/api/linkedin-auth/start',
     popupTitle: 'LinkedIn OAuth',
     successType: 'linkedin-oauth-success',
@@ -42,6 +45,7 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     queryKey: ['social-accounts'],
   },
   threads: {
+    provider: 'threads',
     startUrl: '/api/threads-auth/start',
     popupTitle: 'Threads OAuth',
     successType: 'threads-oauth-success',
@@ -49,6 +53,7 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     queryKey: ['social-accounts'],
   },
   facebook: {
+    provider: 'facebook',
     startUrl: '/api/facebook-auth/start',
     popupTitle: 'Facebook OAuth',
     successType: 'facebook-oauth-success',
@@ -56,6 +61,7 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     queryKey: ['social-accounts'],
   },
   pinterest: {
+    provider: 'pinterest',
     startUrl: '/api/pinterest-auth/start',
     popupTitle: 'Pinterest OAuth',
     successType: 'pinterest-oauth-success',
@@ -63,6 +69,7 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     queryKey: ['social-accounts'],
   },
   kick: {
+    provider: 'kick',
     startUrl: '/api/kick-auth/start',
     popupTitle: 'Kick OAuth',
     successType: 'kick-oauth-success',
@@ -70,6 +77,7 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     queryKey: ['social-accounts'],
   },
   fanvue: {
+    provider: 'fanvue',
     startUrl: '/api/fanvue-auth/start',
     popupTitle: 'Fanvue OAuth',
     successType: 'fanvue-oauth-success',

@@ -213,6 +213,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
       promptVersionId: input.promptVersionId,
       thumbnailUploadId: input.thumbnailUploadId,
       scriptId: input.scriptId,
+      experimentAssignmentId: input.experimentAssignmentId,
       idempotencyKey,
     });
     const partialFailure = 'publishes' in result && result.success === false;

@@ -57,7 +57,7 @@ import { verifyThumbnailUpload } from './thumbnail-media';
 import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
-import { publishExistingInputPlanFailure } from './plan-validation';
+import { publishExistingPlanOrClaimFailure } from './experiment-claim';
 import { loadAccountLimits, type AccountLimitMap } from '@/lib/publisher/account-limits';
 
 const ROUTE = 'POST /api/media/publish-existing';
@@ -239,7 +239,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
-  const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, ROUTE, accountLimits);
+  const planFailure = await publishExistingPlanOrClaimFailure(
+    supabase,
+    { input, userId, personaId, accountIds, accountLimits },
+    ROUTE,
+  );
   if (planFailure !== null) return planFailure;
 
   const queued = queuesAsap(input);

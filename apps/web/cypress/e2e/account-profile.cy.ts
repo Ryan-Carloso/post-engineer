@@ -96,13 +96,13 @@ describe('Account area — mobile header (390px)', () => {
     cy.contains('h1', 'Personas').should('be.visible');
   });
 
-  it('has four bottom tab links starting at /posts', () => {
+  it('has five bottom tab links starting at /posts', () => {
     visitHomeAsReturningUser();
 
     cy.get('nav.fixed.bottom-0').as('bottomNav');
     cy.get('@bottomNav')
       .find('a')
-      .should('have.length', 4)
+      .should('have.length', 5)
       .first()
       .should('have.attr', 'href', '/posts');
     cy.get('@bottomNav').contains('a', 'API Keys').should('not.exist');
@@ -117,7 +117,7 @@ describe('Account area — /account page', () => {
     interceptShellData();
   });
 
-  it('navigates to the prompts hub from the profile API Keys row', () => {
+  it('navigates to the setup page from the profile API Keys row', () => {
     cy.visit('/account');
 
     cy.get('[data-testid=account-page]')
@@ -144,13 +144,13 @@ describe('Account area — desktop sidebar footer', () => {
     interceptShellData();
   });
 
-  it('sidebar has four tabs starting at /posts and has no API Keys tab', () => {
+  it('sidebar has five tabs starting at /posts and has no API Keys tab', () => {
     visitHomeAsReturningUser();
 
     cy.get('aside nav')
       .first()
       .find('a')
-      .should('have.length', 4)
+      .should('have.length', 5)
       .first()
       .should('have.attr', 'href', '/posts');
     cy.get('aside nav').first().find('a[href="/metrics"]').should('not.exist');

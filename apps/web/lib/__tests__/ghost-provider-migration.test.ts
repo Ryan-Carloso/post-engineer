@@ -5,7 +5,7 @@ import { findRepoRoot } from '@/test/repo-root';
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 
 const root = findRepoRoot(import.meta.url);
-const sql = readFileSync(join(root, 'supabase', 'migrations', '147_ghost-provider.sql'), 'utf8');
+const sql = readFileSync(join(root, 'supabase', 'migrations', '152_ghost-provider.sql'), 'utf8');
 const snapshot = JSON.parse(
   readFileSync(join(root, 'supabase', 'schema.snapshot.json'), 'utf8'),
 ) as {
@@ -36,7 +36,7 @@ function functionBody(name: string): string {
   return sql.slice(start, end);
 }
 
-describe('supabase/migrations/147_ghost-provider.sql', () => {
+describe('supabase/migrations/152_ghost-provider.sql', () => {
   it('adds the schedules ghost account column as a non-null text array with an empty default', () => {
     expect(sql).toContain("add column if not exists ghost_account_ids text[] not null default '{}'");
     expect(sql).toMatch(/alter table public\.schedules\b/);

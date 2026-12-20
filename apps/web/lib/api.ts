@@ -29,6 +29,7 @@ import {
 import { parseJsonBody, throwForBadResponse } from './api-response';
 import type { PersonaRecord } from './persona-record';
 import type { LiveCountView } from '@/lib/contracts/metrics';
+import type { PostThumbnailTags } from '@/lib/contracts/thumbnail-tags';
 import { PersonaPhotoUploadError, withUploadedPhoto } from './persona-photo-client';
 import { narrowNativeAccounts, type NativeAccountSummary } from './native/accounts';
 
@@ -349,6 +350,7 @@ export interface SlotDetailPayload {
     commentWarnings: FirstCommentOutcomeWarning[];
     media: SlotMedia | null;
     customThumbnailUrl: string | null;
+    thumbnailTags: PostThumbnailTags | null;
     retry: 'available' | 'media_expired' | null;
     dispatch?: { scheduled: boolean; nativeYouTubeAt: string | null };
   };

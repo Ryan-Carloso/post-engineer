@@ -37,6 +37,7 @@ import {
   handleGetYouTubeRetentionCurve,
   handleListPosts,
 } from './tools-posts.js';
+import { SetThumbnailTagsShape, handleSetThumbnailTags } from './thumbnail-tags-action.js';
 
 const SCHEDULE_READ_SPECS = { list: ListSchedulesShape, get_slot: GetSlotShape };
 
@@ -48,6 +49,7 @@ const SCHEDULE_WRITE_SPECS = {
   retry_dispatch: RetrySlotDispatchShape,
   replace_media: ReplaceSlotMediaShape,
   resync_native: ResyncNativeSlotShape,
+  set_thumbnail_tags: SetThumbnailTagsShape,
 };
 
 const POSTS_SPECS = { list: ListPostsShape, get: GetPostShape };
@@ -80,7 +82,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'schedules_write',
     actionDescription(
-      `Change a post: upcoming or failed. update_slot_title / delete_slot: one post of a schedule, by postId. retry_slot: publishes a failed or partly failed post again to the accounts that failed (its media is kept 7 days). retry_dispatch: sets the wake-up of a post the site shows as not scheduled. replace_media: gives a failed or expired post a new upload and queues it again. resync_native: removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time, when the network refused the edit. cancel: cancels a whole schedule and every unpublished post in it, so to drop one post use delete_slot; it previews first and returns the token the confirmed call needs, and a post already publishing or published is not recalled. Read a post with posts (action: get) or schedules (action: get_slot).`,
+      `Change a post: upcoming or failed. update_slot_title / delete_slot: one post of a schedule, by postId. retry_slot: publishes a failed or partly failed post again to the accounts that failed (its media is kept 7 days). retry_dispatch: sets the wake-up of a post the site shows as not scheduled. replace_media: gives a failed or expired post a new upload and queues it again. resync_native: removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time, when the network refused the edit. cancel: cancels a whole schedule and every unpublished post in it, so to drop one post use delete_slot; it previews first and returns the token the confirmed call needs, and a post already publishing or published is not recalled. set_thumbnail_tags: tags a YouTube post thumbnail. Read a post with posts (action: get) or schedules (action: get_slot).`,
       SCHEDULE_WRITE_SPECS,
       { update_slot_title: 'postId, and a title or a firstComment' },
     ),
@@ -94,6 +96,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
       retry_dispatch: async (args) => handleRetrySlotDispatch(client, args),
       replace_media: async (args) => handleReplaceSlotMedia(client, args),
       resync_native: async (args) => handleResyncNativeSlot(client, args),
+      set_thumbnail_tags: async (args) => handleSetThumbnailTags(client, args),
     },
     { movedActions: movedTo('schedules', SCHEDULE_READ_SPECS), synonyms: SLOT_ID_SYNONYMS },
   );

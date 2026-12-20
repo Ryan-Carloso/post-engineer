@@ -65,6 +65,7 @@ const BodySchema = z
     promptVersionId: z.string().regex(UUID_PATTERN, 'promptVersionId must be a UUID.').optional(),
     thumbnailUploadId: z.string().regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID.').optional(),
     scriptId: z.string().regex(UUID_PATTERN, 'scriptId must be a UUID.').optional(),
+    experimentAssignmentId: z.string().regex(UUID_PATTERN, 'experimentAssignmentId must be a UUID.').optional(),
     idempotencyKey: z.string().optional(),
   })
   .strict();
@@ -90,6 +91,7 @@ export interface PublishExistingRequest {
   promptVersionId: string | undefined;
   thumbnailUploadId: string | undefined;
   scriptId?: string | undefined;
+  experimentAssignmentId?: string;
   idempotencyKey: string | undefined;
 }
 
@@ -163,6 +165,18 @@ function youtubeAsapMetadataIssues(
   return issues;
 }
 
+function experimentAssignmentIssues(input: z.infer<typeof BodySchema>): ValidationIssue[] {
+  if (input.experimentAssignmentId === undefined) return [];
+  const issues: ValidationIssue[] = [];
+  if (input.publishing.mode === 'asap') {
+    issues.push(invalid('experimentAssignmentId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'experimentAssignmentId'));
+  }
+  if (!input.publishing.providers.includes('youtube')) {
+    issues.push(invalid('experimentAssignmentId only applies to YouTube: add youtube to publishing.providers.', 'experimentAssignmentId'));
+  }
+  return issues;
+}
+
 export function checkPublishExistingSemantics(
   input: z.infer<typeof BodySchema>,
 ): Checked<PublishExistingRequest> {
@@ -198,6 +212,8 @@ export function checkPublishExistingSemantics(
   if (mode === 'asap' && input.promptVersionId !== undefined) {
     issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
   }
+
+  issues.push(...experimentAssignmentIssues(input));
 
   if (input.thumbnailUploadId !== undefined) {
     const issue = thumbnailIssue(input.media, input.thumbnailUploadId, input.publishing.providers);
@@ -235,6 +251,7 @@ export function checkPublishExistingSemantics(
       promptVersionId: input.promptVersionId,
       thumbnailUploadId: input.thumbnailUploadId,
       scriptId: input.scriptId,
+      experimentAssignmentId: input.experimentAssignmentId,
       idempotencyKey: input.idempotencyKey,
     },
   };
