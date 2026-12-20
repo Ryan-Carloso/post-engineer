@@ -96,19 +96,20 @@ async function hiveRpc<T>(
   throw lastFailure;
 }
 
-function postingKeyAuths(account: unknown): string[] | null {
-  if (!isRecord(account)) return null;
+function postingKeyAuthorized(account: unknown, publicKey: string): boolean {
+  if (!isRecord(account)) return false;
   const posting = account.posting;
-  if (!isRecord(posting)) return null;
+  if (!isRecord(posting)) return false;
+  const threshold = posting.weight_threshold;
+  if (typeof threshold !== 'number' || !Number.isFinite(threshold) || threshold <= 0) return false;
   const keyAuths = posting.key_auths;
-  if (!Array.isArray(keyAuths)) return null;
-  const keys: string[] = [];
+  if (!Array.isArray(keyAuths)) return false;
+  let weight = 0;
   for (const entry of keyAuths) {
-    if (!Array.isArray(entry) || typeof entry[0] !== 'string') continue;
-    const weight = typeof entry[1] === 'number' ? entry[1] : 0;
-    if (weight > 0) keys.push(entry[0]);
+    if (!Array.isArray(entry) || entry[0] !== publicKey) continue;
+    if (typeof entry[1] === 'number' && Number.isFinite(entry[1]) && entry[1] > 0) weight += entry[1];
   }
-  return keys;
+  return weight >= threshold;
 }
 
 export async function loginToThreespeak(
@@ -132,7 +133,7 @@ export async function loginToThreespeak(
     accounts = await hiveRpc<unknown>('condenser_api.get_accounts', [[normalized]], fetchFn, callSignal);
   } catch (error) {
     if (error instanceof HiveRpcError) {
-      throw new ThreespeakError('login_failed', `Hive credential check failed: ${error.message}`, {
+      throw new ThreespeakError('login_failed', 'Hive credential check failed.', {
         cause: error,
         ...(error.status === undefined ? {} : { status: error.status }),
       });
@@ -145,8 +146,7 @@ export async function loginToThreespeak(
   if (accounts.length === 0) {
     throw new ThreespeakError('invalid_credentials', 'Unknown Hive username.');
   }
-  const authorizedKeys = postingKeyAuths(accounts[0]);
-  if (authorizedKeys === null || !authorizedKeys.includes(publicKey)) {
+  if (!postingKeyAuthorized(accounts[0], publicKey)) {
     throw new ThreespeakError('invalid_credentials', 'Hive posting key is not authorized for this account.');
   }
   return { username: normalized, accessToken: trimmedKey };
@@ -227,9 +227,9 @@ function hiveExpiration(time: string): string {
 
 function broadcastFailure(error: HiveRpcError): ThreespeakError {
   if (HIVE_AUTHORITY_ERROR.test(error.message)) {
-    return new ThreespeakError('invalid_credentials', `Hive rejected the posting key: ${error.message}`, { cause: error });
+    return new ThreespeakError('invalid_credentials', 'Hive rejected the posting key.', { cause: error });
   }
-  return new ThreespeakError('publish_failed', `Hive broadcast failed: ${error.message}`, {
+  return new ThreespeakError('publish_failed', 'Hive broadcast failed.', {
     cause: error,
     ...(error.status === undefined ? {} : { status: error.status }),
   });
@@ -294,7 +294,7 @@ export async function publishThreespeakUploadedVideo(
     propsRaw = await hiveRpc<unknown>('condenser_api.get_dynamic_global_properties', [], fetchFn, input.signal);
   } catch (error) {
     if (error instanceof HiveRpcError) {
-      throw new ThreespeakError('publish_failed', error.message, {
+      throw new ThreespeakError('publish_failed', 'Hive request failed.', {
         cause: error,
         ...(error.status === undefined ? {} : { status: error.status }),
       });

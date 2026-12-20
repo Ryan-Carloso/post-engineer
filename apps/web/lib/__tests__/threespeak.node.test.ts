@@ -38,11 +38,11 @@ function rpcRequest(init?: RequestInit): { method: string; params: unknown[] } {
   return JSON.parse(String(init?.body)) as { method: string; params: unknown[] };
 }
 
-function accountWithPostingKeys(keys: unknown[]): Record<string, unknown> {
+function accountWithPostingKeys(keys: unknown[], weightThreshold: unknown = 1): Record<string, unknown> {
   return {
     name: 'alice',
     posting: {
-      weight_threshold: 1,
+      weight_threshold: weightThreshold,
       account_auths: [['threespeak', 1]],
       key_auths: keys,
     },
@@ -185,6 +185,38 @@ describe('loginToThreespeak', () => {
     });
   });
 
+  it('rejects a matching key whose weight is below the posting threshold', async () => {
+    const fetchFn = mockFetch([
+      () => jsonResponse({ jsonrpc: '2.0', id: 1, result: [accountWithPostingKeys([[POSTING_PUBLIC_KEY, 1]], 2)] }),
+    ]);
+    await expect(loginToThreespeak('alice', POSTING_KEY.toString(), fetchFn)).rejects.toMatchObject({
+      code: 'invalid_credentials',
+      message: 'Hive posting key is not authorized for this account.',
+    });
+  });
+
+  it('accepts a matching key whose weight meets the posting threshold', async () => {
+    const fetchFn = mockFetch([
+      () => jsonResponse({ jsonrpc: '2.0', id: 1, result: [accountWithPostingKeys([[POSTING_PUBLIC_KEY, 2]], 2)] }),
+    ]);
+    await expect(loginToThreespeak('alice', POSTING_KEY.toString(), fetchFn)).resolves.toMatchObject({
+      username: 'alice',
+    });
+  });
+
+  it('rejects when the posting authority has no usable weight threshold', async () => {
+    const fetchFn = mockFetch([
+      () => jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        result: [accountWithPostingKeys([[POSTING_PUBLIC_KEY, 1]], null)],
+      }),
+    ]);
+    await expect(loginToThreespeak('alice', POSTING_KEY.toString(), fetchFn)).rejects.toMatchObject({
+      code: 'invalid_credentials',
+    });
+  });
+
   it('fails over to the next Hive node when one is unavailable', async () => {
     const urls: string[] = [];
     const fetchFn = mockFetch([
@@ -213,6 +245,7 @@ describe('loginToThreespeak', () => {
     ]);
     await expect(loginToThreespeak('alice', POSTING_KEY.toString(), fetchFn)).rejects.toMatchObject({
       code: 'login_failed',
+      message: 'Hive credential check failed.',
       status: 503,
     });
   });
@@ -223,7 +256,8 @@ describe('loginToThreespeak', () => {
     ]);
     await expect(loginToThreespeak('alice', POSTING_KEY.toString(), fetchFn)).rejects.toMatchObject({
       code: 'login_failed',
-      message: expect.stringContaining('node exploded'),
+      message: 'Hive credential check failed.',
+      cause: expect.objectContaining({ message: 'node exploded' }),
     });
   });
 
@@ -590,7 +624,8 @@ describe('publishThreespeakUploadedVideo', () => {
     });
     await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
       code: 'invalid_credentials',
-      message: expect.stringContaining('missing required posting authority'),
+      message: 'Hive rejected the posting key.',
+      cause: expect.objectContaining({ message: 'missing required posting authority: alice' }),
     });
   });
 
@@ -600,7 +635,8 @@ describe('publishThreespeakUploadedVideo', () => {
     });
     await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
       code: 'publish_failed',
-      message: expect.stringContaining('enough RC'),
+      message: 'Hive broadcast failed.',
+      cause: expect.objectContaining({ message: 'Account does not have enough RC' }),
     });
   });
 
@@ -610,7 +646,7 @@ describe('publishThreespeakUploadedVideo', () => {
     }) as typeof fetch;
     await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
       code: 'publish_failed',
-      message: expect.stringContaining('fetch failed'),
+      message: 'Hive request failed.',
     });
   });
 
