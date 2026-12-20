@@ -357,7 +357,7 @@ export async function createTumblrPost(
     ? String(rawId)
     : stringOf(rawId);
   if (id === null) {
-    throw new TumblrError('transient', 'Tumblr created the post but returned no post id. Check the blog before retrying.', 502);
+    throw new TumblrError('publish_unknown', 'Tumblr created the post but returned no post id. Check the blog before retrying.', 502);
   }
   const postUrl = tumblrPostUrl(input.blogName, id);
   if (postUrl === null) {

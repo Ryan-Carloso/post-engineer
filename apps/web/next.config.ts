@@ -116,6 +116,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'media.fanvue.com',
       },
+      {
+        protocol: 'https',
+        hostname: '**.media.tumblr.com',
+      },
       ...storageRemotePatterns(),
     ],
   },

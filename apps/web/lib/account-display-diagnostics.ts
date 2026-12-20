@@ -31,7 +31,7 @@ export const THUMBNAIL_HOST_ALLOWLIST = [
   'media.fanvue.com',
 ] as const;
 
-export const THUMBNAIL_HOST_SUFFIXES = ['.cdninstagram.com', '.fbcdn.net'] as const;
+export const THUMBNAIL_HOST_SUFFIXES = ['.cdninstagram.com', '.fbcdn.net', '.media.tumblr.com'] as const;
 
 const LABEL_CAP = 200;
 

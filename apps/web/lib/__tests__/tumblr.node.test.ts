@@ -224,6 +224,22 @@ describe('createTumblrPost', () => {
     expect(form.get(media[0].identifier)).toBeInstanceOf(Blob);
   });
 
+  it('treats a 2xx response with no post id as publish_unknown', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ response: { id: null } }));
+    await expect(
+      createTumblrPost({
+        blogIdentifier: 'uuid',
+        blogName: 'alpha',
+        accessToken: 'access-1',
+        text: 'hello',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({
+      code: 'publish_unknown',
+      status: 502,
+    });
+  });
+
   it('rejects an empty post without text or media before calling Tumblr', async () => {
     const fetchMock = vi.fn();
     await expect(

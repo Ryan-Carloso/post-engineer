@@ -52,11 +52,12 @@ export function useTumblrOAuth() {
           (account) => account.provider === 'tumblr' && account.providerAccountId === connected.providerAccountId,
         );
         const accounts = exists
-          ? current.accounts.map((account) =>
-              account.provider === 'tumblr' && account.providerAccountId === connected.providerAccountId
-                ? connected
-                : account,
-            )
+          ? current.accounts.map((account) => {
+            if (account.provider === 'tumblr' && account.providerAccountId === connected.providerAccountId) {
+              return connected;
+            }
+            return account;
+          })
           : [...current.accounts, connected];
         return { ...current, accounts };
       });
