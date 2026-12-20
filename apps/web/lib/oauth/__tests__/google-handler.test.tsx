@@ -16,6 +16,8 @@ vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({ t: mockT }),
 }));
 
+vi.mock('@/lib/client-analytics', () => ({ trackClientEvent: vi.fn() }));
+
 vi.mock('@/lib/oauth/popup', () => ({
   OAuthError: class OAuthError extends Error {
     readonly code: string;
