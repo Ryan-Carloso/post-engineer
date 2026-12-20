@@ -25,18 +25,9 @@ function freshText(rawText: string | null, purgeAfter: string | null, now: Date)
   return purgeAt > now.getTime() ? srtToText(rawText) : null;
 }
 
-export async function loadPostSpokenText(
-  supabase: SupabaseClient,
-  postId: string,
-  now: Date,
-): Promise<PostSpokenText | null> {
-  const { data, error } = await supabase
-    .from('post_captions')
-    .select('status, raw_text, text_purge_after, script_similarity, script_mismatch')
-    .eq('scheduled_post_id', postId)
-    .maybeSingle();
-  if (error) throw new Error(`post caption read failed: ${error.message}`);
-  if (data === null) return null;
+const CAPTION_COLUMNS = 'status, raw_text, text_purge_after, script_similarity, script_mismatch';
+
+function spokenFromRow(data: unknown, now: Date): PostSpokenText | null {
   const parsed = CaptionRowSchema.safeParse(data);
   if (!parsed.success) throw new Error(`post_captions returned an unexpected shape: ${z.prettifyError(parsed.error)}`);
   const row = parsed.data;
@@ -46,4 +37,39 @@ export async function loadPostSpokenText(
     scriptSimilarity: row.script_similarity,
     scriptMismatch: row.script_mismatch,
   };
+}
+
+export async function loadPostSpokenText(
+  supabase: SupabaseClient,
+  postId: string,
+  now: Date,
+): Promise<PostSpokenText | null> {
+  const { data, error } = await supabase
+    .from('post_captions')
+    .select(CAPTION_COLUMNS)
+    .eq('scheduled_post_id', postId)
+    .maybeSingle();
+  if (error) throw new Error(`post caption read failed: ${error.message}`);
+  return data === null ? null : spokenFromRow(data, now);
+}
+
+export async function loadPostsSpokenText(
+  supabase: SupabaseClient,
+  postIds: readonly string[],
+  now: Date,
+): Promise<Map<string, PostSpokenText>> {
+  const byPost = new Map<string, PostSpokenText>();
+  if (postIds.length === 0) return byPost;
+  const { data, error } = await supabase
+    .from('post_captions')
+    .select(`scheduled_post_id, ${CAPTION_COLUMNS}`)
+    .in('scheduled_post_id', [...postIds]);
+  if (error) throw new Error(`post caption read failed: ${error.message}`);
+  const rows = z.array(z.object({ scheduled_post_id: z.string().min(1) }).loose()).safeParse(data);
+  if (!rows.success) throw new Error(`post_captions returned an unexpected shape: ${z.prettifyError(rows.error)}`);
+  for (const row of rows.data) {
+    const spoken = spokenFromRow(row, now);
+    if (spoken !== null) byPost.set(row.scheduled_post_id, spoken);
+  }
+  return byPost;
 }

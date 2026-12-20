@@ -56,6 +56,8 @@ export const ERROR_CODES = {
   LIVE_DESTINATION_NOT_READY: 'LIVE_DESTINATION_NOT_READY',
   LIVE_ACCOUNT_NOT_FOUND: 'LIVE_ACCOUNT_NOT_FOUND',
   BROWSER_SESSION_REQUIRED: 'BROWSER_SESSION_REQUIRED',
+  POST_NOT_FOUND: 'POST_NOT_FOUND',
+  THUMBNAIL_TAGS_OWNER_SET: 'THUMBNAIL_TAGS_OWNER_SET',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -124,6 +126,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   LIVE_DESTINATION_NOT_READY: 'No destination is ready to stream to. Create a new live.',
   LIVE_ACCOUNT_NOT_FOUND: 'Account not found. Connect the account first.',
   BROWSER_SESSION_REQUIRED: 'This action needs a signed-in browser session.',
+  POST_NOT_FOUND: 'Post not found.',
+  THUMBNAIL_TAGS_OWNER_SET: 'The owner set these thumbnail tags, so an agent cannot change them. Ask the owner to change them in the app.',
 };
 
 export function errorMessage(code: ErrorCode): string {

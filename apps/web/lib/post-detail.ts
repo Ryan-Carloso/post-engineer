@@ -17,6 +17,8 @@ import { slotRetryState, type SlotRetryState } from './publisher/media-retention
 import { readNativeAccounts } from './post-detail-native';
 import { nativeYouTubePublishAt, slotDispatchState } from './post-detail-dispatch';
 import type { NativeAccountSummary } from './native/accounts';
+import type { PostThumbnailTags } from './contracts/thumbnail-tags';
+import { loadPostThumbnailTags } from './post-thumbnail-tags';
 
 export function personaScopeOf(auth: PersonaScopeContext): readonly string[] | null {
   return isScopedApiKey(auth) ? (auth.personaIds ?? []) : null;
@@ -45,6 +47,7 @@ export interface SlotPostDetail {
     postUrl: string | null;
     media: SlotMedia | null;
     customThumbnailUrl: string | null;
+    thumbnailTags: PostThumbnailTags | null;
     retry: SlotRetryState;
     dispatch?: { scheduled: boolean };
   };
@@ -175,7 +178,7 @@ export async function getSlotPost(
       : createSupabaseServiceClient();
     thumbnailPromise = resolveCustomThumbnailUrl(thumbnailClient, row.id, userId, row);
   }
-  const [personaRow, prompt, script, metrics, liveMetrics, customThumbnailUrl, media, nativeAccounts] = await Promise.all([
+  const [personaRow, prompt, script, metrics, liveMetrics, customThumbnailUrl, media, nativeAccounts, thumbnailTags] = await Promise.all([
     scheduleRow.persona_id === null
       ? Promise.resolve(null)
       : readPersona(supabase, scheduleRow.persona_id),
@@ -192,6 +195,7 @@ export async function getSlotPost(
       ? resolveSlotMedia(createSupabaseServiceClient(), row.id, userId, row)
       : Promise.resolve(null),
     readNativeAccounts(supabase, userId, row.publish_outcomes),
+    loadPostThumbnailTags(supabase, [row.id]),
   ]);
   const publishNotices = noticesFromOutcomes(row.publish_outcomes);
 
@@ -208,6 +212,7 @@ export async function getSlotPost(
       postUrl: postUrlFor(row.id),
       media,
       customThumbnailUrl,
+      thumbnailTags: thumbnailTags.get(row.id) ?? null,
       publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
       userNotices: publishNotices.userNotices,
       providerFailures: publishNotices.providerFailures,
