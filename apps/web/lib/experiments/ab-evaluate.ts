@@ -43,15 +43,25 @@ function metricValue(metric: ExperimentMetric, post: MeasuredTestPost): number |
   return metric === 'retention' ? post.retention : post.views;
 }
 
-function armValues(metric: ExperimentMetric, posts: readonly MeasuredTestPost[], arm: ExperimentArm, target: number): number[] {
+function armPosts(posts: readonly MeasuredTestPost[], arm: ExperimentArm): MeasuredTestPost[] {
   return posts
     .filter((post) => post.arm === arm)
-    .sort((left, right) => left.publishedAt.localeCompare(right.publishedAt) || left.postId.localeCompare(right.postId))
-    .flatMap((post) => {
-      const value = metricValue(metric, post);
-      return value === null || !Number.isFinite(value) ? [] : [value];
-    })
-    .slice(0, target);
+    .sort((left, right) => left.publishedAt.localeCompare(right.publishedAt) || left.postId.localeCompare(right.postId));
+}
+
+function pairedValues(metric: ExperimentMetric, posts: readonly MeasuredTestPost[], target: number): { a: number[]; b: number[] } {
+  const aPosts = armPosts(posts, 'a');
+  const bPosts = armPosts(posts, 'b');
+  const a: number[] = [];
+  const b: number[] = [];
+  for (let index = 0; index < Math.min(aPosts.length, bPosts.length) && a.length < target; index += 1) {
+    const aValue = metricValue(metric, aPosts[index]);
+    const bValue = metricValue(metric, bPosts[index]);
+    if (aValue === null || !Number.isFinite(aValue) || bValue === null || !Number.isFinite(bValue)) continue;
+    a.push(aValue);
+    b.push(bValue);
+  }
+  return { a, b };
 }
 
 function direction(lift: number | null): 'above' | 'below' | null {
@@ -78,8 +88,7 @@ function armResult(values: readonly number[], accountMedian: number | null): Exp
 }
 
 export function evaluateTest(test: EvaluatedTest, posts: readonly MeasuredTestPost[], baseline: AccountBaseline): ExperimentResult | null {
-  const a = armValues(test.metric, posts, 'a', test.targetPerVariant);
-  const b = armValues(test.metric, posts, 'b', test.targetPerVariant);
+  const { a, b } = pairedValues(test.metric, posts, test.targetPerVariant);
   if (a.length < test.targetPerVariant || b.length < test.targetPerVariant) return null;
   const aWins = a.filter((value, index) => value > b[index]).length;
   const bWins = b.filter((value, index) => value > a[index]).length;
