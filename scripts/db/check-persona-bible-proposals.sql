@@ -40,7 +40,7 @@ as $$
   select string_agg(status, ',')
   from public.queue_experiment(
     'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', p_persona, 'youtube', p_account, 'hook', 'retention', 'hypothesis ' || p_name,
-    'A ' || p_name, 'do A', 'B ' || p_name, 'do B', null, 5, 5
+    'A ' || p_name, 'do A', 'B ' || p_name, 'do B', null, 6, 5
   );
 $$;
 
