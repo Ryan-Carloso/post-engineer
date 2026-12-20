@@ -228,7 +228,7 @@ set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
 select pg_temp.expect_value(
   $$select count(*)::text from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
-  '3', 'the owner sees their versions');
+  '4', 'the owner sees their versions');
 
 reset role;
 
