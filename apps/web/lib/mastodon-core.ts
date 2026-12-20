@@ -7,7 +7,7 @@ import { requestPinned } from '@/lib/ssrf/pinned-request';
 import { resolvePublicHost } from '@/lib/ssrf/resolve-public-host';
 import type { MastodonLimits } from '@/lib/mastodon-text';
 
-export const MAX_REDIRECTS = 5;
+const MAX_REDIRECTS = 5;
 export const INSTANCE_TIMEOUT_MS = 10_000;
 export const API_TIMEOUT_MS = 20_000;
 export const UPLOAD_TIMEOUT_MS = 120_000;
@@ -352,7 +352,7 @@ export async function pinnedRequest(
   throw new MastodonError('redirect_blocked', 'The Mastodon instance redirected too many times.', 400);
 }
 
-export function parseRetryAfter(value: string | null): number | undefined {
+function parseRetryAfter(value: string | null): number | undefined {
   if (value === null || value.trim() === '') return undefined;
   const seconds = Number(value.trim());
   if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds);
@@ -362,7 +362,7 @@ export function parseRetryAfter(value: string | null): number | undefined {
   return delta > 0 ? Math.ceil(delta / 1000) : 0;
 }
 
-export function sanitizeRemoteText(value: string): string {
+function sanitizeRemoteText(value: string): string {
   return value
     .replace(/<[^<>]*>/g, ' ')
     .replace(/\s+/g, ' ')
@@ -370,7 +370,7 @@ export function sanitizeRemoteText(value: string): string {
     .slice(0, 200);
 }
 
-export function remoteErrorDetail(bodyText: string): string | undefined {
+function remoteErrorDetail(bodyText: string): string | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(bodyText);
@@ -387,7 +387,7 @@ export function remoteErrorDetail(bodyText: string): string | undefined {
   return cleaned;
 }
 
-export function isHtmlBody(bodyText: string, contentType: string | null): boolean {
+function isHtmlBody(bodyText: string, contentType: string | null): boolean {
   if (contentType !== null && contentType.toLowerCase().includes('text/html')) return true;
   return /^\s*<(!doctype|html)/i.test(bodyText);
 }
@@ -424,7 +424,7 @@ function contentRejectedError(status: number, detail: string | undefined): Masto
   );
 }
 
-export function endpointUnavailableError(endpoint: string): MastodonError {
+function endpointUnavailableError(endpoint: string): MastodonError {
   return new MastodonError(
     'endpoint_unavailable',
     `This Mastodon instance did not expose the expected API endpoint (${endpoint}). Check that the URL is a Mastodon instance and that its API is enabled.`,

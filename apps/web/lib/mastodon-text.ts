@@ -26,11 +26,6 @@ export interface MastodonLimits {
 
 export type MastodonTextLimits = Pick<MastodonLimits, 'maxCharacters' | 'charactersReservedPerUrl'>;
 
-export const MASTODON_DEFAULT_TEXT_LIMITS: MastodonTextLimits = {
-  maxCharacters: MASTODON_DEFAULT_MAX_CHARACTERS,
-  charactersReservedPerUrl: MASTODON_DEFAULT_URL_RESERVED,
-};
-
 function positiveInt(value: unknown, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   const rounded = Math.trunc(value);

@@ -13,13 +13,10 @@ export {
   isAbortError,
   normalizeMastodonHost,
   throwIfAborted,
-  type MastodonAccountMetadata,
-  type MastodonAppCredentials,
   type MastodonDeps,
   type MastodonErrorCode,
   type MastodonInstanceInfo,
   type MastodonProfile,
-  type MastodonPublishedStatus,
 } from '@/lib/mastodon-core';
 
 export {
@@ -30,7 +27,6 @@ export {
   mastodonIdempotencyKey,
   mastodonInstanceFromMetadata,
   validateMastodonMedia,
-  type MastodonMediaValidation,
 } from '@/lib/mastodon-instance';
 
 export {
@@ -44,6 +40,4 @@ export {
   createMastodonStatus,
   multipartFileBody,
   uploadMastodonMedia,
-  type CreateMastodonStatusInput,
-  type UploadMastodonMediaInput,
 } from '@/lib/mastodon-media';

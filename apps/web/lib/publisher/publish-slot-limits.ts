@@ -6,7 +6,7 @@ import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limit
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { PublishSlot } from '@/lib/publisher/types';
 
-export interface PlanFailure {
+interface PlanFailure {
   failure: string;
   attempts?: number;
 }
