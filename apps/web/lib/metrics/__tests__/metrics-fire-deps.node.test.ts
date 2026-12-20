@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const collectPostMetrics = vi.fn();
 const createUserPostMetricsStore = vi.fn(() => ({ listDuePosts: 'user-store' }));
 const syncMetricsAlarm = vi.fn();
+const collectUserCaptions = vi.fn();
+const purgeExpiredCaptionText = vi.fn();
 
 const claimRows: { rows: unknown[]; error: { message: string } | null } = { rows: [], error: null };
 const claimPatch: Array<Record<string, unknown>> = [];
@@ -39,6 +41,12 @@ vi.mock('@/lib/supabase/service', () => ({
       select: () => readBuilder,
     }),
   }),
+}));
+vi.mock('@/lib/post-captions/caption-deps', () => ({
+  collectUserCaptions: (...args: unknown[]) => collectUserCaptions(...args),
+}));
+vi.mock('@/lib/post-captions/caption-store', () => ({
+  purgeExpiredCaptionText: (...args: unknown[]) => purgeExpiredCaptionText(...args),
 }));
 vi.mock('../metrics-alarm', () => ({ syncMetricsAlarm: (...args: unknown[]) => syncMetricsAlarm(...args) }));
 vi.mock('../provider-counters', () => ({ fetchProviderCounters: vi.fn() }));
@@ -100,6 +108,20 @@ describe('createMetricsFireDeps', () => {
     expect(collectPostMetrics).toHaveBeenCalledWith(expect.objectContaining({
       listDuePosts: 'user-store', budgetMs: 240_000, maxPosts: 500,
     }));
+  });
+
+  it('collects that user\'s captions with the service client and the deadline it is given', async () => {
+    collectUserCaptions.mockResolvedValue({ saved: 0, deferred: 0, errors: 0 });
+    const deadline = new Date(5_000);
+    await createMetricsFireDeps().collectCaptions(USER, deadline);
+    expect(collectUserCaptions).toHaveBeenCalledWith(expect.anything(), USER, deadline);
+  });
+
+  it('purges expired caption text of every user with the service client', async () => {
+    purgeExpiredCaptionText.mockResolvedValue(2);
+    const now = new Date(7_000);
+    await expect(createMetricsFireDeps().purgeCaptionText(now)).resolves.toBe(2);
+    expect(purgeExpiredCaptionText).toHaveBeenCalledWith(expect.anything(), now);
   });
 
   it('re-arms through the alarm planner with the fire flag', async () => {
