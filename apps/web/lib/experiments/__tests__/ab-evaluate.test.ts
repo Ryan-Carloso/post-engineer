@@ -26,6 +26,19 @@ describe('evaluateTest', () => {
     expect(evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, BASELINE)).toBeNull();
   });
 
+  it('drops a pair whose metric is missing instead of pairing later posts by rank', () => {
+    const posts = [
+      post('a', 1, null, 40),
+      ...[100, 100, 100, 100, 100, 100].map((views, index) => post('a', index * 2 + 3, views, 40)),
+      post('b', 2, 150, 40),
+      ...[90, 90, 90, 90, 90, 90].map((views, index) => post('b', index * 2 + 4, views, 40)),
+    ];
+    const result = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, BASELINE);
+    expect(result).toMatchObject({ pairs: 6, leader: 'a', label: 'clear', pValue: 0.0313, difference: -10 });
+    expect(result?.arms.a).toMatchObject({ posts: 6, median: 100 });
+    expect(result?.arms.b).toMatchObject({ posts: 6, median: 90 });
+  });
+
   it('finishes a views test on raw 7d views without an account baseline, leaving the arm lift empty', () => {
     const posts = arms([100, 100, 100, 100, 100, 100], [200, 200, 200, 200, 200, 200]);
     const result = evaluateTest({ metric: 'views_lift', targetPerVariant: 6 }, posts, { views: [100, 100, 100, 100], retention: [] });
