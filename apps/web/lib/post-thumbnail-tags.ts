@@ -72,7 +72,8 @@ export async function loadTaggablePost(
   const { persona_id: personaId, providers } = scheduleRow.data;
   if (personaScope !== null && (personaId === null || !isPersonaAllowed(personaScope, personaId))) return 'not_found';
   const outcomeProviders = loadOutcomes(postRow.data.publish_outcomes).map((outcome) => outcome.provider);
-  return isThumbnailTaggable(providers === null ? [] : providers, outcomeProviders) ? 'ok' : 'not_youtube';
+  const targetProviders = providers === null ? [] : providers;
+  return isThumbnailTaggable(targetProviders, outcomeProviders) ? 'ok' : 'not_youtube';
 }
 
 export async function savePostThumbnailTags(
