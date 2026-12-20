@@ -7,6 +7,7 @@ import { evaluateUserExperiments } from '../ab-run';
 vi.mock('server-only', () => ({}));
 
 const USER = 'user-1';
+const DEADLINE = new Date('2027-01-01T00:00:00Z');
 const TEST_ROW = {
   id: 'exp-1',
   persona_id: 'persona-1',
@@ -78,8 +79,8 @@ function setup(options: Setup = {}) {
 describe('evaluateUserExperiments', () => {
   it('finishes a test whose arms reached the target with the result of the comparison', async () => {
     const { supabase, rpc, logger, calls } = setup();
-    const report = await evaluateUserExperiments(supabase, USER, logger);
-    expect(report).toEqual({ running: 1, finished: 1, errors: 0 });
+    const report = await evaluateUserExperiments(supabase, USER, logger, DEADLINE);
+    expect(report).toEqual({ running: 1, finished: 1, errors: 0, deferred: 0 });
     expect(rpc).toHaveBeenCalledWith('finish_experiment', expect.objectContaining({ p_user_id: USER, p_experiment_id: 'exp-1' }));
     const firstCall: unknown[] = rpc.mock.calls[0];
     const params = firstCall[1];
@@ -95,7 +96,7 @@ describe('evaluateUserExperiments', () => {
 
   it('reads only the posts linked to an assignment of the test, never the open or lapsed assignments', async () => {
     const { supabase, logger, calls } = setup();
-    await evaluateUserExperiments(supabase, USER, logger);
+    await evaluateUserExperiments(supabase, USER, logger, DEADLINE);
     expect(calls.some((call) => call.table === 'experiment_assignments')).toBe(false);
     const postsCall = calls.find((call) => call.table === 'scheduled_posts');
     expect(opArgs(postsCall ?? { table: '', ops: [] }, 'select')).toEqual([['id, status, published_at, experiment_assignments!inner(arm)']]);
@@ -105,7 +106,7 @@ describe('evaluateUserExperiments', () => {
   it('fails a test whose linked posts come back without their arm', async () => {
     const posts = POSTS.map(({ experiment_assignments: _arm, ...row }) => row);
     const { supabase, logger, rpc } = setup({ posts: { data: posts } });
-    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 1 });
+    await expect(evaluateUserExperiments(supabase, USER, logger, DEADLINE)).resolves.toEqual({ running: 1, finished: 0, errors: 1, deferred: 0 });
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -134,27 +135,27 @@ describe('evaluateUserExperiments', () => {
 
   it('leaves a test running while an arm still lacks measured posts', async () => {
     const { supabase, rpc, logger } = setup({ testMetrics: { data: TEST_METRICS.slice(0, 11) } });
-    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
+    await expect(evaluateUserExperiments(supabase, USER, logger, DEADLINE)).resolves.toEqual({ running: 1, finished: 0, errors: 0, deferred: 0 });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('does not count a published post whose 7d row lacks the metric of the test, the same rule that reopens its arm', async () => {
     const testMetrics = TEST_METRICS.map((row, index) => (index === 11 ? { ...row, views: null } : row));
     const { supabase, rpc, logger } = setup({ testMetrics: { data: testMetrics } });
-    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
+    await expect(evaluateUserExperiments(supabase, USER, logger, DEADLINE)).resolves.toEqual({ running: 1, finished: 0, errors: 0, deferred: 0 });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('ignores linked posts that are not published yet', async () => {
     const posts = POSTS.map((row, index) => (index === 11 ? { ...row, status: 'ready', published_at: null } : row));
     const { supabase, rpc, logger } = setup({ posts: { data: posts } });
-    await evaluateUserExperiments(supabase, USER, logger);
+    await evaluateUserExperiments(supabase, USER, logger, DEADLINE);
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('counts a test that ended meanwhile as not finished by this run', async () => {
     const { supabase, logger } = setup({ finished: false });
-    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
+    await expect(evaluateUserExperiments(supabase, USER, logger, DEADLINE)).resolves.toEqual({ running: 1, finished: 0, errors: 0, deferred: 0 });
   });
 
   it('logs a failing test and goes on with the others', async () => {
@@ -162,13 +163,24 @@ describe('evaluateUserExperiments', () => {
       tests: { data: [TEST_ROW, { ...TEST_ROW, id: 'exp-2', account_id: 'UC-two', queue_position: 2 }] },
       posts: { error: { code: '500', message: 'down' } },
     });
-    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 2, finished: 0, errors: 2 });
+    await expect(evaluateUserExperiments(supabase, USER, logger, DEADLINE)).resolves.toEqual({ running: 2, finished: 0, errors: 2, deferred: 0 });
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('test evaluation failed'), expect.any(Error), { userId: USER, experimentId: 'exp-1' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('defers every test once the fire deadline has passed', async () => {
+    const { supabase, logger, rpc } = setup({
+      tests: { data: [TEST_ROW, { ...TEST_ROW, id: 'exp-2', queue_position: 2 }] },
+    });
+    const past = new Date('2026-12-01T00:00:00Z');
+    await expect(
+      evaluateUserExperiments(supabase, USER, logger, past, () => new Date('2026-12-02T00:00:00Z')),
+    ).resolves.toEqual({ running: 2, finished: 0, errors: 0, deferred: 2 });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('fails loudly when the running tests cannot be read', async () => {
     const { supabase, logger } = setup({ tests: { error: { code: '500', message: 'down' } } });
-    await expect(evaluateUserExperiments(supabase, USER, logger)).rejects.toThrow('running experiment read failed');
+    await expect(evaluateUserExperiments(supabase, USER, logger, DEADLINE)).rejects.toThrow('running experiment read failed');
   });
 });
