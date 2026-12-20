@@ -3,6 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   PERSONA_BIBLE_FIELD_LAYERS,
+  PERSONA_BIBLE_REASON_MAX_LENGTH,
   applyBibleChanges,
   bibleChangesLayer,
   changedBibleFields,
@@ -54,12 +55,21 @@ function winnerName(test: ExperimentTest): string | null {
 
 export function proposalReason(test: ExperimentTest): string {
   const winner = winnerName(test);
-  const named = winner === null ? 'no variant' : JSON.stringify(Array.from(winner).slice(0, REASON_WINNER_MAX_CHARS).join(''));
+  const chars = winner === null ? [] : Array.from(winner);
+  const truncated = chars.length > REASON_WINNER_MAX_CHARS ? '…' : '';
+  const named = winner === null ? 'no variant' : JSON.stringify(chars.slice(0, REASON_WINNER_MAX_CHARS).join('') + truncated);
   return `A/B test ${test.id}: ${named} won (clear)`;
 }
 
+function approvedReason(reason: string): string {
+  const room = PERSONA_BIBLE_REASON_MAX_LENGTH - APPROVED_SUFFIX.length;
+  const cut = reason.slice(0, room);
+  const last = cut.charCodeAt(cut.length - 1);
+  return `${last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut}${APPROVED_SUFFIX}`;
+}
+
 function eligible(test: ExperimentTest | null, personaId: string): test is ExperimentTest {
-  return test !== null && test.personaId === personaId && test.status === 'finished' && test.result !== null && test.result.label === 'clear';
+  return test !== null && test.personaId === personaId && test.status === 'finished' && test.result !== null && test.result.label === 'clear' && test.result.leader !== null;
 }
 
 function proposalView(row: ProposalRow, test: ExperimentTest, before: PersonaBible | null): PersonaBibleProposal {
@@ -107,7 +117,7 @@ async function applyAs(
   userId: string,
   apply: { row: ProposalRow; test: ExperimentTest; persona: ProposalPersona; bible: PersonaBible; decidedBy: 'owner' | 'auto' },
 ): Promise<DecideResult> {
-  const reason = apply.decidedBy === 'owner' ? `${apply.row.reason}${APPROVED_SUFFIX}` : apply.row.reason;
+  const reason = apply.decidedBy === 'owner' ? approvedReason(apply.row.reason) : apply.row.reason;
   const outcome = await decideProposal(supabase, userId, {
     proposalId: apply.row.id,
     decidedBy: apply.decidedBy,
