@@ -23,6 +23,10 @@ function stripMarkup(line: string): string {
   return spoken;
 }
 
+function isVttBlockStart(line: string): boolean {
+  return /^(NOTE|STYLE|REGION)(\s|$)/.test(line);
+}
+
 export function srtToText(srt: string): string {
   const lines = srt.split(/\r?\n/).map((line) => line.trim());
   const words: string[] = [];
@@ -33,7 +37,7 @@ export function srtToText(srt: string): string {
       continue;
     }
     if (line.startsWith('WEBVTT')) continue;
-    if (/^(NOTE|STYLE|REGION)(\s|$)/.test(line)) {
+    if (isVttBlockStart(line)) {
       inVttBlock = true;
       continue;
     }
