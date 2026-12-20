@@ -13,7 +13,7 @@ import { PublishPlanError } from '@/lib/publisher/publish-errors';
 export type MastodonTextLimitsByAccount = Record<string, MastodonTextLimits>;
 export type MastodonLimitsByAccount = Record<string, MastodonLimits>;
 
-export interface MastodonMediaFacts {
+interface MastodonMediaFacts {
   contentType: string;
   sizeBytes: number;
 }

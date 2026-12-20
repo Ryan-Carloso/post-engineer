@@ -16,7 +16,6 @@ import type { PublishSchedule } from '@/lib/publisher/types';
 
 export type {
   MastodonLimitsByAccount,
-  MastodonMediaFacts,
   MastodonTextLimitsByAccount,
 } from '@/lib/publisher/mastodon-account-limits';
 export {
