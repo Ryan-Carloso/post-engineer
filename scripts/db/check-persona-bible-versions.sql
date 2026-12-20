@@ -163,6 +163,17 @@ select pg_temp.expect_value(
     from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
   '1:-,2:-,3:1', 'only the restore records the version it came from');
 
+select pg_temp.expect_value(
+  $$select version::text from public.save_persona_bible(
+      'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      '{"version":1,"tone":"warm"}'::jsonb, 'owner', null, null, 3)$$,
+  '4', 'restoring the newest bible still saves a new version');
+
+select pg_temp.expect_value(
+  $$select string_agg(version || ':' || coalesce(restored_from::text, '-'), ',' order by version)
+    from public.persona_bible_versions where persona_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11'$$,
+  '1:-,2:-,3:1,4:3', 'the identical restore records the version it came from');
+
 select pg_temp.expect_state(
   $$select * from public.save_persona_bible(
       'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',

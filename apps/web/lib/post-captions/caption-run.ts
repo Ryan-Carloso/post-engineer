@@ -134,7 +134,7 @@ function captionRow(due: DueCaption, videoId: string | null, outcome: ProbeOutco
   };
 }
 
-function terminalFailure(row: CaptionRow): CaptionRow | null {
+function terminalFailureFallback(row: CaptionRow): CaptionRow | null {
   if (row.status === 'failed' && row.nextAttemptAt === null && row.fetched === null) return null;
   return { ...row, status: 'failed', nextAttemptAt: null, fetched: null };
 }
@@ -150,7 +150,7 @@ async function saveRow(deps: CaptionRunDeps, report: CaptionRunReport, row: Capt
       status: row.status,
       error: error instanceof Error ? error.message : 'unknown error',
     });
-    const fallback = error instanceof CaptionRowRejected ? terminalFailure(row) : null;
+    const fallback = error instanceof CaptionRowRejected ? terminalFailureFallback(row) : null;
     if (fallback !== null) await saveRow(deps, report, fallback);
   }
 }
