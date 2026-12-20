@@ -125,6 +125,31 @@ describe('PersonaPromptsSection', () => {
     expect(screen.getByTestId('persona-prompt-link-script-prompt')).toHaveTextContent('Link');
   });
 
+  it('shows the no-own-prompts state when the listing only has community prompts', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.startsWith('/api/prompts?source=own&personaId=')) {
+          return Response.json({ success: true, prompts: [] });
+        }
+        if (path === '/api/prompts') {
+          return Response.json({ success: true, prompts: [COMMUNITY_PROMPT] });
+        }
+        if (path.startsWith('/api/persona/pipeline')) return Response.json(pipelineBody());
+        throw new Error(`unexpected fetch ${path}`);
+      }),
+    );
+    renderSection();
+
+    expect(await screen.findByTestId('persona-prompts-no-own')).toHaveTextContent('You have no prompts yet.');
+    expect(screen.getByTestId('persona-prompts-no-own')).toContainElement(
+      screen.getByRole('link', { name: 'Create a prompt' }),
+    );
+    expect(screen.queryByTestId('persona-prompts-all-linked')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('persona-prompt-other-community-prompt')).not.toBeInTheDocument();
+  });
+
   it('links and unlinks prompts, preserving the other personas linked to the prompt', async () => {
     const linked = new Set<string>(['video-prompt']);
     const putBodies: Array<{ personaIds: string[] }> = [];

@@ -165,20 +165,20 @@ function OtherPromptCard({ prompt, pending, onLink }: OtherPromptCardProps): Rea
 }
 
 interface OtherPromptsListProps {
-  allOwnLoaded: PromptSummary[] | null;
+  allOwn: PromptSummary[];
   otherPrompts: PromptSummary[];
   pendingSlug: string | undefined;
   onLink: (prompt: PromptSummary) => void;
 }
 
 function OtherPromptsList({
-  allOwnLoaded,
+  allOwn,
   otherPrompts,
   pendingSlug,
   onLink,
 }: OtherPromptsListProps): React.ReactElement {
   const { t } = useI18n();
-  if (allOwnLoaded !== null && allOwnLoaded.length === 0) {
+  if (allOwn.length === 0) {
     return (
       <p className="text-sm text-ink-soft" data-testid="persona-prompts-no-own">
         {t('userPrompts.personaPromptsNoOwn')}{' '}
@@ -312,7 +312,7 @@ export default function PersonaPromptsSection({ personaId }: { personaId: string
       <div className="space-y-3 border-t border-hairline pt-6">
         <h2 className="text-base font-semibold tracking-tight text-ink">{t('userPrompts.personaPromptsOtherTitle')}</h2>
         <OtherPromptsList
-          allOwnLoaded={allOwnLoaded}
+          allOwn={allOwn}
           otherPrompts={otherPrompts}
           pendingSlug={pendingSlug}
           onLink={(prompt) => toggleLink(prompt, false)}
