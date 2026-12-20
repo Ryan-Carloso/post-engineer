@@ -8,9 +8,13 @@ const NON_WORD = /[^\p{L}\p{N}]+/u;
 function stripMarkup(line: string): string {
   let spoken = '';
   let closer: string | null = null;
+  let pending = '';
   for (const char of line) {
     if (closer !== null) {
-      if (char === closer) closer = null;
+      if (char === closer) {
+        closer = null;
+        pending = '';
+      } else pending += char;
       continue;
     }
     const opened = MARKUP_CLOSERS.get(char);
@@ -20,7 +24,7 @@ function stripMarkup(line: string): string {
       spoken += ' ';
     }
   }
-  return spoken;
+  return spoken + pending;
 }
 
 function isVttBlockStart(line: string): boolean {
@@ -71,6 +75,7 @@ export function scriptMatch(scriptText: string, spokenText: string): ScriptMatch
   const scriptWords = new Set(normalizedWords(scriptText));
   if (scriptWords.size === 0) return null;
   const spokenWords = new Set(normalizedWords(spokenText));
+  if (spokenWords.size === 0) return null;
   let found = 0;
   for (const word of scriptWords) {
     if (spokenWords.has(word)) found += 1;
