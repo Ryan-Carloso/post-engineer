@@ -620,7 +620,7 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">7/7 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">7/7 infos</a><span class="filter-pill ok" aria-disabled="true">57 stories ok</span></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">6/6 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">6/6 infos</a><span class="filter-pill ok" aria-disabled="true">49 stories ok</span></div>
   </div>
 </header>
 <main>
@@ -979,288 +979,6 @@ import { MonthView } from '@/components/month-view';</code></pre>
   </div>
 </article>
 <article
-  id="skeletons-blocks"
-  class="card 
-  has-error
-  has-info
-  no-story-error
-  no-story-warning
-  
-  no-doc-error"
-  role="listitem"
-  aria-label="Blocks">
-  <div class="head">
-    <div class="title">
-      <h2><span class="status-dot dot-err"></span> Blocks</h2>
-      <div class="badges">
-        <label for="c-1-skeletons-blocks-err" class="badge err as-toggle">API error</label>
-        <label for="c-1-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-1-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
-        
-        
-      </div>
-    </div>
-    <div class="meta" title="./stories/skeletons-blocks.stories.tsx">skeletons-blocks · ./stories/skeletons-blocks.stories.tsx</div>
-    
-    
-    
-  </div>
-
-  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-1-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-1-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-1-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
-  
-  
-  
-
-  <div class="panels">
-    
-        <div class="panel panel-err">
-          
-    <div class="note err">
-      <div class="note-title">API error</div>
-      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/skeletons-blocks.stories.tsx: (18:0)
-&gt; 18 | const meta = {
-     | ^
-
-./stories/skeletons-blocks.stories.tsx:
-import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
-
-import { BoneyardSkeleton } from &#39;@/components/ui/boneyard-skeleton&#39;;
-import { PageLoadingSkeleton } from &#39;@/components/ui/page-loading-skeleton&#39;;
-import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
-
-const SKELETON_BONES = [
-  &#39;account&#39;,
-  &#39;accounts&#39;,
-  &#39;new-post&#39;,
-  &#39;personas&#39;,
-  &#39;post-detail&#39;,
-  &#39;posts-calendar&#39;,
-  &#39;posts-scripts&#39;,
-  &#39;recipes&#39;,
-] as const;
-
-const meta = {
-  title: &#39;Skeletons/Blocks&#39;,
-  parameters: { layout: &#39;padded&#39; },
-} satisfies Meta;
-
-export default meta;
-
-type TitleArgs = { icon: boolean };
-export const Title: StoryObj&lt;TitleArgs&gt; = {
-  args: { icon: false },
-  argTypes: { icon: { control: &#39;boolean&#39; } },
-  render: ({ icon }) =&gt; &lt;SkeletonTitle icon={icon} /&gt;,
-};
-
-export const TitleWithIcon: StoryObj&lt;TitleArgs&gt; = {
-  args: { icon: true },
-  render: ({ icon }) =&gt; &lt;SkeletonTitle icon={icon} /&gt;,
-};
-
-type ParagraphArgs = { lines: number };
-export const Paragraph: StoryObj&lt;ParagraphArgs&gt; = {
-  args: { lines: 3 },
-  argTypes: { lines: { control: { type: &#39;number&#39;, min: 1, max: 8, step: 1 } } },
-  render: ({ lines }) =&gt; (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;SkeletonParagraph lines={lines} /&gt;
-    &lt;/div&gt;
-  ),
-};
-
-type FieldArgs = { wide: boolean };
-export const Field: StoryObj&lt;FieldArgs&gt; = {
-  args: { wide: false },
-  argTypes: { wide: { control: &#39;boolean&#39; } },
-  render: ({ wide }) =&gt; &lt;SkeletonField wide={wide} /&gt;,
-};
-
-export const Stack: StoryObj = {
-  render: () =&gt; (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;SkeletonStack count={3} blockClassName=&quot;h-16 animate-pulse rounded-xl bg-sunken&quot; /&gt;
-    &lt;/div&gt;
-  ),
-};
-
-export const PageLoading: StoryObj = {
-  render: () =&gt; &lt;PageLoadingSkeleton /&gt;,
-};
-
-export const ComposedPage: StoryObj = {
-  parameters: { layout: &#39;padded&#39; },
-  render: () =&gt; (
-    &lt;div className=&quot;mx-auto w-full max-w-3xl space-y-6&quot;&gt;
-      &lt;SkeletonTitle icon /&gt;
-      &lt;SkeletonParagraph lines={3} /&gt;
-      &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
-        &lt;SkeletonField /&gt;
-        &lt;SkeletonField wide /&gt;
-      &lt;/div&gt;
-      &lt;SkeletonParagraph lines={2} /&gt;
-    &lt;/div&gt;
-  ),
-};
-
-type BoneyardArgs = { name: (typeof SKELETON_BONES)[number]; loading: boolean };
-export const Boneyard: StoryObj&lt;BoneyardArgs&gt; = {
-  args: { name: &#39;accounts&#39;, loading: true },
-  argTypes: {
-    name: { control: &#39;select&#39;, options: [...SKELETON_BONES] },
-    loading: { control: &#39;boolean&#39; },
-  },
-  render: ({ name, loading }) =&gt; (
-    &lt;BoneyardSkeleton name={name} loading={loading} fallback={&lt;PageLoadingSkeleton /&gt;}&gt;
-      &lt;div className=&quot;space-y-2&quot;&gt;
-        &lt;p className=&quot;text-sm font-semibold text-ink&quot;&gt;Conteúdo real&lt;/p&gt;
-        &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Quando loading é false, este conteúdo aparece.&lt;/p&gt;
-      &lt;/div&gt;
-    &lt;/BoneyardSkeleton&gt;
-  ),
-};
-</code></pre></div>
-    </div>
-        </div>
-    
-        <div class="panel panel-info">
-          
-    <div class="note info">
-      <div class="note-title">Info</div>
-      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
-    </div>
-        </div>
-    
-    
-        <div class="panel panel-stories">
-          
-          
-          
-          <div class="note ok">
-                <div class="row">
-                  <span class="ex-name">Imports</span>
-                </div>
-                <pre><code>import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
-import { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';
-import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '@/components/ui/skeleton-blocks';</code></pre>
-              </div>
-          
-          
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Title</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Title = ({ icon }) =&gt; &lt;SkeletonTitle icon={icon} /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Title With Icon</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const TitleWithIcon = ({ icon }) =&gt; &lt;SkeletonTitle icon={icon} /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Paragraph</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Paragraph = ({ lines }) =&gt; (
-  &lt;div style={{ maxWidth: 480 }}&gt;
-    &lt;SkeletonParagraph lines={lines} /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Field</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Field = ({ wide }) =&gt; &lt;SkeletonField wide={wide} /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Stack</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Stack = () =&gt; (
-  &lt;div style={{ maxWidth: 480 }}&gt;
-    &lt;SkeletonStack count={3} blockClassName=&quot;h-16 animate-pulse rounded-xl bg-sunken&quot; /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Page Loading</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const PageLoading = () =&gt; &lt;PageLoadingSkeleton /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Composed Page</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const ComposedPage = () =&gt; (
-  &lt;div className=&quot;mx-auto w-full max-w-3xl space-y-6&quot;&gt;
-    &lt;SkeletonTitle icon /&gt;
-    &lt;SkeletonParagraph lines={3} /&gt;
-    &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
-      &lt;SkeletonField /&gt;
-      &lt;SkeletonField wide /&gt;
-    &lt;/div&gt;
-    &lt;SkeletonParagraph lines={2} /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Boneyard</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Boneyard = ({ name, loading }) =&gt; (
-  &lt;BoneyardSkeleton name={name} loading={loading} fallback={&lt;PageLoadingSkeleton /&gt;}&gt;
-    &lt;div className=&quot;space-y-2&quot;&gt;
-      &lt;p className=&quot;text-sm font-semibold text-ink&quot;&gt;Conteúdo real&lt;/p&gt;
-      &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Quando loading é false, este conteúdo aparece.&lt;/p&gt;
-    &lt;/div&gt;
-  &lt;/BoneyardSkeleton&gt;
-);</code></pre>
-              
-            </div>
-        </div>
-    
-    
-  </div>
-</article>
-<article
   id="components"
   class="card 
   has-error
@@ -1275,9 +993,9 @@ import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Components</h2>
       <div class="badges">
-        <label for="c-2-components-err" class="badge err as-toggle">API error</label>
-        <label for="c-2-components-info" class="badge info as-toggle">1 info</label>
-        <label for="c-2-components-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-1-components-err" class="badge err as-toggle">API error</label>
+        <label for="c-1-components-info" class="badge info as-toggle">1 info</label>
+        <label for="c-1-components-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -1289,9 +1007,9 @@ import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-2-components-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-2-components-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-2-components-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-1-components-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-1-components-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-1-components-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -1618,9 +1336,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Data</h2>
       <div class="badges">
-        <label for="c-3-ui-data-err" class="badge err as-toggle">API error</label>
-        <label for="c-3-ui-data-info" class="badge info as-toggle">1 info</label>
-        <label for="c-3-ui-data-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-2-ui-data-err" class="badge err as-toggle">API error</label>
+        <label for="c-2-ui-data-info" class="badge info as-toggle">1 info</label>
+        <label for="c-2-ui-data-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -1632,9 +1350,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-3-ui-data-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-3-ui-data-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-3-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-2-ui-data-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-2-ui-data-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-2-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2115,9 +1833,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Form</h2>
       <div class="badges">
-        <label for="c-4-ui-form-err" class="badge err as-toggle">API error</label>
-        <label for="c-4-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-4-ui-form-stories" class="badge ok as-toggle">3 stories</label>
+        <label for="c-3-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-3-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-3-ui-form-stories" class="badge ok as-toggle">3 stories</label>
         
         
       </div>
@@ -2129,9 +1847,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-4-ui-form-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-4-ui-form-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-4-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-3-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-3-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-3-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2347,9 +2065,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-5-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-5-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-5-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-4-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-4-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-4-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -2361,9 +2079,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-5-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-5-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-5-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-4-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-4-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-4-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -2814,9 +2532,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-6-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-6-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-6-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-5-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-5-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-5-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -2828,9 +2546,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-6-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-6-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-6-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-5-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-5-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-5-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -3262,7 +2980,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
           <label for="no-component-found-toggle" class="group-header">
             <span class="caret">▸</span>
             <span class="group-title">No component found</span>
-            <span class="group-count">7</span>
+            <span class="group-count">6</span>
           </label>
           <div class="group-cards">
 <article
@@ -3622,296 +3340,14 @@ import { MonthView } from '@/components/month-view';</code></pre>
   
   no-doc-error"
   role="listitem"
-  aria-label="Blocks">
-  <div class="head">
-    <div class="title">
-      <h2><span class="status-dot dot-err"></span> Blocks</h2>
-      <div class="badges">
-        <label for="c-error-1-skeletons-blocks-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-1-skeletons-blocks-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-1-skeletons-blocks-stories" class="badge ok as-toggle">8 stories</label>
-        
-        
-      </div>
-    </div>
-    <div class="meta" title="./stories/skeletons-blocks.stories.tsx">skeletons-blocks · ./stories/skeletons-blocks.stories.tsx</div>
-    
-    
-    
-  </div>
-
-  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-1-skeletons-blocks-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-1-skeletons-blocks-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-1-skeletons-blocks-stories" class="tg tg-stories" type="checkbox" hidden />
-  
-  
-  
-
-  <div class="panels">
-    
-        <div class="panel panel-err">
-          
-    <div class="note err">
-      <div class="note-title">API error</div>
-      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
-stories/skeletons-blocks.stories.tsx: (18:0)
-&gt; 18 | const meta = {
-     | ^
-
-./stories/skeletons-blocks.stories.tsx:
-import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
-
-import { BoneyardSkeleton } from &#39;@/components/ui/boneyard-skeleton&#39;;
-import { PageLoadingSkeleton } from &#39;@/components/ui/page-loading-skeleton&#39;;
-import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from &#39;@/components/ui/skeleton-blocks&#39;;
-
-const SKELETON_BONES = [
-  &#39;account&#39;,
-  &#39;accounts&#39;,
-  &#39;new-post&#39;,
-  &#39;personas&#39;,
-  &#39;post-detail&#39;,
-  &#39;posts-calendar&#39;,
-  &#39;posts-scripts&#39;,
-  &#39;recipes&#39;,
-] as const;
-
-const meta = {
-  title: &#39;Skeletons/Blocks&#39;,
-  parameters: { layout: &#39;padded&#39; },
-} satisfies Meta;
-
-export default meta;
-
-type TitleArgs = { icon: boolean };
-export const Title: StoryObj&lt;TitleArgs&gt; = {
-  args: { icon: false },
-  argTypes: { icon: { control: &#39;boolean&#39; } },
-  render: ({ icon }) =&gt; &lt;SkeletonTitle icon={icon} /&gt;,
-};
-
-export const TitleWithIcon: StoryObj&lt;TitleArgs&gt; = {
-  args: { icon: true },
-  render: ({ icon }) =&gt; &lt;SkeletonTitle icon={icon} /&gt;,
-};
-
-type ParagraphArgs = { lines: number };
-export const Paragraph: StoryObj&lt;ParagraphArgs&gt; = {
-  args: { lines: 3 },
-  argTypes: { lines: { control: { type: &#39;number&#39;, min: 1, max: 8, step: 1 } } },
-  render: ({ lines }) =&gt; (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;SkeletonParagraph lines={lines} /&gt;
-    &lt;/div&gt;
-  ),
-};
-
-type FieldArgs = { wide: boolean };
-export const Field: StoryObj&lt;FieldArgs&gt; = {
-  args: { wide: false },
-  argTypes: { wide: { control: &#39;boolean&#39; } },
-  render: ({ wide }) =&gt; &lt;SkeletonField wide={wide} /&gt;,
-};
-
-export const Stack: StoryObj = {
-  render: () =&gt; (
-    &lt;div style={{ maxWidth: 480 }}&gt;
-      &lt;SkeletonStack count={3} blockClassName=&quot;h-16 animate-pulse rounded-xl bg-sunken&quot; /&gt;
-    &lt;/div&gt;
-  ),
-};
-
-export const PageLoading: StoryObj = {
-  render: () =&gt; &lt;PageLoadingSkeleton /&gt;,
-};
-
-export const ComposedPage: StoryObj = {
-  parameters: { layout: &#39;padded&#39; },
-  render: () =&gt; (
-    &lt;div className=&quot;mx-auto w-full max-w-3xl space-y-6&quot;&gt;
-      &lt;SkeletonTitle icon /&gt;
-      &lt;SkeletonParagraph lines={3} /&gt;
-      &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
-        &lt;SkeletonField /&gt;
-        &lt;SkeletonField wide /&gt;
-      &lt;/div&gt;
-      &lt;SkeletonParagraph lines={2} /&gt;
-    &lt;/div&gt;
-  ),
-};
-
-type BoneyardArgs = { name: (typeof SKELETON_BONES)[number]; loading: boolean };
-export const Boneyard: StoryObj&lt;BoneyardArgs&gt; = {
-  args: { name: &#39;accounts&#39;, loading: true },
-  argTypes: {
-    name: { control: &#39;select&#39;, options: [...SKELETON_BONES] },
-    loading: { control: &#39;boolean&#39; },
-  },
-  render: ({ name, loading }) =&gt; (
-    &lt;BoneyardSkeleton name={name} loading={loading} fallback={&lt;PageLoadingSkeleton /&gt;}&gt;
-      &lt;div className=&quot;space-y-2&quot;&gt;
-        &lt;p className=&quot;text-sm font-semibold text-ink&quot;&gt;Conteúdo real&lt;/p&gt;
-        &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Quando loading é false, este conteúdo aparece.&lt;/p&gt;
-      &lt;/div&gt;
-    &lt;/BoneyardSkeleton&gt;
-  ),
-};
-</code></pre></div>
-    </div>
-        </div>
-    
-        <div class="panel panel-info">
-          
-    <div class="note info">
-      <div class="note-title">Info</div>
-      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
-    </div>
-        </div>
-    
-    
-        <div class="panel panel-stories">
-          
-          
-          
-          <div class="note ok">
-                <div class="row">
-                  <span class="ex-name">Imports</span>
-                </div>
-                <pre><code>import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
-import { PageLoadingSkeleton } from '@/components/ui/page-loading-skeleton';
-import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '@/components/ui/skeleton-blocks';</code></pre>
-              </div>
-          
-          
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Title</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Title = ({ icon }) =&gt; &lt;SkeletonTitle icon={icon} /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Title With Icon</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const TitleWithIcon = ({ icon }) =&gt; &lt;SkeletonTitle icon={icon} /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Paragraph</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Paragraph = ({ lines }) =&gt; (
-  &lt;div style={{ maxWidth: 480 }}&gt;
-    &lt;SkeletonParagraph lines={lines} /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Field</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Field = ({ wide }) =&gt; &lt;SkeletonField wide={wide} /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Stack</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Stack = () =&gt; (
-  &lt;div style={{ maxWidth: 480 }}&gt;
-    &lt;SkeletonStack count={3} blockClassName=&quot;h-16 animate-pulse rounded-xl bg-sunken&quot; /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Page Loading</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const PageLoading = () =&gt; &lt;PageLoadingSkeleton /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Composed Page</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const ComposedPage = () =&gt; (
-  &lt;div className=&quot;mx-auto w-full max-w-3xl space-y-6&quot;&gt;
-    &lt;SkeletonTitle icon /&gt;
-    &lt;SkeletonParagraph lines={3} /&gt;
-    &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
-      &lt;SkeletonField /&gt;
-      &lt;SkeletonField wide /&gt;
-    &lt;/div&gt;
-    &lt;SkeletonParagraph lines={2} /&gt;
-  &lt;/div&gt;
-);</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Boneyard</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const Boneyard = ({ name, loading }) =&gt; (
-  &lt;BoneyardSkeleton name={name} loading={loading} fallback={&lt;PageLoadingSkeleton /&gt;}&gt;
-    &lt;div className=&quot;space-y-2&quot;&gt;
-      &lt;p className=&quot;text-sm font-semibold text-ink&quot;&gt;Conteúdo real&lt;/p&gt;
-      &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Quando loading é false, este conteúdo aparece.&lt;/p&gt;
-    &lt;/div&gt;
-  &lt;/BoneyardSkeleton&gt;
-);</code></pre>
-              
-            </div>
-        </div>
-    
-    
-  </div>
-</article>
-<article
-  
-  class="card 
-  has-error
-  has-info
-  no-story-error
-  no-story-warning
-  
-  no-doc-error"
-  role="listitem"
   aria-label="Components">
   <div class="head">
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Components</h2>
       <div class="badges">
-        <label for="c-error-2-components-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-2-components-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-2-components-stories" class="badge ok as-toggle">9 stories</label>
+        <label for="c-error-1-components-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-1-components-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-1-components-stories" class="badge ok as-toggle">9 stories</label>
         
         
       </div>
@@ -3923,9 +3359,9 @@ import { SkeletonField, SkeletonParagraph, SkeletonStack, SkeletonTitle } from '
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-2-components-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-2-components-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-2-components-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-1-components-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-1-components-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-1-components-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4252,9 +3688,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Data</h2>
       <div class="badges">
-        <label for="c-error-3-ui-data-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-3-ui-data-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-3-ui-data-stories" class="badge ok as-toggle">13 stories</label>
+        <label for="c-error-2-ui-data-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-2-ui-data-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-2-ui-data-stories" class="badge ok as-toggle">13 stories</label>
         
         
       </div>
@@ -4266,9 +3702,9 @@ import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-3-ui-data-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-3-ui-data-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-3-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-2-ui-data-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-2-ui-data-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-2-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4749,9 +4185,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Form</h2>
       <div class="badges">
-        <label for="c-error-4-ui-form-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-4-ui-form-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-4-ui-form-stories" class="badge ok as-toggle">3 stories</label>
+        <label for="c-error-3-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-3-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-3-ui-form-stories" class="badge ok as-toggle">3 stories</label>
         
         
       </div>
@@ -4763,9 +4199,9 @@ import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pr
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-4-ui-form-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-4-ui-form-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-4-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-3-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-3-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-3-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -4981,9 +4417,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Overlays</h2>
       <div class="badges">
-        <label for="c-error-5-ui-overlays-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-5-ui-overlays-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-5-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        <label for="c-error-4-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-4-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-4-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
         
         
       </div>
@@ -4995,9 +4431,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-5-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-5-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-5-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-4-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-4-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-4-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
@@ -5448,9 +4884,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-err"></span> Primitives</h2>
       <div class="badges">
-        <label for="c-error-6-ui-primitives-err" class="badge err as-toggle">API error</label>
-        <label for="c-error-6-ui-primitives-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-6-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
+        <label for="c-error-5-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-5-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-5-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
         
         
       </div>
@@ -5462,9 +4898,9 @@ import { SidePanel } from '@/components/ui/side-panel';</code></pre>
   </div>
 
   <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
-  <input id="c-error-6-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
-  <input id="c-error-6-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
-  <input id="c-error-6-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  <input id="c-error-5-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-5-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-5-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
   
   
   
