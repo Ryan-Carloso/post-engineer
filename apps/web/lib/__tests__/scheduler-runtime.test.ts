@@ -39,6 +39,9 @@ vi.mock('../logger', () => ({
 vi.mock('../publisher/slot-media-sweep', () => ({
   sweepExpiredSlotMedia: vi.fn().mockResolvedValue(0),
 }));
+vi.mock('../post-captions/caption-store', () => ({
+  purgeExpiredCaptionText: vi.fn().mockResolvedValue(0),
+}));
 vi.mock('../videos/signed-upload', () => ({
   sweepExpiredVideoUploads: vi.fn().mockResolvedValue(0),
   createSupabaseVideoUploadStore: vi.fn(() => ({ store: true })),
@@ -77,6 +80,7 @@ import { collectPostMetrics, createPostMetricsStore } from '../metrics/post-metr
 import { logger } from '../logger';
 import { announcePublishScheduler, runPublishDueTick } from '../publisher/job';
 import { sweepExpiredSlotMedia } from '../publisher/slot-media-sweep';
+import { purgeExpiredCaptionText } from '../post-captions/caption-store';
 import { getSchedulerLastSuccess, releaseSchedulerLease, tryAcquireSchedulerLease } from '../scheduler-lease';
 import { createSupabaseVideoUploadStore, sweepExpiredVideoUploads } from '../videos/signed-upload';
 import { createVideoUploadStorage } from '../videos/upload-storage';
@@ -216,6 +220,20 @@ describe('startInternalScheduler', () => {
     await deps.jobs.find((j) => j.name === 'video-upload-sweep')!.run();
     expect(logger.info).toHaveBeenCalledWith('[scheduler/video-upload-sweep] removed media of finished posts', {
       removed: 3,
+    });
+  });
+
+  it('video-upload sweep tick purges expired caption text of every user and logs it', async () => {
+    vi.mocked(purgeExpiredCaptionText).mockResolvedValueOnce(4);
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as {
+      jobs: Array<{ name: string; run: () => Promise<void> }>;
+    };
+    await deps.jobs.find((j) => j.name === 'video-upload-sweep')!.run();
+    expect(purgeExpiredCaptionText).toHaveBeenCalledWith(expect.anything(), expect.any(Date), null);
+    expect(logger.info).toHaveBeenCalledWith('[scheduler/video-upload-sweep] purged expired caption text', {
+      purged: 4,
     });
   });
 
