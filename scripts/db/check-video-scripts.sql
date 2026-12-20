@@ -34,11 +34,11 @@ begin
 end;
 $$;
 
-insert into public.personas (id, user_id, name, identity_card)
+insert into public.personas (id, user_id, name, identity_card, is_real_person)
 values
-  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana', '{"version": 1, "marker": "ana-v1"}'),
-  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee2', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Bia', null),
-  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee3', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Caio', null);
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana', '{"version": 1, "marker": "ana-v1"}', false),
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee2', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Bia', null, false),
+  ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee3', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Caio', null, false);
 
 insert into public.video_scripts (id, user_id, persona_id, title, hook, body, scene, status, created_at)
 values

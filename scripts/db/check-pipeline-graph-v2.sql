@@ -140,12 +140,12 @@ as $$
   limit 1;
 $$;
 
-insert into public.personas (id, user_id, name)
+insert into public.personas (id, user_id, name, is_real_person)
 values
-  ('dddddddd-dddd-dddd-dddd-dddddddddd21', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Maya'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd22', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Other'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd23', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Nia'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd24', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Nina');
+  ('dddddddd-dddd-dddd-dddd-dddddddddd21', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Maya', false),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd22', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Other', false),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd23', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Nia', false),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd24', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Nina', false);
 
 select pg_temp.expect_value(
   $$select version::text || ':' || slug || ':' || name || ':' || is_default::text
@@ -848,10 +848,10 @@ select pg_temp.expect_value(
   '0', 'deleting a persona drops its pipelines');
 
 
-insert into public.personas (id, user_id, name)
+insert into public.personas (id, user_id, name, is_real_person)
 values
-  ('dddddddd-dddd-dddd-dddd-dddddddddd25', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Fenced'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd26', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Versions');
+  ('dddddddd-dddd-dddd-dddd-dddddddddd25', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Fenced', false),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd26', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Versions', false);
 
 select pg_temp.expect_value(
   $$select slug || ':' || is_default::text from public.save_persona_pipeline(

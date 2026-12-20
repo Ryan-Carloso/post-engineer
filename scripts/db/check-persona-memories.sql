@@ -34,8 +34,8 @@ begin
 end;
 $$;
 
-insert into public.personas (id, user_id, name)
-values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana');
+insert into public.personas (id, user_id, name, is_real_person)
+values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana', false);
 
 select pg_temp.expect_state(
   $$insert into public.persona_memories (persona_id, user_id, kind, content, source)

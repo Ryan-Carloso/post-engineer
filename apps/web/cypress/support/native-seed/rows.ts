@@ -210,7 +210,7 @@ export function personaRow(userId: string): SeedRowOf<'personas'> {
   return {
     table: 'personas',
     onConflict: 'id',
-    body: { id: SEED_PERSONA_ID, user_id: userId, name: 'E2E Native Persona', ai_label: true },
+    body: { id: SEED_PERSONA_ID, user_id: userId, name: 'E2E Native Persona', ai_label: true, is_real_person: false },
   };
 }
 

@@ -271,6 +271,7 @@ describe('contracts typecheck', () => {
         {
           id: 'p1',
           aiLabel: false,
+          isRealPerson: false,
           name: 'Ava',
           createdAt: '2026-01-01T00:00:00Z',
           boundAccounts: {
@@ -288,7 +289,7 @@ describe('contracts typecheck', () => {
     const created: CreatePersonaResponse = { success: true, personaId: 'p1' };
     expect(created.personaId).toBe('p1');
     expectTypeOf(created).exclude<undefined>().not.toHaveProperty('imageIds');
-    const body: CreatePersonaBody = { name: 'Ava', publishingAccounts: '{"youtube":["acct-1"]}' };
+    const body: CreatePersonaBody = { name: 'Ava', isRealPerson: 'false', publishingAccounts: '{"youtube":["acct-1"]}' };
     expect(body.name).toBe('Ava');
     expectTypeOf<CreatePersonaBody>().not.toHaveProperty('paragraphNumber');
     const updateBody: UpdatePersonaBody = { name: 'Ava 2' };

@@ -90,6 +90,7 @@ describe('POST/PATCH personaWrite coverage', () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const form = new FormData();
     form.append('name', 'Uploaded');
+    form.append('isRealPerson', 'false');
     form.append('photoUploadId', PHOTO_UPLOAD_ID);
     form.append('publishingAccounts', JSON.stringify({ youtube: ['UC-1'] }));
     const res = await POST(new Request('http://localhost/api/persona', { method: 'POST', body: form }));

@@ -52,7 +52,7 @@ describe('native E2E seed rows', () => {
     expect(personaRow(USER_ID)).toEqual({
       table: 'personas',
       onConflict: 'id',
-      body: { id: SEED_PERSONA_ID, user_id: USER_ID, name: 'E2E Native Persona', ai_label: true },
+      body: { id: SEED_PERSONA_ID, user_id: USER_ID, name: 'E2E Native Persona', ai_label: true, is_real_person: false },
     });
 
     const schedule = scheduleRow(USER_ID).body;

@@ -30,7 +30,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const supabase = createSupabaseServiceClient();
   let query = supabase
     .from('personas')
-    .select('id, name, photo_path, avatar_url, created_at, ai_label')
+    .select('id, name, photo_path, avatar_url, created_at, ai_label, is_real_person')
     .eq('user_id', auth.userId);
 
   const scopedIds = auth.personaIds;
@@ -84,6 +84,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
       avatarUrl: toSameOriginAssetPath(record.avatar_url) ?? undefined,
       photoUrl: await photoUrlPromises[index],
       aiLabel: record.ai_label === true,
+      isRealPerson: record.is_real_person,
       boundAccounts: bindingsByPersona.get(record.id) ?? emptyPersonaDefaultAccounts(),
     })),
   );

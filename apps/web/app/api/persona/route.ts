@@ -29,6 +29,7 @@ import { attachCreationTotal } from '@/lib/creation-totals';
 import { scopedPersonaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
+import { refuseMachineRealPersonDowngrade } from './real-person-guard';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -191,11 +192,13 @@ async function patchHandler(request: Request): Promise<NextResponse> {
 
   const { data: persona, error: selectError } = await supabase
     .from('personas')
-    .select('id, name, photo_path')
+    .select('id, name, photo_path, is_real_person')
     .eq('id', personaId)
     .eq('user_id', user.id)
     .single();
   if (selectError || !persona) return routeErrorResponse(404, 'Persona not found.', 'PATCH /api/persona');
+  const downgrade = refuseMachineRealPersonDowngrade(auth, patch.isRealPerson, persona.is_real_person, 'PATCH /api/persona');
+  if (downgrade) return downgrade;
 
   const updates: Database['public']['Tables']['personas']['Update'] = {};
   const stalePaths: string[] = [];

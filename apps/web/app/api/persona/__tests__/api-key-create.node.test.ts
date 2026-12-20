@@ -103,6 +103,7 @@ function signIn(auth: { isApiKey?: boolean; isOAuth?: boolean; keyId?: string; p
 function createRequest(withPhoto = false): Request {
   const form = new FormData();
   form.set('name', 'Projeto Europa');
+  form.set('isRealPerson', 'false');
   form.set('publishingAccounts', JSON.stringify({ youtube: ['acct-1'] }));
   if (withPhoto) form.set('photoUploadId', PHOTO_UPLOAD_ID);
   return new Request('http://localhost/api/persona', { method: 'POST', body: form });

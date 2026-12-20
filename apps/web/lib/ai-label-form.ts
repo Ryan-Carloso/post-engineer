@@ -1,5 +1,9 @@
 export const AI_LABEL_FORM_VALUES = ['true', 'false'] as const;
 
+export function invalidRealPersonMessage(value: unknown): string {
+  return `Invalid isRealPerson: ${String(value)}. Use true or false.`;
+}
+
 export function invalidAiLabelMessage(value: unknown): string {
   return `Invalid aiLabel: ${String(value)}. Use true or false.`;
 }

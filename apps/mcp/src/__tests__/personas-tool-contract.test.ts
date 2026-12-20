@@ -7,10 +7,11 @@ import { CreatePersonaShape } from '../persona-create.js';
 
 const validCreateTool = {
   name: 'Ava',
+  isRealPerson: false,
   accounts: { youtube: ['acct-1'] },
 };
 
-const validCreateContract = { name: 'Ava' };
+const validCreateContract = { name: 'Ava', isRealPerson: 'false' };
 
 describe('personas · create: tool vs contract', () => {
   it('both sides accept a name and reject a blank one', () => {
@@ -24,7 +25,7 @@ describe('personas · create: tool vs contract', () => {
     const parsed = CreatePersonaSchema.safeParse({ ...validCreateTool, voiceId: 'v', niche: 'x', videoAspect: '9:16' });
     expect(parsed.success).toBe(true);
     if (parsed.success) {
-      expect(Object.keys(parsed.data).sort()).toEqual(['accounts', 'name']);
+      expect(Object.keys(parsed.data).sort()).toEqual(['accounts', 'isRealPerson', 'name']);
     }
   });
 
@@ -33,7 +34,7 @@ describe('personas · create: tool vs contract', () => {
       expect(CreatePersonaSchema.safeParse({ ...validCreateTool, pipelineTemplate: slug }).success).toBe(true);
       expect(CreatePersonaBodySchema.safeParse({ ...validCreateContract, pipelineTemplate: slug }).success).toBe(true);
       expect(CreatePersonaRemoteSchema.safeParse({ ...validCreateTool, accounts: undefined, pipelineTemplate: slug }).success).toBe(false);
-      const remote = CreatePersonaRemoteSchema.safeParse({ name: 'Ava', accounts: { youtube: ['a'] }, pipelineTemplate: slug });
+      const remote = CreatePersonaRemoteSchema.safeParse({ name: 'Ava', isRealPerson: false, accounts: { youtube: ['a'] }, pipelineTemplate: slug });
       expect(remote.success).toBe(true);
       if (remote.success) expect(remote.data.pipelineTemplate).toBe(slug);
     }
@@ -62,16 +63,24 @@ describe('personas · create: tool vs contract', () => {
       'personas_write',
     ) as (args: Record<string, unknown>) => Promise<unknown>;
 
-    const refused = await dispatch({ action: 'create', name: 'Ava', accounts: { youtube: ['a'] }, bogusField: 1 });
+    const refused = await dispatch({ action: 'create', name: 'Ava', isRealPerson: false, accounts: { youtube: ['a'] }, bogusField: 1 });
     const refusedText = JSON.stringify(refused);
     expect(refusedText).toContain('personas_write');
     expect(refusedText).toContain('create');
     expect(refusedText).toContain('bogusField');
     expect(seen).toEqual([]);
 
-    const accepted = await dispatch({ action: 'create', name: 'Ava', accounts: { youtube: ['a'] }, pipelineTemplate: 'default' });
+    const accepted = await dispatch({ action: 'create', name: 'Ava', isRealPerson: false, accounts: { youtube: ['a'] }, pipelineTemplate: 'default' });
     expect(JSON.stringify(accepted)).toContain('ok');
     expect(seen[0]).toMatchObject({ pipelineTemplate: 'default' });
+  });
+
+  it('both sides require the real-person flag on create', () => {
+    const { isRealPerson: omittedTool, ...toolWithout } = validCreateTool;
+    const { isRealPerson: omittedContract, ...contractWithout } = validCreateContract;
+    expect([omittedTool, omittedContract]).toEqual([false, 'false']);
+    expect(CreatePersonaSchema.safeParse(toolWithout).success).toBe(false);
+    expect(CreatePersonaBodySchema.safeParse(contractWithout).success).toBe(false);
   });
 
   it('the tool takes a local avatarPath that the contract carries as a multipart photo (deliberate)', () => {

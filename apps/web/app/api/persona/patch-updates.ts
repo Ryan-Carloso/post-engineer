@@ -16,6 +16,7 @@ export function applyPersonaPatchFields(
 ): string | null {
   void stored;
   if (patch.aiLabel !== null) updates.ai_label = patch.aiLabel;
+  if (patch.isRealPerson !== null) updates.is_real_person = patch.isRealPerson;
   if (patch.identityCard.status === 'set') updates.identity_card = patch.identityCard.card;
   if (patch.identityCard.status === 'clear') updates.identity_card = null;
   return null;

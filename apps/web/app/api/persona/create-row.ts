@@ -19,6 +19,7 @@ export function buildPersonaInsertRow(input: PersonaInsertInput): PersonaInsert 
     name: values.name.trim(),
     photo_path: input.photoPath,
     identity_card: values.identityCard,
+    is_real_person: values.isRealPerson,
     ...personaPreferenceColumns(values),
   };
 }

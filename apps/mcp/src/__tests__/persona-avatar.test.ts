@@ -136,7 +136,7 @@ describe('persona avatar from a local file (avatarPath)', () => {
 });
 
 describe('persona avatar schema', () => {
-  const base = { name: 'Ryan', accounts: { youtube: ['acct-1'] } };
+  const base = { name: 'Ryan', isRealPerson: false, accounts: { youtube: ['acct-1'] } };
 
   it('create accepts avatarPath alone', () => {
     expect(CreatePersonaSchema.safeParse({ ...base, avatarPath: '/tmp/face.jpg' }).success).toBe(true);

@@ -17,6 +17,7 @@ const PersonaListItemSchema = z.object({
   avatarUrl: z.string().optional(),
   photoUrl: z.string().optional(),
   aiLabel: z.boolean(),
+  isRealPerson: z.boolean(),
   boundAccounts: PersonaPublishingAccountsSchema,
 });
 
@@ -57,6 +58,7 @@ const DeletePersonaResponseSchema = z.object({
 export const CreatePersonaBodySchema = z.object({
   name: z.string().trim().min(1),
   aiLabel: z.enum(['true', 'false']).optional(),
+  isRealPerson: z.enum(['true', 'false']),
   publishingAccounts: z.string().optional(),
   pipelineTemplate: PipelineTemplateSlugSchema.optional(),
 });
@@ -71,6 +73,7 @@ export const UpdatePersonaBodySchema = z
   .object({
     name: optionalFormText(z.string().trim().min(1)),
     aiLabel: optionalFormText(z.enum(['true', 'false'])),
+    isRealPerson: optionalFormText(z.enum(['true', 'false'])),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update.' });
 

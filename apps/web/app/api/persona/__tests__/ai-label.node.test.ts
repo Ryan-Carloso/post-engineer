@@ -37,21 +37,21 @@ describe('persona create form aiLabel', () => {
     ['true', true],
     ['false', false],
   ])('parses aiLabel=%s and stores ai_label=%s', (raw, stored) => {
-    const parsed = parsePersonaForm(form({ name: 'Ana', aiLabel: raw, publishingAccounts: ACCOUNTS }), 'create');
+    const parsed = parsePersonaForm(form({ name: 'Ana', aiLabel: raw, isRealPerson: 'false', publishingAccounts: ACCOUNTS }), 'create');
     if (!parsed.ok) throw new Error(parsed.error);
     expect(parsed.value.values.aiLabel).toBe(stored);
     expect(personaPreferenceColumns(parsed.value.values).ai_label).toBe(stored);
   });
 
   it('stores ai_label=false when the form omits it', () => {
-    const parsed = parsePersonaForm(form({ name: 'Ana', publishingAccounts: ACCOUNTS }), 'create');
+    const parsed = parsePersonaForm(form({ name: 'Ana', isRealPerson: 'false', publishingAccounts: ACCOUNTS }), 'create');
     if (!parsed.ok) throw new Error(parsed.error);
     expect(parsed.value.values.aiLabel).toBeNull();
     expect(personaPreferenceColumns(parsed.value.values).ai_label).toBe(false);
   });
 
   it('rejects an aiLabel that is not true or false', () => {
-    expect(parsePersonaForm(form({ name: 'Ana', aiLabel: 'yes', publishingAccounts: ACCOUNTS }), 'create')).toEqual({
+    expect(parsePersonaForm(form({ name: 'Ana', aiLabel: 'yes', isRealPerson: 'false', publishingAccounts: ACCOUNTS }), 'create')).toEqual({
       ok: false,
       error: 'Invalid aiLabel: yes. Use true or false.',
       field: 'aiLabel',

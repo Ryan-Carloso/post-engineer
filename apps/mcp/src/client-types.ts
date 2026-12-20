@@ -16,6 +16,7 @@ export interface PostEngineerClientOptions {
 export interface CreatePersonaInput {
   name: string;
   aiLabel?: boolean;
+  isRealPerson: boolean;
   avatarPath?: string;
   identityCard?: IdentityCard | null;
   pipelineTemplate?: PipelineTemplateSlug;
@@ -26,6 +27,7 @@ export interface UpdatePersonaInput {
   personaId: string;
   name?: string;
   aiLabel?: boolean;
+  isRealPerson?: boolean;
   avatarPath?: string;
   identityCard?: IdentityCard | null;
 }

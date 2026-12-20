@@ -20,8 +20,8 @@ begin
 end;
 $$;
 
-insert into public.personas (id, user_id, name)
-values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ada');
+insert into public.personas (id, user_id, name, is_real_person)
+values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ada', false);
 
 insert into public.user_api_keys (id, user_id, name, key_hash, key_prefix, persona_ids)
 values (

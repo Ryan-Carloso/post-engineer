@@ -345,6 +345,51 @@ export interface Database {
         };
         Relationships: [];
       };
+      persona_bible_proposals: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string;
+        experiment_id: string;
+        changes: Json;
+        layer: 'core' | 'style';
+        status: 'pending' | 'applied' | 'rejected';
+        reason: string;
+        decided_by: 'owner' | 'auto' | null;
+        applied_version: number | null;
+        created_at: string;
+        decided_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id: string;
+        experiment_id: string;
+        changes: Json;
+        layer: 'core' | 'style';
+        status: 'pending' | 'applied' | 'rejected';
+        reason: string;
+        decided_by?: 'owner' | 'auto' | null;
+        applied_version?: number | null;
+        created_at?: string;
+        decided_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string;
+        experiment_id?: string;
+        changes?: Json;
+        layer?: 'core' | 'style';
+        status?: 'pending' | 'applied' | 'rejected';
+        reason?: string;
+        decided_by?: 'owner' | 'auto' | null;
+        applied_version?: number | null;
+        created_at?: string;
+        decided_at?: string | null;
+        };
+        Relationships: [];
+      };
       persona_bible_versions: {
         Row: {
         id: string;
@@ -561,6 +606,7 @@ export interface Database {
         ai_label: boolean;
         bible: Json | null;
         bible_updated_at: string | null;
+        is_real_person: boolean;
         };
         Insert: {
         id?: string;
@@ -573,6 +619,7 @@ export interface Database {
         ai_label?: boolean;
         bible?: Json | null;
         bible_updated_at?: string | null;
+        is_real_person: boolean;
         };
         Update: {
         id?: string;
@@ -585,6 +632,7 @@ export interface Database {
         ai_label?: boolean;
         bible?: Json | null;
         bible_updated_at?: string | null;
+        is_real_person?: boolean;
         };
         Relationships: [];
       };

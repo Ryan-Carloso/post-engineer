@@ -22,8 +22,8 @@ import { I18nProvider } from '@/lib/i18n/provider';
 import type { PersonaRecord } from '@/lib/persona-record';
 
 const PERSONAS: PersonaRecord[] = [
-  { id: 'persona-1', name: 'Ana', createdAt: '2026-01-01T00:00:00Z', aiLabel: false },
-  { id: 'persona-2', name: 'Beto', createdAt: '2026-01-01T00:00:00Z', aiLabel: false },
+  { id: 'persona-1', name: 'Ana', createdAt: '2026-01-01T00:00:00Z', aiLabel: false, isRealPerson: false },
+  { id: 'persona-2', name: 'Beto', createdAt: '2026-01-01T00:00:00Z', aiLabel: false, isRealPerson: false },
 ];
 
 function renderField(overrides: Partial<Parameters<typeof PersonaField>[0]> = {}) {

@@ -62,8 +62,8 @@ values
   ('53333333-3333-3333-3333-333333333331', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', null, array['youtube'], array['UC-b'], '{}', '{}', '{}', '{}'),
   ('53333333-3333-3333-3333-333333333332', 'cccccccc-cccc-cccc-cccc-cccccccccccc', null, array['youtube'], array['UC-c'], '{}', '{}', '{}', '{}');
 
-insert into public.personas (id, user_id, name)
-values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee31', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Ana');
+insert into public.personas (id, user_id, name, is_real_person)
+values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee31', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Ana', false);
 
 insert into public.video_scripts (id, user_id, persona_id, title, hook, body, scene)
 values ('ffffffff-ffff-ffff-ffff-ffffffffff31', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeee31',

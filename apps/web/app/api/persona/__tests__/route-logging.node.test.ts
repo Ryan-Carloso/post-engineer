@@ -66,6 +66,7 @@ describe('POST /api/persona insert failure', () => {
     const res = await POST(
       formRequest({
         name: 'Canal Teste',
+        isRealPerson: 'false',
         publishingAccounts: JSON.stringify({ youtube: ['acct-1'] }),
       }),
     );

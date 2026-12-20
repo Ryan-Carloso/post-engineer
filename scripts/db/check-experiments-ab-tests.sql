@@ -90,9 +90,9 @@ insert into public.user_profiles (id, access_until) values
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2027-06-01T00:00:00Z'),
   ('cccccccc-cccc-cccc-cccc-cccccccccccc', '2027-06-01T00:00:00Z');
 
-insert into public.personas (id, user_id, name) values
-  ('dddddddd-dddd-dddd-dddd-dddddddddd01', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Ana'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd02', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'Caio');
+insert into public.personas (id, user_id, name, is_real_person) values
+  ('dddddddd-dddd-dddd-dddd-dddddddddd01', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Ana', false),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd02', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'Caio', false);
 
 insert into public.persona_default_accounts (persona_id, provider, provider_account_id) values
   ('dddddddd-dddd-dddd-dddd-dddddddddd01', 'youtube', 'UC-ana'),
