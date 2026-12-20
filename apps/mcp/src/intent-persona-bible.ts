@@ -97,7 +97,7 @@ export function registerPersonaBibleTools(server: McpServer, client: PostEnginee
     server,
     'persona_bible',
     actionDescription(
-      "Who a persona is, read-only: summary, backstory, audience, tone of voice, values, catchphrases, what to avoid, content pillars and example hooks. get: { bible, bibleUpdatedAt }; bible is null when nobody wrote one yet. Read it before you write a script, caption or prompt for the persona, and follow it. history: past versions. To write the bible, use persona_bible_write.",
+      "Who a persona is, read-only. get: { bible, bibleUpdatedAt }; bible is null when nobody wrote one yet. Read it before writing for the persona, and follow it. history: past versions. To write, use persona_bible_write.",
       BIBLE_READ_SPECS,
     ),
     BIBLE_READ_SPECS,
@@ -113,7 +113,7 @@ export function registerPersonaBibleTools(server: McpServer, client: PostEnginee
     server,
     'persona_bible_write',
     actionDescription(
-      "Write who a persona is: summary, backstory, audience, tone of voice, values, catchphrases, what to avoid, content pillars and example hooks. set REPLACES the whole bible, so call persona_bible (action: get) first, change only what the user asked for and send every field you want to keep (null clears it); the owner edits it in the web app too. propose: a small change cited by a clear test; only a change of backed style list items (hook: exampleHooks, catchphrases; title: exampleHooks, pillars) applies at once, the rest waits for the owner.",
+      "Write who a persona is. set REPLACES the whole bible: call persona_bible (action: get) first and send every field you want to keep (null clears it). propose: a small change cited by a clear test; only backed style list items (hook: exampleHooks, catchphrases; title: exampleHooks, pillars) apply at once, the rest waits for the owner.",
       BIBLE_WRITE_SPECS,
     ),
     BIBLE_WRITE_SPECS,
