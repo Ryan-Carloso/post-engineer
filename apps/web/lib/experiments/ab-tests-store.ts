@@ -140,6 +140,13 @@ export async function loadTest(supabase: SupabaseClient, userId: string, testId:
   return data === null ? null : singleTest([data], 'experiment read');
 }
 
+export async function loadTests(supabase: SupabaseClient, userId: string, testIds: readonly string[]): Promise<ExperimentTest[]> {
+  if (testIds.length === 0) return [];
+  const { data, error } = await supabase.from('experiments').select(TEST_COLUMNS).eq('user_id', userId).in('id', [...testIds]);
+  if (error) throw new Error(`experiment read failed: ${error.message}`);
+  return parseTests(data, 'experiment read');
+}
+
 export async function queueTest(supabase: SupabaseClient, userId: string, body: QueueExperimentBody): Promise<QueueOutcome> {
   const { data, error } = await supabase.rpc('queue_experiment', {
     p_user_id: userId,

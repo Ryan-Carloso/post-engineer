@@ -30,7 +30,7 @@ interface LinkedPost {
   publishedAt: string | null;
 }
 
-async function linkedPosts(supabase: SupabaseClient, userId: string, testId: string): Promise<LinkedPost[]> {
+export async function linkedPosts(supabase: SupabaseClient, userId: string, testId: string): Promise<LinkedPost[]> {
   const posts = await supabase
     .from('scheduled_posts')
     .select('id, status, published_at, experiment_assignments!inner(arm)')
