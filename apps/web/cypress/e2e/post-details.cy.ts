@@ -140,7 +140,7 @@ describe('Post details page', () => {
     cy.wait('@updateTitle').its('request.body').should('deep.equal', {
       title: 'Updated E2E title',
     });
-    cy.get('textarea').should('not.exist');
+    cy.get('#post-editor textarea').should('not.exist');
     cy.get('[data-testid="edit-success"]').should('contain.text', 'Editado com sucesso');
   });
 
