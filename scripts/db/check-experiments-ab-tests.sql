@@ -314,6 +314,12 @@ select pg_temp.expect_value(
   'true', 'owners only read tests and every write is for the service role only');
 
 set local role authenticated;
+set local request.jwt.claim.sub = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+
+select pg_temp.expect_value(
+  $$select ((select count(*) from public.experiments) > 0 and (select count(*) from public.experiment_assignments) > 0)::text$$,
+  'true', 'an owner reads their own tests and assignments');
+
 set local request.jwt.claim.sub = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 
 select pg_temp.expect_value(
