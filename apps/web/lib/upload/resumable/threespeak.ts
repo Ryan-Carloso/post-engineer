@@ -1,4 +1,4 @@
-import { THREESPEAK_TUS_ENDPOINT, ThreespeakError } from '@/lib/threespeak';
+import { createThreespeakUploadToken, ThreespeakError } from '@/lib/threespeak';
 import { classifyHttpStatus, createResumableUpload, markFatal, type DriverOptions } from './driver';
 import type { ChunkOutcome, ResumableProtocol, ResumableStateBase, ResumableUpload } from './types';
 
@@ -9,15 +9,20 @@ export interface ThreespeakUploadState extends ResumableStateBase {
   kind: 'threespeak';
   v: 1;
   sessionUri: string;
+  token: string;
+  permlink: string;
+  embedUrl: string;
   offset: number;
   total: number;
 }
 
 export interface ThreespeakUploadResult {
-  videoUrl: string;
+  permlink: string;
+  embedUrl: string;
 }
 
 export interface ThreespeakUploadContext {
+  owner: string;
   filename: string;
   contentType: string;
   fetchFn?: typeof fetch;
@@ -38,15 +43,17 @@ function tusMetadata(filename: string, contentType: string): string {
   return `filename ${encode(filename)},filetype ${encode(contentType)}`;
 }
 
-function absoluteLocation(location: string): string {
-  if (location.startsWith('http')) return location;
-  return THREESPEAK_TUS_ENDPOINT + location.replace(/^\//, '');
+function absoluteLocation(uploadUrl: string, location: string): string {
+  const base = uploadUrl.endsWith('/') ? uploadUrl : `${uploadUrl}/`;
+  try {
+    return new URL(location, base).toString();
+  } catch {
+    throw fail('upload creation returned an invalid location.', 502);
+  }
 }
 
-function uploadedVideoUrl(uploadUrl: string): string {
-  return uploadUrl.startsWith(THREESPEAK_TUS_ENDPOINT)
-    ? uploadUrl.slice(THREESPEAK_TUS_ENDPOINT.length)
-    : uploadUrl;
+function bearer(token: string): Record<string, string> {
+  return { Authorization: `Bearer ${token}` };
 }
 
 function serverOffset(response: Response): number {
@@ -72,12 +79,14 @@ function threespeakProtocol(
   const chunkBytes = context.chunkBytes ?? TUS_CHUNK_BYTES;
   return {
     async start(bytes, signal) {
-      const response = await fetchFn(THREESPEAK_TUS_ENDPOINT, {
+      const minted = await createThreespeakUploadToken(context.owner, { fetchFn, callSignal: signal });
+      const response = await fetchFn(minted.uploadUrl, {
         method: 'POST',
         headers: {
           'Tus-Resumable': TUS_VERSION,
           'Upload-Length': String(bytes.length),
           'Upload-Metadata': tusMetadata(context.filename, context.contentType),
+          ...bearer(minted.token),
         },
         signal,
       });
@@ -91,7 +100,10 @@ function threespeakProtocol(
       return {
         kind: 'threespeak',
         v: 1,
-        sessionUri: absoluteLocation(location),
+        sessionUri: absoluteLocation(minted.uploadUrl, location),
+        token: minted.token,
+        permlink: minted.permlink,
+        embedUrl: minted.embedUrl,
         offset: 0,
         total: bytes.length,
         restarts: 0,
@@ -100,7 +112,7 @@ function threespeakProtocol(
     async verify(state, signal) {
       const response = await fetchFn(state.sessionUri, {
         method: 'HEAD',
-        headers: { 'Tus-Resumable': TUS_VERSION },
+        headers: { 'Tus-Resumable': TUS_VERSION, ...bearer(state.token) },
         signal,
       });
       if (!response.ok) return rejected(response);
@@ -112,7 +124,7 @@ function threespeakProtocol(
     },
     async send(state, bytes, signal) {
       if (state.offset >= state.total) {
-        return { kind: 'done', result: { videoUrl: uploadedVideoUrl(state.sessionUri) } };
+        return { kind: 'done', result: { permlink: state.permlink, embedUrl: state.embedUrl } };
       }
       const end = Math.min(state.total, state.offset + chunkBytes);
       const response = await fetchFn(state.sessionUri, {
@@ -121,6 +133,7 @@ function threespeakProtocol(
           'Tus-Resumable': TUS_VERSION,
           'Content-Type': 'application/offset+octet-stream',
           'Upload-Offset': String(state.offset),
+          ...bearer(state.token),
         },
         body: bytes.subarray(state.offset, end) as Uint8Array<ArrayBuffer>,
         signal,

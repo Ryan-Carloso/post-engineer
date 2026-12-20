@@ -1,0 +1,340 @@
+import { PrivateKey, cryptoUtils } from '@hiveio/dhive';
+import type { Operation, Transaction } from '@hiveio/dhive';
+import { ThreespeakError } from '@/lib/threespeak-error';
+import {
+  errorMessage,
+  isRecord,
+  linkThreespeakHivePost,
+  normalizeHiveUsername,
+  readJsonBody,
+  readString,
+  stripDashes,
+  THREESPEAK_REQUEST_TIMEOUT_MS,
+} from '@/lib/threespeak-embed';
+import { withCallSignal } from '@/lib/call-signal';
+
+const THREESPEAK_WATCH_ORIGIN = 'https://3speak.tv';
+const THREESPEAK_COMMUNITY_ID = 'hive-181335';
+const THREESPEAK_TITLE_MAX_CHARS = 200;
+const THREESPEAK_MAX_TAGS = 10;
+const THREESPEAK_HASHTAG_MAX_CHARS = 24;
+const THREESPEAK_BENEFICIARIES = [
+  { account: 'encoder.pay', weight: 100 },
+  { account: 'threespeakfund', weight: 1000 },
+];
+const HIVE_RPC_NODES = ['https://api.hive.blog', 'https://api.deathwing.me', 'https://anyx.io'];
+const HIVE_AUTHORITY_ERROR =
+  /missing posting authority|missing required posting authority|missing required authority|missing authority|not authorized|invalid signature|unknown key|irrelevant signature|verify authority/i;
+const TRANSACTION_EXPIRATION_MS = 60_000;
+
+class HiveRpcError extends Error {
+  readonly rpc: boolean;
+  readonly status?: number;
+
+  constructor(message: string, options: { rpc: boolean; status?: number; cause?: unknown }) {
+    super(message);
+    this.name = 'HiveRpcError';
+    this.rpc = options.rpc;
+    if (options?.cause !== undefined) {
+      (this as { cause?: unknown }).cause = options.cause;
+    }
+    if (options?.status !== undefined) this.status = options.status;
+  }
+}
+
+function rpcErrorMessage(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (!isRecord(value)) return 'Unknown Hive RPC error.';
+  const message = readString(value, 'message');
+  const data = isRecord(value.data) ? value.data : null;
+  const dataMessage = data === null ? null : readString(data, 'message');
+  if (dataMessage !== null) {
+    return message === null || message === 'Internal Server Error' ? dataMessage : `${message}: ${dataMessage}`;
+  }
+  if (message !== null) return message;
+  return 'Unknown Hive RPC error.';
+}
+
+async function hiveRpc<T>(
+  method: string,
+  params: unknown[],
+  fetchFn: typeof fetch,
+  callSignal?: AbortSignal,
+): Promise<T> {
+  let lastFailure: HiveRpcError = new HiveRpcError('No Hive RPC node responded.', { rpc: false });
+  for (const node of HIVE_RPC_NODES) {
+    let response: Response;
+    try {
+      response = await fetchFn(node, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        signal: withCallSignal(callSignal, THREESPEAK_REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      lastFailure = new HiveRpcError(`Hive RPC request failed: ${errorMessage(error)}`, { rpc: false, cause: error });
+      if (callSignal?.aborted === true) break;
+      continue;
+    }
+    if (!response.ok) {
+      lastFailure = new HiveRpcError(`Hive RPC request failed (HTTP ${response.status}).`, {
+        rpc: false,
+        status: response.status,
+      });
+      continue;
+    }
+    const body = await readJsonBody(response);
+    if (body.error !== undefined) {
+      throw new HiveRpcError(rpcErrorMessage(body.error), { rpc: true });
+    }
+    if (!('result' in body)) {
+      lastFailure = new HiveRpcError('Hive RPC response had no result.', { rpc: false });
+      continue;
+    }
+    return body.result as T;
+  }
+  throw lastFailure;
+}
+
+function postingKeyAuths(account: unknown): string[] | null {
+  if (!isRecord(account)) return null;
+  const posting = account.posting;
+  if (!isRecord(posting)) return null;
+  const keyAuths = posting.key_auths;
+  if (!Array.isArray(keyAuths)) return null;
+  const keys: string[] = [];
+  for (const entry of keyAuths) {
+    if (!Array.isArray(entry) || typeof entry[0] !== 'string') continue;
+    const weight = typeof entry[1] === 'number' ? entry[1] : 0;
+    if (weight > 0) keys.push(entry[0]);
+  }
+  return keys;
+}
+
+export async function loginToThreespeak(
+  username: string,
+  postingKey: string,
+  fetchFn: typeof fetch = fetch,
+  callSignal?: AbortSignal,
+): Promise<{ username: string; accessToken: string }> {
+  const normalized = normalizeHiveUsername(username);
+  const trimmedKey = postingKey.trim();
+  let privateKey: PrivateKey;
+  try {
+    privateKey = PrivateKey.fromString(trimmedKey);
+  } catch {
+    throw new ThreespeakError('invalid_credentials', 'Invalid Hive posting key.');
+  }
+  const publicKey = privateKey.createPublic().toString();
+
+  let accounts: unknown;
+  try {
+    accounts = await hiveRpc<unknown>('condenser_api.get_accounts', [[normalized]], fetchFn, callSignal);
+  } catch (error) {
+    if (error instanceof HiveRpcError) {
+      throw new ThreespeakError('login_failed', `Hive credential check failed: ${error.message}`, {
+        cause: error,
+        ...(error.status === undefined ? {} : { status: error.status }),
+      });
+    }
+    throw error;
+  }
+  if (!Array.isArray(accounts)) {
+    throw new ThreespeakError('login_failed', 'Hive returned an unexpected account response.');
+  }
+  if (accounts.length === 0) {
+    throw new ThreespeakError('invalid_credentials', 'Unknown Hive username.');
+  }
+  const authorizedKeys = postingKeyAuths(accounts[0]);
+  if (authorizedKeys === null || !authorizedKeys.includes(publicKey)) {
+    throw new ThreespeakError('invalid_credentials', 'Hive posting key is not authorized for this account.');
+  }
+  return { username: normalized, accessToken: trimmedKey };
+}
+
+export function extractHashtags(caption: string): string[] {
+  const tags: string[] = [];
+  for (const match of caption.matchAll(/#([A-Za-z0-9_-]+)/g)) {
+    const tag = match[1].toLowerCase();
+    if (!tags.includes(tag)) tags.push(tag);
+  }
+  return tags;
+}
+
+function buildThreespeakTags(caption: string): string[] {
+  const tags = [THREESPEAK_COMMUNITY_ID];
+  for (const raw of extractHashtags(caption)) {
+    const tag = stripDashes(raw.replace(/_/g, '-'));
+    if (tag === '' || tag.length > THREESPEAK_HASHTAG_MAX_CHARS || tags.includes(tag)) continue;
+    tags.push(tag);
+    if (tags.length >= THREESPEAK_MAX_TAGS) break;
+  }
+  return tags;
+}
+
+function buildThreespeakTitle(caption: string, permlink: string): string {
+  const title = caption.split('\n')[0].trim().slice(0, THREESPEAK_TITLE_MAX_CHARS).trim();
+  return title === '' ? permlink : title;
+}
+
+export function threespeakWatchUrl(owner: string, permlink: string): string {
+  return `${THREESPEAK_WATCH_ORIGIN}/watch?v=${owner}/${permlink}`;
+}
+
+export interface PublishThreespeakUploadedInput {
+  username: string;
+  postingKey: string;
+  embedPermlink: string;
+  embedUrl: string;
+  duration: number;
+  caption: string;
+  signal?: AbortSignal;
+}
+
+interface HiveDynamicGlobalProperties {
+  head_block_number: number;
+  head_block_id: string;
+  time: string;
+}
+
+function parseGlobalProperties(raw: unknown): HiveDynamicGlobalProperties {
+  if (!isRecord(raw)) {
+    throw new ThreespeakError('publish_failed', 'Hive returned no dynamic global properties.');
+  }
+  const headBlockNumber = raw.head_block_number;
+  const headBlockId = raw.head_block_id;
+  const time = raw.time;
+  if (
+    typeof headBlockNumber !== 'number'
+    || !Number.isInteger(headBlockNumber)
+    || typeof headBlockId !== 'string'
+    || !/^[0-9a-fA-F]{40}$/.test(headBlockId)
+    || typeof time !== 'string'
+  ) {
+    throw new ThreespeakError('publish_failed', 'Hive returned invalid dynamic global properties.');
+  }
+  return { head_block_number: headBlockNumber, head_block_id: headBlockId, time };
+}
+
+function hiveExpiration(time: string): string {
+  const iso = time.endsWith('Z') ? time : `${time}Z`;
+  const base = new Date(iso).getTime();
+  if (Number.isNaN(base)) {
+    throw new ThreespeakError('publish_failed', 'Hive returned an invalid block time.');
+  }
+  return new Date(base + TRANSACTION_EXPIRATION_MS).toISOString().slice(0, -5);
+}
+
+function broadcastFailure(error: HiveRpcError): ThreespeakError {
+  if (HIVE_AUTHORITY_ERROR.test(error.message)) {
+    return new ThreespeakError('invalid_credentials', `Hive rejected the posting key: ${error.message}`, { cause: error });
+  }
+  return new ThreespeakError('publish_failed', `Hive broadcast failed: ${error.message}`, {
+    cause: error,
+    ...(error.status === undefined ? {} : { status: error.status }),
+  });
+}
+
+export async function publishThreespeakUploadedVideo(
+  input: PublishThreespeakUploadedInput,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ videoId: string; permalink: string }> {
+  const username = normalizeHiveUsername(input.username);
+  let privateKey: PrivateKey;
+  try {
+    privateKey = PrivateKey.fromString(input.postingKey.trim());
+  } catch {
+    throw new ThreespeakError('invalid_credentials', 'Invalid Hive posting key.');
+  }
+
+  const caption = input.caption.trim();
+  const title = buildThreespeakTitle(caption, input.embedPermlink);
+  const tags = buildThreespeakTags(caption);
+  const body = `${input.embedUrl}\n\n${caption}`;
+  const jsonMetadata = {
+    app: '3speak/embed',
+    format: 'markdown',
+    tags,
+    links: [input.embedUrl],
+    video: {
+      platform: '3speak',
+      url: input.embedUrl,
+      info: {
+        platform: '3speak',
+        author: username,
+        permlink: input.embedPermlink,
+        title,
+        duration: input.duration,
+      },
+    },
+  };
+  const operations: Operation[] = [
+    ['comment', {
+      parent_author: '',
+      parent_permlink: THREESPEAK_COMMUNITY_ID,
+      author: username,
+      permlink: input.embedPermlink,
+      title,
+      body,
+      json_metadata: JSON.stringify(jsonMetadata),
+    }],
+    ['comment_options', {
+      author: username,
+      permlink: input.embedPermlink,
+      max_accepted_payout: '1000000.000 HBD',
+      percent_hbd: 10000,
+      allow_votes: true,
+      allow_curation_rewards: true,
+      extensions: [[0, { beneficiaries: THREESPEAK_BENEFICIARIES }]],
+    }],
+  ];
+
+  let propsRaw: unknown;
+  try {
+    propsRaw = await hiveRpc<unknown>('condenser_api.get_dynamic_global_properties', [], fetchFn, input.signal);
+  } catch (error) {
+    if (error instanceof HiveRpcError) {
+      throw new ThreespeakError('publish_failed', error.message, {
+        cause: error,
+        ...(error.status === undefined ? {} : { status: error.status }),
+      });
+    }
+    throw error;
+  }
+  const props = parseGlobalProperties(propsRaw);
+
+  const transaction: Transaction = {
+    ref_block_num: props.head_block_number & 0xffff,
+    ref_block_prefix: Buffer.from(props.head_block_id, 'hex').readUInt32LE(4),
+    expiration: hiveExpiration(props.time),
+    operations,
+    extensions: [],
+  };
+  const signed = cryptoUtils.signTransaction(transaction, privateKey);
+  try {
+    await hiveRpc<unknown>('condenser_api.broadcast_transaction', [signed], fetchFn, input.signal);
+  } catch (error) {
+    if (error instanceof HiveRpcError) throw broadcastFailure(error);
+    throw error;
+  }
+
+  const hiveTags = ['3speak', ...tags.filter((tag) => tag !== THREESPEAK_COMMUNITY_ID)];
+  try {
+    await linkThreespeakHivePost(
+      {
+        embedPermlink: input.embedPermlink,
+        hiveAuthor: username,
+        hivePermlink: input.embedPermlink,
+        hiveTitle: title,
+        hiveBody: body,
+        hiveTags,
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
+      },
+      fetchFn,
+    );
+  } catch (error) {
+    console.warn('[threespeak] Hive post link failed:', errorMessage(error));
+  }
+
+  return { videoId: input.embedPermlink, permalink: threespeakWatchUrl(username, input.embedPermlink) };
+}

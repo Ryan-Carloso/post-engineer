@@ -61,7 +61,11 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
       return { result: accountFailure(accountId, '3Speak Hive username not found', 'token_missing'), pending: null };
     }
 
-    const upload = createThreespeakResumableUpload({ filename: input.filename, contentType: input.contentType });
+    const upload = createThreespeakResumableUpload({
+      owner: username,
+      filename: input.filename,
+      contentType: input.contentType,
+    });
     const resumed = input.hop === undefined ? undefined : hopState(input.hop, accountId, 'threespeak');
     const step = await stepUpload(upload, resumed, input.buffer, input.hop?.deadline);
     if (!step.done) {
@@ -74,9 +78,8 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
     const published = await publishThreespeakUploadedVideo({
       username,
       postingKey,
-      videoUrl: step.result.videoUrl,
-      filename: input.filename,
-      size: input.buffer.length,
+      embedPermlink: step.result.permlink,
+      embedUrl: step.result.embedUrl,
       duration: parseMp4DurationSeconds(input.buffer) ?? 0,
       caption: input.caption,
       ...(input.signal === undefined ? {} : { signal: input.signal }),
@@ -88,7 +91,7 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
         accountId,
         success: true,
         postId: published.videoId,
-        ...(published.permalink === null ? {} : { permalink: published.permalink }),
+        permalink: published.permalink,
       },
       pending: null,
     };
