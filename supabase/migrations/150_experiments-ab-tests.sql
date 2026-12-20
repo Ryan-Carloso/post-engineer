@@ -241,6 +241,8 @@ security definer
 set search_path = public
 as $$
 declare
+  c_metric_window constant interval := interval '7 days';
+  c_measure_grace constant interval := interval '3 days';
   v_experiment public.experiments%rowtype;
   v_a integer;
   v_b integer;
@@ -273,7 +275,21 @@ begin
   where a.experiment_id = v_experiment.id
     and (
       sp.id is null and a.expires_at > now()
-      or sp.id is not null and sp.status not in ('failed', 'expired', 'cancelled')
+      or sp.id is not null and sp.status not in ('published', 'failed', 'expired', 'cancelled')
+      or sp.status = 'published' and (
+        sp.published_at > now() - (c_metric_window + c_measure_grace)
+        or exists (
+          select 1 from public.post_metrics pm
+          where pm.post_id = sp.id
+            and pm.provider = v_experiment.provider
+            and pm.account_id = v_experiment.account_id
+            and pm.metrics_window = '7d'
+            and case v_experiment.metric
+                  when 'retention' then pm.average_view_percentage is not null
+                  else pm.views is not null
+                end
+        )
+      )
     );
   if v_a >= v_experiment.target_per_variant and v_b >= v_experiment.target_per_variant then
     return;

@@ -30,7 +30,7 @@ const TEST_ROW = {
   result: null,
 };
 
-function metricRow(postId: string, views: number) {
+function metricRow(postId: string, views: number | null) {
   return {
     post_id: postId,
     provider: 'youtube',
@@ -108,6 +108,13 @@ describe('evaluateUserExperiments', () => {
 
   it('leaves a test running while an arm still lacks measured posts', async () => {
     const { supabase, rpc, logger } = setup({ testMetrics: { data: TEST_METRICS.slice(0, 9) } });
+    await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('does not count a published post whose 7d row lacks the metric of the test, the same rule that reopens its arm', async () => {
+    const testMetrics = TEST_METRICS.map((row, index) => (index === 9 ? { ...row, views: null } : row));
+    const { supabase, rpc, logger } = setup({ testMetrics: { data: testMetrics } });
     await expect(evaluateUserExperiments(supabase, USER, logger)).resolves.toEqual({ running: 1, finished: 0, errors: 0 });
     expect(rpc).not.toHaveBeenCalled();
   });

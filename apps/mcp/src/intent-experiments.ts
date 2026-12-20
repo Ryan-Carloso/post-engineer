@@ -20,7 +20,7 @@ import { DESTRUCTIVE_LOCAL, READ_ONLY_LOCAL, titled } from './tool-annotations.j
 import { PromptComparisonShape, handlePromptComparison } from './tools-experiments.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
-const ACCOUNT = z.string().min(1, 'account is required').describe('The YouTube publishing account of the persona, by name or id.');
+const ACCOUNT = z.string().min(1, 'account is required').describe('The persona\'s YouTube publishing account, by name or id.');
 const VARIANT = z.strictObject({
   name: z.string().trim().min(1).max(EXPERIMENT_VARIANT_NAME_MAX_CHARS),
   description: z.string().trim().min(1).max(EXPERIMENT_VARIANT_DESCRIPTION_MAX_CHARS),
@@ -36,14 +36,14 @@ const WRITE_SPECS = {
     account: ACCOUNT,
     variable: z.enum(EXPERIMENT_VARIABLES).describe('The one thing that differs: hook (scored on retention), thumbnail or title (views lift).'),
     hypothesis: z.string().trim().min(1).max(EXPERIMENT_HYPOTHESIS_MAX_CHARS).describe('What you expect and why.'),
-    variants: z.array(VARIANT).length(2).describe('A then B: name and what to do, e.g. "Red X" / "thumbnail with a red X".'),
+    variants: z.array(VARIANT).length(2).describe('A then B: name and what to do, e.g. Red X / thumbnail with a red X.'),
     targetPerVariant: z
       .number()
       .int()
       .min(EXPERIMENT_TARGET_MIN)
       .max(EXPERIMENT_TARGET_MAX)
       .describe(`Posts per variant, ${EXPERIMENT_TARGET_MIN}-${EXPERIMENT_TARGET_MAX}; ${EXPERIMENT_TARGET_RECOMMENDED} recommended.`),
-    thumbnailTag: z.enum(THUMBNAIL_TAG_KEYS).optional().describe('thumbnail tests: the thumbnail tag that differs.'),
+    thumbnailTag: z.enum(THUMBNAIL_TAG_KEYS).optional().describe('thumbnail tests: the tag that differs.'),
   }),
   next_variant: personaRefShape({ account: ACCOUNT }),
   stop: { id: z.string().min(1, 'id is required').describe('The test id from experiments (action: tests).') },
@@ -93,7 +93,7 @@ export function registerExperimentTools(server: McpServer, client: PostEngineerC
     server,
     'experiments_write',
     actionDescription(
-      'A/B tests of a persona on one YouTube account, the only way its bible changes. One runs at a time per persona and account; it ends by itself once both variants have targetPerVariant posts measured at 7d. queue: add a test (starts when the running one ends). next_variant: before each post the server picks its variant (null: no test needs it); follow it and pass assignmentId as experimentAssignmentId to publish_video (action: publish_existing). stop: end a test.',
+      'A/B tests of a persona on one YouTube account, the only way its bible changes. One runs per persona and account; it ends once each variant has targetPerVariant posts measured at 7d (a post unmeasured 10 days after publishing is replaced). queue: add a test (runs after the current one). next_variant: the server picks the next post\'s variant (null: none needed); follow it and pass assignmentId as experimentAssignmentId to publish_video (action: publish_existing). stop: end a test.',
       WRITE_SPECS,
     ),
     WRITE_SPECS,
