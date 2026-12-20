@@ -96,6 +96,12 @@
     },
     "PUT /api/live/rumble-key": {
       "kind": "bearer-rejected"
+    },
+    "GET /api/persona/bible/versions": {
+      "kind": "web-only"
+    },
+    "POST /api/persona/bible/rollback": {
+      "kind": "bearer-rejected"
     }
   }
 }

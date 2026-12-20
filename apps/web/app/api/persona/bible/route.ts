@@ -3,26 +3,25 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit, CALLER_RATE_LIMITS, RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
-import { apiErrorResponse } from '@/lib/api-error';
-import { ERROR_CODES } from '@/lib/error-codes';
-import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import {
   checkPersonaScope,
   isMachineCaller,
-  personaNotFound,
   personaRouteSession,
   personaValidationError,
 } from '@/lib/persona-route-auth';
 import {
   PERSONA_BIBLE_MAX_BYTES,
+  PersonaBibleReasonSchema,
   isPersonaBibleEmpty,
   parsePersonaBibleValue,
   type PersonaBible,
+  type PersonaBibleAuthor,
 } from '@/lib/contracts/persona-bible';
 import { readBoundedText } from '@/lib/oauth/dcr-limits';
 import { loadPersonaBible } from '@/lib/persona-bible-store';
+import { savePersonaBibleVersion } from '@/lib/persona-bible-versions-store';
 
 const GET_ROUTE = 'GET /api/persona/bible';
 const PUT_ROUTE = 'PUT /api/persona/bible';
@@ -32,6 +31,7 @@ interface Caller {
   userId: string;
   supabase: SupabaseClient;
   personaIds: string[] | null;
+  author: PersonaBibleAuthor;
 }
 
 const validationError = personaValidationError;
@@ -42,8 +42,9 @@ async function authenticate(request: Request, route: string, write: boolean): Pr
   const profile = write ? RATE_LIMITS.personaWrite : profileForCaller(auth, CALLER_RATE_LIMITS.personaBible);
   const limited = await applyRateLimit(request, profile, auth.userId);
   if (limited) return limited;
-  const supabase = isMachineCaller(auth) ? createSupabaseServiceClient() : await createSupabaseServerClient();
-  return { userId: auth.userId, supabase, personaIds: auth.personaIds ?? null };
+  const machine = isMachineCaller(auth);
+  const supabase = machine ? createSupabaseServiceClient() : await createSupabaseServerClient();
+  return { userId: auth.userId, supabase, personaIds: auth.personaIds ?? null, author: machine ? 'agent' : 'owner' };
 }
 
 function checkPersonaId(caller: Caller, personaId: unknown, route: string): string | NextResponse {
@@ -67,7 +68,16 @@ function recordOf(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
-type ParsedPutBody = { personaId: unknown; bible: PersonaBible | null };
+type ParsedPutBody = { personaId: unknown; bible: PersonaBible | null; reason: string | null };
+
+const PUT_FIELDS = ['personaId', 'bible', 'reason'];
+
+function parseReason(value: unknown): string | null | NextResponse {
+  if (value === undefined) return null;
+  const parsed = PersonaBibleReasonSchema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  return validationError(PUT_ROUTE, `reason: ${parsed.error.issues[0]?.message ?? 'invalid'}`, 'reason');
+}
 
 async function parsePutBody(request: Request): Promise<ParsedPutBody | NextResponse> {
   const text = await readBoundedText(request, BODY_MAX_BYTES);
@@ -80,14 +90,19 @@ async function parsePutBody(request: Request): Promise<ParsedPutBody | NextRespo
   }
   const fields = recordOf(body);
   if (fields === null) return validationError(PUT_ROUTE, 'Request body must be a JSON object.', 'body');
-  if (Object.keys(fields).some((key) => key !== 'personaId' && key !== 'bible')) {
+  if (Object.keys(fields).some((key) => !PUT_FIELDS.includes(key))) {
     return validationError(PUT_ROUTE, 'body: unknown field', 'body');
   }
   if (fields.bible === undefined) return validationError(PUT_ROUTE, 'bible: required (send null to clear it)', 'bible');
-  if (fields.bible === null) return { personaId: fields.personaId, bible: null };
-  const parsed = parsePersonaBibleValue(fields.bible, 'bible');
-  if (!parsed.ok) return validationError(PUT_ROUTE, parsed.error, 'bible');
-  return { personaId: fields.personaId, bible: isPersonaBibleEmpty(parsed.value) ? null : parsed.value };
+  const reason = parseReason(fields.reason);
+  if (reason instanceof NextResponse) return reason;
+  const parsed = fields.bible === null ? null : parsePersonaBibleValue(fields.bible, 'bible');
+  if (parsed !== null && !parsed.ok) return validationError(PUT_ROUTE, parsed.error, 'bible');
+  const bible = parsed === null || isPersonaBibleEmpty(parsed.value) ? null : parsed.value;
+  if (bible === null && reason !== null) {
+    return validationError(PUT_ROUTE, 'reason: only a saved bible takes a reason; clearing keeps no version', 'reason');
+  }
+  return { personaId: fields.personaId, bible, reason };
 }
 
 async function putHandler(request: Request): Promise<NextResponse> {
@@ -98,19 +113,12 @@ async function putHandler(request: Request): Promise<NextResponse> {
   const personaId = checkPersonaId(caller, body.personaId, PUT_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
 
-  const bibleUpdatedAt = body.bible === null ? null : new Date().toISOString();
-  const { data, error } = await createSupabaseServiceClient()
-    .from('personas')
-    .update({ bible: body.bible, bible_updated_at: bibleUpdatedAt })
-    .eq('id', personaId)
-    .eq('user_id', caller.userId)
-    .select('id');
-  if (error) {
-    logger.error('[api/persona/bible] update failed', { personaId, code: error.code });
-    return apiErrorResponse(500, 'Failed to save the persona bible.', { route: PUT_ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
-  }
-  if (!Array.isArray(data) || data.length === 0) return personaNotFound(PUT_ROUTE);
-  return NextResponse.json({ success: true, bible: body.bible, bibleUpdatedAt });
+  const saved = await savePersonaBibleVersion(
+    { personaId, userId: caller.userId, bible: body.bible, author: caller.author, reason: body.reason },
+    PUT_ROUTE,
+  );
+  if (saved instanceof NextResponse) return saved;
+  return NextResponse.json({ success: true, bible: body.bible, bibleUpdatedAt: saved.bibleUpdatedAt, version: saved.version });
 }
 
 export const GET = withApiErrorReporting(GET_ROUTE, getHandler, { getUserId: resolveReportingUserId });
