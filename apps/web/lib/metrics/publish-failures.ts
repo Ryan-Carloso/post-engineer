@@ -27,6 +27,7 @@ const AUTH_CODES: ReadonlySet<string> = new Set([
   'access_lapsed_kept',
   'access_lapsed_removed',
   'token_undecryptable',
+  'invalid_site_url',
 ]);
 
 const RATE_LIMIT_CODES: ReadonlySet<string> = new Set(['upload_limit', 'rate_limit', 'rate_limited']);

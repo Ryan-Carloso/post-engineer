@@ -42,6 +42,14 @@ export const ERROR_CODES = {
   TELEGRAM_CHAT_KIND_MISMATCH: 'TELEGRAM_CHAT_KIND_MISMATCH',
   TELEGRAM_BOT_NOT_MEMBER: 'TELEGRAM_BOT_NOT_MEMBER',
   TELEGRAM_BOT_CANNOT_POST: 'TELEGRAM_BOT_CANNOT_POST',
+  GHOST_INVALID_ADMIN_URL: 'GHOST_INVALID_ADMIN_URL',
+  GHOST_INVALID_API_KEY: 'GHOST_INVALID_API_KEY',
+  GHOST_CREDENTIAL_REJECTED: 'GHOST_CREDENTIAL_REJECTED',
+  GHOST_ACCESS_FORBIDDEN: 'GHOST_ACCESS_FORBIDDEN',
+  GHOST_SITE_NOT_FOUND: 'GHOST_SITE_NOT_FOUND',
+  GHOST_INVALID_RESPONSE: 'GHOST_INVALID_RESPONSE',
+  GHOST_URL_NOT_ALLOWED: 'GHOST_URL_NOT_ALLOWED',
+  GHOST_UNAVAILABLE: 'GHOST_UNAVAILABLE',
   BLOGGER_AUTHORIZATION_FAILED: 'BLOGGER_AUTHORIZATION_FAILED',
   BLOGGER_CONNECT_FAILED: 'BLOGGER_CONNECT_FAILED',
   BLOGGER_NO_BLOGS: 'BLOGGER_NO_BLOGS',
@@ -50,6 +58,7 @@ export const ERROR_CODES = {
   BLOGGER_BLOG_CONNECT_FAILED: 'BLOGGER_BLOG_CONNECT_FAILED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   IMAGE_PROVIDER_UNSUPPORTED: 'IMAGE_PROVIDER_UNSUPPORTED',
+  VIDEO_PROVIDER_UNSUPPORTED: 'VIDEO_PROVIDER_UNSUPPORTED',
   MEDIA_PROVIDER_UNSUPPORTED: 'MEDIA_PROVIDER_UNSUPPORTED',
   VIDEO_UPLOAD_CONSUMED: 'VIDEO_UPLOAD_CONSUMED',
   IDEMPOTENCY_KEY_CONSUMED: 'IDEMPOTENCY_KEY_CONSUMED',
@@ -137,6 +146,18 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   TELEGRAM_BOT_NOT_MEMBER: 'The bot is not a member of that chat. Add it in Telegram first, then try again.',
   TELEGRAM_BOT_CANNOT_POST:
     'The bot cannot post there yet. Make it an administrator who can post (channel) or allow it to send messages (group), then try again.',
+  GHOST_INVALID_ADMIN_URL: 'Enter a valid HTTPS Ghost Admin URL (for example https://blog.example.com/ghost).',
+  GHOST_INVALID_API_KEY:
+    'Ghost Admin API key must be id:secret (24 hex characters, a colon, then 64 hex characters).',
+  GHOST_CREDENTIAL_REJECTED:
+    'Ghost rejected the Admin API key. Generate a new key in Ghost Settings -> Integrations and try again.',
+  GHOST_ACCESS_FORBIDDEN: 'This Ghost integration does not have permission to manage posts.',
+  GHOST_SITE_NOT_FOUND:
+    'The Ghost Admin API was not found at that URL. Check the site address and include /ghost for subdirectory installs.',
+  GHOST_INVALID_RESPONSE:
+    'That URL answered with a web page instead of the Ghost Admin API. Use the site Admin API URL and check the /ghost path.',
+  GHOST_URL_NOT_ALLOWED: 'That Ghost site address is not a public HTTPS address.',
+  GHOST_UNAVAILABLE: 'Could not reach Ghost right now. Check the URL and try again.',
   BLOGGER_AUTHORIZATION_FAILED: 'Blogger authorization could not be completed. Start the connection again.',
   BLOGGER_CONNECT_FAILED: 'Could not connect your Blogger account. Try again.',
   BLOGGER_NO_BLOGS: 'This Google account has no Blogger blogs. Create a blog at blogger.com first, then connect again.',
@@ -144,7 +165,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   BLOGGER_BLOG_NOT_AVAILABLE: 'That Blogger blog is not available for this connection. Choose another blog or reconnect.',
   BLOGGER_BLOG_CONNECT_FAILED: 'Could not connect the selected Blogger blog. Try again.',
   INTERNAL_ERROR: 'Something went wrong. Please try again later.',
-  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram and WordPress.',
+  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, Ghost and WordPress.',
+  VIDEO_PROVIDER_UNSUPPORTED: 'This network does not accept video uploads. Upload a JPEG or PNG image instead.',
   MEDIA_PROVIDER_UNSUPPORTED: 'One or more selected providers cannot publish this media type.',
   VIDEO_UPLOAD_CONSUMED: 'This video upload was already used. Upload it again to publish.',
   IDEMPOTENCY_KEY_CONSUMED:

@@ -25,7 +25,7 @@ vi.mock('@/lib/upload/publish-ledger-heartbeat', () => ({
   startLedgerHeartbeat: (...args: unknown[]) => startLedgerHeartbeat(...(args as [])),
 }));
 
-import { AuthError, InstagramApiError, ValidationError } from '@/lib/errors';
+import { AuthError, GhostError, InstagramApiError, ValidationError } from '@/lib/errors';
 import { publishContent } from '@/lib/upload/publish-content';
 
 const SCOPE = 'slot:abc:video:clip.mp4';
@@ -141,6 +141,19 @@ describe('publishContent', () => {
     handler.mockRejectedValue(new InstagramApiError('Error validating access token', 400, undefined, 190));
     const result = await publishContent(input(null));
     expect(result).toMatchObject({ ok: false, status: 400, errorCode: 'token_expired' });
+  });
+
+  it('carries a positive Ghost Retry-After on a rejection', async () => {
+    handler.mockRejectedValue(new GhostError('rate_limited', 'Ghost rate limited the request.', 429, 120));
+    const result = await publishContent(input(null));
+    expect(result).toEqual({
+      ok: false,
+      status: 429,
+      errorCode: 'upload_limit',
+      error: 'Ghost rate limited the request.',
+      cause: expect.any(GhostError),
+      retryAfterSeconds: 120,
+    });
   });
 
   it('keeps the Instagram status code and classifies a 503 as transient', async () => {

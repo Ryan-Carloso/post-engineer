@@ -16,6 +16,8 @@ import { fetchLinkedInMemberProfile } from './linkedin';
 import { fetchBlueskyPublicProfile } from './bluesky-profile';
 import { createGoogleOAuth2Client } from './youtube';
 import { fetchYouTubeChannel } from './youtube-channel';
+import { fetchGhostSite, parseGhostAdminKey } from './ghost';
+import { GhostError } from './errors';
 import { fetchBloggerBlogInfo } from './blogger';
 
 export interface FetchedProfile {
@@ -217,6 +219,26 @@ const kick: ProfileSource = {
   },
 };
 
+const ghost: ProfileSource = {
+  pictureKey: 'icon',
+  applies: always,
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const rawKey = await accessToken(supabase, userId, record, preloadedAccessToken);
+    const key = parseGhostAdminKey(rawKey);
+    if (key === null) throw new GhostError('invalid_key', 'Ghost Admin API key is missing or invalid.');
+    const site = await fetchGhostSite(record.providerAccountId, key);
+    return {
+      accountName: site.title,
+      pictureUrl: site.icon ?? null,
+      metadata: {
+        siteTitle: site.title,
+        siteUrl: site.url,
+        icon: site.icon,
+      },
+    };
+  },
+};
+
 const blogger: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: always,
@@ -273,6 +295,7 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   fanvue,
   kick,
   telegram,
+  ghost,
   wordpress,
   blogger,
 };

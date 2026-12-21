@@ -94,6 +94,9 @@
     "POST /api/bluesky-connect": {
       "kind": "web-only"
     },
+    "POST /api/ghost-connect": {
+      "kind": "web-only"
+    },
     "POST /api/live/pairing/exchange": {
       "kind": "pairing-code"
     },

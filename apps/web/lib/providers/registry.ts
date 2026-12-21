@@ -1,5 +1,8 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
+import type { BloggerAccountData, FanvueAccountData, GhostAccountData, WordpressAccountData } from './blog-account-data';
+
+export type { BloggerAccountData, FanvueAccountData, GhostAccountData, WordpressAccountData } from './blog-account-data';
 
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
 
@@ -113,44 +116,6 @@ export interface TelegramAccountData {
   status?: AccountSyncStatus;
 }
 
-export interface WordpressAccountData {
-  provider: 'wordpress';
-  recordId: string;
-  providerAccountId: string;
-  siteUrl: string;
-  home: string;
-  siteName: string | null;
-  username: string;
-  avatar?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface BloggerAccountData {
-  provider: 'blogger';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  blogUrl: string;
-  customDomain?: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface FanvueAccountData {
-  provider: 'fanvue';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
 export type PublicAccountItem =
   | AccountData
   | InstagramAccountData
@@ -164,6 +129,7 @@ export type PublicAccountItem =
   | FanvueAccountData
   | KickAccountData
   | TelegramAccountData
+  | GhostAccountData
   | WordpressAccountData
   | BloggerAccountData;
 
@@ -436,6 +402,24 @@ const telegramDef: ProviderDef<false> = {
   },
 };
 
+const ghostDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    return {
+      provider: 'ghost',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      siteTitle: asOptionalString(metadata.siteTitle),
+      siteUrl: asOptionalString(metadata.siteUrl),
+      icon: asOptionalString(metadata.icon),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const wordpressDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -469,6 +453,7 @@ export const PROVIDER_REGISTRY = {
   fanvue: fanvueDef,
   kick: kickDef,
   telegram: telegramDef,
+  ghost: ghostDef,
   wordpress: wordpressDef,
   blogger: bloggerDef,
 } satisfies Record<AccountProvider, ProviderDef>;

@@ -7,6 +7,7 @@ import { isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { narrowFirstCommentWarnings } from '@/lib/first-comment/form-field';
 import { PUBLISH_HANDLERS } from '@/lib/upload/publish-handlers';
+import { parsePendingRemote } from '@/lib/upload/remote-work';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 
 export interface PublishUploadedInput {
@@ -140,13 +141,14 @@ function applyPublishResultFields(result: ContentUploadAccountResult, item: Reco
   if (typeof item.error === 'string') result.error = item.error;
   if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
   if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
-  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds > 0) {
     result.retryAfterSeconds = item.retryAfterSeconds;
   }
+  const pendingRemote = parsePendingRemote(item.pendingRemote);
+  if (pendingRemote !== null) result.pendingRemote = pendingRemote;
   const warnings = narrowFirstCommentWarnings(item.warnings);
   if (warnings.length > 0) result.warnings = warnings;
 }
-
 
 function normalizePublishResponse(
   provider: SocialProvider,

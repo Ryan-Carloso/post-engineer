@@ -15,7 +15,7 @@ import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
 
 export { nextDelaySeconds };
 
-const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 'token_missing', 'disconnected'];
+const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 'token_missing', 'disconnected', 'invalid_site_url'];
 const UPLOAD_PENDING_CODE = 'upload_pending';
 const UPLOAD_RESUME_DELAY_SECONDS = 5;
 const NATIVE_SCHEDULED_STATUS = 'scheduled';
@@ -41,6 +41,12 @@ export function userNotice(provider: string, code: string): string | null {
     return (
       `${label} did not publish because the email on this account is not verified. ` +
       `This is a problem with your account. Only you can fix it: verify the email on ${label}.`
+    );
+  }
+  if (code === 'invalid_site_url') {
+    return (
+      `${label} did not publish because its saved site URL or API path does not point to the provider's API. ` +
+      `This is a problem with your account. Only you can fix it: reconnect ${label} with the correct Admin API URL.`
     );
   }
   if (USER_CODES.includes(code)) {

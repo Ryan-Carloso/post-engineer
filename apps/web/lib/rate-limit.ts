@@ -24,6 +24,7 @@ export const RATE_LIMITS = {
   threespeakConnect: { name: 'threespeak-connect', limit: 10, windowMs: 60_000 },
   rumbleConnect: { name: 'rumble-connect', limit: 10, windowMs: 60_000 },
   telegramConnect: { name: 'telegram-connect', limit: 10, windowMs: 60_000 },
+  ghostConnect: { name: 'ghost-connect', limit: 10, windowMs: 60_000 },
   wordpressConnect: { name: 'wordpress-connect', limit: 10, windowMs: 60_000 },
   publishExisting: { name: 'publish-existing', limit: 10, windowMs: 60_000 },
   connectUrl: { name: 'connect-url', limit: 30, windowMs: 60_000 },

@@ -71,6 +71,7 @@ function scheduleRow(id: string, persona_id: string | null) {
     rumble_account_ids: [],
     fanvue_account_ids: [],
     telegram_account_ids: [],
+    ghost_account_ids: [],
     wordpress_account_ids: [],
     blogger_account_ids: [],
     days_of_week: [1, 3, 5],
