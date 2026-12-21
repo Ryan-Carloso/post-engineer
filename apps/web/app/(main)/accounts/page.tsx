@@ -7,6 +7,7 @@ import { useAccountListErrorTelemetry } from '@/lib/account-card-telemetry';
 import { AccountsFrame } from './accounts-frame';
 import { useI18n } from '@/lib/i18n/provider';
 import {
+  BloggerAccountsSection,
   BlueskyAccountsSection,
   FacebookAccountsSection,
   FanvueAccountsSection,
@@ -46,6 +47,7 @@ export default function AccountsPage(): ReactNode {
           <TelegramAccountsSection />
           <GhostAccountsSection />
           <WordpressAccountsSection />
+          <BloggerAccountsSection />
         </main>
       </DeferredLoading>
     </AccountsFrame>

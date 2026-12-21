@@ -18,6 +18,7 @@ import { createGoogleOAuth2Client } from './youtube';
 import { fetchYouTubeChannel } from './youtube-channel';
 import { fetchGhostSite, parseGhostAdminKey } from './ghost';
 import { GhostError } from './errors';
+import { fetchBloggerBlogInfo } from './blogger';
 
 export interface FetchedProfile {
   accountName: string | null;
@@ -238,6 +239,33 @@ const ghost: ProfileSource = {
   },
 };
 
+const blogger: ProfileSource = {
+  pictureKey: 'profilePictureUrl',
+  applies: always,
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const metadata = record.accountMetadata;
+    const blogId = typeof metadata.blogId === 'string' ? metadata.blogId.trim() : '';
+    if (blogId === '') {
+      throw new Error('Blogger account is missing its blog id. Reconnect the blog.');
+    }
+    const blog = await fetchBloggerBlogInfo(
+      blogId,
+      await accessToken(supabase, userId, record, preloadedAccessToken),
+    );
+    return {
+      accountName: blog.name,
+      pictureUrl: blog.avatarUrl,
+      metadata: {
+        blogId: blog.id,
+        blogName: blog.name,
+        blogUrl: blog.url,
+        customDomain: blog.customDomain,
+        profilePictureUrl: blog.avatarUrl ?? undefined,
+      },
+    };
+  },
+};
+
 const telegram: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: () => false,
@@ -269,4 +297,5 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   telegram,
   ghost,
   wordpress,
+  blogger,
 };

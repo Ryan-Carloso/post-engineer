@@ -240,6 +240,7 @@ function scheduleBody(
     telegram_account_ids: [],
     ghost_account_ids: [],
     wordpress_account_ids: [],
+    blogger_account_ids: [],
     ...overrides,
   };
 }

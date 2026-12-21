@@ -36,6 +36,7 @@ const SCHEDULE = {
   telegramAccountIds: [],
   ghostAccountIds: [],
   wordpressAccountIds: [],
+  bloggerAccountIds: [],
   timezone: 'Europe/Lisbon',
   publishMode: 'scheduled' as const,
 };

@@ -109,7 +109,7 @@ describe('runUserActivity', () => {
     expect(mocks.wakeup.cancel).toHaveBeenCalledWith('slot:slot-1', Number.MAX_SAFE_INTEGER);
 
     const expires = new Date(deps.clock().getTime() + 60 * 24 * 60 * 60 * 1000).toISOString();
-    expect(await deps.syncToken('acct-1', expires)).toBe('scheduled');
+    expect(await deps.syncToken('acct-1', expires, 'instagram')).toBe('scheduled');
     expect(mocks.wakeup.set).toHaveBeenCalledWith('token:acct-1', expect.any(Date), expect.any(Number));
 
     expect(await deps.syncMetrics(userId)).toBe('scheduled');

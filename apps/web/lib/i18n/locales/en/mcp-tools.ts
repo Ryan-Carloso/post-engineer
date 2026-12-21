@@ -22,7 +22,7 @@ export const mcpToolDescEn = {
   toolDescExperimentsWrite: 'Queue, assign and stop the A/B tests of a persona',
   toolDescPrompts: 'Read prompts and the versions saved for them',
   toolDescPromptsWrite: 'Write prompts: create, change, delete, restore a version and link personas',
-  toolDescPublishVideo: 'Upload a finished video or image and publish it now or schedule it; Ghost takes images only',
+  toolDescPublishVideo: 'Upload a finished video or image, or write text for Blogger, and publish it now or schedule it; Ghost takes images only',
   toolDescPipelinePosts: 'The persona pipeline queue: what waits at each node',
   toolDescPipelinePostsWrite: 'Put work on the queue and hand it in: enqueue, claim and submit',
 } as const;

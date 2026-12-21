@@ -19,6 +19,7 @@ const ROW: ScheduleRow = {
   telegram_account_ids: ['tg-1'],
   ghost_account_ids: ['ghost-1', 'ghost-2'],
   wordpress_account_ids: ['https://example.com:1'],
+  blogger_account_ids: ['blog-1'],
   days_of_week: [1, 3],
   start_hour: 9,
   end_hour: 17,
@@ -47,6 +48,7 @@ function scheduleRow(overrides: Partial<ScheduleRow> = {}): ScheduleRow {
     telegram_account_ids: [],
     ghost_account_ids: ['ghost-1'],
     wordpress_account_ids: ['https://example.com:1'],
+    blogger_account_ids: ['blog-1'],
     days_of_week: null,
     start_hour: null,
     end_hour: null,
@@ -78,6 +80,7 @@ describe('mapSchedule', () => {
       telegramAccountIds: ['tg-1'],
       ghostAccountIds: ['ghost-1', 'ghost-2'],
       wordpressAccountIds: ['https://example.com:1'],
+      bloggerAccountIds: ['blog-1'],
       daysOfWeek: [1, 3],
       startHour: 9,
       endHour: 17,
@@ -115,6 +118,7 @@ describe('mapSchedule', () => {
     const mapped = mapSchedule(scheduleRow({ persona_id: 'persona-1', publish_mode: 'asap' }));
     expect(mapped.ghostAccountIds).toEqual(['ghost-1']);
     expect(mapped.wordpressAccountIds).toEqual(['https://example.com:1']);
+    expect(mapped.bloggerAccountIds).toEqual(['blog-1']);
     expect(mapped.personaId).toBe('persona-1');
     expect(mapped.publishMode).toBe('asap');
   });

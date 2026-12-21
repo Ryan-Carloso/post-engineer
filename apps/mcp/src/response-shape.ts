@@ -52,6 +52,7 @@ const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])
   ['telegram', 'telegramAccountIds'],
   ['ghost', 'ghostAccountIds'],
   ['wordpress', 'wordpressAccountIds'],
+  ['blogger', 'bloggerAccountIds'],
 ];
 
 function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(

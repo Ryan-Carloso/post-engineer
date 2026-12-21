@@ -44,12 +44,16 @@ vi.mock('@/lib/api', () => ({
   useThreespeakAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
 }));
 
-vi.mock('@/lib/social-accounts-queries', () => ({
-  useRumbleAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
-  useTelegramAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
-  useGhostAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
-  useWordpressAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
-}));
+vi.mock('@/lib/social-accounts-queries', () => {
+  const empty = () => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null });
+  return {
+    useRumbleAccountsQuery: vi.fn(empty),
+    useTelegramAccountsQuery: vi.fn(empty),
+    useGhostAccountsQuery: vi.fn(empty),
+    useWordpressAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
+    useBloggerAccountsQuery: vi.fn(empty),
+  };
+});
 
 vi.mock('@/lib/pinterest-accounts', () => ({
   usePinterestAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),

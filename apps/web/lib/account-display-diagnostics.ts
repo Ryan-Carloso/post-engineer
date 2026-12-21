@@ -19,6 +19,7 @@ export const ACCOUNT_NAME_FALLBACKS = {
   telegram: null,
   ghost: null,
   wordpress: null,
+  blogger: null,
 } as const satisfies Record<AccountProvider, string | null>;
 
 export const THUMBNAIL_HOST_ALLOWLIST = [
@@ -30,9 +31,10 @@ export const THUMBNAIL_HOST_ALLOWLIST = [
   'media.licdn.com',
   'i.pinimg.com',
   'media.fanvue.com',
+  'blogger.googleusercontent.com',
 ] as const;
 
-export const THUMBNAIL_HOST_SUFFIXES = ['.cdninstagram.com', '.fbcdn.net'] as const;
+export const THUMBNAIL_HOST_SUFFIXES = ['.bp.blogspot.com', '.cdninstagram.com', '.fbcdn.net'] as const;
 
 const LABEL_CAP = 200;
 

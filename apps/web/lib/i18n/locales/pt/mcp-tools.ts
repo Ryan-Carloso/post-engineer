@@ -22,7 +22,7 @@ export const mcpToolDescPt = {
   toolDescExperimentsWrite: 'Coloque na fila, atribua e pare os testes A/B de uma persona',
   toolDescPrompts: 'Leia prompts e as versões salvas deles',
   toolDescPromptsWrite: 'Escreva prompts: crie, altere, apague, restaure uma versão e vincule personas',
-  toolDescPublishVideo: 'Envie um vídeo ou imagem pronto e publique agora ou agende; Ghost aceita apenas imagens',
+  toolDescPublishVideo: 'Envie um vídeo ou imagem pronto, ou escreva texto para o Blogger, e publique agora ou agende; Ghost aceita apenas imagens',
   toolDescPipelinePosts: 'A fila do pipeline da persona: o que espera em cada etapa',
   toolDescPipelinePostsWrite: 'Coloque trabalho na fila e entregue: enfileirar, reivindicar e submeter',
 } as const;

@@ -107,6 +107,7 @@ describe('getPersonaDefaultAccounts', () => {
       telegram: [],
       ghost: [],
       wordpress: [],
+      blogger: [],
     });
   });
 
@@ -288,6 +289,7 @@ describe('emptyPersonaDefaultAccounts', () => {
       telegram: [],
       ghost: [],
       wordpress: [],
+      blogger: [],
     });
   });
 });

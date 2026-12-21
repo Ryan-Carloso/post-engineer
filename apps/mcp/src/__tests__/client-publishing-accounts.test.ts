@@ -16,6 +16,7 @@ const FULL_DEFAULTS = {
   telegram: [],
   ghost: [],
   wordpress: [],
+  blogger: [],
 };
 
 function mockClient(payload: unknown): PostEngineerClient {

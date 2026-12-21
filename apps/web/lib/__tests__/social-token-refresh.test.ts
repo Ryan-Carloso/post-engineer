@@ -6,9 +6,12 @@ import {
   TOKEN_REFRESH_FAILED_EVENT,
   TOKEN_REFRESH_PROVIDERS,
   TOKEN_REFRESH_WINDOW_MS,
+  BLOGGER_TOKEN_REFRESH_WINDOW_MS,
+  tokenRefreshWindowMs,
   type SaveRefreshedResult,
   type TokenRefreshCandidate,
   type TokenRefreshDeps,
+  type TokenRefreshProvider,
 } from '@/lib/social-token-refresh';
 import { ThreadsError, InstagramApiError } from '@/lib/errors';
 import { isUnauthorizedError } from '@/lib/account-break';
@@ -28,17 +31,27 @@ function candidate(overrides: Partial<TokenRefreshCandidate> = {}): TokenRefresh
 }
 
 function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult = 'saved') {
-  const listExpiring = vi.fn(async () => candidates);
+  const listExpiring = vi.fn(async (
+    providers: readonly TokenRefreshProvider[],
+    _after: Date | null,
+    _before: Date,
+    limit: number,
+    onlyId?: string,
+  ) => candidates
+    .filter((candidate) => providers.includes(candidate.provider))
+    .filter((candidate) => onlyId === undefined || candidate.id === onlyId)
+    .slice(0, limit));
   const saveRefreshed = vi.fn(async () => save);
   const instagram = vi.fn(async () => ({ accessToken: 'new-ig-token', expiresInSeconds: 5_184_000 }));
   const threads = vi.fn(async () => ({ accessToken: 'new-th-token', expiresInSeconds: 5_184_000 }));
+  const blogger = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> => ({ accessToken: 'new-bg-token', expiresInSeconds: 3600 }));
   const reportBroken = vi.fn(async () => undefined);
   const rearm = vi.fn(async () => 'scheduled');
   const track = vi.fn();
   const logger = { info: vi.fn(), error: vi.fn() };
   const deps: TokenRefreshDeps = {
     store: { listExpiring, saveRefreshed },
-    refreshers: { instagram, threads },
+    refreshers: { instagram, threads, blogger },
     isUnauthorized: isUnauthorizedError,
     reportBroken,
     rearm,
@@ -46,20 +59,41 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
     logger,
     now: () => NOW,
   };
-  return { deps, listExpiring, saveRefreshed, instagram, threads, reportBroken, rearm, track, logger };
+  return { deps, listExpiring, saveRefreshed, instagram, threads, blogger, reportBroken, rearm, track, logger };
 }
 
 describe('refreshExpiringSocialTokens', () => {
-  it('lists Instagram and Threads tokens that expire between now and the window, one past the batch limit', async () => {
+  it('lists each provider tokens that expire inside its own window, one past the batch limit', async () => {
     const { deps, listExpiring } = makeDeps([]);
     await refreshExpiringSocialTokens(deps);
-    expect(listExpiring).toHaveBeenCalledWith(
-      TOKEN_REFRESH_PROVIDERS,
-      NOW,
+    expect(listExpiring).toHaveBeenNthCalledWith(
+      1,
+      ['instagram'],
+      null,
       new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
-    expect(TOKEN_REFRESH_PROVIDERS).toEqual(['instagram', 'threads']);
+    expect(listExpiring).toHaveBeenNthCalledWith(
+      2,
+      ['threads'],
+      null,
+      new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
+      TOKEN_REFRESH_BATCH_LIMIT + 1,
+    );
+    expect(listExpiring).toHaveBeenNthCalledWith(
+      3,
+      ['blogger'],
+      null,
+      new Date(NOW.getTime() + BLOGGER_TOKEN_REFRESH_WINDOW_MS),
+      TOKEN_REFRESH_BATCH_LIMIT + 1,
+    );
+    expect(TOKEN_REFRESH_PROVIDERS).toEqual(['instagram', 'threads', 'blogger']);
+  });
+
+  it('returns the shorter refresh window only for Blogger', () => {
+    expect(tokenRefreshWindowMs('blogger')).toBe(BLOGGER_TOKEN_REFRESH_WINDOW_MS);
+    expect(tokenRefreshWindowMs('instagram')).toBe(TOKEN_REFRESH_WINDOW_MS);
+    expect(tokenRefreshWindowMs(null)).toBe(TOKEN_REFRESH_WINDOW_MS);
   });
 
   it('refreshes each token with its provider and stores the new token and expiry, keeping the other payload fields', async () => {
@@ -69,8 +103,8 @@ describe('refreshExpiringSocialTokens', () => {
 
     const report = await refreshExpiringSocialTokens(deps);
 
-    expect(instagram).toHaveBeenCalledWith('old-token');
-    expect(threads).toHaveBeenCalledWith('old-th');
+    expect(instagram).toHaveBeenCalledWith(ig.tokens);
+    expect(threads).toHaveBeenCalledWith(th.tokens);
     const expiresAt = new Date(NOW.getTime() + 5_184_000 * 1000);
     expect(saveRefreshed).toHaveBeenNthCalledWith(
       1,
@@ -85,6 +119,35 @@ describe('refreshExpiringSocialTokens', () => {
       expiresAt,
     );
     expect(report).toEqual({ refreshed: 2, failed: 0, unauthorized: 0, skipped: 0, truncated: false });
+  });
+
+  it('refreshes a Blogger token with its refresh payload, merges rotation and re-arms with the Blogger provider', async () => {
+    const blogger = candidate({
+      id: 'row-bg',
+      provider: 'blogger',
+      providerAccountId: 'blog-1',
+      tokens: { access_token: 'old-bg', refresh_token: 'bg-refresh', token_type: 'Bearer', scope: 'https://www.googleapis.com/auth/blogger' },
+    });
+    const { deps, blogger: refreshBlogger, saveRefreshed, rearm } = makeDeps([blogger]);
+    refreshBlogger.mockResolvedValueOnce({ accessToken: 'new-bg', refreshToken: 'bg-refresh-2', expiresInSeconds: 3600 });
+
+    const report = await refreshExpiringSocialTokens(deps);
+
+    expect(refreshBlogger).toHaveBeenCalledWith(blogger.tokens);
+    const expiresAt = new Date(NOW.getTime() + 3600 * 1000);
+    expect(saveRefreshed).toHaveBeenCalledWith(
+      blogger,
+      {
+        access_token: 'new-bg',
+        refresh_token: 'bg-refresh-2',
+        token_type: 'Bearer',
+        scope: 'https://www.googleapis.com/auth/blogger',
+        expiry_date: expiresAt.getTime(),
+      },
+      expiresAt,
+    );
+    expect(rearm).toHaveBeenCalledWith('row-bg', expiresAt, 'blogger');
+    expect(report).toEqual({ refreshed: 1, failed: 0, unauthorized: 0, skipped: 0, truncated: false });
   });
 
   it('reports an invalidated Meta token (code 190) to the owner and keeps going with the next account', async () => {
@@ -198,7 +261,7 @@ describe('batch re-arming', () => {
   it('re-arms the alarm of each refreshed account at its new expiry, and none for a changed row', async () => {
     const refreshed = makeDeps([candidate()]);
     await refreshExpiringSocialTokens(refreshed.deps);
-    expect(refreshed.rearm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 5_184_000 * 1000));
+    expect(refreshed.rearm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 5_184_000 * 1000), 'instagram');
 
     const changed = makeDeps([candidate()], 'row_changed');
     await refreshExpiringSocialTokens(changed.deps);
@@ -212,7 +275,7 @@ describe('refreshTokenIfNeededWith', () => {
     expect(await refreshTokenIfNeededWith(deps, 'row-9')).toBe('not_due');
     expect(listExpiring).toHaveBeenCalledWith(
       TOKEN_REFRESH_PROVIDERS,
-      NOW,
+      null,
       new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
       1,
       'row-9',
@@ -223,7 +286,7 @@ describe('refreshTokenIfNeededWith', () => {
     const { deps, saveRefreshed, rearm } = makeDeps([candidate()]);
     expect(await refreshTokenIfNeededWith(deps, 'row-1')).toBe('refreshed');
     expect(saveRefreshed).toHaveBeenCalledTimes(1);
-    expect(rearm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 5_184_000 * 1000));
+    expect(rearm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 5_184_000 * 1000), 'instagram');
   });
 
   it('waits for the owner alert before answering an unauthorized refresh', async () => {

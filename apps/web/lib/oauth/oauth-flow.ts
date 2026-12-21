@@ -12,6 +12,7 @@ import {
   openOAuthPopup,
   toOAuthErrorMessage,
   waitForOAuthPopup,
+  type OAuthPopupMessage,
 } from './popup';
 
 const OAUTH_CONNECT_FAILED_EVENT = 'oauth_connect_failed';
@@ -25,6 +26,7 @@ interface OAuthFlowConfig {
   successType: string;
   errorType: string;
   queryKey: readonly string[];
+  onSuccess?: (payload: OAuthPopupMessage) => void;
 }
 
 function failureDetail(err: unknown): string | undefined {
@@ -42,7 +44,7 @@ function reportOAuthConnectFailed(provider: OAuthProvider, err: unknown): void {
   });
 }
 
-export function useOAuthFlow({ provider, startUrl, popupTitle, successType, errorType, queryKey }: OAuthFlowConfig) {
+export function useOAuthFlow({ provider, startUrl, popupTitle, successType, errorType, queryKey, onSuccess }: OAuthFlowConfig) {
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const [isLoading, setIsLoading] = useState(false);
@@ -75,6 +77,7 @@ export function useOAuthFlow({ provider, startUrl, popupTitle, successType, erro
         successType,
         errorType,
         flowId: await oauthPopupFlowIdFromUrl(authUrlData.auth_url),
+        ...(onSuccess === undefined ? {} : { onSuccess }),
       });
 
       await queryClient.invalidateQueries({ queryKey });

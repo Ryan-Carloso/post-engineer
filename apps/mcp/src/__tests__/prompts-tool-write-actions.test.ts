@@ -435,6 +435,7 @@ describe('prompts write actions', () => {
             telegram: [],
             ghost: [],
             wordpress: [],
+            blogger: [],
           },
         },
       ],

@@ -35,6 +35,7 @@ const DEFAULTS = {
   telegram: [],
   ghost: [],
   wordpress: [],
+  blogger: [],
 };
 
 function fakeClient(overrides: Record<string, unknown> = {}): PostEngineerClient {
@@ -208,6 +209,7 @@ describe('posts get images', () => {
       telegramAccountIds: [],
       ghostAccountIds: [],
       wordpressAccountIds: [],
+      bloggerAccountIds: [],
       timezone: 'UTC',
       publishMode: 'scheduled',
     },

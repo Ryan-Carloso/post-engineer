@@ -60,6 +60,7 @@ const BINDING: PersonaDefaultAccounts = {
   telegram: [],
   ghost: [],
   wordpress: [],
+  blogger: [],
 };
 
 describe('savePersonaBinding', () => {

@@ -15,6 +15,7 @@ vi.mock('@/lib/upload/threespeak-handler', () => ({ handleThreespeakUpload: vi.f
 vi.mock('@/lib/upload/telegram-handler', () => ({ handleTelegramUpload: vi.fn() }));
 vi.mock('@/lib/upload/ghost-handler', () => ({ handleGhostUpload: vi.fn() }));
 vi.mock('@/lib/upload/wordpress-handler', () => ({ handleWordpressUpload: vi.fn() }));
+vi.mock('@/lib/upload/blogger-handler', () => ({ handleBloggerUpload: vi.fn() }));
 
 import { ValidationError } from '@/lib/errors';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
@@ -27,6 +28,7 @@ import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
 import { handleGhostUpload } from '@/lib/upload/ghost-handler';
 import { handleWordpressUpload } from '@/lib/upload/wordpress-handler';
+import { handleBloggerUpload } from '@/lib/upload/blogger-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
@@ -50,6 +52,7 @@ const HANDLER_BY_PROVIDER = {
   telegram: handleTelegramUpload,
   ghost: handleGhostUpload,
   wordpress: handleWordpressUpload,
+  blogger: handleBloggerUpload,
 } as const satisfies Record<SocialProvider, unknown>;
 
 beforeEach(() => {

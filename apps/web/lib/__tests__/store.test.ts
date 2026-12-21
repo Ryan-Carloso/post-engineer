@@ -4,7 +4,7 @@ import { useUploadStore } from '@/lib/store';
 describe('useUploadStore', () => {
   beforeEach(() => {
     useUploadStore.setState({
-      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [] },
+      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [], blogger: [] },
       mode: 'youtube',
       file: null,
       title: '',
@@ -61,6 +61,7 @@ describe('useUploadStore', () => {
         '3speak': [],
         rumble: [],
         fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [],
       });
     });
 
@@ -80,6 +81,7 @@ describe('useUploadStore', () => {
         '3speak': [],
         rumble: [],
         fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [],
       });
     });
 
@@ -98,6 +100,7 @@ describe('useUploadStore', () => {
         '3speak': [],
         rumble: [],
         fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [],
       });
     });
   });
@@ -134,6 +137,7 @@ describe('useUploadStore', () => {
         '3speak': [],
         rumble: [],
         fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [],
       });
     });
 
@@ -154,6 +158,7 @@ describe('useUploadStore', () => {
         '3speak': [],
         rumble: [],
         fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [],
       });
     });
   });
@@ -259,6 +264,7 @@ describe('useUploadStore', () => {
         '3speak': [],
         rumble: [],
         fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [],
       });
     });
 
@@ -278,6 +284,7 @@ describe('useUploadStore', () => {
         '3speak': [],
         rumble: [],
         fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [],
       });
     });
 
@@ -297,6 +304,7 @@ describe('useUploadStore', () => {
         '3speak': [],
         rumble: [],
         fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [],
       });
     });
   });

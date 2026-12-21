@@ -11,6 +11,7 @@ import { handlePinterestUpload } from '@/lib/upload/pinterest-handler';
 import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
 import { handleGhostUpload } from '@/lib/upload/ghost-handler';
+import { handleBloggerUpload } from '@/lib/upload/blogger-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 import { handleWordpressUpload } from '@/lib/upload/wordpress-handler';
@@ -65,4 +66,6 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
     handleGhostUpload(formData, ownerUserId, waits?.signal),
   wordpress: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleWordpressUpload(formData, ownerUserId, waits?.signal),
+  blogger: (formData, ownerUserId, _logId, _startTime) =>
+    handleBloggerUpload(formData, ownerUserId),
 };

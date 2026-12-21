@@ -67,7 +67,7 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
   if (asap !== null) return asap;
   if (
     typeof value.mediaKind !== 'string' ||
-    !['upload', 'image'].includes(value.mediaKind) ||
+    !['upload', 'image', 'text'].includes(value.mediaKind) ||
     !Array.isArray(value.publishes) ||
     typeof value.logId !== 'string'
   ) {
@@ -88,7 +88,7 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
     mode: 'asap',
     success: value.success === true,
     replayed: value.replayed === true,
-    mediaKind: value.mediaKind as 'upload' | 'image',
+    mediaKind: value.mediaKind as 'upload' | 'image' | 'text',
     publishes,
     logId: value.logId,
     ...warningsField(value.warnings),
