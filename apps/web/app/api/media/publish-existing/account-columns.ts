@@ -29,6 +29,6 @@ export function scheduleAccountColumns(
       wordpressAccountIds === undefined || wordpressAccountIds === null ? [] : wordpressAccountIds,
     blogger_account_ids:
       bloggerAccountIds === undefined || bloggerAccountIds === null ? [] : bloggerAccountIds,
-    mastodon_account_ids: accountIds.mastodon === undefined ? [] : accountIds.mastodon,
+    mastodon_account_ids: accountIds.mastodon === undefined || accountIds.mastodon === null ? [] : accountIds.mastodon,
   };
 }

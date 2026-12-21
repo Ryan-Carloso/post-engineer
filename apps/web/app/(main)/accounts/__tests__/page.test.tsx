@@ -198,6 +198,7 @@ import { useFacebookOAuth } from '@/lib/oauth/facebook-handler';
 import { usePinterestOAuth } from '@/lib/oauth/pinterest-handler';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
+import { useMastodonOAuth } from '@/lib/oauth/mastodon-handler';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 
 function createWrapper() {
@@ -224,7 +225,8 @@ function failEveryAccountList(message: string): void {
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useGhostAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue(failed);
-  vi.mocked(useBloggerAccountsQuery, MastodonAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useBloggerAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue(failed);
 }
 
@@ -273,7 +275,8 @@ beforeEach(() => {
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useGhostAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
-  vi.mocked(useBloggerAccountsQuery, MastodonAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useBloggerAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useMastodonOAuth).mockReturnValue({ startOAuth: vi.fn().mockResolvedValue(true), isLoading: false, error: null });
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useLinkedInOAuth).mockReturnValue({

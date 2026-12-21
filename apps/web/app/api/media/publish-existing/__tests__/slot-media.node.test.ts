@@ -19,6 +19,7 @@ const ACCOUNT_IDS = {
   ghost: [],
   wordpress: [],
   blogger: ['blog-1'],
+  mastodon: [],
 } satisfies Record<Provider, string[]>;
 
 function textCtx(): PublishExistingContext {

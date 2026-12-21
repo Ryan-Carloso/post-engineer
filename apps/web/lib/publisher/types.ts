@@ -18,7 +18,6 @@ export interface AccountOutcome {
   idempotencyKey?: string;
   retryAfterSeconds?: number;
   retryAt: string | null;
-  retryAfterSeconds?: number;
   inProgressWaitSeconds?: number;
   dayRetryUsed?: boolean;
   videoUrl?: string;

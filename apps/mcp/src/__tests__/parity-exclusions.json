@@ -99,7 +99,10 @@
     },
     "GET /api/mastodon-connect/callback": {
       "kind": "oauth-redirect"
+    },
     "POST /api/ghost-connect": {
+      "kind": "web-only"
+    },
     "POST /api/live/pairing/exchange": {
       "kind": "pairing-code"
     },
