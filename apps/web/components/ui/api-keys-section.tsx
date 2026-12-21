@@ -34,6 +34,9 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
   const [dialog, setDialog] = useState<'create' | string | null>(null);
 
   const keys = query.data ?? [];
+  let countLabel: string | null = `(${keys.length})`;
+  if (query.isLoading) countLabel = '(…)';
+  else if (query.isError) countLabel = null;
   const personas = personasQuery.data ?? [];
   const editing = typeof dialog === 'string' && dialog !== 'create' ? keys.find((key) => key.id === dialog && !key.revokedAt) ?? null : null;
 
@@ -119,7 +122,8 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
         <details data-testid="manage-keys" className="group mt-6">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl text-sm font-bold text-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none [&::-webkit-details-marker]:hidden">
             <span>
-              {t('apiKeys.manageTitle')} <span className="font-medium text-faint">({keys.length})</span>
+              {t('apiKeys.manageTitle')}
+              {countLabel === null ? null : <span className="font-medium text-faint"> {countLabel}</span>}
             </span>
             <span aria-hidden="true" className="shrink-0 text-muted-text transition-transform group-open:rotate-180">▾</span>
           </summary>
