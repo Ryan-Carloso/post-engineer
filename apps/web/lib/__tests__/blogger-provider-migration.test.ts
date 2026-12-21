@@ -56,7 +56,7 @@ describe('supabase/migrations/157_blogger-provider.sql', () => {
   });
 
   it('social_accounts allows blogger and preserves kick', () => {
-    expect(providerList('social_accounts_provider_check').sort()).toEqual([...ACCOUNT_PROVIDERS].sort());
+    expect(providerList('social_accounts_provider_check').sort()).toEqual(ACCOUNT_PROVIDERS.filter((provider) => provider !== 'hashnode').sort());
     expect(providerList('social_accounts_provider_check')).toContain('blogger');
     expect(providerList('social_accounts_provider_check')).toContain('kick');
   });
@@ -64,7 +64,7 @@ describe('supabase/migrations/157_blogger-provider.sql', () => {
   it.each(['post_metrics_provider_check', 'post_metrics_daily_provider_check'])(
     '%s allows exactly the social providers including blogger',
     (constraint) => {
-      expect(providerList(constraint).sort()).toEqual([...SOCIAL_PROVIDERS].sort());
+      expect(providerList(constraint).sort()).toEqual(SOCIAL_PROVIDERS.filter((provider) => provider !== 'hashnode').sort());
       expect(providerList(constraint)).toContain('blogger');
     },
   );

@@ -28,10 +28,12 @@ const PROVIDERS_WITH_HASHNODE = [
   'rumble',
   'fanvue',
   'telegram',
+  'ghost',
   'wordpress',
+  'blogger',
   'hashnode',
 ];
-const ACCOUNT_PROVIDERS_WITH_HASHNODE = [...PROVIDERS_WITH_HASHNODE.slice(0, 11), 'wordpress', 'kick', 'hashnode'];
+const ACCOUNT_PROVIDERS_WITH_HASHNODE = [...PROVIDERS_WITH_HASHNODE, 'kick'];
 
 function checkProviders(constraint: string): string[] {
   const start = sql.indexOf(`add constraint ${constraint}`);
@@ -113,7 +115,7 @@ describe('supabase/migrations/158_hashnode-provider.sql', () => {
   it('updates the generated database types and required columns', () => {
     expect(REQUIRED_COLUMNS.schedules).toContain('hashnode_account_ids');
     expect(databaseGen).toContain('hashnode_account_ids: string[]');
-    expect(databaseGen).toContain("'telegram' | 'wordpress' | 'kick' | 'hashnode'");
+    expect(databaseGen).toContain("'telegram' | 'ghost' | 'wordpress' | 'blogger' | 'hashnode' | 'kick'");
   });
 
   it('lists migration 158 in the supabase README', () => {
