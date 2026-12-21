@@ -143,6 +143,7 @@ describe('handleHashnodeUpload', () => {
     ['missing body', { content: null }, 'non-empty body'],
     ['blank body', { content: '   ' }, 'non-empty body'],
     ['over-long body', { content: 'x'.repeat(HASHNODE_CONTENT_MAX_CHARS + 1) }, '100000-character'],
+    ['body over limit after escaping', { content: '<'.repeat(HASHNODE_CONTENT_MAX_CHARS / 2) }, '100000-character'],
     ['missing cover', { file: null }, 'JPEG or PNG cover image'],
     ['gif cover', { file: new File([new Uint8Array(GIF_BYTES)], 'a.gif', { type: 'image/gif' }) }, 'JPEG or PNG'],
     ['non-image bytes', { file: new File(['not an image'], 'a.png', { type: 'image/png' }) }, 'JPEG or PNG'],
