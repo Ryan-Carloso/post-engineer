@@ -206,6 +206,7 @@ function classifyIssues(
   status: number,
   pat: string | undefined,
   retryAfterSeconds: number | undefined,
+  operation: HashnodeRequestOptions['operation'],
 ): HashnodeError | null {
   if (issues.length === 0) return null;
   const combinedText = `${issues.map((issue) => issue.message).join('\n')}\n${rawBody}`;
@@ -254,6 +255,9 @@ function classifyIssues(
   }
   if (hasCode('REDIRECT') || body === undefined) {
     return hashNodeError('api_error', status, options);
+  }
+  if (status < 200 || status >= 300) {
+    return classifyHttpFailure(status, rawBody, pat, retryAfterSeconds, operation);
   }
   return hashNodeError('api_error', status, options);
 }
@@ -324,10 +328,11 @@ function throwClassifiedIssues(
   status: number,
   pat: string | undefined,
   retryAfterSeconds: number | undefined,
+  operation: HashnodeRequestOptions['operation'],
 ): void {
   const issues = graphqlIssuesOf(body);
   if (issues.length === 0) return;
-  const classified = classifyIssues(issues, rawBody, parsed, status, pat, retryAfterSeconds);
+  const classified = classifyIssues(issues, rawBody, parsed, status, pat, retryAfterSeconds, operation);
   if (classified !== null) throw classified;
 }
 
@@ -393,7 +398,7 @@ export async function hashnodeGraphql(
   const parsed = parseJsonOrUndefined(rawBody);
   const body = recordOf(parsed);
   const retryAfterSeconds = retryAfterSecondsOf(response);
-  throwClassifiedIssues(body, rawBody, parsed, response.status, options.pat, retryAfterSeconds);
+  throwClassifiedIssues(body, rawBody, parsed, response.status, options.pat, retryAfterSeconds, options.operation);
   if (!response.ok) {
     throwHttpFailureWithBody(response.status, rawBody, options.pat, retryAfterSeconds, options.operation);
   }

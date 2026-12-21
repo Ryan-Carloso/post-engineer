@@ -800,6 +800,56 @@ describe('Hashnode GraphQL and HTTP error mapping', () => {
     [500, 'publish_unknown'],
     [502, 'publish_unknown'],
     [503, 'publish_unknown'],
+  ] as const)('maps publish HTTP %i with an unmatched GraphQL issue to %s', async (status, code) => {
+    const error = await publishFailure(
+      jsonResponse({ errors: [{ message: status === 401 ? 'Unauthorized' : 'Something went wrong' }] }, status),
+    );
+    expect(error.code).toBe(code);
+    expect(error.status).toBe(status);
+  });
+
+  it('maps a read HTTP 401 with an unmatched GraphQL issue to unauthorized', async () => {
+    const fetchMock = fetchMockReturning(jsonResponse({ errors: [{ message: 'Unauthorized' }] }, 401));
+    const error = await hashnodeFailure(validateHashnodePat(PAT, { fetchImpl: fetchMock as never }));
+    expect(error.code).toBe('unauthorized');
+    expect(error.status).toBe(401);
+  });
+
+  it.each([408, 500, 502, 503] as const)(
+    'keeps read HTTP %i with an unmatched GraphQL issue as transient',
+    async (status) => {
+      const fetchMock = fetchMockReturning(jsonResponse({ errors: [{ message: 'Something went wrong' }] }, status));
+      const error = await hashnodeFailure(validateHashnodePat(PAT, { fetchImpl: fetchMock as never }));
+      expect(error.code).toBe('transient');
+      expect(error.status).toBe(status);
+    },
+  );
+
+  it('maps HTTP 429 with an unmatched GraphQL issue to rate_limited and keeps Retry-After', async () => {
+    const error = await publishFailure(
+      jsonResponse({ errors: [{ message: 'Something went wrong' }] }, 429, { 'retry-after': '60' }),
+    );
+    expect(error.code).toBe('rate_limited');
+    expect(error.retryAfterSeconds).toBe(60);
+  });
+
+  it('keeps an unmatched GraphQL issue on HTTP 200 as api_error for reads', async () => {
+    const fetchMock = fetchMockReturning(jsonResponse({ errors: [{ message: 'Something went wrong' }] }));
+    const error = await hashnodeFailure(validateHashnodePat(PAT, { fetchImpl: fetchMock as never }));
+    expect(error.code).toBe('api_error');
+    expect(error.status).toBe(200);
+    expect(error.detail).toBe('Something went wrong');
+  });
+
+  it.each([
+    [401, 'unauthorized'],
+    [403, 'publication_permission'],
+    [404, 'publication_not_found'],
+    [400, 'content_rejected'],
+    [408, 'publish_unknown'],
+    [500, 'publish_unknown'],
+    [502, 'publish_unknown'],
+    [503, 'publish_unknown'],
   ] as const)('maps publish HTTP %i to %s', async (status, code) => {
     const error = await publishFailure(new Response('upstream error', { status }));
     expect(error.code).toBe(code);
