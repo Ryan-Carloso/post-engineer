@@ -170,18 +170,22 @@ describe('parsePersonaPersonalityMarkdown', () => {
     });
   });
 
-  it('treats an empty section as an absent field', () => {
+  it('rejects an empty text section instead of dropping it', () => {
     const markdown = '# Personality\n\n## Summary\n\n\n## Tone\n\ncalm\n';
     expect(parsePersonaPersonalityMarkdown(markdown)).toEqual({
-      ok: true,
-      value: { version: 1, tone: 'calm' },
+      ok: false,
+      error: 'markdown: empty section "Summary"',
     });
   });
 
-  it('treats all-empty sections as null', () => {
-    expect(parsePersonaPersonalityMarkdown('# Personality\n\n## Summary\n\n## Values\n\n')).toEqual({
-      ok: true,
-      value: null,
+  it('rejects an empty list section instead of clearing the personality', () => {
+    expect(parsePersonaPersonalityMarkdown('# Personality\n\n## Tone\n\n')).toEqual({
+      ok: false,
+      error: 'markdown: empty section "Tone"',
+    });
+    expect(parsePersonaPersonalityMarkdown('# Personality\n\n## Values\n\n')).toEqual({
+      ok: false,
+      error: 'markdown: empty section "Values"',
     });
   });
 
@@ -200,11 +204,11 @@ describe('parsePersonaPersonalityMarkdown', () => {
   });
 
   it('rejects markdown over the byte cap', () => {
-    expect(PERSONALITY_MARKDOWN_MAX_BYTES).toBe(65536);
+    expect(PERSONALITY_MARKDOWN_MAX_BYTES).toBe(16384);
     const oversized = `# Personality\n\n## Summary\n\n${'a'.repeat(PERSONALITY_MARKDOWN_MAX_BYTES)}`;
     expect(parsePersonaPersonalityMarkdown(oversized)).toEqual({
       ok: false,
-      error: 'markdown: at most 65536 bytes',
+      error: 'markdown: at most 16384 bytes',
     });
   });
 
@@ -212,7 +216,7 @@ describe('parsePersonaPersonalityMarkdown', () => {
     const oversized = `## Summary\n\n${'é'.repeat(PERSONALITY_MARKDOWN_MAX_BYTES / 2 + 1)}`;
     expect(parsePersonaPersonalityMarkdown(oversized)).toEqual({
       ok: false,
-      error: 'markdown: at most 65536 bytes',
+      error: 'markdown: at most 16384 bytes',
     });
   });
 

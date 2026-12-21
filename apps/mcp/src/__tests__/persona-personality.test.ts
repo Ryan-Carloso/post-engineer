@@ -130,13 +130,21 @@ describe('persona_personality tool', () => {
     expect(seen.filter((entry) => entry.path.startsWith('/api/persona/bible'))).toEqual([]);
   });
 
+  it('set with title-only markdown and a reason fails before any request', async () => {
+    const { call, seen } = setup({});
+    const result = await call({ action: 'set', persona: MARIA, markdown: '# Personality\n', reason: 'cleanup' });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('a cleared personality takes no reason');
+    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/bible'))).toEqual([]);
+  });
+
   it('set rejects markdown over the UTF-8 byte cap at the tool schema, before any request', async () => {
     const { call, seen } = setup({});
     const markdown = `## Summary\n\n${'é'.repeat(40000)}\n`;
     const result = await call({ action: 'set', persona: MARIA, markdown });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('Input validation error');
-    expect(result.text).toContain('at most 65536 bytes at markdown');
+    expect(result.text).toContain('at most 16384 bytes at markdown');
     expect(seen.filter((entry) => entry.path.startsWith('/api/persona/bible'))).toEqual([]);
   });
 
