@@ -75,7 +75,7 @@ export function mastodonLimitsFromMetadata(metadata: Record<string, unknown>): M
   return {
     maxCharacters: text.maxCharacters,
     charactersReservedPerUrl: text.charactersReservedPerUrl,
-    maxMediaAttachments: positiveInt(
+    maxMediaAttachments: nonNegativeInt(
       typeof metadata.max_media_attachments === 'number' ? metadata.max_media_attachments : null,
       defaults.maxMediaAttachments,
     ),

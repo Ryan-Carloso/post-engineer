@@ -357,6 +357,13 @@ describe('Mastodon instance inspection', () => {
     expect(error.message).not.toContain('<html');
   });
 
+  it.each([502, 503])('maps an HTML maintenance page with %i to transient, not endpoint_unavailable', async (status) => {
+    const { deps } = harness(() => htmlResponse(status));
+    const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'transient');
+    expect(error.statusCode).toBe(502);
+    expect(error.message).toContain(`(${status})`);
+  });
+
   it('maps an HTML error page with 403 to unauthorized rather than parsing HTML', async () => {
     const { deps } = harness(() => htmlResponse(403));
     const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'unauthorized');
@@ -628,6 +635,8 @@ describe('Mastodon account identity, metadata and media contract', () => {
       descriptionLimit: 500,
       supportedMimeTypes: ['image/png'],
     });
+    expect(mastodonLimitsFromMetadata({ max_media_attachments: 0 }).maxMediaAttachments).toBe(0);
+    expect(mastodonLimitsFromMetadata({ max_media_attachments: -1 }).maxMediaAttachments).toBe(4);
   });
 
   it('counts URLs with the instance reserved length and unicode code points', () => {

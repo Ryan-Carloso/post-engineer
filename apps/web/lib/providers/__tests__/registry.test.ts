@@ -227,6 +227,8 @@ describe('toPublicAccount / toPublicAccountSafe', () => {
       instance: 'mastodon.social',
       acct: 'alice@mastodon.social',
     });
+    const brokenYoutube = makeRecord({ accountMetadata: null as never });
+    expect(() => toPublicAccountSafe(brokenYoutube)).toThrow(TypeError);
   });
 
   it('defaults the status to ok when the caller passes none', () => {

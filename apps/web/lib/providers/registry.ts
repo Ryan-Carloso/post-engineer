@@ -399,6 +399,13 @@ const telegramDef: ProviderDef<false> = {
   },
 };
 
+class MastodonAccountMetadataError extends Error {
+  constructor() {
+    super('Mastodon account is missing its instance or acct metadata.');
+    this.name = 'MastodonAccountMetadataError';
+  }
+}
+
 const mastodonDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -406,7 +413,7 @@ const mastodonDef: ProviderDef<false> = {
     const instance = asOptionalString(metadata.instance);
     const acct = asOptionalString(metadata.acct);
     if (instance === undefined || instance === '' || acct === undefined || acct === '') {
-      throw new Error('Mastodon account is missing its instance or acct metadata.');
+      throw new MastodonAccountMetadataError();
     }
     return {
       provider: 'mastodon',
@@ -461,7 +468,8 @@ export function toPublicAccountSafe(record: SocialAccountRecord, status: Account
   if (!isAccountProvider(record.provider)) return null;
   try {
     return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof MastodonAccountMetadataError) return null;
+    throw error;
   }
 }

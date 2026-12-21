@@ -465,8 +465,9 @@ export function responseError(endpoint: string, response: Response, bodyText: st
   }
   if (status === 401 || status === 403) return unauthorizedError(status, detail);
   if (status === 422 || status === 400) return contentRejectedError(status, detail);
-  if (status === 404 || status === 405 || isHtmlBody(bodyText, contentType)) return endpointUnavailableError(endpoint);
+  if (status === 404 || status === 405) return endpointUnavailableError(endpoint);
   if (status >= 500) return transientResponseError(status, detail);
+  if (isHtmlBody(bodyText, contentType)) return endpointUnavailableError(endpoint);
   return unexpectedResponseError(status, endpoint, detail);
 }
 
