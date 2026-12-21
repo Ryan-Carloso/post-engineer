@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import {
   addWeeks,
+  format,
   getWeeksInMonth,
   isSameMonth,
   isWeekend,
@@ -131,8 +132,11 @@ export function MonthView({
     const visibleDays = showWeekends
       ? firstWeek
       : firstWeek.filter((day) => !isWeekend(day.date));
-    return visibleDays.map((day) => day.dayName);
-  }, [weekRows, showWeekends]);
+    return visibleDays.map((day) => ({
+      full: day.dayName,
+      short: format(day.date, "EEEEEE", { locale }),
+    }));
+  }, [weekRows, showWeekends, locale]);
 
   const colCount = dayNames.length;
   const gridTemplateColumns = showWeekNumbers
@@ -272,7 +276,7 @@ export function MonthView({
     >
       <div
         ref={boundaryRef}
-        className={cn("flex h-full flex-col overflow-hidden", className)}
+        className={cn("flex h-full flex-col", className)}
         aria-busy={loading || undefined}
         onClick={handleRootClick}
         onPointerMove={handleRootPointerMove}
@@ -291,17 +295,18 @@ export function MonthView({
           )}
           {dayNames.map((name) => (
             <div
-              key={name}
-              className="py-2 text-center text-[13px] text-muted-foreground"
+              key={name.full}
+              className="min-w-0 py-2 text-center text-[13px] text-muted-foreground"
             >
-              {name}
+              <span className="sm:hidden">{name.short}</span>
+              <span className="hidden sm:inline">{name.full}</span>
             </div>
           ))}
           {loading && <CalendarLoadingBar />}
         </div>
 
         {/* Month grid — fills remaining space */}
-        <div className="flex-1 overflow-hidden">
+        <div className="min-h-0 flex-1">
           <MonthViewGrid
             weekRows={weekRows}
             events={displayEvents}
