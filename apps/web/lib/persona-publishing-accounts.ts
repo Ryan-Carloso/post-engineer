@@ -4,8 +4,7 @@ import { SOCIAL_PROVIDERS, type SocialProvider } from './providers/registry';
 export type PersonaDefaultAccounts = Record<SocialProvider, string[]>;
 
 export function emptyPersonaDefaultAccounts(): PersonaDefaultAccounts {
-  return { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [] };
-  return { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [] };
+  return { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], wordpress: [] };
 }
 
 export function totalBoundAccounts(accounts: PersonaDefaultAccounts): number {

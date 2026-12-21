@@ -82,10 +82,8 @@ describe('contracts typecheck', () => {
       schedule: {
         id: 'sched-1', personaId: null, providers: ['youtube'], youtubeAccountIds: ['UC-1'], instagramAccountIds: [],
         linkedinAccountIds: [], blueskyAccountIds: [], threadsAccountIds: [], facebookAccountIds: [], pinterestAccountIds: [],
-        pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [], tumblrAccountIds: [],
+        pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [], tumblrAccountIds: [], wordpressAccountIds: [],
         timezone: 'UTC', publishMode: 'scheduled',
-        pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [],
-        wordpressAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
       script: null,
@@ -205,8 +203,7 @@ describe('contracts typecheck', () => {
     expectTypeOf(body).exclude<undefined>().not.toHaveProperty('app_password');
     const publishing: PublishingAccountsResponse = {
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [] },
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], wordpress: [] },
     };
     expect(publishing.defaults.youtube).toEqual(['UC-1']);
     expectTypeOf(publishing.defaults).exclude<undefined>().not.toHaveProperty('youtube_id');

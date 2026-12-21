@@ -462,26 +462,14 @@ const wordpressDef: ProviderDef<false> = {
 };
 
 export const PROVIDER_REGISTRY = {
-  youtube: youtubeDef,
-  instagram: instagramDef,
-  bluesky: blueskyDef,
-  linkedin: linkedinDef,
-  threads: threadsDef,
-  facebook: facebookDef,
-  pinterest: pinterestDef,
-  '3speak': threespeakDef,
-  rumble: rumbleDef,
-  fanvue: fanvueDef,
-  kick: kickDef,
-  telegram: telegramDef,
-  tumblr: tumblrDef,
-  wordpress: wordpressDef,
+  youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef,
+  threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef,
+  rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef,
+  tumblr: tumblrDef, wordpress: wordpressDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {
-  [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true
-    ? K
-    : never;
+  [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true ? K : never;
 }[AccountProvider];
 
 export function isOAuthProvider(value: unknown): value is OAuthProvider {
