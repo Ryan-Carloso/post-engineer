@@ -250,7 +250,7 @@ describe('POST /api/devto-connect', () => {
     expect(upserted).toHaveLength(0);
   });
 
-  it('maps an unexpected Dev.to failure to a safe 500 without leaking the key or raw body', async () => {
+  it('maps a transient Dev.to failure to a safe 502 without leaking the key or raw body', async () => {
     const { upserted } = mockSupabase();
     vi.mocked(getDevtoUser).mockRejectedValueOnce(
       new DevtoError('transient', `upstream failed with ${API_KEY}`, 503),
@@ -258,7 +258,7 @@ describe('POST /api/devto-connect', () => {
 
     const response = await POST(formRequest({ apiKey: API_KEY }));
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(502);
     const body = await response.json();
     expect(body).toMatchObject({ success: false, error: 'Could not connect the Dev.to account.' });
     expect(JSON.stringify(body)).not.toContain(API_KEY);
@@ -266,7 +266,7 @@ describe('POST /api/devto-connect', () => {
     expect(reportProfileFetchFailed).toHaveBeenCalledWith('devto', 'connect', expect.any(DevtoError), USER_ID);
   });
 
-  it('maps an invalid profile response to a 500 and saves nothing', async () => {
+  it('maps an invalid profile response to a 502 and saves nothing', async () => {
     const { upserted } = mockSupabase();
     vi.mocked(getDevtoUser).mockRejectedValueOnce(
       new DevtoError('invalid_response', 'Dev.to returned an invalid user profile.', 502),
@@ -274,7 +274,7 @@ describe('POST /api/devto-connect', () => {
 
     const response = await POST(formRequest({ apiKey: API_KEY }));
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(502);
     expect(upserted).toHaveLength(0);
   });
 

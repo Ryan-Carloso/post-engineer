@@ -88,6 +88,19 @@ function accountsOf<T>(data: { accounts: T[] } | undefined): T[] {
   return data === undefined ? [] : data.accounts;
 }
 
+function hasMustSelectError(
+  isDraft: boolean,
+  submitResult: { success: boolean; error?: string } | null,
+  mustSelectMessage: string,
+  loading: boolean,
+  loadError: string | null,
+  selection: Record<PublishingProvider, string[]>,
+): boolean {
+  return isDraft
+    ? submitResult !== null && !submitResult.success && submitResult.error === mustSelectMessage
+    : !loading && loadError === null && totalBoundAccounts(selection) === 0;
+}
+
 export function PersonaPublishingAccountsSection({ personaId }: { personaId?: string }) {
   const { t, locale } = useI18n();
   const youtube = useYouTubeAccountsQuery();
@@ -165,24 +178,18 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   useEffect(() => {
     if (isDraft || loading || loadError !== null) return;
     const connected: Partial<Record<PublishingProvider, string[]>> = {};
-    const sources: [PublishingProvider, string[] | undefined][] = [
-      ['youtube', youtube.data?.accounts.map((account) => account.channelId)],
-      ['instagram', instagram.data?.accounts.map((account) => account.igUserId)],
-      ['bluesky', bluesky.data?.accounts.map((account) => account.did)],
-      ['linkedin', linkedin.data?.accounts.map((account) => account.providerAccountId)],
-      ['threads', threads.data?.accounts.map((account) => account.providerAccountId)],
-      ['facebook', facebook.data?.accounts.map((account) => account.providerAccountId)],
-      ['pinterest', pinterest.data?.accounts.map((account) => account.providerAccountId)],
-      ['3speak', threespeak.data?.accounts.map((account) => account.providerAccountId)],
-      ['rumble', rumble.data?.accounts.map((account) => account.providerAccountId)],
-      ['fanvue', fanvue.data?.accounts.map((account) => account.providerAccountId)],
-      ['telegram', telegram.data?.accounts.map((account) => account.providerAccountId)],
-      ['wordpress', wordpress.data?.accounts.map((account) => account.providerAccountId)],
-      ['blogger', blogger.data?.accounts.map((account) => account.providerAccountId)],
-      ['devto', devto.data?.accounts.map((account) => account.providerAccountId)],
-    ];
-    for (const [provider, ids] of sources) {
-      if (ids !== undefined) connected[provider] = ids;
+    if (youtube.data !== undefined) connected.youtube = youtube.data.accounts.map((account) => account.channelId);
+    if (instagram.data !== undefined) connected.instagram = instagram.data.accounts.map((account) => account.igUserId);
+    if (bluesky.data !== undefined) connected.bluesky = bluesky.data.accounts.map((account) => account.did);
+    if (linkedin.data !== undefined) connected.linkedin = linkedin.data.accounts.map((account) => account.providerAccountId);
+    if (threads.data !== undefined) connected.threads = threads.data.accounts.map((account) => account.providerAccountId);
+    if (facebook.data !== undefined) connected.facebook = facebook.data.accounts.map((account) => account.providerAccountId);
+    if (pinterest.data !== undefined) connected.pinterest = pinterest.data.accounts.map((account) => account.providerAccountId);
+    if (threespeak.data !== undefined) connected['3speak'] = threespeak.data.accounts.map((account) => account.providerAccountId);
+    if (rumble.data !== undefined) connected.rumble = rumble.data.accounts.map((account) => account.providerAccountId);
+    if (fanvue.data !== undefined) connected.fanvue = fanvue.data.accounts.map((account) => account.providerAccountId);
+    for (const [provider, data] of [['telegram', telegram.data], ['wordpress', wordpress.data], ['blogger', blogger.data], ['devto', devto.data]] as const) {
+      if (data !== undefined) connected[provider] = data.accounts.map((account) => account.providerAccountId);
     }
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
@@ -216,9 +223,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     });
   };
 
-  const mustSelectError = isDraft
-    ? submitResult !== null && !submitResult.success && submitResult.error === t('publishing.mustSelectAccount')
-    : !loading && loadError === null && totalBoundAccounts(selection) === 0;
+  const mustSelectError = hasMustSelectError(isDraft, submitResult, t('publishing.mustSelectAccount'), loading, loadError, selection);
 
   const connectedByProvider: Record<PublishingProvider, CardAccount[]> = {
     youtube: accountsOf(youtube.data).map((account) => ({
@@ -407,7 +412,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           type="devto"
           name={account.username !== undefined ? `@${account.username}` : account.accountName ?? account.providerAccountId}
           storedDisplayName={account.name ?? account.accountName ?? undefined}
-          labelOrigin={account.username !== undefined || account.accountName !== null ? 'stored' : 'provider_id'}
+          labelOrigin={account.username !== undefined || (account.accountName !== null && account.accountName !== '') ? 'stored' : 'provider_id'}
           thumbnail={account.profilePictureUrl}
           selected={selection.devto.includes(account.providerAccountId)}
           onSelect={() => toggle('devto', account.providerAccountId)}

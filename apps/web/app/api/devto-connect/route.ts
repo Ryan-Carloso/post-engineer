@@ -104,6 +104,13 @@ async function postHandler(request: Request): Promise<NextResponse> {
         metadata: { userId: auth.userId },
       });
     }
+    if (error instanceof DevtoError && (error.code === 'transient' || error.code === 'invalid_response')) {
+      return routeErrorResponse(502, 'Could not connect the Dev.to account.', ROUTE, {
+        cause: error,
+        metadata: { userId: auth.userId },
+        logMessage: 'Dev.to connection failed.',
+      });
+    }
     return routeErrorResponse(500, 'Could not connect the Dev.to account.', ROUTE, {
       cause: error,
       metadata: { userId: auth.userId },

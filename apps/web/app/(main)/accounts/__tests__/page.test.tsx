@@ -1259,6 +1259,35 @@ describe('Rumble accounts section', () => {
   });
 });
 
+describe('Dev.to accounts section', () => {
+  it('renders the section, lists a connected account by username and opens the api key dialog', async () => {
+    vi.mocked(useDevtoAccountsQuery, { partial: true }).mockReturnValue({
+      data: {
+        authenticated: true,
+        accounts: [
+          { provider: 'devto', recordId: 'd1', providerAccountId: '42', accountName: 'Alice Example', username: 'alice', name: 'Alice Example', connectedAt: 0, lastUsed: 0 },
+          { provider: 'devto', recordId: 'd2', providerAccountId: '43', accountName: null, connectedAt: 0, lastUsed: 0, status: 'error' },
+        ],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(screen.getByText('accounts.devtoLabel')).toBeTruthy();
+    expect(screen.getByText('accounts.devtoDescription')).toBeTruthy();
+    const cards = screen.getAllByTestId('account-card').filter((el) => el.getAttribute('data-provider') === 'devto');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent('@alice');
+    expect(cards[1]).toHaveTextContent('43');
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectAnother' }).at(-1) as HTMLElement);
+    expect(await screen.findByTestId('devto-api-key-input')).toBeTruthy();
+    expect(screen.getByText('accounts.devtoConnectTitle')).toBeTruthy();
+    expect(screen.getByText('accounts.devtoApiKeyLabel')).toBeTruthy();
+    expect(screen.getByText('accounts.devtoSecurityHint')).toBeTruthy();
+  });
+});
+
 describe('error state wiring — broken cards offer reconnect, healthy cards keep trash', () => {
   function sectionByLabel(labelKey: string): HTMLElement {
     const section = screen.getByText(labelKey).closest('section');
