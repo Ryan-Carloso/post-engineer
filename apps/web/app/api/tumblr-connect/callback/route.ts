@@ -7,7 +7,7 @@ import { resolveReportingUserId, withApiErrorReporting } from '@/lib/api-error-r
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { hashOAuthState } from '@/lib/oauth-connect';
 import { createTumblrPendingState, storeTumblrPendingSelection } from '@/lib/tumblr-pending';
-import { exchangeTumblrCode, fetchTumblrUserBlogs } from '@/lib/tumblr';
+import { exchangeTumblrCode, fetchTumblrUserBlogs, type TumblrBlog, type TumblrToken } from '@/lib/tumblr';
 import { ERROR_CODES, errorMessage, type ErrorCode } from '@/lib/error-codes';
 
 function errorPopup(code: ErrorCode): NextResponse {
@@ -27,7 +27,7 @@ async function getHandler(request: NextRequest) {
     return errorPopup(ERROR_CODES.TUMBLR_AUTHORIZATION_FAILED);
   }
 
-  let token;
+  let token: TumblrToken;
   try {
     token = await exchangeTumblrCode(callbackAuth.code, callbackAuth.redirectUri);
   } catch (error) {
@@ -36,7 +36,7 @@ async function getHandler(request: NextRequest) {
     return errorPopup(ERROR_CODES.TUMBLR_AUTHORIZATION_FAILED);
   }
 
-  let blogs;
+  let blogs: TumblrBlog[];
   try {
     blogs = await fetchTumblrUserBlogs(token.accessToken);
   } catch (error) {
