@@ -15,12 +15,14 @@ function safeJson(value: unknown): string {
   }
 }
 
-export function toError(cause: unknown): Error {
+export function toError(cause: unknown, fallbackMessage?: string): Error {
   if (cause instanceof Error) return cause;
   if (isRecord(cause) && typeof cause.message === 'string' && cause.message.length > 0) {
     return new Error(cause.message);
   }
-  if (cause === undefined || cause === null) return new Error('Unknown error');
+  if (cause === undefined || cause === null) {
+    return new Error(fallbackMessage !== undefined && fallbackMessage.length > 0 ? fallbackMessage : 'Unknown error');
+  }
   return new Error(`Non-error value reported: ${safeJson(cause)}`);
 }
 
@@ -59,7 +61,7 @@ function reportErrorToPostHog(message: string, cause: unknown, metadata?: Record
   try {
     const client = getPostHogServer();
     if (!client) return;
-    const error = toError(cause);
+    const error = toError(cause, message);
     const safeMetadata = metadata ? scrubSecrets(metadata) : {};
     for (const [k, v] of Object.entries(safeMetadata)) {
       if (typeof v === 'string') safeMetadata[k] = sanitizeReportBody(v);
@@ -171,7 +173,7 @@ class Logger {
   }
 
   error(message: string, cause?: unknown, metadata?: Record<string, unknown>): string {
-    const logId = writeConsole('ERROR', message, metadata, cause === undefined ? undefined : toError(cause));
+    const logId = writeConsole('ERROR', message, metadata, cause === undefined ? undefined : toError(cause, message));
     reportErrorToPostHog(message, cause, metadata, logId);
     return logId;
   }

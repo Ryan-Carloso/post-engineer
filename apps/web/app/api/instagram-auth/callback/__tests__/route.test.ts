@@ -480,6 +480,26 @@ describe('instagram callback logging', () => {
     );
   });
 
+  it('warns instead of erroring and names the cause when Meta app review is pending', async () => {
+    setupSuccess();
+    exchangeCodeForLongLivedToken.mockRejectedValue(
+      Object.assign(
+        new Error('INSTAGRAM_TOKEN_FAILED: You must submit for app review, or your user must be in the list of testers.'),
+        { name: 'InstagramApiError' },
+      ),
+    );
+    await GET(makeRequest('?code=c&state=s'));
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[instagram-callback] connect unavailable: Meta app review pending',
+      expect.objectContaining({ provider: 'instagram', reason: 'meta_app_review_pending' }),
+    );
+    expect(oauthPopupResponse).toHaveBeenCalledWith('instagram-oauth-error', {
+      error:
+        'Instagram connect is unavailable right now: our Meta app is still pending review, so retrying will not help yet. Nothing for you to do.',
+    });
+  });
+
   it('logs database save failures', async () => {
     setupSuccess();
     vi.mocked(upsertSocialAccount).mockRejectedValue(new Error('db down'));

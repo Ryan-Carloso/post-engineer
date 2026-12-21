@@ -5,7 +5,7 @@ vi.mock('@/lib/rate-limit', () => ({ applyRateLimit: vi.fn(async () => null), RA
 vi.mock('@/lib/api-error-reporting', () => ({ withApiErrorReporting: (_route: string, handler: unknown) => handler, markApiErrorReported: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({ __mock: 'service' })) }));
-vi.mock('@/lib/logger', () => ({ logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/logger', () => ({ logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 vi.mock('@/lib/oauth-connect', () => ({ resolveOAuthCallbackAuth: vi.fn() }));
 vi.mock('@/lib/social-accounts', () => ({ upsertSocialAccount: vi.fn() }));
 vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetched: vi.fn(), reportProfileFetchFailed: vi.fn() }));
@@ -121,5 +121,30 @@ describe('GET /api/threads-auth/callback', () => {
     expect(failed.type).toBe('threads-oauth-error');
     expect(JSON.stringify(failed)).not.toContain('upstream detail');
     expect(reportProfileFetchFailed).toHaveBeenCalledWith('threads', 'connect', expect.any(Error), 'user-1');
+  });
+
+  it('warns instead of erroring and names the cause when Meta app review is pending', async () => {
+    vi.mocked(resolveOAuthCallbackAuth).mockResolvedValue({ ok: true, userId: 'user-1', viaMcp: false });
+    const pending = Object.assign(
+      new Error(
+        'THREADS_TOKEN_FAILED: This action requires the threads_basic permission. You must submit for app review, or your user must be in the list of Threads testers.',
+      ),
+      { name: 'ThreadsError' },
+    );
+    vi.mocked(exchangeThreadsCodeForToken).mockRejectedValue(pending);
+    const failed = await (await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`))).json();
+    expect(failed).toEqual({
+      type: 'threads-oauth-error',
+      data: {
+        error:
+          'Threads connect is unavailable right now: our Meta app is still pending review, so retrying will not help yet. Nothing for you to do.',
+      },
+    });
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('[threads-auth/callback] connect unavailable: Meta app review pending', {
+      provider: 'threads',
+      reason: 'meta_app_review_pending',
+    });
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('threads', 'connect', pending, 'user-1');
   });
 });

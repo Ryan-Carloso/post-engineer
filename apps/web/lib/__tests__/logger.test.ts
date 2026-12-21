@@ -119,6 +119,16 @@ describe('logger production routing', () => {
     expect(logId.length).toBeGreaterThan(0);
   });
 
+  it('error() with a null cause reports the log message, never Unknown error', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    logger.error('[publish-ledger] touch lost: claim no longer held', null, { key: 'publish:x' });
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [captured, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(captured.message).toBe('[publish-ledger] touch lost: claim no longer held');
+    expect(props['$exception_message']).toBe('[publish-ledger] touch lost: claim no longer held');
+  });
+
   it('production error() reports to PostHog and keeps console output', () => {
     vi.stubEnv('NODE_ENV', 'production');
     const err = new Error('insert boom');
