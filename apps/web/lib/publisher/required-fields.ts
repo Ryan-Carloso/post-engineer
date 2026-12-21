@@ -87,6 +87,14 @@ export function publishScheduleFromRow(raw: unknown): PublishSchedule {
 }
 
 export function validateRequiredPublishFields(fields: RequiredPublishFields): void {
+  const issue = mediaIssue(fields.schedule.providers, fields.mediaKind, fields.mediaRef);
+  if (
+    issue !== null &&
+    (fields.mediaKind === 'text' ||
+      fields.schedule.providers.some((provider) => isSocialProvider(provider) && isTextOnlyProvider(provider)))
+  ) {
+    throw new PublishPlanError(issue);
+  }
   validatePublishPlan(
     fields.schedule,
     fields.title ?? '',
@@ -98,12 +106,7 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
     },
     publishMediaChoice(fields.mediaKind, fields.mediaContentType),
   );
-  const issue = mediaIssue(fields.schedule.providers, fields.mediaKind, fields.mediaRef);
-  if (fields.requireMedia === true) {
-    if (issue !== null) throw new PublishPlanError(issue);
-  } else if (issue !== null && (fields.mediaKind === 'text' || fields.schedule.providers.some((provider) => isSocialProvider(provider) && isTextOnlyProvider(provider)))) {
-    throw new PublishPlanError(issue);
-  }
+  if (fields.requireMedia === true && issue !== null) throw new PublishPlanError(issue);
 }
 
 export async function loadPersonaBoundAccounts(

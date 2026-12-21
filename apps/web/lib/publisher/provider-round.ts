@@ -306,7 +306,11 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
         privacy: round.slot.youtubePrivacy,
       },
       publishMediaChoice(
-        round.slot.mediaKind === 'image' && round.media.contentType.startsWith('image/') ? 'image' : 'upload',
+        round.slot.mediaKind === 'text'
+          ? 'text'
+          : round.slot.mediaKind === 'image' && round.media.contentType.startsWith('image/')
+            ? 'image'
+            : 'upload',
         round.media.contentType,
       ),
     );

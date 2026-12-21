@@ -50,7 +50,7 @@ vi.mock('@/lib/social-accounts-queries', () => {
     useRumbleAccountsQuery: vi.fn(empty),
     useTelegramAccountsQuery: vi.fn(empty),
     useBloggerAccountsQuery: vi.fn(empty),
-  useWordpressAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
+    useWordpressAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
   };
 });
 
