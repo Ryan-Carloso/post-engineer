@@ -5,7 +5,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { enDictionary } from '@/lib/i18n';
-import { PERSONALITY_MARKDOWN_MAX_BYTES } from '@/lib/contracts/persona-personality-markdown';
 import { PersonaBibleSection } from '../persona-sections';
 
 vi.mock('@/lib/i18n/provider', () => ({
@@ -84,7 +83,7 @@ describe('PersonaBibleSection', () => {
     renderSection(PERSONA_ID);
     expect(screen.getByText(enDictionary.personaBible.loading)).toBeInTheDocument();
     await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
-    expect(markdown()).toHaveAttribute('maxLength', String(PERSONALITY_MARKDOWN_MAX_BYTES));
+    expect(markdown()).not.toHaveAttribute('maxLength');
     expect(screen.getByText(/^Last saved /)).toBeInTheDocument();
     expect(calls[0]).toEqual({ method: 'GET', url: `/api/persona/bible?personaId=${PERSONA_ID}`, body: undefined });
   });
@@ -139,7 +138,7 @@ describe('PersonaBibleSection', () => {
     await waitFor(() => expect(markdown()).toBeEnabled());
     fireEvent.change(markdown(), { target: { value: `## Avoid\n\n- ${'x'.repeat(201)}\n` } });
     fireEvent.click(screen.getByTestId('persona-bible-save'));
-    expect(await screen.findByText(/^The personality is not valid: bible\.avoid\.0:/)).toBeInTheDocument();
+    expect(await screen.findByText(/^The personality is not valid: personality\.avoid\.0:/)).toBeInTheDocument();
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
   });
 

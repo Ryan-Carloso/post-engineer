@@ -220,7 +220,7 @@ describe('parsePersonaPersonalityMarkdown', () => {
     const markdown = `## Summary\n\n${'a'.repeat(2001)}\n`;
     const result = parsePersonaPersonalityMarkdown(markdown);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.startsWith('bible.')).toBe(true);
+    if (!result.ok) expect(result.error.startsWith('personality.')).toBe(true);
   });
 });
 

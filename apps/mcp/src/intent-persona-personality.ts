@@ -39,7 +39,7 @@ const PERSONALITY_WRITE_SPECS = {
         message: `at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes`,
       })
       .describe(
-        `Complete personality markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality" then ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); list sections use "- item" bullets. Title-only clears.`,
+        `Personality markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes (stored cap 16384): "# Personality", ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); lists use "- item" bullets. Title-only clears.`,
       ),
     reason: PersonaBibleReasonSchema.optional().describe(`Why (history), max ${PERSONA_BIBLE_REASON_MAX_LENGTH} chars.`),
   }),

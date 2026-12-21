@@ -168,7 +168,7 @@ export function parsePersonaPersonalityMarkdown(markdown: string): ParsedPersona
 
   if (Object.keys(bible).length === 1) return { ok: true, value: null };
 
-  const parsed = parsePersonaBibleValue(bible, 'bible');
+  const parsed = parsePersonaBibleValue(bible, 'personality');
   if (!parsed.ok) return markdownError(parsed.error);
   return { ok: true, value: parsed.value };
 }
