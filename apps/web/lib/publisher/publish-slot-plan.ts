@@ -6,6 +6,7 @@ import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { planMediaFromFields, uploadMediaFactsFromRow, type UploadMediaFacts } from '@/lib/publisher/required-fields';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { PublishSlot } from '@/lib/publisher/types';
+import { isUuid } from '@/lib/schedule-slot-id';
 
 interface PlanDeps {
   store: PublisherStore;
@@ -79,7 +80,9 @@ function uploadFactsReadFailed(
 }
 
 async function loadSlotUploadFacts(deps: PlanDeps, slot: PublishSlot): Promise<UploadMediaFacts | null> {
-  if (slot.mediaKind !== 'upload' || slot.mediaRef === null || slot.mediaRef.trim() === '') return null;
+  if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') return null;
+  if (slot.mediaRef === null || slot.mediaRef.trim() === '') return null;
+  if (slot.mediaKind === 'image' && !isUuid(slot.mediaRef.trim())) return null;
   const upload = await deps.store.getVideoUpload(slot.mediaRef);
   return upload === null ? null : uploadMediaFactsFromRow(upload);
 }

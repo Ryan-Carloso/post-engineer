@@ -6,6 +6,8 @@ import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
 
+export class UnmappableAccountError extends Error {}
+
 export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
 export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
 export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
@@ -384,7 +386,7 @@ const tumblrDef: ProviderDef<true> = {
     const blogName = normalizeTumblrBlogName(metadata.blogName);
     const blogIdentifier = asOptionalString(metadata.blogIdentifier)?.trim();
     if (blogName === null || blogIdentifier === undefined || blogIdentifier === '') {
-      throw new Error('Tumblr account is missing verified blog metadata. Reconnect the blog.');
+      throw new UnmappableAccountError('Tumblr account is missing verified blog metadata. Reconnect the blog.');
     }
     return {
       provider: 'tumblr',
@@ -461,7 +463,7 @@ export function toPublicAccountSafe(record: SocialAccountRecord, status: Account
   try {
     return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
   } catch (error) {
-    if (error instanceof Error && error.message.includes('missing verified blog metadata')) return null;
+    if (error instanceof UnmappableAccountError) return null;
     throw error;
   }
 }

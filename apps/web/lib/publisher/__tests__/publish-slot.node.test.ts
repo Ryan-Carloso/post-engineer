@@ -589,6 +589,33 @@ describe('publishSlot', () => {
     expect(store.openVideoUpload).not.toHaveBeenCalled();
   });
 
+  it('fails the plan when an image slot upload facts exceed an account image limit', async () => {
+    const { deps, store } = build(publishedOk(), {
+      getVideoUpload: vi.fn(async () =>
+        readyUpload({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg', size_bytes: 101 }),
+      ),
+      personaBoundAccounts: vi.fn(async () => ({ tumblr: ['blog-1'] })),
+      accountPublishLimits: vi.fn(async () => ({
+        'tumblr:blog-1': { maxTextChars: null, maxImageBytes: 100, maxVideoBytes: 1024 },
+      })),
+    });
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['tumblr'],
+        accountIds: { ...emptyAccountIds(), tumblr: ['blog-1'] },
+      }),
+      mediaKind: 'image',
+      mediaRef: '22222222-2222-4222-8222-222222222222',
+      mediaContentType: 'image/jpeg',
+    });
+    expect(await publishSlot(deps, slot)).toBe(false);
+    expect(store.getVideoUpload).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222');
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      error: expect.stringMatching(/image media exceeds/),
+    });
+  });
+
   it('defers the slot for the next tick when the upload facts cannot be read', async () => {
     const getVideoUpload = vi
       .fn()
