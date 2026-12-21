@@ -17,7 +17,7 @@ import {
   type HashnodePublication,
   type HashnodeUser,
 } from '@/lib/hashnode';
-import { hashnodeConnectFailure } from '@/lib/hashnode-connect-errors';
+import { hashnodeConnectErrorResponse } from '@/lib/hashnode-connect-errors';
 
 const ROUTE = 'POST /api/hashnode-connect';
 
@@ -55,9 +55,9 @@ async function resolveSelectedPublication(
 }
 
 function isSelectionFailure(
-  value: { user: HashnodeUser; publication: HashnodePublication } | { status: number; code: string; message: string },
-): value is { status: number; code: string; message: string } {
-  return 'code' in value;
+  selection: { user: HashnodeUser; publication: HashnodePublication } | { status: number; code: string; message: string },
+): selection is { status: number; code: string; message: string } {
+  return 'code' in selection;
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -109,7 +109,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   try {
     const resolved = await resolveSelectedPublication(pat, selector);
     if (isSelectionFailure(resolved)) {
-      return routeErrorResponse(resolved.status, resolved.message, ROUTE, {
+      return routeErrorResponse(422, resolved.message, ROUTE, {
         code: resolved.code,
         metadata: { userId: auth.userId },
       });
@@ -136,12 +136,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   } catch (error) {
     await reportProfileFetchFailed('hashnode', 'connect', error, auth.userId);
-    const failure = hashnodeConnectFailure(error);
-    return routeErrorResponse(failure.status, errorMessage(failure.code), ROUTE, {
-      cause: error,
-      code: failure.code,
-      metadata: { userId: auth.userId },
-    });
+    return hashnodeConnectErrorResponse(error, ROUTE, auth.userId);
   }
 }
 

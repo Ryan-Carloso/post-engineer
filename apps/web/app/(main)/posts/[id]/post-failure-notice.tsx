@@ -117,30 +117,35 @@ function providerUnavailableKey(
   return provider === 'wordpress' ? 'posts.failureProviderUnavailable' : 'posts.failureProviderUnavailableGeneric';
 }
 
+type FailureCopyKey = 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound';
+
+const SIMPLE_FAILURE_KEYS: Readonly<Record<string, FailureCopyKey>> = {
+  published_late: 'posts.publishedLate',
+  content_rejected: 'posts.failureContentRejected',
+  publish_rejected: 'posts.failureRejected',
+  account_suspended: 'posts.failureSuspended',
+  insufficient_scopes: 'posts.failureScopes',
+  permission_denied: 'posts.failurePermissionDenied',
+  provider_plan_required: 'posts.failurePlanRequired',
+  publication_permission_denied: 'posts.failurePublicationPermission',
+  publication_not_found: 'posts.failurePublicationNotFound',
+  access_lapsed_removed: 'posts.failureAccessLapsedRemoved',
+  access_lapsed_kept: 'posts.failureAccessLapsedKept',
+};
+
 export function failureCopy(
-  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound', vars?: Record<string, string | number>) => string,
+  t: (key: FailureCopyKey, vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
 ): string {
   const provider = providerLabel(failure.provider);
   const retryLine = failure.nextRetryAt === undefined ? '' : ` ${t('posts.failureRetryAt', { retryAt: failure.nextRetryAt })}`;
-  if (failure.code === 'published_late') return t('posts.publishedLate', { provider });
   if (failure.code === 'upload_limit') {
     const finished = failure.status !== 'retrying';
     return `${t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider })}${retryLine}`;
   }
-  if (failure.code === 'content_rejected') return t('posts.failureContentRejected', { provider });
   if (failure.code === 'retries_exhausted') return `${t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS })}${retryLine}`;
-  if (failure.code === 'publish_rejected') return t('posts.failureRejected', { provider });
-  if (failure.code === 'account_suspended') return t('posts.failureSuspended', { provider });
-  if (failure.code === 'insufficient_scopes') return t('posts.failureScopes', { provider });
-  if (failure.code === 'permission_denied') return t('posts.failurePermissionDenied', { provider });
   if (failure.code === 'provider_unavailable') return t(providerUnavailableKey(failure.provider), { provider });
-  if (failure.code === 'provider_plan_required') return t('posts.failurePlanRequired', { provider });
-  if (failure.code === 'publication_permission_denied') return t('posts.failurePublicationPermission', { provider });
-  if (failure.code === 'publication_not_found') return t('posts.failurePublicationNotFound', { provider });
-  if (failure.code === 'access_lapsed_removed') return t('posts.failureAccessLapsedRemoved', { provider });
-  if (failure.code === 'access_lapsed_kept') return t('posts.failureAccessLapsedKept', { provider });
-  return t('posts.failureUnknown', { provider });
+  return t(SIMPLE_FAILURE_KEYS[failure.code] ?? 'posts.failureUnknown', { provider });
 }
 
 export function visibleFailures(

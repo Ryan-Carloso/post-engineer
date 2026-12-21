@@ -85,8 +85,7 @@ describe('PostEngineerClient', () => {
       rumble: [],
       fanvue: [],
       telegram: [],
-      wordpress: [],
-      telegram: [], hashnode: [],
+      wordpress: [], hashnode: [],
     };
     const mockList = {
       authenticated: true,

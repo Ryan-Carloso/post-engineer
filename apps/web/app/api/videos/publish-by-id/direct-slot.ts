@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isTitleProvider } from '@/lib/contracts/providers';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { PublishPlanError } from '@/lib/publisher/plan';
 import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 import { PublishPlanError, loadPlanAccountLimits } from '@/lib/publisher/plan';
 import { validatePublishExistingPlan } from '@/app/api/media/publish-existing/plan-validation';

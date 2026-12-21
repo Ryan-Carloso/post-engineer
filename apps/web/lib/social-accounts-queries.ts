@@ -2,8 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, WordpressAccountData } from '@/lib/providers/registry';
-import type { PublicAccountItem, BlueskyAccountData, HashnodeAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData } from '@/lib/providers/registry';
+import type { PublicAccountItem, BlueskyAccountData, HashnodeAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, WordpressAccountData } from '@/lib/providers/registry';
 import type {
   AccountResponse,
   AccountData,

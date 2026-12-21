@@ -1259,7 +1259,6 @@ export interface Database {
         id: string;
         user_id: string;
         provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'kick' | 'hashnode';
-
         provider_account_id: string;
         account_name: string | null;
         account_metadata: Json;
@@ -1275,7 +1274,6 @@ export interface Database {
         id?: string;
         user_id: string;
         provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'kick' | 'hashnode';
-
         provider_account_id: string;
         account_name?: string | null;
         account_metadata: Json;
@@ -1291,7 +1289,6 @@ export interface Database {
         id?: string;
         user_id?: string;
         provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'kick' | 'hashnode';
-
         provider_account_id?: string;
         account_name?: string | null;
         account_metadata?: Json;

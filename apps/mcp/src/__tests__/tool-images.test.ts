@@ -33,8 +33,7 @@ const DEFAULTS = {
   rumble: [],
   fanvue: [],
   telegram: [],
-  wordpress: [],
-  telegram: [], hashnode: [],
+  wordpress: [], hashnode: [],
 };
 
 function fakeClient(overrides: Record<string, unknown> = {}): PostEngineerClient {

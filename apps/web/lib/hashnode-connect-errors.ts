@@ -1,5 +1,7 @@
+import type { NextResponse } from 'next/server';
+import { routeErrorResponse } from '@/lib/api-error';
 import { HashnodeError } from '@/lib/errors';
-import { ERROR_CODES, type ErrorCode } from '@/lib/error-codes';
+import { ERROR_CODES, errorMessage, type ErrorCode } from '@/lib/error-codes';
 
 export interface HashnodeConnectFailure {
   status: number;
@@ -30,4 +32,28 @@ export function hashnodeConnectFailure(error: unknown): HashnodeConnectFailure {
     }
   }
   return { status: 500, code: ERROR_CODES.INTERNAL_ERROR };
+}
+
+export function hashnodeConnectErrorResponse(error: unknown, route: string, userId: string): NextResponse {
+  const failure = hashnodeConnectFailure(error);
+  switch (failure.status) {
+    case 400:
+      return routeErrorResponse(400, errorMessage(failure.code), route, { cause: error, code: failure.code, metadata: { userId }, field: 'pat' });
+    case 401:
+      return routeErrorResponse(401, errorMessage(failure.code), route, { cause: error, code: failure.code, metadata: { userId } });
+    case 403:
+      return routeErrorResponse(403, errorMessage(failure.code), route, { cause: error, code: failure.code, metadata: { userId } });
+    case 404:
+      return routeErrorResponse(404, errorMessage(failure.code), route, { cause: error, code: failure.code, metadata: { userId } });
+    case 422:
+      return routeErrorResponse(422, errorMessage(failure.code), route, { cause: error, code: failure.code, metadata: { userId } });
+    case 429:
+      return routeErrorResponse(429, errorMessage(failure.code), route, { cause: error, code: failure.code, metadata: { userId } });
+    case 502:
+      return routeErrorResponse(502, errorMessage(failure.code), route, { cause: error, code: failure.code, metadata: { userId } });
+    case 503:
+      return routeErrorResponse(503, errorMessage(failure.code), route, { cause: error, code: failure.code, metadata: { userId } });
+    default:
+      return routeErrorResponse(500, errorMessage(failure.code), route, { cause: error, code: failure.code, metadata: { userId } });
+  }
 }

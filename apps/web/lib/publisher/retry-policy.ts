@@ -16,6 +16,8 @@ const USER_CODES: readonly string[] = [
   'permission_denied',
   'provider_unavailable',
   'provider_plan_required',
+  'publication_permission_denied',
+  'publication_not_found',
 ];
 
 export interface FailureDisposition {

@@ -41,6 +41,23 @@ function fields(overrides: Partial<PublishExistingPlanFields> = {}): PublishExis
   };
 }
 
+function contextInput(): PublishExistingRequest {
+  return {
+    media: { kind: 'upload', uploadId: '00000000-0000-4000-8000-000000000001' },
+    title: 'Porto in one minute',
+    description: 'A short guide to Porto',
+    personaId: '33333333-3333-4333-8333-333333333333',
+    publishing: { mode: 'asap', providers: ['youtube'], accounts: undefined, schedule: undefined, pinterestBoardId: null },
+    tags: ['porto'],
+    privacyStatus: 'public',
+    caption: undefined,
+    firstComment: null,
+    promptVersionId: undefined,
+    thumbnailUploadId: undefined,
+    idempotencyKey: undefined,
+  };
+}
+
 describe('validatePublishExistingPlan', () => {
   it('accepts a complete scheduled youtube plan with tags derived from the title', () => {
     expect(() => validatePublishExistingPlan(fields())).not.toThrow();

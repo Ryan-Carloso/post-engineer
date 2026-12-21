@@ -178,8 +178,7 @@ describe('Hashnode GraphQL schema contract', () => {
     }
   });
 
-  const liveIt = process.env.HASHNODE_LIVE_SCHEMA_TEST === '1' ? it : it.skip;
-  liveIt('validates the pinned fields against the live beta schema when HASHNODE_LIVE_SCHEMA_TEST=1', async () => {
+  it.skipIf(process.env.HASHNODE_LIVE_SCHEMA_TEST !== '1')('validates the pinned fields against the live beta schema when HASHNODE_LIVE_SCHEMA_TEST=1', async () => {
     interface TypeRef {
       kind: string;
       name: string | null;

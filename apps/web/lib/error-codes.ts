@@ -154,9 +154,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   HASHNODE_RATE_LIMITED: 'Hashnode rate-limited the request. Wait a moment and try again.',
   HASHNODE_CONNECT_FAILED: 'Could not reach Hashnode right now. Try again shortly.',
   INTERNAL_ERROR: 'Something went wrong. Please try again later.',
-  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram and WordPress.',
+  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, WordPress and Hashnode.',
   MEDIA_PROVIDER_UNSUPPORTED: 'One or more selected providers cannot publish this media type.',
-  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram and Hashnode.',
   VIDEO_UPLOAD_CONSUMED: 'This video upload was already used. Upload it again to publish.',
   IDEMPOTENCY_KEY_CONSUMED:
     'This idempotency key belongs to a schedule that was deleted. Send the request again with a new idempotency key.',

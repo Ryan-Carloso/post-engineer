@@ -150,13 +150,13 @@ describe('post_metrics provider check (migrations 034, 049, 050 and 052)', () =>
     expect(listedProviders('071_telegram-provider.sql').sort()).toEqual(['3speak', 'bluesky', 'facebook', 'fanvue', 'instagram', 'linkedin', 'pinterest', 'rumble', 'telegram', 'threads', 'youtube']);
   });
 
-  it('152 allows exactly the twelve measured providers and keeps kick on social accounts', () => {
+  it('158 allows exactly the thirteen measured providers and keeps kick on social accounts', () => {
     const sql = readFileSync(join(findRepoRoot(import.meta.url), 'supabase/migrations', '158_hashnode-provider.sql'), 'utf8');
     const checks = sql
       .split('\n')
       .filter((candidate) => candidate.includes('check (provider in'))
       .map((line) => line.split("'").filter((_, index) => index % 2 === 1).sort());
-    const measured = ['3speak', 'bluesky', 'facebook', 'fanvue', 'hashnode', 'instagram', 'linkedin', 'pinterest', 'rumble', 'telegram', 'threads', 'youtube'];
+    const measured = ['3speak', 'bluesky', 'facebook', 'fanvue', 'hashnode', 'instagram', 'linkedin', 'pinterest', 'rumble', 'telegram', 'threads', 'wordpress', 'youtube'];
     expect(checks).toHaveLength(3);
     expect([...checks[0] ?? []]).toEqual([...measured, 'kick'].sort());
     expect(checks[1]).toEqual(measured);

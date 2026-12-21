@@ -14,8 +14,7 @@ const FULL_DEFAULTS = {
   rumble: [],
   fanvue: [],
   telegram: [],
-  wordpress: [],
-  telegram: [], hashnode: [],
+  wordpress: [], hashnode: [],
 };
 
 function mockClient(payload: unknown): PostEngineerClient {

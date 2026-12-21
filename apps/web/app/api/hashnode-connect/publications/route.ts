@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
-import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
+import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { isFilled, readConnectFields } from '@/lib/connect-fields';
 import { HashnodePublicationsBodySchema, type HashnodePublicationSummary } from '@/lib/contracts/accounts';
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { listHashnodePublications, type HashnodePublication } from '@/lib/hashnode';
-import { hashnodeConnectFailure } from '@/lib/hashnode-connect-errors';
+import { hashnodeConnectErrorResponse } from '@/lib/hashnode-connect-errors';
 
 const ROUTE = 'POST /api/hashnode-connect/publications';
 
@@ -65,12 +65,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   } catch (error) {
     await reportProfileFetchFailed('hashnode', 'connect', error, auth.userId);
-    const failure = hashnodeConnectFailure(error);
-    return routeErrorResponse(failure.status, errorMessage(failure.code), ROUTE, {
-      cause: error,
-      code: failure.code,
-      metadata: { userId: auth.userId },
-    });
+    return hashnodeConnectErrorResponse(error, ROUTE, auth.userId);
   }
 }
 

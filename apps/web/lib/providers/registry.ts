@@ -151,21 +151,7 @@ export interface HashnodeAccountData {
   status?: AccountSyncStatus;
 }
 
-export type PublicAccountItem =
-  | AccountData
-  | InstagramAccountData
-  | BlueskyAccountData
-  | LinkedinAccountData
-  | ThreadsAccountData
-  | FacebookAccountData
-  | PinterestAccountData
-  | ThreespeakAccountData
-  | RumbleAccountData
-  | FanvueAccountData
-  | KickAccountData
-  | TelegramAccountData
-  | WordpressAccountData
-  | HashnodeAccountData;
+export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | RumbleAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | WordpressAccountData | HashnodeAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -466,22 +452,7 @@ const hashnodeDef: ProviderDef<false> = {
   },
 };
 
-export const PROVIDER_REGISTRY = {
-  youtube: youtubeDef,
-  instagram: instagramDef,
-  bluesky: blueskyDef,
-  linkedin: linkedinDef,
-  threads: threadsDef,
-  facebook: facebookDef,
-  pinterest: pinterestDef,
-  '3speak': threespeakDef,
-  rumble: rumbleDef,
-  fanvue: fanvueDef,
-  kick: kickDef,
-  telegram: telegramDef,
-  wordpress: wordpressDef,
-  hashnode: hashnodeDef,
-} satisfies Record<AccountProvider, ProviderDef>;
+export const PROVIDER_REGISTRY = { youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef, threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef, rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef, wordpress: wordpressDef, hashnode: hashnodeDef } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {
   [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true

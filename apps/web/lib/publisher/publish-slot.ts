@@ -1,44 +1,19 @@
 import { runAfterResponse } from '@/lib/after-response';
 import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
-import {
-  MAX_DISPATCH_HOPS,
-  SLOT_FAILED,
-  SLOT_PUBLISHED,
-  SLOT_PUBLISHING,
-  SLOT_READY,
-  WAKEUP_CALL_DEADLINE_MS,
-} from '@/lib/publisher/constants';
-import {
-  classifiedFailureFields,
-  partialFailureProperties,
-  providerFailedProperties,
-  publishFailedProperties,
-  publishTrackingContext,
-} from '@/lib/publisher/events';
+import { MAX_DISPATCH_HOPS, SLOT_FAILED, SLOT_PUBLISHED, SLOT_PUBLISHING, SLOT_READY, WAKEUP_CALL_DEADLINE_MS } from '@/lib/publisher/constants';
+import { classifiedFailureFields, partialFailureProperties, providerFailedProperties, publishFailedProperties, publishTrackingContext } from '@/lib/publisher/events';
 import { resolveExistingMedia } from '@/lib/publisher/existing-media';
 import { allAccountsPublished, publishedMediaExpiresAt } from '@/lib/publisher/media-retention';
-import {
-  DISPATCH_HOPS_EXHAUSTED_MESSAGE,
-  failPendingOutcomes,
-  nextDelaySeconds,
-  nextEventAtOf,
-} from '@/lib/publisher/outcomes';
+import { DISPATCH_HOPS_EXHAUSTED_MESSAGE, failPendingOutcomes, nextDelaySeconds, nextEventAtOf } from '@/lib/publisher/outcomes';
 import { isSeededOutcome } from '@/lib/native/seed';
 import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { bindingReadFailed, uploadFactsReadFailed, type PlanCheck } from '@/lib/publisher/publish-slot-plan';
-import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { planMediaFromFields, uploadMediaFactsFromRow, type UploadMediaFacts } from '@/lib/publisher/required-fields';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
-import {
-  publishSlotAccounts,
-  type AccountPublishResult,
-  type PublishFn,
-  type PublishWait,
-  type SlotMedia,
-} from '@/lib/publisher/publish-accounts';
+import { publishSlotAccounts, type AccountPublishResult, type PublishFn, type PublishWait, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { providerFailureNotice } from '@/lib/publish-user-notice';
@@ -47,12 +22,7 @@ import { logger } from '@/lib/logger';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishFailedMail, PublishFailure, PublishPartialMail, PublishRetryingMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
-import {
-  partialPublishMessage,
-  slotFailedMessage,
-  slotPublishedMessage,
-  userActionMessage,
-} from '@/lib/publisher/discord';
+import { partialPublishMessage, slotFailedMessage, slotPublishedMessage, userActionMessage } from '@/lib/publisher/discord';
 
 export interface PublishSlotDeps {
   store: PublisherStore;

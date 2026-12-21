@@ -220,6 +220,7 @@ export const HashnodePublicationsBodySchema = z.strictObject({
 });
 
 export const HashnodeConnectBodySchema = z.strictObject({
+  pat: nonBlank('Hashnode Personal Access Token is required.'),
   publication: nonBlank('Hashnode publication ID or host is required.').optional(),
   publicationId: nonBlank('Hashnode publication ID is required.').optional(),
   publicationHost: nonBlank('Hashnode publication host is required.').optional(),

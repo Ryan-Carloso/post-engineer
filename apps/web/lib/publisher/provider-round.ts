@@ -34,11 +34,9 @@ import {
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
-import { errorMessageOf } from '@/lib/publisher/scrub-error';
-import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import type { ProviderMediaKind } from '@/lib/contracts/providers';
-import { diagnosticOf, errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
+import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 import type {

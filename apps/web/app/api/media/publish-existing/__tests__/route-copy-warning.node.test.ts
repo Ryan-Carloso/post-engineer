@@ -96,7 +96,7 @@ function fakeSupabase(events: string[]) {
       data:
         table === 'video_uploads'
           ? { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 3 }
-          : maybeSingleData(),
+          : maybeSingleData(table),
       error: null,
     }));
     const rows: Record<string, unknown[]> = {
