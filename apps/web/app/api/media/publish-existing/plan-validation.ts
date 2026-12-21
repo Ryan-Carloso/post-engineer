@@ -168,8 +168,13 @@ export async function publishExistingInputPlanFailureWithAccounts(
   personaId: string | null,
   accountIds: Record<Provider, string[]>,
   route: string,
-  uploadContentType: string | null = null,
+  uploadFacts: { contentType: string; sizeBytes: number } | null = null,
 ): Promise<NextResponse | null> {
+  let mediaFacts: { mediaContentType?: string; mediaSizeBytes?: number } = {};
+  if (input.media.kind === 'image') mediaFacts = { mediaContentType: input.media.contentType };
+  else if (uploadFacts !== null) {
+    mediaFacts = { mediaContentType: uploadFacts.contentType, mediaSizeBytes: uploadFacts.sizeBytes };
+  }
   return publishExistingPlanFailureWithAccounts(
     supabase,
     {
@@ -183,8 +188,8 @@ export async function publishExistingInputPlanFailureWithAccounts(
       youtubeTags: input.tags ?? null,
       youtubePrivacy: input.privacyStatus ?? null,
       mediaKind: input.media.kind,
-      mediaRef: input.media.kind === 'upload' ? input.media.uploadId : 'inline-image',
-      mediaContentType: input.media.kind === 'image' ? input.media.contentType : uploadContentType,
+      mediaRef: publishMediaRef(input.media),
+      ...mediaFacts,
       requireMedia: true,
     },
     route,

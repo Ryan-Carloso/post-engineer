@@ -137,12 +137,14 @@ async function replayExisting(
 
 async function checkWordpressMediaConstraints(
   supabase: PublishExistingContext['supabase'],
+  providers: readonly string[],
   userId: string,
   accountIds: readonly string[],
   uploadRow: VideoUploadRow | null,
   image: { buffer: Buffer; contentType: ImageContentType } | null,
   ledger: AsapLedger | null,
 ): Promise<NextResponse | null> {
+  if (!providers.includes('wordpress')) return null;
   try {
     let media = null;
     if (uploadRow !== null) {
@@ -335,17 +337,16 @@ async function postHandler(request: Request): Promise<NextResponse> {
     if (ledger !== null) await releaseAsapLedger(ledger, 'media verification failed');
     return verified;
   }
-  if (input.publishing.providers.includes('wordpress')) {
-    const constraintFailure = await checkWordpressMediaConstraints(
-      supabase,
-      userId,
-      accountIds.wordpress,
-      verified.uploadRow,
-      verified.image,
-      ledger,
-    );
-    if (constraintFailure !== null) return constraintFailure;
-  }
+  const constraintFailure = await checkWordpressMediaConstraints(
+    supabase,
+    input.publishing.providers,
+    userId,
+    accountIds.wordpress,
+    verified.uploadRow,
+    verified.image,
+    ledger,
+  );
+  if (constraintFailure !== null) return constraintFailure;
 
   const aiLabelResult = await resolvePublishAiLabel(supabase, input, personaId, userId, ledger);
   if (!aiLabelResult.ok) return aiLabelResult.response;

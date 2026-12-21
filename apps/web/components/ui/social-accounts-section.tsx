@@ -364,11 +364,3 @@ export function MastodonConnectDialog({
   );
 }
 
-function SocialAccountsLoadError({ message, retryLabel, onRetry }: { message: string; retryLabel: string; onRetry: () => void }): ReactNode {
-  return (
-    <div className="rounded-xl border border-destructive/30 bg-destructive-soft/50 p-5 text-center">
-      <InlineFieldError className="mt-0" message={message} />
-      <button type="button" onClick={onRetry} className="mt-3 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink-soft">{retryLabel}</button>
-    </div>
-  );
-}

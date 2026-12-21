@@ -51,7 +51,7 @@ describe('supabase/migrations/154_ghost-provider.sql', () => {
     const addAt = sql.indexOf(`add constraint ${constraint}`);
     expect(dropAt).toBeGreaterThanOrEqual(0);
     expect(addAt).toBeGreaterThan(dropAt);
-    expect(checkProviders(constraint)).toEqual(providers.filter((provider) => provider !== 'blogger'));
+    expect(checkProviders(constraint)).toEqual(providers.filter((provider) => provider !== 'blogger' && provider !== 'mastodon'));
     expect(checkProviders(constraint)).toContain('ghost');
   });
 

@@ -36,12 +36,11 @@ export async function publishExistingPlanOrClaimFailure(
   route: string,
 ): Promise<NextResponse | null> {
   const { input, userId, personaId, accountIds } = plan;
-  let uploadContentType: string | null = null;
+  let uploadFacts: { contentType: string; sizeBytes: number } | null = null;
   if (input.media.kind === 'upload') {
-    const facts = await loadUploadMediaConstraintFacts(supabase, userId, input.media.uploadId);
-    uploadContentType = facts === null ? null : facts.contentType;
+    uploadFacts = await loadUploadMediaConstraintFacts(supabase, userId, input.media.uploadId);
   }
-  const planFailure = await publishExistingInputPlanFailureWithAccounts(supabase, input, userId, personaId, accountIds, route, uploadContentType);
+  const planFailure = await publishExistingInputPlanFailureWithAccounts(supabase, input, userId, personaId, accountIds, route, uploadFacts);
   if (planFailure !== null) return planFailure;
   return experimentClaimFailure(supabase, { userId, personaId, assignmentId: input.experimentAssignmentId, accountIds }, route);
 }

@@ -117,6 +117,18 @@ function providerUnavailableKey(
   return provider === 'wordpress' ? 'posts.failureProviderUnavailable' : 'posts.failureProviderUnavailableGeneric';
 }
 
+const FAILURE_COPY_KEYS: Partial<Record<PublishProviderFailure['code'], 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureEndpointUnavailable' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept'>> = {
+  content_rejected: 'posts.failureContentRejected',
+  publish_rejected: 'posts.failureRejected',
+  account_suspended: 'posts.failureSuspended',
+  insufficient_scopes: 'posts.failureScopes',
+  invalid_site_url: 'posts.failureSiteUrl',
+  permission_denied: 'posts.failurePermissionDenied',
+  endpoint_unavailable: 'posts.failureEndpointUnavailable',
+  access_lapsed_removed: 'posts.failureAccessLapsedRemoved',
+  access_lapsed_kept: 'posts.failureAccessLapsedKept',
+};
+
 export function failureCopy(
   t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureEndpointUnavailable' | 'posts.failureRetryAt', vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
@@ -128,18 +140,10 @@ export function failureCopy(
     const finished = failure.status !== 'retrying';
     return `${t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider })}${retryLine}`;
   }
-  if (failure.code === 'content_rejected') return t('posts.failureContentRejected', { provider });
   if (failure.code === 'retries_exhausted') return `${t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS })}${retryLine}`;
-  if (failure.code === 'publish_rejected') return t('posts.failureRejected', { provider });
-  if (failure.code === 'account_suspended') return t('posts.failureSuspended', { provider });
-  if (failure.code === 'insufficient_scopes') return t('posts.failureScopes', { provider });
-  if (failure.code === 'invalid_site_url') return t('posts.failureSiteUrl', { provider });
-  if (failure.code === 'permission_denied') return t('posts.failurePermissionDenied', { provider });
   if (failure.code === 'provider_unavailable') return t(providerUnavailableKey(failure.provider), { provider });
-  if (failure.code === 'endpoint_unavailable') return t('posts.failureEndpointUnavailable', { provider });
-  if (failure.code === 'access_lapsed_removed') return t('posts.failureAccessLapsedRemoved', { provider });
-  if (failure.code === 'access_lapsed_kept') return t('posts.failureAccessLapsedKept', { provider });
-  return t('posts.failureUnknown', { provider });
+  const simpleKey = FAILURE_COPY_KEYS[failure.code];
+  return t(simpleKey ?? 'posts.failureUnknown', { provider });
 }
 
 export function visibleFailures(

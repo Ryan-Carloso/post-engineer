@@ -160,14 +160,16 @@ function applyPublishResultFields(result: ContentUploadAccountResult, item: Reco
 function parsePublishResultItem(provider: SocialProvider, item: unknown): ContentUploadAccountResult {
   if (!isRecord(item) || typeof item.accountId !== 'string' || typeof item.success !== 'boolean') {
     throw new Error(`The ${provider} publish handler returned a malformed account result.`);
+  }
   const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
   applyPublishResultFields(result, item);
   const warnings = narrowFirstCommentWarnings(item.warnings);
   if (warnings.length > 0) result.warnings = warnings;
-  return result;
-  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds > 0) {
   const pendingRemote = parsePendingRemote(item.pendingRemote);
   if (pendingRemote !== null) result.pendingRemote = pendingRemote;
+  return result;
+}
+
 function normalizePublishResponse(
   provider: SocialProvider,
   response: unknown,

@@ -53,7 +53,8 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.wordpressAccountIds === undefined || schedule.wordpressAccountIds === null
       ? []
       : schedule.wordpressAccountIds),
-    ...(schedule.bloggerAccountIds === undefined ? [] : schedule.bloggerAccountIds, mastodonAccountIds === undefined ? [] : schedule.mastodonAccountIds),
+    ...(schedule.bloggerAccountIds ?? []),
+    ...(schedule.mastodonAccountIds ?? []),
   ];
 }
 

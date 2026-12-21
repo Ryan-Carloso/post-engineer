@@ -1,7 +1,7 @@
 import type { SocialTokenPayload } from '@/lib/social-accounts';
 import {
   TOKEN_REFRESH_PROVIDERS,
-  type SocialProvider,
+  type AccountProvider,
   type TokenRefreshProvider,
 } from '@/lib/contracts/providers';
 
@@ -16,7 +16,7 @@ const TOKEN_REFRESH_WINDOWS_MS: Record<TokenRefreshProvider, number> = {
   blogger: BLOGGER_TOKEN_REFRESH_WINDOW_MS,
 };
 
-const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
+const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<AccountProvider, number> = {
   youtube: TOKEN_REFRESH_WINDOW_MS,
   instagram: TOKEN_REFRESH_WINDOW_MS,
   bluesky: TOKEN_REFRESH_WINDOW_MS,
@@ -31,6 +31,8 @@ const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   wordpress: TOKEN_REFRESH_WINDOW_MS,
   blogger: BLOGGER_TOKEN_REFRESH_WINDOW_MS,
   ghost: TOKEN_REFRESH_WINDOW_MS,
+  kick: TOKEN_REFRESH_WINDOW_MS,
+  mastodon: TOKEN_REFRESH_WINDOW_MS,
 };
 
 export function tokenRefreshWindowMs(provider: string | null | undefined): number {

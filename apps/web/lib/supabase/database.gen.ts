@@ -304,9 +304,9 @@ export interface Database {
         created_at: string;
         expires_at: string;
         code_verifier: string | null;
+        encrypted_context: string | null;
         pending_tokens: string | null;
         pending_blogs: Json | null;
-        encrypted_context: string | null;
         };
         Insert: {
         state_hash: string;
@@ -317,9 +317,9 @@ export interface Database {
         created_at?: string;
         expires_at?: string;
         code_verifier?: string | null;
+        encrypted_context?: string | null;
         pending_tokens?: string | null;
         pending_blogs?: Json | null;
-        encrypted_context?: string | null;
         };
         Update: {
         state_hash?: string;
@@ -330,9 +330,9 @@ export interface Database {
         created_at?: string;
         expires_at?: string;
         code_verifier?: string | null;
+        encrypted_context?: string | null;
         pending_tokens?: string | null;
         pending_blogs?: Json | null;
-        encrypted_context?: string | null;
         };
         Relationships: [];
       };
@@ -1197,9 +1197,9 @@ export interface Database {
         fanvue_account_ids: string[];
         telegram_account_ids: string[];
         wordpress_account_ids: string[];
+        mastodon_account_ids: string[];
         ghost_account_ids: string[];
         blogger_account_ids: string[];
-        mastodon_account_ids: string[];
         };
         Insert: {
         id?: string;
@@ -1230,9 +1230,9 @@ export interface Database {
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
+        mastodon_account_ids?: string[];
         ghost_account_ids?: string[];
         blogger_account_ids?: string[];
-        mastodon_account_ids?: string[];
         };
         Update: {
         id?: string;
@@ -1263,9 +1263,9 @@ export interface Database {
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
+        mastodon_account_ids?: string[];
         ghost_account_ids?: string[];
         blogger_account_ids?: string[];
-        mastodon_account_ids?: string[];
         };
         Relationships: [];
       };
@@ -1273,9 +1273,7 @@ export interface Database {
         Row: {
         id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'blogger' | 'kick';
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'kick' | 'mastodon';
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'blogger' | 'kick' | 'ghost';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'blogger' | 'kick' | 'ghost' | 'mastodon';
         provider_account_id: string;
         account_name: string | null;
         account_metadata: Json;
@@ -1290,9 +1288,7 @@ export interface Database {
         Insert: {
         id?: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'blogger' | 'kick';
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'kick' | 'mastodon';
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'blogger' | 'kick' | 'ghost';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'blogger' | 'kick' | 'ghost' | 'mastodon';
         provider_account_id: string;
         account_name?: string | null;
         account_metadata: Json;
@@ -1307,9 +1303,7 @@ export interface Database {
         Update: {
         id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'blogger' | 'kick';
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'kick' | 'mastodon';
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'blogger' | 'kick' | 'ghost';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'wordpress' | 'blogger' | 'kick' | 'ghost' | 'mastodon';
         provider_account_id?: string;
         account_name?: string | null;
         account_metadata?: Json;

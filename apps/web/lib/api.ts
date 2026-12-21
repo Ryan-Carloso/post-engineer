@@ -356,28 +356,8 @@ export interface SlotDetailPayload {
     retryNotice?: string | null;
     dispatch?: { scheduled: boolean; nativeYouTubeAt: string | null };
   };
-  schedule: {
-    id: string;
+  schedule: Omit<ScheduleConfig, 'personaId' | 'daysOfWeek' | 'startHour' | 'endHour' | 'postsPerDay' | 'active'> & {
     personaId: string;
-    providers: string[];
-    youtubeAccountIds: string[];
-    instagramAccountIds: string[];
-    linkedinAccountIds: string[];
-    blueskyAccountIds: string[];
-    threadsAccountIds: string[];
-    facebookAccountIds: string[];
-    pinterestAccountIds: string[];
-    pinterestBoardId: string | null;
-    threespeakAccountIds: string[];
-    rumbleAccountIds: string[];
-    fanvueAccountIds: string[];
-    telegramAccountIds: string[];
-    ghostAccountIds: string[];
-    wordpressAccountIds: string[];
-    bloggerAccountIds: string[];
-    mastodonAccountIds: string[];
-    timezone: string;
-    publishMode: 'scheduled' | 'asap';
   };
   persona: { id: string; name: string } | null;
   prompt: PostPromptFacts | null;

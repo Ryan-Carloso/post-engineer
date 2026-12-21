@@ -247,6 +247,11 @@
                 },
                 {
                     "name": "wordpress_account_ids",
+                    "type": "text[]",
+                    "default": "'{}'::text[]",
+                    "notNull": true
+                },
+                {
                     "name": "mastodon_account_ids",
                     "type": "text[]",
                     "default": "'{}'::text[]",

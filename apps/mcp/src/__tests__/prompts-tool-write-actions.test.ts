@@ -433,11 +433,13 @@ describe('prompts write actions', () => {
             rumble: [],
             fanvue: [],
             telegram: [],
-            wordpress: [], blogger: [],
-            mastodon: [],
-            wordpress: [],
             ghost: [],
+
+            wordpress: [],
+
             blogger: [],
+
+            mastodon: [],
           },
         },
       ],

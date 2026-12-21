@@ -82,12 +82,8 @@ describe('contracts typecheck', () => {
       schedule: {
         id: 'sched-1', personaId: null, providers: ['youtube'], youtubeAccountIds: ['UC-1'], instagramAccountIds: [],
         linkedinAccountIds: [], blueskyAccountIds: [], threadsAccountIds: [], facebookAccountIds: [], pinterestAccountIds: [],
-        pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [], bloggerAccountIds: [],
-        wordpressAccountIds: [], mastodonAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
-        wordpressAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
-        pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [],
         pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [], ghostAccountIds: [],
-        wordpressAccountIds: [], bloggerAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
+        wordpressAccountIds: [], bloggerAccountIds: [], mastodonAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
       script: null,

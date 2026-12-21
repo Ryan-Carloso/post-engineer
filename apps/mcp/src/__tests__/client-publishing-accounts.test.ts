@@ -14,11 +14,13 @@ const FULL_DEFAULTS = {
   rumble: [],
   fanvue: [],
   telegram: [],
-  wordpress: [], blogger: [],
-  mastodon: [],
-  wordpress: [],
   ghost: [],
+
+  wordpress: [],
+
   blogger: [],
+
+  mastodon: [],
 };
 
 function mockClient(payload: unknown): PostEngineerClient {

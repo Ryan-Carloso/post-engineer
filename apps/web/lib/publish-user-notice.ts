@@ -182,7 +182,6 @@ function presentedRequiresUser(code: string, stored: unknown): boolean {
   if (code === 'publish_unknown') return true;
   if (code === 'content_rejected') return true;
   if (code === 'endpoint_unavailable') return true;
-  if (code === 'account_suspended' || code === 'insufficient_scopes') return true;
   if (code === 'account_suspended' || code === 'insufficient_scopes' || code === 'invalid_site_url') return true;
   if (code === 'permission_denied' || code === 'provider_unavailable') return true;
   if (code === 'access_lapsed_removed' || code === 'access_lapsed_kept') return true;
