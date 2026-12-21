@@ -84,7 +84,7 @@ describe('contracts typecheck', () => {
         linkedinAccountIds: [], blueskyAccountIds: [], threadsAccountIds: [], facebookAccountIds: [], pinterestAccountIds: [],
         pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [], tumblrAccountIds: [], wordpressAccountIds: [], bloggerAccountIds: [],
         timezone: 'UTC', publishMode: 'scheduled',
-             ghostAccountIds: [],
+        ghostAccountIds: [],
            
       },
       persona: null,

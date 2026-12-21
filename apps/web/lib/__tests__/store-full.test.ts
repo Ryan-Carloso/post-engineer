@@ -112,7 +112,7 @@ describe('useUploadStore setters', () => {
       '3speak': [],
       rumble: [],
       fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+      ghost: [], 
       
     });
 
@@ -128,7 +128,7 @@ describe('useUploadStore setters', () => {
       '3speak': [],
       rumble: [],
       fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+      ghost: [], 
       
     });
   });

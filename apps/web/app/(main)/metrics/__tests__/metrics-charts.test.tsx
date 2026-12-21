@@ -499,7 +499,7 @@ describe('MetricsCharts', () => {
       el.getAttribute('data-strokewidth'), el.getAttribute('data-animation'), el.getAttribute('data-classname'),
     ]);
     expect(series).toEqual([
-      ['alpha', 'var(--chart-1)', 'pentagon', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
+      ['alpha', 'var(--chart-1)', 'star', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
       ['delta', 'var(--chart-3)', 'circle', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
       ['epsilon', 'var(--chart-4)', 'wye', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
       ['Facebook', 'var(--chart-1)', 'diamond', '0.9', 'var(--card)', '1', 'false', 'cursor-pointer'],
