@@ -66,7 +66,7 @@ describe('createActivityHookStore', () => {
     await expect(createActivityHookStore(empty.client).rearmSlots(USER, NOW)).rejects.toThrow('no list');
   });
 
-  it('lists the user\'s unexpired Instagram and Threads tokens, bounded', async () => {
+  it('lists the user\'s refreshable Instagram, Threads and Blogger tokens, bounded', async () => {
     const fake = fakeSupabase({
       social_accounts: {
         data: [
@@ -79,7 +79,7 @@ describe('createActivityHookStore', () => {
     expect(await createActivityHookStore(fake.client).tokenAccounts(USER, NOW)).toEqual([
       { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'instagram' },
     ]);
-    expect(fake.called('social_accounts', 'eq')).toEqual([['user_id', USER]]);
+    expect(fake.called('social_accounts', 'eq')).toEqual([['user_id', USER], ['needs_reconnect', false]]);
     expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['instagram', 'threads', 'blogger']]]);
     expect(fake.called('social_accounts', 'not')).toEqual([['token_expires_at', 'is', null]]);
     expect(fake.called('social_accounts', 'limit')).toEqual([[ACTIVITY_MAX_ACCOUNTS]]);

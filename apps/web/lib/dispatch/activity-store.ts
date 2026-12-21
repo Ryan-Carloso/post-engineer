@@ -60,6 +60,7 @@ export function createActivityHookStore(supabase: SupabaseClient): ActivityHookS
         .select('id, provider, token_expires_at')
         .eq('user_id', userId)
         .in('provider', [...TOKEN_REFRESH_PROVIDERS])
+        .eq('needs_reconnect', false)
         .not('token_expires_at', 'is', null)
         .order('token_expires_at', { ascending: true })
         .limit(ACTIVITY_MAX_ACCOUNTS);

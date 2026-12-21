@@ -455,8 +455,8 @@ describe('createBloggerPost', () => {
     ['429 rate asserted', { status: 429, body: { error: { message: 'too many' } }, headers: { 'retry-after': '120' } }, 'rate_limited', 429],
     ['400 invalid', { status: 400, body: { error: { code: 400, message: 'bad', errors: [{ reason: 'invalid' }] } } }, 'content_rejected', 400],
     ['422 invalid argument', { status: 422, body: { error: { code: 400, message: 'bad', errors: [{ reason: 'INVALID_ARGUMENT' }] } } }, 'content_rejected', 422],
-    ['500', { status: 500, body: { error: { code: 500, message: 'backend' } } }, 'transient', 500],
-    ['408', { status: 408, body: { error: { message: 'timeout' } } }, 'transient', 408],
+    ['500', { status: 500, body: { error: { code: 500, message: 'backend' } } }, 'publish_unknown', 500],
+    ['408', { status: 408, body: { error: { message: 'timeout' } } }, 'publish_unknown', 408],
   ] as const)(
     'classifies API error %s as %s',
     async (_label, response, code, status) => {

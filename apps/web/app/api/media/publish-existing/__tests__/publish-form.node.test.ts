@@ -55,6 +55,11 @@ describe('buildExistingMediaForm', () => {
     expect(entries).toContainEqual(['caption', 'Walking the riverside at sunset.']);
   });
 
+  it('uses a text filename for text content', () => {
+    const form = buildExistingMediaForm('bluesky', BASE_FIELDS, Buffer.from([1, 2]), 'text/plain');
+    expect(formEntries(form)).toContainEqual(['video', 'FILE:post.txt:text/plain']);
+  });
+
   it('uses a .mov filename for quicktime video', () => {
     const form = buildExistingMediaForm('youtube', BASE_FIELDS, Buffer.from([1, 2]), 'video/quicktime');
     expect(formEntries(form)).toContainEqual(['video', 'FILE:video.mov:video/quicktime']);

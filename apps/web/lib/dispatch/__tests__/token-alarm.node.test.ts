@@ -37,6 +37,11 @@ describe('tokenAlarmAt', () => {
   it('is always after the fire that re-arms it, so the Worker accepts the higher version', () => {
     expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, NOW, 'instagram')).toEqual(new Date(NOW.getTime() + 1));
   });
+
+  it('drops an expired token on resync instead of re-arming it at now', () => {
+    expect(tokenAlarmAt(NOW, NOW, NOW, 'instagram')).toBeNull();
+    expect(tokenAlarmAt(new Date(NOW.getTime() - 1), NOW, NOW, 'blogger')).toBeNull();
+  });
 });
 
 describe('syncTokenAlarmWith', () => {

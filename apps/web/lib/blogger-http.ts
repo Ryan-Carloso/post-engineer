@@ -353,16 +353,16 @@ function throwApiStageError(
   if (status === 400 || status === 422 || hasReason(reasons, CONTENT_REASONS)) {
     throw new BloggerError('content_rejected', 'Blogger rejected the post content.', status, { detail });
   }
-  if (status === 408 || status >= 500) {
-    throw new BloggerError('transient', 'Blogger is temporarily unavailable. Try again shortly.', status, { detail });
-  }
-  if (options.postCreation === true && status === 0) {
+  if (options.postCreation === true && (status === 0 || status === 408 || status >= 500)) {
     throw new BloggerError(
       'publish_unknown',
       'Blogger did not confirm the post creation. It may already be published; check the blog before retrying.',
       status,
       { detail },
     );
+  }
+  if (status === 408 || status >= 500) {
+    throw new BloggerError('transient', 'Blogger is temporarily unavailable. Try again shortly.', status, { detail });
   }
   throw new BloggerError('api_error', 'Blogger rejected the API request.', status, { detail });
 }

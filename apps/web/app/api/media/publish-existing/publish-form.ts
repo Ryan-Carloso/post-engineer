@@ -21,6 +21,7 @@ function fileName(contentType: string): string {
   if (contentType === 'image/png') return 'image.png';
   if (contentType === 'image/jpeg') return 'image.jpg';
   if (contentType === 'video/quicktime') return 'video.mov';
+  if (contentType.startsWith('text/')) return 'post.txt';
   return 'video.mp4';
 }
 

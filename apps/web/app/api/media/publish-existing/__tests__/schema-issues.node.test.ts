@@ -282,7 +282,7 @@ describe('text-only media', () => {
     ]);
     expect(issuesOf(input({ publishing: mixed, firstComment: 'Link in bio' }))).toEqual([
       issue(
-        'Cannot mix text-only providers (blogger) with media providers (youtube) in one post.',
+        'Cannot mix text-only providers (blogger) with media providers (youtube) in one post: select only text-only providers with media.kind text, or only media providers with media.kind upload.',
         'publishing.providers',
       ),
     ]);

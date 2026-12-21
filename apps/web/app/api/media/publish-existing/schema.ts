@@ -311,17 +311,16 @@ export function mediaCapabilityIssue(
   const textOnly = providers.filter((provider) => isTextOnlyProvider(provider));
   const mediaProviders = providers.filter((provider) => !isTextOnlyProvider(provider));
   if (mediaKind === 'text') {
-    const notTextOnly = providers.filter((provider) => !isTextOnlyProvider(provider));
-    if (notTextOnly.length === 0) return null;
+    if (mediaProviders.length === 0) return null;
     return invalid(
-      `Text-only posts are not accepted by ${notTextOnly.join(', ')}: use media.kind upload with a video or image.`,
+      `Text-only posts are not accepted by ${mediaProviders.join(', ')}: use media.kind upload with a video or image.`,
       'publishing.providers',
     );
   }
   if (textOnly.length === 0) return null;
   if (textOnly.length < providers.length) {
     return invalid(
-      `Cannot mix text-only providers (${textOnly.join(', ')}) with media providers (${mediaProviders.join(', ')}) in one post.`,
+      `Cannot mix text-only providers (${textOnly.join(', ')}) with media providers (${mediaProviders.join(', ')}) in one post: select only text-only providers with media.kind text, or only media providers with media.kind upload.`,
       'publishing.providers',
     );
   }
