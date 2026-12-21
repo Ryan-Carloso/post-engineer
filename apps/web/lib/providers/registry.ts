@@ -1,5 +1,8 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
+import type { BloggerAccountData, GhostAccountData, WordpressAccountData } from './blog-account-data';
+
+export type { BloggerAccountData, GhostAccountData, WordpressAccountData } from './blog-account-data';
 
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
 
@@ -108,57 +111,6 @@ export interface TelegramAccountData {
   chatType?: 'channel' | 'group' | 'supergroup';
   username?: string;
   botUsername?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface GhostAccountData {
-  provider: 'ghost';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  siteTitle?: string;
-  siteUrl?: string;
-  icon?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface WordpressAccountData {
-  provider: 'wordpress';
-  recordId: string;
-  providerAccountId: string;
-  siteUrl: string;
-  home: string;
-  siteName: string | null;
-  username: string;
-  avatar?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface BloggerAccountData {
-  provider: 'blogger';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  blogUrl: string;
-  customDomain?: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface FanvueAccountData {
-  provider: 'fanvue';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
   connectedAt: number;
   lastUsed: number;
   status?: AccountSyncStatus;
