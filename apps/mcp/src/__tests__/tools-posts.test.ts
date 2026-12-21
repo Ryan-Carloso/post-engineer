@@ -68,16 +68,10 @@ const SLOT_DETAIL = {
     fanvueAccountIds: [],
     telegramAccountIds: [],
     tumblrAccountIds: [],
-    wordpressAccountIds: [], bloggerAccountIds: [],
-    ghostAccountIds: [],
-
     wordpressAccountIds: [],
-
+    ghostAccountIds: [],
     bloggerAccountIds: [],
-
     mastodonAccountIds: [],
-    
-    
     timezone: 'UTC',
     publishMode: 'scheduled',
   },

@@ -34,16 +34,10 @@ const DEFAULTS = {
   fanvue: [],
   telegram: [],
   tumblr: [],
-  wordpress: [], blogger: [],
-  ghost: [],
-
   wordpress: [],
-
+  ghost: [],
   blogger: [],
-
   mastodon: [],
-  
-  
 };
 
 function fakeClient(overrides: Record<string, unknown> = {}): PostEngineerClient {
@@ -216,16 +210,10 @@ describe('posts get images', () => {
       fanvueAccountIds: [],
       telegramAccountIds: [],
       tumblrAccountIds: [],
-      wordpressAccountIds: [], bloggerAccountIds: [],
-      ghostAccountIds: [],
-
       wordpressAccountIds: [],
-
+      ghostAccountIds: [],
       bloggerAccountIds: [],
-
       mastodonAccountIds: [],
-      
-      
       timezone: 'UTC',
       publishMode: 'scheduled',
     },

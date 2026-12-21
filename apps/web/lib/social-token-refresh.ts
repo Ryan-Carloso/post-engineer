@@ -187,6 +187,8 @@ async function refreshCandidateOnce(
     const saved = await deps.store.saveRefreshed(candidate, nextTokens, expiresAt);
     if (saved === 'row_changed') {
       deps.logger.info('[token-refresh] account changed during refresh, kept the newer row', {
+        provider: candidate.provider,
+        accountId: candidate.providerAccountId,
       });
       return outcome('row_changed');
     }
@@ -200,6 +202,7 @@ async function refreshCandidateOnce(
       unauthorized,
     });
     deps.track(TOKEN_REFRESH_FAILED_EVENT, {
+      provider: candidate.provider,
       account_id: candidate.providerAccountId,
       user_id: candidate.userId,
       unauthorized,
