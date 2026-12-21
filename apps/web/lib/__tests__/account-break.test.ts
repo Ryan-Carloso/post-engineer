@@ -59,6 +59,8 @@ describe('classifyAccountBreak', () => {
     expect(classifyAccountBreak(html)).toBeNull();
     const redirect = new TumblrError('redirect_blocked', 'Tumblr redirected the request', 401);
     expect(isUnauthorizedError(redirect)).toBe(false);
+    const rejected = new TumblrError('api_error', 'Tumblr rejected the API request.', 401);
+    expect(isUnauthorizedError(rejected)).toBe(true);
   });
 
   it('treats a suspended account and missing scopes as their own classes', () => {
