@@ -405,6 +405,23 @@ describe('PostFailureNotice', () => {
     expect(details).toHaveTextContent('HTTP 200 text/html from /api/v2/media');
   });
 
+  it('uses the Tumblr label for upload-limit and publish_unknown notices', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="publishing"
+        error={null}
+        retry={null}
+        providerFailures={[
+          { provider: 'tumblr', accountId: 'blog-1', code: 'upload_limit', status: 'retrying', requiresUser: false, notice: 'raw' },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent(
+      'posts.failureUploadLimit:{"provider":"Tumblr"}',
+    );
+  });
+
   it.each(['awaiting', 'scheduled', 'publishing', 'partial', 'expired', 'published', 'failed'])(
     'renders the upload limit notice in the %s slot state',
     (status) => {
@@ -427,6 +444,24 @@ describe('PostFailureNotice', () => {
       );
     },
   );
+
+  it('hides the raw tumblr unknown notice behind the localized copy', () => {
+    const raw = 'Tumblr may already have published this post, but the publish record was lost.';
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error={null}
+        retry="available"
+        userNotices={[{ provider: 'tumblr', accountId: 'blog-1', code: 'publish_unknown', notice: raw, requiresUser: true }]}
+        providerFailures={[
+          { provider: 'tumblr', accountId: 'blog-1', code: 'publish_unknown', status: 'failed', requiresUser: true, notice: raw },
+        ]}
+      />,
+    );
+    expect(screen.getByText('posts.userNoticeUnknown:{"provider":"Tumblr"}')).toBeInTheDocument();
+    expect(screen.queryByText(raw)).toBeNull();
+  });
 
   it('keeps the scrubbed detail of an account-action failure in the details disclosure', () => {
     render(

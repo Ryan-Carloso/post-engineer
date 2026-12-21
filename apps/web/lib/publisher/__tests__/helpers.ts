@@ -38,7 +38,7 @@ export function makeSlot(overrides: Partial<PublishSlot> = {}): PublishSlot {
     firstComment: null,
     mediaKind: 'upload',
     mediaRef: UPLOAD_ID,
-    mediaContentType: null,
+    mediaContentType: 'video/mp4',
     mediaClaimedAt: null,
     outcomes: [],
     attempts: 0,
@@ -56,6 +56,7 @@ export function readyUpload(overrides: Partial<VideoUploadRecord> = {}): VideoUp
     storage_path: `${USER_ID}/${UPLOAD_ID}.mp4`,
     declared_content_type: 'video/mp4',
     detected_content_type: 'video/mp4',
+    size_bytes: 12,
     consumed_at: null,
     ...overrides,
   };

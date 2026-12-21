@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, ValidationError, WordpressError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
 
@@ -20,6 +20,18 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new BlueskyError('invalid_credentials', 'bad app password')).errorCode).toBe('token_expired');
     expect(classifyUploadAccountError(new BlueskyError('rate_limited', 'slow down')).errorCode).toBe('upload_limit');
     expect(classifyUploadAccountError(new BlueskyError('post_failed', 'boom')).errorCode).toBe('transient');
+  });
+
+  it('maps a missing Tumblr post id to publish_unknown', () => {
+    expect(
+      classifyUploadAccountError(new TumblrError('publish_unknown', 'Tumblr created the post but returned no post id.', 502)).errorCode,
+    ).toBe('publish_unknown');
+  });
+
+  it('maps a Tumblr invalid_client app misconfiguration to publish_rejected, not token_expired', () => {
+    expect(
+      classifyUploadAccountError(new TumblrError('invalid_client', 'Tumblr rejected the app client credentials.', 502)).errorCode,
+    ).toBe('publish_rejected');
   });
 
   it('maps a dead 3Speak posting key to token_expired', () => {

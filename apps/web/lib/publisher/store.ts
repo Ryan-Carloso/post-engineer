@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { loadPlanAccountLimits } from '@/lib/publisher/plan';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
 import { loadMastodonTextLimits } from '@/lib/publisher/mastodon-account-limits';
@@ -10,12 +11,7 @@ import { redactCredentialFragments } from '@/lib/scrub';
 import { mediaKey, readMedia, removeMedia } from '@/lib/storage/media-store';
 import { headR2Object } from '@/lib/storage/r2-objects';
 import { createVideoUploadStorage, signStoredObjectReadUrl } from '@/lib/videos/upload-storage';
-import {
-  StorageNotFoundError,
-  type ExpiredSlot,
-  type PublisherStore,
-  type VideoUploadRecord,
-} from '@/lib/publisher/store-types';
+import { StorageNotFoundError, type ExpiredSlot, type PublisherStore, type VideoUploadRecord } from '@/lib/publisher/store-types';
 import { isRecord, optionalString, parseClaimedSlot } from '@/lib/publisher/types';
 
 export class PublisherStoreError extends Error {
@@ -53,6 +49,8 @@ function parseUpload(raw: unknown): VideoUploadRecord | null {
     storage_path: optionalString(raw.storage_path),
     declared_content_type: optionalString(raw.declared_content_type),
     detected_content_type: optionalString(raw.detected_content_type),
+    size_bytes:
+      typeof raw.size_bytes === 'number' && Number.isFinite(raw.size_bytes) ? raw.size_bytes : null,
     consumed_at: optionalString(raw.consumed_at),
   };
 }
@@ -107,6 +105,10 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
 
     async mastodonTextLimits(userId, accountIds) {
       return loadMastodonTextLimits(supabase, userId, accountIds);
+    },
+
+    async accountPublishLimits(userId, schedule) {
+      return loadPlanAccountLimits(supabase, userId, schedule);
     },
 
     async updateSlot(slotId, fields) {

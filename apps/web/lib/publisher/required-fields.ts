@@ -1,23 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  SCHEDULE_ACCOUNT_COLUMNS,
-  SOCIAL_PROVIDERS,
-  isSocialProvider,
-  isTextOnlyProvider,
-  providerRequiresMedia,
-  type SocialProvider,
-} from '@/lib/contracts/providers';
-import { PublishPlanError, publishMediaChoice, validatePublishPlan } from '@/lib/publisher/plan';
+import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, isSocialProvider, isTextOnlyProvider, providerRequiresMedia, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
+import { isImageUploadContentType } from '@/lib/contracts/videos';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
+import { PublishPlanError, loadPlanAccountLimits, publishMediaChoice, validatePublishPlan, type PublishPlanMedia } from '@/lib/publisher/plan';
+import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
+import { isUuid } from '@/lib/schedule-slot-id';
 import { assertWordpressAccountConstraints, loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
 import { createPublisherStore } from '@/lib/publisher/store';
-import {
-  loadMastodonAccountLimits,
-  mastodonTextLimitsOf,
-  validateMastodonMediaLimitsForAccounts,
-  type MastodonLimitsByAccount,
-  type MastodonTextLimitsByAccount,
-} from '@/lib/publisher/mastodon-limits';
-import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
+import { loadMastodonAccountLimits, mastodonTextLimitsOf, validateMastodonMediaLimitsForAccounts, type MastodonLimitsByAccount, type MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { storedPathBelongs } from '@/lib/upload/stored-media-path';
 
 export interface RequiredPublishFields {
@@ -30,10 +20,11 @@ export interface RequiredPublishFields {
   mediaKind?: string | null;
   mediaRef?: string | null;
   mediaContentType?: string | null;
+  mediaSizeBytes?: number | null;
   requireMedia?: boolean;
   mastodonLimits?: MastodonTextLimitsByAccount;
   mastodonAccountLimits?: MastodonLimitsByAccount;
-  mediaSizeBytes?: number | null;
+  accountLimits?: Readonly<Record<string, AccountPublishLimits>>;
 }
 
 export interface StoredPublishSlot {
@@ -96,6 +87,36 @@ export function publishScheduleFromRow(raw: unknown): PublishSchedule {
   };
 }
 
+function kindFromContentType(contentType: string | null | undefined): ProviderMediaKind | null {
+  if (typeof contentType !== 'string' || contentType.trim() === '') return null;
+  return isImageUploadContentType(contentType) ? 'image' : 'video';
+}
+
+export function planMediaFromFields(fields: Pick<RequiredPublishFields, 'mediaKind' | 'mediaRef' | 'mediaContentType' | 'mediaSizeBytes'>): PublishPlanMedia | null {
+  if (fields.mediaKind === 'text') return { kind: 'text', contentType: null, sizeBytes: null };
+  if (fields.mediaKind === 'image') {
+    return {
+      kind: 'image',
+      contentType: fields.mediaContentType ?? null,
+      sizeBytes: fields.mediaSizeBytes ?? null,
+    };
+  }
+  if (fields.mediaKind === 'upload' || fields.mediaKind === 'video') {
+    const contentType = fields.mediaContentType ?? null;
+    const kind = kindFromContentType(contentType) ?? (fields.mediaKind === 'video' ? 'video' : null);
+    if (kind === null && fields.mediaContentType === undefined) return null;
+    return { kind, contentType, sizeBytes: fields.mediaSizeBytes ?? null };
+  }
+  if (typeof fields.mediaKind === 'string' && fields.mediaKind.trim() !== '') {
+    return { kind: null, contentType: fields.mediaContentType ?? null, sizeBytes: fields.mediaSizeBytes ?? null };
+  }
+  return null;
+}
+
+function isUploadMediaKind(kind: string | null | undefined): boolean {
+  return kind === 'upload';
+}
+
 export function validateRequiredPublishFields(fields: RequiredPublishFields): void {
   const mastodonTextLimits =
     fields.mastodonLimits ??
@@ -108,6 +129,10 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
   ) {
     throw new PublishPlanError(issue);
   }
+  if (fields.requireMedia === true && issue !== null && fields.mediaKind !== 'text') {
+    throw new PublishPlanError(issue);
+  }
+  validateMastodonUploadFacts(fields);
   validatePublishPlan(
     fields.schedule,
     fields.title ?? '',
@@ -116,12 +141,19 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
     {
       tags: fields.youtubeTags ?? null,
       privacy: fields.youtubePrivacy ?? null,
+      media: planMediaFromFields(fields),
+      accountLimits: fields.accountLimits ?? {},
     },
     publishMediaChoice(fields.mediaKind, fields.mediaContentType),
     mastodonTextLimits,
   );
-  if (fields.requireMedia === true && issue !== null) throw new PublishPlanError(issue);
-  validateMastodonUploadFacts(fields);
+  if (
+    isUploadMediaKind(fields.mediaKind) &&
+    fields.mediaContentType !== undefined &&
+    (typeof fields.mediaContentType !== 'string' || fields.mediaContentType.trim() === '')
+  ) {
+    throw new PublishPlanError('upload media is missing its content type');
+  }
 }
 
 function validateMastodonUploadFacts(fields: RequiredPublishFields): void {
@@ -162,6 +194,50 @@ export async function loadPersonaBoundAccounts(
     bound[row.provider] = accounts;
   }
   return bound;
+}
+
+export interface UploadMediaFacts {
+  contentType: string | null;
+  sizeBytes: number | null;
+}
+
+export async function loadUploadMediaFacts(
+  supabase: SupabaseClient,
+  mediaRef: string | null,
+  userId: string,
+): Promise<UploadMediaFacts | null> {
+  if (mediaRef === null || !isUuid(mediaRef.trim())) return null;
+  const { data, error } = await supabase
+    .from('video_uploads')
+    .select('declared_content_type, detected_content_type, size_bytes')
+    .eq('id', mediaRef)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to load upload media facts: ${error.message}`);
+  if (!isRecord(data)) return null;
+  return uploadMediaFactsFromRow(data);
+}
+
+export function uploadMediaFactsFromRow(row: {
+  declared_content_type?: unknown;
+  detected_content_type?: unknown;
+  size_bytes?: unknown;
+}): UploadMediaFacts {
+  return { contentType: uploadContentTypeOf(row), sizeBytes: uploadSizeBytesOf(row) };
+}
+
+function nonEmptyStringOf(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null;
+}
+
+function uploadContentTypeOf(row: { declared_content_type?: unknown; detected_content_type?: unknown }): string | null {
+  const detected = nonEmptyStringOf(row.detected_content_type);
+  if (detected !== null) return detected;
+  return nonEmptyStringOf(row.declared_content_type);
+}
+
+function uploadSizeBytesOf(row: { size_bytes?: unknown }): number | null {
+  return typeof row.size_bytes === 'number' && Number.isFinite(row.size_bytes) ? row.size_bytes : null;
 }
 
 async function assertStoredWordpressConstraints(
@@ -239,6 +315,19 @@ export async function validateStoredPublishSlot(
     ? await loadMastodonAccountLimits(supabase, schedule.userId, schedule.accountIds.mastodon)
     : undefined;
   const media = mastodonAccountLimits === undefined ? null : await uploadMediaFacts(supabase, slot, schedule);
+  const accountLimits = schedule.userId === null ? {} : await loadPlanAccountLimits(supabase, schedule.userId, schedule);
+  let mediaContentType = slot.media_content_type ?? null;
+  let mediaSizeBytes: number | null = null;
+  if (slot.media_kind === 'upload') {
+    const uploadFacts = schedule.userId === null
+      ? null
+      : await loadUploadMediaFacts(supabase, slot.media_ref, schedule.userId);
+    if (uploadFacts === null && (slot.media_content_type === undefined || slot.media_content_type === null || slot.media_content_type.trim() === '')) {
+      throw new PublishPlanError('slot upload media facts are missing');
+    }
+    mediaContentType = uploadFacts?.contentType ?? slot.media_content_type ?? null;
+    mediaSizeBytes = uploadFacts?.sizeBytes ?? null;
+  }
   validateRequiredPublishFields({
     schedule,
     title: slot.title,
@@ -248,7 +337,9 @@ export async function validateStoredPublishSlot(
     youtubePrivacy: slot.youtube_privacy,
     mediaKind: slot.media_kind,
     mediaRef: slot.media_ref,
-    mediaContentType: slot.media_content_type ?? null,
+    mediaContentType,
+    mediaSizeBytes,
+    accountLimits,
     requireMedia: true,
     ...(mastodonAccountLimits === undefined ? {} : { mastodonAccountLimits }),
     ...(media === null ? {} : { mediaContentType: media.contentType, mediaSizeBytes: media.sizeBytes }),

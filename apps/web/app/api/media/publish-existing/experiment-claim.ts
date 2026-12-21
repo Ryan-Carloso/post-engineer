@@ -4,10 +4,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { checkExperimentClaim } from '@/lib/experiments/ab-claim';
-import { loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
 import { logger } from '@/lib/logger';
 import type { PublishExistingRequest } from './schema';
 import { publishExistingInputPlanFailureWithAccounts } from './plan-validation';
+import { loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
 
 async function experimentClaimFailure(
   supabase: SupabaseClient,
@@ -39,6 +39,9 @@ export async function publishExistingPlanOrClaimFailure(
   let uploadFacts: { contentType: string; sizeBytes: number } | null = null;
   if (input.media.kind === 'upload') {
     uploadFacts = await loadUploadMediaConstraintFacts(supabase, userId, input.media.uploadId);
+    if (uploadFacts === null) {
+      return apiErrorResponse(404, 'Video upload not found.', { route, code: 'VIDEO_UPLOAD_NOT_FOUND', field: 'media' });
+    }
   }
   const planFailure = await publishExistingInputPlanFailureWithAccounts(supabase, input, userId, personaId, accountIds, route, uploadFacts);
   if (planFailure !== null) return planFailure;

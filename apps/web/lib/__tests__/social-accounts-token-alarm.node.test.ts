@@ -49,8 +49,8 @@ function ownedChain() {
 beforeEach(() => vi.clearAllMocks());
 
 describe('token refresh alarm on connect and disconnect', () => {
-  it('arms the alarm when an Instagram or Threads account is connected', async () => {
-    for (const provider of ['instagram', 'threads'] as const) {
+  it('arms the alarm when an Instagram, Threads or Tumblr account is connected', async () => {
+    for (const provider of ['instagram', 'threads', 'tumblr'] as const) {
       h.serviceFrom.mockReturnValueOnce(upsertChain(provider));
       await upsertSocialAccount({} as never, {
         userId: 'u1',
@@ -60,9 +60,10 @@ describe('token refresh alarm on connect and disconnect', () => {
         tokenExpiresAt: new Date('2030-03-01T00:00:00.000Z'),
       });
     }
-    expect(h.syncTokenAlarm).toHaveBeenCalledTimes(2);
-    expect(h.syncTokenAlarm).toHaveBeenCalledWith('row-1', '2030-03-01T00:00:00.000Z', 'instagram');
-    expect(h.syncTokenAlarm).toHaveBeenCalledWith('row-1', '2030-03-01T00:00:00.000Z', 'threads');
+    expect(h.syncTokenAlarm).toHaveBeenCalledTimes(3);
+    expect(h.syncTokenAlarm).toHaveBeenNthCalledWith(1, 'row-1', '2030-03-01T00:00:00.000Z', 'instagram');
+    expect(h.syncTokenAlarm).toHaveBeenNthCalledWith(2, 'row-1', '2030-03-01T00:00:00.000Z', 'threads');
+    expect(h.syncTokenAlarm).toHaveBeenNthCalledWith(3, 'row-1', '2030-03-01T00:00:00.000Z', 'tumblr');
   });
 
   it('arms the alarm when a Blogger account is connected with its refresh window', async () => {
@@ -94,7 +95,7 @@ describe('token refresh alarm on connect and disconnect', () => {
     expect(h.syncTokenAlarm).not.toHaveBeenCalled();
   });
 
-  it('cancels the alarm when an Instagram or Threads account is disconnected', async () => {
+  it('cancels the alarm when a refreshable account is disconnected', async () => {
     const supabase = { from: () => ownedChain() } as never;
     h.serviceFrom.mockImplementation(() => ownedChain());
     await deleteSocialAccount(supabase, 'u1', 'threads', 'acc-1');

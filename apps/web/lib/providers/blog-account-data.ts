@@ -66,3 +66,9 @@ export interface MastodonAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface TumblrAccountData {
+  provider: 'tumblr'; recordId: string; providerAccountId: string;
+  accountName: string | null; blogIdentifier: string; blogName: string;
+  blogTitle?: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
+}

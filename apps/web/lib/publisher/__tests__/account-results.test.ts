@@ -29,6 +29,10 @@ describe('interpretResult', () => {
       kind: 'failed',
       source: { error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 },
     });
+    for (const retryAfterSeconds of [-1, Number.NaN, Number.POSITIVE_INFINITY, '120']) {
+      const target = interpretResult({ success: false, error: 'x', errorCode: 'upload_limit', retryAfterSeconds });
+      expect(target.source).not.toHaveProperty('retryAfterSeconds');
+    }
     for (const retryAfterSeconds of [-5, Number.NaN, '120']) {
       expect(
         interpretResult({ success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds }),
@@ -99,7 +103,6 @@ describe('targetsFromResults', () => {
     });
     expect(
       interpretResult({
-        success: false,
         error: 'x',
         detail: '',
         idempotencyKey: '',
@@ -169,5 +172,14 @@ describe('targetsFromResults', () => {
         retryAfterSeconds: 90,
       },
     });
+  });
+
+  it('carries the provider retry-after onto the placeholder failure', () => {
+    expect(
+      targetsFromResults([''], [
+        { accountId: 'a', success: false, error: 'limited', errorCode: 'upload_limit', retryAfterSeconds: 45 },
+        { accountId: 'b', success: false, error: 'other' },
+      ]).get('')?.source,
+    ).toEqual({ error: 'limited', errorCode: 'upload_limit', retryAfterSeconds: 45 });
   });
 });

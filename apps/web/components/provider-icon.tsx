@@ -79,6 +79,11 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
     path:
       'M21.9 4.6c.2-1-.6-1.7-1.5-1.3L2.7 10c-1 .4-1 1.8.2 2.1l4.4 1.4 1.7 5.3c.3.8 1.3 1 1.9.3l2.4-2.3 4.5 3.3c.8.6 2 .2 2.3-.8l2.6-14.7ZM8.5 12.6l9.5-6c.3-.2.6.2.3.4l-8 7.2-.3 3.2-1.5-4.8Z',
   },
+  tumblr: {
+    label: 'tumblr',
+    className: 'text-[#36465d]',
+    path: 'M13.8 21.5c-3.7 0-5.9-2-5.9-5.6v-5H5v-3c2.8-.9 4.2-2.9 4.6-5.9h3.1v5.4h3.7v3.5h-3.7v4.6c0 1.6.6 2.4 2 2.4.6 0 1.2-.1 1.7-.4v3.5c-.8.3-1.7.5-2.6.5Z',
+  },
   ghost: {
     label: 'ghost',
     className: 'text-foreground',
@@ -118,6 +123,7 @@ export const PROVIDER_LABEL_KEYS = {
   fanvue: 'accounts.fanvueLabel',
   kick: 'accounts.kickLabel',
   telegram: 'accounts.telegramLabel',
+  tumblr: 'accounts.tumblrLabel',
   ghost: 'accounts.ghostLabel',
   wordpress: 'accounts.wordpressLabel',
   blogger: 'accounts.bloggerLabel',

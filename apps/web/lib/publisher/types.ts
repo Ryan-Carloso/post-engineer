@@ -3,6 +3,7 @@ import { parseLedgerClaim, type LedgerClaim } from '@/lib/upload/ledger-contract
 import { parseUploadState, type ResumableUploadState } from '@/lib/upload/resumable/hop';
 import { parsePendingRemote, type PendingRemote } from '@/lib/upload/remote-work';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
+import { MAX_RETRY_AFTER_SECONDS } from '@/lib/publisher/constants';
 
 export interface AccountOutcome {
   provider: string;
@@ -114,22 +115,20 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
   }
 }
 
-function attachOutcomeResult(outcome: AccountOutcome, item: Record<string, unknown>): void {
+function attachOutcomeExtras(outcome: AccountOutcome, item: Record<string, unknown>): void {
   if (typeof item.detail === 'string' && item.detail !== '') outcome.detail = item.detail;
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
+    outcome.retryAfterSeconds = Math.min(item.retryAfterSeconds, MAX_RETRY_AFTER_SECONDS);
+  }
   if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
   if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
   if (typeof item.permalink === 'string') outcome.permalink = item.permalink;
   if (typeof item.postId === 'string') outcome.postId = item.postId;
   if (typeof item.idempotencyKey === 'string' && item.idempotencyKey !== '') outcome.idempotencyKey = item.idempotencyKey;
-  if (
-    typeof item.retryAfterSeconds === 'number' &&
-    Number.isFinite(item.retryAfterSeconds) &&
-    item.retryAfterSeconds >= 0
-  ) {
-    outcome.retryAfterSeconds = item.retryAfterSeconds;
-  }
   const warnings = stringList(item.warnings);
   if (warnings.length > 0) outcome.warnings = warnings;
+  attachParkedWork(outcome, item);
+  attachScheduleState(outcome, item);
 }
 
 function parseOutcome(item: Record<string, unknown>): AccountOutcome {
@@ -145,9 +144,7 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
     error: typeof item.error === 'string' ? item.error : null,
     retryAt: typeof item.retryAt === 'string' ? item.retryAt : null,
   };
-  attachOutcomeResult(outcome, item);
-  attachParkedWork(outcome, item);
-  attachScheduleState(outcome, item);
+  attachOutcomeExtras(outcome, item);
   return outcome;
 }
 

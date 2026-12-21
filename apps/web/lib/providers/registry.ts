@@ -1,19 +1,9 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
-import type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, WordpressAccountData } from './blog-account-data';
-import type {
-  BlueskyAccountData,
-  FacebookAccountData,
-  KickAccountData,
-  LinkedinAccountData,
-  PinterestAccountData,
-  RumbleAccountData,
-  TelegramAccountData,
-  ThreespeakAccountData,
-  ThreadsAccountData,
-} from './social-account-data';
+import type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, TumblrAccountData, WordpressAccountData } from './blog-account-data';
+import type { BlueskyAccountData, FacebookAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, RumbleAccountData, TelegramAccountData, ThreespeakAccountData, ThreadsAccountData } from './social-account-data';
 
-export type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, WordpressAccountData } from './blog-account-data';
+export type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, TumblrAccountData, WordpressAccountData } from './blog-account-data';
 export type {
   BlueskyAccountData,
   FacebookAccountData,
@@ -27,13 +17,9 @@ export type {
 } from './social-account-data';
 
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
-
-export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
-export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
-export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
-const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
 export type PublicAccountItem =
   | AccountData
@@ -48,10 +34,19 @@ export type PublicAccountItem =
   | FanvueAccountData
   | KickAccountData
   | TelegramAccountData
+  | TumblrAccountData
   | GhostAccountData
   | WordpressAccountData
   | BloggerAccountData
   | MastodonAccountData;
+
+
+class UnmappableAccountError extends Error {}
+
+export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
+export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
+export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
+const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -277,6 +272,30 @@ const kickDef: ProviderDef<true> = {
   },
 };
 
+const tumblrDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const blogName = normalizeTumblrBlogName(metadata.blogName);
+    const blogIdentifier = asOptionalString(metadata.blogIdentifier)?.trim();
+    if (blogName === null || blogIdentifier === undefined || blogIdentifier === '') {
+      throw new UnmappableAccountError('Tumblr account is missing verified blog metadata. Reconnect the blog.');
+    }
+    return {
+      provider: 'tumblr',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      blogIdentifier,
+      blogName,
+      blogTitle: asOptionalString(metadata.blogTitle) ?? null,
+      profilePictureUrl: asOptionalString(metadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const bloggerDef: ProviderDef<true> = {
   supportsOAuthCallback: true,
   toPublicAccount(record) {
@@ -408,13 +427,12 @@ export const PROVIDER_REGISTRY = {
   ghost: ghostDef,
   wordpress: wordpressDef,
   blogger: bloggerDef,
+  tumblr: tumblrDef,
   mastodon: mastodonDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {
-  [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true
-    ? K
-    : never;
+  [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true ? K : never;
 }[AccountProvider];
 
 export function isOAuthProvider(value: unknown): value is OAuthProvider {
@@ -433,7 +451,7 @@ export function toPublicAccountSafe(record: SocialAccountRecord, status: Account
   try {
     return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
   } catch (error) {
-    if (error instanceof MastodonAccountMetadataError) return null;
+    if (error instanceof UnmappableAccountError || error instanceof MastodonAccountMetadataError) return null;
     throw error;
   }
 }

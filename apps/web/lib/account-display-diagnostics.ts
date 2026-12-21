@@ -17,6 +17,7 @@ export const ACCOUNT_NAME_FALLBACKS = {
   fanvue: null,
   kick: null,
   telegram: null,
+  tumblr: null,
   ghost: null,
   wordpress: null,
   blogger: null,
@@ -35,7 +36,7 @@ export const THUMBNAIL_HOST_ALLOWLIST = [
   'blogger.googleusercontent.com',
 ] as const;
 
-export const THUMBNAIL_HOST_SUFFIXES = ['.bp.blogspot.com', '.cdninstagram.com', '.fbcdn.net'] as const;
+export const THUMBNAIL_HOST_SUFFIXES = ['.bp.blogspot.com', '.cdninstagram.com', '.fbcdn.net', '.media.tumblr.com'] as const;
 
 const LABEL_CAP = 200;
 

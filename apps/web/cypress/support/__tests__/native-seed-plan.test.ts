@@ -14,11 +14,22 @@ interface Binding {
 }
 
 function clientWithBindings(bindings: Binding[]): SupabaseClient {
-  const query = {
-    select: () => query,
-    eq: () => Promise.resolve({ data: bindings, error: null }),
+  const upload = { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 1 };
+  const from = (table: string) => {
+    const rows = table === 'video_uploads' ? upload : bindings;
+    const query = {
+      select: () => query,
+      eq: () => query,
+      in: async () => ({ data: rows, error: null }),
+      maybeSingle: async () => ({ data: table === 'video_uploads' ? upload : null, error: null }),
+      then: (
+        resolve: (value: { data: unknown; error: null }) => unknown,
+        reject?: (reason: unknown) => unknown,
+      ) => Promise.resolve({ data: rows, error: null }).then(resolve, reject),
+    };
+    return query;
   };
-  return { from: () => query } as unknown as SupabaseClient;
+  return { from } as unknown as SupabaseClient;
 }
 
 const BINDINGS: Binding[] = SEED_ACCOUNTS.map((account) => ({
@@ -49,6 +60,7 @@ describe('native E2E seed against the publish plan', () => {
             description: String(slot.description),
             media_kind: String(slot.media_kind),
             media_ref: String(slot.media_ref),
+            media_content_type: String(slot.media_content_type),
             youtube_tags: slot.youtube_tags as string[],
             youtube_privacy: String(slot.youtube_privacy),
           },

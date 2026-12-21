@@ -7,7 +7,7 @@ export const mcpToolDescEn = {
   toolDescPersonaMemoryWrite: 'Add, change and delete the learnings in a persona memory',
   toolDescPersonaMedia: "A persona's identity card and the image prompts rendered from it",
   toolDescAccounts: 'Your social accounts and the ids every publish asks for',
-  toolDescAccountsWrite: 'Connect and disconnect accounts (Ghost and other direct-connect sites connect on the accounts page) and choose where a persona publishes (Mastodon connects in the browser on the accounts page)',
+  toolDescAccountsWrite: 'Connect and disconnect accounts, including choosing a Tumblr blog (Ghost and other direct-connect sites connect on the accounts page), and choose where a persona publishes (Mastodon connects in the browser on the accounts page)',
   toolDescToolConfig: 'Saved search and stock tool setup — keys stored encrypted, never shown back',
   toolDescToolConfigWrite: 'Save the search and stock tool setup',
   toolDescLive: 'Your live multistream session: destination status, links and errors — stream keys are never shown',

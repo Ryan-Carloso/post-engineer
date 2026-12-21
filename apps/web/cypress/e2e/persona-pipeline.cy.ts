@@ -33,6 +33,8 @@ const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [],
   wordpress: [], blogger: [], mastodon: [],
+  tumblr: [],
+  
 };
 
 function mockPersona(options: { failSave: boolean }): void {

@@ -43,7 +43,7 @@ function makeSchedule(overrides: Partial<ScheduleConfig> = {}): ScheduleConfig {
     rumbleAccountIds: [],
     fanvueAccountIds: [],
     telegramAccountIds: [],
-    ghostAccountIds: [],
+    tumblrAccountIds: [], ghostAccountIds: [],
     wordpressAccountIds: [],
     bloggerAccountIds: [],
     mastodonAccountIds: [],

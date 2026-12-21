@@ -2,18 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import {
-  ACCOUNT_PROVIDERS,
-  DIRECT_CONNECT_PROVIDERS,
-  IMAGE_PROVIDERS,
-  PUBLISH_ACCOUNT_FIELDS,
-  SCHEDULE_ACCOUNT_COLUMNS,
-  SOCIAL_PROVIDERS,
-  TITLE_PROVIDERS,
-  isTitleProvider,
-  providerSupportsMedia,
-  providerRejectsVideo,
-} from '@/lib/contracts/providers';
+import { ACCOUNT_PROVIDERS, DIRECT_CONNECT_PROVIDERS, IMAGE_PROVIDERS, PUBLISH_ACCOUNT_FIELDS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, TITLE_PROVIDERS, isTitleProvider, providerSupportsMedia, providerRejectsVideo } from '@/lib/contracts/providers';
 import { PublishPlanError, buildProviderPlan } from '@/lib/publisher/plan';
 import { makeSchedule, emptyAccountIds } from '@/lib/publisher/__tests__/helpers';
 import { buildExistingMediaForm } from '@/app/api/media/publish-existing/publish-form';
@@ -69,7 +58,7 @@ describe('Ghost media and title capability contract', () => {
     expect(() => assertUploadFitsProviders(videoRow, ['youtube'])).not.toThrow();
     expect(() => assertUploadFitsProviders(imageRow, ['youtube'])).toThrowError(VideoUploadError);
     expect(() => assertUploadFitsProviders(imageRow, ['youtube'])).toThrow(
-      'This upload is an image: youtube publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, ghost, wordpress, mastodon.',
+      'This upload is an image: youtube publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon.',
     );
     let caught: unknown;
     try {

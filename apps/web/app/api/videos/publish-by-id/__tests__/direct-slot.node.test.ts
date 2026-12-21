@@ -54,6 +54,14 @@ function fakeDb(options: { scheduleError?: DbError; slotError?: DbError; deleteE
         };
       }
       return {
+        select() {
+          const chain: Record<string, unknown> = {
+            eq: () => chain,
+            in: async () => ({ data: [], error: null }),
+            maybeSingle: async () => ({ data: null, error: null }),
+          };
+          return chain;
+        },
         insert(row: Record<string, unknown>) {
           inserts.push({ table, row });
           if (table === 'schedules') return Promise.resolve({ error: options.scheduleError ?? null });

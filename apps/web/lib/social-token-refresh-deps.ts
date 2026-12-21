@@ -11,6 +11,7 @@ import { createTokenRefreshStore } from '@/lib/social-token-refresh-store';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { refreshThreadsToken } from '@/lib/threads';
 import { refreshBloggerTokenFromPayload } from '@/lib/blogger';
+import { refreshTumblrTokenFromPayload } from '@/lib/tumblr';
 import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
 
 export function createTokenRefreshDeps(now: () => Date = () => new Date()): TokenRefreshDeps {
@@ -28,6 +29,7 @@ export function createTokenRefreshDeps(now: () => Date = () => new Date()): Toke
         return { accessToken: token.access_token, expiresInSeconds: token.expires_in };
       },
       blogger: async (tokens) => refreshBloggerTokenFromPayload(tokens),
+      tumblr: async (tokens) => refreshTumblrTokenFromPayload(tokens),
     },
     isUnauthorized: isUnauthorizedError,
     reportBroken: async (candidate, error) => {

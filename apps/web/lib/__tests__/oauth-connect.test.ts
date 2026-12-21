@@ -190,6 +190,46 @@ describe('oauth-connect', () => {
     if (!result.ok) expect(result.error).toContain('THREADS_CLIENT_ID');
     vi.unstubAllEnvs();
   });
+
+  it('buildOAuthConnectUrl for Tumblr builds the OAuth 2.0 authorize URL with scopes and state', async () => {
+    vi.stubEnv('TUMBLR_CLIENT_ID', 'tumblr-app-id');
+    vi.stubEnv('TUMBLR_CLIENT_SECRET', 'tumblr-app-secret');
+    const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
+    const { decodeOAuthState } = await import('@/lib/oauth-utils');
+    const redirect = 'https://app.example/api/tumblr-connect/callback';
+    const result = await buildOAuthConnectUrl('tumblr', redirect);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const url = new URL(result.authUrl);
+      expect(url.origin + url.pathname).toBe('https://www.tumblr.com/oauth2/authorize');
+      expect(url.searchParams.get('client_id')).toBe('tumblr-app-id');
+      expect(url.searchParams.get('response_type')).toBe('code');
+      expect(url.searchParams.get('scope')).toBe('basic write offline_access');
+      expect(url.searchParams.get('redirect_uri')).toBe(redirect);
+      expect(url.searchParams.get('state')).toBe(result.state);
+      expect(result.nonce).toBeTruthy();
+      expect(decodeOAuthState(result.state)).toMatchObject({
+        provider: 'tumblr',
+        redirectUri: redirect,
+        nonce: result.nonce,
+      });
+    }
+    vi.unstubAllEnvs();
+  });
+
+  it.each(['TUMBLR_CLIENT_ID', 'TUMBLR_CLIENT_SECRET'])(
+    'buildOAuthConnectUrl for Tumblr fails naming the credentials when %s is missing',
+    async (name) => {
+      vi.stubEnv('TUMBLR_CLIENT_ID', 'tumblr-app-id');
+      vi.stubEnv('TUMBLR_CLIENT_SECRET', 'tumblr-app-secret');
+      vi.stubEnv(name, undefined);
+      const { buildOAuthConnectUrl } = await import('@/lib/oauth-connect');
+      const result = await buildOAuthConnectUrl('tumblr', 'https://app.example/api/tumblr-connect/callback');
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toContain('TUMBLR_CLIENT_ID / TUMBLR_CLIENT_SECRET');
+      vi.unstubAllEnvs();
+    },
+  );
 });
 
 describe('buildOAuthConnectUrl — facebook', () => {

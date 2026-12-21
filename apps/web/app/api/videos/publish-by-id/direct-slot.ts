@@ -3,30 +3,17 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isTitleProvider } from '@/lib/contracts/providers';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { PublishPlanError } from '@/lib/publisher/plan';
+import { PublishPlanError, loadPlanAccountLimits } from '@/lib/publisher/plan';
+import { validatePublishExistingPlan } from '@/app/api/media/publish-existing/plan-validation';
 import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
 import type { PublishUploadedInput } from '@/lib/videos/publish-uploaded';
-import {
-  VideoUploadError,
-  assertUploadFitsProviders,
-  loadOwnedUpload,
-  rejectIfExpired,
-  verifyStoredUpload,
-  type VideoUploadRow,
-  type VideoUploadStorage,
-  type VideoUploadStore,
-} from '@/lib/videos/signed-upload';
+import { VideoUploadError, assertUploadFitsProviders, loadOwnedUpload, rejectIfExpired, verifyStoredUpload, type VideoUploadRow, type VideoUploadStorage, type VideoUploadStore } from '@/lib/videos/signed-upload';
 import { scheduleAccountColumns } from '@/app/api/media/publish-existing/account-columns';
 import { violatedConstraint } from '@/app/api/media/publish-existing/constraint-violations';
-import { validatePublishExistingPlan } from '@/app/api/media/publish-existing/plan-validation';
-import {
-  loadMastodonAccountLimits,
-  validateMastodonMediaLimitsForAccounts,
-  type MastodonLimitsByAccount,
-} from '@/lib/publisher/mastodon-limits';
+import { loadMastodonAccountLimits, validateMastodonMediaLimitsForAccounts, type MastodonLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { buildSlotRows } from '@/app/api/media/publish-existing/slot-rows';
 
 export interface DirectSlotDeps {
@@ -68,18 +55,26 @@ function accountRecord(provider: SocialProvider, accountIds: string[]): Record<S
   return Object.fromEntries(SOCIAL_PROVIDERS.map((name) => [name, name === provider ? accountIds : []])) as Record<SocialProvider, string[]>;
 }
 
-function validateDirectPlan(
+async function validateDirectPlan(
+  deps: DirectSlotDeps,
   userId: string,
   input: PublishUploadedInput,
   text: { title: string | null; description: string },
+  row: VideoUploadRow,
   mastodonAccountLimits?: MastodonLimitsByAccount,
-): void {
+): Promise<void> {
+  const accountIds = accountRecord(input.provider, input.accountIds);
   try {
+    const accountLimits = await loadPlanAccountLimits(deps.supabase, userId, {
+      providers: [input.provider],
+      accountIds,
+    });
     validatePublishExistingPlan({
       userId,
       personaId: input.personaId,
       providers: [input.provider],
-      accountIds: accountRecord(input.provider, input.accountIds),
+      accountIds,
+      accountLimits,
       pinterestBoardId: input.boardId?.trim() ? input.boardId.trim() : null,
       title: text.title ?? '',
       description: text.description,
@@ -87,6 +82,8 @@ function validateDirectPlan(
       youtubePrivacy: input.provider === 'youtube' ? (input.privacyStatus ?? null) : null,
       mediaKind: 'upload',
       mediaRef: input.uploadId,
+      mediaContentType: row.detected_content_type ?? row.declared_content_type ?? null,
+      mediaSizeBytes: row.size_bytes,
       requireMedia: true,
       ...(mastodonAccountLimits === undefined ? {} : { mastodonAccountLimits }),
     });
@@ -220,10 +217,10 @@ export async function queueDirectPublish(
       throw error;
     }
   }
-  validateDirectPlan(userId, input, text, mastodonAccountLimits);
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);
   validateDirectMedia(input, row, mastodonAccountLimits);
+  await validateDirectPlan(deps, userId, input, text, row, mastodonAccountLimits);
   if (input.provider === 'wordpress') {
     try {
       await assertWordpressAccountConstraints(

@@ -82,14 +82,7 @@ import { logger } from '@/lib/logger';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import {
-  VideoUploadError,
-  assertUploadFitsProviders,
-  claimUploadForPublish,
-  createSupabaseVideoUploadStore,
-  type VideoUploadContentType,
-  type VideoUploadRow,
-} from '@/lib/videos/signed-upload';
+import { VideoUploadError, assertUploadFitsProviders, claimUploadForPublish, createSupabaseVideoUploadStore, type VideoUploadContentType, type VideoUploadRow } from '@/lib/videos/signed-upload';
 import { dispatchPublish } from '@/lib/videos/publish-uploaded';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { putR2Object } from '@/lib/storage/r2-objects';
@@ -148,6 +141,8 @@ interface FakeConfig {
   ledgerClaimError?: unknown;
   socialErrorAt?: number;
   socialError?: unknown;
+  accountLimitsErrorAt?: number;
+  accountLimitsError?: unknown;
 }
 
 function insertedSlotRows(
@@ -162,26 +157,32 @@ function insertedSlotRows(
   return { data, error: config.slotInsertError ?? null };
 }
 
-function socialAccountsRead(
+function scalarRead(table: string, config: FakeConfig, scheduleInsertAttempts: number): { data: unknown; error: unknown } | null {
+  if (table !== 'schedules') return null;
+  const visible = !config.raceWinner || scheduleInsertAttempts > 0;
+  return { data: visible ? (config.existingSchedule ?? null) : null, error: null };
+}
+
+function resolveSocialAccountsRead(
   config: FakeConfig,
-  state: { socialLimitReads: number },
+  state: { socialLimitReads: number; accountLimitsReads: number },
   selectedColumns: string[] | null,
 ): { data: unknown; error: unknown } {
   if (!selectedColumns?.includes('account_metadata')) {
     return { data: config.socialRows ?? [], error: null };
   }
   state.socialLimitReads += 1;
+  state.accountLimitsReads += 1;
   if (state.socialLimitReads === config.socialErrorAt) {
     return { data: null, error: config.socialError ?? { message: 'social accounts read failed' } };
+  }
+  if (state.accountLimitsReads === config.accountLimitsErrorAt) {
+    return { data: null, error: config.accountLimitsError };
   }
   return { data: config.socialRows ?? [], error: null };
 }
 
-function scalarRead(table: string, config: FakeConfig, scheduleInsertAttempts: number): { data: unknown; error: unknown } | null {
-  if (table !== 'schedules') return null;
-  const visible = !config.raceWinner || scheduleInsertAttempts > 0;
-  return { data: visible ? (config.existingSchedule ?? null) : null, error: null };
-}
+let currentUploadRow: Record<string, unknown> | null = null;
 
 function fakeSupabase(config: FakeConfig = {}) {
   const insertedSchedules: Record<string, unknown>[] = [];
@@ -190,7 +191,7 @@ function fakeSupabase(config: FakeConfig = {}) {
   const removedPaths: string[] = [];
   const uploadedPaths: string[] = [];
   let scheduleInsertAttempts = 0;
-  const socialReadState = { socialLimitReads: 0 };
+  const socialReadState = { socialLimitReads: 0, accountLimitsReads: 0 };
   const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
   const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
     rpcCalls.push({ fn, args });
@@ -216,6 +217,7 @@ function fakeSupabase(config: FakeConfig = {}) {
     private liveUploadRead = false;
     private thumbnailRead = false;
     private selectedColumns: string[] | null = null;
+    private filters: Array<[string, unknown]> = [];
 
     constructor(table: string) {
       this.table = table;
@@ -227,8 +229,9 @@ function fakeSupabase(config: FakeConfig = {}) {
       return this;
     }
 
-    eq(column?: string): this {
+    eq(column?: string, value?: unknown): this {
       if (column === 'thumbnail_upload_id') this.thumbnailRead = true;
+      if (column !== undefined) this.filters.push([column, value]);
       return this;
     }
 
@@ -270,6 +273,11 @@ function fakeSupabase(config: FakeConfig = {}) {
     }
 
     async maybeSingle(): Promise<{ data: unknown; error: unknown }> {
+      if (this.table === 'video_uploads') {
+        if (currentUploadRow === null) return { data: null, error: null };
+        const matches = this.filters.every(([column, value]) => currentUploadRow?.[column] === value);
+        return { data: matches ? currentUploadRow : null, error: null };
+      }
       if (this.table === 'personas') {
         const next = config.personaReads?.shift();
         if (next !== undefined) return next;
@@ -298,7 +306,7 @@ function fakeSupabase(config: FakeConfig = {}) {
       } else if (this.table === 'scheduled_posts') {
         result = { data: config.existingSlots ?? [], error: null };
       } else if (this.table === 'social_accounts') {
-        result = socialAccountsRead(config, socialReadState, this.selectedColumns);
+        result = resolveSocialAccountsRead(config, socialReadState, this.selectedColumns);
       } else if (this.table === 'personas') {
         result = { data: config.personaRows ?? [], error: null };
       } else if (this.table === 'persona_default_accounts') {
@@ -335,6 +343,7 @@ function mockUploadStore(config: FakeConfig): {
   store: { getUpload: ReturnType<typeof vi.fn>; updateUpload: ReturnType<typeof vi.fn> };
   storage: { open: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
 } {
+  currentUploadRow = config.uploadRow ?? null;
   const store = {
     getUpload: vi.fn(async () => config.uploadRow ?? null),
     updateUpload: vi.fn(async (_id: string, _expected: string, _patch: Record<string, unknown>) => {
@@ -456,9 +465,6 @@ describe('POST /api/media/publish-existing', () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const imageRow = uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' });
     mockUploadStore({ uploadRow: imageRow });
-    vi.mocked(assertUploadFitsProviders).mockImplementationOnce(() => {
-      throw new VideoUploadError('This upload is an image: rumble publishes video only.', 400, 'IMAGE_PROVIDER_UNSUPPORTED');
-    });
 
     const response = await POST(
       jsonRequest({
@@ -470,7 +476,7 @@ describe('POST /api/media/publish-existing', () => {
     );
     expect(response.status).toBe(400);
     expect((await response.json()).code).toBe('IMAGE_PROVIDER_UNSUPPORTED');
-    expect(vi.mocked(assertUploadFitsProviders)).toHaveBeenCalledWith(imageRow, ['rumble']);
+    expect(vi.mocked(assertUploadFitsProviders)).not.toHaveBeenCalled();
     expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
   });
@@ -1834,13 +1840,27 @@ describe('POST /api/media/publish-existing', () => {
       expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
     });
 
-    it('releases the claims as failed when the media cannot be verified', async () => {
+    it('answers 404 before claiming the ledger when the upload cannot be verified', async () => {
       const client = fakeSupabase({ socialRows: socialRows() });
       vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
       mockUploadStore({ uploadRow: null });
 
       const response = await POST(jsonRequest(asapUploadBody()));
       expect(response.status).toBe(404);
+      expect(client.__rpcCalls).toHaveLength(0);
+    });
+
+    it('releases the claims as failed when loading account limits throws during context plan validation', async () => {
+      const client = fakeSupabase({
+        socialRows: socialRows(),
+        accountLimitsErrorAt: 3,
+        accountLimitsError: { message: 'limits down' },
+      });
+      vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+      mockUploadStore({ uploadRow: uploadRow() });
+
+      const response = await POST(jsonRequest(asapUploadBody()));
+      expect(response.status).toBe(500);
       const records = client.__rpcCalls.filter((call) => call.fn === 'record_publish_ledger');
       expect(records).toHaveLength(2);
       expect(records.every((call) => call.args.p_status === 'failed')).toBe(true);

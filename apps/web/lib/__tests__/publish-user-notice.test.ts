@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  mergeBySlotAt,
-  noticesFromOutcomes,
-  presentPublishRow,
-  providerLabel,
-  PUBLISHING_OUTCOME_OR_FILTER,
-  USER_NOTICE_OUTCOME_FILTER,
-} from '../publish-user-notice';
+import { mergeBySlotAt, noticesFromOutcomes, presentPublishRow, providerLabel, PUBLISHING_OUTCOME_OR_FILTER, USER_NOTICE_OUTCOME_FILTER } from '../publish-user-notice';
 
 const EMAIL = 'Bluesky did not publish because the email on this account is not verified. This is a problem with your account. Only you can fix it: verify the email on Bluesky.';
 
@@ -52,6 +45,61 @@ describe('noticesFromOutcomes', () => {
     ]);
     expect(providerFailures).toEqual([
       { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: true, notice },
+    ]);
+  });
+
+  it('surfaces a parked Tumblr publish_unknown outcome as a user notice while retrying others', () => {
+    const notice =
+      'Tumblr may already have published this post, but the publish record was lost. ' +
+      'Check Tumblr before posting it again: this slot will not retry on its own.';
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'tumblr', accountId: 'blog-1', status: 'failed', code: 'publish_unknown', requiresUser: true, notice },
+      { provider: 'youtube', accountId: 'yt-1', status: 'retrying', code: 'transient', requiresUser: false, notice: '' },
+    ]);
+    expect(userNotices).toEqual([
+      { provider: 'tumblr', accountId: 'blog-1', code: 'publish_unknown', requiresUser: true, notice },
+    ]);
+    expect(providerFailures).toEqual([
+      expect.objectContaining({
+        provider: 'tumblr',
+        accountId: 'blog-1',
+        code: 'publish_unknown',
+        status: 'failed',
+        requiresUser: true,
+        notice,
+      }),
+    ]);
+  });
+
+  it('presents the localized Tumblr upload-limit notice while retrying and after exhaustion', () => {
+    const waiting = noticesFromOutcomes([
+      { provider: 'tumblr', accountId: 'blog-1', status: 'retrying', code: 'upload_limit', requiresUser: false, notice: 'raw remote' },
+    ]);
+    expect(waiting.userNotices).toEqual([]);
+    expect(waiting.providerFailures[0]?.notice).toBe(
+      'Tumblr did not publish because the account hit an upload or rate limit. This usually clears on its own.',
+    );
+    const exhausted = noticesFromOutcomes([
+      { provider: 'tumblr', accountId: 'blog-1', status: 'failed', code: 'upload_limit', requiresUser: false, notice: 'raw remote' },
+    ]);
+    expect(exhausted.providerFailures[0]?.notice).toBe(
+      'Tumblr did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.',
+    );
+    const presented = presentPublishRow({
+      id: 'slot-tumblr',
+      status: 'publishing',
+      publish_outcomes: [
+        { provider: 'tumblr', accountId: 'blog-1', status: 'retrying', code: 'upload_limit', requiresUser: false, notice: null },
+      ],
+    });
+    expect(presented.providerFailures).toEqual([
+      expect.objectContaining({
+        provider: 'tumblr',
+        accountId: 'blog-1',
+        code: 'upload_limit',
+        status: 'retrying',
+        notice: expect.stringContaining('Tumblr did not publish'),
+      }),
     ]);
   });
 
@@ -436,6 +484,8 @@ describe('providerLabel', () => {
   it('uses the shared provider labels and falls back to the raw name', () => {
     expect(providerLabel('linkedin')).toBe('LinkedIn');
     expect(providerLabel('mastodon')).toBe('Mastodon');
+    expect(providerLabel('tumblr')).toBe('Tumblr');
+    expect(providerLabel('mastodon')).toBe('mastodon');
   });
 });
 

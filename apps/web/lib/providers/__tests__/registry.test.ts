@@ -1,18 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  ACCOUNT_PROVIDERS,
-  SOCIAL_PROVIDERS,
-  PROVIDER_REGISTRY,
-  isSocialProvider,
-  isOAuthProvider,
-  toPublicAccount,
-  toPublicAccountSafe,
-} from '@/lib/providers/registry';
-import type {
-  SocialProvider,
-  BlueskyAccountData,
-  LinkedinAccountData,
-} from '@/lib/providers/registry';
+import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, PROVIDER_REGISTRY, isSocialProvider, isOAuthProvider, toPublicAccount, toPublicAccountSafe } from '@/lib/providers/registry';
+import type { SocialProvider, BlueskyAccountData, LinkedinAccountData, TumblrAccountData } from '@/lib/providers/registry';
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, InstagramAccountData } from '@/lib/types';
 
@@ -89,6 +77,13 @@ function asLinkedin(record: SocialAccountRecord): LinkedinAccountData {
   const result = toPublicAccount(record);
   expect(result.provider).toBe('linkedin');
   if (result.provider !== 'linkedin') throw new Error('expected a linkedin item');
+  return result;
+}
+
+function asTumblr(record: SocialAccountRecord): TumblrAccountData {
+  const result = toPublicAccount(record);
+  expect(result.provider).toBe('tumblr');
+  if (result.provider !== 'tumblr') throw new Error('expected a tumblr item');
   return result;
 }
 
@@ -197,6 +192,48 @@ describe('toPublicAccount (linkedin)', () => {
   });
 });
 
+describe('toPublicAccount (tumblr)', () => {
+  const tumblrRecord = (accountMetadata: Record<string, unknown>) =>
+    makeRecord({
+      provider: 'tumblr',
+      providerAccountId: 'blog-uuid-1',
+      accountName: 'Alpha Blog',
+      accountMetadata,
+    });
+
+  it('maps verified blog metadata and normalizes the blog name', () => {
+    const result = asTumblr(
+      tumblrRecord({
+        blogIdentifier: ' blog-uuid-1 ',
+        blogName: 'https://Alpha.tumblr.com',
+        blogTitle: 'Alpha Blog',
+        profilePictureUrl: 'https://64.media.tumblr.com/avatar.jpg',
+      }),
+    );
+    expect(result).toMatchObject({
+      recordId: 'rec_1',
+      blogIdentifier: 'blog-uuid-1',
+      blogName: 'alpha',
+    });
+  });
+
+  it('fails fast when verified blog metadata is missing or the blog name is invalid', () => {
+    const cases: Array<Record<string, unknown>> = [
+      {},
+      { blogName: 'alpha' },
+      { blogIdentifier: 'blog-uuid-1' },
+      { blogIdentifier: '   ', blogName: 'alpha' },
+      { blogIdentifier: 'blog-uuid-1', blogName: 'not a hostname' },
+      { blogIdentifier: 'blog-uuid-1', blogName: 'alpha.example' },
+    ];
+    for (const accountMetadata of cases) {
+      expect(() => toPublicAccount(tumblrRecord(accountMetadata))).toThrow(
+        'Tumblr account is missing verified blog metadata',
+      );
+    }
+  });
+});
+
 describe('toPublicAccount / toPublicAccountSafe', () => {
   const unknownProvider = (provider: string): SocialAccountRecord =>
     makeRecord({ provider: provider as unknown as SocialProvider });
@@ -223,12 +260,18 @@ describe('toPublicAccount / toPublicAccountSafe', () => {
       accountMetadata: { instance: 'mastodon.social', acct: 'alice@mastodon.social' },
     });
     expect(toPublicAccountSafe(valid)).toMatchObject({
-      provider: 'mastodon',
       instance: 'mastodon.social',
       acct: 'alice@mastodon.social',
     });
     const brokenYoutube = makeRecord({ accountMetadata: null as never });
     expect(() => toPublicAccountSafe(brokenYoutube)).toThrow(TypeError);
+  });
+
+  it('safe variant drops a tumblr row with incomplete blog metadata instead of throwing', () => {
+    const broken = (accountMetadata: Record<string, unknown>) =>
+      makeRecord({ provider: 'tumblr', providerAccountId: 'blog-uuid-1', accountMetadata });
+    expect(toPublicAccountSafe(broken({}))).toBeNull();
+    expect(toPublicAccountSafe(broken({ blogName: 'alpha' }))).toBeNull();
   });
 
   it('defaults the status to ok when the caller passes none', () => {

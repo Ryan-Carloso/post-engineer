@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   loadPersonaBoundAccounts,
+  planMediaFromFields,
   publishScheduleFromRow,
   validateRequiredPublishFields,
   validateStoredPublishSlot,
@@ -18,7 +19,7 @@ const slot = {
   title: 'Porto in one minute',
   description: 'A short guide to Porto',
   media_kind: 'upload',
-  media_ref: 'upload-1',
+  media_ref: '22222222-2222-4222-8222-222222222222',
   youtube_tags: null,
   youtube_privacy: null,
 };
@@ -32,13 +33,40 @@ const scheduleRow = {
   pinterest_board_id: null,
 };
 
-function boundClient(rows: unknown[], error: unknown = null): SupabaseClient {
-  const chain = {
-    select: () => chain,
-    eq: async () => ({ data: rows, error }),
+const UPLOAD_FACTS = { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 12 };
+
+function boundClient(
+  rows: unknown[],
+  error: unknown = null,
+  uploadFacts: Record<string, unknown> | null = UPLOAD_FACTS,
+): SupabaseClient {
+  const chainFor = (table: string) => {
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      in: async () => ({ data: rows, error }),
+      maybeSingle: async () => ({
+        data: table === 'video_uploads' ? uploadFacts : null,
+        error,
+      }),
+      then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve({ data: rows, error }).then(resolve, reject),
+    };
+    return chain;
   };
-  return { from: () => chain } as unknown as SupabaseClient;
+  return { from: (table: string) => chainFor(table) } as unknown as SupabaseClient;
 }
+
+describe('planMediaFromFields', () => {
+  it('keeps an unrecognised media kind visible to media validation instead of skipping it', () => {
+    expect(
+      planMediaFromFields({ mediaKind: 'hologram', mediaRef: 'ref-1', mediaContentType: null, mediaSizeBytes: 12 }),
+    ).toEqual({ kind: null, contentType: null, sizeBytes: 12 });
+    expect(
+      planMediaFromFields({ mediaKind: null, mediaRef: null, mediaContentType: null, mediaSizeBytes: null }),
+    ).toBeNull();
+  });
+});
 
 function wordpressClient(rows: unknown[], error: unknown = null): SupabaseClient {
   const chain = {
@@ -146,9 +174,66 @@ describe('validateRequiredPublishFields', () => {
         boundAccounts: { youtube: ['yt-1'] },
         mediaKind: 'upload',
         mediaRef: 'upload-1',
+        mediaContentType: 'video/mp4',
+        mediaSizeBytes: 12,
         requireMedia: true,
       }),
     ).not.toThrow();
+  });
+
+  it('accepts a video-kind slot without a stored content type', () => {
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: makeSchedule(),
+        title: 'Porto in one minute',
+        description: 'A short guide',
+        boundAccounts: { youtube: ['yt-1'] },
+        mediaKind: 'video',
+        mediaRef: 'legacy/path.mp4',
+        mediaContentType: null,
+        mediaSizeBytes: null,
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects upload media without a content type', () => {
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: makeSchedule(),
+        title: 'Porto in one minute',
+        description: 'A short guide',
+        boundAccounts: { youtube: ['yt-1'] },
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        mediaContentType: null,
+        mediaSizeBytes: 12,
+        requireMedia: true,
+      }),
+    ).toThrow('youtube publish media is missing its kind or content type');
+  });
+
+  it('accepts legacy upload media whose size is unknown while still enforcing known sizes', () => {
+    const base = {
+      schedule: makeSchedule(),
+      title: 'Porto in one minute',
+      description: 'A short guide',
+      boundAccounts: { youtube: ['yt-1'] },
+      mediaKind: 'upload',
+      mediaRef: 'upload-1',
+      mediaContentType: 'video/mp4',
+      requireMedia: true,
+    };
+    expect(() => validateRequiredPublishFields({ ...base, mediaSizeBytes: null })).not.toThrow();
+    expect(() => validateRequiredPublishFields({ ...base, mediaSizeBytes: 0 })).toThrow(
+      'youtube publish media size is invalid',
+    );
+    expect(() =>
+      validateRequiredPublishFields({
+        ...base,
+        mediaSizeBytes: 11,
+        accountLimits: { 'youtube:yt-1': { maxTextChars: null, maxImageBytes: 1024, maxVideoBytes: 10 } },
+      }),
+    ).toThrow(/exceeds the .* MB limit for account yt-1/);
   });
 });
 
@@ -168,6 +253,36 @@ describe('validateStoredPublishSlot', () => {
 
   it('accepts a complete stored slot', async () => {
     await expect(validateStoredPublishSlot(boundClient([]), slot, scheduleRow)).resolves.toBeUndefined();
+  });
+
+  it('accepts a legacy stored upload slot whose row has no size or detected content type', async () => {
+    const legacyFacts = { declared_content_type: 'video/mp4', detected_content_type: '', size_bytes: null };
+    await expect(
+      validateStoredPublishSlot(boundClient([], null, legacyFacts), slot, scheduleRow),
+    ).resolves.toBeUndefined();
+  });
+
+  it('accepts a legacy stored upload slot with a path reference and a stored content type', async () => {
+    await expect(
+      validateStoredPublishSlot(
+        boundClient([], null, null),
+        { ...slot, media_ref: 'e2e-native/slot-1.mp4', media_content_type: 'video/mp4' },
+        scheduleRow,
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('rejects a stored upload slot whose upload facts are missing', async () => {
+    await expect(validateStoredPublishSlot(boundClient([], null, null), slot, scheduleRow)).rejects.toThrow(
+      'slot upload media facts are missing',
+    );
+    await expect(
+      validateStoredPublishSlot(
+        boundClient([], null, { declared_content_type: null, detected_content_type: null, size_bytes: null }),
+        slot,
+        scheduleRow,
+      ),
+    ).rejects.toThrow();
   });
 
   it('reads the real stored image size before checking WordPress limits', async () => {

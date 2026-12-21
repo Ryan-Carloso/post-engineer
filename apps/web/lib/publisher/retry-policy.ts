@@ -1,10 +1,4 @@
-import {
-  MAX_PUBLISH_ATTEMPTS,
-  PUBLISH_RETRY_DELAY_SECONDS,
-  UPLOAD_LIMIT_RETRY_DELAY_SECONDS,
-} from '@/lib/publisher/constants';
-
-const MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
+import { MAX_PUBLISH_ATTEMPTS, MAX_RETRY_AFTER_SECONDS, PUBLISH_RETRY_DELAY_SECONDS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
 
 const USER_CODES: readonly string[] = [
   'email_not_verified',
@@ -48,9 +42,25 @@ export type PublishRetryDecision =
   | { action: 'backoff' | 'later'; delaySeconds: number; code: string; requiresUser: false; exhausted: false }
   | { action: 'fail'; delaySeconds: null; code: string; requiresUser: boolean; exhausted: boolean };
 
-function retryDelay(disposition: FailureDisposition, attempts: number): number | null {
-  if (disposition.retry === 'later') return delayAt(UPLOAD_LIMIT_RETRY_DELAY_SECONDS, attempts);
-  return delayAt(PUBLISH_RETRY_DELAY_SECONDS, attempts);
+function retryDelay(
+  disposition: FailureDisposition,
+  attempts: number,
+  retryAfterSeconds: number | undefined,
+): number | null {
+  if (disposition.retry === 'later') {
+    const delay = delayAt(UPLOAD_LIMIT_RETRY_DELAY_SECONDS, attempts);
+    if (delay === null) return null;
+    if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
+      return delay;
+    }
+    return Math.max(delay, Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS));
+  }
+  const delay = delayAt(PUBLISH_RETRY_DELAY_SECONDS, attempts);
+  if (delay === null) return null;
+  if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
+    return delay;
+  }
+  return Math.max(delay, Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS));
 }
 
 export function decidePublishRetry(
@@ -68,22 +78,17 @@ export function decidePublishRetry(
       exhausted: false,
     };
   }
-  const delay = retryDelay(disposition, attempts);
+  const delay = retryDelay(disposition, attempts, retryAfterSeconds ?? undefined);
   if (delay === null) {
     const code = disposition.retry === 'later' ? 'upload_limit' : 'retries_exhausted';
     return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };
   }
-  const retryAfter =
-    typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
-      ? Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS)
-      : null;
-  const delaySeconds = retryAfter !== null && retryAfter > delay ? retryAfter : delay;
   return {
     action: disposition.retry === 'later' ? 'later' : 'backoff',
-    delaySeconds,
-    code: disposition.code,
+    delaySeconds: delay,
     requiresUser: false,
     exhausted: false,
+    code: disposition.code,
   };
 }
 

@@ -118,6 +118,10 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
+        hostname: '**.media.tumblr.com',
+      },
+      {
+        protocol: 'https',
         hostname: 'blogger.googleusercontent.com',
       },
       {

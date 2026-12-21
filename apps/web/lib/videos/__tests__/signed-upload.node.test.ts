@@ -1,18 +1,6 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
-import {
-  MAX_VIDEO_UPLOAD_BYTES,
-  VideoUploadError,
-  claimUploadForPublish,
-  completeVideoUpload,
-  expireVideoUpload,
-  mintVideoUpload,
-  parseMintBody,
-  sweepExpiredVideoUploads,
-  type VideoUploadRow,
-  type VideoUploadStorage,
-  type VideoUploadStore,
-} from '../signed-upload';
+import { MAX_VIDEO_UPLOAD_BYTES, VideoUploadError, claimUploadForPublish, completeVideoUpload, expireVideoUpload, mintVideoUpload, parseMintBody, sweepExpiredVideoUploads, type VideoUploadRow, type VideoUploadStorage, type VideoUploadStore } from '../signed-upload';
 
 const NOW = new Date('2026-11-12T00:00:00.000Z');
 const USER = 'user-uuid-1';
@@ -484,7 +472,7 @@ describe('image uploads', () => {
     await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram', 'rumble'])).rejects.toMatchObject({
       status: 400,
       code: 'IMAGE_PROVIDER_UNSUPPORTED',
-      message: 'This upload is an image: rumble publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, ghost, wordpress, mastodon.',
+      message: 'This upload is an image: rumble publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon.',
     });
     expect(store.rows.get('upload-1')?.status).toBe('ready');
     expect(storage.removed).toEqual([]);

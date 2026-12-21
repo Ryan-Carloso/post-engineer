@@ -1,8 +1,4 @@
-import {
-  DIRECT_CONNECT_PROVIDERS,
-  OAUTH_CONNECT_PROVIDERS,
-  SOCIAL_PROVIDERS,
-} from '@/lib/contracts/providers';
+import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import type { DocPage } from '../types';
 
 export const integrationsGuide: DocPage = {

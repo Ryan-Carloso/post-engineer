@@ -41,6 +41,24 @@ describe('decidePublishRetry', () => {
     });
   });
 
+  it('waits for the provider Retry-After on an upload limit when it is later than the scheduled delay', () => {
+    expect(decidePublishRetry('upload_limit', 1, 90_000)).toMatchObject({
+      action: 'later',
+      delaySeconds: 90_000,
+      code: 'upload_limit',
+    });
+    expect(decidePublishRetry('upload_limit', 1, 200_000).delaySeconds).toBe(25 * 60 * 60);
+    expect(decidePublishRetry('upload_limit', 1, 30_000).delaySeconds).toBe(30_000);
+    expect(decidePublishRetry('upload_limit', 1, 60).delaySeconds).toBe(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0]);
+    expect(decidePublishRetry('upload_limit', 1, UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0] + 0.5).delaySeconds).toBe(
+      UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0] + 1,
+    );
+    for (const invalid of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(decidePublishRetry('upload_limit', 1, invalid).delaySeconds).toBe(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0]);
+    }
+    expect(decidePublishRetry('upload_limit', MAX_PUBLISH_ATTEMPTS, 90_000).action).toBe('fail');
+  });
+
   it('honors a positive Retry-After and still stops at the attempt cap', () => {
     expect(decidePublishRetry('transient', 1, 90)).toEqual({
       action: 'backoff',
@@ -68,10 +86,10 @@ describe('decidePublishRetry', () => {
     });
   });
 
-  it('clamps a provider Retry-After to one day and ignores a negative one', () => {
+  it('clamps a provider Retry-After to the cap and ignores a negative one', () => {
     expect(decidePublishRetry('transient', 1, 365 * 24 * 60 * 60)).toMatchObject({
       action: 'backoff',
-      delaySeconds: 24 * 60 * 60,
+      delaySeconds: 25 * 60 * 60,
     });
     expect(decidePublishRetry('transient', 1, 3600)).toMatchObject({ delaySeconds: 3600 });
     expect(decidePublishRetry('transient', 1, -5)).toMatchObject({ delaySeconds: 30 });
@@ -144,10 +162,10 @@ describe('decidePublishRetry', () => {
     expect(decidePublishRetry('transient', 1, 5).delaySeconds).toBe(30);
   });
 
-  it('waits for the Retry-After delay on an upload limit, capped at a day and never less than the scheduled backoff', () => {
+  it('waits for the Retry-After delay on an upload limit, capped and never less than the scheduled backoff', () => {
     expect(decidePublishRetry('upload_limit', 1, 25 * 60 * 60)).toMatchObject({
       action: 'later',
-      delaySeconds: 24 * 60 * 60,
+      delaySeconds: 25 * 60 * 60,
       code: 'upload_limit',
     });
     expect(decidePublishRetry('upload_limit', 2, 30000)).toMatchObject({

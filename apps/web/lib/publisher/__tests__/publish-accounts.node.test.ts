@@ -865,7 +865,7 @@ describe('publishSlotAccounts with Mastodon', () => {
     expect(result.outcomes[0]).toMatchObject({
       status: 'retrying',
       code: 'upload_limit',
-      retryAt: '2026-11-28T12:00:00.000Z',
+      retryAt: '2026-11-28T13:00:00.000Z',
       retryAfterSeconds: 30 * 60 * 60,
     });
     expect(result.outcomes[0]?.detail).not.toContain('SECRET123');

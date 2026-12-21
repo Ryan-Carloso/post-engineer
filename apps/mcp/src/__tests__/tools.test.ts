@@ -11,17 +11,7 @@ vi.mock('../analytics.js', () => ({
     return handler(args);
   },
 }));
-import {
-  handleCreatePersona,
-  handleUpdatePersona,
-  handleListSocialAccounts,
-  handleListSchedules,
-  handleCancelSchedule,
-  handleConnectAccount,
-  ListPostsSchema,
-  CreatePersonaSchema,
-  UpdatePersonaSchema,
-} from '../tools.js';
+import { handleCreatePersona, handleUpdatePersona, handleListSocialAccounts, handleListSchedules, handleCancelSchedule, handleConnectAccount, ListPostsSchema, CreatePersonaSchema, UpdatePersonaSchema } from '../tools.js';
 import type { ResponseOf } from '../contracts/endpoint.js';
 import { cancelToken } from '../schedule-cancel.js';
 
@@ -33,19 +23,11 @@ const CANCEL_PREVIEW: ResponseOf<typeof import('../contracts/schedule.js').getCa
   postsTotal: 1,
 };
 const CANCEL_TOKEN = cancelToken('sched-1', CANCEL_PREVIEW);
-import {
-  cancelSchedule as cancelScheduleContract,
-  getSlot as getSlotContract,
-  listPosts as listPostsContract,
-  listSchedules as listSchedulesContract,
-} from '../contracts/schedule.js';
+import { cancelSchedule as cancelScheduleContract, getSlot as getSlotContract, listPosts as listPostsContract, listSchedules as listSchedulesContract } from '../contracts/schedule.js';
 
 import { handleListPosts } from '../tools-posts.js';
 import { listPostsInRange } from '../client-posts.js';
-import {
-  handleGetPersonaPublishingAccounts,
-  handleSetPersonaPublishingAccounts,
-} from '../tools-publishing-accounts.js';
+import { handleGetPersonaPublishingAccounts, handleSetPersonaPublishingAccounts } from '../tools-publishing-accounts.js';
 import type { PostEngineerClient } from '../client.js';
 import type { McpToolResponse } from '../tools.js';
 
@@ -71,7 +53,7 @@ const FULL_SCHEDULE_ROW: ResponseOf<typeof listSchedulesContract>['schedules'][n
   rumble_account_ids: [],
   fanvue_account_ids: [],
   telegram_account_ids: [],
-  ghost_account_ids: [],
+  tumblr_account_ids: [], ghost_account_ids: [],
   wordpress_account_ids: [],
   blogger_account_ids: [],
   mastodon_account_ids: [],
@@ -135,7 +117,7 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     rumbleAccountIds: [],
     fanvueAccountIds: [],
     telegramAccountIds: [],
-    ghostAccountIds: [],
+    tumblrAccountIds: [], ghostAccountIds: [],
     wordpressAccountIds: [],
     bloggerAccountIds: [],
     mastodonAccountIds: [],
@@ -242,7 +224,7 @@ describe('MCP Tool Handlers', () => {
   it('handleGetPersonaPublishingAccounts returns the persona defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [], blogger: [] , mastodon: [] },
+      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [] , mastodon: [] },
     });
 
     const response = await handleGetPersonaPublishingAccounts(mockClient, { personaId: 'p-1' });
@@ -258,7 +240,7 @@ describe('MCP Tool Handlers', () => {
   it('handleSetPersonaPublishingAccounts replaces the defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [], blogger: [] , mastodon: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [] , mastodon: [] },
     });
 
     const response = await handleSetPersonaPublishingAccounts(mockClient, {

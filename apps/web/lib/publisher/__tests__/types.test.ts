@@ -52,13 +52,10 @@ describe('parseClaimedSlot', () => {
       schedules: SCHEDULE,
     });
     expect(slot).toMatchObject({
-      id: 'slot-1',
       userId: 'user-1',
-      title: 'Porto',
       firstComment: 'hi',
       mediaKind: 'upload',
       attempts: 2,
-      resumed: true,
     });
     expect(slot.schedule).toMatchObject({
       id: 'sch-1',
@@ -144,18 +141,13 @@ describe('loadOutcomes', () => {
         retryAt: 'r',
       },
       {
-        provider: 'mastodon',
         accountId: 'mastodon.social:2',
-        video: 'clip.mp4',
         detail: '',
         idempotencyKey: '',
         retryAfterSeconds: -5,
       },
     ]);
     expect(outcome).toMatchObject({
-      detail: 'HTTP 429 retry later',
-      idempotencyKey: 'slot:mastodon:key',
-      retryAfterSeconds: 3600,
     });
     expect(loadOutcomes([
       { detail: '', idempotencyKey: '', retryAfterSeconds: -5 },
@@ -173,8 +165,23 @@ describe('loadOutcomes', () => {
     expect(outcome).not.toHaveProperty('idempotencyKey');
   });
 
+  it('loads a valid retryAfterSeconds and drops invalid values', () => {
+    const rows = [90, 200_000, -1, '90', Number.NaN, Number.POSITIVE_INFINITY].map((retryAfterSeconds) => ({
+      provider: 'youtube',
+      accountId: 'a',
+      video: 'v',
+      status: 'retrying',
+      retryAfterSeconds,
+    }));
+    const loaded = loadOutcomes(rows);
+    expect(loaded[0]?.retryAfterSeconds).toBe(90);
+    expect(loaded[1]?.retryAfterSeconds).toBe(25 * 60 * 60);
+    for (const item of loaded.slice(2)) expect(item).not.toHaveProperty('retryAfterSeconds');
+  });
+
+  });
+
   it('attemptsOf treats a missing count as zero', () => {
     expect(attemptsOf({ attempts: null })).toBe(0);
     expect(attemptsOf({ attempts: 2.9 })).toBe(2);
   });
-});

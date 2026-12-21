@@ -136,7 +136,7 @@ describe('getSlotPost', () => {
       'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at'
     );
     expect(chains['schedules'].select).toHaveBeenCalledWith(
-      'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, timezone, publish_mode'
+      'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, tumblr_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, timezone, publish_mode'
     );
     expect(detail?.slot.status).toBe('ready');
     expect(detail?.schedule.publishMode).toBe('scheduled');
@@ -161,8 +161,6 @@ describe('getSlotPost', () => {
     expect(chains['post_thumbnail_tags'].in).toHaveBeenCalledWith('scheduled_post_id', ['slot-1']);
 
     const failing = mockSupabase({
-      scheduled_posts: { data: SLOT_ROW, error: null },
-      schedules: { data: SCHEDULE_ROW, error: null },
       post_thumbnail_tags: { data: null, error: { code: '57014', message: 'timeout' } },
     });
     const fallback = await getSlotPost(failing.supabase, 'slot-1', 'user-1', null);
@@ -187,8 +185,6 @@ describe('getSlotPost', () => {
     vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
     const { supabase } = mockSupabase({
       scheduled_posts: { data: { ...SLOT_ROW, dispatch_set_at: '2026-10-18T09:40:00.000Z' }, error: null },
-      schedules: { data: SCHEDULE_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
 
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
@@ -210,8 +206,6 @@ describe('getSlotPost', () => {
 
   it('returns the signed custom thumbnail of a scheduled and a published YouTube slot', async () => {
     const tables = {
-      schedules: { data: SCHEDULE_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
       video_uploads: {
         data: { storage_path: 'user-1/direct-uploads/thumb-1.jpg', user_id: 'user-1', status: 'ready' },
         error: null,
@@ -262,7 +256,6 @@ describe('getSlotPost', () => {
 
     const foreign = mockSupabase({
       ...tables,
-      scheduled_posts: { data: { ...SLOT_ROW, script_id: 'script-1' }, error: null },
       video_scripts: {
         data: { id: 'script-1', title: 'Hook title', hook: 'Hook text', status: 'used', persona_id: 'persona-1', user_id: 'someone-else' },
         error: null,
@@ -289,8 +282,6 @@ describe('getSlotPost', () => {
   it('returns per-window metrics for a published slot, marking an uncollected YouTube row', async () => {
     const { supabase } = mockSupabase({
       scheduled_posts: { data: { ...SLOT_ROW, status: 'published' }, error: null },
-      schedules: { data: SCHEDULE_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
       post_metrics: {
         data: [
           {
@@ -368,8 +359,6 @@ describe('getSlotPost', () => {
   it('reads no live counts for a post that is not published', async () => {
     const { supabase } = mockSupabase({
       scheduled_posts: { data: SLOT_ROW, error: null },
-      schedules: { data: SCHEDULE_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
     expect(detail?.live).toEqual([]);
@@ -488,8 +477,6 @@ describe('getSlotPost', () => {
   it('returns a null first comment and no warnings when the slot has none', async () => {
     const { supabase } = mockSupabase({
       scheduled_posts: { data: SLOT_ROW, error: null },
-      schedules: { data: SCHEDULE_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
     expect(detail?.slot.firstComment).toBeNull();
@@ -498,9 +485,6 @@ describe('getSlotPost', () => {
 
   it('returns postUrl built from the public app URL', async () => {
     const { supabase } = mockSupabase({
-      scheduled_posts: { data: SLOT_ROW, error: null },
-      schedules: { data: SCHEDULE_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://post-engineer.com');
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
@@ -509,7 +493,6 @@ describe('getSlotPost', () => {
 
   it('returns a null postUrl when the public app URL is not configured', async () => {
     const { supabase } = mockSupabase({
-      scheduled_posts: { data: SLOT_ROW, error: null },
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
@@ -521,8 +504,6 @@ describe('getSlotPost', () => {
   it('scopes the slot lookup by user_id, so another user’s slot never matches', async () => {
     const { supabase, chains } = mockSupabase({
       scheduled_posts: { data: SLOT_ROW, error: null },
-      schedules: { data: SCHEDULE_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
     await getSlotPost(supabase, 'slot-1', 'user-1', null);
     expect(chains['scheduled_posts'].eq).toHaveBeenCalledWith('id', 'slot-1');
@@ -531,8 +512,6 @@ describe('getSlotPost', () => {
 
   it('returns the schedule facebook page ids, empty when the column is absent', async () => {
     const tables = {
-      scheduled_posts: { data: SLOT_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     };
     const withPages = mockSupabase({ ...tables, schedules: { data: { ...SCHEDULE_ROW, providers: ['facebook'], facebook_account_ids: ['page-1', 'page-2'] }, error: null } });
     const detail = await getSlotPost(withPages.supabase, 'slot-1', 'user-1', null);
@@ -559,8 +538,6 @@ describe('getSlotPost', () => {
 
   it('returns the schedule fanvue account ids, empty when the column is absent', async () => {
     const tables = {
-      scheduled_posts: { data: SLOT_ROW, error: null },
-      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     };
     const withAccounts = mockSupabase({ ...tables, schedules: { data: { ...SCHEDULE_ROW, providers: ['fanvue'], fanvue_account_ids: ['fv-1', 'fv-2'] }, error: null } });
     const detail = await getSlotPost(withAccounts.supabase, 'slot-1', 'user-1', null);
@@ -593,7 +570,6 @@ describe('getSlotPost', () => {
 
   it('throws when the schedule lookup hits a DB error', async () => {
     const { supabase } = mockSupabase({
-      scheduled_posts: { data: SLOT_ROW, error: null },
       schedules: { data: null, error: new Error('db down') },
     });
     await expect(getSlotPost(supabase, 'slot-1', 'user-1', null)).rejects.toThrow('db down');
@@ -637,8 +613,6 @@ describe('persona scope (persona-scoped API keys)', () => {
 
   it('returns null for a slot of another persona', async () => {
     const { supabase, from } = mockSupabase({
-      scheduled_posts: { data: SLOT_ROW, error: null },
-      schedules: { data: SCHEDULE_ROW, error: null },
     });
     await expect(getSlotPost(supabase, 'slot-1', 'user-1', ['persona-2'])).resolves.toBeNull();
     expect(from).toHaveBeenCalledWith('schedules');
@@ -648,7 +622,6 @@ describe('persona scope (persona-scoped API keys)', () => {
 
   it('returns a persona-less slot to a scoped key', async () => {
     const { supabase } = mockSupabase({
-      scheduled_posts: { data: SLOT_ROW, error: null },
       schedules: { data: { ...SCHEDULE_ROW, persona_id: null }, error: null },
     });
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', []);

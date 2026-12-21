@@ -32,6 +32,10 @@ function detailOf(result: Record<string, unknown>): string | undefined {
   return typeof result.detail === 'string' && result.detail !== '' ? result.detail : undefined;
 }
 
+function errorCodeOf(result: Record<string, unknown>): string | null {
+  return typeof result.errorCode === 'string' ? result.errorCode : null;
+}
+
 function idempotencyKeyOf(result: Record<string, unknown>): string | undefined {
   return typeof result.idempotencyKey === 'string' && result.idempotencyKey !== ''
     ? result.idempotencyKey
@@ -41,10 +45,6 @@ function idempotencyKeyOf(result: Record<string, unknown>): string | undefined {
 function retryAfterOf(result: Record<string, unknown>): number | undefined {
   const value = result.retryAfterSeconds;
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.ceil(value) : undefined;
-}
-
-function errorCodeOf(result: Record<string, unknown>): string | null {
-  return typeof result.errorCode === 'string' ? result.errorCode : null;
 }
 
 export function interpretResult(result: Record<string, unknown>): AccountTarget {

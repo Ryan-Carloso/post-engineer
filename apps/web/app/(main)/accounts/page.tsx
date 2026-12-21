@@ -21,6 +21,7 @@ import {
   GhostAccountsSection,
   ThreadsAccountsSection,
   ThreespeakAccountsSection,
+  TumblrAccountsSection,
   WordpressAccountsSection,
   YoutubeAccountsSection,
 } from './provider-sections';
@@ -43,6 +44,7 @@ export default function AccountsPage(): ReactNode {
           <PinterestAccountsSection />
           <FanvueAccountsSection />
           <KickAccountsSection />
+          <TumblrAccountsSection />
           <ThreespeakAccountsSection />
           <RumbleAccountsSection />
           <TelegramAccountsSection />

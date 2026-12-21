@@ -53,7 +53,7 @@ export const GetPostMetricsShape = {
   account: metricsFilter
     .optional()
     .describe('Optional publishing account filter: an account name or id from accounts (action: list).'),
-  provider: z.enum(METRICS_PROVIDERS).optional().describe('Optional network filter.'),
+  provider: z.enum(METRICS_PROVIDERS).optional().describe('Network filter.'),
   limit: z
     .number()
     .int()

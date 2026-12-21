@@ -2,51 +2,26 @@ import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
-import { notePublishRejection } from '@/lib/publisher/provider-round-failure';
-import {
-  ledgerIntentsOf,
-  rememberLedgerClaims,
-  renewParkedClaims,
-  type RenewLedger,
-} from '@/lib/publisher/round-ledger';
+import { ledgerIntentsOf, rememberLedgerClaims, renewParkedClaims, type RenewLedger } from '@/lib/publisher/round-ledger';
 import { settleSeededOutcomes } from '@/lib/native/seed';
 import { nativeHandoffProperties } from '@/lib/publisher/events';
 import { alarmDue, applyNativeUpload, nativePlanOf, slotAtOf, type NativePlan } from '@/lib/publisher/native-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { isScheduledNative } from '@/lib/publisher/native-events';
 import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
-import {
-  blankOutcome,
-  continueOutcome,
-  exhaustOutcome,
-  failOutcome,
-  indexOutcomes,
-  isDue,
-  isTerminal,
-  leaseIso,
-  outcomeKey,
-  priorAttempts,
-  processingOutcome,
-  publishOutcome,
-  uploadPendingOutcome,
-  upsertOutcome,
-} from '@/lib/publisher/outcomes';
+import { blankOutcome, continueOutcome, exhaustOutcome, failOutcome, indexOutcomes, isDue, isTerminal, leaseIso, outcomeKey, priorAttempts, processingOutcome, publishOutcome, uploadPendingOutcome, upsertOutcome } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, publishMediaChoice, type ProviderPlan } from '@/lib/publisher/plan';
 import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { mastodonIdempotencyKey } from '@/lib/mastodon';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
+import type { ProviderMediaKind } from '@/lib/contracts/providers';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
 import { errorMessageOf } from '@/lib/publisher/scrub-error';
+import { notePublishRejection } from '@/lib/publisher/provider-round-failure';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
-import type {
-  AccountPublishResult,
-  NativeUploadTarget,
-  PersistOutcomes,
-  PublishFn,
-  PublishWait,
-  SlotMedia,
-} from '@/lib/publisher/publish-accounts';
+import type { AccountPublishResult, NativeUploadTarget, PersistOutcomes, PublishFn, PublishWait, SlotMedia } from '@/lib/publisher/publish-accounts';
 import { PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
 import { accountIdsFor, addOutcomeWarning, buildForm, processingRemote } from '@/lib/publisher/provider-round-form';
 export { providerOrder, URL_INGEST_PROVIDERS } from '@/lib/publisher/provider-round-form';
@@ -138,18 +113,13 @@ function finishOutcome(
   }
   const source = target === undefined ? {} : target.source;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
-  const detail = typeof source.detail === 'string' ? source.detail : null;
-  const retryAfterSeconds =
-    typeof source.retryAfterSeconds === 'number' && Number.isFinite(source.retryAfterSeconds)
-      ? source.retryAfterSeconds
-      : null;
   failOutcome(
     outcome,
     message,
     typeof source.errorCode === 'string' ? source.errorCode : null,
     context.now,
-    detail,
-    retryAfterSeconds,
+    typeof source.detail === 'string' ? source.detail : null,
+    typeof source.retryAfterSeconds === 'number' ? source.retryAfterSeconds : undefined,
   );
   const waiting = context.parked.get(outcome.accountId);
   if (waiting !== undefined) outcome.uploadState = waiting.state;
@@ -294,31 +264,37 @@ export interface ProviderRound {
   leaseSeconds: number;
   syncAlarm?: () => Promise<unknown>;
   renewLedger?: RenewLedger;
+  accountLimits?: Readonly<Record<string, AccountPublishLimits>>;
   track?: (event: string, properties: Record<string, unknown>) => void;
   mastodonLimits?: MastodonTextLimitsByAccount;
 }
 
-function planMediaKind(round: ProviderRound): string {
-  if (round.slot.mediaKind === 'text') return 'text';
-  if (round.slot.mediaKind === 'image' && round.media.contentType.startsWith('image/')) return 'image';
-  return 'upload';
+function mediaKindOf(contentType: string): ProviderMediaKind | null {
+  if (contentType === 'image/jpeg' || contentType === 'image/png') return 'image';
+  if (contentType === 'video/mp4' || contentType === 'video/quicktime') return 'video';
+  return null;
+}
+
+function mediaSizeBytesOf(bytes: SlotMedia['bytes']): number | null {
+  if (bytes === null) return null;
+  return bytes instanceof Blob ? bytes.size : bytes.byteLength;
+}
+
+function roundMediaPlan(round: ProviderRound): { kind: ProviderMediaKind | null; contentType: string; sizeBytes: number | null } {
+  if (round.slot.mediaKind === 'text') return { kind: 'text', contentType: '', sizeBytes: null };
+  const contentType = round.media.contentType;
+  const kind = mediaKindOf(contentType);
+  return { kind, contentType, sizeBytes: mediaSizeBytesOf(round.media.bytes) };
 }
 
 async function planOrFail(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<ProviderPlan | null> {
   try {
-    return buildProviderPlan(
-      provider,
-      round.title,
-      round.slot.schedule,
-      round.description,
-      started.map((item) => item.accountId),
-      {
-        tags: round.slot.youtubeTags,
-        privacy: round.slot.youtubePrivacy,
-      },
-      publishMediaChoice(planMediaKind(round), round.media.contentType),
-      round.mastodonLimits ?? {},
-    );
+    return buildProviderPlan(provider, round.title, round.slot.schedule, round.description, started.map((item) => item.accountId), {
+      tags: round.slot.youtubeTags,
+      privacy: round.slot.youtubePrivacy,
+      media: roundMediaPlan(round),
+      accountLimits: round.accountLimits ?? {},
+    }, publishMediaChoice(round.slot.mediaKind, round.media.contentType), round.mastodonLimits ?? {});
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;
     for (const outcome of started) failOutcome(outcome, error.message, 'content_rejected', round.clock());

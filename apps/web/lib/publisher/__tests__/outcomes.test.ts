@@ -149,6 +149,50 @@ describe('failOutcome', () => {
     expect(spent.error).toBe('uploadLimitExceeded');
   });
 
+  it('stores and honors a provider Retry-After on an upload limit wait', () => {
+    const item = outcome({ attempts: 1 });
+    failOutcome(item, 'rate limited', 'upload_limit', NOW, null, 90_000);
+    const expected = new Date(NOW.getTime() + 90_000 * 1000).toISOString();
+    expect(item).toMatchObject({
+      status: 'retrying',
+      code: 'upload_limit',
+      retryAfterSeconds: 90_000,
+      retryAt: expected,
+      nextEventAt: expected,
+    });
+  });
+
+  it('drops an invalid Retry-After and clears it on publish, exhaust, terminal failure and pending failure', () => {
+    const invalid = outcome({ attempts: 1, retryAfterSeconds: 60 });
+    failOutcome(invalid, 'rate limited', 'upload_limit', NOW, null, -5);
+    expect(invalid).not.toHaveProperty('retryAfterSeconds');
+    expect(invalid.retryAt).toBe('2026-11-27T18:00:00.000Z');
+
+    const nan = outcome({ attempts: 1, retryAfterSeconds: 60 });
+    failOutcome(nan, 'rate limited', 'upload_limit', NOW, null, Number.NaN);
+    expect(nan).not.toHaveProperty('retryAfterSeconds');
+
+    const terminal = outcome({ attempts: 1, retryAfterSeconds: 60 });
+    failOutcome(terminal, 'revoked', 'token_expired', NOW);
+    expect(terminal).not.toHaveProperty('retryAfterSeconds');
+
+    const exhausted = outcome({ attempts: 3, retryAfterSeconds: 60 });
+    failOutcome(exhausted, 'rate limited', 'upload_limit', NOW);
+    expect(exhausted).not.toHaveProperty('retryAfterSeconds');
+
+    const published = outcome({ retryAfterSeconds: 60 });
+    publishOutcome(published, { videoUrl: 'https://youtube.example/watch?v=1' });
+    expect(published).not.toHaveProperty('retryAfterSeconds');
+
+    const exhaustedOutcome = outcome({ retryAfterSeconds: 60 });
+    exhaustOutcome(exhaustedOutcome);
+    expect(exhaustedOutcome).not.toHaveProperty('retryAfterSeconds');
+
+    const pending = outcome({ retryAfterSeconds: 60 });
+    failPendingOutcomes([pending], 'hops spent');
+    expect(pending).not.toHaveProperty('retryAfterSeconds');
+  });
+
   it('a content rejection fails at once and asks the user to change the post', () => {
     const item = outcome({ attempts: 1 });
     failOutcome(item, 'title too long', 'content_rejected', NOW);
@@ -259,7 +303,7 @@ describe('failOutcome', () => {
   it('caps Retry-After at 24h on an upload limit without shortening the scheduled delay', () => {
     const item = outcome({ attempts: 1 });
     failOutcome(item, 'rate limited', 'upload_limit', NOW, undefined, 30 * 60 * 60);
-    expect(item.retryAt).toBe('2026-11-28T12:00:00.000Z');
+    expect(item.retryAt).toBe('2026-11-28T13:00:00.000Z');
     expect(item.retryAfterSeconds).toBe(30 * 60 * 60);
     const exhausted = outcome({ attempts: 3 });
     failOutcome(exhausted, 'rate limited', 'upload_limit', NOW, undefined, 3600);
@@ -324,7 +368,7 @@ describe('nextEventAt stamping for retry waits', () => {
     failOutcome(item, 'uploadLimitExceeded', 'upload_limit', NOW);
     const at = dispatchAtOf({
       status: 'publishing',
-      slotAt: '2026-11-28T12:00:00.000Z',
+      slotAt: '2026-11-28T13:00:00.000Z',
       publishNotBefore: item.retryAt,
       outcomes: [item],
     });

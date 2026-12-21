@@ -142,27 +142,33 @@ export interface PublishUploadedResult {
   logId: string;
 }
 
-function applyPublishResultFields(result: ContentUploadAccountResult, item: Record<string, unknown>): void {
-  if (typeof item.videoId === 'string') result.videoId = item.videoId;
-  if (typeof item.videoUrl === 'string') result.videoUrl = item.videoUrl;
-  if (typeof item.postId === 'string') result.postId = item.postId;
-  if (typeof item.mediaId === 'string') result.mediaId = item.mediaId;
-  if (typeof item.permalink === 'string') result.permalink = item.permalink;
-  if (typeof item.error === 'string') result.error = item.error;
-  if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
+const PUBLISH_RESULT_STRING_FIELDS = [
+  'videoId',
+  'videoUrl',
+  'postId',
+  'mediaId',
+  'permalink',
+  'error',
+  'errorCode',
+] as const;
+
+function attachResultStrings(item: Record<string, unknown>, result: ContentUploadAccountResult): void {
+  for (const field of PUBLISH_RESULT_STRING_FIELDS) {
+    const value = item[field];
+    if (typeof value === 'string') result[field] = value;
+  }
+}
+
+function normalizedResultOf(
+  item: Record<string, unknown> & { accountId: string; success: boolean },
+): ContentUploadAccountResult {
+  const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
+  attachResultStrings(item, result);
   if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
   if (typeof item.idempotencyKey === 'string') result.idempotencyKey = item.idempotencyKey;
   if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds > 0) {
     result.retryAfterSeconds = item.retryAfterSeconds;
   }
-}
-
-function parsePublishResultItem(provider: SocialProvider, item: unknown): ContentUploadAccountResult {
-  if (!isRecord(item) || typeof item.accountId !== 'string' || typeof item.success !== 'boolean') {
-    throw new Error(`The ${provider} publish handler returned a malformed account result.`);
-  }
-  const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
-  applyPublishResultFields(result, item);
   const warnings = narrowFirstCommentWarnings(item.warnings);
   if (warnings.length > 0) result.warnings = warnings;
   const pendingRemote = parsePendingRemote(item.pendingRemote);
@@ -178,7 +184,13 @@ function normalizePublishResponse(
   if (!isRecord(response) || !Array.isArray(response.results)) {
     throw new Error(`The ${provider} publish handler returned a malformed response.`);
   }
-  const results = (response.results as unknown[]).map((item) => parsePublishResultItem(provider, item));
+  const results: ContentUploadAccountResult[] = [];
+  for (const item of response.results as unknown[]) {
+    if (!isRecord(item) || typeof item.accountId !== 'string' || typeof item.success !== 'boolean') {
+      throw new Error(`The ${provider} publish handler returned a malformed account result.`);
+    }
+    results.push(normalizedResultOf({ ...item, accountId: item.accountId, success: item.success }));
+  }
   return {
     success: response.success === true,
     provider,
