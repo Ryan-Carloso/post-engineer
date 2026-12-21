@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import type { PersonaBibleAuthor, PersonaBibleVersion } from '@/lib/contracts/persona-bible';
+import { diffPersonaBibleFields, type PersonaBibleFieldDiff } from '@/lib/contracts/persona-personality-markdown';
 import { usePersonaBibleVersionsQuery, useRollbackPersonaBibleMutation } from '@/lib/persona-bible-versions-api';
 import { usePersonaBibleWriting } from '@/lib/persona-bible-api';
 import { InlineFieldError } from '@/components/ui/form-field';
@@ -69,10 +70,11 @@ export function PersonaBibleHistory({ personaId, hasBible, draftDirty }: Persona
       ) : null}
       {versions !== undefined && versions.length > 0 ? (
         <ol className="space-y-2" data-testid="persona-bible-history-list">
-          {versions.map((item) => (
+          {versions.map((item, index) => (
             <PersonaBibleHistoryItem
               key={item.version}
               item={item}
+              previous={versions[index + 1]}
               current={item.version === currentVersion}
               confirming={confirming === item.version}
               busy={writing || draftDirty}
@@ -107,6 +109,7 @@ export function PersonaBibleHistory({ personaId, hasBible, draftDirty }: Persona
 
 interface PersonaBibleHistoryItemProps {
   item: PersonaBibleVersion;
+  previous: PersonaBibleVersion | undefined;
   current: boolean;
   confirming: boolean;
   busy: boolean;
@@ -115,11 +118,17 @@ interface PersonaBibleHistoryItemProps {
   onConfirm: () => void;
 }
 
-function PersonaBibleHistoryItem({ item, current, confirming, busy, onAsk, onCancel, onConfirm }: PersonaBibleHistoryItemProps) {
+function formatDiffValue(value: PersonaBibleFieldDiff['before'], empty: string): string {
+  if (value === null) return empty;
+  return Array.isArray(value) ? value.join(', ') : value;
+}
+
+function PersonaBibleHistoryItem({ item, previous, current, confirming, busy, onAsk, onCancel, onConfirm }: PersonaBibleHistoryItemProps) {
   const { t, locale } = useI18n();
   const reasonText = useReasonText();
   const version = String(item.version);
   const date = new Date(item.createdAt).toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US');
+  const diffs = previous === undefined ? [] : diffPersonaBibleFields(previous.bible, item.bible);
   return (
     <li className="rounded-xl border border-line p-3" data-testid={`persona-bible-version-${version}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -129,6 +138,21 @@ function PersonaBibleHistoryItem({ item, current, confirming, busy, onAsk, onCan
         <span className="text-xs text-muted-text">{date}</span>
       </div>
       <p className="mt-1 text-sm text-ink-soft">{reasonText(item)}</p>
+      {previous !== undefined && diffs.length > 0 ? (
+        <dl className="mt-2 space-y-2" data-testid={`persona-bible-version-diff-${version}`}>
+          {diffs.map((diff) => (
+            <div key={diff.field} className="text-sm">
+              <dt className="font-semibold text-ink">{t(`personaBible.${diff.field}` as TranslationKey)}</dt>
+              <dd className="text-ink-soft">
+                {t('personaBible.historyBefore')} {formatDiffValue(diff.before, t('personaBible.proposalEmpty'))}
+              </dd>
+              <dd className="text-ink">
+                {t('personaBible.historyAfter')} {formatDiffValue(diff.after, t('personaBible.proposalEmpty'))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       {current ? null : (
         <div className="mt-2 flex flex-wrap items-center gap-3">
           {confirming ? (

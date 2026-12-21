@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createPostEngineerMcpServer } from '../index.js';
 import { PostEngineerClient } from '../client.js';
-import { listPersonaBibleVersions, proposePersonaBibleChange, setPersonaBible } from '../client-persona-bible.js';
+import { listPersonaPersonalityVersions, proposePersonaPersonalityChange, setPersonaPersonality } from '../client-persona-personality.js';
 
 const MARIA = '11111111-1111-4111-8111-111111111111';
 const TEST_ID = '33333333-3333-4333-8333-333333333333';
@@ -71,22 +71,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('persona bible proposals and history client', () => {
-  it('sends a reason with the bible only when one is given', async () => {
+describe('persona personality proposals and history client', () => {
+  it('sends a reason with the parsed bible only when one is given', async () => {
     const { api, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null, version: null } });
-    await setPersonaBible(api, MARIA, null, 'cleanup');
+    await setPersonaPersonality(api, MARIA, '# Personality\n', 'cleanup');
     expect(seen[0]?.body).toEqual({ personaId: MARIA, bible: null, reason: 'cleanup' });
   });
 
-  it('reads a page of the history with limit and before', async () => {
+  it('reads a page of the history with limit and before, each version as markdown', async () => {
     const { api, seen } = setup({ 'GET /api/persona/bible/versions': VERSIONS });
-    await expect(listPersonaBibleVersions(api, { personaId: MARIA, limit: 5, before: 9 })).resolves.toEqual(VERSIONS);
+    await expect(listPersonaPersonalityVersions(api, { personaId: MARIA, limit: 5, before: 9 })).resolves.toEqual({
+      success: true,
+      versions: [
+        {
+          version: 3,
+          author: 'agent',
+          reason: PROPOSAL.reason,
+          evidencePostIds: ['p1'],
+          restoredFrom: null,
+          createdAt: '2026-12-11T00:00:00Z',
+          markdown: '# Personality\n\n## Tone\n\nCurious\n',
+        },
+      ],
+      nextBefore: 3,
+    });
     expect(seen[0]?.path).toBe(`/api/persona/bible/versions?personaId=${MARIA}&limit=5&before=9`);
   });
 
   it('posts a proposal', async () => {
     const { api, seen } = setup({ 'POST /api/persona/bible/proposals': { success: true, proposal: PROPOSAL } });
-    await expect(proposePersonaBibleChange(api, { personaId: MARIA, experimentId: TEST_ID, changes: { tone: 'Curious' } })).resolves.toEqual({
+    await expect(proposePersonaPersonalityChange(api, { personaId: MARIA, experimentId: TEST_ID, changes: { tone: 'Curious' } })).resolves.toEqual({
       success: true,
       proposal: PROPOSAL,
     });
@@ -94,10 +108,10 @@ describe('persona bible proposals and history client', () => {
   });
 });
 
-describe('persona_bible_write propose and persona_bible history', () => {
+describe('persona_personality_write propose and persona_personality history', () => {
   it.each(['stdio', 'http'] as const)('propose forwards the test and the changes (%s)', async (kind) => {
     const { call, seen } = setup({ 'POST /api/persona/bible/proposals': { success: true, proposal: PROPOSAL } }, kind);
-    const result = await call('persona_bible_write', { action: 'propose', persona: MARIA, experimentId: TEST_ID, changes: { tone: 'Curious' } });
+    const result = await call('persona_personality_write', { action: 'propose', persona: MARIA, experimentId: TEST_ID, changes: { tone: 'Curious' } });
     expect(result.isError).toBe(false);
     expect(result.text).toContain('"status":"applied"');
     expect(seen.at(-1)?.body).toEqual({ personaId: MARIA, experimentId: TEST_ID, changes: { tone: 'Curious' } });
@@ -106,7 +120,7 @@ describe('persona_bible_write propose and persona_bible history', () => {
   it('propose refuses a change of three fields, the version and an unknown field before calling the server', async () => {
     for (const changes of [{ tone: 'a', notes: 'b', pillars: ['c'] }, { version: 1 }, { mood: 'x' }]) {
       const { call, seen } = setup({});
-      const result = await call('persona_bible_write', { action: 'propose', persona: MARIA, experimentId: TEST_ID, changes });
+      const result = await call('persona_personality_write', { action: 'propose', persona: MARIA, experimentId: TEST_ID, changes });
       expect(result.isError).toBe(true);
       expect(seen.some((entry) => entry.path.startsWith('/api/persona/bible/proposals'))).toBe(false);
     }
@@ -114,27 +128,27 @@ describe('persona_bible_write propose and persona_bible history', () => {
 
   it('propose refuses a non-uuid experimentId before calling the server', async () => {
     const { call, seen } = setup({});
-    const result = await call('persona_bible_write', { action: 'propose', persona: MARIA, experimentId: 'not-a-uuid', changes: { tone: 'Curious' } });
+    const result = await call('persona_personality_write', { action: 'propose', persona: MARIA, experimentId: 'not-a-uuid', changes: { tone: 'Curious' } });
     expect(result.isError).toBe(true);
     expect(seen.some((entry) => entry.path.startsWith('/api/persona/bible/proposals'))).toBe(false);
   });
 
   it('history refuses a fractional before before calling the server', async () => {
     const { call, seen } = setup({});
-    const result = await call('persona_bible', { action: 'history', persona: MARIA, before: 2.5 });
+    const result = await call('persona_personality', { action: 'history', persona: MARIA, before: 2.5 });
     expect(result.isError).toBe(true);
     expect(seen.some((entry) => entry.path.startsWith('/api/persona/bible/versions'))).toBe(false);
   });
 
   it('set passes the reason through', async () => {
     const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null, version: null } });
-    await call('persona_bible_write', { action: 'set', persona: MARIA, bible: null, reason: 'cleanup' });
+    await call('persona_personality_write', { action: 'set', persona: MARIA, markdown: '# Personality\n', reason: 'cleanup' });
     expect(seen.at(-1)?.body).toEqual({ personaId: MARIA, bible: null, reason: 'cleanup' });
   });
 
   it('history reads the saved versions', async () => {
     const { call, seen } = setup({ 'GET /api/persona/bible/versions': VERSIONS });
-    const result = await call('persona_bible', { action: 'history', persona: MARIA, limit: 5 });
+    const result = await call('persona_personality', { action: 'history', persona: MARIA, limit: 5 });
     expect(result.isError).toBe(false);
     expect(result.text).toContain('"nextBefore":3');
     expect(seen.at(-1)?.path).toBe(`/api/persona/bible/versions?personaId=${MARIA}&limit=5`);

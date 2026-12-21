@@ -115,7 +115,7 @@ describe('buildSetupRecipe', () => {
           locale,
         });
         expect(recipe).toContain('personas (action: get)');
-        expect(recipe).toContain('persona_bible (action: get)');
+        expect(recipe).toContain('persona_personality (action: get)');
         expect(recipe).toContain(PERSONA_ID);
       }
     }
