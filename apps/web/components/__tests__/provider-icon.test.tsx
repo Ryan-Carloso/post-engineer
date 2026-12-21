@@ -27,6 +27,16 @@ describe('ProviderIcon', () => {
     expect(icon.querySelector('path')?.getAttribute('d')).toContain('M12 2a10 10 0 1 0 0 20');
   });
 
+  it('renders the Dev.to glyph in the foreground colour', () => {
+    render(<ProviderIcon provider="devto" />);
+    const icon = screen.getByRole('img', { name: 'devto' });
+    expect(icon).toHaveClass('text-foreground');
+    expect(icon.querySelector('path')?.getAttribute('d')).toBe(
+      'M7.4 8.6v6.8H4.5V8.6h2.9Zm-1.4 1.5v3.8h.4v-3.8h-.4Zm7.6-1.5c1.6 0 2.4 1 2.4 2.5v1.8c0 1.5-.8 2.5-2.4 2.5h-2.7V8.6h2.7Zm-.5 1.5h-.8v3.8h.8c.8 0 1.1-.4 1.1-1.2v-1.4c0-.8-.3-1.2-1.1-1.2Zm6.8-1.5v1.5h-2.6v1.2h2.2v1.4h-2.2v1.2h2.6v1.5h-4.1V8.6h4.1Z',
+    );
+    expect(PROVIDER_LABEL_KEYS.devto).toBe('accounts.devtoLabel');
+  });
+
   it('hides the svg from assistive tech (the span carries the name)', () => {
     render(<ProviderIcon provider="youtube" />);
     const svg = screen.getByRole('img', { name: 'youtube' }).querySelector('svg');

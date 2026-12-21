@@ -78,6 +78,19 @@ describe('Dev.to client', () => {
     });
 
     it.each([
+      [{ id: 7, username: 'bob', name: null, profile_image: null }],
+      [{ id: 8, username: 'carol', profile_image: null }],
+      [{ id: 9, username: 'dave', name: null }],
+    ])('falls back to the username when the display name is absent %j', async (payload) => {
+      vi.mocked(outboundFetch).mockResolvedValueOnce(jsonResponse(payload));
+      await expect(getDevtoUser(API_KEY)).resolves.toMatchObject({
+        username: payload.username,
+        name: payload.username,
+        profileImage: '',
+      });
+    });
+
+    it.each([
       [{ id: '42', username: 'alice', name: 'Alice', profile_image: null }],
       [{ id: 0, username: 'alice', name: 'Alice', profile_image: null }],
       [{ id: 1.5, username: 'alice', name: 'Alice', profile_image: null }],

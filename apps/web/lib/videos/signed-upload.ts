@@ -21,6 +21,7 @@ import {
 } from '@/lib/contracts/videos';
 import {
   IMAGE_PROVIDERS,
+  isImageProvider,
   isSocialProvider,
   mediaKindForContentType,
   providerSupportsMedia,
@@ -433,9 +434,11 @@ export function assertUploadFitsProviders(row: VideoUploadRow, providers: readon
   if (contentType === null || contentType === '') return;
   const mediaKind = mediaKindForContentType(contentType);
   if (mediaKind === null) return;
-  const unsupported = providers.filter(
-    (provider) => !isSocialProvider(provider) || !providerSupportsMedia(provider, mediaKind, contentType),
-  );
+  const unsupported = mediaKind === 'image'
+    ? providers.filter((provider) => !isImageProvider(provider))
+    : providers.filter(
+        (provider) => isSocialProvider(provider) && !providerSupportsMedia(provider, mediaKind, contentType),
+      );
   if (unsupported.length === 0) return;
   if (mediaKind === 'image') {
     throw new VideoUploadError(

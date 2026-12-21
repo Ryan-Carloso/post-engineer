@@ -3,6 +3,7 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 import {
   MAX_VIDEO_UPLOAD_BYTES,
   VideoUploadError,
+  assertUploadFitsProviders,
   claimUploadForPublish,
   completeVideoUpload,
   expireVideoUpload,
@@ -495,6 +496,16 @@ describe('image uploads', () => {
     const claimed = await claimUploadForPublish(store, makeStorage(JPEG), USER, 'upload-1', NOW, ['bluesky', 'pinterest', 'instagram']);
     expect(claimed.contentType).toBe('image/jpeg');
     expect(store.rows.get('upload-1')?.status).toBe('consumed');
+  });
+
+  it('keeps non-social providers out of the video guard but rejects them for images', () => {
+    const videoRow = row({ status: 'ready', declared_content_type: 'video/mp4', detected_content_type: 'video/mp4' });
+    expect(() => assertUploadFitsProviders(videoRow, ['kick', 'unknown-provider'])).not.toThrow();
+
+    const imageRow = row({ status: 'ready', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' });
+    expect(() => assertUploadFitsProviders(imageRow, ['kick'])).toThrowError(
+      expect.objectContaining({ status: 400, code: 'IMAGE_PROVIDER_UNSUPPORTED' }),
+    );
   });
 
   it('claims an image upload for Dev.to and rejects a video upload for Dev.to', async () => {

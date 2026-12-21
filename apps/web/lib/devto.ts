@@ -267,15 +267,15 @@ export async function getDevtoUser(apiKey: string, signal?: AbortSignal): Promis
     id <= 0 ||
     typeof username !== 'string' ||
     username.trim() === '' ||
-    typeof name !== 'string' ||
-    !(typeof profileImage === 'string' || profileImage === null)
+    !(typeof name === 'string' || name === null || name === undefined) ||
+    !(typeof profileImage === 'string' || profileImage === null || profileImage === undefined)
   ) {
     throw new DevtoError('invalid_response', 'Dev.to returned an invalid user profile.', 502);
   }
   return {
     id: String(id),
     username: username.trim(),
-    name: name.trim() === '' ? username.trim() : name.trim(),
+    name: typeof name === 'string' && name.trim() !== '' ? name.trim() : username.trim(),
     profileImage: typeof profileImage === 'string' ? profileImage : '',
   };
 }
