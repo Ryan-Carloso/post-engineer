@@ -7,6 +7,7 @@ import {
   assertHashnodeTitle,
 } from '@/lib/hashnode-markdown';
 import { createHashnodePost } from '@/lib/hashnode';
+import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import { accountFailure, providerAccountFailure } from '@/lib/upload/account-error';
@@ -122,7 +123,14 @@ async function publishAccount(input: {
       coverImage: form.cover,
       ...(signal === undefined ? {} : { signal }),
     });
-    await touchSocialAccount(supabase, ownerUserId, 'hashnode', accountId);
+    try {
+      await touchSocialAccount(supabase, ownerUserId, 'hashnode', accountId);
+    } catch (error) {
+      logger.warn('[publish-hashnode] last_used_at touch failed after publishing', {
+        accountId,
+        error,
+      });
+    }
     return {
       accountId,
       success: true,

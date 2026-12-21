@@ -15,6 +15,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
 import { HashnodeError } from '@/lib/errors';
 import { handleHashnodeUpload } from '@/lib/upload/hashnode-handler';
+import { logger } from '@/lib/logger';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import { createHashnodePost } from '@/lib/hashnode';
 import { HASHNODE_CONTENT_MAX_CHARS, HASHNODE_IMAGE_MAX_BYTES, HASHNODE_TITLE_MAX_CHARS } from '@/lib/hashnode-limits';
@@ -97,6 +98,22 @@ describe('handleHashnodeUpload', () => {
       coverImage: { contentType: 'image/png', bytes: expect.any(Uint8Array) },
     });
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), USER_ID, 'hashnode', PUBLICATION_ID);
+  });
+
+  it('still reports success when the last-used bookkeeping fails after the post is created', async () => {
+    vi.mocked(touchSocialAccount).mockRejectedValueOnce(new Error('db down'));
+    const result = await runUpload(formData());
+    expect(result.success).toBe(true);
+    expect(result.results[0]).toMatchObject({
+      success: true,
+      postId: 'post-1',
+      permalink: 'https://blog.alice.dev/hello-world',
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[publish-hashnode] last_used_at touch failed after publishing',
+      { accountId: PUBLICATION_ID, error: expect.any(Error) },
+    );
+    expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
   });
 
   it('accepts a JPEG in the image field and content from the caption field', async () => {
