@@ -2,7 +2,7 @@ import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData } from '@/lib/types';
 import type { PublicAccountItem } from './registry';
 
-export interface ProviderDef<OAuth extends boolean = boolean> {
+interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
   toPublicAccount(record: SocialAccountRecord): PublicAccountItem;
 }

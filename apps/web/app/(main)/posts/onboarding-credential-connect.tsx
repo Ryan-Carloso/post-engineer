@@ -58,7 +58,7 @@ function useCredentialConnect(provider: CredentialProvider) {
   const [chatKind, setChatKind] = useState<TelegramChatKind>('channel');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const handleRequired = provider !== 'hashnode';
+  const handleRequired = config.handleField !== undefined && provider !== 'hashnode';
 
   const editHandle = (value: string): void => {
     setHandle(value);
@@ -80,7 +80,7 @@ function useCredentialConnect(provider: CredentialProvider) {
     setError(null);
     try {
       const formData = new FormData();
-      if (trimmedHandle !== '') formData.append(config.handleField, trimmedHandle);
+      if (trimmedHandle !== '' && config.handleField !== undefined) formData.append(config.handleField, trimmedHandle);
       formData.append(config.passwordField, appPassword);
       if (provider === 'telegram') formData.append('chatType', chatKind);
       const response = await fetch(config.endpoint, { method: 'POST', body: formData });
@@ -148,18 +148,20 @@ export function CredentialConnectView({ provider, connected }: { provider: Crede
       <p className="text-sm leading-5 text-muted-text">{t(config.hintKey)}</p>
       {provider === 'telegram' ? <TelegramSetupGuide kind={chatKind} onKindChange={setChatKind} /> : null}
       {provider === 'ghost' ? <GhostSetupGuide /> : null}
-      <FieldLabel>
-        {t(config.handleLabelKey)}
-        <input
-          data-testid={`${provider}-handle-input`}
-          type="text"
-          value={handle}
-          onChange={(event) => setHandle(event.target.value)}
-          autoComplete="off"
-          required={handleRequired}
-          className={cn(INPUT_CLASS, 'min-h-12 text-base')}
-        />
-      </FieldLabel>
+      {config.handleLabelKey !== undefined ? (
+        <FieldLabel>
+          {t(config.handleLabelKey)}
+          <input
+            data-testid={`${provider}-handle-input`}
+            type="text"
+            value={handle}
+            onChange={(event) => setHandle(event.target.value)}
+            autoComplete="off"
+            required={handleRequired}
+            className={cn(INPUT_CLASS, 'min-h-12 text-base')}
+          />
+        </FieldLabel>
+      ) : null}
       <FieldLabel>
         {t(config.passwordLabelKey)}
         <input
