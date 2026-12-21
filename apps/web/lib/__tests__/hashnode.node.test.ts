@@ -796,13 +796,21 @@ describe('Hashnode GraphQL and HTTP error mapping', () => {
     [403, 'publication_permission'],
     [404, 'publication_not_found'],
     [400, 'content_rejected'],
-    [408, 'transient'],
-    [500, 'transient'],
-    [502, 'transient'],
-    [503, 'transient'],
-  ] as const)('maps HTTP %i to %s', async (status, code) => {
+    [408, 'publish_unknown'],
+    [500, 'publish_unknown'],
+    [502, 'publish_unknown'],
+    [503, 'publish_unknown'],
+  ] as const)('maps publish HTTP %i to %s', async (status, code) => {
     const error = await publishFailure(new Response('upstream error', { status }));
     expect(error.code).toBe(code);
+    expect(error.status).toBe(status);
+  });
+
+  it.each([408, 500, 502, 503] as const)('keeps read HTTP %i as transient', async (status) => {
+    const fetchMock = fetchMockReturning(new Response('upstream error', { status }));
+    const error = await hashnodeFailure(validateHashnodePat(PAT, { fetchImpl: fetchMock as never }));
+    expect(error.code).toBe('transient');
+    expect(error.status).toBe(status);
   });
 
   it('maps HTTP 403 with a Pro message to plan_required', async () => {
@@ -831,11 +839,19 @@ describe('Hashnode GraphQL and HTTP error mapping', () => {
     expect(lastRequest(fetchMock).init?.redirect).toBe('manual');
   });
 
-  it('maps a network failure to transient and scrubs the PAT from the detail', async () => {
-    const error = await publishFailure(new Error(`connect ECONNREFUSED token=${PAT}`));
-    expect(error.code).toBe('transient');
+  it('maps a publish network failure to publish_unknown and scrubs the PAT from the detail', async () => {
+    const error = await publishFailure(new Error(`connect ECONNRESET token=${PAT}`));
+    expect(error.code).toBe('publish_unknown');
+    expect(error.status).toBe(503);
     expect(error.detail).not.toContain(PAT);
     expect(error.message).not.toContain(PAT);
+  });
+
+  it('keeps a read network failure as transient', async () => {
+    const fetchMock = fetchMockReturning(new Error('connect ECONNRESET'));
+    const error = await hashnodeFailure(validateHashnodePat(PAT, { fetchImpl: fetchMock as never }));
+    expect(error.code).toBe('transient');
+    expect(error.status).toBe(503);
   });
 
   it('maps a non-JSON success body on publish to publish_unknown', async () => {

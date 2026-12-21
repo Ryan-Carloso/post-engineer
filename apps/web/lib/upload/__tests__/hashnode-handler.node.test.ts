@@ -244,6 +244,27 @@ describe('handleHashnodeUpload', () => {
     expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['500 ambiguous', 500],
+    ['408 ambiguous', 408],
+    ['network ambiguous', 503],
+  ] as const)('keeps %s publish failure as publish_unknown without reconnect', async (_label, status) => {
+    vi.mocked(createHashnodePost).mockRejectedValue(
+      new HashnodeError('publish_unknown', 'Hashnode did not confirm whether the post was published.', status, {
+        detail: 'upstream error',
+      }),
+    );
+    const result = await runUpload(formData());
+    expect(result.success).toBe(false);
+    expect(result.results[0]).toMatchObject({
+      accountId: PUBLICATION_ID,
+      errorCode: 'publish_unknown',
+      detail: 'upstream error',
+    });
+    expect(trackApiEvent).not.toHaveBeenCalled();
+    expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
+  });
+
   it('carries Retry-After seconds on a rate limit and maps it to upload_limit', async () => {
     vi.mocked(createHashnodePost).mockRejectedValue(
       new HashnodeError('rate_limited', 'Hashnode rate-limited the request. Try again later.', 429, {

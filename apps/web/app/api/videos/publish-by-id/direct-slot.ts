@@ -210,7 +210,6 @@ export async function queueDirectPublish(
       throw error;
     }
   }
-  await validateDirectPlan(deps, userId, input, text, row);
   const slotAt = now.toISOString();
   const extended = await deps.store.updateUpload(row.id, 'ready', {
     expires_at: uploadHoldUntil(now),

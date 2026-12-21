@@ -167,14 +167,14 @@ export async function sendRequest(
 }
 
 export function thrownRequestError(error: unknown, options: HashnodeRequestOptions): HashnodeError {
+  const code: HashnodeError['code'] = options.operation === 'publish' ? 'publish_unknown' : 'transient';
   if (isTimeoutOrAbort(error)) {
-    const code: HashnodeError['code'] = options.operation === 'publish' ? 'publish_unknown' : 'transient';
     return hashNodeError(code, 504, {
       detail: scrubDetail(error instanceof Error ? error.message : 'request timed out', options.pat),
     });
   }
   const detail = error instanceof Error ? error.message : 'network request failed';
-  return hashNodeError('transient', 503, { detail: scrubDetail(detail, options.pat) });
+  return hashNodeError(code, 503, { detail: scrubDetail(detail, options.pat) });
 }
 
 function graphqlIssuesOf(body: unknown): GraphqlIssue[] {
@@ -263,6 +263,7 @@ function classifyHttpFailure(
   rawBody: string,
   pat: string | undefined,
   retryAfterSeconds: number | undefined,
+  operation: HashnodeRequestOptions['operation'],
 ): HashnodeError {
   const detail = scrubDetail(rawBody, pat);
   const options = {
@@ -276,7 +277,9 @@ function classifyHttpFailure(
   }
   if (status === 404) return hashNodeError('publication_not_found', status, options);
   if (status === 429) return hashNodeError('rate_limited', status, options);
-  if (status === 408 || status >= 500) return hashNodeError('transient', status, options);
+  if (status === 408 || status >= 500) {
+    return hashNodeError(operation === 'publish' ? 'publish_unknown' : 'transient', status, options);
+  }
   if (status === 400) return hashNodeError('content_rejected', status, options);
   return hashNodeError('api_error', status, options);
 }
@@ -333,6 +336,7 @@ function throwHttpFailureWithBody(
   rawBody: string,
   pat: string | undefined,
   retryAfterSeconds: number | undefined,
+  operation: HashnodeRequestOptions['operation'],
 ): never {
   const detail = scrubDetail(rawBody, pat);
   if (/Publication does not have an active Pro plan/i.test(rawBody)) {
@@ -344,7 +348,7 @@ function throwHttpFailureWithBody(
   if (/FORBIDDEN/i.test(rawBody)) {
     throw hashNodeError('publication_permission', status, { detail });
   }
-  throw classifyHttpFailure(status, rawBody, pat, retryAfterSeconds);
+  throw classifyHttpFailure(status, rawBody, pat, retryAfterSeconds, operation);
 }
 
 function graphqlPayloadErrorCode(options: HashnodeRequestOptions): HashnodeError['code'] {
@@ -391,7 +395,7 @@ export async function hashnodeGraphql(
   const retryAfterSeconds = retryAfterSecondsOf(response);
   throwClassifiedIssues(body, rawBody, parsed, response.status, options.pat, retryAfterSeconds);
   if (!response.ok) {
-    throwHttpFailureWithBody(response.status, rawBody, options.pat, retryAfterSeconds);
+    throwHttpFailureWithBody(response.status, rawBody, options.pat, retryAfterSeconds, options.operation);
   }
   return requireGraphqlData(body, rawBody, options, response.status);
 }
