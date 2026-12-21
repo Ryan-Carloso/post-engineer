@@ -8,6 +8,7 @@ import {
   GHOST_UPLOAD_TIMEOUT_MS,
   mergeDeps,
   resolveGhostImageUrl,
+  resolveGhostPostUrl,
   type GhostAdminKey,
   type GhostFetchDeps,
 } from '@/lib/ghost-core';
@@ -24,6 +25,7 @@ export {
   normalizeGhostAdminUrl,
   parseGhostAdminKey,
   resolveGhostImageUrl,
+  resolveGhostPostUrl,
 } from '@/lib/ghost-core';
 export type { GhostAdminKey, GhostFetchDeps } from '@/lib/ghost-core';
 
@@ -254,7 +256,7 @@ function parseGhostPublishedPost(payload: unknown, adminBase: string): GhostPubl
   if (id === '' || rawUrl === '') {
     throw new GhostError('publish_unknown', 'Ghost post creation response is missing the post id or URL.', 200);
   }
-  const url = resolveGhostImageUrl(adminBase, rawUrl);
+  const url = resolveGhostPostUrl(adminBase, rawUrl);
   if (url === null) {
     throw new GhostError('publish_unknown', 'Ghost post creation returned an unusable URL.', 200);
   }

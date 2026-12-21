@@ -63,7 +63,7 @@ export function ghostApiUrl(adminBase: string, path: string): string {
   return `${adminBase}/api/admin/${clean}`;
 }
 
-export function resolveGhostImageUrl(adminBase: string, rawUrl: string): string | null {
+function resolveGhostUrl(adminBase: string, rawUrl: string, protocols: string[]): string | null {
   const trimmed = rawUrl.trim();
   if (trimmed === '') return null;
   let resolved: URL;
@@ -72,9 +72,17 @@ export function resolveGhostImageUrl(adminBase: string, rawUrl: string): string 
   } catch {
     return null;
   }
-  if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') return null;
+  if (!protocols.includes(resolved.protocol)) return null;
   if (resolved.username !== '' || resolved.password !== '') return null;
   return resolved.toString();
+}
+
+export function resolveGhostImageUrl(adminBase: string, rawUrl: string): string | null {
+  return resolveGhostUrl(adminBase, rawUrl, ['https:', 'http:']);
+}
+
+export function resolveGhostPostUrl(adminBase: string, rawUrl: string): string | null {
+  return resolveGhostUrl(adminBase, rawUrl, ['https:']);
 }
 
 function base64Url(value: Buffer | string): string {

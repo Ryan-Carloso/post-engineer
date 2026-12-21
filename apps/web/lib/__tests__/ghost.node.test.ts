@@ -19,6 +19,7 @@ import {
   parseGhostAdminKey,
   publishGhostPost,
   resolveGhostImageUrl,
+  resolveGhostPostUrl,
   uploadGhostImage,
   type GhostAdminKey,
   type GhostFetchDeps,
@@ -158,6 +159,25 @@ describe('Ghost URLs', () => {
       expect(resolveGhostImageUrl('https://blog.example.com/ghost', value)).toBeNull();
     },
   );
+
+  it('resolves post URLs only over HTTPS, keeping a custom public domain', () => {
+    expect(resolveGhostPostUrl('https://site.ghost.io/ghost', 'https://blog.example.com/my-post/')).toBe(
+      'https://blog.example.com/my-post/',
+    );
+    expect(resolveGhostPostUrl('https://example.com/blog/ghost', 'my-post/')).toBe(
+      'https://example.com/blog/my-post/',
+    );
+  });
+
+  it.each([
+    'http://blog.example.com/my-post/',
+    'http://example.com/blog/my-post/',
+    'https://user:pass@blog.example.com/my-post/',
+    'javascript:alert(1)',
+    '',
+  ])('rejects unusable post URL %j', (value) => {
+    expect(resolveGhostPostUrl('https://example.com/blog/ghost', value)).toBeNull();
+  });
 });
 
 describe('createGhostJwt / ghostJwtFor', () => {
@@ -686,6 +706,21 @@ describe('publishGhostPost', () => {
     const post = await publishGhostPost(base, key, { title: 'T', html: '<p>B</p>' }, deps);
     expect(post.url).toBe('https://example.com/blog/my-post/');
     expect(JSON.parse(String(calls[0]?.options.body)).posts[0]).not.toHaveProperty('feature_image');
+  });
+
+  it('accepts a custom-domain HTTPS post URL and rejects a plain-HTTP one as publish_unknown', async () => {
+    const customDomain = harness(() =>
+      jsonResponse({ posts: [{ id: 'p3', url: 'https://blog.example.com/my-post/' }] }, 201),
+    );
+    const post = await publishGhostPost('https://site.ghost.io/ghost', key, { title: 'T', html: '<p>B</p>' }, customDomain.deps);
+    expect(post).toEqual({ id: 'p3', url: 'https://blog.example.com/my-post/' });
+
+    const plainHttp = harness(() =>
+      jsonResponse({ posts: [{ id: 'p4', url: 'http://example.com/blog/my-post/' }] }, 201),
+    );
+    await expect(publishGhostPost(base, key, { title: 'T', html: '<p>B</p>' }, plainHttp.deps)).rejects.toMatchObject({
+      code: 'publish_unknown',
+    });
   });
 
   it('rejects missing title or html before any network call', async () => {
