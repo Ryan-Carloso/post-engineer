@@ -144,6 +144,7 @@
                       "facebook",
                       "pinterest",
                       "fanvue",
+                      "tumblr",
                       "blogger",
                       "kick"
                     ]
@@ -331,6 +332,8 @@
                 "rumble",
                 "fanvue",
                 "telegram",
+                "tumblr",
+                "ghost",
                 "wordpress",
                 "blogger"
               ]
@@ -2841,6 +2844,18 @@
                               "type": "string"
                             }
                           },
+                          "tumblr_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "ghost_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "wordpress_account_ids": {
                             "type": "array",
                             "items": {
@@ -4644,6 +4659,8 @@
                         "rumble",
                         "fanvue",
                         "telegram",
+                        "tumblr",
+                        "ghost",
                         "wordpress",
                         "blogger"
                       ]
@@ -4806,6 +4823,8 @@
                       "rumble",
                       "fanvue",
                       "telegram",
+                      "tumblr",
+                      "ghost",
                       "wordpress",
                       "blogger"
                     ]
