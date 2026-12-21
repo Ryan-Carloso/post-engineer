@@ -2,6 +2,7 @@ import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
 
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { asOptionalNumber, asOptionalString, asStatistics, createdAtTimestamp, lastUsedTimestamp, type ProviderDef } from './provider-def';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
 
@@ -180,46 +181,6 @@ export type PublicAccountItem =
   | WordpressAccountData
   | BloggerAccountData
   | DevtoAccountData;
-
-interface ProviderDef<OAuth extends boolean = boolean> {
-  supportsOAuthCallback: OAuth;
-  toPublicAccount(record: SocialAccountRecord): PublicAccountItem;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function asOptionalString(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined;
-}
-
-function asOptionalNumber(value: unknown): number | undefined {
-  return typeof value === 'number' ? value : undefined;
-}
-
-function asStatistics(value: unknown): AccountData['statistics'] {
-  if (!isRecord(value)) return undefined;
-  return {
-    subscriberCount: asOptionalString(value.subscriberCount),
-    viewCount: asOptionalString(value.viewCount),
-    videoCount: asOptionalString(value.videoCount),
-    hiddenSubscriberCount:
-      typeof value.hiddenSubscriberCount === 'boolean'
-        ? value.hiddenSubscriberCount
-        : undefined,
-  };
-}
-
-function createdAtTimestamp(record: SocialAccountRecord): number {
-  return new Date(record.createdAt).getTime();
-}
-
-function lastUsedTimestamp(record: SocialAccountRecord): number {
-  return record.lastUsedAt
-    ? new Date(record.lastUsedAt).getTime()
-    : createdAtTimestamp(record);
-}
 
 const youtubeDef: ProviderDef<true> = {
   supportsOAuthCallback: true,
