@@ -1199,9 +1199,9 @@ export interface Database {
         wordpress_account_ids: string[];
         ghost_account_ids: string[];
         mastodon_account_ids: string[];
-        hashnode_account_ids: string[];
         blogger_account_ids: string[];
         tumblr_account_ids: string[];
+        hashnode_account_ids: string[];
         };
         Insert: {
         id?: string;
@@ -1234,9 +1234,9 @@ export interface Database {
         wordpress_account_ids?: string[];
         ghost_account_ids?: string[];
         mastodon_account_ids?: string[];
-        hashnode_account_ids?: string[];
         blogger_account_ids?: string[];
         tumblr_account_ids?: string[];
+        hashnode_account_ids?: string[];
         };
         Update: {
         id?: string;
@@ -1269,9 +1269,9 @@ export interface Database {
         wordpress_account_ids?: string[];
         ghost_account_ids?: string[];
         mastodon_account_ids?: string[];
-        hashnode_account_ids?: string[];
         blogger_account_ids?: string[];
         tumblr_account_ids?: string[];
+        hashnode_account_ids?: string[];
         };
         Relationships: [];
       };
