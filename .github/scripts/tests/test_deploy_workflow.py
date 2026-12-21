@@ -5,6 +5,10 @@ PR merge to main (the user's ship decision), not gated on the full CI suite
 going green on main — branch protection already encodes the quality bar via
 required checks, and gating on CI held migrations back whenever a
 non-required job (e.g. cypress) went red after merge.
+
+The web app deploys through Vercel's Git auto-deploy on merge, so this
+workflow carries no Vercel deploy-hook step: the hook secret was never set
+and the step failed every post-merge run (owner decision 2026-12-21).
 """
 
 from pathlib import Path
@@ -62,40 +66,18 @@ def test_migrate_job_checks_the_schema_against_the_code_after_pushing(workflow):
     assert push < check, "the drift check must run after the migrations are applied"
 
 
-def test_schema_check_runs_before_the_vercel_deploy_hook(workflow):
+def test_no_vercel_deploy_hook_step_or_secret(workflow):
     steps = workflow["jobs"]["migrate"]["steps"]
-    check = next(i for i, step in enumerate(steps) if "schema-drift/check.mjs" in step.get("run", ""))
-    hook = next(i for i, step in enumerate(steps) if "VERCEL_DEPLOY_HOOK_URL" in step.get("run", ""))
-    assert check < hook, "a failed drift check must not leave a web deployment already triggered"
-
-
-def test_vercel_hook_deploys_the_merge_commit_not_the_branch_tip(workflow):
-    steps = workflow["jobs"]["migrate"]["steps"]
-    hook = next(step for step in steps if "VERCEL_DEPLOY_HOOK_URL" in step.get("run", ""))
-    assert "github.event.pull_request.merge_commit_sha" in hook["env"]["DEPLOY_SHA"]
-    assert "branches/main" in hook["run"], "the hook must verify this run's commit is still the tip of main"
-    assert ".commit.sha" in hook["run"], (
-        "the branches endpoint returns commit.sha; .object.sha is the git refs shape "
-        "and jq -e would abort the step before the hook is posted"
-    )
-    assert ".object.sha" not in hook["run"]
-    assert "current_main" in hook["run"]
-    assert '${DEPLOY_SHA}' in hook["run"] and "ref" in hook["run"], (
-        "the hook payload must name the commit whose migrations just ran"
-    )
-    assert "::warning::" in hook["run"], (
-        "skipping the hook after this run already applied its migrations must be a "
-        "visible warning annotation, not a silent exit 0"
-    )
-
-
-def test_manual_dispatch_deploys_the_checked_out_main_tip(workflow):
-    steps = workflow["jobs"]["migrate"]["steps"]
-    hook = next(step for step in steps if "VERCEL_DEPLOY_HOOK_URL" in step.get("run", ""))
-    assert hook["env"]["EVENT_NAME"] == "${{ github.event_name }}"
-    assert "workflow_dispatch" in hook["run"] and "git rev-parse HEAD" in hook["run"], (
-        "a manual dispatch may start from any ref, but the migrations ran on main, "
-        "so the hook must deploy the checked-out main commit, not the dispatch ref"
+    for step in steps:
+        assert "VERCEL_DEPLOY_HOOK_URL" not in step.get("run", "")
+        assert "VERCEL_DEPLOY_HOOK_URL" not in str(step.get("env", {}))
+        assert "vercel" not in step.get("name", "").lower(), (
+            "Vercel Git auto-deploy ships the web app on merge; a deploy-hook "
+            "step here only duplicates it and fails on the unset secret"
+        )
+    names = [step.get("name", "") for step in steps]
+    assert names[-1] == "Check the production schema matches the code", (
+        "the schema drift check is the last step once the hook is gone"
     )
 
 
