@@ -169,6 +169,7 @@ describe('next.config images', () => {
       '**.media.tumblr.com',
       'blogger.googleusercontent.com',
       '**.bp.blogspot.com',
+      'cdn.hashnode.com',
     ]) {
       expect(hosts).toContain(host);
     }

@@ -10,7 +10,7 @@ export const helpConnectAccounts: DocPage = {
     en: 'Connect your social accounts to publish videos to them automatically.',
   },
   updatedAt: '2026-12-20',
-  contentHash: 'a39efe9d4ea99de03b2635de93c170eaed69164a8ebd2bed886ff4e808acfa44',
+  contentHash: '6de14cf5b5a4afafe83cbf0b2f22b4d1f83a77f5efaf5343bafc45fabb37dd72',
   blocks: [
     {
       kind: 'paragraph',
@@ -26,6 +26,20 @@ export const helpConnectAccounts: DocPage = {
       text: {
         pt: 'Ligue cada conta na aba Contas. Se um token expirar, desligue a conta e ligue de novo.',
         en: 'Connect each account on the Accounts tab. If a token expires, disconnect the account and connect it again.',
+      },
+    },
+    {
+      kind: 'paragraph',
+      text: {
+        pt: 'O Hashnode exige os dois: um Personal Access Token e a escolha de uma publicação com plano Hashnode Pro ativo. Só publicações Pro aparecem na lista de seleção; sem publicação escolhida, a conta não fica ligada e não publica. O Dev.to liga com uma chave de API pessoal (Dev.to Settings → Extensions), colada na aba Contas.',
+        en: 'Hashnode requires both a Personal Access Token and a publication choice, and the publication needs an active Hashnode Pro plan. Only Pro publications appear in the selection list; without a publication the account is not connected and cannot publish. Dev.to connects with a personal API key (Dev.to Settings → Extensions), pasted on the Accounts tab.',
+      },
+    },
+    {
+      kind: 'paragraph',
+      text: {
+        pt: 'O Mastodon liga por instância na aba Contas: informe o host da sua instância e autorize o Post Engineer nela.',
+        en: 'Mastodon connects per instance on the Accounts tab: enter your instance host and authorize Post Engineer there.',
       },
     },
   ],

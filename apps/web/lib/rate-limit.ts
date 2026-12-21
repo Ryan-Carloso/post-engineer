@@ -27,6 +27,8 @@ export const RATE_LIMITS = {
   ghostConnect: { name: 'ghost-connect', limit: 10, windowMs: 60_000 },
   wordpressConnect: { name: 'wordpress-connect', limit: 10, windowMs: 60_000 },
   devtoConnect: { name: 'devto-connect', limit: 10, windowMs: 60_000 },
+  hashnodeConnect: { name: 'hashnode-connect', limit: 10, windowMs: 60_000 },
+  hashnodePublications: { name: 'hashnode-publications', limit: 20, windowMs: 60_000 },
   publishExisting: { name: 'publish-existing', limit: 10, windowMs: 60_000 },
   connectUrl: { name: 'connect-url', limit: 30, windowMs: 60_000 },
   oauthStart: { name: 'oauth-start', limit: 30, windowMs: 60_000 },

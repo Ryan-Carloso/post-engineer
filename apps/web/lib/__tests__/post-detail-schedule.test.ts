@@ -25,6 +25,7 @@ function scheduleRow(overrides: Partial<ScheduleDetailRow> = {}): ScheduleDetail
     blogger_account_ids: [],
     mastodon_account_ids: [],
     devto_account_ids: ['devto-1'],
+    hashnode_account_ids: [],
     timezone: 'UTC',
     publish_mode: 'scheduled',
     ...overrides,

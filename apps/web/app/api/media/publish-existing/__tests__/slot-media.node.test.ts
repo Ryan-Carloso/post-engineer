@@ -21,6 +21,7 @@ const ACCOUNT_IDS = {
   blogger: ['blog-1'],
   devto: [],
   mastodon: [],
+  hashnode: [],
 } satisfies Record<Provider, string[]>;
 
 function textCtx(): PublishExistingContext {

@@ -27,6 +27,7 @@ export const CONNECT_URL_ERRORS = {
   GHOST_REQUIRES_ADMIN_API_KEY: 'ghost_requires_admin_api_key',
   WORDPRESS_REQUIRES_APPLICATION_PASSWORD: 'wordpress_requires_application_password',
   DEVTO_REQUIRES_API_KEY: 'devto_requires_api_key',
+  HASHNODE_REQUIRES_PERSONAL_ACCESS_TOKEN: 'hashnode_requires_personal_access_token',
   INVALID_PROVIDER: 'invalid_provider',
   REDIRECT_URI_UNAVAILABLE: 'redirect_uri_unavailable',
   PROVIDER_NOT_CONFIGURED: 'provider_not_configured',
@@ -45,6 +46,7 @@ const DIRECT_CONNECT_ERRORS: Record<DirectConnectProvider, ConnectUrlErrorCode> 
   ghost: CONNECT_URL_ERRORS.GHOST_REQUIRES_ADMIN_API_KEY,
   wordpress: CONNECT_URL_ERRORS.WORDPRESS_REQUIRES_APPLICATION_PASSWORD,
   devto: CONNECT_URL_ERRORS.DEVTO_REQUIRES_API_KEY,
+  hashnode: CONNECT_URL_ERRORS.HASHNODE_REQUIRES_PERSONAL_ACCESS_TOKEN,
 };
 
 function isDirectConnectProvider(value: unknown): value is DirectConnectProvider {

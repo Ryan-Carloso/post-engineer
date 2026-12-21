@@ -104,6 +104,41 @@ export function publishedLateNotice(provider: string): string {
   );
 }
 
+function providerUnavailableNotice(provider: string, label: string): string {
+  if (provider === 'wordpress') {
+    return (
+      `${label} could not be reached at the configured site URL or its API is blocked. ` +
+      'Only you can fix it: check the site URL and that the REST API is enabled and not blocked, then retry the post.'
+    );
+  }
+  return (
+    `${label} could not be reached. ` +
+    'Only you can fix it: check the account connection with the provider, then retry the post.'
+  );
+}
+
+function publicationNotice(label: string, code: string): string | null {
+  if (code === 'provider_plan_required') {
+    return (
+      `${label} did not publish this post because the publication does not have an active Hashnode Pro plan. ` +
+      'Activate Hashnode Pro on the publication, then schedule the post again.'
+    );
+  }
+  if (code === 'publication_permission_denied') {
+    return (
+      `${label} did not publish this post because this account does not have permission to publish in the publication. ` +
+      'Ask the publication owner for publish access or connect a publication where you can publish.'
+    );
+  }
+  if (code === 'publication_not_found') {
+    return (
+      `${label} did not publish this post because the publication could not be found. ` +
+      'Reconnect the Hashnode account and choose an existing Pro publication.'
+    );
+  }
+  return null;
+}
+
 export function providerFailureNotice(provider: string, code: string, exhausted = false): string {
   const label = providerLabel(provider);
   if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
@@ -157,18 +192,9 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
       'Only you can fix it: check the account role and permissions on the provider, then retry the post.'
     );
   }
-  if (code === 'provider_unavailable') {
-    if (provider === 'wordpress') {
-      return (
-        `${label} could not be reached at the configured site URL or its API is blocked. ` +
-        'Only you can fix it: check the site URL and that the REST API is enabled and not blocked, then retry the post.'
-      );
-    }
-    return (
-      `${label} could not be reached. ` +
-      'Only you can fix it: check the account connection with the provider, then retry the post.'
-    );
-  }
+  if (code === 'provider_unavailable') return providerUnavailableNotice(provider, label);
+  const publication = publicationNotice(label, code);
+  if (publication !== null) return publication;
   return `${label} did not publish.`;
 }
 
@@ -184,6 +210,15 @@ function presentedRequiresUser(code: string, stored: unknown): boolean {
   if (code === 'endpoint_unavailable') return true;
   if (code === 'account_suspended' || code === 'insufficient_scopes' || code === 'invalid_site_url') return true;
   if (code === 'permission_denied' || code === 'provider_unavailable') return true;
+  if (
+    code === 'account_suspended' ||
+    code === 'insufficient_scopes' ||
+    code === 'provider_plan_required' ||
+    code === 'publication_permission_denied' ||
+    code === 'publication_not_found'
+  ) {
+    return true;
+  }
   if (code === 'access_lapsed_removed' || code === 'access_lapsed_kept') return true;
   return stored === true && isUserActionCode(code);
 }

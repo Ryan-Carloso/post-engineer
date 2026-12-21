@@ -21,11 +21,12 @@ const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   fanvue: TOKEN_REFRESH_WINDOW_MS,
   telegram: TOKEN_REFRESH_WINDOW_MS,
   tumblr: TUMBLR_TOKEN_REFRESH_WINDOW_MS,
+  ghost: TOKEN_REFRESH_WINDOW_MS,
   wordpress: TOKEN_REFRESH_WINDOW_MS,
   blogger: BLOGGER_TOKEN_REFRESH_WINDOW_MS,
-  devto: TOKEN_REFRESH_WINDOW_MS,
-  ghost: TOKEN_REFRESH_WINDOW_MS,
   mastodon: TOKEN_REFRESH_WINDOW_MS,
+  devto: TOKEN_REFRESH_WINDOW_MS,
+  hashnode: TOKEN_REFRESH_WINDOW_MS,
 };
 
 export function tokenRefreshWindowMs(provider: string | null | undefined): number {

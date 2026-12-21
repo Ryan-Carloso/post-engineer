@@ -1,11 +1,5 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData } from '@/lib/types';
-import type { PublicAccountItem } from './registry';
-
-export interface ProviderDef<OAuth extends boolean = boolean> {
-  supportsOAuthCallback: OAuth;
-  toPublicAccount(record: SocialAccountRecord): PublicAccountItem;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

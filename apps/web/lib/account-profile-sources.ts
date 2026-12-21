@@ -368,18 +368,30 @@ const mastodon: ProfileSource = {
   },
 };
 
+const hashnode: ProfileSource = {
+  pictureKey: 'profilePictureUrl',
+  applies: () => false,
+  async fetch(_supabase, _userId, record) {
+    const avatar = record.accountMetadata.avatar;
+    return {
+      accountName: record.accountName,
+      pictureUrl: typeof avatar === 'string' && avatar !== '' ? avatar : null,
+      metadata: {},
+    };
+  },
+};
+
 export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
-  instagram,
-  threads,
   youtube,
+  instagram,
   bluesky,
   linkedin,
+  threads,
   facebook,
   pinterest,
   '3speak': threespeak,
   rumble,
   fanvue,
-  kick,
   telegram,
   tumblr,
   ghost,
@@ -387,4 +399,6 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   blogger,
   devto,
   mastodon,
+  hashnode,
+  kick,
 };

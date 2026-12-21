@@ -99,8 +99,9 @@ const SlotScheduleSchema = z.object({
   ghostAccountIds: z.array(z.string()),
   wordpressAccountIds: z.array(z.string()),
   bloggerAccountIds: z.array(z.string()),
-  devtoAccountIds: z.array(z.string()),
   mastodonAccountIds: z.array(z.string()),
+  devtoAccountIds: z.array(z.string()),
+  hashnodeAccountIds: z.array(z.string()),
   timezone: z.string(),
   publishMode: z.enum(['scheduled', 'asap']),
 });

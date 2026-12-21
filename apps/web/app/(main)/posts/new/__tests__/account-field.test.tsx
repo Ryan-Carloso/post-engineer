@@ -97,7 +97,7 @@ describe('AccountField', () => {
 
   it.each([
     ['none', 'composer.accountsEmptyTitle', 'composer.accountsEmptyHint'],
-    ['image', 'composer.accountsImageEmptyTitle', 'composer.accountsImageHint({"providers":"Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost, WordPress, Mastodon, Dev.to"})'],
+    ['image', 'composer.accountsImageEmptyTitle', 'composer.accountsImageHint({"providers":"Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost, WordPress, Mastodon, Dev.to, Hashnode"})'],
     ['disconnected', 'composer.accountsDisconnectedEmptyTitle', 'composer.accountsDisconnectedEmptyDescription'],
   ] as const)('shows the %s empty state with a link to the accounts page', (emptyReason, title, hint) => {
     renderField({ accounts: [], emptyReason });

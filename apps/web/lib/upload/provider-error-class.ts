@@ -173,6 +173,14 @@ export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalo
     rateLimitCodes: [],
     contentCodes: [],
   },
+  hashnode: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
 };
 
 const UPLOAD_LIMIT_PHRASE = /rate limit|quota exceeded|too many requests|upload limit/i;

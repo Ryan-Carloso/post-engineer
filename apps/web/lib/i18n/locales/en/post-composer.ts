@@ -39,7 +39,7 @@ export const postComposerStrings = {
     personaNoBound: 'This persona has no publishing accounts bound.',
     personaNoBoundAction: 'Bind accounts on the persona',
     titleLabel: 'Title',
-    titleHint: 'Up to {count} characters. Shown on YouTube, Rumble, Fanvue, WordPress, Blogger, Ghost, Pinterest and Dev.to.',
+    titleHint: 'Up to {count} characters. Shown on YouTube, Rumble, Fanvue, Ghost, WordPress, Blogger, Dev.to, Hashnode and Pinterest.',
     descriptionLabel: 'Description',
     descriptionHint: 'Up to {count} characters. Also used as the caption on the caption networks.',
     captionLabel: 'Caption (optional)',

@@ -31,7 +31,7 @@ function thumbnailFile(thumbnail: YoutubeThumbnail): File {
   return new File([new Uint8Array(thumbnail.buffer)], name, { type: thumbnail.contentType });
 }
 
-const MEDIA_FIELD_NAMES: Record<SocialProvider, string> = { youtube: 'video', instagram: 'file', bluesky: 'video', linkedin: 'video', threads: 'video', facebook: 'video', pinterest: 'video', '3speak': 'video', rumble: 'video', fanvue: 'video', telegram: 'video', tumblr: 'video', ghost: 'video', wordpress: 'video', blogger: 'video', mastodon: 'file', devto: 'image' };
+const MEDIA_FIELD_NAMES: Record<SocialProvider, string> = { youtube: 'video', instagram: 'file', bluesky: 'video', linkedin: 'video', threads: 'video', facebook: 'video', pinterest: 'video', '3speak': 'video', rumble: 'video', fanvue: 'video', telegram: 'video', tumblr: 'video', ghost: 'video', wordpress: 'video', blogger: 'video', mastodon: 'file', devto: 'image', hashnode: 'image' };
 
 function appendMedia(
   formData: FormData,

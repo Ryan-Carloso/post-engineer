@@ -6,15 +6,14 @@ import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   youtube: 'YouTube',
   instagram: 'Instagram',
-  linkedin: 'LinkedIn',
   bluesky: 'Bluesky',
+  linkedin: 'LinkedIn',
   threads: 'Threads',
   facebook: 'Facebook',
   pinterest: 'Pinterest',
   '3speak': '3Speak',
   rumble: 'Rumble',
   fanvue: 'Fanvue',
-  kick: 'Kick',
   telegram: 'Telegram',
   tumblr: 'Tumblr',
   ghost: 'Ghost',
@@ -22,6 +21,8 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   blogger: 'Blogger',
   mastodon: 'Mastodon',
   devto: 'Dev.to',
+  hashnode: 'Hashnode',
+  kick: 'Kick',
 };
 
 const SCHEDULE_ACCOUNT_ID_KEYS = Object.values(SCHEDULE_ACCOUNT_COLUMNS).map((column) =>
@@ -40,7 +41,6 @@ export function scheduleAccountIds(schedule: Partial<Record<ScheduleAccountIdKey
   }
   return ids;
 }
-
 
 export interface AccountOption {
   id: string;
@@ -98,10 +98,6 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
     if (account.provider !== 'fanvue') throw new Error(`accountOption: fanvue builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'fanvue', label: account.accountName ?? account.providerAccountId };
   },
-  kick: (account) => {
-    if (account.provider !== 'kick') throw new Error(`accountOption: kick builder got a ${account.provider} account`);
-    return { id: account.providerAccountId, provider: 'kick', label: account.accountName ?? account.providerAccountId };
-  },
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
@@ -124,6 +120,10 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
     if (account.provider !== 'blogger') throw new Error(`accountOption: blogger builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'blogger', label: account.accountName ?? account.providerAccountId };
   },
+  mastodon: (account) => {
+    if (account.provider !== 'mastodon') throw new Error(`accountOption: mastodon builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'mastodon', label: mastodonHandle(account.acct, account.instance) };
+  },
   devto: (account) => {
     if (account.provider !== 'devto') throw new Error(`accountOption: devto builder got a ${account.provider} account`);
     return {
@@ -132,9 +132,17 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
       label: account.username === undefined ? account.accountName ?? account.providerAccountId : formatSocialHandle(account.username),
     };
   },
-  mastodon: (account) => {
-    if (account.provider !== 'mastodon') throw new Error(`accountOption: mastodon builder got a ${account.provider} account`);
-    return { id: account.providerAccountId, provider: 'mastodon', label: mastodonHandle(account.acct, account.instance) };
+  hashnode: (account) => {
+    if (account.provider !== 'hashnode') throw new Error(`accountOption: hashnode builder got a ${account.provider} account`);
+    return {
+      id: account.providerAccountId,
+      provider: 'hashnode',
+      label: account.accountName ?? account.publicationHost ?? account.providerAccountId,
+    };
+  },
+  kick: (account) => {
+    if (account.provider !== 'kick') throw new Error(`accountOption: kick builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'kick', label: account.accountName ?? account.providerAccountId };
   },
 };
 

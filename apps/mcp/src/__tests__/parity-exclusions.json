@@ -147,6 +147,12 @@
     },
     "PUT /api/live/rumble-key": {
       "kind": "bearer-rejected"
+    },
+    "POST /api/hashnode-connect": {
+      "kind": "web-only"
+    },
+    "POST /api/hashnode-connect/publications": {
+      "kind": "web-only"
     }
   }
 }

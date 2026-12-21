@@ -1,23 +1,7 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
-import type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, TumblrAccountData, WordpressAccountData } from './blog-account-data';
-import type { BlueskyAccountData, FacebookAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, RumbleAccountData, TelegramAccountData, ThreespeakAccountData, ThreadsAccountData } from './social-account-data';
-
-export type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, TumblrAccountData, WordpressAccountData } from './blog-account-data';
-export type {
-  BlueskyAccountData,
-  FacebookAccountData,
-  KickAccountData,
-  LinkedinAccountData,
-  PinterestAccountData,
-  RumbleAccountData,
-  TelegramAccountData,
-  ThreespeakAccountData,
-  ThreadsAccountData,
-} from './social-account-data';
-
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
-import { asOptionalNumber, asOptionalString, asStatistics, createdAtTimestamp, lastUsedTimestamp, type ProviderDef } from './provider-def';
+import { asOptionalNumber, asOptionalString, asStatistics, createdAtTimestamp, lastUsedTimestamp } from './provider-def';
 import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
@@ -42,29 +26,17 @@ export interface DevtoAccountData {
   status?: AccountSyncStatus;
 }
 
-export type PublicAccountItem =
-  | AccountData
-  | InstagramAccountData
-  | BlueskyAccountData
-  | LinkedinAccountData
-  | ThreadsAccountData
-  | FacebookAccountData
-  | PinterestAccountData
-  | ThreespeakAccountData
-  | RumbleAccountData
-  | FanvueAccountData
-  | KickAccountData
-  | TelegramAccountData
-  | TumblrAccountData
-  | GhostAccountData
-  | WordpressAccountData
-  | BloggerAccountData
-  | MastodonAccountData
-  | DevtoAccountData;
+export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, MastodonAccountData, LinkedinAccountData, PinterestAccountData, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
+import type { PublicAccountItem as RegistryPublicAccountItem } from '@/lib/providers/registry-account-data';
 
+export type PublicAccountItem = RegistryPublicAccountItem | DevtoAccountData;
 
+interface ProviderDef<OAuth extends boolean = boolean, Item extends PublicAccountItem = PublicAccountItem> {
+  supportsOAuthCallback: OAuth;
+  toPublicAccount(record: SocialAccountRecord): Item;
+}
 
-const youtubeDef: ProviderDef<true> = {
+const youtubeDef: ProviderDef<true, AccountData> = {
   supportsOAuthCallback: true,
   toPublicAccount(record) {
     const metadata = record.accountMetadata;
@@ -84,7 +56,7 @@ const youtubeDef: ProviderDef<true> = {
   },
 };
 
-const instagramDef: ProviderDef<true> = {
+const instagramDef: ProviderDef<true, InstagramAccountData> = {
   supportsOAuthCallback: true,
   toPublicAccount(record) {
     const metadata = record.accountMetadata;
@@ -233,21 +205,6 @@ const fanvueDef: ProviderDef<true> = {
   },
 };
 
-const kickDef: ProviderDef<true> = {
-  supportsOAuthCallback: true,
-  toPublicAccount(record) {
-    return {
-      provider: 'kick',
-      recordId: record.id,
-      providerAccountId: record.providerAccountId,
-      accountName: record.accountName,
-      profilePictureUrl: asOptionalString(record.accountMetadata.profilePictureUrl),
-      connectedAt: createdAtTimestamp(record),
-      lastUsed: lastUsedTimestamp(record),
-    };
-  },
-};
-
 const tumblrDef: ProviderDef<true> = {
   supportsOAuthCallback: true,
   toPublicAccount(record) {
@@ -355,25 +312,6 @@ const wordpressDef: ProviderDef<false> = {
   },
 };
 
-const devtoDef: ProviderDef<false> = {
-  supportsOAuthCallback: false,
-  toPublicAccount(record) {
-    const metadata = record.accountMetadata;
-    const profileImage = asOptionalString(metadata.profile_image) ?? asOptionalString(metadata.profilePictureUrl);
-    return {
-      provider: 'devto',
-      recordId: record.id,
-      providerAccountId: record.providerAccountId,
-      accountName: record.accountName,
-      username: asOptionalString(metadata.username),
-      name: asOptionalString(metadata.name) ?? record.accountName ?? undefined,
-      profilePictureUrl: profileImage === undefined || profileImage === '' ? undefined : profileImage,
-      connectedAt: createdAtTimestamp(record),
-      lastUsed: lastUsedTimestamp(record),
-    };
-  },
-};
-
 class MastodonAccountMetadataError extends Error {
   constructor() {
     super('Mastodon account is missing its instance or acct metadata.');
@@ -406,12 +344,93 @@ const mastodonDef: ProviderDef<false> = {
   },
 };
 
+const devtoDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const profileImage = asOptionalString(metadata.profile_image) ?? asOptionalString(metadata.profilePictureUrl);
+    return {
+      provider: 'devto',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      username: asOptionalString(metadata.username),
+      name: asOptionalString(metadata.name) ?? record.accountName ?? undefined,
+      profilePictureUrl: profileImage === undefined || profileImage === '' ? undefined : profileImage,
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
+const hashnodeDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const rawUrl = asOptionalString(metadata.url);
+    const publicationUrl = rawUrl === undefined ? '' : rawUrl;
+    const rawHost = asOptionalString(metadata.host);
+    let publicationHost = rawHost === undefined ? '' : rawHost;
+    if (publicationHost === '' && rawUrl !== undefined) {
+      try {
+        publicationHost = new URL(rawUrl).hostname;
+      } catch (error) {
+        if (error instanceof TypeError) {
+          publicationHost = '';
+        } else {
+          throw error;
+        }
+      }
+    }
+    return {
+      provider: 'hashnode',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      publicationUrl,
+      publicationHost,
+      profilePictureUrl: asOptionalString(metadata.avatar) ?? asOptionalString(metadata.icon),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
+const kickDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    return {
+      provider: 'kick',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      profilePictureUrl: asOptionalString(record.accountMetadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 export const PROVIDER_REGISTRY = {
-  youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef,
-  threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef,
-  rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef,
-  tumblr: tumblrDef, ghost: ghostDef, wordpress: wordpressDef, blogger: bloggerDef, devto: devtoDef,
+  youtube: youtubeDef,
+  instagram: instagramDef,
+  bluesky: blueskyDef,
+  linkedin: linkedinDef,
+  threads: threadsDef,
+  facebook: facebookDef,
+  pinterest: pinterestDef,
+  '3speak': threespeakDef,
+  rumble: rumbleDef,
+  fanvue: fanvueDef,
+  telegram: telegramDef,
+  tumblr: tumblrDef,
+  ghost: ghostDef,
+  wordpress: wordpressDef,
+  blogger: bloggerDef,
   mastodon: mastodonDef,
+  devto: devtoDef,
+  hashnode: hashnodeDef,
+  kick: kickDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

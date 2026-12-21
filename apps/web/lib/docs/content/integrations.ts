@@ -1,4 +1,4 @@
-import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS, WEB_ONLY_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
 import type { DocPage } from '../types';
 
 export const integrationsGuide: DocPage = {
@@ -9,12 +9,12 @@ export const integrationsGuide: DocPage = {
     en: 'Every network Post Engineer publishes to, and how each account connects.',
   },
   updatedAt: '2026-12-21',
-  contentHash: 'da526cbfbcb02b167906dde920606524ac181ef146f550bfc3a4ddef2b75a367',
+  contentHash: '269b92effedfe31a88dd99bb830118c62566375191b96c981c8dbd9c8383a13f',
   blocks: [
     {
       kind: 'paragraph',
       text: {
-        en: 'Post Engineer publishes to seventeen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot; Blogger publishes text posts, and Ghost and Dev.to publish articles from a text description and an image.',
+        en: 'Post Engineer publishes to eighteen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot; Blogger publishes text posts, and Ghost, Dev.to and Hashnode publish articles from a text description and an image.',
       },
     },
     { kind: 'heading', level: 2, text: { en: 'Networks' } },
@@ -31,9 +31,17 @@ export const integrationsGuide: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        en: 'Seven networks connect directly, with credentials instead of OAuth.',
+        en: 'Eight networks connect directly, with credentials instead of OAuth.',
       },
     },
     { kind: 'providerList', providers: DIRECT_CONNECT_PROVIDERS },
+    { kind: 'heading', level: 2, text: { en: 'Web-only connect' } },
+    {
+      kind: 'paragraph',
+      text: {
+        en: 'Mastodon connects per instance in the web app: enter your instance host on the Accounts tab and authorize Post Engineer there. Dev.to connects directly with a personal API key. Hashnode connects directly with both a Personal Access Token and a publication choice, and the publication needs an active Hashnode Pro plan; without a publication the account is not connected and cannot publish.',
+      },
+    },
+    { kind: 'providerList', providers: WEB_ONLY_CONNECT_PROVIDERS },
   ],
 };

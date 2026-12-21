@@ -39,6 +39,10 @@ pnpm build         # production build
 
 From the repo root these run via Nx: `pnpm test`, `pnpm lint`, `pnpm typecheck`.
 
+`HASHNODE_LIVE_SCHEMA_TEST=1 pnpm test` also runs the opt-in live check in
+`lib/__tests__/hashnode.node.test.ts` against the Hashnode beta GraphQL schema;
+it is skipped by default because it calls the public endpoint.
+
 ## Publish access
 
 Publishing needs an active account: `user_profiles.access_until` is the

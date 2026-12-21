@@ -7,6 +7,7 @@ import { FACEBOOK_TEXT_MAX_CHARS } from '@/lib/facebook';
 import { PINTEREST_DESCRIPTION_MAX_CHARS, PINTEREST_TITLE_MAX_CHARS } from '@/lib/pinterest';
 import { RUMBLE_TITLE_MAX_LENGTH } from '@/lib/rumble';
 import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
+import { HASHNODE_TITLE_MAX_CHARS, HASHNODE_CONTENT_MAX_CHARS } from '@/lib/hashnode-limits';
 import { TUMBLR_TEXT_MAX_CHARS } from '@/lib/tumblr';
 import { THREADS_TEXT_MAX_CHARS } from '@/lib/threads';
 import { truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
@@ -103,6 +104,12 @@ function validateMediaContentType(provider: string, media: PublishPlanMedia): Pr
   if (contentType !== '' && !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
     throw new PublishPlanError(`${provider} publish media content type is not supported: ${contentType}`);
   }
+  if (media.kind === 'text') {
+    if (contentType !== '') {
+      throw new PublishPlanError(`${provider} publish text media must not carry a media content type`);
+    }
+    return 'text';
+  }
   if (contentType !== '') {
     const fromType: ProviderMediaKind = isImageUploadContentType(contentType) ? 'image' : 'video';
     if (media.kind !== null && media.kind !== fromType) {
@@ -119,14 +126,15 @@ function validateMediaContentType(provider: string, media: PublishPlanMedia): Pr
 function validateProviderMedia(provider: SocialProvider, ctx: PlanContext): void {
   const media = ctx.media;
   if (media === null) return;
-  if (media.kind === 'text') {
-    ensure(isTextOnlyProvider(provider), `${provider} cannot publish text media: choose a different media or provider`);
-    return;
-  }
   const kind = validateMediaContentType(provider, media);
+  if (kind === 'text' && !isTextOnlyProvider(provider)) {
+    throw new PublishPlanError(`${provider} cannot publish text media: choose a different media or provider`);
+  }
   if (!providerAcceptsMediaKind(provider, kind)) {
     const contentTypeNote = media.contentType ? ` (${media.contentType})` : '';
-    throw new PublishPlanError(`${provider} cannot publish ${kind} media${contentTypeNote}: choose a different media or provider`);
+    throw new PublishPlanError(
+      `${provider} cannot publish ${kind} media${contentTypeNote}: choose a different media or provider`,
+    );
   }
   if (media.sizeBytes === undefined || media.sizeBytes === null) return;
   if (!Number.isFinite(media.sizeBytes) || media.sizeBytes <= 0) {
@@ -146,7 +154,7 @@ function providerTextOf(fields: readonly PlanField[]): string {
 }
 
 function validateAccountLimits(provider: SocialProvider, ctx: PlanContext, fields: readonly PlanField[]): void {
-  const mediaKind = ctx.media === null || ctx.media.kind === 'text' ? null : validateMediaContentType(provider, ctx.media);
+  const mediaKind = ctx.media === null ? null : validateMediaContentType(provider, ctx.media);
   const text = providerTextOf(fields);
   for (const accountId of new Set(ctx.accountIds)) {
     const limits = ctx.accountLimits[accountLimitKey(provider, accountId)] ?? accountPublishLimitsOf(null);
@@ -155,7 +163,7 @@ function validateAccountLimits(provider: SocialProvider, ctx: PlanContext, field
         `${provider} publish text exceeds the ${limits.maxTextChars}-character limit for account ${accountId}`,
       );
     }
-    if (ctx.media === null || ctx.media.sizeBytes === undefined || ctx.media.sizeBytes === null || mediaKind === null) continue;
+    if (ctx.media === null || ctx.media.sizeBytes === undefined || ctx.media.sizeBytes === null || mediaKind === null || mediaKind === 'text') continue;
     const accountLimit = mediaKind === 'image' ? limits.maxImageBytes : limits.maxVideoBytes;
     const limit = Math.min(accountLimit, productMediaLimit(mediaKind));
     if (ctx.media.sizeBytes > limit) {
@@ -263,16 +271,6 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
       ensure(ctx.title.trim() !== '', 'blogger publish requires a non-empty title');
     },
   },
-  devto: {
-    fields: (ctx) => [
-      ['title', ctx.title.trim()],
-      ['description', ctx.copy],
-    ],
-    validate: (ctx) => {
-      validateAccounts('devto', ctx);
-      ensure(ctx.title.trim() !== '', 'devto publish requires a non-empty title');
-    },
-  },
   mastodon: {
     fields: (ctx) => [['caption', ctx.copy]],
     validate: (ctx) => {
@@ -287,6 +285,28 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
           `mastodon publish description exceeds the ${limits.maxCharacters}-character limit for account ${accountId}`,
         );
       }
+    },
+  },
+  devto: {
+    fields: (ctx) => [
+      ['title', ctx.title.trim()],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('devto', ctx);
+      ensure(ctx.title.trim() !== '', 'devto publish requires a non-empty title');
+    },
+  },
+  hashnode: {
+    fields: (ctx) => [
+      ['title', ctx.title],
+      ['contentMarkdown', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('hashnode', ctx);
+      ensure(ctx.title.trim() !== '', 'hashnode publish requires a non-empty title');
+      ensure(ctx.title.length <= HASHNODE_TITLE_MAX_CHARS, `hashnode publish title exceeds the ${HASHNODE_TITLE_MAX_CHARS}-character limit`);
+      ensure(ctx.copy.length <= HASHNODE_CONTENT_MAX_CHARS, `hashnode publish text exceeds the ${HASHNODE_CONTENT_MAX_CHARS}-character limit`);
     },
   },
 };

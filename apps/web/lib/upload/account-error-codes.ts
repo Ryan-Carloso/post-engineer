@@ -8,6 +8,9 @@ export const USER_ACCOUNT_ERROR_CODES = [
   'invalid_site_url',
   'permission_denied',
   'provider_unavailable',
+  'provider_plan_required',
+  'publication_permission_denied',
+  'publication_not_found',
 ] as const;
 
 export type UserAccountErrorCode = (typeof USER_ACCOUNT_ERROR_CODES)[number];

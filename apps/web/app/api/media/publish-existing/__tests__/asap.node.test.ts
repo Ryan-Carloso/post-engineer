@@ -93,12 +93,12 @@ function imageCtx(): PublishExistingContext {
     fanvue: [],
     telegram: ['tg-1'],
     tumblr: [],
-
     ghost: [],
     wordpress: [],
     blogger: [],
-    devto: [],
     mastodon: [],
+    devto: [],
+    hashnode: [],
   } satisfies Record<Provider, string[]>;
   return {
     aiLabel: false,
@@ -452,7 +452,6 @@ describe('asapReplayResponse', () => {
     await expect(response.json()).resolves.not.toHaveProperty('warnings');
   });
 });
-
 
 describe('publishHeldMedia text-only Blogger', () => {
   function textCtx(): PublishExistingContext {

@@ -110,6 +110,7 @@ describe('getPersonaDefaultAccounts', () => {
       blogger: [],
       devto: [],
       mastodon: [],
+      hashnode: [],
     });
   });
 
@@ -294,6 +295,7 @@ describe('emptyPersonaDefaultAccounts', () => {
       blogger: [],
       devto: [],
       mastodon: [],
+      hashnode: [],
     });
   });
 });

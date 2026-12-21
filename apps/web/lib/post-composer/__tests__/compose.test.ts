@@ -225,6 +225,7 @@ describe('post-composer compose', () => {
       'wordpress',
       'mastodon',
       'devto',
+      'hashnode',
     ]);
     expect(providersForMedia('video')).toContain('youtube');
     expect(providersForMedia('text')).toEqual(['blogger']);

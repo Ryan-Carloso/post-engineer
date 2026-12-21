@@ -11,16 +11,17 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   threads: 'accounts.threadsDescription',
   facebook: 'accounts.facebookDescription',
   pinterest: 'accounts.pinterestDescription',
-  fanvue: 'accounts.fanvueDescription',
   '3speak': 'accounts.threespeakDescription',
   rumble: 'accounts.rumbleDescription',
+  fanvue: 'accounts.fanvueDescription',
   telegram: 'accounts.telegramDescription',
   tumblr: 'accounts.tumblrDescription',
   ghost: 'accounts.ghostDescription',
   wordpress: 'accounts.wordpressDescription',
   blogger: 'accounts.bloggerDescription',
-  devto: 'accounts.devtoDescription',
   mastodon: 'accounts.mastodonDescription',
+  devto: 'accounts.devtoDescription',
+  hashnode: 'accounts.hashnodeDescription',
 };
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
@@ -212,5 +213,17 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     errorKey: 'accounts.devtoConnectError',
     credentialRejectedKey: 'accounts.devtoCredentialRejected',
     credentialRejectedCode: ERROR_CODES.DEVTO_CREDENTIAL_REJECTED,
+  },
+  hashnode: {
+    endpoint: '/api/hashnode-connect',
+    handleField: 'publication',
+    passwordField: 'pat',
+    titleKey: 'accounts.hashnodeConnectTitle',
+    hintKey: 'accounts.hashnodeConnectHint',
+    handleLabelKey: 'accounts.hashnodePublicationLabel',
+    passwordLabelKey: 'accounts.hashnodeTokenLabel',
+    submitLabelKey: 'accounts.hashnodeConnect',
+    securityHintKey: 'accounts.hashnodeSecurityHint',
+    errorKey: 'accounts.hashnodeConnectError',
   },
 };

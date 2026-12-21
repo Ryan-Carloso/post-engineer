@@ -11,7 +11,18 @@ import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
 
 export { nextDelaySeconds };
 
-const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 'token_missing', 'disconnected', 'invalid_site_url'];
+const USER_CODES: readonly string[] = [
+  'email_not_verified',
+  'token_expired',
+  'token_missing',
+  'disconnected',
+  'account_suspended',
+  'insufficient_scopes',
+  'provider_plan_required',
+  'publication_permission_denied',
+  'publication_not_found',
+  'invalid_site_url',
+];
 const UPLOAD_PENDING_CODE = 'upload_pending';
 const UPLOAD_RESUME_DELAY_SECONDS = 5;
 const NATIVE_SCHEDULED_STATUS = 'scheduled';
@@ -37,6 +48,36 @@ export function userNotice(provider: string, code: string): string | null {
     return (
       `${label} did not publish because the email on this account is not verified. ` +
       `This is a problem with your account. Only you can fix it: verify the email on ${label}.`
+    );
+  }
+  if (code === 'provider_plan_required') {
+    return (
+      `${label} did not publish because the publication does not have an active Hashnode Pro plan. ` +
+      `This is a problem with your account. Only you can fix it: activate Hashnode Pro on the publication, then schedule the post again.`
+    );
+  }
+  if (code === 'publication_permission_denied') {
+    return (
+      `${label} did not publish because this account does not have permission to publish in the publication. ` +
+      `Ask the publication owner for publish access or connect a publication where you can publish.`
+    );
+  }
+  if (code === 'publication_not_found') {
+    return (
+      `${label} did not publish because the publication could not be found. ` +
+      `Reconnect the Hashnode account and choose an existing Pro publication.`
+    );
+  }
+  if (code === 'account_suspended') {
+    return (
+      `${label} did not publish because the account is suspended. ` +
+      `This is a problem with your account. Only you can fix it: check the account status with ${label}.`
+    );
+  }
+  if (code === 'insufficient_scopes') {
+    return (
+      `${label} did not publish because the account is missing permissions. ` +
+      `This is a problem with your account. Only you can fix it: reconnect ${label} and accept every permission requested.`
     );
   }
   if (code === 'invalid_site_url') {

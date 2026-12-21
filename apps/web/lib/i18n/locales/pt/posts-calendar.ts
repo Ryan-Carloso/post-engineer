@@ -74,6 +74,9 @@ export const postsCalendarStrings = {
       'Não foi possível acessar o {provider} na URL do site configurada ou a API está bloqueada. Verifique a URL e se a REST API está ativa e não bloqueada, depois tente de novo.',
     failureProviderUnavailableGeneric:
       'Não foi possível acessar o {provider}. Verifique a conexão da conta com o provedor, depois tente de novo.',
+    failurePlanRequired: 'A publication do {provider} precisa de um plano Hashnode Pro ativo para publicar. Ative o Pro na publication e remarque a publicação.',
+    failurePublicationPermission: 'A conta do {provider} consegue ver esta publication, mas não tem permissão para publicar nela. Peça acesso de publicação ao dono da publication ou conecte uma publication onde você possa publicar.',
+    failurePublicationNotFound: 'Não foi possível encontrar a publication do {provider}. Reconecte a conta Hashnode e escolha uma publication Pro existente.',
     failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
     failureRetryAt: 'Nova tentativa automática marcada para {retryAt}. Não precisa fazer nada; não fique esperando por ela agora.',
     failureUnknown: '{provider} não publicou. Não foi possível confirmar o motivo.',

@@ -39,7 +39,7 @@ export const postComposerStrings = {
     personaNoBound: 'Esta persona não tem contas de publicação ligadas.',
     personaNoBoundAction: 'Ligar contas na persona',
     titleLabel: 'Título',
-    titleHint: 'Até {count} caracteres. Aparece no YouTube, Rumble, Fanvue, WordPress, Blogger, Ghost, Pinterest e Dev.to.',
+    titleHint: 'Até {count} caracteres. Aparece no YouTube, Rumble, Fanvue, Ghost, WordPress, Blogger, Dev.to, Hashnode e Pinterest.',
     descriptionLabel: 'Descrição',
     descriptionHint: 'Até {count} caracteres. Também vira a legenda nas redes que usam legenda.',
     captionLabel: 'Legenda (opcional)',

@@ -141,6 +141,7 @@ const TARGET_EXTRACTORS: Record<MeasuredProvider, (record: Record<string, unknow
   tumblr: (record) => readString(record, 'postId'),
   ghost: (record) => readString(record, 'postId'),
   wordpress: (record) => readString(record, 'postId'),
+  hashnode: (record) => readString(record, 'postId'),
   blogger: (record) => readString(record, 'postId'),
   devto: (record) => readString(record, 'postId'),
   mastodon: (record) => readString(record, 'postId'),

@@ -18,8 +18,8 @@ export function scheduleAccountColumns(
   return {
     youtube_account_ids: idsFor(accountIds, 'youtube'),
     instagram_account_ids: idsFor(accountIds, 'instagram'),
-    linkedin_account_ids: idsFor(accountIds, 'linkedin'),
     bluesky_account_ids: idsFor(accountIds, 'bluesky'),
+    linkedin_account_ids: idsFor(accountIds, 'linkedin'),
     threads_account_ids: idsFor(accountIds, 'threads'),
     facebook_account_ids: idsFor(accountIds, 'facebook'),
     pinterest_account_ids: idsFor(accountIds, 'pinterest'),
@@ -33,5 +33,6 @@ export function scheduleAccountColumns(
     blogger_account_ids: idsFor(accountIds, 'blogger'),
     mastodon_account_ids: idsFor(accountIds, 'mastodon'),
     devto_account_ids: idsFor(accountIds, 'devto'),
+    hashnode_account_ids: idsFor(accountIds, 'hashnode'),
   };
 }

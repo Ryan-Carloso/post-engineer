@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, BloggerError, GhostError, RumbleError, TumblrError, ValidationError, WordpressError, DevtoError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, BloggerError, DevtoError, GhostError, HashnodeError, RumbleError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { MastodonError } from '@/lib/mastodon';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
@@ -40,12 +40,12 @@ function providerCodeOf(error: unknown): number | undefined {
 }
 
 function detailOf(error: unknown): string | undefined {
-  if (!(error instanceof WordpressError) && !(error instanceof BloggerError)) return undefined;
+  if (!(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof HashnodeError)) return undefined;
   return typeof error.detail === 'string' && error.detail.trim() !== '' ? error.detail : undefined;
 }
 
 function retryAfterOf(error: unknown): number | undefined {
-  if (!(error instanceof GhostError) && !(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof DevtoError)) return undefined;
+  if (!(error instanceof GhostError) && !(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof DevtoError) && !(error instanceof HashnodeError)) return undefined;
   const seconds = error.retryAfterSeconds;
   return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined;
 }
@@ -91,6 +91,42 @@ export function accountFailure(
   retryAfterSeconds?: number;
 } {
   return { accountId, success: false, ...classifyUploadAccountError(error, code) };
+}
+
+interface ProviderErrorFields {
+  detail?: string;
+  retryAfterSeconds?: number;
+}
+
+export function providerAccountFailure(
+  accountId: string,
+  error: unknown,
+  providerError: abstract new (...args: never[]) => ProviderErrorFields,
+): {
+  accountId: string;
+  success: false;
+  error: string;
+  errorCode: UploadAccountErrorCode;
+  detail?: string;
+  retryAfterSeconds?: number;
+} {
+  const classified = classifyUploadAccountError(error);
+  const detail =
+    error instanceof providerError && typeof error.detail === 'string' && error.detail !== ''
+      ? error.detail
+      : undefined;
+  const retryAfterSeconds =
+    error instanceof providerError && typeof error.retryAfterSeconds === 'number'
+      ? error.retryAfterSeconds
+      : undefined;
+  return {
+    accountId,
+    success: false,
+    error: classified.error,
+    errorCode: classified.errorCode,
+    ...(detail === undefined ? {} : { detail }),
+    ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+  };
 }
 
 function wordpressErrorCode(error: WordpressError): UploadAccountErrorCode {
@@ -191,6 +227,25 @@ function bloggerTypedErrorCode(error: BloggerError): UploadAccountErrorCode {
   if (error.code === 'transient') return 'transient';
   return 'publish_rejected';
 }
+
+const HASHNODE_ERROR_CODES: Readonly<Record<string, UploadAccountErrorCode>> = {
+  unauthorized: 'token_expired',
+  plan_required: 'provider_plan_required',
+  publication_permission: 'publication_permission_denied',
+  publication_not_found: 'publication_not_found',
+  rate_limited: 'upload_limit',
+  content_rejected: 'content_rejected',
+  publish_unknown: 'publish_unknown',
+  transient: 'transient',
+  api_error: 'publish_rejected',
+  redirect_blocked: 'publish_rejected',
+};
+
+function hashnodeErrorCode(error: HashnodeError): UploadAccountErrorCode | null {
+  const code = HASHNODE_ERROR_CODES[error.code];
+  return code === undefined ? null : code;
+}
+
 function mastodonErrorCode(error: MastodonError): UploadAccountErrorCode {
   switch (error.code) {
     case 'unauthorized':
@@ -224,10 +279,11 @@ function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof TumblrError) return tumblrErrorCode(error);
   if (error instanceof GhostError) return ghostTypedErrorCode(error);
   if (error instanceof BloggerError) return bloggerTypedErrorCode(error);
+  if (error instanceof MastodonError) return mastodonErrorCode(error);
+  if (error instanceof DevtoError) return DEVTO_ERROR_CODES[error.code];
+  if (error instanceof HashnodeError) return hashnodeErrorCode(error);
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
-  if (error instanceof DevtoError) return DEVTO_ERROR_CODES[error.code];
-  if (error instanceof MastodonError) return mastodonErrorCode(error);
   if (isMetaInvalidToken(error)) return 'token_expired';
   return null;
 }

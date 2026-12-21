@@ -12,6 +12,7 @@ import {
   DevtoAccountsSection,
   FacebookAccountsSection,
   FanvueAccountsSection,
+  HashnodeAccountsSection,
   InstagramAccountsSection,
   KickAccountsSection,
   LinkedinAccountsSection,
@@ -52,8 +53,9 @@ export default function AccountsPage(): ReactNode {
           <GhostAccountsSection />
           <WordpressAccountsSection />
           <BloggerAccountsSection />
-          <DevtoAccountsSection />
           <MastodonAccountsSection />
+          <DevtoAccountsSection />
+          <HashnodeAccountsSection />
         </main>
       </DeferredLoading>
     </AccountsFrame>

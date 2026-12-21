@@ -42,6 +42,7 @@ import { useApiKeyConnect, useKeyConnect } from './use-key-connect';
 import { useWordpressConnect } from '@/lib/use-wordpress-connect';
 import { useOAuthConnect } from './use-oauth-connect';
 import { mastodonHandle } from '@/lib/mastodon-text';
+export { HashnodeAccountsSection } from './hashnode-accounts-section';
 
 export function YoutubeAccountsSection(): ReactNode {
   const oauth = useYouTubeOAuth();
@@ -255,58 +256,6 @@ export function ThreespeakAccountsSection(): ReactNode {
   );
 }
 
-export function DevtoAccountsSection(): ReactNode {
-  const { t } = useI18n();
-  const query = useDevtoAccountsQuery();
-  const keys = useApiKeyConnect({
-    endpoint: '/api/devto-connect',
-    field: 'apiKey',
-    failureMessage: t('accounts.devtoConnectError'),
-    rejectedMessage: (code) => code === ERROR_CODES.DEVTO_CREDENTIAL_REJECTED
-      ? t('accounts.devtoCredentialRejected')
-      : t('accounts.devtoConnectError'),
-    onConnected: () => void query.refetch(),
-  });
-  return (
-    <ProviderAccountsSection
-      provider="devto"
-      icon={<ProviderIcon provider="devto" />}
-      labelKey="accounts.devtoLabel"
-      descriptionKey="accounts.devtoDescription"
-      query={query}
-      renderAccount={(account, onDisconnect) => {
-        const label = account.username !== undefined ? `@${account.username}` : storedName(account);
-        return (
-          <AccountCard
-            key={account.recordId}
-            type="devto"
-            name={label}
-            storedDisplayName={account.name ?? account.accountName ?? undefined}
-            thumbnail={account.profilePictureUrl}
-            error={account.status === 'error'}
-            onReconnect={keys.show}
-            showDisconnect
-            onDisconnect={() => onDisconnect(account.providerAccountId, label)}
-          />
-        );
-      }}
-      onConnect={() => keys.show()}
-      dialog={keys.open ? (
-        <ApiKeyConnectDialog
-          idPrefix="devto"
-          title={t('accounts.devtoConnectTitle')}
-          hint={t('accounts.devtoConnectHint')}
-          apiKeyLabel={t('accounts.devtoApiKeyLabel')}
-          submitLabel={t('accounts.devtoConnect')}
-          securityHint={t('accounts.devtoSecurityHint')}
-          closeLabel={t('accounts.closeDialog')}
-          {...keys.dialogProps}
-        />
-      ) : null}
-    />
-  );
-}
-
 export function MastodonAccountsSection(): ReactNode {
   const { t } = useI18n();
   const oauth = useMastodonOAuth();
@@ -365,6 +314,58 @@ export function MastodonAccountsSection(): ReactNode {
           onInstanceChange={setInstance}
           onSubmit={submit}
           onClose={close}
+        />
+      ) : null}
+    />
+  );
+}
+
+export function DevtoAccountsSection(): ReactNode {
+  const { t } = useI18n();
+  const query = useDevtoAccountsQuery();
+  const keys = useApiKeyConnect({
+    endpoint: '/api/devto-connect',
+    field: 'apiKey',
+    failureMessage: t('accounts.devtoConnectError'),
+    rejectedMessage: (code) => code === ERROR_CODES.DEVTO_CREDENTIAL_REJECTED
+      ? t('accounts.devtoCredentialRejected')
+      : t('accounts.devtoConnectError'),
+    onConnected: () => void query.refetch(),
+  });
+  return (
+    <ProviderAccountsSection
+      provider="devto"
+      icon={<ProviderIcon provider="devto" />}
+      labelKey="accounts.devtoLabel"
+      descriptionKey="accounts.devtoDescription"
+      query={query}
+      renderAccount={(account, onDisconnect) => {
+        const label = account.username !== undefined ? `@${account.username}` : storedName(account);
+        return (
+          <AccountCard
+            key={account.recordId}
+            type="devto"
+            name={label}
+            storedDisplayName={account.name ?? account.accountName ?? undefined}
+            thumbnail={account.profilePictureUrl}
+            error={account.status === 'error'}
+            onReconnect={keys.show}
+            showDisconnect
+            onDisconnect={() => onDisconnect(account.providerAccountId, label)}
+          />
+        );
+      }}
+      onConnect={() => keys.show()}
+      dialog={keys.open ? (
+        <ApiKeyConnectDialog
+          idPrefix="devto"
+          title={t('accounts.devtoConnectTitle')}
+          hint={t('accounts.devtoConnectHint')}
+          apiKeyLabel={t('accounts.devtoApiKeyLabel')}
+          submitLabel={t('accounts.devtoConnect')}
+          securityHint={t('accounts.devtoSecurityHint')}
+          closeLabel={t('accounts.closeDialog')}
+          {...keys.dialogProps}
         />
       ) : null}
     />

@@ -33,11 +33,8 @@ const DEFAULTS = {
   rumble: [],
   fanvue: [],
   telegram: [],
-  tumblr: [],
-  wordpress: [], blogger: [],
-  devto: [],
-  ghost: [],
-  mastodon: [],
+  tumblr: [], ghost: [],
+  wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
 };
 
 function fakeClient(overrides: Record<string, unknown> = {}): PostEngineerClient {
@@ -209,11 +206,9 @@ describe('posts get images', () => {
       rumbleAccountIds: [],
       fanvueAccountIds: [],
       telegramAccountIds: [],
-      tumblrAccountIds: [],
+      tumblrAccountIds: [], ghostAccountIds: [],
       wordpressAccountIds: [], bloggerAccountIds: [],
-      devtoAccountIds: [],
-      ghostAccountIds: [],
-      mastodonAccountIds: [],
+      mastodonAccountIds: [], devtoAccountIds: [], hashnodeAccountIds: [],
       timezone: 'UTC',
       publishMode: 'scheduled',
     },

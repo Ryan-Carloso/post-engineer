@@ -45,6 +45,7 @@ describe('account-columns', () => {
       wordpress_account_ids: [],
       blogger_account_ids: [], devto_account_ids: [],
       mastodon_account_ids: [],
+      hashnode_account_ids: [],
     });
   });
 

@@ -55,8 +55,10 @@ const FULL_SCHEDULE_ROW: ResponseOf<typeof listSchedulesContract>['schedules'][n
   telegram_account_ids: [],
   tumblr_account_ids: [], ghost_account_ids: [],
   wordpress_account_ids: [],
-  blogger_account_ids: [], devto_account_ids: [],
+  blogger_account_ids: [],
   mastodon_account_ids: [],
+  devto_account_ids: [],
+  hashnode_account_ids: [],
   days_of_week: [1, 3, 5],
   start_hour: 9,
   end_hour: 17,
@@ -119,8 +121,10 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     telegramAccountIds: [],
     tumblrAccountIds: [], ghostAccountIds: [],
     wordpressAccountIds: [],
-    bloggerAccountIds: [], devtoAccountIds: [],
+    bloggerAccountIds: [],
     mastodonAccountIds: [],
+    devtoAccountIds: [],
+    hashnodeAccountIds: [],
     timezone: 'Europe/Lisbon',
     publishMode: 'scheduled',
   },
@@ -224,7 +228,7 @@ describe('MCP Tool Handlers', () => {
   it('handleGetPersonaPublishingAccounts returns the persona defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [] },
+      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] },
     });
 
     const response = await handleGetPersonaPublishingAccounts(mockClient, { personaId: 'p-1' });
@@ -240,7 +244,7 @@ describe('MCP Tool Handlers', () => {
   it('handleSetPersonaPublishingAccounts replaces the defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] },
     });
 
     const response = await handleSetPersonaPublishingAccounts(mockClient, {
@@ -478,6 +482,21 @@ describe('MCP Tool Handlers', () => {
       expect(connectTelegramAccount).not.toHaveBeenCalled();
     },
   );
+
+  it('handleConnectAccount requires both the Hashnode token and a Pro publication choice', async () => {
+    vi.mocked(mockClient.getOAuthConnectUrl).mockClear();
+    const response = await handleConnectAccount(mockClient, { provider: 'hashnode' });
+
+    expect(response.isError).toBeUndefined();
+    const text = textOf(response);
+    expect(text).toContain('https://post-engineer.com/accounts');
+    expect(text).toContain('Personal Access Token and a publication choice are both required');
+    expect(text).toContain('active Hashnode Pro');
+    expect(text).toContain('paste the token there, then pick a publication');
+    expect(text).toContain('without a publication the account is not connected and cannot publish');
+    expect(text).toMatch(/never passes through this conversation/);
+    expect(mockClient.getOAuthConnectUrl).not.toHaveBeenCalled();
+  });
 
   it('ConnectAccountSchema keeps only the provider and drops any credential a client sends', async () => {
     const { ConnectAccountSchema } = await import('../tools.js');

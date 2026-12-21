@@ -231,7 +231,7 @@ describe('every action runs its handler against the client', () => {
         instagramAccountIds: [], linkedinAccountIds: [], blueskyAccountIds: [],
         threadsAccountIds: [], facebookAccountIds: [], pinterestAccountIds: [],
         pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [],
-        fanvueAccountIds: [], telegramAccountIds: [], wordpressAccountIds: [], bloggerAccountIds: [], mastodonAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
+        fanvueAccountIds: [], telegramAccountIds: [], tumblrAccountIds: [], ghostAccountIds: [], wordpressAccountIds: [], bloggerAccountIds: [], mastodonAccountIds: [], hashnodeAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
     }],

@@ -18,6 +18,7 @@ import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 import { handleTumblrUpload } from '@/lib/upload/tumblr-handler';
 import { handleWordpressUpload } from '@/lib/upload/wordpress-handler';
+import { handleHashnodeUpload } from '@/lib/upload/hashnode-handler';
 import type { PublishCall } from '@/lib/upload/remote-work';
 import type { PendingUpload, UploadHop } from '@/lib/upload/resumable/hop';
 
@@ -71,6 +72,8 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
     handleGhostUpload(formData, ownerUserId, waits?.signal),
   wordpress: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleWordpressUpload(formData, ownerUserId, waits?.signal),
+  hashnode: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleHashnodeUpload(formData, ownerUserId, _logId, _startTime, waits?.signal),
   blogger: (formData, ownerUserId, _logId, _startTime) =>
     handleBloggerUpload(formData, ownerUserId),
   devto: (formData, ownerUserId, _logId, _startTime, waits) =>

@@ -240,8 +240,10 @@ function scheduleBody(
     telegram_account_ids: [],
     tumblr_account_ids: [], ghost_account_ids: [],
     wordpress_account_ids: [],
-    blogger_account_ids: [], devto_account_ids: [],
+    blogger_account_ids: [],
     mastodon_account_ids: [],
+    devto_account_ids: [],
+    hashnode_account_ids: [],
     ...overrides,
   };
 }
