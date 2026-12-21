@@ -9,7 +9,7 @@ import {
 import { createHashnodePost } from '@/lib/hashnode';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
-import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
+import { accountFailure, providerAccountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
@@ -95,34 +95,6 @@ function metadataString(metadata: Record<string, unknown>, key: string): string 
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
-function detailOf(error: unknown): string | undefined {
-  if (error instanceof HashnodeError && typeof error.detail === 'string' && error.detail !== '') {
-    return error.detail;
-  }
-  return undefined;
-}
-
-function retryAfterSecondsOf(error: unknown): number | undefined {
-  if (error instanceof HashnodeError && typeof error.retryAfterSeconds === 'number') {
-    return error.retryAfterSeconds;
-  }
-  return undefined;
-}
-
-function failedResult(accountId: string, error: unknown): ContentUploadAccountResult {
-  const classified = classifyUploadAccountError(error);
-  const detail = detailOf(error);
-  const retryAfterSeconds = retryAfterSecondsOf(error);
-  return {
-    accountId,
-    success: false,
-    error: classified.error,
-    errorCode: classified.errorCode,
-    ...(detail === undefined ? {} : { detail }),
-    ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
-  };
-}
-
 async function publishAccount(input: {
   ownerUserId: string;
   accountId: string;
@@ -159,7 +131,7 @@ async function publishAccount(input: {
     };
   } catch (error) {
     reportAccountUnauthorized('hashnode', accountId, ownerUserId, error);
-    return failedResult(accountId, error);
+    return providerAccountFailure(accountId, error, HashnodeError);
   }
 }
 

@@ -12,7 +12,7 @@ import {
   normalizeTumblrBlogName,
   type TumblrPostMedia,
 } from '@/lib/tumblr';
-import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
+import { accountFailure, providerAccountFailure } from '@/lib/upload/account-error';
 import { reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
@@ -79,13 +79,6 @@ function blogIdentityOf(
     );
   }
   return { blogIdentifier, blogName };
-}
-
-function detailOf(error: unknown): string | undefined {
-  if (error instanceof TumblrError && typeof error.detail === 'string' && error.detail !== '') {
-    return error.detail;
-  }
-  return undefined;
 }
 
 async function publishOne(input: {
@@ -161,26 +154,6 @@ async function publishOne(input: {
   };
 }
 
-function retryAfterSecondsOf(error: unknown): number | undefined {
-  return error instanceof TumblrError && typeof error.retryAfterSeconds === 'number'
-    ? error.retryAfterSeconds
-    : undefined;
-}
-
-function failedResult(accountId: string, error: unknown): ContentUploadAccountResult {
-  const classified = classifyUploadAccountError(error);
-  const detail = detailOf(error);
-  const retryAfterSeconds = retryAfterSecondsOf(error);
-  return {
-    accountId,
-    success: false,
-    error: classified.error,
-    errorCode: classified.errorCode,
-    ...(detail === undefined ? {} : { detail }),
-    ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
-  };
-}
-
 async function publishAccount(input: {
   ownerUserId: string;
   accountId: string;
@@ -192,7 +165,7 @@ async function publishAccount(input: {
     return await publishOne(input);
   } catch (error) {
     reportAccountUnauthorized('tumblr', input.accountId, input.ownerUserId, error);
-    return failedResult(input.accountId, error);
+    return providerAccountFailure(input.accountId, error, TumblrError);
   }
 }
 

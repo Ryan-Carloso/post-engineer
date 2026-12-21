@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
 import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
-import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
+import { accountFailure, classifyUploadAccountError, providerAccountFailure } from '@/lib/upload/account-error';
 
 function httpError(message: string, status: number): Error {
   return Object.assign(new Error(message), { response: { status } });
@@ -191,5 +191,40 @@ describe('classifyUploadAccountError', () => {
     });
     expect(accountFailure('', 'Caption is required', 'publish_rejected').errorCode).toBe('content_rejected');
     expect(accountFailure('', 'bad media', 'publish_rejected').errorCode).toBe('publish_rejected');
+  });
+
+  it('carries the provider error detail and Retry-After exactly as thrown', () => {
+    expect(
+      providerAccountFailure(
+        'blog-1',
+        new TumblrError('rate_limited', 'Tumblr rate limit reached', 429, { retryAfterSeconds: 0, detail: ' slow down ' }),
+        TumblrError,
+      ),
+    ).toEqual({
+      accountId: 'blog-1',
+      success: false,
+      error: 'Tumblr rate limit reached',
+      errorCode: 'upload_limit',
+      detail: ' slow down ',
+      retryAfterSeconds: 0,
+    });
+    expect(
+      providerAccountFailure('blog-1', new TumblrError('content_rejected', 'bad media', 422, { detail: '' }), TumblrError),
+    ).toEqual({
+      accountId: 'blog-1',
+      success: false,
+      error: 'bad media',
+      errorCode: 'content_rejected',
+    });
+  });
+
+  it('drops detail and Retry-After from errors that are not the provider error', () => {
+    const foreign = Object.assign(new Error('fetch failed'), { detail: 'upstream body', retryAfterSeconds: 30 });
+    expect(providerAccountFailure('blog-1', foreign, TumblrError)).toEqual({
+      accountId: 'blog-1',
+      success: false,
+      error: 'fetch failed',
+      errorCode: 'transient',
+    });
   });
 });

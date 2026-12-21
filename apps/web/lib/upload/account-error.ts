@@ -83,6 +83,42 @@ export function accountFailure(
   return { accountId, success: false, ...classifyUploadAccountError(error, code) };
 }
 
+interface ProviderErrorFields {
+  detail?: string;
+  retryAfterSeconds?: number;
+}
+
+export function providerAccountFailure(
+  accountId: string,
+  error: unknown,
+  providerError: abstract new (...args: never[]) => ProviderErrorFields,
+): {
+  accountId: string;
+  success: false;
+  error: string;
+  errorCode: UploadAccountErrorCode;
+  detail?: string;
+  retryAfterSeconds?: number;
+} {
+  const classified = classifyUploadAccountError(error);
+  const detail =
+    error instanceof providerError && typeof error.detail === 'string' && error.detail !== ''
+      ? error.detail
+      : undefined;
+  const retryAfterSeconds =
+    error instanceof providerError && typeof error.retryAfterSeconds === 'number'
+      ? error.retryAfterSeconds
+      : undefined;
+  return {
+    accountId,
+    success: false,
+    error: classified.error,
+    errorCode: classified.errorCode,
+    ...(detail === undefined ? {} : { detail }),
+    ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+  };
+}
+
 function wordpressErrorCode(error: WordpressError): UploadAccountErrorCode {
   if (error.ambiguous) return 'publish_unknown';
   switch (error.code) {

@@ -1,8 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { logger } from '@/lib/logger';
-import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import Link from 'next/link';
 import AccountCard from '@/components/account-card';
 import { ProviderIcon } from '@/components/provider-icon';
@@ -24,75 +22,19 @@ import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { Card } from '@/components/ui/card';
-import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
-import { PROVIDER_LABELS } from '@/lib/account-options';
-import { emptyPersonaDefaultAccounts, totalBoundAccounts, samePublishingAccounts, prunePublishingAccounts } from '@/lib/persona-publishing-accounts';
+import { totalBoundAccounts, samePublishingAccounts, prunePublishingAccounts } from '@/lib/persona-publishing-accounts';
+import {
+  PROVIDERS,
+  UUID_SHAPE,
+  connectedIdsByProvider,
+  fetchBinding,
+  type PublishingProvider,
+} from './persona-publishing-accounts-binding';
 import { usePersonaStore } from '@/lib/store';
-
-type PublishingProvider = SocialProvider;
-type PublishingBinding = Record<PublishingProvider, string[]>;
-
-const PROVIDERS: readonly { provider: PublishingProvider; label: string }[] = SOCIAL_PROVIDERS.map((provider) => ({
-  provider,
-  label: PROVIDER_LABELS[provider],
-}));
-
-const EMPTY_BINDING: PublishingBinding = emptyPersonaDefaultAccounts();
-
-interface BindingResponse {
-  success: boolean;
-  defaults?: unknown;
-  error?: string;
-}
-
-function normalizeBinding(raw: unknown): PublishingBinding {
-  const out: PublishingBinding = { ...EMPTY_BINDING };
-  if (raw !== null && typeof raw === 'object') {
-    const record = raw as Record<string, unknown>;
-    for (const { provider } of PROVIDERS) {
-      const value = record[provider];
-      if (Array.isArray(value)) {
-        out[provider] = value.filter((id): id is string => typeof id === 'string');
-      }
-    }
-  }
-  return out;
-}
-
-function describeFailure(fallback: string, body: BindingResponse): string {
-  return typeof body.error === 'string' && body.error !== '' ? body.error : fallback;
-}
-
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-async function fetchBinding(personaId: string, loadError: string): Promise<PublishingBinding> {
-  if (!UUID_SHAPE.test(personaId)) {
-    logger.warn('[persona-publishing-accounts] non-uuid personaId; skipping binding fetch', {
-      personaId,
-    });
-    return emptyPersonaDefaultAccounts();
-  }
-  const res = await fetch(`/api/persona/publishing-accounts?personaId=${encodeURIComponent(personaId)}`);
-  if (!res.ok) notifyIfSessionExpired(res);
-  const body = (await res.json()) as BindingResponse;
-  if (!res.ok || body.success !== true) throw new Error(describeFailure(loadError, body));
-  return normalizeBinding(body.defaults);
-}
 
 interface CardAccount {
   id: string;
   card: React.ReactNode;
-}
-
-function connectedIdsByProvider(
-  ids: Partial<Record<PublishingProvider, string[] | undefined>>,
-): Partial<Record<PublishingProvider, string[]>> {
-  const connected: Partial<Record<PublishingProvider, string[]>> = {};
-  for (const provider of SOCIAL_PROVIDERS) {
-    const providerIds = ids[provider];
-    if (providerIds !== undefined) connected[provider] = providerIds;
-  }
-  return connected;
 }
 
 export function PersonaPublishingAccountsSection({ personaId }: { personaId?: string }) {
