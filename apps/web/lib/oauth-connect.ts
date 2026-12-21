@@ -72,6 +72,15 @@ export async function storeOAuthState(
   });
 }
 
+function decodeOAuthContext(ciphertext: string, stateRef: string): { context?: Record<string, unknown> } {
+  try {
+    return { context: decryptJson(ciphertext) };
+  } catch {
+    logger.warn('[oauth-connect] state context could not be decrypted', { stateRef });
+    return {};
+  }
+}
+
 export async function consumeOAuthState(
   supabase: SupabaseClient,
   state: string,
@@ -103,7 +112,7 @@ export async function consumeOAuthState(
         ? { codeVerifier: row.code_verifier }
         : {}),
       ...(typeof row.encrypted_context === 'string' && row.encrypted_context !== ''
-        ? { context: decryptJson(row.encrypted_context) }
+        ? decodeOAuthContext(row.encrypted_context, stateRef)
         : {}),
     };
   }

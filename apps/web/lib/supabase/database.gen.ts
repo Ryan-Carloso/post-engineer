@@ -1197,8 +1197,8 @@ export interface Database {
         fanvue_account_ids: string[];
         telegram_account_ids: string[];
         wordpress_account_ids: string[];
-        mastodon_account_ids: string[];
         ghost_account_ids: string[];
+        mastodon_account_ids: string[];
         blogger_account_ids: string[];
         };
         Insert: {
@@ -1230,8 +1230,8 @@ export interface Database {
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
-        mastodon_account_ids?: string[];
         ghost_account_ids?: string[];
+        mastodon_account_ids?: string[];
         blogger_account_ids?: string[];
         };
         Update: {
@@ -1263,8 +1263,8 @@ export interface Database {
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
-        mastodon_account_ids?: string[];
         ghost_account_ids?: string[];
+        mastodon_account_ids?: string[];
         blogger_account_ids?: string[];
         };
         Relationships: [];
