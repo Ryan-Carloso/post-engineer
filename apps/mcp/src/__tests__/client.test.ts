@@ -88,8 +88,8 @@ describe('PostEngineerClient', () => {
       tumblr: [],
       wordpress: [], blogger: [],
       ghost: [],
-      wordpress: [],
-      blogger: [],
+      
+      
     };
     const mockList = {
       authenticated: true,
@@ -258,8 +258,8 @@ describe('PostEngineerClient', () => {
           tumblr_account_ids: [],
           wordpress_account_ids: [], blogger_account_ids: [],
           ghost_account_ids: [],
-          wordpress_account_ids: [],
-          blogger_account_ids: [],
+          
+          
           days_of_week: [1, 3, 5],
           start_hour: 9,
           end_hour: 17,
@@ -417,8 +417,8 @@ describe('PostEngineerClient', () => {
         tumblrAccountIds: [],
         wordpressAccountIds: [], bloggerAccountIds: [],
         ghostAccountIds: [],
-        wordpressAccountIds: [],
-        bloggerAccountIds: [],
+        
+        
         timezone: 'UTC',
         publishMode: 'scheduled',
       },

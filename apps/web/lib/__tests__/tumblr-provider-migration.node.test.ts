@@ -68,10 +68,14 @@ describe('158_tumblr-provider.sql', () => {
     );
     expect(functionBody('claim_publish_slot')).toContain(
       "'blogger_account_ids', s.blogger_account_ids",
+    );
+    expect(functionBody('claim_publish_slot')).toContain(
       "'ghost_account_ids', s.ghost_account_ids",
     );
     expect(functionBody('claim_next_publish_slot')).toContain(
       "'blogger_account_ids', s.blogger_account_ids",
+    );
+    expect(functionBody('claim_next_publish_slot')).toContain(
       "'ghost_account_ids', s.ghost_account_ids",
     );
   });

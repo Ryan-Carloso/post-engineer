@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
 

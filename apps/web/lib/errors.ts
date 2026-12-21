@@ -158,7 +158,11 @@ export type GhostErrorCode =
   | 'invalid_response'
   | 'too_large'
   | 'timeout'
-  | 'publish_unknown';
+  | 'publish_unknown'
+  | 'unauthorized'
+  | 'rate_limited'
+  | 'transient'
+  | 'content_rejected';
 
 export class GhostError extends Error {
   readonly code: GhostErrorCode;

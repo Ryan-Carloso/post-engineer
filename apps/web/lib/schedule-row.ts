@@ -69,15 +69,15 @@ export function mapSchedule(row: ScheduleRow): ScheduleConfig {
     facebookAccountIds: row.facebook_account_ids,
     pinterestAccountIds: row.pinterest_account_ids,
     pinterestBoardId: row.pinterest_board_id ?? null,
-    threespeakAccountIds: row.threespeak_account_ids ?? [],
-    rumbleAccountIds: row.rumble_account_ids ?? [],
-    fanvueAccountIds: row.fanvue_account_ids ?? [],
-    telegramAccountIds: row.telegram_account_ids ?? [],
-    tumblrAccountIds: row.tumblr_account_ids === null || row.tumblr_account_ids === undefined ? [] : row.tumblr_account_ids,
     threespeakAccountIds: row.threespeak_account_ids,
     rumbleAccountIds: row.rumble_account_ids,
     fanvueAccountIds: row.fanvue_account_ids,
     telegramAccountIds: row.telegram_account_ids,
+    tumblrAccountIds: row.tumblr_account_ids === null || row.tumblr_account_ids === undefined ? [] : row.tumblr_account_ids,
+    
+    
+    
+    
     ghostAccountIds: row.ghost_account_ids,
     wordpressAccountIds: Array.isArray(row.wordpress_account_ids) ? row.wordpress_account_ids : [],
     bloggerAccountIds: row.blogger_account_ids === null || row.blogger_account_ids === undefined ? [] : row.blogger_account_ids,

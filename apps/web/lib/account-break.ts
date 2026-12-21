@@ -35,17 +35,18 @@ export function httpStatusOf(error: unknown): number | undefined {
 
 const TUMBLR_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token', 'revoked']);
 
-export function isUnauthorizedError(error: unknown): boolean {
-  if (error instanceof TumblrError) {
-    if (error.code === 'invalid_client') return false;
-    return TUMBLR_CREDENTIAL_CODES.has(error.code) || error.status === 401 || error.status === 403;
-  }
 function ghostCode(error: unknown): string | null {
   if (typeof error !== 'object' || error === null) return null;
   const record = error as Record<string, unknown>;
   if (record.name !== 'GhostError' || typeof record.code !== 'string') return null;
   return record.code;
 }
+
+export function isUnauthorizedError(error: unknown): boolean {
+  if (error instanceof TumblrError) {
+    if (error.code === 'invalid_client') return false;
+    return TUMBLR_CREDENTIAL_CODES.has(error.code) || error.status === 401 || error.status === 403;
+  }
   const ghost = ghostCode(error);
   if (ghost !== null) return ghost === 'unauthorized' || ghost === 'invalid_key';
   if (httpStatusOf(error) === 401) return true;

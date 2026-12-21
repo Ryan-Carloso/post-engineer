@@ -93,7 +93,7 @@ function imageCtx(): PublishExistingContext {
     fanvue: [],
     telegram: ['tg-1'],
     tumblr: [],
-    telegram: [],
+    
     ghost: [],
     wordpress: [],
     blogger: [],

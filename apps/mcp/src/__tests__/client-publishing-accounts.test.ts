@@ -17,8 +17,8 @@ const FULL_DEFAULTS = {
   tumblr: [],
   wordpress: [], blogger: [],
   ghost: [],
-  wordpress: [],
-  blogger: [],
+  
+  
 };
 
 function mockClient(payload: unknown): PostEngineerClient {

@@ -112,8 +112,8 @@ describe('useUploadStore setters', () => {
       '3speak': [],
       rumble: [],
       fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-      fanvue: [], telegram: [], ghost: [], wordpress: [],
-      blogger: [],
+        ghost: [], 
+      
     });
 
     useUploadStore.getState().clearSelectedAccounts();
@@ -128,8 +128,8 @@ describe('useUploadStore setters', () => {
       '3speak': [],
       rumble: [],
       fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-      fanvue: [], telegram: [], ghost: [], wordpress: [],
-      blogger: [],
+        ghost: [], 
+      
     });
   });
 

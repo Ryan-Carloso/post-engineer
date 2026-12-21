@@ -3,8 +3,8 @@ const OTHER_ID = '22222222-2222-4222-8222-222222222222';
 const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], wordpress: [],
-  pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [],
-  wordpress: [],
+       ghost: [],
+  
 };
 const STEPS = ['pipeline', 'prompts', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados'] as const;
 
