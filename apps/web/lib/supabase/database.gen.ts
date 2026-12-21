@@ -1195,7 +1195,7 @@ export interface Database {
         telegram_account_ids: string[];
         wordpress_account_ids: string[];
         blogger_account_ids: string[];
-    devto_account_ids: string[];
+        devto_account_ids: string[];
         };
         Insert: {
         id?: string;
@@ -1227,7 +1227,7 @@ export interface Database {
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
         blogger_account_ids?: string[];
-    devto_account_ids?: string[];
+        devto_account_ids?: string[];
         };
         Update: {
         id?: string;
@@ -1259,7 +1259,7 @@ export interface Database {
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
         blogger_account_ids?: string[];
-    devto_account_ids?: string[];
+        devto_account_ids?: string[];
         };
         Relationships: [];
       };

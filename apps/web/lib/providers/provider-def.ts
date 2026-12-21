@@ -7,7 +7,7 @@ export interface ProviderDef<OAuth extends boolean = boolean> {
   toPublicAccount(record: SocialAccountRecord): PublicAccountItem;
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
