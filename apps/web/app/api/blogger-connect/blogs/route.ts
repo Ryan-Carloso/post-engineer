@@ -1,3 +1,4 @@
+import { NextRequest } from 'next/server';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { readBloggerPendingBlogs } from '@/lib/blogger-pending';
@@ -6,7 +7,7 @@ import { createBlogSelectionBlogsHandler } from '@/lib/blog-selection-blogs-rout
 
 const ROUTE = 'GET /api/blogger-connect/blogs';
 
-const getHandler = createBlogSelectionBlogsHandler({
+const blogsHandler = createBlogSelectionBlogsHandler({
   route: ROUTE,
   expiredCode: ERROR_CODES.BLOGGER_BLOG_SELECTION_EXPIRED,
   logTag: '[blogger-connect/blogs] failed',
@@ -19,5 +20,9 @@ const getHandler = createBlogSelectionBlogsHandler({
     profilePictureUrl: blog.avatarUrl,
   }),
 }, RATE_LIMITS.bloggerBlogs);
+
+async function getHandler(request: NextRequest) {
+  return blogsHandler(request);
+}
 
 export const GET = withApiErrorReporting(ROUTE, getHandler, { getUserId: resolveReportingUserId });

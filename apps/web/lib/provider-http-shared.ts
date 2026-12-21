@@ -29,7 +29,7 @@ export function redactSecrets(value: string, secrets: readonly string[]): string
   return cleaned.slice(0, 500);
 }
 
-export function stripHtml(value: string): string {
+function stripHtml(value: string): string {
   let withoutTags = '';
   let cursor = 0;
   while (true) {
@@ -57,7 +57,7 @@ export function parseRetryAfter(response: Response): number | undefined {
   return undefined;
 }
 
-export async function readResponseText(response: Response): Promise<string> {
+async function readResponseText(response: Response): Promise<string> {
   try {
     return await response.text();
   } catch {
@@ -65,13 +65,13 @@ export async function readResponseText(response: Response): Promise<string> {
   }
 }
 
-export function looksLikeHtml(contentType: string | null, raw: string): boolean {
+function looksLikeHtml(contentType: string | null, raw: string): boolean {
   if (contentType !== null && contentType.toLowerCase().includes('text/html')) return true;
   const prefix = raw.trimStart().slice(0, 200).toLowerCase();
   return prefix.startsWith('<!doctype html') || prefix.startsWith('<html') || prefix.startsWith('<head') || prefix.startsWith('<body');
 }
 
-export function parseJsonObject(raw: string): Record<string, unknown> | null {
+function parseJsonObject(raw: string): Record<string, unknown> | null {
   if (raw.trim() === '') return null;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -91,7 +91,7 @@ export function stringOf(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
 
-export function numberField(value: unknown): number | undefined {
+function numberField(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
