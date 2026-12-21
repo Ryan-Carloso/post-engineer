@@ -74,8 +74,8 @@ afterEach(() => {
 describe('persona personality proposals and history client', () => {
   it('sends a reason with the parsed bible only when one is given', async () => {
     const { api, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null, version: null } });
-    await setPersonaPersonality(api, MARIA, '# Personality\n', 'cleanup');
-    expect(seen[0]?.body).toEqual({ personaId: MARIA, bible: null, reason: 'cleanup' });
+    await setPersonaPersonality(api, MARIA, '# Personality\n\n## Tone\n\ncalm\n', 'cleanup');
+    expect(seen[0]?.body).toEqual({ personaId: MARIA, bible: { version: 1, tone: 'calm' }, reason: 'cleanup' });
   });
 
   it('reads a page of the history with limit and before, each version as markdown', async () => {
@@ -142,8 +142,8 @@ describe('persona_personality_write propose and persona_personality history', ()
 
   it('set passes the reason through', async () => {
     const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null, version: null } });
-    await call('persona_personality_write', { action: 'set', persona: MARIA, markdown: '# Personality\n', reason: 'cleanup' });
-    expect(seen.at(-1)?.body).toEqual({ personaId: MARIA, bible: null, reason: 'cleanup' });
+    await call('persona_personality_write', { action: 'set', persona: MARIA, markdown: '# Personality\n\n## Tone\n\ncalm\n', reason: 'cleanup' });
+    expect(seen.at(-1)?.body).toEqual({ personaId: MARIA, bible: { version: 1, tone: 'calm' }, reason: 'cleanup' });
   });
 
   it('history reads the saved versions', async () => {

@@ -5,11 +5,12 @@ import {
 } from './persona-bible.js';
 import {
   PERSONA_BIBLE_LIST_FIELDS,
+  PERSONA_BIBLE_MAX_BYTES,
   PERSONA_BIBLE_TEXT_FIELDS,
   PERSONA_BIBLE_VERSION,
 } from './persona-bible-limits.js';
 
-export const PERSONALITY_MARKDOWN_MAX_BYTES = 65536;
+export const PERSONALITY_MARKDOWN_MAX_BYTES = PERSONA_BIBLE_MAX_BYTES;
 
 export const PERSONA_PERSONALITY_FIELD_ORDER = [
   'summary',
@@ -149,7 +150,8 @@ export function parsePersonaPersonalityMarkdown(markdown: string): ParsedPersona
     const label = FIELD_LABELS[field];
     if (TEXT_FIELDS.has(field)) {
       const value = sectionLines.map(unescapeTextLine).join('\n').trim();
-      if (value !== '') bible[field] = value;
+      if (value === '') return markdownError(`markdown: empty section "${label}"`);
+      bible[field] = value;
     } else if (LIST_FIELDS.has(field)) {
       const items: string[] = [];
       for (const line of sectionLines) {
@@ -162,7 +164,8 @@ export function parsePersonaPersonalityMarkdown(markdown: string): ParsedPersona
         if (item === '') return markdownError(`markdown: empty item in section "${label}"`);
         items.push(item);
       }
-      if (items.length > 0) bible[field] = items;
+      if (items.length === 0) return markdownError(`markdown: empty section "${label}"`);
+      bible[field] = items;
     }
   }
 
