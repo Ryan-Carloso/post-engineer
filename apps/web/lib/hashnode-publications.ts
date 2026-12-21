@@ -288,11 +288,13 @@ async function publicationMemberIds(
     collectMemberIds(members, memberIds);
     const cursor = connectionCursorOf(members);
     if (!cursor.hasNextPage) return memberIds;
-    if (cursor.endCursor === null || seenCursors.has(cursor.endCursor)) return memberIds;
+    if (cursor.endCursor === null || seenCursors.has(cursor.endCursor)) {
+      throw hashNodeError('api_error', 502, { detail: 'Hashnode returned an invalid publication member page cursor.' });
+    }
     seenCursors.add(cursor.endCursor);
     after = cursor.endCursor;
   }
-  return memberIds;
+  throw hashNodeError('api_error', 502, { detail: 'Hashnode returned too many publication member pages.' });
 }
 
 export interface ResolvedHashnodePublication {

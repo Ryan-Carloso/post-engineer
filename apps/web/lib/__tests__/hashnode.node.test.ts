@@ -586,6 +586,44 @@ describe('resolveHashnodePublication', () => {
     expect(error.status).toBe(403);
   });
 
+  it('fails loudly on broken or endless member pagination instead of denying permission', async () => {
+    const teamPayload = publicationPayload({
+      author: { id: 'owner-9', username: 'owner', name: 'Owner', profilePicture: null },
+      isTeam: true,
+    });
+    const memberPage = (endCursor: string | null) => jsonResponse({
+      data: {
+        publication: {
+          members: {
+            edges: [{ node: { id: 'member-2', role: 'ADMIN', user: { id: 'owner-9' } }, cursor: 'm2' }],
+            pageInfo: { endCursor, hasNextPage: true },
+          },
+        },
+      },
+    });
+    const broken = fetchMockReturning(jsonResponse(teamPayload), memberPage(null));
+    const brokenError = await hashnodeFailure(
+      resolveHashnodePublication(PAT, PUBLICATION_ID, { fetchImpl: broken as never }),
+    );
+    expect(brokenError.code).toBe('api_error');
+    expect(brokenError.status).toBe(502);
+    const looping = fetchMockReturning(jsonResponse(teamPayload), memberPage('same'), memberPage('same'));
+    const loopError = await hashnodeFailure(
+      resolveHashnodePublication(PAT, PUBLICATION_ID, { fetchImpl: looping as never }),
+    );
+    expect(loopError.code).toBe('api_error');
+    expect(looping).toHaveBeenCalledTimes(3);
+    const endless = fetchMockReturning(
+      jsonResponse(teamPayload),
+      ...Array.from({ length: 50 }, (_, page) => memberPage(`member-cursor-${page}`)),
+    );
+    const endlessError = await hashnodeFailure(
+      resolveHashnodePublication(PAT, PUBLICATION_ID, { fetchImpl: endless as never }),
+    );
+    expect(endlessError.code).toBe('api_error');
+    expect(endless).toHaveBeenCalledTimes(51);
+  });
+
   it('maps a missing publication to publication_not_found and rejects invalid references at entry', async () => {
     const missing = fetchMockReturning(jsonResponse({ data: { me: { id: 'user-1' }, publication: null } }));
     const error = await hashnodeFailure(resolveHashnodePublication(PAT, PUBLICATION_ID, { fetchImpl: missing as never }));
