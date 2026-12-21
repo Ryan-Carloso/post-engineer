@@ -117,7 +117,7 @@ function providerUnavailableKey(
   return provider === 'wordpress' ? 'posts.failureProviderUnavailable' : 'posts.failureProviderUnavailableGeneric';
 }
 
-type FailureCopyKey = 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound';
+type FailureCopyKey = 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound';
 
 const SIMPLE_FAILURE_KEYS: Readonly<Record<string, FailureCopyKey>> = {
   published_late: 'posts.publishedLate',
@@ -125,6 +125,7 @@ const SIMPLE_FAILURE_KEYS: Readonly<Record<string, FailureCopyKey>> = {
   publish_rejected: 'posts.failureRejected',
   account_suspended: 'posts.failureSuspended',
   insufficient_scopes: 'posts.failureScopes',
+  invalid_site_url: 'posts.failureSiteUrl',
   permission_denied: 'posts.failurePermissionDenied',
   provider_plan_required: 'posts.failurePlanRequired',
   publication_permission_denied: 'posts.failurePublicationPermission',

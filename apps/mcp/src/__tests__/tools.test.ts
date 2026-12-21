@@ -71,6 +71,7 @@ const FULL_SCHEDULE_ROW: ResponseOf<typeof listSchedulesContract>['schedules'][n
   rumble_account_ids: [],
   fanvue_account_ids: [],
   telegram_account_ids: [],
+  ghost_account_ids: [],
   wordpress_account_ids: [],
   blogger_account_ids: [],
   hashnode_account_ids: [],
@@ -134,6 +135,7 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     rumbleAccountIds: [],
     fanvueAccountIds: [],
     telegramAccountIds: [],
+    ghostAccountIds: [],
     wordpressAccountIds: [],
     bloggerAccountIds: [],
     hashnodeAccountIds: [],
@@ -240,7 +242,7 @@ describe('MCP Tool Handlers', () => {
   it('handleGetPersonaPublishingAccounts returns the persona defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], blogger: [], hashnode: [] },
+      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [], blogger: [], hashnode: [] },
     });
 
     const response = await handleGetPersonaPublishingAccounts(mockClient, { personaId: 'p-1' });
@@ -256,7 +258,7 @@ describe('MCP Tool Handlers', () => {
   it('handleSetPersonaPublishingAccounts replaces the defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], blogger: [], hashnode: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [], blogger: [], hashnode: [] },
     });
 
     const response = await handleSetPersonaPublishingAccounts(mockClient, {

@@ -16,6 +16,7 @@ const ACCOUNT_IDS = {
   rumble: [],
   fanvue: [],
   telegram: [],
+  ghost: [],
   wordpress: [],
   blogger: ['blog-1'],
   hashnode: [],

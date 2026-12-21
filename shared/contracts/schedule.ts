@@ -26,6 +26,7 @@ export const ScheduleRowSchema = z.object({
   rumble_account_ids: z.array(z.string()),
   fanvue_account_ids: z.array(z.string()),
   telegram_account_ids: z.array(z.string()),
+  ghost_account_ids: z.array(z.string()),
   wordpress_account_ids: z.array(z.string()),
   blogger_account_ids: z.array(z.string()),
   hashnode_account_ids: z.array(z.string()),

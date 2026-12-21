@@ -91,9 +91,10 @@ function imageCtx(): PublishExistingContext {
     '3speak': [],
     rumble: [],
     fanvue: [],
+    telegram: ['tg-1'],
+    ghost: [],
     wordpress: [],
     blogger: [],
-    telegram: ['tg-1'],
     hashnode: [],
   } satisfies Record<Provider, string[]>;
   return {

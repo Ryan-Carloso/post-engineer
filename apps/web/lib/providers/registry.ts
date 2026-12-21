@@ -1,5 +1,8 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountSyncStatus } from '@/lib/types';
+import type { GhostAccountData } from './blog-account-data';
+
+export type { GhostAccountData } from './blog-account-data';
 
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
 
@@ -10,8 +13,10 @@ export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
 export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
 const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
-export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, HashnodeAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, PublicAccountItem, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
-import type { PublicAccountItem } from '@/lib/providers/registry-account-data';
+export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, HashnodeAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
+import type { PublicAccountItem as RegistryPublicAccountItem } from '@/lib/providers/registry-account-data';
+
+export type PublicAccountItem = RegistryPublicAccountItem | GhostAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -222,15 +227,60 @@ const fanvueDef: ProviderDef<true> = {
   },
 };
 
-const kickDef: ProviderDef<true> = {
-  supportsOAuthCallback: true,
+const telegramDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
   toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const chatType =
+      metadata.chatType === 'channel' || metadata.chatType === 'group' || metadata.chatType === 'supergroup'
+        ? metadata.chatType
+        : undefined;
     return {
-      provider: 'kick',
+      provider: 'telegram',
       recordId: record.id,
       providerAccountId: record.providerAccountId,
       accountName: record.accountName,
-      profilePictureUrl: asOptionalString(record.accountMetadata.profilePictureUrl),
+      chatType,
+      username: asOptionalString(metadata.username),
+      botUsername: asOptionalString(metadata.botUsername),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
+const ghostDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    return {
+      provider: 'ghost',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      siteTitle: asOptionalString(metadata.siteTitle),
+      siteUrl: asOptionalString(metadata.siteUrl),
+      icon: asOptionalString(metadata.icon),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
+const wordpressDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const siteUrl = asOptionalString(metadata.siteUrl) ?? record.providerAccountId.replace(/:\d+$/, '');
+    return {
+      provider: 'wordpress',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      siteUrl,
+      home: asOptionalString(metadata.home) ?? siteUrl,
+      siteName: asOptionalString(metadata.siteName) ?? record.accountName ?? null,
+      username: asOptionalString(metadata.username) ?? record.accountName ?? WORDPRESS_USERNAME_FALLBACK,
+      avatar: asOptionalString(metadata.avatar),
       connectedAt: createdAtTimestamp(record),
       lastUsed: lastUsedTimestamp(record),
     };
@@ -254,48 +304,6 @@ const bloggerDef: ProviderDef<true> = {
       blogUrl,
       customDomain: customDomain === undefined ? null : customDomain,
       profilePictureUrl: asOptionalString(metadata.profilePictureUrl),
-      connectedAt: createdAtTimestamp(record),
-      lastUsed: lastUsedTimestamp(record),
-    };
-  },
-};
-
-const telegramDef: ProviderDef<false> = {
-  supportsOAuthCallback: false,
-  toPublicAccount(record) {
-    const metadata = record.accountMetadata;
-    const chatType =
-      metadata.chatType === 'channel' || metadata.chatType === 'group' || metadata.chatType === 'supergroup'
-        ? metadata.chatType
-        : undefined;
-    return {
-      provider: 'telegram',
-      recordId: record.id,
-      providerAccountId: record.providerAccountId,
-      accountName: record.accountName,
-      chatType,
-      username: asOptionalString(metadata.username),
-      botUsername: asOptionalString(metadata.botUsername),
-      connectedAt: createdAtTimestamp(record),
-      lastUsed: lastUsedTimestamp(record),
-    };
-  },
-};
-
-const wordpressDef: ProviderDef<false> = {
-  supportsOAuthCallback: false,
-  toPublicAccount(record) {
-    const metadata = record.accountMetadata;
-    const siteUrl = asOptionalString(metadata.siteUrl) ?? record.providerAccountId.replace(/:\d+$/, '');
-    return {
-      provider: 'wordpress',
-      recordId: record.id,
-      providerAccountId: record.providerAccountId,
-      siteUrl,
-      home: asOptionalString(metadata.home) ?? siteUrl,
-      siteName: asOptionalString(metadata.siteName) ?? record.accountName ?? null,
-      username: asOptionalString(metadata.username) ?? record.accountName ?? WORDPRESS_USERNAME_FALLBACK,
-      avatar: asOptionalString(metadata.avatar),
       connectedAt: createdAtTimestamp(record),
       lastUsed: lastUsedTimestamp(record),
     };
@@ -335,8 +343,39 @@ const hashnodeDef: ProviderDef<false> = {
   },
 };
 
-export const PROVIDER_REGISTRY = { youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef, threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef, rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef, wordpress: wordpressDef,
-  blogger: bloggerDef, hashnode: hashnodeDef } satisfies Record<AccountProvider, ProviderDef>;
+const kickDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    return {
+      provider: 'kick',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      profilePictureUrl: asOptionalString(record.accountMetadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
+export const PROVIDER_REGISTRY = {
+  youtube: youtubeDef,
+  instagram: instagramDef,
+  bluesky: blueskyDef,
+  linkedin: linkedinDef,
+  threads: threadsDef,
+  facebook: facebookDef,
+  pinterest: pinterestDef,
+  '3speak': threespeakDef,
+  rumble: rumbleDef,
+  fanvue: fanvueDef,
+  telegram: telegramDef,
+  ghost: ghostDef,
+  wordpress: wordpressDef,
+  blogger: bloggerDef,
+  hashnode: hashnodeDef,
+  kick: kickDef,
+} satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {
   [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true

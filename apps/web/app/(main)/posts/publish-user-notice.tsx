@@ -29,6 +29,7 @@ function noticeText(
   t: (
     key:
       | 'posts.userNoticeEmail'
+      | 'posts.userNoticeSiteUrl'
       | 'posts.userNoticeReconnect'
       | 'posts.userNoticeUnknown'
       | 'posts.failureSuspended'
@@ -56,6 +57,7 @@ function noticeText(
   if (notice.code === 'publication_permission_denied') return t('posts.failurePublicationPermission', { provider });
   if (notice.code === 'publication_not_found') return t('posts.failurePublicationNotFound', { provider });
   if (notice.code === 'email_not_verified') return t('posts.userNoticeEmail', { provider });
+  if (notice.code === 'invalid_site_url') return t('posts.userNoticeSiteUrl', { provider });
   if (notice.code === 'token_expired' || notice.code === 'token_missing' || notice.code === 'disconnected') {
     return t('posts.userNoticeReconnect', { provider });
   }

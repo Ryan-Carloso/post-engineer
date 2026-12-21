@@ -13,6 +13,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   fanvue: 'Fanvue',
   kick: 'Kick',
   telegram: 'Telegram',
+  ghost: 'Ghost',
   wordpress: 'WordPress',
   blogger: 'Blogger',
   hashnode: 'Hashnode',
@@ -30,6 +31,7 @@ export function scheduleAccountIds(schedule: {
   rumbleAccountIds?: string[];
   fanvueAccountIds?: string[];
   telegramAccountIds?: string[];
+  ghostAccountIds?: string[];
   wordpressAccountIds?: string[] | null;
   bloggerAccountIds?: string[];
   hashnodeAccountIds?: string[];
@@ -46,6 +48,7 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.rumbleAccountIds ?? []),
     ...(schedule.fanvueAccountIds ?? []),
     ...(schedule.telegramAccountIds ?? []),
+    ...(schedule.ghostAccountIds === undefined ? [] : schedule.ghostAccountIds),
     ...(schedule.wordpressAccountIds === undefined || schedule.wordpressAccountIds === null
       ? []
       : schedule.wordpressAccountIds),
@@ -117,6 +120,10 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
+  },
+  ghost: (account) => {
+    if (account.provider !== 'ghost') throw new Error(`accountOption: ghost builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'ghost', label: account.accountName ?? account.providerAccountId };
   },
   wordpress: (account) => {
     if (account.provider !== 'wordpress') throw new Error(`accountOption: wordpress builder got a ${account.provider} account`);

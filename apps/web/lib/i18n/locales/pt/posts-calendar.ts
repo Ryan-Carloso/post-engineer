@@ -64,6 +64,8 @@ export const postsCalendarStrings = {
     failureRejected: '{provider} não publicou. O motivo exato não foi reconhecido.',
     failureSuspended: 'A conta do {provider} está suspensa. A publicação volta quando a suspensão cair — reconectar não resolve.',
     failureScopes: 'A conta do {provider} precisa de mais permissões. Reconecte e aceite todas as permissões pedidas.',
+    failureSiteUrl:
+      'A conta do {provider} está com a URL do site ou o caminho da API errado. Reconecte com a URL correta da Admin API.',
     failurePermissionDenied:
       'O {provider} recusou esta publicação porque o usuário conectado não tem permissão para publicar ou enviar mídia. Verifique o papel e as permissões da conta no provedor e tente de novo.',
     failureProviderUnavailable:
@@ -84,6 +86,8 @@ export const postsCalendarStrings = {
     cardPersonaLabel: 'Persona',
     userNoticeEmail:
       '{provider} não publicou porque o e-mail desta conta não está verificado. Isto é um problema da sua conta. Só você pode resolver: verifique o e-mail no {provider}.',
+    userNoticeSiteUrl:
+      'O {provider} não publicou porque a URL do site ou o caminho da API salvos estão errados. Isto é um problema da sua conta. Só você pode resolver: reconecte o {provider} com a URL correta da Admin API.',
     userNoticeReconnect:
       '{provider} não publicou porque esta conta precisa de ser reconectada. Isto é um problema da sua conta. Só você pode resolver: reconecte o {provider}.',
     userNoticeUnknown:

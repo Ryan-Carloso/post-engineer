@@ -169,6 +169,37 @@ export class RumbleError extends Error {
   }
 }
 
+export type GhostErrorCode =
+  | 'invalid_url'
+  | 'invalid_key'
+  | 'url_not_allowed'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'invalid_response'
+  | 'content_rejected'
+  | 'too_large'
+  | 'rate_limited'
+  | 'transient'
+  | 'timeout'
+  | 'publish_unknown';
+
+export class GhostError extends Error {
+  readonly code: GhostErrorCode;
+
+  constructor(
+    code: GhostErrorCode,
+    message: string,
+    public statusCode = 0,
+    public retryAfterSeconds?: number,
+    public requestSent = false,
+  ) {
+    super(message);
+    this.name = 'GhostError';
+    this.code = code;
+  }
+}
+
 export type BloggerErrorCode =
   | 'unauthorized'
   | 'invalid_grant'

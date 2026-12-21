@@ -21,6 +21,23 @@ describe('interpretResult', () => {
       source: { error: 'upload API reported account failure', errorCode: null },
     });
   });
+
+  it('carries a positive Retry-After on the failed source and ignores unusable values', () => {
+    expect(
+      interpretResult({ success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 }),
+    ).toEqual({
+      kind: 'failed',
+      source: { error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 },
+    });
+    for (const retryAfterSeconds of [-5, Number.NaN, '120']) {
+      expect(
+        interpretResult({ success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds }),
+      ).toEqual({
+        kind: 'failed',
+        source: { error: 'slow down', errorCode: 'upload_limit' },
+      });
+    }
+  });
 });
 
 describe('targetsFromResults', () => {

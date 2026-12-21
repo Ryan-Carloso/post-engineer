@@ -25,6 +25,7 @@ const USER_CODES: readonly string[] = [
   'provider_plan_required',
   'publication_permission_denied',
   'publication_not_found',
+  'invalid_site_url',
 ];
 const UPLOAD_PENDING_CODE = 'upload_pending';
 const UPLOAD_RESUME_DELAY_SECONDS = 5;
@@ -81,6 +82,12 @@ export function userNotice(provider: string, code: string): string | null {
     return (
       `${label} did not publish because the account is missing permissions. ` +
       `This is a problem with your account. Only you can fix it: reconnect ${label} and accept every permission requested.`
+    );
+  }
+  if (code === 'invalid_site_url') {
+    return (
+      `${label} did not publish because its saved site URL or API path does not point to the provider's API. ` +
+      `This is a problem with your account. Only you can fix it: reconnect ${label} with the correct Admin API URL.`
     );
   }
   if (USER_CODES.includes(code)) {

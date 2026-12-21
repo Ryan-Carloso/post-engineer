@@ -43,17 +43,18 @@ export interface PublishContentRejected {
   errorCode: UploadAccountErrorCode;
   error: string;
   cause: unknown;
+  retryAfterSeconds?: number;
 }
 
 export type PublishContentResult = PublishContentCompleted | PublishContentRejected;
 
 function rejection(cause: unknown): PublishContentRejected {
   const status = uploadErrorStatus(cause);
-  const classified = classifyUploadAccountError(cause).errorCode;
+  const classified = classifyUploadAccountError(cause);
   const fallback = uploadRejectionCode(status);
   const errorCode =
-    classified === 'upload_limit' || classified === 'content_rejected' || isUserAccountErrorCode(classified)
-      ? classified
+    classified.errorCode === 'upload_limit' || classified.errorCode === 'content_rejected' || isUserAccountErrorCode(classified.errorCode)
+      ? classified.errorCode
       : fallback;
   return {
     ok: false,
@@ -61,6 +62,7 @@ function rejection(cause: unknown): PublishContentRejected {
     errorCode,
     error: cause instanceof Error ? cause.message : 'Unknown upload error',
     cause,
+    ...(classified.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: classified.retryAfterSeconds }),
   };
 }
 

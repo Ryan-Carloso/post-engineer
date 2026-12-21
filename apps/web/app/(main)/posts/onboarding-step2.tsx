@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import { errorCodeOf, hashnodeErrorKey, isHashnodeTokenRejection } from '@/lib/hashnode-ui';
+import { GhostSetupGuide, ghostConnectErrorKey } from '@/components/ghost-setup-guide';
 import { WizardFooter } from './onboarding-steps';
 import { CREDENTIAL_CONFIG, ONBOARDING_OAUTH_CONFIG, PROVIDER_DESCRIPTIONS, type CredentialProvider } from './onboarding-connect-config';
 import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
@@ -271,11 +272,18 @@ async function credentialFailure(
 ): Promise<{ key: TranslationKey; code: unknown }> {
   const body: unknown = await response.json().catch(() => null);
   const code = errorCodeOf(body);
-  if (provider === 'telegram') {
-    return { key: telegramConnectErrorKey(code, chatKind), code };
-  }
-  if (provider === 'hashnode') {
-    return { key: hashnodeErrorKey(code), code };
+  const credentialErrorKeys: Record<CredentialProvider, ((code: unknown) => TranslationKey) | null> = {
+    bluesky: null,
+    '3speak': null,
+    rumble: null,
+    telegram: (errorCode) => telegramConnectErrorKey(errorCode, chatKind),
+    ghost: ghostConnectErrorKey,
+    wordpress: null,
+    hashnode: hashnodeErrorKey,
+  };
+  const credentialErrorKey = credentialErrorKeys[provider];
+  if (credentialErrorKey) {
+    return { key: credentialErrorKey(code), code };
   }
   const config = CREDENTIAL_CONFIG[provider];
   if (config.credentialRejectedKey) {
@@ -371,6 +379,7 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
     >
       <p className="text-sm leading-5 text-muted-text">{t(config.hintKey)}</p>
       {provider === 'telegram' ? <TelegramSetupGuide kind={chatKind} onKindChange={setChatKind} /> : null}
+      {provider === 'ghost' ? <GhostSetupGuide /> : null}
       <FieldLabel>
         {t(config.handleLabelKey)}
         <input
