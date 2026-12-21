@@ -114,8 +114,7 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   tumblr: (account) => {
     if (account.provider !== 'tumblr') throw new Error(`accountOption: tumblr builder got a ${account.provider} account`);
     const blogName = normalizeTumblrBlogName(account.blogName);
-    if (blogName === null) throw new Error('accountOption: tumblr account is missing a valid blog name');
-    return { id: account.providerAccountId, provider: 'tumblr', label: blogName };
+    return { id: account.providerAccountId, provider: 'tumblr', label: blogName ?? account.providerAccountId };
   },
 };
 

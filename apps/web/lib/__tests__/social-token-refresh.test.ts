@@ -33,7 +33,6 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
   const listExpiring = vi.fn(
     async (
       providers: readonly string[],
-      _after: Date | null,
       _before: Date,
       limit: number,
       onlyId?: string,
@@ -75,19 +74,16 @@ describe('refreshExpiringSocialTokens', () => {
     expect(TOKEN_REFRESH_PROVIDERS).toEqual(['instagram', 'threads', 'tumblr']);
     expect(listExpiring).toHaveBeenCalledWith(
       ['instagram'],
-      null,
       new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
     expect(listExpiring).toHaveBeenCalledWith(
       ['threads'],
-      null,
       new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
     expect(listExpiring).toHaveBeenCalledWith(
       ['tumblr'],
-      null,
       new Date(NOW.getTime() + TUMBLR_TOKEN_REFRESH_WINDOW_MS),
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
@@ -243,7 +239,6 @@ describe('refreshTokenIfNeededWith', () => {
     expect(await refreshTokenIfNeededWith(deps, 'row-9')).toBe('not_due');
     expect(listExpiring).toHaveBeenCalledWith(
       TOKEN_REFRESH_PROVIDERS,
-      null,
       new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
       1,
       'row-9',

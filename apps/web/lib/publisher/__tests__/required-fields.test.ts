@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   loadPersonaBoundAccounts,
+  planMediaFromFields,
   publishScheduleFromRow,
   validateRequiredPublishFields,
   validateStoredPublishSlot,
@@ -49,6 +50,17 @@ function boundClient(
   };
   return { from: (table: string) => chainFor(table) } as unknown as SupabaseClient;
 }
+
+describe('planMediaFromFields', () => {
+  it('keeps an unrecognised media kind visible to media validation instead of skipping it', () => {
+    expect(
+      planMediaFromFields({ mediaKind: 'hologram', mediaRef: 'ref-1', mediaContentType: null, mediaSizeBytes: 12 }),
+    ).toEqual({ kind: null, contentType: null, sizeBytes: 12 });
+    expect(
+      planMediaFromFields({ mediaKind: null, mediaRef: null, mediaContentType: null, mediaSizeBytes: null }),
+    ).toBeNull();
+  });
+});
 
 describe('publishScheduleFromRow', () => {
   it('reads providers, account columns and the pinterest board from a schedule row', () => {

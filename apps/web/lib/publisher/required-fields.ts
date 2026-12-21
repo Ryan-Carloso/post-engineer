@@ -77,6 +77,9 @@ export function planMediaFromFields(fields: Pick<RequiredPublishFields, 'mediaKi
     const kind = kindFromContentType(contentType) ?? (fields.mediaKind === 'video' ? 'video' : null);
     return { kind, contentType, sizeBytes: fields.mediaSizeBytes ?? null };
   }
+  if (typeof fields.mediaKind === 'string' && fields.mediaKind.trim() !== '') {
+    return { kind: null, contentType: fields.mediaContentType ?? null, sizeBytes: fields.mediaSizeBytes ?? null };
+  }
   return null;
 }
 

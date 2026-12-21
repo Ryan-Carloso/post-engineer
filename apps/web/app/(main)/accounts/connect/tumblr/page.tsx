@@ -23,18 +23,22 @@ function errorKeyFor(code: unknown): TranslationKey {
   return 'accounts.tumblrSelectFailed';
 }
 
-function finishPopup(payload: Record<string, unknown>, flow: string | null): void {
-  const opener = window.opener as Window | null;
-  if (opener) opener.postMessage(payload, window.location.origin);
+function mirrorPopupResult(payload: Record<string, unknown>, flow: string | null): boolean {
   try {
     window.localStorage.setItem(
       'post-engineer.oauth-popup-result',
       JSON.stringify({ at: Date.now(), flowId: flow, payload }),
     );
+    return true;
   } catch {
-    window.close();
-    return;
+    return false;
   }
+}
+
+function finishPopup(payload: Record<string, unknown>, flow: string | null): void {
+  const opener = window.opener as Window | null;
+  if (opener) opener.postMessage(payload, window.location.origin);
+  mirrorPopupResult(payload, flow);
   window.close();
 }
 

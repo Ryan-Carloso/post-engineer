@@ -47,9 +47,9 @@ describe('accountOption tumblr label', () => {
     expect(accountOption({ ...TUMBLR_BASE, blogName: ' https://Alpha.tumblr.com ' }).label).toBe('alpha');
   });
 
-  it('refuses an account whose blog name is missing or not a valid hostname label', () => {
+  it('falls back to the provider account id when the blog name is not a valid hostname label', () => {
     for (const blogName of ['', 'not a hostname', 'alpha.example']) {
-      expect(() => accountOption({ ...TUMBLR_BASE, blogName })).toThrow('missing a valid blog name');
+      expect(accountOption({ ...TUMBLR_BASE, blogName }).label).toBe('blog-uuid-1');
     }
   });
 });
