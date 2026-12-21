@@ -149,6 +149,77 @@ export async function loginToThreespeak(
   return { username: normalized, accessToken: trimmedKey };
 }
 
+export interface ThreespeakProfile {
+  displayName: string | null;
+  pictureUrl: string | null;
+}
+
+function metadataObject(value: unknown): Record<string, unknown> | null {
+  if (isRecord(value)) return value;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function profileImageUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  } catch {
+    return null;
+  }
+  return value;
+}
+
+function profileFromAccount(account: unknown): ThreespeakProfile {
+  if (!isRecord(account)) return { displayName: null, pictureUrl: null };
+  const postingMetadata = metadataObject(account.posting_json_metadata);
+  const legacyMetadata = metadataObject(account.json_metadata);
+  const candidates = [postingMetadata?.profile, legacyMetadata?.profile];
+  let displayName: string | null = null;
+  let pictureUrl: string | null = null;
+  for (const candidate of candidates) {
+    if (!isRecord(candidate)) continue;
+    if (displayName === null) {
+      const name = readString(candidate, 'name');
+      if (name !== null && name.trim() !== '') displayName = name.trim();
+    }
+    if (pictureUrl === null) {
+      pictureUrl = profileImageUrl(candidate.profile_image);
+    }
+  }
+  return { displayName, pictureUrl };
+}
+
+export async function fetchThreespeakProfile(
+  username: string,
+  fetchFn: typeof fetch = fetch,
+  callSignal?: AbortSignal,
+): Promise<ThreespeakProfile> {
+  const normalized = normalizeHiveUsername(username);
+  let accounts: unknown;
+  try {
+    accounts = await hiveRpc<unknown>('condenser_api.get_accounts', [[normalized]], fetchFn, callSignal);
+  } catch (error) {
+    if (error instanceof HiveRpcError) {
+      throw new ThreespeakError('login_failed', 'Hive profile lookup failed.', {
+        cause: error,
+        ...(error.status === undefined ? {} : { status: error.status }),
+      });
+    }
+    throw error;
+  }
+  if (!Array.isArray(accounts)) {
+    throw new ThreespeakError('login_failed', 'Hive returned an unexpected account response.');
+  }
+  return profileFromAccount(accounts[0]);
+}
+
 export function extractHashtags(caption: string): string[] {
   const tags: string[] = [];
   for (const match of caption.matchAll(/#([A-Za-z0-9_-]+)/g)) {

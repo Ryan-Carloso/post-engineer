@@ -8,7 +8,8 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 
-vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetchFailed: vi.fn() }));
+vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetchFailed: vi.fn(), reportProfileFetched: vi.fn() }));
+vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
 }));
@@ -25,6 +26,7 @@ vi.mock('@/lib/threespeak', async (importOriginal) => {
   return {
     ...actual,
     loginToThreespeak: vi.fn(),
+    fetchThreespeakProfile: vi.fn(),
   };
 });
 
@@ -37,14 +39,14 @@ import { POST } from '@/app/api/threespeak-connect/route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { loginToThreespeak, ThreespeakError } from '@/lib/threespeak';
+import { fetchThreespeakProfile, loginToThreespeak, ThreespeakError } from '@/lib/threespeak';
 import { encryptTokens } from '@/lib/token-crypto';
-import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { ThreespeakConnectResponseSchema } from '@/lib/contracts/accounts';
 
 const USER_ID = 'user-uuid-1';
 
-function mockSupabase(overrides: { user?: { id: string } | null; upsertError?: unknown; isApiKey?: boolean; isOAuth?: boolean } = {}) {
+function mockSupabase(overrides: { user?: { id: string } | null; upsertError?: unknown; isApiKey?: boolean; isOAuth?: boolean; existingMetadata?: Record<string, unknown> | null } = {}) {
   const upserted: Array<Record<string, unknown>> = [];
   const upsertOptions: Array<unknown> = [];
   const client = {
@@ -56,7 +58,15 @@ function mockSupabase(overrides: { user?: { id: string } | null; upsertError?: u
     },
     from: vi.fn((table: string) => {
       if (table === 'social_accounts') {
+        const selectChain = {
+          eq: vi.fn(() => selectChain),
+          maybeSingle: vi.fn(async () => ({
+            data: overrides.existingMetadata === undefined || overrides.existingMetadata === null ? null : { account_metadata: overrides.existingMetadata },
+            error: null,
+          })),
+        };
         return {
+          select: vi.fn(() => selectChain),
           upsert: vi.fn((values: Record<string, unknown>, options?: unknown) => {
             upserted.push(values);
             upsertOptions.push(options);
@@ -111,6 +121,10 @@ function jsonRequest(body: Record<string, string>): Request {
 describe('POST /api/threespeak-connect', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(fetchThreespeakProfile).mockResolvedValue({
+      displayName: "Check The Fill'ins",
+      pictureUrl: 'https://images.3speak.tv/images/avatar.webp',
+    });
   });
 
   it('returns 401 without session', async () => {
@@ -211,13 +225,75 @@ describe('POST /api/threespeak-connect', () => {
       provider: '3speak',
       provider_account_id: 'alice',
       account_name: 'alice',
-      account_metadata: {},
+      account_metadata: {
+        name: "Check The Fill'ins",
+        profilePictureUrl: 'https://images.3speak.tv/images/avatar.webp',
+        profileSyncedAt: expect.any(String),
+      },
       needs_reconnect: false,
     });
     const body = (await res.json()) as { success: boolean; username: string };
     expect(body).toMatchObject({ success: true, username: 'alice' });
     expect(vi.mocked(createSupabaseServiceClient)).toHaveBeenCalled();
     expect(vi.mocked(createSupabaseServerClient)).not.toHaveBeenCalled();
+    expect(fetchThreespeakProfile).toHaveBeenCalledWith('alice');
+    expect(reportProfileFetched).toHaveBeenCalledWith('3speak', 'connect', {
+      accountName: "Check The Fill'ins",
+      pictureUrl: 'https://images.3speak.tv/images/avatar.webp',
+    });
+  });
+
+  it('still connects without profile metadata when the Hive profile read fails', async () => {
+    const { upserted } = mockSupabase();
+    vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
+    const profileError = new Error('Hive profile lookup failed.');
+    vi.mocked(fetchThreespeakProfile).mockRejectedValueOnce(profileError);
+
+    const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
+    expect(res.status).toBe(200);
+    expect(upserted[0]).toMatchObject({ provider: '3speak' });
+    expect(upserted[0]?.account_metadata).toEqual({});
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('3speak', 'connect', profileError);
+  });
+
+  it('keeps stored profile metadata on reconnect when the Hive profile read fails', async () => {
+    const existingMetadata = { name: 'Alice Old', profilePictureUrl: 'https://images.3speak.tv/old.webp', other: 1 };
+    const { upserted } = mockSupabase({ existingMetadata });
+    vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
+    vi.mocked(fetchThreespeakProfile).mockRejectedValueOnce(new Error('Hive profile lookup failed.'));
+
+    const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
+    expect(res.status).toBe(200);
+    expect(upserted[0]).toMatchObject({ provider: '3speak', account_metadata: existingMetadata });
+  });
+
+  it('keeps stored name and picture on reconnect when Hive returns no profile fields', async () => {
+    const existingMetadata = { name: 'Alice Old', profilePictureUrl: 'https://images.3speak.tv/old.webp', other: 1 };
+    const { upserted } = mockSupabase({ existingMetadata });
+    vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
+    vi.mocked(fetchThreespeakProfile).mockResolvedValueOnce({ displayName: null, pictureUrl: null });
+
+    const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
+    expect(res.status).toBe(200);
+    expect(upserted[0]?.account_metadata).toEqual({ ...existingMetadata, profileSyncedAt: expect.any(String) });
+  });
+
+  it('clears stale profile-sync failure markers on a successful reconnect', async () => {
+    const existingMetadata = {
+      name: 'Alice Old',
+      profileSyncFailedAt: '2026-12-21T10:00:00.000Z',
+      profileSyncFailedReason: 'token_undecryptable',
+    };
+    const { upserted } = mockSupabase({ existingMetadata });
+    vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
+
+    const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
+    expect(res.status).toBe(200);
+    expect(upserted[0]?.account_metadata).toEqual({
+      name: "Check The Fill'ins",
+      profilePictureUrl: 'https://images.3speak.tv/images/avatar.webp',
+      profileSyncedAt: expect.any(String),
+    });
   });
 
   it('refreshes the existing row when the account reconnects', async () => {
