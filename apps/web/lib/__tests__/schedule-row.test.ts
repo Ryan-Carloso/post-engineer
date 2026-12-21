@@ -19,6 +19,7 @@ function scheduleRow(overrides: Partial<ScheduleRow> = {}): ScheduleRow {
     rumble_account_ids: [],
     fanvue_account_ids: [],
     telegram_account_ids: [],
+    tumblr_account_ids: [],
     wordpress_account_ids: ['https://example.com:1'],
     days_of_week: null,
     start_hour: null,

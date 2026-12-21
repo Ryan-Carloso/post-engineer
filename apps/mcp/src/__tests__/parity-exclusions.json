@@ -107,6 +107,8 @@
       "kind": "web-only"
     },
     "POST /api/tumblr-connect/select": {
+      "kind": "web-only"
+    },
     "POST /api/wordpress-connect": {
       "kind": "web-only"
     },

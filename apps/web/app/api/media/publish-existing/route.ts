@@ -58,7 +58,7 @@ import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingContextFailureAsync } from './plan-validation';
-import { checkWordpressMediaConstraints } from './wordpress-constraints';
+import { resolvePublishAiLabel, wordpressConstraintFailure } from './preflight';
 import { publishExistingPlanOrClaimFailure } from './experiment-claim';
 
 const ROUTE = 'POST /api/media/publish-existing';
@@ -279,36 +279,12 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return verified;
   }
 
-  if (input.publishing.providers.includes('wordpress')) {
-    const constraintFailure = await checkWordpressMediaConstraints(
-      supabase,
-      userId,
-      accountIds.wordpress,
-      verified.uploadRow,
-      verified.image,
-      ledger,
-    );
-    if (constraintFailure !== null) return constraintFailure;
-  }
+  const constraintFailure = await wordpressConstraintFailure(supabase, userId, input, accountIds, verified, ledger);
+  if (constraintFailure !== null) return constraintFailure;
 
-  let aiLabel = false;
-  if (input.publishing.mode === 'asap') {
-    const { data: personaRow, error: personaError } = await supabase
-      .from('personas')
-      .select('ai_label')
-      .eq('id', personaId)
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (personaError) {
-      if (ledger !== null) await releaseAsapLedger(ledger, personaError);
-      logger.error('[publish-existing] persona ai_label lookup failed', personaError, { userId });
-      return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-        route: ROUTE,
-        code: ERROR_CODES.INTERNAL_ERROR,
-      });
-    }
-    aiLabel = personaRow?.ai_label === true;
-  }
+  const aiLabelResult = await resolvePublishAiLabel(supabase, input, personaId, userId, ledger);
+  if (!aiLabelResult.ok) return aiLabelResult.response;
+  const aiLabel = aiLabelResult.aiLabel;
 
   const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
   const contextPlanFailure = await publishExistingContextPlanFailure(supabase, ctx, ledger);
