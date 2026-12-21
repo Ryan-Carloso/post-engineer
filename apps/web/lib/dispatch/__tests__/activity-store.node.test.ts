@@ -83,9 +83,9 @@ describe('createActivityHookStore', () => {
       { id: 'acct-3', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'tumblr' },
       { id: 'acct-4', expiresAt: '2029-12-20T00:00:00.000Z', provider: 'tumblr' },
     ]);
-    expect(fake.called('social_accounts', 'eq')).toEqual([['user_id', USER]]);
+    expect(fake.called('social_accounts', 'eq')).toEqual([['user_id', USER], ['needs_reconnect', false]]);
     expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['instagram', 'threads', 'tumblr']]]);
-    expect(fake.called('social_accounts', 'not')).toEqual([['token_expires_at', 'is', null]]);
+    expect(fake.called('social_accounts', 'gt')).toEqual([['token_expires_at', '2029-12-22T10:00:00.000Z']]);
     expect(fake.called('social_accounts', 'limit')).toEqual([[ACTIVITY_MAX_ACCOUNTS]]);
   });
 

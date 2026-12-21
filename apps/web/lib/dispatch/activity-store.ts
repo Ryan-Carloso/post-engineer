@@ -8,6 +8,7 @@ import {
   type TokenAccountExpiry,
 } from '@/lib/dispatch/activity-hook';
 import { TOKEN_REFRESH_PROVIDERS } from '@/lib/contracts/providers';
+import { TOKEN_REFRESH_WINDOW_MS } from '@/lib/social-token-refresh';
 
 function seconds(ms: number): string {
   return `${Math.round(ms / 1000)} seconds`;
@@ -54,13 +55,15 @@ export function createActivityHookStore(supabase: SupabaseClient): ActivityHookS
       if (error) throw new Error(`rearm_user_slot_dispatch failed: ${error.message}`);
       return idsOf(data, 'rearm_user_slot_dispatch');
     },
-    async tokenAccounts(userId, _now) {
+    async tokenAccounts(userId, now) {
+      const floor = new Date(now.getTime() - TOKEN_REFRESH_WINDOW_MS);
       const { data, error } = await supabase
         .from('social_accounts')
         .select('id, provider, token_expires_at')
         .eq('user_id', userId)
+        .eq('needs_reconnect', false)
         .in('provider', [...TOKEN_REFRESH_PROVIDERS])
-        .not('token_expires_at', 'is', null)
+        .gt('token_expires_at', floor.toISOString())
         .order('token_expires_at', { ascending: true })
         .limit(ACTIVITY_MAX_ACCOUNTS);
       if (error) throw new Error(`social_accounts token expiry read failed: ${error.message}`);
