@@ -139,19 +139,17 @@ async function checkWordpressMediaConstraints(
   userId: string,
   accountIds: readonly string[],
   uploadRow: VideoUploadRow | null,
+  image: { buffer: Buffer; contentType: ImageContentType } | null,
   ledger: AsapLedger | null,
 ): Promise<NextResponse | null> {
   try {
-    if (uploadRow === null) {
-      throw new PublishPlanError('media: WordPress account limits require a known media type');
+    let media = null;
+    if (uploadRow !== null) {
+      media = mediaConstraintFactsFromUpload(uploadRow);
+    } else if (image !== null) {
+      media = { kind: 'image' as const, contentType: image.contentType, sizeBytes: image.buffer.length };
     }
-    await assertWordpressAccountConstraints(
-      supabase,
-      userId,
-      'wordpress',
-      accountIds,
-      mediaConstraintFactsFromUpload(uploadRow),
-    );
+    await assertWordpressAccountConstraints(supabase, userId, 'wordpress', accountIds, media);
     return null;
   } catch (error) {
     if (ledger !== null) await releaseAsapLedger(ledger, 'account media constraint failed');
@@ -319,6 +317,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       userId,
       accountIds.wordpress,
       verified.uploadRow,
+      verified.image,
       ledger,
     );
     if (constraintFailure !== null) return constraintFailure;
