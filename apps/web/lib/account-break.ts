@@ -46,7 +46,7 @@ export function isUnauthorizedError(error: unknown): boolean {
   if (error instanceof HashnodeError) return error.code === 'unauthorized';
   if (error instanceof TumblrError) {
     if (error.code === 'invalid_client') return false;
-    return TUMBLR_CREDENTIAL_CODES.has(error.code) || error.status === 401 || error.status === 403;
+    return TUMBLR_CREDENTIAL_CODES.has(error.code) || (error.status === 401 && error.code !== 'redirect_blocked');
   }
   const ghost = ghostCode(error);
   if (ghost !== null) return ghost === 'unauthorized' || ghost === 'invalid_key';

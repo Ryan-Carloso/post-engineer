@@ -322,7 +322,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    tumblr: (tumblr.data === undefined ? [] : tumblr.data.accounts).map((account) => ({
+    tumblr: (tumblr.data === undefined || tumblr.data === null ? [] : tumblr.data.accounts).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard

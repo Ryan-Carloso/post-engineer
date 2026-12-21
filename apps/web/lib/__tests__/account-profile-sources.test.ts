@@ -17,6 +17,7 @@ vi.mock('@/lib/youtube-channel', () => ({ fetchYouTubeChannel: vi.fn() }));
 vi.mock('@/lib/pinterest', () => ({ fetchPinterestUserProfile: vi.fn(), refreshPinterestAccessToken: vi.fn() }));
 vi.mock('@/lib/fanvue', () => ({ fetchFanvueProfile: vi.fn() }));
 vi.mock('@/lib/fanvue-tokens', () => ({ getValidFanvueAccessToken: vi.fn() }));
+vi.mock('@/lib/threespeak-hive', () => ({ fetchThreespeakProfile: vi.fn() }));
 vi.mock('@/lib/tumblr', () => ({ fetchTumblrBlogInfo: vi.fn() }));
 
 import { PROFILE_SOURCES } from '@/lib/account-profile-sources';
@@ -30,6 +31,7 @@ import { fetchYouTubeChannel } from '@/lib/youtube-channel';
 import { fetchPinterestUserProfile, refreshPinterestAccessToken } from '@/lib/pinterest';
 import { fetchFanvueProfile } from '@/lib/fanvue';
 import { getValidFanvueAccessToken } from '@/lib/fanvue-tokens';
+import { fetchThreespeakProfile } from '@/lib/threespeak-hive';
 import { fetchTumblrBlogInfo } from '@/lib/tumblr';
 import { ACCOUNT_PROVIDERS, YOUTUBE_PLACEHOLDER_ACCOUNT_ID } from '@/lib/providers/registry';
 
@@ -52,6 +54,7 @@ describe('PROFILE_SOURCES', () => {
     vi.mocked(refreshPinterestAccessToken).mockReset();
     vi.mocked(fetchFanvueProfile).mockReset();
     vi.mocked(getValidFanvueAccessToken).mockReset();
+    vi.mocked(fetchThreespeakProfile).mockReset();
     vi.mocked(fetchTumblrBlogInfo).mockReset();
   });
 
@@ -59,15 +62,35 @@ describe('PROFILE_SOURCES', () => {
     expect(Object.keys(PROFILE_SOURCES).sort()).toEqual([...ACCOUNT_PROVIDERS].sort());
   });
 
-  it('3speak never resyncs (no profile endpoint) and keeps the stored name', async () => {
-    const stored = record('3speak', 'alice');
-    expect(PROFILE_SOURCES['3speak'].applies(stored)).toBe(false);
-    await expect(PROFILE_SOURCES['3speak'].fetch(supabase, 'u1', stored)).resolves.toEqual({
-      accountName: 'stored',
-      pictureUrl: null,
-      metadata: {},
+  it('3speak reads the Hive profile name and picture without credentials', async () => {
+    vi.mocked(fetchThreespeakProfile).mockResolvedValue({
+      displayName: "Check The Fill'ins",
+      pictureUrl: 'https://images.3speak.tv/images/avatar.webp',
     });
+    const stored = record('3speak', 'checkthefillings');
+    expect(PROFILE_SOURCES['3speak'].applies(stored)).toBe(true);
+    const fetched = await PROFILE_SOURCES['3speak'].fetch(supabase, 'u1', stored);
+    expect(fetchThreespeakProfile).toHaveBeenCalledWith('checkthefillings');
     expect(getSocialAccountTokens).not.toHaveBeenCalled();
+    expect(fetched).toEqual({
+      accountName: "Check The Fill'ins",
+      pictureUrl: 'https://images.3speak.tv/images/avatar.webp',
+      metadata: {
+        name: "Check The Fill'ins",
+        profilePictureUrl: 'https://images.3speak.tv/images/avatar.webp',
+      },
+    });
+    expect(PROFILE_SOURCES['3speak'].pictureKey).toBe('profilePictureUrl');
+  });
+
+  it('3speak keeps the stored name when Hive has no profile name or image', async () => {
+    vi.mocked(fetchThreespeakProfile).mockResolvedValue({ displayName: null, pictureUrl: null });
+    const fetched = await PROFILE_SOURCES['3speak'].fetch(supabase, 'u1', record('3speak', 'alice'));
+    expect(fetched).toEqual({
+      accountName: null,
+      pictureUrl: null,
+      metadata: { name: null, profilePictureUrl: null },
+    });
   });
 
   it('instagram reads with the stored token and drops the fallback username', async () => {

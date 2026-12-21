@@ -169,6 +169,7 @@ function setConnectedAccounts() {
   mockQueries.wordpress = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.blogger = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.hashnode = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
+  mockQueries.tumblr = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
 }
 
 beforeEach(() => {
@@ -239,6 +240,16 @@ describe('PersonaPublishingAccountsSection', () => {
 
     const checkboxes = screen.getAllByTestId('account-card-select') as HTMLInputElement[];
     expect(checkboxes).toHaveLength(4);
+  });
+
+  it('renders no Tumblr card when the Tumblr query data is null', async () => {
+    mockQueries.tumblr = { data: null, isLoading: false, error: null } as unknown as typeof mockQueries.tumblr;
+    mockFetchOnce(serverDefaults);
+    render(<PersonaPublishingAccountsSection personaId={PERSONA_ID} />);
+    await screen.findAllByTestId('account-card-select');
+
+    const checkboxes = screen.getAllByTestId('account-card-select') as HTMLInputElement[];
+    expect(checkboxes).toHaveLength(5);
   });
 
   it('shows the load error and retries on demand', async () => {
