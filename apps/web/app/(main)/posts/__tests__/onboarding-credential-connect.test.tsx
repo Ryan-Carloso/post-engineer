@@ -42,6 +42,12 @@ async function submitHashnodeWithTokenOnly() {
   await user.click(screen.getByTestId('hashnode-connect-button'));
 }
 
+async function submitDevtoWithApiKeyOnly() {
+  const user = userEvent.setup();
+  await user.type(screen.getByTestId('devto-password-input'), 'devto-key-1');
+  await user.click(screen.getByTestId('devto-connect-button'));
+}
+
 describe('CredentialConnectView handle requirement', () => {
   beforeEach(() => {
     vi.mocked(notifyIfSessionExpired).mockClear();
@@ -114,5 +120,33 @@ describe('CredentialConnectView Hashnode 401 handling', () => {
     });
     expect(notifyIfSessionExpired).toHaveBeenCalledTimes(1);
     expect(notifyIfSessionExpired).toHaveBeenCalledWith(expect.objectContaining({ status: 401 }));
+  });
+});
+
+describe('CredentialConnectView per-provider credential rejection copy', () => {
+  beforeEach(() => {
+    vi.mocked(notifyIfSessionExpired).mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the Dev.to rejected-credential copy when Dev.to rejects the API key', async () => {
+    stubConnectResponse(401, { success: false, error: 'Dev.to rejected the API key.', code: 'DEVTO_CREDENTIAL_REJECTED' });
+    renderConnect('devto');
+    await submitDevtoWithApiKeyOnly();
+    await waitFor(() => {
+      expect(screen.getByTestId('devto-connect-error')).toHaveTextContent('accounts.devtoCredentialRejected');
+    });
+  });
+
+  it('shows the generic Dev.to error for another provider rejection code', async () => {
+    stubConnectResponse(401, { success: false, error: 'Invalid Hive username or posting key.', code: 'THREESPEAK_CREDENTIAL_REJECTED' });
+    renderConnect('devto');
+    await submitDevtoWithApiKeyOnly();
+    await waitFor(() => {
+      expect(screen.getByTestId('devto-connect-error')).toHaveTextContent('accounts.devtoConnectError');
+    });
   });
 });
