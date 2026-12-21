@@ -213,6 +213,22 @@ describe('toPublicAccount / toPublicAccountSafe', () => {
     expect(result?.provider).toBe('youtube');
   });
 
+  it('safe variant skips a Mastodon row missing instance/acct metadata instead of throwing', () => {
+    const malformed = makeRecord({ provider: 'mastodon', providerAccountId: 'mastodon.social:1', accountMetadata: {} });
+    expect(toPublicAccountSafe(malformed)).toBeNull();
+    expect(() => toPublicAccount(malformed)).toThrow('Mastodon account is missing its instance or acct metadata.');
+    const valid = makeRecord({
+      provider: 'mastodon',
+      providerAccountId: 'mastodon.social:1',
+      accountMetadata: { instance: 'mastodon.social', acct: 'alice@mastodon.social' },
+    });
+    expect(toPublicAccountSafe(valid)).toMatchObject({
+      provider: 'mastodon',
+      instance: 'mastodon.social',
+      acct: 'alice@mastodon.social',
+    });
+  });
+
   it('defaults the status to ok when the caller passes none', () => {
     expect(toPublicAccount(makeRecord()).status).toBe('ok');
     expect(toPublicAccountSafe(makeRecord())?.status).toBe('ok');

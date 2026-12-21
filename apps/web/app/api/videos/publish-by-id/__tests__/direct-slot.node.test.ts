@@ -333,6 +333,18 @@ describe('queueDirectPublish', () => {
     await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).resolves.toMatchObject({ status: 'ready' });
   });
 
+  it('rejects direct Mastodon copy over a smaller stored instance limit', async () => {
+    const db = fakeDb({
+      mastodonAccounts: [{ provider_account_id: 'mastodon.social:1', account_metadata: { max_characters: 100 } }],
+    });
+    const { deps } = setup({ db });
+    const mastodon = { ...instagram, provider: 'mastodon' as const, accountIds: ['mastodon.social:1'], caption: 'x'.repeat(200) };
+    await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).rejects.toMatchObject({
+      field: 'caption',
+    });
+    expect(db.inserts).toEqual([]);
+  });
+
   it('rejects direct Mastodon media over the instance size or unsupported by the instance', async () => {
     const small = fakeDb({
       mastodonAccounts: [

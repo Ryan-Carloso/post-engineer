@@ -459,5 +459,9 @@ export function toPublicAccount(record: SocialAccountRecord, status: AccountSync
 
 export function toPublicAccountSafe(record: SocialAccountRecord, status: AccountSyncStatus = 'ok'): PublicAccountItem | null {
   if (!isAccountProvider(record.provider)) return null;
-  return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
+  try {
+    return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
+  } catch {
+    return null;
+  }
 }
