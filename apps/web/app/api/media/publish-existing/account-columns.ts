@@ -23,7 +23,7 @@ export function scheduleAccountColumns(
     rumble_account_ids: accountIds.rumble ?? [],
     fanvue_account_ids: accountIds.fanvue ?? [],
     telegram_account_ids: accountIds.telegram ?? [],
-    tumblr_account_ids: accountIds.tumblr === undefined ? [] : accountIds.tumblr,
+    tumblr_account_ids: accountIds.tumblr === undefined || accountIds.tumblr === null ? [] : accountIds.tumblr,
     wordpress_account_ids:
       wordpressAccountIds === undefined || wordpressAccountIds === null ? [] : wordpressAccountIds,
   };
