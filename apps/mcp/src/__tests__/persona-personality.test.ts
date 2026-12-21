@@ -130,6 +130,16 @@ describe('persona_personality tool', () => {
     expect(seen.filter((entry) => entry.path.startsWith('/api/persona/bible'))).toEqual([]);
   });
 
+  it('set rejects markdown over the UTF-8 byte cap at the tool schema, before any request', async () => {
+    const { call, seen } = setup({});
+    const markdown = `## Summary\n\n${'é'.repeat(40000)}\n`;
+    const result = await call({ action: 'set', persona: MARIA, markdown });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('markdown: at most 65536 bytes');
+    expect(result.text).toContain('Fields of set:');
+    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/bible'))).toEqual([]);
+  });
+
   it('set rejects the old bible field before any request', async () => {
     const { call, seen } = setup({});
     const result = await call({ action: 'set', persona: MARIA, bible: BIBLE });

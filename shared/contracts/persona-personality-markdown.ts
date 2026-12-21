@@ -53,6 +53,18 @@ const TEXT_FIELDS: ReadonlySet<PersonaBibleField> = new Set(PERSONA_BIBLE_TEXT_F
 const LIST_FIELDS: ReadonlySet<PersonaBibleField> = new Set(PERSONA_BIBLE_LIST_FIELDS);
 
 const HEADING_LIKE = /^#{1,6}\s/;
+const ESCAPABLE_HEADING = /^\\*#{1,6}\s/;
+
+function escapeTextValue(value: string): string {
+  return value
+    .split('\n')
+    .map((line) => (ESCAPABLE_HEADING.test(line) ? `\\${line}` : line))
+    .join('\n');
+}
+
+function unescapeTextLine(line: string): string {
+  return line.startsWith('\\') && ESCAPABLE_HEADING.test(line.slice(1)) ? line.slice(1) : line;
+}
 
 export function renderPersonaPersonalityMarkdown(bible: PersonaBible | null): string {
   const blocks: string[] = [PERSONALITY_TITLE];
@@ -62,7 +74,7 @@ export function renderPersonaPersonalityMarkdown(bible: PersonaBible | null): st
       if (value === undefined) continue;
       if (typeof value === 'string') {
         if (value === '') continue;
-        blocks.push(`## ${FIELD_LABELS[field]}\n\n${value}`);
+        blocks.push(`## ${FIELD_LABELS[field]}\n\n${escapeTextValue(value)}`);
       } else {
         if (value.length === 0) continue;
         const items = value.map((item) => `- ${item}`).join('\n');
@@ -136,7 +148,7 @@ export function parsePersonaPersonalityMarkdown(markdown: string): ParsedPersona
     if (sectionLines === undefined) continue;
     const label = FIELD_LABELS[field];
     if (TEXT_FIELDS.has(field)) {
-      const value = sectionLines.join('\n').trim();
+      const value = sectionLines.map(unescapeTextLine).join('\n').trim();
       if (value !== '') bible[field] = value;
     } else if (LIST_FIELDS.has(field)) {
       const items: string[] = [];

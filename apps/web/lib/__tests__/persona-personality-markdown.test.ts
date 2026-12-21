@@ -88,6 +88,17 @@ describe('parsePersonaPersonalityMarkdown', () => {
     });
   });
 
+  it('round-trips heading-like lines inside a text field', () => {
+    const bible: PersonaBible = {
+      version: 1,
+      summary: 'intro\n## Tone\nmore\n### sneak\n# Personality\n\\## Tone\nend',
+      tone: 'calm',
+    };
+    const markdown = renderPersonaPersonalityMarkdown(bible);
+    expect(markdown).toContain('\\## Tone');
+    expect(parsePersonaPersonalityMarkdown(markdown)).toEqual({ ok: true, value: bible });
+  });
+
   it('rejects a heading-like line inside a text section', () => {
     const markdown = '# Personality\n\n## Summary\n\nok\n\n### sneak\n';
     expect(parsePersonaPersonalityMarkdown(markdown)).toEqual({

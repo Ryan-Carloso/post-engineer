@@ -125,12 +125,12 @@ describe('Persona — bible', () => {
 
     visitEdit();
     cy.wait('@getBible');
-    markdown().invoke('val', `## Avoid\n\n- ${'x'.repeat(201)}\n`).trigger('input');
+    markdown().clear().type(`## Avoid{enter}{enter}- ${'x'.repeat(201)}`);
     cy.get('[data-testid="persona-bible-save"]').click();
     cy.contains('A personalidade não é válida').should('be.visible');
     cy.then(() => expect(state.puts).to.have.length(0));
 
-    markdown().invoke('val', '## Avoid\n\n- promessas de rendimento\n').trigger('input');
+    markdown().clear().type('## Avoid{enter}{enter}- promessas de rendimento');
     cy.get('[data-testid="persona-bible-save"]').click();
     cy.wait('@putBible');
     cy.contains('Não conseguimos salvar a personalidade. Tente de novo.').should('be.visible');

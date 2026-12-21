@@ -35,7 +35,9 @@ const PERSONALITY_WRITE_SPECS = {
   set: personaRefShape({
     markdown: z
       .string()
-      .max(PERSONALITY_MARKDOWN_MAX_BYTES)
+      .refine((value) => new TextEncoder().encode(value).length <= PERSONALITY_MARKDOWN_MAX_BYTES, {
+        message: `at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes`,
+      })
       .describe(
         `Complete personality markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality" then ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); list sections use "- item" bullets. Title-only clears.`,
       ),
