@@ -294,6 +294,24 @@ describe('notifyConnectFailed', () => {
     expect(harness.calls.resend).toBe(0);
   });
 
+  it('does not email the retry copy when Meta app review is pending on connect', async () => {
+    const harness = db();
+    await notifyConnectFailed(
+      {
+        userId: USER_ID,
+        provider: 'threads',
+        error: Object.assign(
+          new Error(
+            'THREADS_TOKEN_FAILED: This action requires the threads_basic permission. You must submit for app review, or your user must be in the list of Threads testers.',
+          ),
+          { name: 'ThreadsError' },
+        ),
+      },
+      harness.deps,
+    );
+    expect(harness.calls.resend).toBe(0);
+  });
+
   it('emails the invalid site URL copy when a Ghost connect fails on the wrong URL or API path', async () => {
     const harness = db();
     await notifyConnectFailed(
