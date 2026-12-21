@@ -18,12 +18,13 @@ export function SignedInProvider({ signedIn, children }: { signedIn: boolean; ch
 interface SessionGateProps {
   selfHosted: boolean;
   scope: string;
+  initialSignedIn?: boolean;
   signedOutFrame: ReactElement<{ children?: ReactNode }>;
   children: ReactNode;
 }
 
-export function SessionGate({ selfHosted, scope, signedOutFrame, children }: SessionGateProps): ReactNode {
-  const [signedIn, setSignedIn] = useState(false);
+export function SessionGate({ selfHosted, scope, initialSignedIn = false, signedOutFrame, children }: SessionGateProps): ReactNode {
+  const [signedIn, setSignedIn] = useState(initialSignedIn);
 
   useEffect(() => {
     let cancelled = false;
