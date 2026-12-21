@@ -132,6 +132,14 @@ export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalo
     rateLimitCodes: [],
     contentCodes: [],
   },
+  blogger: {
+    uploadLimit: ['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'quotaExceeded', 'RATE_LIMIT_EXCEEDED', 'RESOURCE_EXHAUSTED', 'QUOTA_EXCEEDED'],
+    auth: ['insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'invalid_grant', 'invalid_token'],
+    content: ['invalid', 'INVALID_ARGUMENT', 'badRequest'],
+    transient: ['backendError', 'internalError', 'UNAVAILABLE'],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
   mastodon: {
     uploadLimit: ['rate_limited'],
     auth: ['unauthorized', 'invalid_token'],

@@ -297,13 +297,13 @@
   ],
   "GET /api/persona/bible": [
     {
-      "tool": "persona_bible",
+      "tool": "persona_personality",
       "action": "get"
     }
   ],
   "PUT /api/persona/bible": [
     {
-      "tool": "persona_bible_write",
+      "tool": "persona_personality_write",
       "action": "set"
     }
   ],
@@ -451,13 +451,13 @@
   ],
   "GET /api/persona/bible/versions": [
     {
-      "tool": "persona_bible",
+      "tool": "persona_personality",
       "action": "history"
     }
   ],
   "POST /api/persona/bible/proposals": [
     {
-      "tool": "persona_bible_write",
+      "tool": "persona_personality_write",
       "action": "propose"
     }
   ]

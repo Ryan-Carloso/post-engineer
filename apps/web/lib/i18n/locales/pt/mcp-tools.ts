@@ -1,8 +1,8 @@
 export const mcpToolDescPt = {
   toolDescPersonas: 'Liste personas, leia uma com suas contas e leia o pipeline dela',
   toolDescPersonasWrite: 'Crie, altere e apague uma persona, e defina o pipeline dela',
-  toolDescPersonaBible: 'Quem a persona é: resumo, história, público, tom de voz, bordões, o que evitar e pilares de conteúdo',
-  toolDescPersonaBibleWrite: 'Escreva a bíblia da persona ou proponha uma mudança apoiada num teste',
+  toolDescPersonaPersonality: 'Quem a persona é, em markdown: resumo, história, público, tom de voz, bordões, o que evitar e pilares de conteúdo',
+  toolDescPersonaPersonalityWrite: 'Escreva o markdown da personalidade da persona ou proponha uma mudança apoiada num teste',
   toolDescPersonaMemory: 'Memória compartilhada da persona: o pacote de contexto e os aprendizados que todo agente lê',
   toolDescPersonaMemoryWrite: 'Adicione, altere e apague os aprendizados da memória da persona',
   toolDescPersonaMedia: 'O cartão de identidade de uma persona e os prompts de imagem gerados a partir dele',
@@ -22,7 +22,7 @@ export const mcpToolDescPt = {
   toolDescExperimentsWrite: 'Coloque na fila, atribua e pare os testes A/B de uma persona',
   toolDescPrompts: 'Leia prompts e as versões salvas deles',
   toolDescPromptsWrite: 'Escreva prompts: crie, altere, apague, restaure uma versão e vincule personas',
-  toolDescPublishVideo: 'Envie um vídeo ou imagem pronto e publique agora ou agende',
+  toolDescPublishVideo: 'Envie um vídeo ou imagem pronto, ou escreva texto para o Blogger, e publique agora ou agende',
   toolDescPipelinePosts: 'A fila do pipeline da persona: o que espera em cada etapa',
   toolDescPipelinePostsWrite: 'Coloque trabalho na fila e entregue: enfileirar, reivindicar e submeter',
 } as const;

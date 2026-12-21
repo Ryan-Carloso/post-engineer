@@ -12,6 +12,14 @@ describe('missingServerEnv', () => {
     expect(missingServerEnv(fullEnv)).toEqual([]);
   });
 
+  it('does not require the optional per-network OAuth variables, including Blogger', () => {
+    expect(REQUIRED_SERVER_ENV).not.toContain('BLOGGER_CLIENT_ID');
+    expect(REQUIRED_SERVER_ENV).not.toContain('BLOGGER_CLIENT_SECRET');
+    expect(REQUIRED_SERVER_ENV).not.toContain('BLOGGER_REDIRECT_URI');
+    expect(REQUIRED_SERVER_ENV).not.toContain('BLOGGER_REDIRECT_URI_LOCAL');
+    expect(missingServerEnv({ ...fullEnv, BLOGGER_CLIENT_ID: '' } as unknown as NodeJS.ProcessEnv)).toEqual([]);
+  });
+
   it('lists every missing variable at once', () => {
     expect(missingServerEnv({} as NodeJS.ProcessEnv)).toEqual([...REQUIRED_SERVER_ENV]);
   });

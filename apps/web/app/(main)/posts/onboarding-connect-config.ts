@@ -15,6 +15,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   rumble: 'accounts.rumbleDescription',
   telegram: 'accounts.telegramDescription',
   wordpress: 'accounts.wordpressDescription',
+  blogger: 'accounts.bloggerDescription',
   mastodon: 'accounts.mastodonDescription',
 };
 
@@ -76,6 +77,14 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     popupTitle: 'Kick OAuth',
     successType: 'kick-oauth-success',
     errorType: 'kick-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+  blogger: {
+    provider: 'blogger',
+    startUrl: '/api/blogger-connect/start',
+    popupTitle: 'Blogger OAuth',
+    successType: 'blogger-oauth-success',
+    errorType: 'blogger-oauth-error',
     queryKey: ['social-accounts'],
   },
   fanvue: {

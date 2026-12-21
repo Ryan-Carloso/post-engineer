@@ -2,6 +2,7 @@ import {
   PUBLISH_ACCOUNT_FIELDS,
   SOCIAL_PROVIDERS,
   isSocialProvider,
+  isTextOnlyProvider,
   mediaKindForContentType,
   providerSupportsMedia,
   type MediaKind,
@@ -56,7 +57,7 @@ export interface YoutubeChoice {
 }
 
 export interface PublishMediaChoice {
-  kind: MediaKind | null;
+  kind: MediaKind | 'text' | null;
   contentType?: string | null;
 }
 
@@ -64,6 +65,7 @@ export function publishMediaChoice(
   mediaKind: string | null | undefined,
   contentType: string | null | undefined,
 ): PublishMediaChoice | null {
+  if (mediaKind === 'text') return { kind: 'text', contentType: null };
   if (mediaKind === 'image') return { kind: 'image', contentType: contentType ?? 'image/jpeg' };
   if (mediaKind === 'upload' && typeof contentType === 'string' && contentType !== '') {
     const kind = mediaKindForContentType(contentType);
@@ -158,6 +160,16 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
       ensure(ctx.title.trim() !== '', 'wordpress publish requires a non-empty title');
     },
   },
+  blogger: {
+    fields: (ctx) => [
+      ['title', ctx.title.trim()],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('blogger', ctx);
+      ensure(ctx.title.trim() !== '', 'blogger publish requires a non-empty title');
+    },
+  },
   mastodon: {
     fields: (ctx) => [['caption', ctx.copy]],
     validate: (ctx) => {
@@ -178,6 +190,10 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
 
 function validateProviderMedia(provider: SocialProvider, media: PublishMediaChoice | null): void {
   if (media === null || media.kind === null) return;
+  if (media.kind === 'text') {
+    ensure(isTextOnlyProvider(provider), `${provider} cannot publish text media: choose a different media or provider`);
+    return;
+  }
   const contentTypeNote = media.contentType ? ` (${media.contentType})` : '';
   ensure(
     providerSupportsMedia(provider, media.kind, media.contentType ?? null),

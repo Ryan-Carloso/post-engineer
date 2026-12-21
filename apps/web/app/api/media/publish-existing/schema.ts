@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first-comment';
-import { IMAGE_PROVIDERS, SOCIAL_PROVIDERS, isCommentProvider, providerSupportsMedia } from '@/lib/contracts/providers';
+import { IMAGE_PROVIDERS, isCommentProvider, providerSupportsMedia, isTextOnlyProvider, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { isPrivacyStatus } from '@/lib/types';
 import { resolveTitle } from './request-title';
 import {
@@ -15,7 +15,7 @@ import {
   type ValidationIssue,
 } from './validation-issues';
 
-export const SCHEDULED_MEDIA_KINDS = ['upload', 'image'] as const;
+export const SCHEDULED_MEDIA_KINDS = ['upload', 'image', 'text'] as const;
 export type ScheduledMediaKind = (typeof SCHEDULED_MEDIA_KINDS)[number];
 
 const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png'] as const;
@@ -32,6 +32,7 @@ const MediaSchema = z.discriminatedUnion('kind', [
       contentType: z.enum(IMAGE_CONTENT_TYPES),
     })
     .strict(),
+  z.object({ kind: z.literal('text') }).strict(),
 ]);
 
 const PublishingScheduleSchema = z
@@ -118,10 +119,10 @@ export function parsePublishExistingBody(body: unknown): Checked<z.infer<typeof 
   if (isRecord(body.media) && typeof body.media.kind === 'string') {
     const kind = body.media.kind;
     if (kind === 'image') return { ok: false, issues: [inlineImageRetiredIssue()] };
-    if (kind !== 'upload') {
+    if (kind !== 'upload' && kind !== 'text') {
       return {
         ok: false,
-        issues: [invalid('media.kind must be upload.', 'media.kind')],
+        issues: [invalid('media.kind must be upload or text.', 'media.kind')],
       };
     }
   }
@@ -177,6 +178,21 @@ function experimentAssignmentIssues(input: z.infer<typeof BodySchema>): Validati
   return issues;
 }
 
+function scheduleModeIssues(input: z.infer<typeof BodySchema>): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const mode = input.publishing.mode;
+  if (mode === 'asap' && input.publishing.schedule !== undefined) {
+    issues.push(invalid("publishing.schedule must not be set when publishing.mode is 'asap'.", 'publishing.schedule'));
+  }
+  if (mode === 'scheduled' && input.publishing.schedule === undefined) {
+    issues.push(invalid("publishing.schedule is required when publishing.mode is 'scheduled'.", 'publishing.schedule'));
+  }
+  if (mode === 'asap' && input.promptVersionId !== undefined) {
+    issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
+  }
+  return issues;
+}
+
 export function checkPublishExistingSemantics(
   input: z.infer<typeof BodySchema>,
 ): Checked<PublishExistingRequest> {
@@ -197,20 +213,15 @@ export function checkPublishExistingSemantics(
   if (!board.ok) issues.push(...board.issues);
 
   const mode = input.publishing.mode;
-  if (mode === 'asap' && input.publishing.schedule !== undefined) {
-    issues.push(invalid("publishing.schedule must not be set when publishing.mode is 'asap'.", 'publishing.schedule'));
-  }
-  if (mode === 'scheduled' && input.publishing.schedule === undefined) {
-    issues.push(invalid("publishing.schedule is required when publishing.mode is 'scheduled'.", 'publishing.schedule'));
-  }
+  issues.push(...scheduleModeIssues(input));
 
   if (input.media.kind === 'image' && providers.ok) {
     const issue = imageProvidersIssue(providers.value);
     if (issue !== null) issues.push(issue);
   }
-
-  if (mode === 'asap' && input.promptVersionId !== undefined) {
-    issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
+  if (providers.ok) {
+    const mediaIssue = mediaCapabilityIssue(input.media.kind, providers.value);
+    if (mediaIssue !== null) issues.push(mediaIssue);
   }
 
   issues.push(...experimentAssignmentIssues(input));
@@ -285,5 +296,31 @@ export function imageProvidersIssue(providers: readonly string[]): ValidationIss
   return invalid(
     `Images can be published to ${IMAGE_PROVIDERS.join(', ')} only; ${videoOnly.join(', ')} take${videoOnly.length === 1 ? 's' : ''} video.`,
     'publishing.providers',
+  );
+}
+
+export function mediaCapabilityIssue(
+  mediaKind: 'upload' | 'image' | 'text',
+  providers: readonly Provider[],
+): ValidationIssue | null {
+  const textOnly = providers.filter((provider) => isTextOnlyProvider(provider));
+  const mediaProviders = providers.filter((provider) => !isTextOnlyProvider(provider));
+  if (mediaKind === 'text') {
+    if (mediaProviders.length === 0) return null;
+    return invalid(
+      `Text-only posts are not accepted by ${mediaProviders.join(', ')}: use media.kind upload with a video or image.`,
+      'publishing.providers',
+    );
+  }
+  if (textOnly.length === 0) return null;
+  if (textOnly.length < providers.length) {
+    return invalid(
+      `Cannot mix text-only providers (${textOnly.join(', ')}) with media providers (${mediaProviders.join(', ')}) in one post: select only text-only providers with media.kind text, or only media providers with media.kind upload.`,
+      'publishing.providers',
+    );
+  }
+  return invalid(
+    `${textOnly.join(', ')} publish text only: use media.kind text (no media upload).`,
+    'media.kind',
   );
 }

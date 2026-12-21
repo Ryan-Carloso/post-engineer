@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
-import { PersonaBibleSchema, hasControlCharacter } from './persona-bible.js';
+import { hasControlCharacter } from './persona-bible.js';
 import { ThumbnailTagsSchema } from './thumbnail-tags.js';
 import {
   PERSONA_MEMORY_CONTENT_MAX_LENGTH,
@@ -105,8 +105,8 @@ export type PersonaContextPost = z.infer<typeof PersonaContextPostSchema>;
 export const PersonaContextResponseSchema = z.object({
   success: z.literal(true),
   persona: z.object({ id: z.string(), name: z.string() }),
-  bible: PersonaBibleSchema.nullable(),
-  bibleUpdatedAt: z.string().nullable(),
+  personalityMarkdown: z.string(),
+  personalityUpdatedAt: z.string().nullable(),
   memories: z.array(PersonaMemorySchema),
   recentPosts: z.array(PersonaContextPostSchema),
 });

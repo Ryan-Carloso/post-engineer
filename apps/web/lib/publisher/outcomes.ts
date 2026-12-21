@@ -206,7 +206,7 @@ export function failOutcome(
     delete outcome.detail;
   }
   if (typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
-    outcome.retryAfterSeconds = retryAfterSeconds;
+    outcome.retryAfterSeconds = Math.ceil(retryAfterSeconds);
   } else {
     delete outcome.retryAfterSeconds;
   }
@@ -263,6 +263,7 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   delete outcome.pendingRemote;
   delete outcome.uploadState;
   outcome.status = 'published';
+  delete outcome.retryAfterSeconds;
   outcome.code = null;
   outcome.requiresUser = false;
   outcome.notice = null;

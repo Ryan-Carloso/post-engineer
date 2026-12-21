@@ -298,6 +298,12 @@ export interface ProviderRound {
   mastodonLimits?: MastodonTextLimitsByAccount;
 }
 
+function planMediaKind(round: ProviderRound): string {
+  if (round.slot.mediaKind === 'text') return 'text';
+  if (round.slot.mediaKind === 'image' && round.media.contentType.startsWith('image/')) return 'image';
+  return 'upload';
+}
+
 async function planOrFail(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<ProviderPlan | null> {
   try {
     return buildProviderPlan(
@@ -310,10 +316,7 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
         tags: round.slot.youtubeTags,
         privacy: round.slot.youtubePrivacy,
       },
-      publishMediaChoice(
-        round.slot.mediaKind === 'image' && round.media.contentType.startsWith('image/') ? 'image' : 'upload',
-        round.media.contentType,
-      ),
+      publishMediaChoice(planMediaKind(round), round.media.contentType),
       round.mastodonLimits ?? {},
     );
   } catch (error) {

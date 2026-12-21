@@ -89,6 +89,7 @@ describe('runDispatchBackfill', () => {
       [`media:slot_image:${uuid(2)}`, at(3 * DAY), NOW.getTime() + 3 * DAY],
       [`media:slot_image:${uuid(4)}`, at(-DAY), NOW.getTime() - DAY],
       [`token:${uuid(21)}`, at(20 * DAY), NOW.getTime() + 20 * DAY],
+      [`token:${uuid(22)}`, at(0), NOW.getTime()],
       [`metrics:${uuid(101)}`, at(3 * DAY), 11],
     ]);
     expect(h.cancel.mock.calls).toEqual([[`metrics:${uuid(103)}`, 12]]);
@@ -96,7 +97,7 @@ describe('runDispatchBackfill', () => {
       slots: { found: 3, scheduled: 3, cleared: 0, failed: 0 },
       uploads: { found: 2, scheduled: 2, cleared: 0, failed: 0 },
       slotImages: { found: 3, scheduled: 3, cleared: 0, failed: 0 },
-      tokens: { found: 2, scheduled: 1, cleared: 1, failed: 0 },
+      tokens: { found: 2, scheduled: 2, cleared: 0, failed: 0 },
       metrics: { found: 2, scheduled: 1, cleared: 1, failed: 0 },
     });
     expect(backfillFailed(report)).toBe(false);
@@ -110,7 +111,7 @@ describe('runDispatchBackfill', () => {
     const report = await runDispatchBackfill(h.deps, { dryRun: false, batchSize: 1 });
     expect(report.slots).toEqual({ found: 3, scheduled: 3, cleared: 0, failed: 0 });
     expect(report.metrics.found).toBe(2);
-    expect(h.set).toHaveBeenCalledTimes(10);
+    expect(h.set).toHaveBeenCalledTimes(11);
     expect(h.lines).toContain('slots: 3 done so far');
   });
 

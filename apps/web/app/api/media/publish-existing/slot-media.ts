@@ -78,6 +78,9 @@ export async function stageSlotMedia(ctx: PublishExistingContext): Promise<{ med
       const storedImagePath = await storeScheduledImage(ctx.userId, ctx.image.buffer, ctx.image.contentType);
       return { media: { kind: 'image', ref: storedImagePath, contentType: ctx.image.contentType, storedImagePath } };
     }
+    if (ctx.input.media.kind === 'text') {
+      return { media: { kind: 'text', ref: null, contentType: null, storedImagePath: null } };
+    }
     return { media: { kind: null, ref: null, contentType: null, storedImagePath: null } };
   } catch (error) {
     if (error instanceof ExistingMediaError) {

@@ -36,6 +36,10 @@ describe('publishMediaChoice', () => {
     expect(publishMediaChoice(null, null)).toBeNull();
   });
 
+  it('keeps the text kind for text-only providers', () => {
+    expect(publishMediaChoice('text', null)).toEqual({ kind: 'text', contentType: null });
+  });
+
   it('rejects an upload whose content type is neither image nor video', () => {
     expect(() => publishMediaChoice('upload', 'application/pdf')).toThrow(PublishPlanError);
     expect(() => publishMediaChoice('upload', 'application/pdf')).toThrow('unsupported media type: application/pdf');
@@ -122,7 +126,7 @@ describe('buildProviderPlan', () => {
 
   it('rejects Mastodon when an account has no limit entry', () => {
     expect(() =>
-      buildProviderPlan('mastodon', 't', scheduleFor('mastodon'), 'copy', null, {}, {
+      buildProviderPlan('mastodon', 't', scheduleFor('mastodon'), 'copy', null, {}, null, {
         'acc-1': { maxCharacters: 500, charactersReservedPerUrl: 23 },
       }),
     ).toThrow('mastodon publish limits are unavailable for account acc-2');
@@ -225,5 +229,33 @@ describe('validatePublishPlan', () => {
 
   it('rejects a blank description before anything else', () => {
     expect(() => validatePublishPlan(schedule, 'Porto', '  ', null)).toThrow(PublishPlanError);
+  });
+});
+
+
+describe('buildProviderPlan Blogger', () => {
+  it('builds a text plan with the trimmed title, description and blogger account ids', () => {
+    const plan = buildProviderPlan('blogger', '  Porto notes  ', scheduleFor('blogger'), ' <p>Hello</p> ');
+    expect(plan.fields).toEqual([
+      ['title', 'Porto notes'],
+      ['description', '<p>Hello</p>'],
+      ['bloggerAccountIds', 'acc-1'],
+      ['bloggerAccountIds', 'acc-2'],
+    ]);
+    expect(plan.fields.find(([key]) => key === 'tags')).toBeUndefined();
+    expect(plan.fields.find(([key]) => key === 'aiLabel')).toBeUndefined();
+  });
+
+  it('rejects a Blogger post without a title or accounts', () => {
+    expect(() => buildProviderPlan('blogger', '   ', scheduleFor('blogger'), 'copy')).toThrow(
+      'blogger publish requires a non-empty title',
+    );
+    expect(() =>
+      buildProviderPlan('youtube', 'Title', scheduleFor('youtube'), 'copy', null, {}, publishMediaChoice('text', null)),
+    ).toThrow('youtube cannot publish text media: choose a different media or provider');
+    const noAccounts = makeSchedule({ providers: ['blogger'], accountIds: emptyAccountIds() });
+    expect(() => buildProviderPlan('blogger', 'Title', noAccounts, 'copy')).toThrow(
+      'blogger publish requires at least one account id',
+    );
   });
 });

@@ -36,7 +36,7 @@ export interface PostPromptFacts {
   source: 'official' | 'user';
 }
 
-export type SlotMediaKind = 'upload' | 'image';
+export type SlotMediaKind = 'upload' | 'image' | 'text';
 
 export function displayMediaKind(
   storageKind: SlotMediaKind | null,
@@ -55,7 +55,10 @@ export interface SlotMedia {
 export function narrowSlotMedia(value: unknown): SlotMedia | null {
   if (typeof value !== 'object' || value === null) return null;
   const record = value as Record<string, unknown>;
-  if (record.kind !== 'upload' && record.kind !== 'image') return null;
+  if (record.kind !== 'upload' && record.kind !== 'image' && record.kind !== 'text') return null;
+  if (record.kind === 'text') {
+    return { kind: 'text', url: null, contentType: null };
+  }
   return {
     kind: record.kind,
     url: typeof record.url === 'string' && record.url.length > 0 ? record.url : null,

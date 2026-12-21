@@ -18,6 +18,7 @@ export interface AccountOutcome {
   idempotencyKey?: string;
   retryAfterSeconds?: number;
   retryAt: string | null;
+  retryAfterSeconds?: number;
   inProgressWaitSeconds?: number;
   dayRetryUsed?: boolean;
   videoUrl?: string;
@@ -115,7 +116,7 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
 }
 
 function attachOutcomeResult(outcome: AccountOutcome, item: Record<string, unknown>): void {
-  if (typeof item.detail === 'string') outcome.detail = item.detail;
+  if (typeof item.detail === 'string' && item.detail !== '') outcome.detail = item.detail;
   if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
   if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
   if (typeof item.permalink === 'string') outcome.permalink = item.permalink;

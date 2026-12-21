@@ -1,4 +1,4 @@
-import { META_PROVIDERS, RESUMABLE_UPLOAD_PROVIDERS, isSocialProvider } from '@/lib/contracts/providers';
+import { META_PROVIDERS, RESUMABLE_UPLOAD_PROVIDERS, isSocialProvider, isTextOnlyProvider } from '@/lib/contracts/providers';
 import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import type { ProviderPlan } from '@/lib/publisher/plan';
@@ -23,6 +23,9 @@ export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: st
   const form = new FormData();
   for (const [name, value] of plan.fields) form.append(name, value);
   appendFirstComment(form, plan.provider, firstComment);
+  if (isTextOnlyProvider(plan.provider)) {
+    return form;
+  }
   if (URL_INGEST_PROVIDERS.has(plan.provider) && media.storageRef !== undefined) {
     form.append('storedMediaPath', media.storageRef.path);
     form.append('storedMediaBucket', media.storageRef.bucket);

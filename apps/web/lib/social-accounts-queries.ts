@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, WordpressAccountData, MastodonAccountData } from '@/lib/providers/registry';
+import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, WordpressAccountData, BloggerAccountData, MastodonAccountData } from '@/lib/providers/registry';
 import type {
   AccountResponse,
   AccountData,
@@ -110,6 +110,7 @@ const selectThreespeakAccounts = selectProviderAccounts<ThreespeakAccountData>('
 const selectRumbleAccounts = selectProviderAccounts<RumbleAccountData>('rumble');
 const selectTelegramAccounts = selectProviderAccounts<TelegramAccountData>('telegram');
 const selectWordpressAccounts = selectProviderAccounts<WordpressAccountData>('wordpress');
+const selectBloggerAccounts = selectProviderAccounts<BloggerAccountData>('blogger');
 const selectMastodonAccounts = selectProviderAccounts<MastodonAccountData>('mastodon');
 export function useYouTubeAccountsQuery(): UseQueryResult<AccountResponse, Error> {
   return useSocialAccountsQuery(selectYouTubeAccounts);
@@ -151,6 +152,10 @@ export function useTelegramAccountsQuery(): UseQueryResult<ProviderAccountsRespo
 
 export function useWordpressAccountsQuery(): UseQueryResult<ProviderAccountsResponse<WordpressAccountData>, Error> {
   return useSocialAccountsQuery(selectWordpressAccounts);
+}
+
+export function useBloggerAccountsQuery(): UseQueryResult<ProviderAccountsResponse<BloggerAccountData>, Error> {
+  return useSocialAccountsQuery(selectBloggerAccounts);
 }
 
 export function useMastodonAccountsQuery(): UseQueryResult<ProviderAccountsResponse<MastodonAccountData>, Error> {

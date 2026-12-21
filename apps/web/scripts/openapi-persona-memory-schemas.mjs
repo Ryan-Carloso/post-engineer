@@ -76,15 +76,18 @@ export function personaMemoryOperationSchemas({ success, object, str }) {
       'viewsLift',
     ],
   );
-  const bible = { type: 'object', nullable: true, description: 'The persona bible (see GET /api/persona/bible), or null.' };
+  const personalityMarkdown = {
+    type: 'string',
+    description: 'The rendered personality markdown (see GET /api/persona/bible); "# Personality" alone when none is saved.',
+  };
   return {
     'GET /api/persona/context': {
-      description: `Everything an agent reads before it writes for a persona: its name, bible, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift.`,
+      description: `Everything an agent reads before it writes for a persona: its name, personality markdown, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift.`,
       query: [{ name: 'personaId', required: true }],
       response: success({
         persona: object({ id: str, name: str }, ['id', 'name']),
-        bible,
-        bibleUpdatedAt: nullableStr,
+        personalityMarkdown,
+        personalityUpdatedAt: nullableStr,
         memories,
         recentPosts: { type: 'array', items: post },
       }),

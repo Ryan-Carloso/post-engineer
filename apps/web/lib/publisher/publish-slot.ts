@@ -216,7 +216,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   const ready = await ensureSlotReadyToPublish(deps, slot, description, now);
   if (!ready.ok) return false;
   trackPublishStarted(deps, slot, now);
-  if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') {
+  if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image' && slot.mediaKind !== 'text') {
     await failSlotPermanently(deps, slot, 'slot has no uploaded media');
     return false;
   }

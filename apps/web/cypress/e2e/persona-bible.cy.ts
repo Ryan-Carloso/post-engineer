@@ -59,8 +59,8 @@ function visitEdit(): void {
   cy.get('[data-testid="persona-kit-card-personalidade"]').click();
 }
 
-function field(name: string): Cypress.Chainable<JQuery<HTMLTextAreaElement>> {
-  return cy.get(`[data-testid="persona-bible-${name}"]`);
+function markdown(): Cypress.Chainable<JQuery<HTMLTextAreaElement>> {
+  return cy.get('[data-testid="persona-bible-markdown"]');
 }
 
 describe('Persona — bible', () => {
@@ -68,18 +68,18 @@ describe('Persona — bible', () => {
     cy.loginE2EUser();
   });
 
-  it('writes a bible, saves it on its own and shows it again after a reload', () => {
+  it('writes markdown, saves it on its own and shows it again after a reload', () => {
     const state: BibleState = { stored: null, puts: [], failNextPut: false };
     mockEditPage(state);
 
     visitEdit();
     cy.wait('@getBible');
     cy.get('[data-testid="persona-bible"]').scrollIntoView();
-    field('summary').should('be.enabled').and('have.value', '');
+    markdown().should('be.enabled').and('have.value', '# Personality\n');
 
-    field('summary').type('Ana, 29, ex-bancária que explica dinheiro sem jargão.');
-    field('tone').type('Calorosa e direta.');
-    field('catchphrases').type('dinheiro parado é dinheiro triste{enter}pague-se primeiro');
+    markdown()
+      .clear()
+      .type('## Summary{enter}{enter}Ana, 29, ex-bancária que explica dinheiro sem jargão.{enter}{enter}## Tone{enter}{enter}Calorosa e direta.{enter}{enter}## Catchphrases{enter}{enter}- dinheiro parado é dinheiro triste{enter}- pague-se primeiro');
     cy.get('[data-testid="persona-bible-save"]').click();
     cy.wait('@putBible');
     cy.get('[data-testid="persona-bible-saved"]').should('contain.text', 'Personalidade salva.');
@@ -99,18 +99,20 @@ describe('Persona — bible', () => {
 
     visitEdit();
     cy.wait('@getBible');
-    field('summary').should('have.value', 'Ana, 29, ex-bancária que explica dinheiro sem jargão.');
-    field('catchphrases').should('have.value', 'dinheiro parado é dinheiro triste\npague-se primeiro');
+    markdown().should(
+      'have.value',
+      '# Personality\n\n## Summary\n\nAna, 29, ex-bancária que explica dinheiro sem jargão.\n\n## Tone\n\nCalorosa e direta.\n\n## Catchphrases\n\n- dinheiro parado é dinheiro triste\n- pague-se primeiro\n',
+    );
     cy.get('[data-testid="persona-bible"]').filter(':visible').contains('Salva em').scrollIntoView().should('be.visible');
   });
 
-  it('clears the bible when every field is emptied', () => {
+  it('clears the bible when the markdown is emptied', () => {
     const state: BibleState = { stored: { version: 1, tone: 'Calma.' }, puts: [], failNextPut: false };
     mockEditPage(state);
 
     visitEdit();
     cy.wait('@getBible');
-    field('tone').should('have.value', 'Calma.').clear();
+    markdown().should('have.value', '# Personality\n\n## Tone\n\nCalma.\n').clear();
     cy.get('[data-testid="persona-bible-save"]').click();
     cy.wait('@putBible').then(() => {
       expect(state.puts.at(-1)).to.deep.equal({ personaId: PERSONA_ID, bible: null });
@@ -123,13 +125,12 @@ describe('Persona — bible', () => {
 
     visitEdit();
     cy.wait('@getBible');
-    field('avoid').invoke('val', 'x'.repeat(201)).trigger('input');
-    field('avoid').type(' ');
+    markdown().clear().type(`## Avoid{enter}{enter}- ${'x'.repeat(201)}`);
     cy.get('[data-testid="persona-bible-save"]').click();
     cy.contains('A personalidade não é válida').should('be.visible');
     cy.then(() => expect(state.puts).to.have.length(0));
 
-    field('avoid').clear().type('promessas de rendimento');
+    markdown().clear().type('## Avoid{enter}{enter}- promessas de rendimento');
     cy.get('[data-testid="persona-bible-save"]').click();
     cy.wait('@putBible');
     cy.contains('Não conseguimos salvar a personalidade. Tente de novo.').should('be.visible');

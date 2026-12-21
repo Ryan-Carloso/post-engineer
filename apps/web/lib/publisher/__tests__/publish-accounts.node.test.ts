@@ -806,7 +806,7 @@ describe('publishSlotAccounts with Mastodon', () => {
     expect(result.outcomes[0]).not.toHaveProperty('retryAfterSeconds');
   });
 
-  it('waits at least the provider Retry-After on an upload limit and scrubs the remote detail', async () => {
+  it('waits the capped provider Retry-After on an upload limit and scrubs the remote detail', async () => {
     const publish = vi.fn<PublishFn>(async () =>
       completed([
         {
@@ -830,7 +830,7 @@ describe('publishSlotAccounts with Mastodon', () => {
     expect(result.outcomes[0]).toMatchObject({
       status: 'retrying',
       code: 'upload_limit',
-      retryAt: '2026-11-28T18:00:00.000Z',
+      retryAt: '2026-11-28T12:00:00.000Z',
       retryAfterSeconds: 30 * 60 * 60,
     });
     expect(result.outcomes[0]?.detail).not.toContain('SECRET123');

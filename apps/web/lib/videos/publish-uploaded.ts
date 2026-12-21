@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { ValidationError } from '@/lib/errors';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
 import { isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
@@ -140,25 +141,18 @@ export interface PublishUploadedResult {
   logId: string;
 }
 
-const OPTIONAL_RESULT_STRING_FIELDS = [
-  'videoId',
-  'videoUrl',
-  'postId',
-  'mediaId',
-  'permalink',
-  'error',
-  'errorCode',
-  'detail',
-  'idempotencyKey',
-] as const;
-
-function copyOptionalResultStrings(
-  item: Record<string, unknown>,
-  result: ContentUploadAccountResult,
-): void {
-  for (const field of OPTIONAL_RESULT_STRING_FIELDS) {
-    const value = item[field];
-    if (typeof value === 'string') result[field] = value;
+function applyPublishResultFields(result: ContentUploadAccountResult, item: Record<string, unknown>): void {
+  if (typeof item.videoId === 'string') result.videoId = item.videoId;
+  if (typeof item.videoUrl === 'string') result.videoUrl = item.videoUrl;
+  if (typeof item.postId === 'string') result.postId = item.postId;
+  if (typeof item.mediaId === 'string') result.mediaId = item.mediaId;
+  if (typeof item.permalink === 'string') result.permalink = item.permalink;
+  if (typeof item.error === 'string') result.error = item.error;
+  if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
+  if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
+  if (typeof item.idempotencyKey === 'string') result.idempotencyKey = item.idempotencyKey;
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
+    result.retryAfterSeconds = item.retryAfterSeconds;
   }
 }
 
@@ -167,14 +161,7 @@ function parsePublishResultItem(provider: SocialProvider, item: unknown): Conten
     throw new Error(`The ${provider} publish handler returned a malformed account result.`);
   }
   const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
-  copyOptionalResultStrings(item, result);
-  if (
-    typeof item.retryAfterSeconds === 'number' &&
-    Number.isFinite(item.retryAfterSeconds) &&
-    item.retryAfterSeconds >= 0
-  ) {
-    result.retryAfterSeconds = item.retryAfterSeconds;
-  }
+  applyPublishResultFields(result, item);
   const warnings = narrowFirstCommentWarnings(item.warnings);
   if (warnings.length > 0) result.warnings = warnings;
   return result;

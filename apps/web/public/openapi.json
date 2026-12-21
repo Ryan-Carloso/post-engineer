@@ -144,6 +144,7 @@
                       "facebook",
                       "pinterest",
                       "fanvue",
+                      "blogger",
                       "kick"
                     ]
                   }
@@ -331,6 +332,7 @@
                 "fanvue",
                 "telegram",
                 "wordpress",
+                "blogger",
                 "mastodon"
               ]
             }
@@ -1606,7 +1608,8 @@
                       "type": "string",
                       "enum": [
                         "upload",
-                        "image"
+                        "image",
+                        "text"
                       ]
                     },
                     "publishes": {
@@ -1767,9 +1770,23 @@
                           "kind",
                           "uploadId"
                         ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "text"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
                       }
                     ],
-                    "description": "A completed signed upload (video, or a JPEG/PNG image up to 8 MB). Inline base64 images (kind image) are refused with 400."
+                    "description": "kind upload: a completed signed upload (video, or a JPEG/PNG image up to 8 MB). kind text: no media uploaded, for text-only networks such as Blogger (title and description publish as the post); accepted only when every selected network is text-only. Inline base64 images (kind image) are refused with 400."
                   },
                   "title": {
                     "type": "string"
@@ -1847,7 +1864,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000,
-                    "description": "Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field \"firstComment\" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
+                    "description": "Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field \"firstComment\" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook, Blogger) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
                   },
                   "thumbnailUploadId": {
                     "type": "string",
@@ -2826,6 +2843,12 @@
                             }
                           },
                           "wordpress_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "blogger_account_ids": {
                             "type": "array",
                             "items": {
                               "type": "string"
@@ -4629,6 +4652,7 @@
                         "fanvue",
                         "telegram",
                         "wordpress",
+                        "blogger",
                         "mastodon"
                       ]
                     },
@@ -4791,6 +4815,7 @@
                       "fanvue",
                       "telegram",
                       "wordpress",
+                      "blogger",
                       "mastodon"
                     ]
                   },
@@ -8295,8 +8320,8 @@
     },
     "/api/persona/bible": {
       "get": {
-        "operationId": "get_persona_bible_get",
-        "summary": "persona bible get",
+        "operationId": "get_persona_personality_get",
+        "summary": "persona personality get",
         "tags": [
           "persona"
         ],
@@ -8485,11 +8510,11 @@
             }
           }
         ],
-        "description": "Reads the bible of one persona. It is never part of the persona list."
+        "description": "Reads the personality of one persona as the stored bible object. It is never part of the persona list."
       },
       "put": {
-        "operationId": "put_persona_bible_write_set",
-        "summary": "persona bible write set",
+        "operationId": "put_persona_personality_write_set",
+        "summary": "persona personality write set",
         "tags": [
           "persona"
         ],
@@ -8836,12 +8861,11 @@
                         "name"
                       ]
                     },
-                    "bible": {
-                      "type": "object",
-                      "nullable": true,
-                      "description": "The persona bible (see GET /api/persona/bible), or null."
+                    "personalityMarkdown": {
+                      "type": "string",
+                      "description": "The rendered personality markdown (see GET /api/persona/bible); \"# Personality\" alone when none is saved."
                     },
-                    "bibleUpdatedAt": {
+                    "personalityUpdatedAt": {
                       "type": "string",
                       "nullable": true
                     },
@@ -9112,7 +9136,7 @@
             }
           }
         ],
-        "description": "Everything an agent reads before it writes for a persona: its name, bible, the 30 newest memories (pinned first) and the 10 most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift."
+        "description": "Everything an agent reads before it writes for a persona: its name, personality markdown, the 30 newest memories (pinned first) and the 10 most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift."
       }
     },
     "/api/persona/memory": {
@@ -13643,8 +13667,8 @@
     },
     "/api/persona/bible/versions": {
       "get": {
-        "operationId": "get_persona_bible_history",
-        "summary": "persona bible history",
+        "operationId": "get_persona_personality_history",
+        "summary": "persona personality history",
         "tags": [
           "persona"
         ],
@@ -13903,8 +13927,8 @@
     },
     "/api/persona/bible/proposals": {
       "post": {
-        "operationId": "post_persona_bible_write_propose",
-        "summary": "persona bible write propose",
+        "operationId": "post_persona_personality_write_propose",
+        "summary": "persona personality write propose",
         "tags": [
           "persona"
         ],

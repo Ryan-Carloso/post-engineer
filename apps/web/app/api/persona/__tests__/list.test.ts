@@ -85,6 +85,7 @@ const EMPTY_BINDING = {
   fanvue: [],
   telegram: [],
   wordpress: [],
+  blogger: [],
   mastodon: [],
 };
 

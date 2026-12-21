@@ -241,10 +241,10 @@ describe('failOutcome', () => {
     expect(item).not.toHaveProperty('retryAfterSeconds');
   });
 
-  it('honors Retry-After on an upload limit without shortening the scheduled delay', () => {
+  it('caps Retry-After at 24h on an upload limit without shortening the scheduled delay', () => {
     const item = outcome({ attempts: 1 });
     failOutcome(item, 'rate limited', 'upload_limit', NOW, undefined, 30 * 60 * 60);
-    expect(item.retryAt).toBe('2026-11-28T18:00:00.000Z');
+    expect(item.retryAt).toBe('2026-11-28T12:00:00.000Z');
     expect(item.retryAfterSeconds).toBe(30 * 60 * 60);
     const exhausted = outcome({ attempts: 3 });
     failOutcome(exhausted, 'rate limited', 'upload_limit', NOW, undefined, 3600);

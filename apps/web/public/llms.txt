@@ -56,10 +56,11 @@
   `publish_existing`): a video or an image you made elsewhere, now or at a scheduled time.
 - Personas: `personas` (`list`, `get`, `get_pipeline`), `personas_write` (`create`, `update`, `delete`,
   `set_pipeline`). A delete is previewed first, then confirmed with its token.
-- Persona media and identity: `persona_media` (`get_card`, `render_prompt`), `persona_bible` (`get`,
-  `history`), `persona_bible_write` (`set`, `propose`). The bible is who the persona is: tone and content
-  pillars to read before you write for it. `propose` turns a clear test result into a bible change; only a
-  change of backed style list items applies at once; the rest waits for the owner.
+- Persona media and identity: `persona_media` (`get_card`, `render_prompt`), `persona_personality` (`get`,
+  `history`), `persona_personality_write` (`set`, `propose`). The personality is who the persona is, as
+  markdown sections: tone and content pillars to read before you write for it. `propose` turns a clear test
+  result into a personality change; only a change of backed style list items applies at once; the rest waits
+  for the owner.
 - Persona memory: `persona_memory` (`context`, `list`), `persona_memory_write` (`add`, `update`,
   `delete`). Shared memory every agent reads; call context before you write for the persona.
 - Accounts: `accounts` (`list`, `get_persona_publishing`, `list_boards`), `accounts_write` (`connect`,

@@ -47,7 +47,7 @@ const MediaFacade = ({ src, posterUrl }: { src: string; posterUrl: string | null
 export function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLink[]): React.JSX.Element {
   const posterUrl = slot.customThumbnailUrl ?? youtubeThumbnailUrl(publishLinks);
   const published = slot.status === 'published';
-  if (!published && slot.media !== null && slot.media !== undefined) {
+  if (!published && slot.media !== null && slot.media !== undefined && slot.media.kind !== 'text') {
     if (slot.media.url === null) return <MediaUnavailable posterUrl={slot.customThumbnailUrl} />;
     if (slot.media.kind === 'image') return <SlotImagePreview src={slot.media.url} />;
     return <MediaFacade src={slot.media.url} posterUrl={posterUrl} />;

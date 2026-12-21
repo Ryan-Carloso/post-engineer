@@ -1,4 +1,4 @@
-import { PUBLISH_ACCOUNT_FIELDS, isAiLabelProvider, isTitleProvider } from '@/lib/contracts/providers';
+import { PUBLISH_ACCOUNT_FIELDS, isAiLabelProvider, isTextOnlyProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { URL_INGEST_PROVIDERS, type StoredMediaRef } from '@/lib/publisher/publish-accounts';
 import type { SocialProvider } from '@/lib/providers/registry';
@@ -22,6 +22,7 @@ function fileName(contentType: string): string {
   if (contentType === 'image/png') return 'image.png';
   if (contentType === 'image/jpeg') return 'image.jpg';
   if (contentType === 'video/quicktime') return 'video.mov';
+  if (contentType.startsWith('text/')) return 'post.txt';
   return 'video.mp4';
 }
 
@@ -46,12 +47,13 @@ function appendMedia(
   formData.append(provider === 'instagram' || provider === 'mastodon' ? 'file' : 'video', file);
 }
 
-function appendYoutubeForm(
-  formData: FormData,
-  fields: ExistingMediaFormFields,
-  file: File,
-  thumbnail: YoutubeThumbnail | null,
-): void {
+
+
+function youtubeForm(fields: ExistingMediaFormFields, file: File | null, thumbnail: YoutubeThumbnail | null): FormData {
+  if (file === null) throw new Error('media is required to publish to youtube');
+  const formData = new FormData();
+  formData.append('provider', 'youtube');
+  appendFirstComment(formData, 'youtube', fields.firstComment);
   formData.append('video', file);
   formData.append('title', fields.title.trim());
   formData.append('description', fields.description.trim());
@@ -60,43 +62,41 @@ function appendYoutubeForm(
   formData.append('aiLabel', String(fields.aiLabel));
   if (thumbnail !== null) formData.append(THUMBNAIL_FIELD, thumbnailFile(thumbnail));
   for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.youtube, accountId);
+  return formData;
 }
 
-function appendInstagramForm(
-  formData: FormData,
-  provider: SocialProvider,
+function instagramForm(
   fields: ExistingMediaFormFields,
-  file: File,
+  file: File | null,
   contentType: string,
   storedRef: StoredMediaRef | null,
-): void {
-  appendMedia(formData, provider, file, contentType, storedRef);
+): FormData {
+  if (file === null) throw new Error('media is required to publish to instagram');
+  const formData = new FormData();
+  formData.append('provider', 'instagram');
+  appendFirstComment(formData, 'instagram', fields.firstComment);
+  appendMedia(formData, 'instagram', file, contentType, storedRef);
   formData.append('caption', fields.caption.trim());
   formData.append('aiLabel', String(fields.aiLabel));
   for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.instagram, accountId);
+  return formData;
 }
 
-export function buildExistingMediaForm(
+function genericForm(
   provider: SocialProvider,
   fields: ExistingMediaFormFields,
-  media: Blob | Buffer,
+  file: File | null,
   contentType: string,
-  thumbnail: YoutubeThumbnail | null = null,
-  storedRef: StoredMediaRef | null = null,
+  storedRef: StoredMediaRef | null,
+  textOnly: boolean,
 ): FormData {
-  const file = new File([media instanceof Blob ? media : new Uint8Array(media)], fileName(contentType), { type: contentType });
   const formData = new FormData();
   formData.append('provider', provider);
   appendFirstComment(formData, provider, fields.firstComment);
-  if (provider === 'youtube') {
-    appendYoutubeForm(formData, fields, file, thumbnail);
-    return formData;
+  if (!textOnly) {
+    if (file === null) throw new Error(`media is required to publish to ${provider}`);
+    appendMedia(formData, provider, file, contentType, storedRef);
   }
-  if (provider === 'instagram') {
-    appendInstagramForm(formData, provider, fields, file, contentType, storedRef);
-    return formData;
-  }
-  appendMedia(formData, provider, file, contentType, storedRef);
   if (isAiLabelProvider(provider)) {
     formData.append('aiLabel', String(fields.aiLabel));
   }
@@ -114,4 +114,22 @@ export function buildExistingMediaForm(
   for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS[provider], accountId);
   if (provider === 'mastodon' && fields.publishKey !== undefined) formData.append('publishKey', fields.publishKey);
   return formData;
+}
+
+export function buildExistingMediaForm(
+  provider: SocialProvider,
+  fields: ExistingMediaFormFields,
+  media: Blob | Buffer | null,
+  contentType: string,
+  thumbnail: YoutubeThumbnail | null = null,
+  storedRef: StoredMediaRef | null = null,
+): FormData {
+  const textOnly = isTextOnlyProvider(provider);
+  const file =
+    textOnly || media === null
+      ? null
+      : new File([media instanceof Blob ? media : new Uint8Array(media)], fileName(contentType), { type: contentType });
+  if (provider === 'youtube') return youtubeForm(fields, file, thumbnail);
+  if (provider === 'instagram') return instagramForm(fields, file, contentType, storedRef);
+  return genericForm(provider, fields, file, contentType, storedRef, textOnly);
 }

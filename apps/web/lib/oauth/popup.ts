@@ -90,6 +90,7 @@ export interface OAuthPopupMessage {
   type?: string;
   error?: string;
   code?: string;
+  account?: unknown;
   [key: string]: unknown;
 }
 
@@ -139,7 +140,12 @@ interface MirrorSnapshot {
 
 export function waitForOAuthPopup(
   popup: Window,
-  options: { successType: string; errorType: string; flowId?: string | null }
+  options: {
+    successType: string;
+    errorType: string;
+    flowId?: string | null;
+    onSuccess?: (payload: OAuthPopupMessage) => void;
+  }
 ): Promise<OAuthPopupMessage> {
   return new Promise<OAuthPopupMessage>((resolve, reject) => {
     let settled = false;
@@ -183,7 +189,11 @@ export function waitForOAuthPopup(
     function handlePayload(message: OAuthPopupMessage | null, snapshot?: MirrorSnapshot): void {
       if (!message || typeof message !== 'object') return;
       if (message.type === options.successType) {
-        settle({ ok: true, payload: message }, snapshot);
+        try {
+          if (!settled) options.onSuccess?.(message);
+        } finally {
+          settle({ ok: true, payload: message }, snapshot);
+        }
       } else if (message.type === options.errorType) {
         settle({ ok: false, error: message.error, providerCode: message.code }, snapshot);
       }
