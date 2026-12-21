@@ -165,7 +165,7 @@ describe('assertWordpressAccountConstraints', () => {
     ).rejects.toThrow(/200 MB/);
   });
 
-  it('skips malformed rows and passes when no row matches the selected accounts', async () => {
+  it('skips malformed rows and fails closed when no row matches a selected account', async () => {
     const malformed = mockClient({
       accounts: [
         { provider_account_id: 7 as unknown as string, account_metadata: { maxUploadBytes: 1 } },
@@ -175,7 +175,13 @@ describe('assertWordpressAccountConstraints', () => {
     await expect(assertWordpressAccountConstraints(malformed.client, 'user-1', 'wordpress', ['site:1'], IMAGE)).resolves.toBeUndefined();
 
     const missing = mockClient({ accounts: [] });
-    await expect(assertWordpressAccountConstraints(missing.client, 'user-1', 'wordpress', ['site:other'], IMAGE)).resolves.toBeUndefined();
+    await expect(assertWordpressAccountConstraints(missing.client, 'user-1', 'wordpress', ['site:other'], IMAGE)).rejects.toThrow(
+      'media: WordPress account limits could not be resolved for every account',
+    );
+    const partial = mockClient({ accounts: [{ provider_account_id: 'site:1', account_metadata: null }] });
+    await expect(
+      assertWordpressAccountConstraints(partial.client, 'user-1', 'wordpress', ['site:1', 'site:2'], IMAGE),
+    ).rejects.toThrow('media: WordPress account limits could not be resolved for every account');
   });
 
   it('throws when account limits cannot be loaded', async () => {
@@ -186,7 +192,7 @@ describe('assertWordpressAccountConstraints', () => {
   });
 
   it('routes only social providers through the constraint check', async () => {
-    const { client } = mockClient({ accounts: [] });
+    const { client } = mockClient({ accounts: [{ provider_account_id: 'site:1', account_metadata: null }] });
     await assertMediaConstraintsForProviders(client, 'user-1', 'myspace', ['site:1'], IMAGE);
     expect(client.from).not.toHaveBeenCalled();
 

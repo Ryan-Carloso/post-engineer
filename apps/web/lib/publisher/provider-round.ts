@@ -31,8 +31,7 @@ import {
   uploadPendingOutcome,
   upsertOutcome,
 } from '@/lib/publisher/outcomes';
-import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
-import { mediaKindForContentType } from '@/lib/contracts/providers';
+import { PublishPlanError, buildProviderPlan, publishMediaChoice, type ProviderPlan } from '@/lib/publisher/plan';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
 import { errorMessageOf } from '@/lib/publisher/scrub-error';
@@ -306,7 +305,7 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
         tags: round.slot.youtubeTags,
         privacy: round.slot.youtubePrivacy,
       },
-      { kind: mediaKindForContentType(round.media.contentType), contentType: round.media.contentType },
+      publishMediaChoice(round.slot.mediaKind === 'image' ? 'image' : 'upload', round.media.contentType),
     );
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;

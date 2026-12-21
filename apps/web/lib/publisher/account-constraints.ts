@@ -54,10 +54,11 @@ export async function assertWordpressAccountConstraints(
   if (error) {
     throw new Error(`Failed to load WordPress account limits: ${error instanceof Error ? error.message : String(error)}`);
   }
-  if (data === null) return;
-  for (const row of data) {
+  const matched = new Set<string>();
+  for (const row of data ?? []) {
     const record = row as { provider_account_id?: unknown; account_metadata?: unknown };
     if (typeof record.provider_account_id !== 'string') continue;
+    matched.add(record.provider_account_id);
     const metadata = isRecord(record.account_metadata) ? record.account_metadata : null;
     const issue = wordpressMediaIssue({
       kind: media.kind,
@@ -66,6 +67,9 @@ export async function assertWordpressAccountConstraints(
       accountMetadata: metadata,
     });
     if (issue !== null) throw new PublishPlanError(issue);
+  }
+  if (ids.some((id) => !matched.has(id))) {
+    throw new PublishPlanError('media: WordPress account limits could not be resolved for every account');
   }
 }
 
