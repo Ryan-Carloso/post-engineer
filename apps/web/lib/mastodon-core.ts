@@ -467,14 +467,14 @@ export function responseError(endpoint: string, response: Response, bodyText: st
   const status = response.status;
   const contentType = response.headers.get('content-type');
   const detail = remoteErrorDetail(bodyText);
+  if (status >= 500) return transientResponseError(status, isHtmlBody(bodyText, contentType) ? undefined : detail);
+  if (isHtmlBody(bodyText, contentType)) return endpointUnavailableError(endpoint);
   if (status === 429) {
     return rateLimitError(parseRetryAfter(response.headers.get('retry-after')), detail);
   }
   if (status === 401 || status === 403) return unauthorizedError(status, detail);
   if (status === 422 || status === 400) return contentRejectedError(status, detail);
   if (status === 404 || status === 405) return endpointUnavailableError(endpoint);
-  if (status >= 500) return transientResponseError(status, detail);
-  if (isHtmlBody(bodyText, contentType)) return endpointUnavailableError(endpoint);
   return unexpectedResponseError(status, endpoint, detail);
 }
 

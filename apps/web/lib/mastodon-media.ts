@@ -116,13 +116,8 @@ async function waitForMastodonMedia(
   const timeoutMs = rawDeps?.mediaPollTimeoutMs ?? DEFAULT_MEDIA_POLL_TIMEOUT_MS;
   let intervalMs = rawDeps?.mediaPollIntervalMs ?? DEFAULT_MEDIA_POLL_INTERVAL_MS;
   const startedAt = deps.now();
-  while (deps.now() - startedAt < timeoutMs) {
+  for (;;) {
     throwIfAborted(signal);
-    const remaining = timeoutMs - (deps.now() - startedAt);
-    if (remaining <= 0) break;
-    await sleepWithSignal(Math.min(intervalMs, remaining), deps.sleep, signal);
-    throwIfAborted(signal);
-    if (deps.now() - startedAt >= timeoutMs) break;
     const response = await pinnedRequest(
       host,
       `/api/v1/media/${encodeURIComponent(mediaId)}`,
@@ -143,11 +138,14 @@ async function waitForMastodonMedia(
       if (response.status !== 404) {
         throw responseError(`/api/v1/media/${mediaId}`, response, bodyText);
       }
-      intervalMs = Math.min(intervalMs * 2, MAX_MEDIA_POLL_INTERVAL_MS);
-      continue;
+    } else {
+      rejectHtmlSuccess(`/api/v1/media/${mediaId}`, response, bodyText);
+      if (mediaPollReady(response, bodyText)) return { id: mediaId };
     }
-    rejectHtmlSuccess(`/api/v1/media/${mediaId}`, response, bodyText);
-    if (mediaPollReady(response, bodyText)) return { id: mediaId };
+    const remaining = timeoutMs - (deps.now() - startedAt);
+    if (remaining <= 0) break;
+    await sleepWithSignal(Math.min(intervalMs, remaining), deps.sleep, signal);
+    throwIfAborted(signal);
     intervalMs = Math.min(intervalMs * 2, MAX_MEDIA_POLL_INTERVAL_MS);
   }
   throw new MastodonError(

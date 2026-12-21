@@ -185,29 +185,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     });
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
-  }, [
-    isDraft,
-    loading,
-    loadError,
-    draftSelection,
-    setDraftSelection,
-    youtube.data,
-    instagram.data,
-    bluesky.data,
-    linkedin.data,
-    threads.data,
-    facebook.data,
-    pinterest.data,
-    threespeak.data,
-    rumble.data,
-    fanvue.data,
-    telegram.data,
-    tumblr.data,
-    ghost.data,
-    wordpress.data,
-    blogger.data,
-    mastodon.data,
-  ]);
+  }, [isDraft, loading, loadError, draftSelection, setDraftSelection, youtube.data, instagram.data, bluesky.data, linkedin.data, threads.data, facebook.data, pinterest.data, threespeak.data, rumble.data, fanvue.data, telegram.data, tumblr.data, ghost.data, wordpress.data, blogger.data, mastodon.data]);
 
   const toggle = (provider: PublishingProvider, id: string) => {
     const current = draftSelection[provider];

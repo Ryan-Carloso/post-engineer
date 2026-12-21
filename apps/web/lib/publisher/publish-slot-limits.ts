@@ -11,9 +11,9 @@ interface PlanFailure {
   attempts?: number;
 }
 
-export type PlanCheck = 'ok' | 'deferred' | PlanFailure;
+type PlanCheck = 'ok' | 'deferred' | PlanFailure;
 
-export async function bindingReadFailed(
+async function bindingReadFailed(
   store: PublisherStore,
   slot: PublishSlot,
   error: unknown,

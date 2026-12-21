@@ -152,7 +152,7 @@ describe('oauth/popup', () => {
       });
 
       expect(() => dispatch({ origin: 'http://localhost', data: { type: 'oauth:success' } })).toThrow('boom');
-      await expect(promise).resolves.toBeUndefined();
+      await expect(promise).resolves.toEqual({ type: 'oauth:success' });
       expect(fakePopup.close).toHaveBeenCalled();
     });
 
@@ -168,7 +168,7 @@ describe('oauth/popup', () => {
       dispatch({ origin: 'http://localhost', data: { type: 'oauth:success' } });
       dispatch({ origin: 'http://localhost', data: { type: 'oauth:success' } });
 
-      await expect(promise).resolves.toBeUndefined();
+      await expect(promise).resolves.toEqual({ type: 'oauth:success' });
       expect(onSuccess).toHaveBeenCalledTimes(1);
     });
 

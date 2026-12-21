@@ -179,9 +179,8 @@ describe('loadOutcomes', () => {
     for (const item of loaded.slice(2)) expect(item).not.toHaveProperty('retryAfterSeconds');
   });
 
-  });
-
   it('attemptsOf treats a missing count as zero', () => {
     expect(attemptsOf({ attempts: null })).toBe(0);
     expect(attemptsOf({ attempts: 2.9 })).toBe(2);
   });
+});

@@ -367,9 +367,9 @@ describe('Mastodon instance inspection', () => {
     expect(error.message).toContain(`(${status})`);
   });
 
-  it('maps an HTML error page with 403 to unauthorized rather than parsing HTML', async () => {
+  it('maps an HTML error page with 403 to endpoint_unavailable rather than parsing HTML', async () => {
     const { deps } = harness(() => htmlResponse(403));
-    const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'unauthorized');
+    const error = await expectMastodonError(fetchMastodonInstance('mastodon.example', deps), 'endpoint_unavailable');
     expect(error.detail).toBeUndefined();
   });
 
@@ -794,7 +794,7 @@ describe('Mastodon media upload, polling and status publishing', () => {
       'https://mastodon.example/api/v1/media/media-2',
     ]);
     expect(calls[1].options.headers).toEqual({ Accept: 'application/json', Authorization: 'Bearer tok' });
-    expect(sleep.mock.calls.map((call) => call[0])).toEqual([1000, 2000]);
+    expect(sleep.mock.calls.map((call) => call[0])).toEqual([1000]);
   });
 
   it('accepts a non-standard ready response carrying a url after polling', async () => {
@@ -883,12 +883,12 @@ describe('Mastodon media upload, polling and status publishing', () => {
       'https://mastodon.example/api/v1/media/media-5',
       'https://mastodon.example/api/v1/media/media-5',
     ]);
-    expect(sleep.mock.calls.map((call) => call[0])).toEqual([1000, 2000]);
+    expect(sleep.mock.calls.map((call) => call[0])).toEqual([1000]);
   });
 
   it('stops polling and rejects with the abort reason when the caller aborts', async () => {
     const controller = new AbortController();
-    const responses: Response[] = [jsonResponse({ id: 'media-7' }, 202)];
+    const responses: Response[] = [jsonResponse({ id: 'media-7' }, 202), jsonResponse({ id: 'media-7' }, 206)];
     const { deps, calls, request } = harness((_call, index) => responses[index]);
     const sleep = vi.fn(async () => {
       controller.abort(new Error('client cancelled'));
@@ -900,7 +900,10 @@ describe('Mastodon media upload, polling and status publishing', () => {
       ),
     ).rejects.toThrow('client cancelled');
     expect(sleep).toHaveBeenCalledTimes(1);
-    expect(calls.map((call) => call.url)).toEqual(['https://mastodon.example/api/v2/media']);
+    expect(calls.map((call) => call.url)).toEqual([
+      'https://mastodon.example/api/v2/media',
+      'https://mastodon.example/api/v1/media/media-7',
+    ]);
     expect(request).toHaveBeenCalledWith(
       expect.stringContaining('/api/v2/media'),
       expect.any(Array),

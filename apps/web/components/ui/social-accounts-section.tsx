@@ -30,6 +30,42 @@ export interface SocialAccountsSectionProps {
   dialog?: ReactNode;
 }
 
+function ConnectAccountTile({ connectLabel, connectError, connectDisabled, unavailable, unavailableId, unavailableMessage, onConnect }: {
+  connectLabel: string;
+  connectError: string | null;
+  connectDisabled: boolean;
+  unavailable: boolean;
+  unavailableId: string;
+  unavailableMessage: string | null;
+  onConnect: () => void;
+}) {
+  return (
+    <div className="flex min-h-20 flex-col items-start gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => {
+          if (unavailable) return;
+          onConnect();
+        }}
+        disabled={connectDisabled || unavailable}
+        aria-label={connectLabel}
+        aria-describedby={unavailable ? unavailableId : undefined}
+        className="size-full min-h-20 border-dashed text-muted-text hover:border-muted-text hover:bg-surface"
+      >
+        {connectDisabled && !unavailable ? <SpinnerIcon /> : null}
+        {connectLabel}
+      </Button>
+      {unavailable ? (
+        <p id={unavailableId} data-testid="provider-not-configured" className="text-sm text-muted-text">
+          {unavailableMessage}
+        </p>
+      ) : null}
+      {connectError ? <InlineFieldError className="mt-0" message={connectError} /> : null}
+    </div>
+  );
+}
+
 export default function SocialAccountsSection({
   icon,
   label,
@@ -53,6 +89,19 @@ export default function SocialAccountsSection({
 }: SocialAccountsSectionProps): ReactNode {
   const unavailableId = useId();
   const unavailable = unavailableMessage !== null && unavailableMessage !== '';
+  let body;
+  if (isLoading) {
+    body = <DeferredLoading loading label={loadingLabel} className="py-6" />;
+  } else if (loadError) {
+    body = <SocialAccountsLoadError message={loadError} retryLabel={retryLabel} onRetry={onRetry} />;
+  } else {
+    body = (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {accounts}
+        <ConnectAccountTile connectLabel={connectLabel} connectError={connectError} connectDisabled={connectDisabled} unavailable={unavailable} unavailableId={unavailableId} unavailableMessage={unavailableMessage} onConnect={onConnect} />
+      </div>
+    );
+  }
   return (
     <Card as="section" variant="clipped" padding="none">
       <div className="flex items-center justify-between gap-4 p-4 lg:p-6">
@@ -85,38 +134,7 @@ export default function SocialAccountsSection({
         </div>
       </div>
       <div className="p-4 pt-0 lg:p-6 lg:pt-0">
-        {isLoading ? (
-          <DeferredLoading loading label={loadingLabel} className="py-6" />
-        ) : loadError ? (
-          <SocialAccountsLoadError message={loadError} retryLabel={retryLabel} onRetry={onRetry} />
-        ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {accounts}
-            <div className="flex min-h-20 flex-col items-start gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  if (unavailable) return;
-                  onConnect();
-                }}
-                disabled={connectDisabled || unavailable}
-                aria-label={connectLabel}
-                aria-describedby={unavailable ? unavailableId : undefined}
-                className="size-full min-h-20 border-dashed text-muted-text hover:border-muted-text hover:bg-surface"
-              >
-                {connectDisabled && !unavailable ? <SpinnerIcon /> : null}
-                {connectLabel}
-              </Button>
-              {unavailable ? (
-                <p id={unavailableId} data-testid="provider-not-configured" className="text-sm text-muted-text">
-                  {unavailableMessage}
-                </p>
-              ) : null}
-              {connectError ? <InlineFieldError className="mt-0" message={connectError} /> : null}
-            </div>
-          </div>
-        )}
+        {body}
       </div>
       {disconnectError ? (
         <InlineFieldError className="mt-0 px-4 pb-4 lg:px-6 lg:pb-6" data-testid="disconnect-error" message={disconnectError} />

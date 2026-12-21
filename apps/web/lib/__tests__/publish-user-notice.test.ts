@@ -485,7 +485,7 @@ describe('providerLabel', () => {
     expect(providerLabel('linkedin')).toBe('LinkedIn');
     expect(providerLabel('mastodon')).toBe('Mastodon');
     expect(providerLabel('tumblr')).toBe('Tumblr');
-    expect(providerLabel('mastodon')).toBe('mastodon');
+    expect(providerLabel('unknown-network')).toBe('unknown-network');
   });
 });
 

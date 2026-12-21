@@ -5,7 +5,6 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { PublishPlanError, fieldForPlanError, loadPlanAccountLimits } from '@/lib/publisher/plan';
-import { optionalString } from '@/lib/publisher/types';
 import { loadMastodonAccountLimitsForAccounts, mastodonTextLimitsOf, type MastodonLimitsByAccount, type MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { loadUploadMediaFacts, uploadMediaFactsFromRow, validateRequiredPublishFields } from '@/lib/publisher/required-fields';
@@ -255,6 +254,9 @@ export async function publishExistingInputPlanFailureWithAccounts(
   route: string,
   uploadFacts: { contentType: string; sizeBytes: number } | null = null,
 ): Promise<NextResponse | null> {
+  if (input.media.kind === 'upload' && uploadFacts === null) {
+    return apiErrorResponse(404, 'Video upload not found.', { route, code: 'VIDEO_UPLOAD_NOT_FOUND', field: 'media' });
+  }
   let mediaFacts: { mediaContentType?: string; mediaSizeBytes?: number } = {};
   if (input.media.kind === 'image') mediaFacts = { mediaContentType: input.media.contentType };
   else if (uploadFacts !== null) {
@@ -291,9 +293,6 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
   } else if (ctx.uploadRow !== null) {
     mediaKind = 'upload';
     mediaRef = ctx.uploadRow.id;
-    mediaContentType =
-      optionalString(ctx.uploadRow.detected_content_type) ?? optionalString(ctx.uploadRow.declared_content_type);
-    mediaSizeBytes = ctx.uploadRow.size_bytes;
     const uploadFacts = uploadMediaFactsFromRow(ctx.uploadRow);
     mediaContentType = uploadFacts.contentType;
     mediaSizeBytes = uploadFacts.sizeBytes;
@@ -301,7 +300,6 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
     mediaKind = 'image';
     mediaRef = 'inline-image';
     mediaContentType = ctx.image.contentType;
-    mediaSizeBytes = ctx.image.buffer.length;
     mediaSizeBytes = ctx.image.buffer.byteLength;
   }
   return {
@@ -326,12 +324,6 @@ export function validatePublishExistingContext(ctx: PublishExistingContext): voi
   validatePublishExistingPlan(contextFields(ctx));
 }
 
-export async function validatePublishExistingContextAsync(
-  supabase: SupabaseClient,
-  ctx: PublishExistingContext,
-): Promise<void> {
-  await validatePublishExistingPlanAsync(supabase, contextFields(ctx));
-}
 
 export function publishExistingContextFailure(ctx: PublishExistingContext): NextResponse | null {
   return publishExistingPlanFailure(contextFields(ctx), ctx.route);
@@ -351,9 +343,3 @@ export async function publishExistingContextFailureWithAccounts(
   return publishExistingPlanFailureWithAccounts(supabase, contextFields(ctx), ctx.route);
 }
 
-export async function publishExistingContextFailureAsync(
-  supabase: SupabaseClient,
-  ctx: PublishExistingContext,
-): Promise<NextResponse | null> {
-  return publishExistingPlanFailureAsync(supabase, contextFields(ctx), ctx.route);
-}

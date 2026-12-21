@@ -47,7 +47,7 @@ interface PlanContext {
   accountLimits: Readonly<Record<string, AccountPublishLimits>>;
 }
 
-export interface YoutubeChoice {
+interface YoutubeChoice {
   tags?: readonly string[] | null;
   privacy?: string | null;
 }

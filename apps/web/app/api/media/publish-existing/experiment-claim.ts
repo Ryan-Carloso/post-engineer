@@ -7,7 +7,7 @@ import { checkExperimentClaim } from '@/lib/experiments/ab-claim';
 import { logger } from '@/lib/logger';
 import type { PublishExistingRequest } from './schema';
 import { publishExistingInputPlanFailureWithAccounts } from './plan-validation';
-import { loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
+import { loadUploadMediaConstraintFactsResult } from '@/lib/publisher/account-constraints';
 
 async function experimentClaimFailure(
   supabase: SupabaseClient,
@@ -38,10 +38,18 @@ export async function publishExistingPlanOrClaimFailure(
   const { input, userId, personaId, accountIds } = plan;
   let uploadFacts: { contentType: string; sizeBytes: number } | null = null;
   if (input.media.kind === 'upload') {
-    uploadFacts = await loadUploadMediaConstraintFacts(supabase, userId, input.media.uploadId);
-    if (uploadFacts === null) {
+    const loaded = await loadUploadMediaConstraintFactsResult(supabase, userId, input.media.uploadId);
+    if (loaded.status === 'missing') {
       return apiErrorResponse(404, 'Video upload not found.', { route, code: 'VIDEO_UPLOAD_NOT_FOUND', field: 'media' });
     }
+    if (loaded.status === 'unsupported') {
+      return apiErrorResponse(400, 'The upload has no usable content type. Upload the media again.', {
+        route,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'media',
+      });
+    }
+    uploadFacts = loaded.facts;
   }
   const planFailure = await publishExistingInputPlanFailureWithAccounts(supabase, input, userId, personaId, accountIds, route, uploadFacts);
   if (planFailure !== null) return planFailure;

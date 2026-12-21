@@ -211,6 +211,8 @@ async function refreshCandidateOnce(
 
 function alreadyRefreshed(deps: TokenRefreshDeps, candidate: TokenRefreshCandidate): TokenRefreshResult {
   deps.logger.info('[token-refresh] another run already refreshed the account', {
+    provider: candidate.provider,
+    accountId: candidate.providerAccountId,
   });
   return 'skipped';
 }
