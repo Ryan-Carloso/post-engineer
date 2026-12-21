@@ -1,0 +1,5335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Components Manifest</title>
+  <style>
+      :root {
+          --bg: #0b0c10;
+          --panel: #121318;
+          --muted: #9aa0a6;
+          --fg: #e8eaed;
+          --ok: #22c55e;
+          --info: #1e88e5;
+          --err: #c62828;
+          --ok-bg: #0c1a13;
+          --info-bg: #0c1624;
+          --err-bg: #1a0e0e;
+          --chip: #1f2330;
+          --border: #2b2f3a;
+          --link: #8ab4f8;
+          --active-ring: 1px; /* 1px active ring for pills and toggles */
+      }
+
+      * {
+          box-sizing: border-box;
+      }
+
+      html,
+      body {
+          margin: 0;
+          background: var(--bg);
+          color: var(--fg);
+          font: 14px/1.5 system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          Ubuntu,
+          Cantarell,
+          'Helvetica Neue',
+          Arial,
+          'Noto Sans';
+      }
+
+      .wrap {
+          max-width: 1100px;
+          margin: 0 auto;
+          padding: 16px 20px;
+      }
+
+      header {
+          position: sticky;
+          top: 0;
+          backdrop-filter: blur(6px);
+          background: color-mix(in srgb, var(--bg) 84%, transparent);
+          border-bottom: 1px solid var(--border);
+          z-index: 10;
+      }
+
+      h1 {
+          font-size: 20px;
+          margin: 0 0 6px;
+      }
+
+      .summary {
+          display: flex;
+          gap: 12px;
+          flex-wrap: wrap;
+          align-items: center;
+      }
+
+      /* Top filter pills */
+      .filter-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 12px;
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          background: var(--panel);
+          text-decoration: none;
+          cursor: pointer;
+          user-select: none;
+          color: var(--fg);
+      }
+
+      .filter-pill.ok {
+          color: #b9f6ca;
+          border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+          background: color-mix(in srgb, var(--ok) 18%, #000);
+      }
+
+      .filter-pill.info {
+          color: #b3d9ff;
+          border-color: color-mix(in srgb, var(--info) 55%, var(--border));
+          background: var(--info-bg);
+      }
+
+      .filter-pill.err {
+          color: #ff9aa0;
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+          background: var(--err-bg);
+      }
+
+      .filter-pill.all {
+          color: #d7dbe0;
+          border-color: var(--border);
+          background: var(--panel);
+      }
+
+      .filter-pill[aria-disabled='true'] {
+          cursor: default;
+          text-decoration: none;
+      }
+
+      .filter-pill:focus,
+      .filter-pill:active {
+          outline: none;
+          box-shadow: none;
+      }
+
+      /* Selected top pill ring via :target */
+      #filter-all:target ~ header .filter-pill[data-k='all'],
+      #filter-errors:target ~ header .filter-pill[data-k='errors'],
+      #filter-infos:target ~ header .filter-pill[data-k='infos'],
+      #filter-story-errors:target ~ header .filter-pill[data-k='story-errors'],
+      #filter-story-warnings:target ~ header .filter-pill[data-k='story-warnings'],
+      #filter-no-api:target ~ header .filter-pill[data-k='no-api'],
+      #filter-doc-errors:target ~ header .filter-pill[data-k='docs'],
+      #filter-docs:target ~ header .filter-pill[data-k='docs'] {
+          box-shadow: 0 0 0 var(--active-ring) currentColor;
+          border-color: currentColor;
+      }
+
+      /* Hidden targets for filtering */
+      #filter-all,
+      #filter-errors,
+      #filter-infos,
+      #filter-story-errors,
+      #filter-story-warnings,
+      #filter-no-api,
+      #filter-doc-errors,
+      #filter-docs {
+          display: none;
+      }
+
+      main {
+          padding: 36px 0 40px;
+      }
+
+      .grid {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 18px;
+      }
+
+      /* one card per row */
+
+      .card {
+          border: 1px solid var(--border);
+          background: var(--panel);
+          border-radius: 14px;
+          padding: 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          /* Keep a deep-linked card clear of the sticky header when scrolled into view */
+          scroll-margin-top: 110px;
+      }
+
+      /* Highlight the card deep-linked via components.html#<manifest-id> */
+      .card:target {
+          box-shadow: 0 0 0 2px var(--info);
+          border-color: var(--info);
+      }
+
+      .head {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+      }
+
+      .title {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+      }
+
+      .title h2 {
+          font-size: 16px;
+          margin: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+      }
+
+      .meta {
+          font-size: 12px;
+          color: var(--muted);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+      }
+
+      .kv {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+      }
+
+      .chip {
+          font-size: 12px;
+          padding: 4px 8px;
+          border-radius: 999px;
+          background: var(--chip);
+          border: 1px solid var(--border);
+      }
+
+      .hint {
+          color: var(--muted);
+          font-size: 12px;
+      }
+
+      .badges {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+      }
+
+      /* Per-card badges: labels become toggles when clickable */
+      .badge {
+          font-size: 12px;
+          padding: 3px 8px;
+          border-radius: 999px;
+          border: 1px solid var(--border);
+          background: var(--chip);
+          color: #d7dbe0;
+      }
+
+      .badge.ok {
+          color: #b9f6ca;
+          border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+      }
+
+      .badge.info {
+          color: #b3d9ff;
+          border-color: color-mix(in srgb, var(--info) 55%, var(--border));
+      }
+
+      .badge.err {
+          color: #ff9aa0;
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+      }
+
+      .snippet-warning {
+          margin-top: 8px;
+          padding: 8px 10px;
+          border-radius: 8px;
+          border: 1px solid color-mix(in srgb, var(--info) 45%, var(--border));
+          background: var(--info-bg);
+          color: #b3d9ff;
+          font-size: 12px;
+      }
+
+      .as-toggle {
+          cursor: pointer;
+      }
+
+      /* 1px ring on active toggle */
+      .tg-err:checked + label.as-toggle,
+      .tg-info:checked + label.as-toggle,
+      .tg-stories:checked + label.as-toggle,
+      .tg-docs:checked + label.as-toggle,
+      .tg-subcomponents:checked + label.as-toggle,
+      .tg-content:checked + label.as-toggle,
+      .tg-props:checked + label.as-toggle {
+          box-shadow: 0 0 0 var(--active-ring) currentColor;
+          border-color: currentColor;
+      }
+
+      /* Panels: hidden by default, shown when respective toggle checked */
+      .panels {
+          display: grid;
+          gap: 10px;
+      }
+
+      .panel {
+          display: none;
+      }
+
+      .tg-err:checked ~ .panels .panel-err {
+          display: grid;
+      }
+
+      .tg-info:checked ~ .panels .panel-info {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-stories:checked ~ .panels .panel-stories {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-docs:checked ~ .panels .panel-docs {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-subcomponents:checked ~ .panels .panel-subcomponents {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-content:checked ~ .panels .panel-content {
+          display: grid;
+          gap: 8px;
+      }
+
+      .tg-props:checked ~ .panels .panel-props {
+          display: grid;
+      }
+
+      /* Colored notes for API error + info */
+      .note {
+          padding: 12px;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+      }
+
+      .note.err {
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+          background: var(--err-bg);
+          color: #ffd1d4;
+      }
+
+      .note.info {
+          border-color: color-mix(in srgb, var(--info) 55%, var(--border));
+          background: var(--info-bg);
+          color: #d6e8ff;
+      }
+
+      .note.ok {
+          border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+          background: var(--ok-bg);
+          color: var(--fg);
+      }
+
+      .note-title {
+          font-weight: 600;
+          margin-bottom: 6px;
+      }
+
+      .note-body {
+          white-space: normal;
+      }
+
+      /* Story error cards */
+      .ex {
+          padding: 10px;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          background: #0f131b;
+      }
+
+      .ex.err {
+          border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+      }
+
+      .row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+      }
+
+      .status-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          display: inline-block;
+      }
+
+      .dot-ok {
+          background: var(--ok);
+      }
+
+      .dot-err {
+          background: var(--err);
+      }
+
+      .ex-name {
+          font-weight: 600;
+      }
+
+      /* Error groups (visible in errors filter) */
+      .error-groups {
+          display: none;
+          margin-bottom: 16px;
+      }
+
+      .group {
+          border: 1px solid var(--border);
+          background: var(--panel);
+          border-radius: 14px;
+          overflow: hidden;
+      }
+
+      .group + .group {
+          margin-top: 12px;
+      }
+
+      .group-header {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 12px 14px;
+          cursor: pointer;
+          border-bottom: 1px solid var(--border);
+      }
+
+      .group-header:hover {
+          background: #141722;
+      }
+
+      .group-title {
+          font-weight: 600;
+          flex: 1;
+      }
+
+      .group-count {
+          font-size: 12px;
+          color: var(--muted);
+      }
+
+      .group-cards {
+          display: none;
+          padding: 12px;
+      }
+
+      .group .card {
+          margin: 12px 0;
+      }
+
+      .group .card:first-child {
+          margin-top: 0;
+      }
+
+      .group .card:last-child {
+          margin-bottom: 0;
+      }
+
+      /* caret rotation */
+      .group-tg:checked + label .caret {
+          transform: rotate(90deg);
+      }
+
+      .caret {
+          transition: transform 0.15s ease;
+      }
+
+      /* toggle body */
+      .group-tg:checked ~ .group-cards {
+          display: block;
+      }
+
+      /* CSS-only filtering of cards via top pills */
+      #filter-errors:target ~ main .card:not(.has-error):not(.has-story-error) {
+          display: none;
+      }
+
+      #filter-infos:target ~ main .card:not(.has-info) {
+          display: none;
+      }
+
+      #filter-story-errors:target ~ main .card:not(.has-story-error) {
+          display: none;
+      }
+
+      #filter-story-warnings:target ~ main .card:not(.has-story-warning) {
+          display: none;
+      }
+
+      #filter-no-api:target ~ main .card:not(.missing-api) {
+          display: none;
+      }
+
+      #filter-doc-errors:target ~ main .card:not(.has-doc-error) {
+          display: none;
+      }
+
+      #filter-docs:target ~ main .card:has(> .tg-docs),
+      #filter-docs:target ~ main .card.is-doc {
+          display: block;
+      }
+
+      #filter-docs:target ~ main .card:not(:has(> .tg-docs)):not(.is-doc) {
+          display: none;
+      }
+
+      #filter-all:target ~ main .card {
+          display: block;
+      }
+
+      /* In errors view, hide standalone component-error cards in the regular grid (they will appear in groups) */
+      #filter-errors:target ~ main .grid .card.has-error {
+          display: none;
+      }
+
+      /* Show grouped section only in errors view */
+      #filter-errors:target ~ main .error-groups {
+          display: block;
+      }
+
+      /* Section titles */
+      .section-title {
+          font-size: 16px;
+          font-weight: 600;
+          color: var(--muted);
+          margin: 24px 0 12px;
+          padding-bottom: 8px;
+          border-bottom: 1px solid var(--border);
+      }
+      .section-title:first-child {
+          margin-top: 0;
+      }
+
+      /* When a toggle is checked, show the corresponding panel */
+      .card > .tg-err:checked ~ .panels .panel-err {
+          display: grid;
+      }
+      
+      .card > .tg-info:checked ~ .panels .panel-info {
+          display: grid;
+      }
+      
+      .card > .tg-stories:checked ~ .panels .panel-stories {
+          display: grid;
+      }
+
+      .card > .tg-docs:checked ~ .panels .panel-docs {
+          display: grid;
+      }
+
+      .card > .tg-subcomponents:checked ~ .panels .panel-subcomponents {
+          display: grid;
+      }
+
+      .card > .tg-content:checked ~ .panels .panel-content {
+          display: grid;
+      }
+
+      /* Add vertical spacing around panels only when any panel is visible */
+      .card > .tg-err:checked ~ .panels,
+      .card > .tg-info:checked ~ .panels,
+      .card > .tg-stories:checked ~ .panels,
+      .card > .tg-docs:checked ~ .panels,
+      .card > .tg-subcomponents:checked ~ .panels,
+      .card > .tg-content:checked ~ .panels,
+      .card > .tg-props:checked ~ .panels {
+          margin: 10px 0;
+      }
+
+      /* Optional: a subtle 1px ring on the active badge, using :has() if available */
+      @supports selector(.card:has(.tg-err:checked)) {
+          .card:has(.tg-err:checked) label[for$='-err'],
+          .card:has(.tg-info:checked) label[for$='-info'],
+          .card:has(.tg-stories:checked) label[for$='-stories'],
+          .card:has(.tg-docs:checked) label[for$='-docs'],
+          .card:has(.tg-subcomponents:checked) label[for$='-subcomponents'],
+          .card:has(.tg-content:checked) label[for$='-content'],
+          .card:has(.tg-props:checked) label[for$='-props'] {
+              box-shadow: 0 0 0 1px currentColor;
+              border-color: currentColor;
+          }
+      }
+
+      /* Wrap long lines in code blocks at ~120 characters */
+      pre, code {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+      pre {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          overflow-x: auto; /* fallback for extremely long tokens */
+          margin: 8px 0 0;
+      }
+      pre > code {
+          display: block;
+          white-space: inherit;
+          overflow-wrap: inherit;
+          word-break: inherit;
+          inline-size: min(100%, 120ch);
+      }
+
+      /* MDX content container for docs */
+      .mdx-content {
+          background: #0f131b;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          padding: 12px;
+          max-height: 400px;
+          overflow-y: auto;
+          margin-top: 8px;
+      }
+  </style>
+</head>
+<body>
+<!-- Hidden targets for the top-level filters -->
+<span id="filter-all"></span>
+<span id="filter-errors"></span>
+<span id="filter-infos"></span>
+<span id="filter-story-errors"></span>
+<span id="filter-story-warnings"></span>
+<span id="filter-no-api"></span>
+<span id="filter-doc-errors"></span>
+<span id="filter-docs"></span>
+<header>
+  <div class="wrap">
+    <h1>Manifest Debugger</h1>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">6/6 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">6/6 infos</a><span class="filter-pill ok" aria-disabled="true">49 stories ok</span></div>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <div class="note ok" style="margin-bottom: 16px;">
+              Using <code>react-component-meta</code>. Generation took <strong>0.2s</strong>.
+            </div>
+    <h2 class="section-title">Components</h2>
+    <div class="grid" role="list">
+      
+<article
+  id="data-bound-api-keys-e-sessão"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="APIkeysesessão">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> APIkeysesessão</h2>
+      <div class="badges">
+        <label for="c-0-data-bound-api-keys-e-sess-o-err" class="badge err as-toggle">API error</label>
+        <label for="c-0-data-bound-api-keys-e-sess-o-info" class="badge info as-toggle">1 info</label>
+        <label for="c-0-data-bound-api-keys-e-sess-o-stories" class="badge ok as-toggle">6 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/data-bound.stories.tsx">data-bound-api-keys-e-sessão · ./stories/data-bound.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-0-data-bound-api-keys-e-sess-o-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-0-data-bound-api-keys-e-sess-o-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-0-data-bound-api-keys-e-sess-o-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/data-bound.stories.tsx: (16:0)
+&gt; 16 | const meta = {
+     | ^
+
+./stories/data-bound.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useQueryClient } from &#39;@tanstack/react-query&#39;;
+import { useState, type ReactNode } from &#39;react&#39;;
+
+import { CalendarProvider } from &#39;@/components/calendar-provider&#39;;
+import { MonthView } from &#39;@/components/month-view&#39;;
+import ApiKeyPermissionsForm from &#39;@/components/ui/api-key-permissions-form&#39;;
+import ApiKeysSection from &#39;@/components/ui/api-keys-section&#39;;
+import ApiKeysTable from &#39;@/components/ui/api-keys-table&#39;;
+import { AccountPanel } from &#39;@/components/ui/account-panel&#39;;
+import { AppShell } from &#39;@/components/ui/app-shell&#39;;
+import type { ApiKeyItem } from &#39;@/lib/api-keys-client&#39;;
+import type { CalendarEvent } from &#39;@/components/calendar-types&#39;;
+import { ptBR } from &#39;date-fns/locale&#39;;
+
+const meta = {
+  title: &#39;Data-bound/API keys e sessão&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const PERSONAS = [
+  { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; },
+  { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; },
+];
+
+const KEYS: ApiKeyItem[] = [
+  {
+    id: &#39;key-1&#39;, name: &#39;Deploy&#39;, keyPrefix: &#39;pe_live_ab12&#39;, personaIds: [&#39;persona-ana&#39;],
+    createdAt: &#39;2026-12-01T12:00:00.000Z&#39;, lastUsedAt: &#39;2026-12-10T12:00:00.000Z&#39;, revokedAt: null,
+  },
+  {
+    id: &#39;key-2&#39;, name: &#39;Todas as personas&#39;, keyPrefix: &#39;pe_live_cd34&#39;, personaIds: null,
+    createdAt: &#39;2026-12-02T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
+  },
+  {
+    id: &#39;key-3&#39;, name: &#39;Nenhuma persona&#39;, keyPrefix: &#39;pe_live_ef56&#39;, personaIds: [],
+    createdAt: &#39;2026-12-03T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
+  },
+  {
+    id: &#39;key-4&#39;, name: &#39;Revogada&#39;, keyPrefix: &#39;pe_live_gh78&#39;, personaIds: [&#39;persona-bea&#39;],
+    createdAt: &#39;2026-11-01T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: &#39;2026-12-05T12:00:00.000Z&#39;,
+  },
+];
+
+export const ApiKeysSectionStory: StoryObj = {
+  name: &#39;ApiKeysSection (API mock)&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;ApiKeysSection onKeyCreated={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const ApiKeysTableStory: StoryObj = {
+  name: &#39;ApiKeysTable&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type FormArgs = { mode: &#39;create&#39; | &#39;edit&#39;; pending: boolean; failed: boolean };
+export const PermissionsForm: StoryObj&lt;FormArgs&gt; = {
+  name: &#39;ApiKeyPermissionsForm&#39;,
+  args: { mode: &#39;create&#39;, pending: false, failed: false },
+  argTypes: {
+    mode: { control: &#39;select&#39;, options: [&#39;create&#39;, &#39;edit&#39;] },
+    pending: { control: &#39;boolean&#39; },
+    failed: { control: &#39;boolean&#39; },
+  },
+  render: ({ mode, pending, failed }) =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;ApiKeyPermissionsForm
+        mode={mode}
+        personas={PERSONAS}
+        personasLoading={false}
+        personasLoadFailed={false}
+        initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
+        initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
+        pending={pending}
+        failed={failed}
+        onSubmit={() =&gt; undefined}
+        onCancel={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const SESSION_USER = {
+  id: &#39;user-storybook&#39;,
+  email: &#39;voce@exemplo.com&#39;,
+  user_metadata: { name: &#39;Ana Criadora&#39;, avatar_url: &#39;https://avatars.githubusercontent.com/u/1?v=4&#39; },
+};
+
+function WithMockSession({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  useState(() =&gt; {
+    queryClient.setQueryData([&#39;session&#39;], SESSION_USER);
+    return true;
+  });
+  return &lt;&gt;{children}&lt;/&gt;;
+}
+
+type PanelArgs = { compact: boolean; showVersionBadge: boolean; hideSidebarApiKeysRow: boolean };
+export const AccountPanelStory: StoryObj&lt;PanelArgs&gt; = {
+  name: &#39;AccountPanel (sessão mock)&#39;,
+  args: { compact: false, showVersionBadge: true, hideSidebarApiKeysRow: false },
+  argTypes: {
+    compact: { control: &#39;boolean&#39; },
+    showVersionBadge: { control: &#39;boolean&#39; },
+    hideSidebarApiKeysRow: { control: &#39;boolean&#39; },
+  },
+  render: ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+    &lt;WithMockSession&gt;
+      &lt;div style={{ maxWidth: 360 }}&gt;
+        &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+      &lt;/div&gt;
+    &lt;/WithMockSession&gt;
+  ),
+};
+
+export const AppShellStory: StoryObj = {
+  name: &#39;AppShell (sessão mock)&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; (
+    &lt;WithMockSession&gt;
+      &lt;AppShell&gt;
+        &lt;div className=&quot;space-y-3&quot;&gt;
+          &lt;h1 className=&quot;text-2xl font-bold tracking-tight text-ink&quot;&gt;Conteúdo da página&lt;/h1&gt;
+          &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Sidebar, navegação mobile e painel de conta com mocks dedicados.&lt;/p&gt;
+        &lt;/div&gt;
+      &lt;/AppShell&gt;
+    &lt;/WithMockSession&gt;
+  ),
+};
+
+function dayAt(offsetDays: number, hour: number): Date {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  date.setHours(hour, 0, 0, 0);
+  return date;
+}
+
+const EVENTS: CalendarEvent[] = [
+  { id: &#39;evt-1&#39;, title: &#39;Vídeo da manhã&#39;, start: dayAt(0, 10), end: dayAt(0, 11) },
+  { id: &#39;evt-2&#39;, title: &#39;Revisão com Ana&#39;, start: dayAt(2, 14), end: dayAt(2, 15) },
+  { id: &#39;evt-3&#39;, title: &#39;Post agendado&#39;, start: dayAt(5, 9), end: dayAt(5, 10) },
+];
+
+export const CalendarMonth: StoryObj = {
+  name: &#39;Calendar provider + MonthView&#39;,
+  parameters: { layout: &#39;padded&#39; },
+  render: () =&gt; (
+    &lt;CalendarProvider events={EVENTS} view=&quot;month&quot; date={new Date()} locale={ptBR} hourCycle={24} createEvent={() =&gt; null}&gt;
+      &lt;MonthView showEventPopover={false} /&gt;
+    &lt;/CalendarProvider&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { AccountPanel } from '@/components/ui/account-panel';
+import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
+import ApiKeysSection from '@/components/ui/api-keys-section';
+import ApiKeysTable from '@/components/ui/api-keys-table';
+import { AppShell } from '@/components/ui/app-shell';
+import { CalendarProvider } from '@/components/calendar-provider';
+import { MonthView } from '@/components/month-view';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeysSection (API mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeysSectionStory = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;ApiKeysSection onKeyCreated={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeysTable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeysTableStory = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeyPermissionsForm</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PermissionsForm = ({ mode, pending, failed }) =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;ApiKeyPermissionsForm
+      mode={mode}
+      personas={PERSONAS}
+      personasLoading={false}
+      personasLoadFailed={false}
+      initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
+      initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
+      pending={pending}
+      failed={failed}
+      onSubmit={() =&gt; undefined}
+      onCancel={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountPanel (sessão mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountPanelStory = ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+  &lt;WithMockSession&gt;
+    &lt;div style={{ maxWidth: 360 }}&gt;
+      &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+    &lt;/div&gt;
+  &lt;/WithMockSession&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AppShell (sessão mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AppShellStory = () =&gt; (
+  &lt;WithMockSession&gt;
+    &lt;AppShell&gt;
+      &lt;div className=&quot;space-y-3&quot;&gt;
+        &lt;h1 className=&quot;text-2xl font-bold tracking-tight text-ink&quot;&gt;Conteúdo da página&lt;/h1&gt;
+        &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Sidebar, navegação mobile e painel de conta com mocks dedicados.&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/AppShell&gt;
+  &lt;/WithMockSession&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Calendar provider + MonthView</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CalendarMonth = () =&gt; (
+  &lt;CalendarProvider events={EVENTS} view=&quot;month&quot; date={new Date()} locale={ptBR} hourCycle={24} createEvent={() =&gt; null}&gt;
+    &lt;MonthView showEventPopover={false} /&gt;
+  &lt;/CalendarProvider&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="components"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Components">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Components</h2>
+      <div class="badges">
+        <label for="c-1-components-err" class="badge err as-toggle">API error</label>
+        <label for="c-1-components-info" class="badge info as-toggle">1 info</label>
+        <label for="c-1-components-stories" class="badge ok as-toggle">9 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/components.stories.tsx">components · ./stories/components.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-1-components-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-1-components-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-1-components-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/components.stories.tsx: (15:0)
+&gt; 15 | const meta = {
+     | ^
+
+./stories/components.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import AccountCard from &#39;@/components/account-card&#39;;
+import { CalendarLoadingBar } from &#39;@/components/calendar-loading-bar&#39;;
+import PersonaAvatar from &#39;@/components/persona-avatar&#39;;
+import { ProviderIcon } from &#39;@/components/provider-icon&#39;;
+import SiteFooter from &#39;@/components/site-footer&#39;;
+import ThemeSwitcher from &#39;@/components/theme-switcher&#39;;
+import { BackToPosts } from &#39;@/components/ui/back-to-posts&#39;;
+import DocArticle from &#39;@/components/ui/doc-article&#39;;
+import { LocaleSwitcher } from &#39;@/components/ui/locale-switcher&#39;;
+import { ACCOUNT_PROVIDERS, PUBLIC_PROVIDERS, SOCIAL_PROVIDERS, type AccountProvider } from &#39;@/lib/contracts/providers&#39;;
+import type { DocPage } from &#39;@/lib/docs/types&#39;;
+
+const meta = {
+  title: &#39;Components&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const ProviderIcons: StoryObj = {
+  name: &#39;ProviderIcon&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
+      {SOCIAL_PROVIDERS.map((provider) =&gt; (
+        &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
+          &lt;ProviderIcon provider={provider} /&gt;
+          &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
+        &lt;/div&gt;
+      ))}
+    &lt;/div&gt;
+  ),
+};
+
+type PersonaAvatarArgs = { name: string; size: number };
+export const PersonaAvatarStory: StoryObj&lt;PersonaAvatarArgs&gt; = {
+  name: &#39;PersonaAvatar&#39;,
+  args: { name: &#39;Ana Criadora&#39;, size: 48 },
+  argTypes: {
+    name: { control: &#39;text&#39; },
+    size: { control: { type: &#39;number&#39;, min: 24, max: 120, step: 4 } },
+  },
+  render: ({ name, size }) =&gt; (
+    &lt;div className=&quot;flex items-end gap-3&quot;&gt;
+      &lt;PersonaAvatar name={name} size={size} /&gt;
+      &lt;PersonaAvatar name={name} size={32} /&gt;
+      &lt;PersonaAvatar name=&quot;&quot; size={32} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const CalendarLoadingBarStory: StoryObj = {
+  name: &#39;CalendarLoadingBar&#39;,
+  render: () =&gt; &lt;CalendarLoadingBar /&gt;,
+};
+
+export const ThemeSwitcherStory: StoryObj = {
+  name: &#39;ThemeSwitcher&#39;,
+  render: () =&gt; &lt;ThemeSwitcher /&gt;,
+};
+
+export const SiteFooterStory: StoryObj = {
+  name: &#39;SiteFooter&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; &lt;SiteFooter /&gt;,
+};
+
+export const LocaleSwitcherStory: StoryObj = {
+  name: &#39;LocaleSwitcher&#39;,
+  render: () =&gt; &lt;LocaleSwitcher /&gt;,
+};
+
+export const BackToPostsStory: StoryObj = {
+  name: &#39;BackToPosts&#39;,
+  render: () =&gt; &lt;BackToPosts label=&quot;Voltar para posts&quot; /&gt;,
+};
+
+type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };
+export const AccountCardStory: StoryObj&lt;AccountCardArgs&gt; = {
+  name: &#39;AccountCard&#39;,
+  args: { name: &#39;Meu Canal&#39;, type: &#39;youtube&#39;, selected: false, error: false },
+  argTypes: {
+    name: { control: &#39;text&#39; },
+    type: { control: &#39;select&#39;, options: [...ACCOUNT_PROVIDERS] },
+    selected: { control: &#39;boolean&#39; },
+    error: { control: &#39;boolean&#39; },
+  },
+  render: ({ name, type, selected, error }) =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;AccountCard
+        type={type}
+        name={name}
+        selected={selected}
+        error={error}
+        showDisconnect
+        onSelect={() =&gt; undefined}
+        onDisconnect={() =&gt; undefined}
+        onReconnect={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const ALL_BLOCKS: DocPage = {
+  section: &#39;docs&#39;,
+  slug: &#39;exemplo&#39;,
+  title: { pt: &#39;Título localizado&#39;, en: &#39;Localized title&#39; },
+  description: { pt: &#39;Descrição localizada.&#39;, en: &#39;Localized description.&#39; },
+  updatedAt: &#39;2026-12-17&#39;,
+  contentHash: &#39;demo&#39;,
+  blocks: [
+    { kind: &#39;heading&#39;, level: 2, text: { pt: &#39;Seção dois&#39;, en: &#39;Section two&#39; } },
+    { kind: &#39;paragraph&#39;, text: { pt: &#39;Parágrafo em português.&#39;, en: &#39;Paragraph in English.&#39; } },
+    { kind: &#39;heading&#39;, level: 3, text: { en: &#39;Section three&#39; } },
+    { kind: &#39;list&#39;, items: [{ en: &#39;First item&#39; }, { pt: &#39;Segundo item&#39;, en: &#39;Second item&#39; }] },
+    { kind: &#39;code&#39;, language: &#39;bash&#39;, code: &#39;pnpm storybook:web&#39; },
+    { kind: &#39;link&#39;, href: { en: &#39;/docs/mcp&#39; }, text: { en: &#39;Internal link&#39; } },
+    { kind: &#39;link&#39;, href: { en: &#39;https://example.com/docs&#39; }, text: { en: &#39;External link&#39; } },
+    { kind: &#39;providerList&#39;, providers: PUBLIC_PROVIDERS },
+    { kind: &#39;toolList&#39; },
+  ],
+};
+
+type ArticleArgs = { locale: &#39;pt&#39; | &#39;en&#39; };
+export const DocArticleStory: StoryObj&lt;ArticleArgs&gt; = {
+  name: &#39;DocArticle&#39;,
+  args: { locale: &#39;pt&#39; },
+  argTypes: { locale: { control: &#39;select&#39;, options: [&#39;pt&#39;, &#39;en&#39;] } },
+  render: ({ locale }) =&gt; (
+    &lt;div style={{ maxWidth: 768 }}&gt;
+      &lt;DocArticle page={ALL_BLOCKS} locale={locale} /&gt;
+    &lt;/div&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import AccountCard from '@/components/account-card';
+import { BackToPosts } from '@/components/ui/back-to-posts';
+import { CalendarLoadingBar } from '@/components/calendar-loading-bar';
+import DocArticle from '@/components/ui/doc-article';
+import { LocaleSwitcher } from '@/components/ui/locale-switcher';
+import PersonaAvatar from '@/components/persona-avatar';
+import { ProviderIcon } from '@/components/provider-icon';
+import SiteFooter from '@/components/site-footer';
+import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ProviderIcon</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ProviderIcons = () =&gt; (
+  &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
+    {SOCIAL_PROVIDERS.map((provider) =&gt; (
+      &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
+        &lt;ProviderIcon provider={provider} /&gt;
+        &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
+      &lt;/div&gt;
+    ))}
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaAvatar</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PersonaAvatarStory = ({ name, size }) =&gt; (
+  &lt;div className=&quot;flex items-end gap-3&quot;&gt;
+    &lt;PersonaAvatar name={name} size={size} /&gt;
+    &lt;PersonaAvatar name={name} size={32} /&gt;
+    &lt;PersonaAvatar name=&quot;&quot; size={32} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">CalendarLoadingBar</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CalendarLoadingBarStory = () =&gt; &lt;CalendarLoadingBar /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ThemeSwitcher</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ThemeSwitcherStory = () =&gt; &lt;ThemeSwitcher /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SiteFooter</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SiteFooterStory = () =&gt; &lt;SiteFooter /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">LocaleSwitcher</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LocaleSwitcherStory = () =&gt; &lt;LocaleSwitcher /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">BackToPosts</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const BackToPostsStory = () =&gt; &lt;BackToPosts label=&quot;Voltar para posts&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountCardStory = ({ name, type, selected, error }) =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;AccountCard
+      type={type}
+      name={name}
+      selected={selected}
+      error={error}
+      showDisconnect
+      onSelect={() =&gt; undefined}
+      onDisconnect={() =&gt; undefined}
+      onReconnect={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DocArticle</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DocArticleStory = ({ locale }) =&gt; (
+  &lt;div style={{ maxWidth: 768 }}&gt;
+    &lt;DocArticle page={ALL_BLOCKS} locale={locale} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="ui-data"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Data">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Data</h2>
+      <div class="badges">
+        <label for="c-2-ui-data-err" class="badge err as-toggle">API error</label>
+        <label for="c-2-ui-data-info" class="badge info as-toggle">1 info</label>
+        <label for="c-2-ui-data-stories" class="badge ok as-toggle">13 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/ui-data.stories.tsx">ui-data · ./stories/ui-data.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-2-ui-data-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-2-ui-data-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-2-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/ui-data.stories.tsx: (18:0)
+&gt; 18 | const meta = {
+     | ^
+
+./stories/ui-data.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import AgentLogos from &#39;@/components/ui/agent-logos&#39;;
+import ApiKeyCreatedCard from &#39;@/components/ui/api-key-created-card&#39;;
+import AppLogo from &#39;@/components/ui/app-logo&#39;;
+import { BetaUsageCard } from &#39;@/components/ui/beta-usage-card&#39;;
+import { CommunityLinks } from &#39;@/components/ui/community-links&#39;;
+import { Dialog, DialogContent } from &#39;@/components/ui/dialog&#39;;
+import McpDocsSection from &#39;@/components/ui/mcp-docs-section&#39;;
+import { PricingContactCard } from &#39;@/components/ui/pricing-contact&#39;;
+import { RetentionCurveChart } from &#39;@/components/ui/retention-curve-chart&#39;;
+import { ScriptCard } from &#39;@/components/ui/script-card&#39;;
+import TextDiffView from &#39;@/components/ui/text-diff-view&#39;;
+import VersionBadge from &#39;@/components/ui/version-badge&#39;;
+import WhatsAppFloatingButton from &#39;@/components/ui/whatsapp-button&#39;;
+import type { VideoScript } from &#39;@/lib/contracts/video-scripts&#39;;
+
+const meta = {
+  title: &#39;UI/Data&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const LINKS = {
+  whatsappUrl: &#39;https://wa.me/5511999999999&#39;,
+  discordUrl: &#39;https://discord.gg/exemplo&#39;,
+  githubUrl: &#39;https://github.com/Ryan-Carloso/post-engineer&#39;,
+};
+
+export const BetaUsageAdmitted: StoryObj = {
+  name: &#39;BetaUsageCard admitted&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 420 }}&gt;
+      &lt;BetaUsageCard
+        state={{ kind: &#39;admitted&#39;, published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}
+        {...LINKS}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const BetaUsageWaiting: StoryObj = {
+  name: &#39;BetaUsageCard waiting&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 420 }}&gt;
+      &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} {...LINKS} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const CommunityLinksStory: StoryObj = {
+  name: &#39;CommunityLinks&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 360 }}&gt;
+      &lt;CommunityLinks {...LINKS} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const AgentLogosStory: StoryObj = {
+  name: &#39;AgentLogos&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;space-y-4&quot;&gt;
+      &lt;AgentLogos agents={[&#39;claude&#39;, &#39;openai&#39;, &#39;opencode&#39;, &#39;cursor&#39;]} /&gt;
+      &lt;AgentLogos agents={[&#39;claude&#39;, &#39;cursor&#39;]} size=&quot;sm&quot; /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type AppLogoArgs = { size: number };
+export const AppLogoStory: StoryObj&lt;AppLogoArgs&gt; = {
+  name: &#39;AppLogo&#39;,
+  args: { size: 40 },
+  argTypes: { size: { control: { type: &#39;number&#39;, min: 16, max: 96, step: 4 } } },
+  render: ({ size }) =&gt; &lt;AppLogo size={size} /&gt;,
+};
+
+export const VersionBadgeStory: StoryObj = {
+  name: &#39;VersionBadge&#39;,
+  render: () =&gt; (
+    &lt;p className=&quot;text-sm&quot;&gt;
+      Post Engineer &lt;VersionBadge /&gt;
+    &lt;/p&gt;
+  ),
+};
+
+export const WhatsAppButtonStory: StoryObj = {
+  name: &#39;WhatsAppFloatingButton&#39;,
+  render: () =&gt; &lt;WhatsAppFloatingButton /&gt;,
+};
+
+export const PricingContactStory: StoryObj = {
+  name: &#39;PricingContactCard&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;PricingContactCard /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const TextDiffStory: StoryObj = {
+  name: &#39;TextDiffView&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      &lt;TextDiffView
+        segments={[
+          { kind: &#39;same&#39;, text: &#39;Texto que continua igual. &#39; },
+          { kind: &#39;added&#39;, text: &#39;Adicionado.&#39; },
+          { kind: &#39;same&#39;, text: &#39; &#39; },
+          { kind: &#39;removed&#39;, text: &#39;Removido.&#39; },
+        ]}
+        summary=&quot;2 alterações&quot;
+        emptyLabel=&quot;Sem alterações&quot;
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const RetentionChartStory: StoryObj = {
+  name: &#39;RetentionCurveChart&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;RetentionCurveChart
+        points={[
+          { ratio: 0, audienceWatchRatio: 1, relativeRetentionPerformance: null },
+          { ratio: 0.25, audienceWatchRatio: 0.72, relativeRetentionPerformance: 0.8 },
+          { ratio: 0.5, audienceWatchRatio: 0.54, relativeRetentionPerformance: 0.61 },
+          { ratio: 0.75, audienceWatchRatio: 0.41, relativeRetentionPerformance: 0.5 },
+          { ratio: 1, audienceWatchRatio: 0.33, relativeRetentionPerformance: 0.42 },
+        ]}
+        watchingLabel=&quot;Assistindo&quot;
+        relativeLabel=&quot;Relativo ao típico&quot;
+        axisLabel={(value) =&gt; `${Math.round(value)}%`}
+        dropMarker={{ atRatio: 0.18, label: &#39;Queda&#39; }}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const SCRIPT: VideoScript = {
+  id: &#39;00000000-0000-4000-8000-000000000001&#39;,
+  personaId: &#39;00000000-0000-4000-8000-000000000002&#39;,
+  promptVersionId: null,
+  title: &#39;Rotina da manhã&#39;,
+  hook: &#39;Ninguém te conta isso&#39;,
+  body: &#39;Cena 1: cozinha, luz natural.&#39;,
+  scene: { outfit: { top: &#39;linho branco&#39; }, lighting: &#39;soft_daylight&#39;, framing: &#39;waist_up&#39; },
+  sources: [{ url: &#39;https://news.example.com/sono&#39;, title: &#39;Estudo do sono&#39;, excerpt: &#39;adultos dormindo sete horas relatam&#39; }],
+  sourcesVerifiedAt: new Date(Date.now() - 60000).toISOString(),
+  status: &#39;ready&#39;,
+  releaseNote: null,
+  createdAt: new Date(Date.now() - 120000).toISOString(),
+  claimedAt: null,
+};
+
+export const ScriptCardStory: StoryObj = {
+  name: &#39;ScriptCard&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;ScriptCard
+        script={SCRIPT}
+        personaName=&quot;Ana&quot;
+        listen={{
+          languageOptions: [
+            { value: &#39;pt-BR&#39;, label: &#39;Português (Brasil)&#39; },
+            { value: &#39;en-US&#39;, label: &#39;English (US)&#39; },
+          ],
+          language: &#39;pt-BR&#39;,
+          speaking: false,
+          failed: false,
+          onLanguageChange: () =&gt; undefined,
+          onListen: () =&gt; undefined,
+          onStop: () =&gt; undefined,
+        }}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const ApiKeyCreatedStory: StoryObj = {
+  name: &#39;ApiKeyCreatedCard&#39;,
+  render: () =&gt; (
+    &lt;Dialog open&gt;
+      &lt;DialogContent&gt;
+        &lt;ApiKeyCreatedCard name=&quot;Deploy&quot; secret=&quot;pe_live_exemplo&quot; onDone={() =&gt; undefined} onCreateAnother={() =&gt; undefined} /&gt;
+      &lt;/DialogContent&gt;
+    &lt;/Dialog&gt;
+  ),
+};
+
+export const McpDocsStory: StoryObj = {
+  name: &#39;McpDocsSection&#39;,
+  render: () =&gt; &lt;McpDocsSection onPromptCopied={() =&gt; undefined} /&gt;,
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import AgentLogos from '@/components/ui/agent-logos';
+import ApiKeyCreatedCard from '@/components/ui/api-key-created-card';
+import AppLogo from '@/components/ui/app-logo';
+import { BetaUsageCard } from '@/components/ui/beta-usage-card';
+import { CommunityLinks } from '@/components/ui/community-links';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import McpDocsSection from '@/components/ui/mcp-docs-section';
+import { PricingContactCard } from '@/components/ui/pricing-contact';
+import { RetentionCurveChart } from '@/components/ui/retention-curve-chart';
+import { ScriptCard } from '@/components/ui/script-card';
+import TextDiffView from '@/components/ui/text-diff-view';
+import VersionBadge from '@/components/ui/version-badge';
+import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">BetaUsageCard admitted</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const BetaUsageAdmitted = () =&gt; (
+  &lt;div style={{ maxWidth: 420 }}&gt;
+    &lt;BetaUsageCard
+      state={{ kind: &#39;admitted&#39;, published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}
+      {...LINKS}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">BetaUsageCard waiting</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const BetaUsageWaiting = () =&gt; (
+  &lt;div style={{ maxWidth: 420 }}&gt;
+    &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} {...LINKS} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">CommunityLinks</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CommunityLinksStory = () =&gt; (
+  &lt;div style={{ maxWidth: 360 }}&gt;
+    &lt;CommunityLinks {...LINKS} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AgentLogos</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AgentLogosStory = () =&gt; (
+  &lt;div className=&quot;space-y-4&quot;&gt;
+    &lt;AgentLogos agents={[&#39;claude&#39;, &#39;openai&#39;, &#39;opencode&#39;, &#39;cursor&#39;]} /&gt;
+    &lt;AgentLogos agents={[&#39;claude&#39;, &#39;cursor&#39;]} size=&quot;sm&quot; /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AppLogo</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AppLogoStory = ({ size }) =&gt; &lt;AppLogo size={size} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">VersionBadge</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const VersionBadgeStory = () =&gt; (
+  &lt;p className=&quot;text-sm&quot;&gt;
+    Post Engineer &lt;VersionBadge /&gt;
+  &lt;/p&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">WhatsAppFloatingButton</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const WhatsAppButtonStory = () =&gt; &lt;WhatsAppFloatingButton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PricingContactCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PricingContactStory = () =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;PricingContactCard /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">TextDiffView</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const TextDiffStory = () =&gt; (
+  &lt;div style={{ maxWidth: 560 }}&gt;
+    &lt;TextDiffView
+      segments={[
+        { kind: &#39;same&#39;, text: &#39;Texto que continua igual. &#39; },
+        { kind: &#39;added&#39;, text: &#39;Adicionado.&#39; },
+        { kind: &#39;same&#39;, text: &#39; &#39; },
+        { kind: &#39;removed&#39;, text: &#39;Removido.&#39; },
+      ]}
+      summary=&quot;2 alterações&quot;
+      emptyLabel=&quot;Sem alterações&quot;
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">RetentionCurveChart</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const RetentionChartStory = () =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;RetentionCurveChart
+      points={[
+        { ratio: 0, audienceWatchRatio: 1, relativeRetentionPerformance: null },
+        { ratio: 0.25, audienceWatchRatio: 0.72, relativeRetentionPerformance: 0.8 },
+        { ratio: 0.5, audienceWatchRatio: 0.54, relativeRetentionPerformance: 0.61 },
+        { ratio: 0.75, audienceWatchRatio: 0.41, relativeRetentionPerformance: 0.5 },
+        { ratio: 1, audienceWatchRatio: 0.33, relativeRetentionPerformance: 0.42 },
+      ]}
+      watchingLabel=&quot;Assistindo&quot;
+      relativeLabel=&quot;Relativo ao típico&quot;
+      axisLabel={(value) =&gt; `${Math.round(value)}%`}
+      dropMarker={{ atRatio: 0.18, label: &#39;Queda&#39; }}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ScriptCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ScriptCardStory = () =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;ScriptCard
+      script={SCRIPT}
+      personaName=&quot;Ana&quot;
+      listen={{
+        languageOptions: [
+          { value: &#39;pt-BR&#39;, label: &#39;Português (Brasil)&#39; },
+          { value: &#39;en-US&#39;, label: &#39;English (US)&#39; },
+        ],
+        language: &#39;pt-BR&#39;,
+        speaking: false,
+        failed: false,
+        onLanguageChange: () =&gt; undefined,
+        onListen: () =&gt; undefined,
+        onStop: () =&gt; undefined,
+      }}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeyCreatedCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeyCreatedStory = () =&gt; (
+  &lt;Dialog open&gt;
+    &lt;DialogContent&gt;
+      &lt;ApiKeyCreatedCard name=&quot;Deploy&quot; secret=&quot;pe_live_exemplo&quot; onDone={() =&gt; undefined} onCreateAnother={() =&gt; undefined} /&gt;
+    &lt;/DialogContent&gt;
+  &lt;/Dialog&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">McpDocsSection</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const McpDocsStory = () =&gt; &lt;McpDocsSection onPromptCopied={() =&gt; undefined} /&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="ui-form"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Form">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Form</h2>
+      <div class="badges">
+        <label for="c-3-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-3-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-3-ui-form-stories" class="badge ok as-toggle">3 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/ui-form.stories.tsx">ui-form · ./stories/ui-form.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-3-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-3-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-3-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/ui-form.stories.tsx: (10:0)
+&gt; 10 | const meta = {
+     | ^
+
+./stories/ui-form.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useState } from &#39;react&#39;;
+
+import { FieldLabel, InlineFieldError, SectionDivider } from &#39;@/components/ui/form-field&#39;;
+import { SelectField } from &#39;@/components/ui/select&#39;;
+import { Separator } from &#39;@/components/ui/separator&#39;;
+import { Switch } from &#39;@/components/ui/switch&#39;;
+import { Tabs, TabsList, TabsTrigger } from &#39;@/components/ui/tabs&#39;;
+
+const meta = {
+  title: &#39;UI/Form&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const FieldLabelAndSwitch: StoryObj = {
+  name: &#39;FieldLabel + Switch&#39;,
+  render: () =&gt; {
+    function SwitchDemo() {
+      const [on, setOn] = useState(true);
+      return (
+        &lt;div className=&quot;space-y-6&quot; style={{ maxWidth: 360 }}&gt;
+          &lt;div className=&quot;flex items-center justify-between gap-3&quot;&gt;
+            &lt;FieldLabel htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/FieldLabel&gt;
+            &lt;Switch id=&quot;demo-switch&quot; checked={on} onCheckedChange={setOn} aria-label=&quot;Publicar automaticamente&quot; /&gt;
+          &lt;/div&gt;
+          &lt;Separator /&gt;
+          &lt;SectionDivider label=&quot;Conta&quot; /&gt;
+          &lt;InlineFieldError message=&quot;Campo obrigatório&quot; /&gt;
+        &lt;/div&gt;
+      );
+    }
+    return &lt;SwitchDemo /&gt;;
+  },
+};
+
+export const Select: StoryObj = {
+  name: &#39;SelectField&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [value, setValue] = useState&lt;string | null&gt;(&#39;youtube&#39;);
+      return (
+        &lt;div style={{ maxWidth: 320 }}&gt;
+          &lt;SelectField
+            value={value}
+            onValueChange={setValue}
+            placeholder=&quot;Escolha a conta&quot;
+            aria-label=&quot;Conta&quot;
+            options={[
+              { value: &#39;youtube&#39;, label: &#39;YouTube — @canal&#39; },
+              { value: &#39;bluesky&#39;, label: &#39;Bluesky — @conta.bsky.social&#39; },
+              { value: &#39;linkedin&#39;, label: &#39;LinkedIn desativado&#39;, disabled: true },
+            ]}
+          /&gt;
+        &lt;/div&gt;
+      );
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const TabsStory: StoryObj = {
+  name: &#39;Tabs&#39;,
+  render: () =&gt; (
+    &lt;Tabs defaultValue=&quot;posts&quot; style={{ maxWidth: 480 }}&gt;
+      &lt;TabsList&gt;
+        &lt;TabsTrigger value=&quot;posts&quot;&gt;Posts&lt;/TabsTrigger&gt;
+        &lt;TabsTrigger value=&quot;scripts&quot;&gt;Scripts&lt;/TabsTrigger&gt;
+        &lt;TabsTrigger value=&quot;review&quot;&gt;Revisão&lt;/TabsTrigger&gt;
+      &lt;/TabsList&gt;
+      &lt;p className=&quot;mt-3 text-sm text-muted-foreground&quot;&gt;Tabs sem painel: o conteúdo troca na página.&lt;/p&gt;
+    &lt;/Tabs&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { SelectField } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">FieldLabel + Switch</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const FieldLabelAndSwitch = () =&gt; {
+  function SwitchDemo() {
+    const [on, setOn] = useState(true);
+    return (
+      &lt;div className=&quot;space-y-6&quot; style={{ maxWidth: 360 }}&gt;
+        &lt;div className=&quot;flex items-center justify-between gap-3&quot;&gt;
+          &lt;FieldLabel htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/FieldLabel&gt;
+          &lt;Switch id=&quot;demo-switch&quot; checked={on} onCheckedChange={setOn} aria-label=&quot;Publicar automaticamente&quot; /&gt;
+        &lt;/div&gt;
+        &lt;Separator /&gt;
+        &lt;SectionDivider label=&quot;Conta&quot; /&gt;
+        &lt;InlineFieldError message=&quot;Campo obrigatório&quot; /&gt;
+      &lt;/div&gt;
+    );
+  }
+  return &lt;SwitchDemo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SelectField</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Select = () =&gt; {
+  function Demo() {
+    const [value, setValue] = useState&lt;string | null&gt;(&#39;youtube&#39;);
+    return (
+      &lt;div style={{ maxWidth: 320 }}&gt;
+        &lt;SelectField
+          value={value}
+          onValueChange={setValue}
+          placeholder=&quot;Escolha a conta&quot;
+          aria-label=&quot;Conta&quot;
+          options={[
+            { value: &#39;youtube&#39;, label: &#39;YouTube — @canal&#39; },
+            { value: &#39;bluesky&#39;, label: &#39;Bluesky — @conta.bsky.social&#39; },
+            { value: &#39;linkedin&#39;, label: &#39;LinkedIn desativado&#39;, disabled: true },
+          ]}
+        /&gt;
+      &lt;/div&gt;
+    );
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Tabs</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const TabsStory = () =&gt; (
+  &lt;Tabs defaultValue=&quot;posts&quot; style={{ maxWidth: 480 }}&gt;
+    &lt;TabsList&gt;
+      &lt;TabsTrigger value=&quot;posts&quot;&gt;Posts&lt;/TabsTrigger&gt;
+      &lt;TabsTrigger value=&quot;scripts&quot;&gt;Scripts&lt;/TabsTrigger&gt;
+      &lt;TabsTrigger value=&quot;review&quot;&gt;Revisão&lt;/TabsTrigger&gt;
+    &lt;/TabsList&gt;
+    &lt;p className=&quot;mt-3 text-sm text-muted-foreground&quot;&gt;Tabs sem painel: o conteúdo troca na página.&lt;/p&gt;
+  &lt;/Tabs&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="ui-overlays"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Overlays">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Overlays</h2>
+      <div class="badges">
+        <label for="c-4-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-4-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-4-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/ui-overlays.stories.tsx">ui-overlays · ./stories/ui-overlays.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-4-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-4-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-4-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/ui-overlays.stories.tsx: (22:0)
+&gt; 22 | const meta = {
+     | ^
+
+./stories/ui-overlays.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useState } from &#39;react&#39;;
+
+import { Button } from &#39;@/components/ui/button&#39;;
+import { Calendar } from &#39;@/components/ui/calendar&#39;;
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from &#39;@/components/ui/command&#39;;
+import ConfirmDialog from &#39;@/components/ui/confirm-dialog&#39;;
+import { Dialog, DialogContent } from &#39;@/components/ui/dialog&#39;;
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from &#39;@/components/ui/dropdown-menu&#39;;
+import { Popover, PopoverContent, PopoverTrigger } from &#39;@/components/ui/popover&#39;;
+import { Sheet, SheetContent, SheetTrigger } from &#39;@/components/ui/sheet&#39;;
+import { SidePanel } from &#39;@/components/ui/side-panel&#39;;
+import { PanelDescription, PanelHeader, PanelTitle } from &#39;@/components/ui/panel&#39;;
+
+const meta = {
+  title: &#39;UI/Overlays&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const DialogStory: StoryObj = {
+  name: &#39;Dialog&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [open, setOpen] = useState(false);
+      return (
+        &lt;&gt;
+          &lt;Button variant=&quot;outline&quot; onClick={() =&gt; setOpen(true)}&gt;
+            Abrir dialog
+          &lt;/Button&gt;
+          &lt;Dialog open={open} onOpenChange={setOpen}&gt;
+            &lt;DialogContent&gt;
+              &lt;PanelHeader&gt;
+                &lt;PanelTitle&gt;Confirmar ação&lt;/PanelTitle&gt;
+                &lt;PanelDescription&gt;Descrição do dialog em muted-foreground.&lt;/PanelDescription&gt;
+              &lt;/PanelHeader&gt;
+              &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do dialog.&lt;/p&gt;
+            &lt;/DialogContent&gt;
+          &lt;/Dialog&gt;
+        &lt;/&gt;
+      );
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const PopoverStory: StoryObj = {
+  name: &#39;Popover&#39;,
+  render: () =&gt; (
+    &lt;Popover&gt;
+      &lt;PopoverTrigger asChild&gt;
+        &lt;Button variant=&quot;outline&quot;&gt;Abrir popover&lt;/Button&gt;
+      &lt;/PopoverTrigger&gt;
+      &lt;PopoverContent&gt;
+        &lt;p className=&quot;text-sm font-medium&quot;&gt;Popover&lt;/p&gt;
+        &lt;p className=&quot;mt-1 text-sm text-muted-foreground&quot;&gt;Conteúdo curto ancorado no gatilho.&lt;/p&gt;
+      &lt;/PopoverContent&gt;
+    &lt;/Popover&gt;
+  ),
+};
+
+export const SheetStory: StoryObj = {
+  name: &#39;Sheet&#39;,
+  render: () =&gt; (
+    &lt;Sheet&gt;
+      &lt;SheetTrigger asChild&gt;
+        &lt;Button variant=&quot;outline&quot;&gt;Abrir sheet&lt;/Button&gt;
+      &lt;/SheetTrigger&gt;
+      &lt;SheetContent&gt;
+        &lt;PanelHeader&gt;
+          &lt;PanelTitle&gt;Sheet&lt;/PanelTitle&gt;
+          &lt;PanelDescription&gt;Painel lateral do sheet.&lt;/PanelDescription&gt;
+        &lt;/PanelHeader&gt;
+        &lt;p className=&quot;px-4 text-sm&quot;&gt;Conteúdo do sheet.&lt;/p&gt;
+      &lt;/SheetContent&gt;
+    &lt;/Sheet&gt;
+  ),
+};
+
+export const DropdownStory: StoryObj = {
+  name: &#39;DropdownMenu&#39;,
+  render: () =&gt; (
+    &lt;DropdownMenu&gt;
+      &lt;DropdownTrigger /&gt;
+      &lt;DropdownMenuContent&gt;
+        &lt;DropdownMenuLabel&gt;Conta&lt;/DropdownMenuLabel&gt;
+        &lt;DropdownMenuSeparator /&gt;
+        &lt;DropdownMenuItem&gt;Editar&lt;/DropdownMenuItem&gt;
+        &lt;DropdownMenuItem&gt;Duplicar&lt;/DropdownMenuItem&gt;
+        &lt;DropdownMenuItem&gt;Excluir&lt;/DropdownMenuItem&gt;
+      &lt;/DropdownMenuContent&gt;
+    &lt;/DropdownMenu&gt;
+  ),
+};
+
+function DropdownTrigger() {
+  return (
+    &lt;DropdownMenuTrigger asChild&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Abrir menu&lt;/Button&gt;
+    &lt;/DropdownMenuTrigger&gt;
+  );
+}
+
+export const ConfirmDialogStory: StoryObj = {
+  name: &#39;ConfirmDialog&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [open, setOpen] = useState(false);
+      return (
+        &lt;&gt;
+          &lt;Button variant=&quot;destructive&quot; onClick={() =&gt; setOpen(true)}&gt;
+            Excluir persona
+          &lt;/Button&gt;
+          &lt;ConfirmDialog
+            open={open}
+            onClose={() =&gt; setOpen(false)}
+            onConfirm={() =&gt; setOpen(false)}
+            title=&quot;Excluir persona?&quot;
+            body=&quot;Esta ação não pode ser desfeita.&quot;
+            tone=&quot;destructive&quot;
+            cancelLabel=&quot;Cancelar&quot;
+            confirmLabel=&quot;Excluir&quot;
+          /&gt;
+        &lt;/&gt;
+      );
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const SidePanelStory: StoryObj = {
+  name: &#39;SidePanel&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [open, setOpen] = useState(false);
+      return (
+        &lt;&gt;
+          &lt;Button variant=&quot;outline&quot; onClick={() =&gt; setOpen(true)}&gt;
+            Abrir painel
+          &lt;/Button&gt;
+          &lt;SidePanel open={open} onClose={() =&gt; setOpen(false)} title=&quot;Detalhes&quot; closeLabel=&quot;Fechar&quot;&gt;
+            &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do painel lateral.&lt;/p&gt;
+          &lt;/SidePanel&gt;
+        &lt;/&gt;
+      );
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const CalendarStory: StoryObj = {
+  name: &#39;Calendar&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [selected, setSelected] = useState&lt;Date | undefined&gt;(new Date());
+      return &lt;Calendar mode=&quot;single&quot; selected={selected} onSelect={setSelected} /&gt;;
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const CommandStory: StoryObj = {
+  name: &#39;Command&#39;,
+  render: () =&gt; (
+    &lt;Command style={{ maxWidth: 420 }}&gt;
+      &lt;CommandInput placeholder=&quot;Buscar comando...&quot; /&gt;
+      &lt;CommandList&gt;
+        &lt;CommandEmpty&gt;Nenhum comando encontrado.&lt;/CommandEmpty&gt;
+        &lt;CommandGroup heading=&quot;Posts&quot;&gt;
+          &lt;CommandItem&gt;Novo post&lt;/CommandItem&gt;
+          &lt;CommandItem&gt;Agendar&lt;/CommandItem&gt;
+        &lt;/CommandGroup&gt;
+      &lt;/CommandList&gt;
+    &lt;/Command&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { SidePanel } from '@/components/ui/side-panel';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dialog</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DialogStory = () =&gt; {
+  function Demo() {
+    const [open, setOpen] = useState(false);
+    return (
+      &lt;&gt;
+        &lt;Button variant=&quot;outline&quot; onClick={() =&gt; setOpen(true)}&gt;
+          Abrir dialog
+        &lt;/Button&gt;
+        &lt;Dialog open={open} onOpenChange={setOpen}&gt;
+          &lt;DialogContent&gt;
+            &lt;PanelHeader&gt;
+              &lt;PanelTitle&gt;Confirmar ação&lt;/PanelTitle&gt;
+              &lt;PanelDescription&gt;Descrição do dialog em muted-foreground.&lt;/PanelDescription&gt;
+            &lt;/PanelHeader&gt;
+            &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do dialog.&lt;/p&gt;
+          &lt;/DialogContent&gt;
+        &lt;/Dialog&gt;
+      &lt;/&gt;
+    );
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Popover</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PopoverStory = () =&gt; (
+  &lt;Popover&gt;
+    &lt;PopoverTrigger asChild&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Abrir popover&lt;/Button&gt;
+    &lt;/PopoverTrigger&gt;
+    &lt;PopoverContent&gt;
+      &lt;p className=&quot;text-sm font-medium&quot;&gt;Popover&lt;/p&gt;
+      &lt;p className=&quot;mt-1 text-sm text-muted-foreground&quot;&gt;Conteúdo curto ancorado no gatilho.&lt;/p&gt;
+    &lt;/PopoverContent&gt;
+  &lt;/Popover&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Sheet</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SheetStory = () =&gt; (
+  &lt;Sheet&gt;
+    &lt;SheetTrigger asChild&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Abrir sheet&lt;/Button&gt;
+    &lt;/SheetTrigger&gt;
+    &lt;SheetContent&gt;
+      &lt;PanelHeader&gt;
+        &lt;PanelTitle&gt;Sheet&lt;/PanelTitle&gt;
+        &lt;PanelDescription&gt;Painel lateral do sheet.&lt;/PanelDescription&gt;
+      &lt;/PanelHeader&gt;
+      &lt;p className=&quot;px-4 text-sm&quot;&gt;Conteúdo do sheet.&lt;/p&gt;
+    &lt;/SheetContent&gt;
+  &lt;/Sheet&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DropdownMenu</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DropdownStory = () =&gt; (
+  &lt;DropdownMenu&gt;
+    &lt;DropdownTrigger /&gt;
+    &lt;DropdownMenuContent&gt;
+      &lt;DropdownMenuLabel&gt;Conta&lt;/DropdownMenuLabel&gt;
+      &lt;DropdownMenuSeparator /&gt;
+      &lt;DropdownMenuItem&gt;Editar&lt;/DropdownMenuItem&gt;
+      &lt;DropdownMenuItem&gt;Duplicar&lt;/DropdownMenuItem&gt;
+      &lt;DropdownMenuItem&gt;Excluir&lt;/DropdownMenuItem&gt;
+    &lt;/DropdownMenuContent&gt;
+  &lt;/DropdownMenu&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ConfirmDialog</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ConfirmDialogStory = () =&gt; {
+  function Demo() {
+    const [open, setOpen] = useState(false);
+    return (
+      &lt;&gt;
+        &lt;Button variant=&quot;destructive&quot; onClick={() =&gt; setOpen(true)}&gt;
+          Excluir persona
+        &lt;/Button&gt;
+        &lt;ConfirmDialog
+          open={open}
+          onClose={() =&gt; setOpen(false)}
+          onConfirm={() =&gt; setOpen(false)}
+          title=&quot;Excluir persona?&quot;
+          body=&quot;Esta ação não pode ser desfeita.&quot;
+          tone=&quot;destructive&quot;
+          cancelLabel=&quot;Cancelar&quot;
+          confirmLabel=&quot;Excluir&quot;
+        /&gt;
+      &lt;/&gt;
+    );
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SidePanel</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SidePanelStory = () =&gt; {
+  function Demo() {
+    const [open, setOpen] = useState(false);
+    return (
+      &lt;&gt;
+        &lt;Button variant=&quot;outline&quot; onClick={() =&gt; setOpen(true)}&gt;
+          Abrir painel
+        &lt;/Button&gt;
+        &lt;SidePanel open={open} onClose={() =&gt; setOpen(false)} title=&quot;Detalhes&quot; closeLabel=&quot;Fechar&quot;&gt;
+          &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do painel lateral.&lt;/p&gt;
+        &lt;/SidePanel&gt;
+      &lt;/&gt;
+    );
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Calendar</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CalendarStory = () =&gt; {
+  function Demo() {
+    const [selected, setSelected] = useState&lt;Date | undefined&gt;(new Date());
+    return &lt;Calendar mode=&quot;single&quot; selected={selected} onSelect={setSelected} /&gt;;
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Command</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CommandStory = () =&gt; (
+  &lt;Command style={{ maxWidth: 420 }}&gt;
+    &lt;CommandInput placeholder=&quot;Buscar comando...&quot; /&gt;
+    &lt;CommandList&gt;
+      &lt;CommandEmpty&gt;Nenhum comando encontrado.&lt;/CommandEmpty&gt;
+      &lt;CommandGroup heading=&quot;Posts&quot;&gt;
+        &lt;CommandItem&gt;Novo post&lt;/CommandItem&gt;
+        &lt;CommandItem&gt;Agendar&lt;/CommandItem&gt;
+      &lt;/CommandGroup&gt;
+    &lt;/CommandList&gt;
+  &lt;/Command&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  id="ui-primitives"
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Primitives">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Primitives</h2>
+      <div class="badges">
+        <label for="c-5-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-5-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-5-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/ui-primitives.stories.tsx">ui-primitives · ./stories/ui-primitives.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-5-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-5-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-5-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/ui-primitives.stories.tsx: (15:0)
+&gt; 15 | const meta = {
+     | ^
+
+./stories/ui-primitives.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { Inbox } from &#39;lucide-react&#39;;
+import { useState } from &#39;react&#39;;
+
+import { Avatar, AvatarFallback, AvatarImage } from &#39;@/components/ui/avatar&#39;;
+import { Badge } from &#39;@/components/ui/badge&#39;;
+import { Button } from &#39;@/components/ui/button&#39;;
+import { Card } from &#39;@/components/ui/card&#39;;
+import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
+import { Note, type NoteSize, type NoteTone } from &#39;@/components/ui/note&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
+import { StatTile } from &#39;@/components/ui/stat-tile&#39;;
+import { ThemeToggle, type ThemeChoice } from &#39;@/components/ui/theme-toggle&#39;;
+
+const meta = {
+  title: &#39;UI/Primitives&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+type ButtonArgs = {
+  label: string;
+  variant: &#39;default&#39; | &#39;destructive&#39; | &#39;outline&#39; | &#39;secondary&#39; | &#39;ghost&#39; | &#39;link&#39;;
+  size: &#39;default&#39; | &#39;sm&#39; | &#39;lg&#39; | &#39;icon&#39;;
+  disabled: boolean;
+};
+export const ButtonStory: StoryObj&lt;ButtonArgs&gt; = {
+  name: &#39;Button&#39;,
+  args: { label: &#39;Agendar post&#39;, variant: &#39;default&#39;, size: &#39;default&#39;, disabled: false },
+  argTypes: {
+    label: { control: &#39;text&#39; },
+    variant: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;destructive&#39;, &#39;outline&#39;, &#39;secondary&#39;, &#39;ghost&#39;, &#39;link&#39;] },
+    size: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;sm&#39;, &#39;lg&#39;, &#39;icon&#39;] },
+    disabled: { control: &#39;boolean&#39; },
+  },
+  render: ({ label, variant, size, disabled }) =&gt; (
+    &lt;Button variant={variant} size={size} disabled={disabled}&gt;
+      {label}
+    &lt;/Button&gt;
+  ),
+};
+
+export const ButtonVariants: StoryObj = {
+  name: &#39;Button variants&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;flex flex-wrap items-center gap-3&quot;&gt;
+      &lt;Button&gt;Default&lt;/Button&gt;
+      &lt;Button variant=&quot;destructive&quot;&gt;Destructive&lt;/Button&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Outline&lt;/Button&gt;
+      &lt;Button variant=&quot;secondary&quot;&gt;Secondary&lt;/Button&gt;
+      &lt;Button variant=&quot;ghost&quot;&gt;Ghost&lt;/Button&gt;
+      &lt;Button variant=&quot;link&quot;&gt;Link&lt;/Button&gt;
+      &lt;Button disabled&gt;Disabled&lt;/Button&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type BadgeArgs = {label: string; variant: &#39;default&#39; | &#39;secondary&#39; | &#39;destructive&#39; | &#39;outline&#39; | &#39;success&#39; | &#39;warning&#39; | &#39;danger&#39; | &#39;brand&#39; | &#39;info&#39; | &#39;accent&#39; | &#39;muted&#39; | &#39;dark&#39;};
+export const BadgeStory: StoryObj&lt;BadgeArgs&gt; = {
+  name: &#39;Badge&#39;,
+  args: { label: &#39;Beta&#39;, variant: &#39;default&#39; },
+  argTypes: {
+    label: { control: &#39;text&#39; },
+    variant: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;secondary&#39;, &#39;destructive&#39;, &#39;outline&#39;, &#39;success&#39;, &#39;warning&#39;, &#39;danger&#39;, &#39;brand&#39;, &#39;info&#39;, &#39;accent&#39;, &#39;muted&#39;, &#39;dark&#39;] },
+  },
+  render: ({ label, variant }) =&gt; &lt;Badge variant={variant}&gt;{label}&lt;/Badge&gt;,
+};
+
+export const CardStory: StoryObj = {
+  name: &#39;Card&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;flex max-w-md flex-col gap-4&quot;&gt;
+      &lt;Card as=&quot;section&quot; className=&quot;space-y-1.5&quot;&gt;
+        &lt;h3 className=&quot;text-2xl leading-none font-semibold tracking-tight&quot;&gt;Persona&lt;/h3&gt;
+        &lt;p className=&quot;text-sm text-muted-foreground&quot;&gt;Descrição do card em muted-foreground.&lt;/p&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Conteúdo&lt;/p&gt;
+        &lt;Button size=&quot;sm&quot;&gt;Ação&lt;/Button&gt;
+      &lt;/Card&gt;
+      &lt;Card padding=&quot;sm&quot;&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Padding sm&lt;/p&gt;
+      &lt;/Card&gt;
+      &lt;Card padding=&quot;lg&quot;&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Padding lg&lt;/p&gt;
+      &lt;/Card&gt;
+      &lt;Card variant=&quot;clipped&quot; padding=&quot;none&quot;&gt;
+        &lt;p className=&quot;p-4 text-sm&quot;&gt;Clipped, sem padding&lt;/p&gt;
+      &lt;/Card&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const AvatarStory: StoryObj = {
+  name: &#39;Avatar&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;flex items-center gap-3&quot;&gt;
+      &lt;Avatar&gt;
+        &lt;AvatarImage src=&quot;https://avatars.githubusercontent.com/u/1?v=4&quot; alt=&quot;Usuário&quot; /&gt;
+        &lt;AvatarFallback&gt;PE&lt;/AvatarFallback&gt;
+      &lt;/Avatar&gt;
+      &lt;Avatar&gt;
+        &lt;AvatarFallback&gt;AN&lt;/AvatarFallback&gt;
+      &lt;/Avatar&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type StatTileArgs = { label: string; value: string; hint: string; withSeries: boolean };
+export const StatTileStory: StoryObj&lt;StatTileArgs&gt; = {
+  name: &#39;StatTile&#39;,
+  args: { label: &#39;Posts publicados&#39;, value: &#39;128&#39;, hint: &#39;últimos 30 dias&#39;, withSeries: false },
+  argTypes: {
+    label: { control: &#39;text&#39; },
+    value: { control: &#39;text&#39; },
+    hint: { control: &#39;text&#39; },
+    withSeries: { control: &#39;boolean&#39; },
+  },
+  render: ({ label, value, hint, withSeries }) =&gt; (
+    &lt;div style={{ maxWidth: 280 }}&gt;
+      &lt;StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const EmptyStateStory: StoryObj = {
+  name: &#39;EmptyState&#39;,
+  render: () =&gt; (
+    &lt;EmptyState
+      icon={Inbox}
+      title=&quot;Nenhum post ainda&quot;
+      description=&quot;Quando você agendar o primeiro post, ele aparece aqui.&quot;
+      action={&lt;Button size=&quot;sm&quot;&gt;Novo post&lt;/Button&gt;}
+    /&gt;
+  ),
+};
+
+type NoteArgs = { title: string; message: string; tone: NoteTone; size: NoteSize; dismissible: boolean };
+export const NoteStory: StoryObj&lt;NoteArgs&gt; = {
+  name: &#39;Note&#39;,
+  args: { title: &#39;Aviso&#39;, message: &#39;Texto da nota.&#39;, tone: &#39;warning&#39;, size: &#39;default&#39;, dismissible: true },
+  argTypes: {
+    title: { control: &#39;text&#39; },
+    message: { control: &#39;text&#39; },
+    tone: { control: &#39;select&#39;, options: [&#39;warning&#39;, &#39;info&#39;] },
+    size: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;compact&#39;] },
+    dismissible: { control: &#39;boolean&#39; },
+  },
+  render: (args) =&gt; &lt;NoteDemo {...args} /&gt;,
+};
+
+function NoteDemo({ title, message, tone, size, dismissible }: NoteArgs) {
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
+  return (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      {dismissible ? (
+        &lt;Note title={title} message={message} tone={tone} size={size} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
+      ) : (
+        &lt;Note title={title} message={message} tone={tone} size={size} /&gt;
+      )}
+    &lt;/div&gt;
+  );
+}
+
+export const PageHeaderStory: StoryObj = {
+  name: &#39;PageHeader&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;space-y-8&quot;&gt;
+      {([&#39;plain&#39;, &#39;dark&#39;, &#39;accent&#39;, &#39;simple&#39;] as const).map((variant) =&gt; (
+        &lt;PageHeader
+          key={variant}
+          variant={variant}
+          icon={&lt;Inbox /&gt;}
+          title=&quot;Posts&quot;
+          description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
+          actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
+        /&gt;
+      ))}
+    &lt;/div&gt;
+  ),
+};
+
+function ThemeToggleDemo() {
+  const [value, setValue] = useState&lt;ThemeChoice&gt;(&#39;system&#39;);
+  return (
+    &lt;ThemeToggle
+      value={value}
+      onChange={setValue}
+      labels={{ group: &#39;Tema&#39;, light: &#39;Claro&#39;, dark: &#39;Escuro&#39;, system: &#39;Sistema&#39; }}
+    /&gt;
+  );
+}
+
+export const ThemeToggleStory: StoryObj = {
+  name: &#39;ThemeToggle&#39;,
+  render: () =&gt; &lt;ThemeToggleDemo /&gt;,
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Inbox } from 'lucide-react';
+import { Note } from '@/components/ui/note';
+import { PageHeader } from '@/components/ui/page-header';
+import { StatTile } from '@/components/ui/stat-tile';
+import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Button</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ButtonStory = ({ label, variant, size, disabled }) =&gt; (
+  &lt;Button variant={variant} size={size} disabled={disabled}&gt;
+    {label}
+  &lt;/Button&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Button variants</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ButtonVariants = () =&gt; (
+  &lt;div className=&quot;flex flex-wrap items-center gap-3&quot;&gt;
+    &lt;Button&gt;Default&lt;/Button&gt;
+    &lt;Button variant=&quot;destructive&quot;&gt;Destructive&lt;/Button&gt;
+    &lt;Button variant=&quot;outline&quot;&gt;Outline&lt;/Button&gt;
+    &lt;Button variant=&quot;secondary&quot;&gt;Secondary&lt;/Button&gt;
+    &lt;Button variant=&quot;ghost&quot;&gt;Ghost&lt;/Button&gt;
+    &lt;Button variant=&quot;link&quot;&gt;Link&lt;/Button&gt;
+    &lt;Button disabled&gt;Disabled&lt;/Button&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Badge</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const BadgeStory = ({ label, variant }) =&gt; &lt;Badge variant={variant}&gt;{label}&lt;/Badge&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Card</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CardStory = () =&gt; (
+  &lt;div className=&quot;flex max-w-md flex-col gap-4&quot;&gt;
+    &lt;Card as=&quot;section&quot; className=&quot;space-y-1.5&quot;&gt;
+      &lt;h3 className=&quot;text-2xl leading-none font-semibold tracking-tight&quot;&gt;Persona&lt;/h3&gt;
+      &lt;p className=&quot;text-sm text-muted-foreground&quot;&gt;Descrição do card em muted-foreground.&lt;/p&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Conteúdo&lt;/p&gt;
+      &lt;Button size=&quot;sm&quot;&gt;Ação&lt;/Button&gt;
+    &lt;/Card&gt;
+    &lt;Card padding=&quot;sm&quot;&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Padding sm&lt;/p&gt;
+    &lt;/Card&gt;
+    &lt;Card padding=&quot;lg&quot;&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Padding lg&lt;/p&gt;
+    &lt;/Card&gt;
+    &lt;Card variant=&quot;clipped&quot; padding=&quot;none&quot;&gt;
+      &lt;p className=&quot;p-4 text-sm&quot;&gt;Clipped, sem padding&lt;/p&gt;
+    &lt;/Card&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Avatar</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AvatarStory = () =&gt; (
+  &lt;div className=&quot;flex items-center gap-3&quot;&gt;
+    &lt;Avatar&gt;
+      &lt;AvatarImage src=&quot;https://avatars.githubusercontent.com/u/1?v=4&quot; alt=&quot;Usuário&quot; /&gt;
+      &lt;AvatarFallback&gt;PE&lt;/AvatarFallback&gt;
+    &lt;/Avatar&gt;
+    &lt;Avatar&gt;
+      &lt;AvatarFallback&gt;AN&lt;/AvatarFallback&gt;
+    &lt;/Avatar&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">StatTile</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const StatTileStory = ({ label, value, hint, withSeries }) =&gt; (
+  &lt;div style={{ maxWidth: 280 }}&gt;
+    &lt;StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">EmptyState</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const EmptyStateStory = () =&gt; (
+  &lt;EmptyState
+    icon={Inbox}
+    title=&quot;Nenhum post ainda&quot;
+    description=&quot;Quando você agendar o primeiro post, ele aparece aqui.&quot;
+    action={&lt;Button size=&quot;sm&quot;&gt;Novo post&lt;/Button&gt;}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Note</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const NoteStory = () =&gt; &lt;NoteDemo
+  title=&quot;Aviso&quot;
+  message=&quot;Texto da nota.&quot;
+  tone=&quot;warning&quot;
+  size=&quot;default&quot;
+  dismissible
+/&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PageHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PageHeaderStory = () =&gt; (
+  &lt;div className=&quot;space-y-8&quot;&gt;
+    {([&#39;plain&#39;, &#39;dark&#39;, &#39;accent&#39;, &#39;simple&#39;] as const).map((variant) =&gt; (
+      &lt;PageHeader
+        key={variant}
+        variant={variant}
+        icon={&lt;Inbox /&gt;}
+        title=&quot;Posts&quot;
+        description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
+        actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
+      /&gt;
+    ))}
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ThemeToggle</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ThemeToggleStory = () =&gt; &lt;ThemeToggleDemo /&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+    </div>
+    <div class="error-groups" role="region" aria-label="API error groups">
+        <section class="group">
+          <input id="no-component-found-toggle" class="group-tg" type="checkbox" hidden />
+          <label for="no-component-found-toggle" class="group-header">
+            <span class="caret">▸</span>
+            <span class="group-title">No component found</span>
+            <span class="group-count">6</span>
+          </label>
+          <div class="group-cards">
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="APIkeysesessão">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> APIkeysesessão</h2>
+      <div class="badges">
+        <label for="c-error-0-data-bound-api-keys-e-sess-o-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-0-data-bound-api-keys-e-sess-o-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-0-data-bound-api-keys-e-sess-o-stories" class="badge ok as-toggle">6 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/data-bound.stories.tsx">data-bound-api-keys-e-sessão · ./stories/data-bound.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-0-data-bound-api-keys-e-sess-o-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-0-data-bound-api-keys-e-sess-o-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-0-data-bound-api-keys-e-sess-o-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/data-bound.stories.tsx: (16:0)
+&gt; 16 | const meta = {
+     | ^
+
+./stories/data-bound.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useQueryClient } from &#39;@tanstack/react-query&#39;;
+import { useState, type ReactNode } from &#39;react&#39;;
+
+import { CalendarProvider } from &#39;@/components/calendar-provider&#39;;
+import { MonthView } from &#39;@/components/month-view&#39;;
+import ApiKeyPermissionsForm from &#39;@/components/ui/api-key-permissions-form&#39;;
+import ApiKeysSection from &#39;@/components/ui/api-keys-section&#39;;
+import ApiKeysTable from &#39;@/components/ui/api-keys-table&#39;;
+import { AccountPanel } from &#39;@/components/ui/account-panel&#39;;
+import { AppShell } from &#39;@/components/ui/app-shell&#39;;
+import type { ApiKeyItem } from &#39;@/lib/api-keys-client&#39;;
+import type { CalendarEvent } from &#39;@/components/calendar-types&#39;;
+import { ptBR } from &#39;date-fns/locale&#39;;
+
+const meta = {
+  title: &#39;Data-bound/API keys e sessão&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const PERSONAS = [
+  { id: &#39;persona-ana&#39;, name: &#39;Ana Criadora&#39; },
+  { id: &#39;persona-bea&#39;, name: &#39;Bea Nova&#39; },
+];
+
+const KEYS: ApiKeyItem[] = [
+  {
+    id: &#39;key-1&#39;, name: &#39;Deploy&#39;, keyPrefix: &#39;pe_live_ab12&#39;, personaIds: [&#39;persona-ana&#39;],
+    createdAt: &#39;2026-12-01T12:00:00.000Z&#39;, lastUsedAt: &#39;2026-12-10T12:00:00.000Z&#39;, revokedAt: null,
+  },
+  {
+    id: &#39;key-2&#39;, name: &#39;Todas as personas&#39;, keyPrefix: &#39;pe_live_cd34&#39;, personaIds: null,
+    createdAt: &#39;2026-12-02T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
+  },
+  {
+    id: &#39;key-3&#39;, name: &#39;Nenhuma persona&#39;, keyPrefix: &#39;pe_live_ef56&#39;, personaIds: [],
+    createdAt: &#39;2026-12-03T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: null,
+  },
+  {
+    id: &#39;key-4&#39;, name: &#39;Revogada&#39;, keyPrefix: &#39;pe_live_gh78&#39;, personaIds: [&#39;persona-bea&#39;],
+    createdAt: &#39;2026-11-01T12:00:00.000Z&#39;, lastUsedAt: null, revokedAt: &#39;2026-12-05T12:00:00.000Z&#39;,
+  },
+];
+
+export const ApiKeysSectionStory: StoryObj = {
+  name: &#39;ApiKeysSection (API mock)&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;ApiKeysSection onKeyCreated={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const ApiKeysTableStory: StoryObj = {
+  name: &#39;ApiKeysTable&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 720 }}&gt;
+      &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type FormArgs = { mode: &#39;create&#39; | &#39;edit&#39;; pending: boolean; failed: boolean };
+export const PermissionsForm: StoryObj&lt;FormArgs&gt; = {
+  name: &#39;ApiKeyPermissionsForm&#39;,
+  args: { mode: &#39;create&#39;, pending: false, failed: false },
+  argTypes: {
+    mode: { control: &#39;select&#39;, options: [&#39;create&#39;, &#39;edit&#39;] },
+    pending: { control: &#39;boolean&#39; },
+    failed: { control: &#39;boolean&#39; },
+  },
+  render: ({ mode, pending, failed }) =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;ApiKeyPermissionsForm
+        mode={mode}
+        personas={PERSONAS}
+        personasLoading={false}
+        personasLoadFailed={false}
+        initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
+        initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
+        pending={pending}
+        failed={failed}
+        onSubmit={() =&gt; undefined}
+        onCancel={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const SESSION_USER = {
+  id: &#39;user-storybook&#39;,
+  email: &#39;voce@exemplo.com&#39;,
+  user_metadata: { name: &#39;Ana Criadora&#39;, avatar_url: &#39;https://avatars.githubusercontent.com/u/1?v=4&#39; },
+};
+
+function WithMockSession({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  useState(() =&gt; {
+    queryClient.setQueryData([&#39;session&#39;], SESSION_USER);
+    return true;
+  });
+  return &lt;&gt;{children}&lt;/&gt;;
+}
+
+type PanelArgs = { compact: boolean; showVersionBadge: boolean; hideSidebarApiKeysRow: boolean };
+export const AccountPanelStory: StoryObj&lt;PanelArgs&gt; = {
+  name: &#39;AccountPanel (sessão mock)&#39;,
+  args: { compact: false, showVersionBadge: true, hideSidebarApiKeysRow: false },
+  argTypes: {
+    compact: { control: &#39;boolean&#39; },
+    showVersionBadge: { control: &#39;boolean&#39; },
+    hideSidebarApiKeysRow: { control: &#39;boolean&#39; },
+  },
+  render: ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+    &lt;WithMockSession&gt;
+      &lt;div style={{ maxWidth: 360 }}&gt;
+        &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+      &lt;/div&gt;
+    &lt;/WithMockSession&gt;
+  ),
+};
+
+export const AppShellStory: StoryObj = {
+  name: &#39;AppShell (sessão mock)&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; (
+    &lt;WithMockSession&gt;
+      &lt;AppShell&gt;
+        &lt;div className=&quot;space-y-3&quot;&gt;
+          &lt;h1 className=&quot;text-2xl font-bold tracking-tight text-ink&quot;&gt;Conteúdo da página&lt;/h1&gt;
+          &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Sidebar, navegação mobile e painel de conta com mocks dedicados.&lt;/p&gt;
+        &lt;/div&gt;
+      &lt;/AppShell&gt;
+    &lt;/WithMockSession&gt;
+  ),
+};
+
+function dayAt(offsetDays: number, hour: number): Date {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  date.setHours(hour, 0, 0, 0);
+  return date;
+}
+
+const EVENTS: CalendarEvent[] = [
+  { id: &#39;evt-1&#39;, title: &#39;Vídeo da manhã&#39;, start: dayAt(0, 10), end: dayAt(0, 11) },
+  { id: &#39;evt-2&#39;, title: &#39;Revisão com Ana&#39;, start: dayAt(2, 14), end: dayAt(2, 15) },
+  { id: &#39;evt-3&#39;, title: &#39;Post agendado&#39;, start: dayAt(5, 9), end: dayAt(5, 10) },
+];
+
+export const CalendarMonth: StoryObj = {
+  name: &#39;Calendar provider + MonthView&#39;,
+  parameters: { layout: &#39;padded&#39; },
+  render: () =&gt; (
+    &lt;CalendarProvider events={EVENTS} view=&quot;month&quot; date={new Date()} locale={ptBR} hourCycle={24} createEvent={() =&gt; null}&gt;
+      &lt;MonthView showEventPopover={false} /&gt;
+    &lt;/CalendarProvider&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { AccountPanel } from '@/components/ui/account-panel';
+import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
+import ApiKeysSection from '@/components/ui/api-keys-section';
+import ApiKeysTable from '@/components/ui/api-keys-table';
+import { AppShell } from '@/components/ui/app-shell';
+import { CalendarProvider } from '@/components/calendar-provider';
+import { MonthView } from '@/components/month-view';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeysSection (API mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeysSectionStory = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;ApiKeysSection onKeyCreated={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeysTable</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeysTableStory = () =&gt; (
+  &lt;div style={{ maxWidth: 720 }}&gt;
+    &lt;ApiKeysTable keys={KEYS} personas={PERSONAS} busy={false} onEdit={() =&gt; undefined} onRevoke={() =&gt; undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeyPermissionsForm</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PermissionsForm = ({ mode, pending, failed }) =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;ApiKeyPermissionsForm
+      mode={mode}
+      personas={PERSONAS}
+      personasLoading={false}
+      personasLoadFailed={false}
+      initialName={mode === &#39;edit&#39; ? &#39;Deploy&#39; : &#39;&#39;}
+      initialPersonaIds={mode === &#39;edit&#39; ? [&#39;persona-ana&#39;] : []}
+      pending={pending}
+      failed={failed}
+      onSubmit={() =&gt; undefined}
+      onCancel={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountPanel (sessão mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountPanelStory = ({ compact, showVersionBadge, hideSidebarApiKeysRow }) =&gt; (
+  &lt;WithMockSession&gt;
+    &lt;div style={{ maxWidth: 360 }}&gt;
+      &lt;AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} /&gt;
+    &lt;/div&gt;
+  &lt;/WithMockSession&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AppShell (sessão mock)</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AppShellStory = () =&gt; (
+  &lt;WithMockSession&gt;
+    &lt;AppShell&gt;
+      &lt;div className=&quot;space-y-3&quot;&gt;
+        &lt;h1 className=&quot;text-2xl font-bold tracking-tight text-ink&quot;&gt;Conteúdo da página&lt;/h1&gt;
+        &lt;p className=&quot;text-sm text-muted-text&quot;&gt;Sidebar, navegação mobile e painel de conta com mocks dedicados.&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/AppShell&gt;
+  &lt;/WithMockSession&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Calendar provider + MonthView</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CalendarMonth = () =&gt; (
+  &lt;CalendarProvider events={EVENTS} view=&quot;month&quot; date={new Date()} locale={ptBR} hourCycle={24} createEvent={() =&gt; null}&gt;
+    &lt;MonthView showEventPopover={false} /&gt;
+  &lt;/CalendarProvider&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Components">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Components</h2>
+      <div class="badges">
+        <label for="c-error-1-components-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-1-components-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-1-components-stories" class="badge ok as-toggle">9 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/components.stories.tsx">components · ./stories/components.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-1-components-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-1-components-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-1-components-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/components.stories.tsx: (15:0)
+&gt; 15 | const meta = {
+     | ^
+
+./stories/components.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import AccountCard from &#39;@/components/account-card&#39;;
+import { CalendarLoadingBar } from &#39;@/components/calendar-loading-bar&#39;;
+import PersonaAvatar from &#39;@/components/persona-avatar&#39;;
+import { ProviderIcon } from &#39;@/components/provider-icon&#39;;
+import SiteFooter from &#39;@/components/site-footer&#39;;
+import ThemeSwitcher from &#39;@/components/theme-switcher&#39;;
+import { BackToPosts } from &#39;@/components/ui/back-to-posts&#39;;
+import DocArticle from &#39;@/components/ui/doc-article&#39;;
+import { LocaleSwitcher } from &#39;@/components/ui/locale-switcher&#39;;
+import { ACCOUNT_PROVIDERS, PUBLIC_PROVIDERS, SOCIAL_PROVIDERS, type AccountProvider } from &#39;@/lib/contracts/providers&#39;;
+import type { DocPage } from &#39;@/lib/docs/types&#39;;
+
+const meta = {
+  title: &#39;Components&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const ProviderIcons: StoryObj = {
+  name: &#39;ProviderIcon&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
+      {SOCIAL_PROVIDERS.map((provider) =&gt; (
+        &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
+          &lt;ProviderIcon provider={provider} /&gt;
+          &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
+        &lt;/div&gt;
+      ))}
+    &lt;/div&gt;
+  ),
+};
+
+type PersonaAvatarArgs = { name: string; size: number };
+export const PersonaAvatarStory: StoryObj&lt;PersonaAvatarArgs&gt; = {
+  name: &#39;PersonaAvatar&#39;,
+  args: { name: &#39;Ana Criadora&#39;, size: 48 },
+  argTypes: {
+    name: { control: &#39;text&#39; },
+    size: { control: { type: &#39;number&#39;, min: 24, max: 120, step: 4 } },
+  },
+  render: ({ name, size }) =&gt; (
+    &lt;div className=&quot;flex items-end gap-3&quot;&gt;
+      &lt;PersonaAvatar name={name} size={size} /&gt;
+      &lt;PersonaAvatar name={name} size={32} /&gt;
+      &lt;PersonaAvatar name=&quot;&quot; size={32} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const CalendarLoadingBarStory: StoryObj = {
+  name: &#39;CalendarLoadingBar&#39;,
+  render: () =&gt; &lt;CalendarLoadingBar /&gt;,
+};
+
+export const ThemeSwitcherStory: StoryObj = {
+  name: &#39;ThemeSwitcher&#39;,
+  render: () =&gt; &lt;ThemeSwitcher /&gt;,
+};
+
+export const SiteFooterStory: StoryObj = {
+  name: &#39;SiteFooter&#39;,
+  parameters: { layout: &#39;fullscreen&#39; },
+  render: () =&gt; &lt;SiteFooter /&gt;,
+};
+
+export const LocaleSwitcherStory: StoryObj = {
+  name: &#39;LocaleSwitcher&#39;,
+  render: () =&gt; &lt;LocaleSwitcher /&gt;,
+};
+
+export const BackToPostsStory: StoryObj = {
+  name: &#39;BackToPosts&#39;,
+  render: () =&gt; &lt;BackToPosts label=&quot;Voltar para posts&quot; /&gt;,
+};
+
+type AccountCardArgs = { name: string; type: AccountProvider; selected: boolean; error: boolean };
+export const AccountCardStory: StoryObj&lt;AccountCardArgs&gt; = {
+  name: &#39;AccountCard&#39;,
+  args: { name: &#39;Meu Canal&#39;, type: &#39;youtube&#39;, selected: false, error: false },
+  argTypes: {
+    name: { control: &#39;text&#39; },
+    type: { control: &#39;select&#39;, options: [...ACCOUNT_PROVIDERS] },
+    selected: { control: &#39;boolean&#39; },
+    error: { control: &#39;boolean&#39; },
+  },
+  render: ({ name, type, selected, error }) =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;AccountCard
+        type={type}
+        name={name}
+        selected={selected}
+        error={error}
+        showDisconnect
+        onSelect={() =&gt; undefined}
+        onDisconnect={() =&gt; undefined}
+        onReconnect={() =&gt; undefined}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const ALL_BLOCKS: DocPage = {
+  section: &#39;docs&#39;,
+  slug: &#39;exemplo&#39;,
+  title: { pt: &#39;Título localizado&#39;, en: &#39;Localized title&#39; },
+  description: { pt: &#39;Descrição localizada.&#39;, en: &#39;Localized description.&#39; },
+  updatedAt: &#39;2026-12-17&#39;,
+  contentHash: &#39;demo&#39;,
+  blocks: [
+    { kind: &#39;heading&#39;, level: 2, text: { pt: &#39;Seção dois&#39;, en: &#39;Section two&#39; } },
+    { kind: &#39;paragraph&#39;, text: { pt: &#39;Parágrafo em português.&#39;, en: &#39;Paragraph in English.&#39; } },
+    { kind: &#39;heading&#39;, level: 3, text: { en: &#39;Section three&#39; } },
+    { kind: &#39;list&#39;, items: [{ en: &#39;First item&#39; }, { pt: &#39;Segundo item&#39;, en: &#39;Second item&#39; }] },
+    { kind: &#39;code&#39;, language: &#39;bash&#39;, code: &#39;pnpm storybook:web&#39; },
+    { kind: &#39;link&#39;, href: { en: &#39;/docs/mcp&#39; }, text: { en: &#39;Internal link&#39; } },
+    { kind: &#39;link&#39;, href: { en: &#39;https://example.com/docs&#39; }, text: { en: &#39;External link&#39; } },
+    { kind: &#39;providerList&#39;, providers: PUBLIC_PROVIDERS },
+    { kind: &#39;toolList&#39; },
+  ],
+};
+
+type ArticleArgs = { locale: &#39;pt&#39; | &#39;en&#39; };
+export const DocArticleStory: StoryObj&lt;ArticleArgs&gt; = {
+  name: &#39;DocArticle&#39;,
+  args: { locale: &#39;pt&#39; },
+  argTypes: { locale: { control: &#39;select&#39;, options: [&#39;pt&#39;, &#39;en&#39;] } },
+  render: ({ locale }) =&gt; (
+    &lt;div style={{ maxWidth: 768 }}&gt;
+      &lt;DocArticle page={ALL_BLOCKS} locale={locale} /&gt;
+    &lt;/div&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import AccountCard from '@/components/account-card';
+import { BackToPosts } from '@/components/ui/back-to-posts';
+import { CalendarLoadingBar } from '@/components/calendar-loading-bar';
+import DocArticle from '@/components/ui/doc-article';
+import { LocaleSwitcher } from '@/components/ui/locale-switcher';
+import PersonaAvatar from '@/components/persona-avatar';
+import { ProviderIcon } from '@/components/provider-icon';
+import SiteFooter from '@/components/site-footer';
+import ThemeSwitcher from '@/components/theme-switcher';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ProviderIcon</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ProviderIcons = () =&gt; (
+  &lt;div className=&quot;flex flex-wrap gap-4&quot;&gt;
+    {SOCIAL_PROVIDERS.map((provider) =&gt; (
+      &lt;div key={provider} className=&quot;flex flex-col items-center gap-1&quot;&gt;
+        &lt;ProviderIcon provider={provider} /&gt;
+        &lt;span className=&quot;text-[10px] text-muted-text&quot;&gt;{provider}&lt;/span&gt;
+      &lt;/div&gt;
+    ))}
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PersonaAvatar</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PersonaAvatarStory = ({ name, size }) =&gt; (
+  &lt;div className=&quot;flex items-end gap-3&quot;&gt;
+    &lt;PersonaAvatar name={name} size={size} /&gt;
+    &lt;PersonaAvatar name={name} size={32} /&gt;
+    &lt;PersonaAvatar name=&quot;&quot; size={32} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">CalendarLoadingBar</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CalendarLoadingBarStory = () =&gt; &lt;CalendarLoadingBar /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ThemeSwitcher</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ThemeSwitcherStory = () =&gt; &lt;ThemeSwitcher /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SiteFooter</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SiteFooterStory = () =&gt; &lt;SiteFooter /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">LocaleSwitcher</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const LocaleSwitcherStory = () =&gt; &lt;LocaleSwitcher /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">BackToPosts</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const BackToPostsStory = () =&gt; &lt;BackToPosts label=&quot;Voltar para posts&quot; /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AccountCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AccountCardStory = ({ name, type, selected, error }) =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;AccountCard
+      type={type}
+      name={name}
+      selected={selected}
+      error={error}
+      showDisconnect
+      onSelect={() =&gt; undefined}
+      onDisconnect={() =&gt; undefined}
+      onReconnect={() =&gt; undefined}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DocArticle</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DocArticleStory = ({ locale }) =&gt; (
+  &lt;div style={{ maxWidth: 768 }}&gt;
+    &lt;DocArticle page={ALL_BLOCKS} locale={locale} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Data">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Data</h2>
+      <div class="badges">
+        <label for="c-error-2-ui-data-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-2-ui-data-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-2-ui-data-stories" class="badge ok as-toggle">13 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/ui-data.stories.tsx">ui-data · ./stories/ui-data.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-2-ui-data-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-2-ui-data-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-2-ui-data-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/ui-data.stories.tsx: (18:0)
+&gt; 18 | const meta = {
+     | ^
+
+./stories/ui-data.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+
+import AgentLogos from &#39;@/components/ui/agent-logos&#39;;
+import ApiKeyCreatedCard from &#39;@/components/ui/api-key-created-card&#39;;
+import AppLogo from &#39;@/components/ui/app-logo&#39;;
+import { BetaUsageCard } from &#39;@/components/ui/beta-usage-card&#39;;
+import { CommunityLinks } from &#39;@/components/ui/community-links&#39;;
+import { Dialog, DialogContent } from &#39;@/components/ui/dialog&#39;;
+import McpDocsSection from &#39;@/components/ui/mcp-docs-section&#39;;
+import { PricingContactCard } from &#39;@/components/ui/pricing-contact&#39;;
+import { RetentionCurveChart } from &#39;@/components/ui/retention-curve-chart&#39;;
+import { ScriptCard } from &#39;@/components/ui/script-card&#39;;
+import TextDiffView from &#39;@/components/ui/text-diff-view&#39;;
+import VersionBadge from &#39;@/components/ui/version-badge&#39;;
+import WhatsAppFloatingButton from &#39;@/components/ui/whatsapp-button&#39;;
+import type { VideoScript } from &#39;@/lib/contracts/video-scripts&#39;;
+
+const meta = {
+  title: &#39;UI/Data&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+const LINKS = {
+  whatsappUrl: &#39;https://wa.me/5511999999999&#39;,
+  discordUrl: &#39;https://discord.gg/exemplo&#39;,
+  githubUrl: &#39;https://github.com/Ryan-Carloso/post-engineer&#39;,
+};
+
+export const BetaUsageAdmitted: StoryObj = {
+  name: &#39;BetaUsageCard admitted&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 420 }}&gt;
+      &lt;BetaUsageCard
+        state={{ kind: &#39;admitted&#39;, published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}
+        {...LINKS}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const BetaUsageWaiting: StoryObj = {
+  name: &#39;BetaUsageCard waiting&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 420 }}&gt;
+      &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} {...LINKS} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const CommunityLinksStory: StoryObj = {
+  name: &#39;CommunityLinks&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 360 }}&gt;
+      &lt;CommunityLinks {...LINKS} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const AgentLogosStory: StoryObj = {
+  name: &#39;AgentLogos&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;space-y-4&quot;&gt;
+      &lt;AgentLogos agents={[&#39;claude&#39;, &#39;openai&#39;, &#39;opencode&#39;, &#39;cursor&#39;]} /&gt;
+      &lt;AgentLogos agents={[&#39;claude&#39;, &#39;cursor&#39;]} size=&quot;sm&quot; /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type AppLogoArgs = { size: number };
+export const AppLogoStory: StoryObj&lt;AppLogoArgs&gt; = {
+  name: &#39;AppLogo&#39;,
+  args: { size: 40 },
+  argTypes: { size: { control: { type: &#39;number&#39;, min: 16, max: 96, step: 4 } } },
+  render: ({ size }) =&gt; &lt;AppLogo size={size} /&gt;,
+};
+
+export const VersionBadgeStory: StoryObj = {
+  name: &#39;VersionBadge&#39;,
+  render: () =&gt; (
+    &lt;p className=&quot;text-sm&quot;&gt;
+      Post Engineer &lt;VersionBadge /&gt;
+    &lt;/p&gt;
+  ),
+};
+
+export const WhatsAppButtonStory: StoryObj = {
+  name: &#39;WhatsAppFloatingButton&#39;,
+  render: () =&gt; &lt;WhatsAppFloatingButton /&gt;,
+};
+
+export const PricingContactStory: StoryObj = {
+  name: &#39;PricingContactCard&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 480 }}&gt;
+      &lt;PricingContactCard /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const TextDiffStory: StoryObj = {
+  name: &#39;TextDiffView&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      &lt;TextDiffView
+        segments={[
+          { kind: &#39;same&#39;, text: &#39;Texto que continua igual. &#39; },
+          { kind: &#39;added&#39;, text: &#39;Adicionado.&#39; },
+          { kind: &#39;same&#39;, text: &#39; &#39; },
+          { kind: &#39;removed&#39;, text: &#39;Removido.&#39; },
+        ]}
+        summary=&quot;2 alterações&quot;
+        emptyLabel=&quot;Sem alterações&quot;
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const RetentionChartStory: StoryObj = {
+  name: &#39;RetentionCurveChart&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;RetentionCurveChart
+        points={[
+          { ratio: 0, audienceWatchRatio: 1, relativeRetentionPerformance: null },
+          { ratio: 0.25, audienceWatchRatio: 0.72, relativeRetentionPerformance: 0.8 },
+          { ratio: 0.5, audienceWatchRatio: 0.54, relativeRetentionPerformance: 0.61 },
+          { ratio: 0.75, audienceWatchRatio: 0.41, relativeRetentionPerformance: 0.5 },
+          { ratio: 1, audienceWatchRatio: 0.33, relativeRetentionPerformance: 0.42 },
+        ]}
+        watchingLabel=&quot;Assistindo&quot;
+        relativeLabel=&quot;Relativo ao típico&quot;
+        axisLabel={(value) =&gt; `${Math.round(value)}%`}
+        dropMarker={{ atRatio: 0.18, label: &#39;Queda&#39; }}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+const SCRIPT: VideoScript = {
+  id: &#39;00000000-0000-4000-8000-000000000001&#39;,
+  personaId: &#39;00000000-0000-4000-8000-000000000002&#39;,
+  promptVersionId: null,
+  title: &#39;Rotina da manhã&#39;,
+  hook: &#39;Ninguém te conta isso&#39;,
+  body: &#39;Cena 1: cozinha, luz natural.&#39;,
+  scene: { outfit: { top: &#39;linho branco&#39; }, lighting: &#39;soft_daylight&#39;, framing: &#39;waist_up&#39; },
+  sources: [{ url: &#39;https://news.example.com/sono&#39;, title: &#39;Estudo do sono&#39;, excerpt: &#39;adultos dormindo sete horas relatam&#39; }],
+  sourcesVerifiedAt: new Date(Date.now() - 60000).toISOString(),
+  status: &#39;ready&#39;,
+  releaseNote: null,
+  createdAt: new Date(Date.now() - 120000).toISOString(),
+  claimedAt: null,
+};
+
+export const ScriptCardStory: StoryObj = {
+  name: &#39;ScriptCard&#39;,
+  render: () =&gt; (
+    &lt;div style={{ maxWidth: 640 }}&gt;
+      &lt;ScriptCard
+        script={SCRIPT}
+        personaName=&quot;Ana&quot;
+        listen={{
+          languageOptions: [
+            { value: &#39;pt-BR&#39;, label: &#39;Português (Brasil)&#39; },
+            { value: &#39;en-US&#39;, label: &#39;English (US)&#39; },
+          ],
+          language: &#39;pt-BR&#39;,
+          speaking: false,
+          failed: false,
+          onLanguageChange: () =&gt; undefined,
+          onListen: () =&gt; undefined,
+          onStop: () =&gt; undefined,
+        }}
+      /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const ApiKeyCreatedStory: StoryObj = {
+  name: &#39;ApiKeyCreatedCard&#39;,
+  render: () =&gt; (
+    &lt;Dialog open&gt;
+      &lt;DialogContent&gt;
+        &lt;ApiKeyCreatedCard name=&quot;Deploy&quot; secret=&quot;pe_live_exemplo&quot; onDone={() =&gt; undefined} onCreateAnother={() =&gt; undefined} /&gt;
+      &lt;/DialogContent&gt;
+    &lt;/Dialog&gt;
+  ),
+};
+
+export const McpDocsStory: StoryObj = {
+  name: &#39;McpDocsSection&#39;,
+  render: () =&gt; &lt;McpDocsSection onPromptCopied={() =&gt; undefined} /&gt;,
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import AgentLogos from '@/components/ui/agent-logos';
+import ApiKeyCreatedCard from '@/components/ui/api-key-created-card';
+import AppLogo from '@/components/ui/app-logo';
+import { BetaUsageCard } from '@/components/ui/beta-usage-card';
+import { CommunityLinks } from '@/components/ui/community-links';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import McpDocsSection from '@/components/ui/mcp-docs-section';
+import { PricingContactCard } from '@/components/ui/pricing-contact';
+import { RetentionCurveChart } from '@/components/ui/retention-curve-chart';
+import { ScriptCard } from '@/components/ui/script-card';
+import TextDiffView from '@/components/ui/text-diff-view';
+import VersionBadge from '@/components/ui/version-badge';
+import WhatsAppFloatingButton from '@/components/ui/whatsapp-button';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">BetaUsageCard admitted</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const BetaUsageAdmitted = () =&gt; (
+  &lt;div style={{ maxWidth: 420 }}&gt;
+    &lt;BetaUsageCard
+      state={{ kind: &#39;admitted&#39;, published: 8, limit: 10, resetsAt: new Date(Date.now() + 86400000) }}
+      {...LINKS}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">BetaUsageCard waiting</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const BetaUsageWaiting = () =&gt; (
+  &lt;div style={{ maxWidth: 420 }}&gt;
+    &lt;BetaUsageCard state={{ kind: &#39;waiting&#39; }} {...LINKS} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">CommunityLinks</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CommunityLinksStory = () =&gt; (
+  &lt;div style={{ maxWidth: 360 }}&gt;
+    &lt;CommunityLinks {...LINKS} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AgentLogos</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AgentLogosStory = () =&gt; (
+  &lt;div className=&quot;space-y-4&quot;&gt;
+    &lt;AgentLogos agents={[&#39;claude&#39;, &#39;openai&#39;, &#39;opencode&#39;, &#39;cursor&#39;]} /&gt;
+    &lt;AgentLogos agents={[&#39;claude&#39;, &#39;cursor&#39;]} size=&quot;sm&quot; /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">AppLogo</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AppLogoStory = ({ size }) =&gt; &lt;AppLogo size={size} /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">VersionBadge</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const VersionBadgeStory = () =&gt; (
+  &lt;p className=&quot;text-sm&quot;&gt;
+    Post Engineer &lt;VersionBadge /&gt;
+  &lt;/p&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">WhatsAppFloatingButton</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const WhatsAppButtonStory = () =&gt; &lt;WhatsAppFloatingButton /&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PricingContactCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PricingContactStory = () =&gt; (
+  &lt;div style={{ maxWidth: 480 }}&gt;
+    &lt;PricingContactCard /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">TextDiffView</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const TextDiffStory = () =&gt; (
+  &lt;div style={{ maxWidth: 560 }}&gt;
+    &lt;TextDiffView
+      segments={[
+        { kind: &#39;same&#39;, text: &#39;Texto que continua igual. &#39; },
+        { kind: &#39;added&#39;, text: &#39;Adicionado.&#39; },
+        { kind: &#39;same&#39;, text: &#39; &#39; },
+        { kind: &#39;removed&#39;, text: &#39;Removido.&#39; },
+      ]}
+      summary=&quot;2 alterações&quot;
+      emptyLabel=&quot;Sem alterações&quot;
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">RetentionCurveChart</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const RetentionChartStory = () =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;RetentionCurveChart
+      points={[
+        { ratio: 0, audienceWatchRatio: 1, relativeRetentionPerformance: null },
+        { ratio: 0.25, audienceWatchRatio: 0.72, relativeRetentionPerformance: 0.8 },
+        { ratio: 0.5, audienceWatchRatio: 0.54, relativeRetentionPerformance: 0.61 },
+        { ratio: 0.75, audienceWatchRatio: 0.41, relativeRetentionPerformance: 0.5 },
+        { ratio: 1, audienceWatchRatio: 0.33, relativeRetentionPerformance: 0.42 },
+      ]}
+      watchingLabel=&quot;Assistindo&quot;
+      relativeLabel=&quot;Relativo ao típico&quot;
+      axisLabel={(value) =&gt; `${Math.round(value)}%`}
+      dropMarker={{ atRatio: 0.18, label: &#39;Queda&#39; }}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ScriptCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ScriptCardStory = () =&gt; (
+  &lt;div style={{ maxWidth: 640 }}&gt;
+    &lt;ScriptCard
+      script={SCRIPT}
+      personaName=&quot;Ana&quot;
+      listen={{
+        languageOptions: [
+          { value: &#39;pt-BR&#39;, label: &#39;Português (Brasil)&#39; },
+          { value: &#39;en-US&#39;, label: &#39;English (US)&#39; },
+        ],
+        language: &#39;pt-BR&#39;,
+        speaking: false,
+        failed: false,
+        onLanguageChange: () =&gt; undefined,
+        onListen: () =&gt; undefined,
+        onStop: () =&gt; undefined,
+      }}
+    /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ApiKeyCreatedCard</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ApiKeyCreatedStory = () =&gt; (
+  &lt;Dialog open&gt;
+    &lt;DialogContent&gt;
+      &lt;ApiKeyCreatedCard name=&quot;Deploy&quot; secret=&quot;pe_live_exemplo&quot; onDone={() =&gt; undefined} onCreateAnother={() =&gt; undefined} /&gt;
+    &lt;/DialogContent&gt;
+  &lt;/Dialog&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">McpDocsSection</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const McpDocsStory = () =&gt; &lt;McpDocsSection onPromptCopied={() =&gt; undefined} /&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Form">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Form</h2>
+      <div class="badges">
+        <label for="c-error-3-ui-form-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-3-ui-form-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-3-ui-form-stories" class="badge ok as-toggle">3 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/ui-form.stories.tsx">ui-form · ./stories/ui-form.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-3-ui-form-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-3-ui-form-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-3-ui-form-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/ui-form.stories.tsx: (10:0)
+&gt; 10 | const meta = {
+     | ^
+
+./stories/ui-form.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useState } from &#39;react&#39;;
+
+import { FieldLabel, InlineFieldError, SectionDivider } from &#39;@/components/ui/form-field&#39;;
+import { SelectField } from &#39;@/components/ui/select&#39;;
+import { Separator } from &#39;@/components/ui/separator&#39;;
+import { Switch } from &#39;@/components/ui/switch&#39;;
+import { Tabs, TabsList, TabsTrigger } from &#39;@/components/ui/tabs&#39;;
+
+const meta = {
+  title: &#39;UI/Form&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const FieldLabelAndSwitch: StoryObj = {
+  name: &#39;FieldLabel + Switch&#39;,
+  render: () =&gt; {
+    function SwitchDemo() {
+      const [on, setOn] = useState(true);
+      return (
+        &lt;div className=&quot;space-y-6&quot; style={{ maxWidth: 360 }}&gt;
+          &lt;div className=&quot;flex items-center justify-between gap-3&quot;&gt;
+            &lt;FieldLabel htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/FieldLabel&gt;
+            &lt;Switch id=&quot;demo-switch&quot; checked={on} onCheckedChange={setOn} aria-label=&quot;Publicar automaticamente&quot; /&gt;
+          &lt;/div&gt;
+          &lt;Separator /&gt;
+          &lt;SectionDivider label=&quot;Conta&quot; /&gt;
+          &lt;InlineFieldError message=&quot;Campo obrigatório&quot; /&gt;
+        &lt;/div&gt;
+      );
+    }
+    return &lt;SwitchDemo /&gt;;
+  },
+};
+
+export const Select: StoryObj = {
+  name: &#39;SelectField&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [value, setValue] = useState&lt;string | null&gt;(&#39;youtube&#39;);
+      return (
+        &lt;div style={{ maxWidth: 320 }}&gt;
+          &lt;SelectField
+            value={value}
+            onValueChange={setValue}
+            placeholder=&quot;Escolha a conta&quot;
+            aria-label=&quot;Conta&quot;
+            options={[
+              { value: &#39;youtube&#39;, label: &#39;YouTube — @canal&#39; },
+              { value: &#39;bluesky&#39;, label: &#39;Bluesky — @conta.bsky.social&#39; },
+              { value: &#39;linkedin&#39;, label: &#39;LinkedIn desativado&#39;, disabled: true },
+            ]}
+          /&gt;
+        &lt;/div&gt;
+      );
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const TabsStory: StoryObj = {
+  name: &#39;Tabs&#39;,
+  render: () =&gt; (
+    &lt;Tabs defaultValue=&quot;posts&quot; style={{ maxWidth: 480 }}&gt;
+      &lt;TabsList&gt;
+        &lt;TabsTrigger value=&quot;posts&quot;&gt;Posts&lt;/TabsTrigger&gt;
+        &lt;TabsTrigger value=&quot;scripts&quot;&gt;Scripts&lt;/TabsTrigger&gt;
+        &lt;TabsTrigger value=&quot;review&quot;&gt;Revisão&lt;/TabsTrigger&gt;
+      &lt;/TabsList&gt;
+      &lt;p className=&quot;mt-3 text-sm text-muted-foreground&quot;&gt;Tabs sem painel: o conteúdo troca na página.&lt;/p&gt;
+    &lt;/Tabs&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
+import { SelectField } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">FieldLabel + Switch</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const FieldLabelAndSwitch = () =&gt; {
+  function SwitchDemo() {
+    const [on, setOn] = useState(true);
+    return (
+      &lt;div className=&quot;space-y-6&quot; style={{ maxWidth: 360 }}&gt;
+        &lt;div className=&quot;flex items-center justify-between gap-3&quot;&gt;
+          &lt;FieldLabel htmlFor=&quot;demo-switch&quot;&gt;Publicar automaticamente&lt;/FieldLabel&gt;
+          &lt;Switch id=&quot;demo-switch&quot; checked={on} onCheckedChange={setOn} aria-label=&quot;Publicar automaticamente&quot; /&gt;
+        &lt;/div&gt;
+        &lt;Separator /&gt;
+        &lt;SectionDivider label=&quot;Conta&quot; /&gt;
+        &lt;InlineFieldError message=&quot;Campo obrigatório&quot; /&gt;
+      &lt;/div&gt;
+    );
+  }
+  return &lt;SwitchDemo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SelectField</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const Select = () =&gt; {
+  function Demo() {
+    const [value, setValue] = useState&lt;string | null&gt;(&#39;youtube&#39;);
+    return (
+      &lt;div style={{ maxWidth: 320 }}&gt;
+        &lt;SelectField
+          value={value}
+          onValueChange={setValue}
+          placeholder=&quot;Escolha a conta&quot;
+          aria-label=&quot;Conta&quot;
+          options={[
+            { value: &#39;youtube&#39;, label: &#39;YouTube — @canal&#39; },
+            { value: &#39;bluesky&#39;, label: &#39;Bluesky — @conta.bsky.social&#39; },
+            { value: &#39;linkedin&#39;, label: &#39;LinkedIn desativado&#39;, disabled: true },
+          ]}
+        /&gt;
+      &lt;/div&gt;
+    );
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Tabs</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const TabsStory = () =&gt; (
+  &lt;Tabs defaultValue=&quot;posts&quot; style={{ maxWidth: 480 }}&gt;
+    &lt;TabsList&gt;
+      &lt;TabsTrigger value=&quot;posts&quot;&gt;Posts&lt;/TabsTrigger&gt;
+      &lt;TabsTrigger value=&quot;scripts&quot;&gt;Scripts&lt;/TabsTrigger&gt;
+      &lt;TabsTrigger value=&quot;review&quot;&gt;Revisão&lt;/TabsTrigger&gt;
+    &lt;/TabsList&gt;
+    &lt;p className=&quot;mt-3 text-sm text-muted-foreground&quot;&gt;Tabs sem painel: o conteúdo troca na página.&lt;/p&gt;
+  &lt;/Tabs&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Overlays">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Overlays</h2>
+      <div class="badges">
+        <label for="c-error-4-ui-overlays-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-4-ui-overlays-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-4-ui-overlays-stories" class="badge ok as-toggle">8 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/ui-overlays.stories.tsx">ui-overlays · ./stories/ui-overlays.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-4-ui-overlays-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-4-ui-overlays-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-4-ui-overlays-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/ui-overlays.stories.tsx: (22:0)
+&gt; 22 | const meta = {
+     | ^
+
+./stories/ui-overlays.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { useState } from &#39;react&#39;;
+
+import { Button } from &#39;@/components/ui/button&#39;;
+import { Calendar } from &#39;@/components/ui/calendar&#39;;
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from &#39;@/components/ui/command&#39;;
+import ConfirmDialog from &#39;@/components/ui/confirm-dialog&#39;;
+import { Dialog, DialogContent } from &#39;@/components/ui/dialog&#39;;
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from &#39;@/components/ui/dropdown-menu&#39;;
+import { Popover, PopoverContent, PopoverTrigger } from &#39;@/components/ui/popover&#39;;
+import { Sheet, SheetContent, SheetTrigger } from &#39;@/components/ui/sheet&#39;;
+import { SidePanel } from &#39;@/components/ui/side-panel&#39;;
+import { PanelDescription, PanelHeader, PanelTitle } from &#39;@/components/ui/panel&#39;;
+
+const meta = {
+  title: &#39;UI/Overlays&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+export const DialogStory: StoryObj = {
+  name: &#39;Dialog&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [open, setOpen] = useState(false);
+      return (
+        &lt;&gt;
+          &lt;Button variant=&quot;outline&quot; onClick={() =&gt; setOpen(true)}&gt;
+            Abrir dialog
+          &lt;/Button&gt;
+          &lt;Dialog open={open} onOpenChange={setOpen}&gt;
+            &lt;DialogContent&gt;
+              &lt;PanelHeader&gt;
+                &lt;PanelTitle&gt;Confirmar ação&lt;/PanelTitle&gt;
+                &lt;PanelDescription&gt;Descrição do dialog em muted-foreground.&lt;/PanelDescription&gt;
+              &lt;/PanelHeader&gt;
+              &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do dialog.&lt;/p&gt;
+            &lt;/DialogContent&gt;
+          &lt;/Dialog&gt;
+        &lt;/&gt;
+      );
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const PopoverStory: StoryObj = {
+  name: &#39;Popover&#39;,
+  render: () =&gt; (
+    &lt;Popover&gt;
+      &lt;PopoverTrigger asChild&gt;
+        &lt;Button variant=&quot;outline&quot;&gt;Abrir popover&lt;/Button&gt;
+      &lt;/PopoverTrigger&gt;
+      &lt;PopoverContent&gt;
+        &lt;p className=&quot;text-sm font-medium&quot;&gt;Popover&lt;/p&gt;
+        &lt;p className=&quot;mt-1 text-sm text-muted-foreground&quot;&gt;Conteúdo curto ancorado no gatilho.&lt;/p&gt;
+      &lt;/PopoverContent&gt;
+    &lt;/Popover&gt;
+  ),
+};
+
+export const SheetStory: StoryObj = {
+  name: &#39;Sheet&#39;,
+  render: () =&gt; (
+    &lt;Sheet&gt;
+      &lt;SheetTrigger asChild&gt;
+        &lt;Button variant=&quot;outline&quot;&gt;Abrir sheet&lt;/Button&gt;
+      &lt;/SheetTrigger&gt;
+      &lt;SheetContent&gt;
+        &lt;PanelHeader&gt;
+          &lt;PanelTitle&gt;Sheet&lt;/PanelTitle&gt;
+          &lt;PanelDescription&gt;Painel lateral do sheet.&lt;/PanelDescription&gt;
+        &lt;/PanelHeader&gt;
+        &lt;p className=&quot;px-4 text-sm&quot;&gt;Conteúdo do sheet.&lt;/p&gt;
+      &lt;/SheetContent&gt;
+    &lt;/Sheet&gt;
+  ),
+};
+
+export const DropdownStory: StoryObj = {
+  name: &#39;DropdownMenu&#39;,
+  render: () =&gt; (
+    &lt;DropdownMenu&gt;
+      &lt;DropdownTrigger /&gt;
+      &lt;DropdownMenuContent&gt;
+        &lt;DropdownMenuLabel&gt;Conta&lt;/DropdownMenuLabel&gt;
+        &lt;DropdownMenuSeparator /&gt;
+        &lt;DropdownMenuItem&gt;Editar&lt;/DropdownMenuItem&gt;
+        &lt;DropdownMenuItem&gt;Duplicar&lt;/DropdownMenuItem&gt;
+        &lt;DropdownMenuItem&gt;Excluir&lt;/DropdownMenuItem&gt;
+      &lt;/DropdownMenuContent&gt;
+    &lt;/DropdownMenu&gt;
+  ),
+};
+
+function DropdownTrigger() {
+  return (
+    &lt;DropdownMenuTrigger asChild&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Abrir menu&lt;/Button&gt;
+    &lt;/DropdownMenuTrigger&gt;
+  );
+}
+
+export const ConfirmDialogStory: StoryObj = {
+  name: &#39;ConfirmDialog&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [open, setOpen] = useState(false);
+      return (
+        &lt;&gt;
+          &lt;Button variant=&quot;destructive&quot; onClick={() =&gt; setOpen(true)}&gt;
+            Excluir persona
+          &lt;/Button&gt;
+          &lt;ConfirmDialog
+            open={open}
+            onClose={() =&gt; setOpen(false)}
+            onConfirm={() =&gt; setOpen(false)}
+            title=&quot;Excluir persona?&quot;
+            body=&quot;Esta ação não pode ser desfeita.&quot;
+            tone=&quot;destructive&quot;
+            cancelLabel=&quot;Cancelar&quot;
+            confirmLabel=&quot;Excluir&quot;
+          /&gt;
+        &lt;/&gt;
+      );
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const SidePanelStory: StoryObj = {
+  name: &#39;SidePanel&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [open, setOpen] = useState(false);
+      return (
+        &lt;&gt;
+          &lt;Button variant=&quot;outline&quot; onClick={() =&gt; setOpen(true)}&gt;
+            Abrir painel
+          &lt;/Button&gt;
+          &lt;SidePanel open={open} onClose={() =&gt; setOpen(false)} title=&quot;Detalhes&quot; closeLabel=&quot;Fechar&quot;&gt;
+            &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do painel lateral.&lt;/p&gt;
+          &lt;/SidePanel&gt;
+        &lt;/&gt;
+      );
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const CalendarStory: StoryObj = {
+  name: &#39;Calendar&#39;,
+  render: () =&gt; {
+    function Demo() {
+      const [selected, setSelected] = useState&lt;Date | undefined&gt;(new Date());
+      return &lt;Calendar mode=&quot;single&quot; selected={selected} onSelect={setSelected} /&gt;;
+    }
+    return &lt;Demo /&gt;;
+  },
+};
+
+export const CommandStory: StoryObj = {
+  name: &#39;Command&#39;,
+  render: () =&gt; (
+    &lt;Command style={{ maxWidth: 420 }}&gt;
+      &lt;CommandInput placeholder=&quot;Buscar comando...&quot; /&gt;
+      &lt;CommandList&gt;
+        &lt;CommandEmpty&gt;Nenhum comando encontrado.&lt;/CommandEmpty&gt;
+        &lt;CommandGroup heading=&quot;Posts&quot;&gt;
+          &lt;CommandItem&gt;Novo post&lt;/CommandItem&gt;
+          &lt;CommandItem&gt;Agendar&lt;/CommandItem&gt;
+        &lt;/CommandGroup&gt;
+      &lt;/CommandList&gt;
+    &lt;/Command&gt;
+  ),
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { SidePanel } from '@/components/ui/side-panel';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Dialog</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DialogStory = () =&gt; {
+  function Demo() {
+    const [open, setOpen] = useState(false);
+    return (
+      &lt;&gt;
+        &lt;Button variant=&quot;outline&quot; onClick={() =&gt; setOpen(true)}&gt;
+          Abrir dialog
+        &lt;/Button&gt;
+        &lt;Dialog open={open} onOpenChange={setOpen}&gt;
+          &lt;DialogContent&gt;
+            &lt;PanelHeader&gt;
+              &lt;PanelTitle&gt;Confirmar ação&lt;/PanelTitle&gt;
+              &lt;PanelDescription&gt;Descrição do dialog em muted-foreground.&lt;/PanelDescription&gt;
+            &lt;/PanelHeader&gt;
+            &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do dialog.&lt;/p&gt;
+          &lt;/DialogContent&gt;
+        &lt;/Dialog&gt;
+      &lt;/&gt;
+    );
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Popover</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PopoverStory = () =&gt; (
+  &lt;Popover&gt;
+    &lt;PopoverTrigger asChild&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Abrir popover&lt;/Button&gt;
+    &lt;/PopoverTrigger&gt;
+    &lt;PopoverContent&gt;
+      &lt;p className=&quot;text-sm font-medium&quot;&gt;Popover&lt;/p&gt;
+      &lt;p className=&quot;mt-1 text-sm text-muted-foreground&quot;&gt;Conteúdo curto ancorado no gatilho.&lt;/p&gt;
+    &lt;/PopoverContent&gt;
+  &lt;/Popover&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Sheet</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SheetStory = () =&gt; (
+  &lt;Sheet&gt;
+    &lt;SheetTrigger asChild&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Abrir sheet&lt;/Button&gt;
+    &lt;/SheetTrigger&gt;
+    &lt;SheetContent&gt;
+      &lt;PanelHeader&gt;
+        &lt;PanelTitle&gt;Sheet&lt;/PanelTitle&gt;
+        &lt;PanelDescription&gt;Painel lateral do sheet.&lt;/PanelDescription&gt;
+      &lt;/PanelHeader&gt;
+      &lt;p className=&quot;px-4 text-sm&quot;&gt;Conteúdo do sheet.&lt;/p&gt;
+    &lt;/SheetContent&gt;
+  &lt;/Sheet&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">DropdownMenu</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const DropdownStory = () =&gt; (
+  &lt;DropdownMenu&gt;
+    &lt;DropdownTrigger /&gt;
+    &lt;DropdownMenuContent&gt;
+      &lt;DropdownMenuLabel&gt;Conta&lt;/DropdownMenuLabel&gt;
+      &lt;DropdownMenuSeparator /&gt;
+      &lt;DropdownMenuItem&gt;Editar&lt;/DropdownMenuItem&gt;
+      &lt;DropdownMenuItem&gt;Duplicar&lt;/DropdownMenuItem&gt;
+      &lt;DropdownMenuItem&gt;Excluir&lt;/DropdownMenuItem&gt;
+    &lt;/DropdownMenuContent&gt;
+  &lt;/DropdownMenu&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ConfirmDialog</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ConfirmDialogStory = () =&gt; {
+  function Demo() {
+    const [open, setOpen] = useState(false);
+    return (
+      &lt;&gt;
+        &lt;Button variant=&quot;destructive&quot; onClick={() =&gt; setOpen(true)}&gt;
+          Excluir persona
+        &lt;/Button&gt;
+        &lt;ConfirmDialog
+          open={open}
+          onClose={() =&gt; setOpen(false)}
+          onConfirm={() =&gt; setOpen(false)}
+          title=&quot;Excluir persona?&quot;
+          body=&quot;Esta ação não pode ser desfeita.&quot;
+          tone=&quot;destructive&quot;
+          cancelLabel=&quot;Cancelar&quot;
+          confirmLabel=&quot;Excluir&quot;
+        /&gt;
+      &lt;/&gt;
+    );
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SidePanel</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const SidePanelStory = () =&gt; {
+  function Demo() {
+    const [open, setOpen] = useState(false);
+    return (
+      &lt;&gt;
+        &lt;Button variant=&quot;outline&quot; onClick={() =&gt; setOpen(true)}&gt;
+          Abrir painel
+        &lt;/Button&gt;
+        &lt;SidePanel open={open} onClose={() =&gt; setOpen(false)} title=&quot;Detalhes&quot; closeLabel=&quot;Fechar&quot;&gt;
+          &lt;p className=&quot;text-sm&quot;&gt;Conteúdo do painel lateral.&lt;/p&gt;
+        &lt;/SidePanel&gt;
+      &lt;/&gt;
+    );
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Calendar</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CalendarStory = () =&gt; {
+  function Demo() {
+    const [selected, setSelected] = useState&lt;Date | undefined&gt;(new Date());
+    return &lt;Calendar mode=&quot;single&quot; selected={selected} onSelect={setSelected} /&gt;;
+  }
+  return &lt;Demo /&gt;;
+};</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Command</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CommandStory = () =&gt; (
+  &lt;Command style={{ maxWidth: 420 }}&gt;
+    &lt;CommandInput placeholder=&quot;Buscar comando...&quot; /&gt;
+    &lt;CommandList&gt;
+      &lt;CommandEmpty&gt;Nenhum comando encontrado.&lt;/CommandEmpty&gt;
+      &lt;CommandGroup heading=&quot;Posts&quot;&gt;
+        &lt;CommandItem&gt;Novo post&lt;/CommandItem&gt;
+        &lt;CommandItem&gt;Agendar&lt;/CommandItem&gt;
+      &lt;/CommandGroup&gt;
+    &lt;/CommandList&gt;
+  &lt;/Command&gt;
+);</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article>
+<article
+  
+  class="card 
+  has-error
+  has-info
+  no-story-error
+  no-story-warning
+  
+  no-doc-error"
+  role="listitem"
+  aria-label="Primitives">
+  <div class="head">
+    <div class="title">
+      <h2><span class="status-dot dot-err"></span> Primitives</h2>
+      <div class="badges">
+        <label for="c-error-5-ui-primitives-err" class="badge err as-toggle">API error</label>
+        <label for="c-error-5-ui-primitives-info" class="badge info as-toggle">1 info</label>
+        <label for="c-error-5-ui-primitives-stories" class="badge ok as-toggle">10 stories</label>
+        
+        
+      </div>
+    </div>
+    <div class="meta" title="./stories/ui-primitives.stories.tsx">ui-primitives · ./stories/ui-primitives.stories.tsx</div>
+    
+    
+    
+  </div>
+
+  <!-- ⬇️ Hidden toggles must be siblings BEFORE .panels -->
+  <input id="c-error-5-ui-primitives-err" class="tg tg-err" type="checkbox" hidden />
+  <input id="c-error-5-ui-primitives-info" class="tg tg-info" type="checkbox" hidden />
+  <input id="c-error-5-ui-primitives-stories" class="tg tg-stories" type="checkbox" hidden />
+  
+  
+  
+
+  <div class="panels">
+    
+        <div class="panel panel-err">
+          
+    <div class="note err">
+      <div class="note-title">API error</div>
+      <div class="note-body"><pre><code>We could not detect the component from your story file. Specify meta.component.
+stories/ui-primitives.stories.tsx: (15:0)
+&gt; 15 | const meta = {
+     | ^
+
+./stories/ui-primitives.stories.tsx:
+import type { Meta, StoryObj } from &#39;@storybook/react-vite&#39;;
+import { Inbox } from &#39;lucide-react&#39;;
+import { useState } from &#39;react&#39;;
+
+import { Avatar, AvatarFallback, AvatarImage } from &#39;@/components/ui/avatar&#39;;
+import { Badge } from &#39;@/components/ui/badge&#39;;
+import { Button } from &#39;@/components/ui/button&#39;;
+import { Card } from &#39;@/components/ui/card&#39;;
+import { EmptyState } from &#39;@/components/ui/empty-state&#39;;
+import { Note, type NoteSize, type NoteTone } from &#39;@/components/ui/note&#39;;
+import { PageHeader } from &#39;@/components/ui/page-header&#39;;
+import { StatTile } from &#39;@/components/ui/stat-tile&#39;;
+import { ThemeToggle, type ThemeChoice } from &#39;@/components/ui/theme-toggle&#39;;
+
+const meta = {
+  title: &#39;UI/Primitives&#39;,
+  parameters: { layout: &#39;padded&#39; },
+} satisfies Meta;
+
+export default meta;
+
+type ButtonArgs = {
+  label: string;
+  variant: &#39;default&#39; | &#39;destructive&#39; | &#39;outline&#39; | &#39;secondary&#39; | &#39;ghost&#39; | &#39;link&#39;;
+  size: &#39;default&#39; | &#39;sm&#39; | &#39;lg&#39; | &#39;icon&#39;;
+  disabled: boolean;
+};
+export const ButtonStory: StoryObj&lt;ButtonArgs&gt; = {
+  name: &#39;Button&#39;,
+  args: { label: &#39;Agendar post&#39;, variant: &#39;default&#39;, size: &#39;default&#39;, disabled: false },
+  argTypes: {
+    label: { control: &#39;text&#39; },
+    variant: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;destructive&#39;, &#39;outline&#39;, &#39;secondary&#39;, &#39;ghost&#39;, &#39;link&#39;] },
+    size: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;sm&#39;, &#39;lg&#39;, &#39;icon&#39;] },
+    disabled: { control: &#39;boolean&#39; },
+  },
+  render: ({ label, variant, size, disabled }) =&gt; (
+    &lt;Button variant={variant} size={size} disabled={disabled}&gt;
+      {label}
+    &lt;/Button&gt;
+  ),
+};
+
+export const ButtonVariants: StoryObj = {
+  name: &#39;Button variants&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;flex flex-wrap items-center gap-3&quot;&gt;
+      &lt;Button&gt;Default&lt;/Button&gt;
+      &lt;Button variant=&quot;destructive&quot;&gt;Destructive&lt;/Button&gt;
+      &lt;Button variant=&quot;outline&quot;&gt;Outline&lt;/Button&gt;
+      &lt;Button variant=&quot;secondary&quot;&gt;Secondary&lt;/Button&gt;
+      &lt;Button variant=&quot;ghost&quot;&gt;Ghost&lt;/Button&gt;
+      &lt;Button variant=&quot;link&quot;&gt;Link&lt;/Button&gt;
+      &lt;Button disabled&gt;Disabled&lt;/Button&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type BadgeArgs = {label: string; variant: &#39;default&#39; | &#39;secondary&#39; | &#39;destructive&#39; | &#39;outline&#39; | &#39;success&#39; | &#39;warning&#39; | &#39;danger&#39; | &#39;brand&#39; | &#39;info&#39; | &#39;accent&#39; | &#39;muted&#39; | &#39;dark&#39;};
+export const BadgeStory: StoryObj&lt;BadgeArgs&gt; = {
+  name: &#39;Badge&#39;,
+  args: { label: &#39;Beta&#39;, variant: &#39;default&#39; },
+  argTypes: {
+    label: { control: &#39;text&#39; },
+    variant: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;secondary&#39;, &#39;destructive&#39;, &#39;outline&#39;, &#39;success&#39;, &#39;warning&#39;, &#39;danger&#39;, &#39;brand&#39;, &#39;info&#39;, &#39;accent&#39;, &#39;muted&#39;, &#39;dark&#39;] },
+  },
+  render: ({ label, variant }) =&gt; &lt;Badge variant={variant}&gt;{label}&lt;/Badge&gt;,
+};
+
+export const CardStory: StoryObj = {
+  name: &#39;Card&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;flex max-w-md flex-col gap-4&quot;&gt;
+      &lt;Card as=&quot;section&quot; className=&quot;space-y-1.5&quot;&gt;
+        &lt;h3 className=&quot;text-2xl leading-none font-semibold tracking-tight&quot;&gt;Persona&lt;/h3&gt;
+        &lt;p className=&quot;text-sm text-muted-foreground&quot;&gt;Descrição do card em muted-foreground.&lt;/p&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Conteúdo&lt;/p&gt;
+        &lt;Button size=&quot;sm&quot;&gt;Ação&lt;/Button&gt;
+      &lt;/Card&gt;
+      &lt;Card padding=&quot;sm&quot;&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Padding sm&lt;/p&gt;
+      &lt;/Card&gt;
+      &lt;Card padding=&quot;lg&quot;&gt;
+        &lt;p className=&quot;text-sm&quot;&gt;Padding lg&lt;/p&gt;
+      &lt;/Card&gt;
+      &lt;Card variant=&quot;clipped&quot; padding=&quot;none&quot;&gt;
+        &lt;p className=&quot;p-4 text-sm&quot;&gt;Clipped, sem padding&lt;/p&gt;
+      &lt;/Card&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const AvatarStory: StoryObj = {
+  name: &#39;Avatar&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;flex items-center gap-3&quot;&gt;
+      &lt;Avatar&gt;
+        &lt;AvatarImage src=&quot;https://avatars.githubusercontent.com/u/1?v=4&quot; alt=&quot;Usuário&quot; /&gt;
+        &lt;AvatarFallback&gt;PE&lt;/AvatarFallback&gt;
+      &lt;/Avatar&gt;
+      &lt;Avatar&gt;
+        &lt;AvatarFallback&gt;AN&lt;/AvatarFallback&gt;
+      &lt;/Avatar&gt;
+    &lt;/div&gt;
+  ),
+};
+
+type StatTileArgs = { label: string; value: string; hint: string; withSeries: boolean };
+export const StatTileStory: StoryObj&lt;StatTileArgs&gt; = {
+  name: &#39;StatTile&#39;,
+  args: { label: &#39;Posts publicados&#39;, value: &#39;128&#39;, hint: &#39;últimos 30 dias&#39;, withSeries: false },
+  argTypes: {
+    label: { control: &#39;text&#39; },
+    value: { control: &#39;text&#39; },
+    hint: { control: &#39;text&#39; },
+    withSeries: { control: &#39;boolean&#39; },
+  },
+  render: ({ label, value, hint, withSeries }) =&gt; (
+    &lt;div style={{ maxWidth: 280 }}&gt;
+      &lt;StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} /&gt;
+    &lt;/div&gt;
+  ),
+};
+
+export const EmptyStateStory: StoryObj = {
+  name: &#39;EmptyState&#39;,
+  render: () =&gt; (
+    &lt;EmptyState
+      icon={Inbox}
+      title=&quot;Nenhum post ainda&quot;
+      description=&quot;Quando você agendar o primeiro post, ele aparece aqui.&quot;
+      action={&lt;Button size=&quot;sm&quot;&gt;Novo post&lt;/Button&gt;}
+    /&gt;
+  ),
+};
+
+type NoteArgs = { title: string; message: string; tone: NoteTone; size: NoteSize; dismissible: boolean };
+export const NoteStory: StoryObj&lt;NoteArgs&gt; = {
+  name: &#39;Note&#39;,
+  args: { title: &#39;Aviso&#39;, message: &#39;Texto da nota.&#39;, tone: &#39;warning&#39;, size: &#39;default&#39;, dismissible: true },
+  argTypes: {
+    title: { control: &#39;text&#39; },
+    message: { control: &#39;text&#39; },
+    tone: { control: &#39;select&#39;, options: [&#39;warning&#39;, &#39;info&#39;] },
+    size: { control: &#39;select&#39;, options: [&#39;default&#39;, &#39;compact&#39;] },
+    dismissible: { control: &#39;boolean&#39; },
+  },
+  render: (args) =&gt; &lt;NoteDemo {...args} /&gt;,
+};
+
+function NoteDemo({ title, message, tone, size, dismissible }: NoteArgs) {
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
+  return (
+    &lt;div style={{ maxWidth: 560 }}&gt;
+      {dismissible ? (
+        &lt;Note title={title} message={message} tone={tone} size={size} onDismiss={() =&gt; setVisible(false)} dismissLabel=&quot;Fechar&quot; /&gt;
+      ) : (
+        &lt;Note title={title} message={message} tone={tone} size={size} /&gt;
+      )}
+    &lt;/div&gt;
+  );
+}
+
+export const PageHeaderStory: StoryObj = {
+  name: &#39;PageHeader&#39;,
+  render: () =&gt; (
+    &lt;div className=&quot;space-y-8&quot;&gt;
+      {([&#39;plain&#39;, &#39;dark&#39;, &#39;accent&#39;, &#39;simple&#39;] as const).map((variant) =&gt; (
+        &lt;PageHeader
+          key={variant}
+          variant={variant}
+          icon={&lt;Inbox /&gt;}
+          title=&quot;Posts&quot;
+          description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
+          actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
+        /&gt;
+      ))}
+    &lt;/div&gt;
+  ),
+};
+
+function ThemeToggleDemo() {
+  const [value, setValue] = useState&lt;ThemeChoice&gt;(&#39;system&#39;);
+  return (
+    &lt;ThemeToggle
+      value={value}
+      onChange={setValue}
+      labels={{ group: &#39;Tema&#39;, light: &#39;Claro&#39;, dark: &#39;Escuro&#39;, system: &#39;Sistema&#39; }}
+    /&gt;
+  );
+}
+
+export const ThemeToggleStory: StoryObj = {
+  name: &#39;ThemeToggle&#39;,
+  render: () =&gt; &lt;ThemeToggleDemo /&gt;,
+};
+</code></pre></div>
+    </div>
+        </div>
+    
+        <div class="panel panel-info">
+          
+    <div class="note info">
+      <div class="note-title">Info</div>
+      <div class="note-body">No description found. Write a jsdoc comment such as /** Component description */.</div>
+    </div>
+        </div>
+    
+    
+        <div class="panel panel-stories">
+          
+          
+          
+          <div class="note ok">
+                <div class="row">
+                  <span class="ex-name">Imports</span>
+                </div>
+                <pre><code>import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Inbox } from 'lucide-react';
+import { Note } from '@/components/ui/note';
+import { PageHeader } from '@/components/ui/page-header';
+import { StatTile } from '@/components/ui/stat-tile';
+import { ThemeToggle } from '@/components/ui/theme-toggle';</code></pre>
+              </div>
+          
+          
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Button</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ButtonStory = ({ label, variant, size, disabled }) =&gt; (
+  &lt;Button variant={variant} size={size} disabled={disabled}&gt;
+    {label}
+  &lt;/Button&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Button variants</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ButtonVariants = () =&gt; (
+  &lt;div className=&quot;flex flex-wrap items-center gap-3&quot;&gt;
+    &lt;Button&gt;Default&lt;/Button&gt;
+    &lt;Button variant=&quot;destructive&quot;&gt;Destructive&lt;/Button&gt;
+    &lt;Button variant=&quot;outline&quot;&gt;Outline&lt;/Button&gt;
+    &lt;Button variant=&quot;secondary&quot;&gt;Secondary&lt;/Button&gt;
+    &lt;Button variant=&quot;ghost&quot;&gt;Ghost&lt;/Button&gt;
+    &lt;Button variant=&quot;link&quot;&gt;Link&lt;/Button&gt;
+    &lt;Button disabled&gt;Disabled&lt;/Button&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Badge</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const BadgeStory = ({ label, variant }) =&gt; &lt;Badge variant={variant}&gt;{label}&lt;/Badge&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Card</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const CardStory = () =&gt; (
+  &lt;div className=&quot;flex max-w-md flex-col gap-4&quot;&gt;
+    &lt;Card as=&quot;section&quot; className=&quot;space-y-1.5&quot;&gt;
+      &lt;h3 className=&quot;text-2xl leading-none font-semibold tracking-tight&quot;&gt;Persona&lt;/h3&gt;
+      &lt;p className=&quot;text-sm text-muted-foreground&quot;&gt;Descrição do card em muted-foreground.&lt;/p&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Conteúdo&lt;/p&gt;
+      &lt;Button size=&quot;sm&quot;&gt;Ação&lt;/Button&gt;
+    &lt;/Card&gt;
+    &lt;Card padding=&quot;sm&quot;&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Padding sm&lt;/p&gt;
+    &lt;/Card&gt;
+    &lt;Card padding=&quot;lg&quot;&gt;
+      &lt;p className=&quot;text-sm&quot;&gt;Padding lg&lt;/p&gt;
+    &lt;/Card&gt;
+    &lt;Card variant=&quot;clipped&quot; padding=&quot;none&quot;&gt;
+      &lt;p className=&quot;p-4 text-sm&quot;&gt;Clipped, sem padding&lt;/p&gt;
+    &lt;/Card&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Avatar</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const AvatarStory = () =&gt; (
+  &lt;div className=&quot;flex items-center gap-3&quot;&gt;
+    &lt;Avatar&gt;
+      &lt;AvatarImage src=&quot;https://avatars.githubusercontent.com/u/1?v=4&quot; alt=&quot;Usuário&quot; /&gt;
+      &lt;AvatarFallback&gt;PE&lt;/AvatarFallback&gt;
+    &lt;/Avatar&gt;
+    &lt;Avatar&gt;
+      &lt;AvatarFallback&gt;AN&lt;/AvatarFallback&gt;
+    &lt;/Avatar&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">StatTile</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const StatTileStory = ({ label, value, hint, withSeries }) =&gt; (
+  &lt;div style={{ maxWidth: 280 }}&gt;
+    &lt;StatTile label={label} value={value} hint={hint} series={withSeries ? [4, 6, 5, 9, 7, 12] : undefined} /&gt;
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">EmptyState</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const EmptyStateStory = () =&gt; (
+  &lt;EmptyState
+    icon={Inbox}
+    title=&quot;Nenhum post ainda&quot;
+    description=&quot;Quando você agendar o primeiro post, ele aparece aqui.&quot;
+    action={&lt;Button size=&quot;sm&quot;&gt;Novo post&lt;/Button&gt;}
+  /&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Note</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const NoteStory = () =&gt; &lt;NoteDemo
+  title=&quot;Aviso&quot;
+  message=&quot;Texto da nota.&quot;
+  tone=&quot;warning&quot;
+  size=&quot;default&quot;
+  dismissible
+/&gt;;</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">PageHeader</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const PageHeaderStory = () =&gt; (
+  &lt;div className=&quot;space-y-8&quot;&gt;
+    {([&#39;plain&#39;, &#39;dark&#39;, &#39;accent&#39;, &#39;simple&#39;] as const).map((variant) =&gt; (
+      &lt;PageHeader
+        key={variant}
+        variant={variant}
+        icon={&lt;Inbox /&gt;}
+        title=&quot;Posts&quot;
+        description=&quot;Tudo que está agendado, em revisão ou publicado.&quot;
+        actions={&lt;Button&gt;Novo post&lt;/Button&gt;}
+      /&gt;
+    ))}
+  &lt;/div&gt;
+);</code></pre>
+              
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">ThemeToggle</span>
+                <span class="badge ok">story ok</span>
+              </div>
+              
+              
+              <pre><code>const ThemeToggleStory = () =&gt; &lt;ThemeToggleDemo /&gt;;</code></pre>
+              
+            </div>
+        </div>
+    
+    
+  </div>
+</article></div>
+        </section>
+      </div>
+    
+    
+  </div>
+</main>
+</body>
+</html>  
