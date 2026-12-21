@@ -18,8 +18,7 @@ import type { AccountProvider, DirectConnectProvider, OAuthConnectProvider } fro
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
-import { useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
-import { useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery, useBloggerAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useKickAccountsQuery } from '@/lib/kick-accounts';

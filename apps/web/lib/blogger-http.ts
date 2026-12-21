@@ -1,22 +1,12 @@
 import 'server-only';
 
-import { redactCredentialFragments } from '@/lib/scrub';
-import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { BloggerError, type BloggerErrorCode } from '@/lib/errors';
+import { parseOAuthTokenFields, providerJson, parseRetryAfter, recordOf, redactSecrets, stringOf, timeoutSignal, tokenRequestInit, type OAuthTokenFields } from '@/lib/provider-http-shared';
 
 export const BLOGGER_TOKEN_ORIGIN = 'https://oauth2.googleapis.com';
 export const BLOGGER_API_ORIGIN = 'https://www.googleapis.com';
 
-const REQUEST_TIMEOUT_MS = 30_000;
-
-export interface BloggerToken {
-  accessToken: string;
-  refreshToken: string | undefined;
-  expiresInSeconds: number;
-  tokenType: string | undefined;
-  scope: string | undefined;
-  expiresAt: Date;
-}
+export type BloggerToken = OAuthTokenFields;
 
 export function requireBloggerEnv(name: 'BLOGGER_CLIENT_ID' | 'BLOGGER_CLIENT_SECRET'): string {
   const value = process.env[name];
@@ -41,20 +31,7 @@ export function fixedBloggerUrl(origin: string, path: string): string {
   return url.toString();
 }
 
-function timeoutSignal(signal?: AbortSignal): AbortSignal {
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-  return signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
-}
 
-function redactSecrets(value: string, secrets: readonly string[]): string {
-  let cleaned = scrubSecretValues(redactCredentialFragments(value));
-  for (const secret of secrets) {
-    if (typeof secret === 'string' && secret.length >= 4) {
-      cleaned = cleaned.split(secret).join('[redacted]');
-    }
-  }
-  return cleaned.slice(0, 500);
-}
 
 function isTimeoutError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
@@ -112,71 +89,13 @@ async function safeBloggerFetch(
   return response;
 }
 
-function stripHtml(value: string): string {
-  let withoutTags = '';
-  let cursor = 0;
-  while (true) {
-    const start = value.indexOf('<', cursor);
-    if (start === -1) break;
-    const end = value.indexOf('>', start + 1);
-    if (end === -1) break;
-    withoutTags += `${value.slice(cursor, start)} `;
-    cursor = end + 1;
-  }
-  withoutTags += value.slice(cursor);
-  return withoutTags.replace(/\s+/g, ' ').trim();
-}
 
-function parseRetryAfter(response: Response): number | undefined {
-  const raw = response.headers.get('retry-after');
-  if (raw === null || raw.trim() === '') return undefined;
-  const seconds = Number.parseInt(raw.trim(), 10);
-  if (Number.isFinite(seconds) && seconds >= 0) return seconds;
-  const date = Date.parse(raw);
-  if (Number.isFinite(date)) {
-    const delta = Math.ceil((date - Date.now()) / 1000);
-    return delta > 0 ? delta : 0;
-  }
-  return undefined;
-}
 
-async function readResponseText(response: Response): Promise<string> {
-  try {
-    return await response.text();
-  } catch {
-    return '';
-  }
-}
 
-function looksLikeHtml(contentType: string | null, raw: string): boolean {
-  if (contentType !== null && contentType.toLowerCase().includes('text/html')) return true;
-  const prefix = raw.trimStart().slice(0, 200).toLowerCase();
-  return prefix.startsWith('<!doctype html') || prefix.startsWith('<html') || prefix.startsWith('<head') || prefix.startsWith('<body');
-}
 
-function parseJsonObject(raw: string): Record<string, unknown> | null {
-  if (raw.trim() === '') return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
 
-export function recordOf(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  return value as Record<string, unknown>;
-}
 
-export function stringOf(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() !== '' ? value : null;
-}
 
-function numberField(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-}
 
 function nestedErrorOf(body: Record<string, unknown> | null): Record<string, unknown> | null {
   if (body === null) return null;
@@ -408,24 +327,18 @@ export async function bloggerJson(
   secrets: readonly string[],
   options: BloggerRequestOptions,
 ): Promise<Record<string, unknown>> {
-  const response = await safeBloggerFetch(url, init, fetchImpl, secrets, options.allowedOrigin, options);
-  const raw = await readResponseText(response);
-  const contentType = response.headers.get('content-type');
-  if (looksLikeHtml(contentType, raw)) {
-    throw htmlPageError(options, response.status >= 400 ? response.status : 502);
-  }
-  const body = parseJsonObject(raw);
-  if (response.ok) {
-    if (body === null) throw unreadableResponseError(options);
-    return body;
-  }
-  const remote = remoteMessageOf(body);
-  const detail = remote === null ? undefined : redactSecrets(stripHtml(remote), secrets);
-  const status = response.status;
-  if (options.stage === 'token') {
-    throwTokenStageError(response, body, status, detail);
-  }
-  throwApiStageError(response, options, status, reasonsOf(body), detail);
+  return providerJson(secrets, {
+    fetchResponse: () => safeBloggerFetch(url, init, fetchImpl, secrets, options.allowedOrigin, options),
+    htmlPageError: (status) => htmlPageError(options, status),
+    unreadableResponseError: () => unreadableResponseError(options),
+    remoteMessageOf,
+    throwStageError: (response, body, detail) => {
+      if (options.stage === 'token') {
+        throwTokenStageError(response, body, response.status, detail);
+      }
+      throwApiStageError(response, options, response.status, reasonsOf(body), detail);
+    },
+  });
 }
 
 export function parseTokenResponse(
@@ -433,51 +346,15 @@ export function parseTokenResponse(
   request: string,
   options: { requireRefreshToken?: boolean; requiredScope?: string } = {},
 ): BloggerToken {
-  const accessToken = stringOf(body.access_token);
-  if (accessToken === null) {
-    throw new BloggerError('token_error', `Google ${request} returned no access token.`, 502);
-  }
-  const expiresIn = numberField(body.expires_in);
-  if (expiresIn === undefined || expiresIn <= 0) {
-    throw new BloggerError('token_error', `Google ${request} returned an invalid expires_in.`, 502);
-  }
-  const refreshToken = stringOf(body.refresh_token) ?? undefined;
-  if (options.requireRefreshToken === true && refreshToken === undefined) {
-    throw new BloggerError(
-      'token_error',
-      `Google ${request} returned no refresh token. Revoke the app access in Google and connect the blog again.`,
-      502,
-    );
-  }
-  if (options.requiredScope !== undefined && options.requiredScope !== '') {
-    const scope = stringOf(body.scope);
-    const granted = scope === null ? [] : scope.split(/\s+/);
-    if (!granted.includes(options.requiredScope)) {
-      throw new BloggerError(
-        'token_error',
-        `Google ${request} did not grant the required Blogger scope (${options.requiredScope}).`,
-        502,
-      );
-    }
-  }
-  return {
-    accessToken,
-    refreshToken,
-    expiresInSeconds: expiresIn,
-    tokenType: stringOf(body.token_type) ?? undefined,
-    scope: stringOf(body.scope) ?? undefined,
-    expiresAt: new Date(Date.now() + expiresIn * 1000),
-  };
+  return parseOAuthTokenFields(body, 'Google', request, {
+    requireRefreshToken: options.requireRefreshToken,
+    requiredScopes: options.requiredScope === undefined || options.requiredScope === '' ? undefined : [options.requiredScope],
+    refreshMissingMessage: `Google ${request} returned no refresh token. Revoke the app access in Google and connect the blog again.`,
+    scopeMissingMessage: () => `Google ${request} did not grant the required Blogger scope (${options.requiredScope}).`,
+    fail: (message) => {
+      throw new BloggerError('token_error', message, 502);
+    },
+  });
 }
 
-export function tokenRequestInit(form: URLSearchParams, signal?: AbortSignal): RequestInit {
-  return {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Accept: 'application/json',
-    },
-    body: form.toString(),
-    signal,
-  };
-}
+export { recordOf, stringOf, tokenRequestInit };

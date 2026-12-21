@@ -4,6 +4,16 @@ import type { PostEngineerClient } from './client.js';
 import { ACCOUNT_PROVIDERS, isOAuthConnectProvider, type DirectConnectProvider } from './contracts/providers.js';
 import { getErrorMessage } from './errors.js';
 
+function connectGuidance(provider: string): string {
+  if (provider === 'tumblr') {
+    return `After you authorize, choose which Tumblr blog to connect on the blog-selection screen; each connected account is one blog. Verify with accounts (action: list).`;
+  }
+  if (provider === 'blogger') {
+    return `After you authorize Google, pick the blog to connect in the popup that opens — Post Engineer never guesses a blog from your Google account. Once the blog is saved, verify with accounts (action: list).`;
+  }
+  return `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`;
+}
+
 export const ConnectAccountShape = {
   provider: z.enum(ACCOUNT_PROVIDERS).describe('Platform.'),
 };
@@ -69,11 +79,7 @@ export async function handleConnectAccount(
           text:
             `To connect your ${args.provider} account, open this URL in a browser where you are signed in to Post Engineer with the same account as this API key, and authorize Post Engineer:\n\n` +
             `${result.auth_url}\n\n` +
-            (args.provider === 'tumblr'
-              ? `After you authorize, choose which Tumblr blog to connect on the blog-selection screen; each connected account is one blog. Verify with accounts (action: list).`
-              : args.provider === 'blogger'
-                ? `After you authorize Google, pick the blog to connect in the popup that opens — Post Engineer never guesses a blog from your Google account. Once the blog is saved, verify with accounts (action: list).`
-                : `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`),
+connectGuidance(args.provider),
         },
       ],
     };

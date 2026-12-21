@@ -7,6 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { blogSelectionError, parseBlogSelectionBody } from '@/lib/blog-selection-blogs-route';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { consumeBloggerPendingState, readBloggerPendingSelection, type BloggerPendingSelection } from '@/lib/blogger-pending';
 import { fetchBloggerBlogInfo, type BloggerBlog } from '@/lib/blogger';
@@ -22,38 +23,21 @@ const selectSchema = z
   })
   .strict();
 
-async function readBody(request: NextRequest): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    return null;
-  }
-}
-
 function selectionExpired(): NextResponse {
-  return apiErrorResponse(410, errorMessage(ERROR_CODES.BLOGGER_BLOG_SELECTION_EXPIRED), {
-    route: ROUTE,
-    code: ERROR_CODES.BLOGGER_BLOG_SELECTION_EXPIRED,
-  });
+  return blogSelectionError(ROUTE, 410, ERROR_CODES.BLOGGER_BLOG_SELECTION_EXPIRED);
 }
 
 function blogNotAvailable(): NextResponse {
-  return apiErrorResponse(404, errorMessage(ERROR_CODES.BLOGGER_BLOG_NOT_AVAILABLE), {
-    route: ROUTE,
-    code: ERROR_CODES.BLOGGER_BLOG_NOT_AVAILABLE,
-  });
+  return blogSelectionError(ROUTE, 404, ERROR_CODES.BLOGGER_BLOG_NOT_AVAILABLE);
 }
 
 async function parsedSelection(request: NextRequest): Promise<{ state: string; blogId: string } | NextResponse> {
-  const parsed = selectSchema.safeParse(await readBody(request));
-  if (parsed.success) return parsed.data;
-  const issue = parsed.error.issues[0];
-  const firstPath = issue === undefined ? undefined : issue.path[0];
-  const field = firstPath === undefined ? 'body' : String(firstPath);
-  return apiErrorResponse(400, errorMessage(ERROR_CODES.VALIDATION_FAILED), {
-    route: ROUTE,
-    code: ERROR_CODES.VALIDATION_FAILED,
-    field,
+  return parseBlogSelectionBody(request, ROUTE, selectSchema, async (req) => {
+    try {
+      return await req.json();
+    } catch {
+      return null;
+    }
   });
 }
 
