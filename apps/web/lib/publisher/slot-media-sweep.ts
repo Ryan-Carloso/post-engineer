@@ -32,7 +32,7 @@ async function removeWithRetry(supabase: SupabaseClient, path: string): Promise<
 
 async function removeUploadObject(supabase: SupabaseClient, uploadId: string, userId: string | null): Promise<boolean> {
   if (!isUuid(uploadId)) {
-    logger.warn('[scheduler/slot-media-sweep] upload ref is not an upload id; nothing to remove', { uploadId });
+    logger.warn('[scheduler/slot-media-sweep] upload ref is not an upload id; stored object not removed', { uploadId });
     return true;
   }
   const { data, error } = await supabase

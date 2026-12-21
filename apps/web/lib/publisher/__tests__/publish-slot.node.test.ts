@@ -616,6 +616,17 @@ describe('publishSlot', () => {
     });
   });
 
+  it('fails permanently without querying when media_ref is a legacy storage path', async () => {
+    const { deps, store } = build(publishedOk());
+    expect(await publishSlot(deps, makeSlot({ mediaRef: 'review-demo/1.mp4' }))).toBe(false);
+    expect(store.getVideoUpload).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('[publisher] slot media ref is not an upload id; upload facts skipped', {
+      slotId: SLOT_ID,
+      mediaRef: 'review-demo/1.mp4',
+    });
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload not found' });
+  });
+
   it('defers the slot for the next tick when the upload facts cannot be read', async () => {
     const getVideoUpload = vi
       .fn()

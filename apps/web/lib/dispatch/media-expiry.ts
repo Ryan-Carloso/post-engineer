@@ -18,7 +18,10 @@ async function setMediaAlarm(
   expiresAt: AlarmTime,
   after: Date | null,
 ): Promise<AlarmSyncResult> {
-  if (!isUuid(id)) return 'none';
+  if (!isUuid(id)) {
+    deps.logger.warn('[dispatch] media expiry alarm skipped: id is not a UUID', { kind, id });
+    return 'none';
+  }
   const at = expiryDate(expiresAt);
   if (at === null || (after !== null && at.getTime() <= after.getTime())) return 'none';
   await deps.wakeup.set(mediaWakeupKey(kind, id), at, at.getTime());
@@ -26,7 +29,10 @@ async function setMediaAlarm(
 }
 
 async function readUploadAlarm(deps: AlarmDeps, uploadId: string, after: Date | null): Promise<AlarmSyncResult> {
-  if (!isUuid(uploadId)) return 'none';
+  if (!isUuid(uploadId)) {
+    deps.logger.warn('[dispatch] media expiry alarm skipped: id is not a UUID', { kind: 'video_upload', id: uploadId });
+    return 'none';
+  }
   const { data, error } = await deps.supabase
     .from('video_uploads')
     .select('status, expires_at')

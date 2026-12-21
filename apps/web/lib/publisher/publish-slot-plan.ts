@@ -83,7 +83,12 @@ async function loadSlotUploadFacts(deps: PlanDeps, slot: PublishSlot): Promise<U
   if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') return null;
   if (slot.mediaRef === null) return null;
   const mediaRef = slot.mediaRef.trim();
-  if (!isUuid(mediaRef)) return null;
+  if (!isUuid(mediaRef)) {
+    if (slot.mediaKind === 'upload') {
+      logger.warn('[publisher] slot media ref is not an upload id; upload facts skipped', { slotId: slot.id, mediaRef });
+    }
+    return null;
+  }
   const upload = await deps.store.getVideoUpload(mediaRef);
   return upload === null ? null : uploadMediaFactsFromRow(upload);
 }

@@ -200,7 +200,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(uploadStorageCalls).toEqual([]);
     expect(updates).toEqual([CLEARED]);
     expect(logger.warn).toHaveBeenCalledWith(
-      '[scheduler/slot-media-sweep] upload ref is not an upload id; nothing to remove',
+      '[scheduler/slot-media-sweep] upload ref is not an upload id; stored object not removed',
       { uploadId: 'review-demo/1.mp4' },
     );
     expect(logger.error).not.toHaveBeenCalled();
