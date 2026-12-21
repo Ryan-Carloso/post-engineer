@@ -10,7 +10,7 @@ export const helpConnectAccounts: DocPage = {
     en: 'Connect your social accounts to publish videos to them automatically.',
   },
   updatedAt: '2026-12-20',
-  contentHash: '77bbfe875002fe11e6f249048a2395f90f605e4527821ed563f7b6812bafa697',
+  contentHash: '6de14cf5b5a4afafe83cbf0b2f22b4d1f83a77f5efaf5343bafc45fabb37dd72',
   blocks: [
     {
       kind: 'paragraph',
@@ -31,8 +31,8 @@ export const helpConnectAccounts: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        pt: 'O Hashnode usa um Personal Access Token e exige um plano Hashnode Pro ativo na publicação escolhida. Só publicações Pro aparecem na lista de seleção.',
-        en: 'Hashnode uses a Personal Access Token and requires an active Hashnode Pro plan on the chosen publication. Only Pro publications appear in the selection list.',
+        pt: 'O Hashnode exige os dois: um Personal Access Token e a escolha de uma publicação com plano Hashnode Pro ativo. Só publicações Pro aparecem na lista de seleção; sem publicação escolhida, a conta não fica ligada e não publica. O Dev.to liga com uma chave de API pessoal (Dev.to Settings → Extensions), colada na aba Contas.',
+        en: 'Hashnode requires both a Personal Access Token and a publication choice, and the publication needs an active Hashnode Pro plan. Only Pro publications appear in the selection list; without a publication the account is not connected and cannot publish. Dev.to connects with a personal API key (Dev.to Settings → Extensions), pasted on the Accounts tab.',
       },
     },
     {

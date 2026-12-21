@@ -1,7 +1,7 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
+import { AccountNotFoundError, AuthError, BloggerError, DevtoError, GhostError, HashnodeError, RumbleError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { MastodonError } from '@/lib/mastodon';
-import { AccountNotFoundError, AuthError, BloggerError, GhostError, HashnodeError, RumbleError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
 import { classifyProviderError } from './provider-error-class';
@@ -17,6 +17,15 @@ const SPECIFIC_UPGRADE: ReadonlySet<UploadAccountErrorCode> = new Set([
   'email_not_verified',
   'invalid_site_url',
 ]);
+
+const DEVTO_ERROR_CODES: Record<DevtoError['code'], UploadAccountErrorCode> = {
+  invalid_credentials: 'token_expired',
+  content_rejected: 'content_rejected',
+  rate_limited: 'upload_limit',
+  publish_unknown: 'publish_unknown',
+  transient: 'transient',
+  invalid_response: 'transient',
+};
 
 function messageOf(error: unknown): string {
   if (typeof error === 'string') return error;
@@ -36,7 +45,7 @@ function detailOf(error: unknown): string | undefined {
 }
 
 function retryAfterOf(error: unknown): number | undefined {
-  if (!(error instanceof GhostError) && !(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof HashnodeError)) return undefined;
+  if (!(error instanceof GhostError) && !(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof DevtoError) && !(error instanceof HashnodeError)) return undefined;
   const seconds = error.retryAfterSeconds;
   return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined;
 }
@@ -265,13 +274,13 @@ function mastodonErrorCode(error: MastodonError): UploadAccountErrorCode {
   }
 }
 
-
 function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof ValidationError) return 'content_rejected';
   if (error instanceof TumblrError) return tumblrErrorCode(error);
   if (error instanceof GhostError) return ghostTypedErrorCode(error);
   if (error instanceof BloggerError) return bloggerTypedErrorCode(error);
   if (error instanceof MastodonError) return mastodonErrorCode(error);
+  if (error instanceof DevtoError) return DEVTO_ERROR_CODES[error.code];
   if (error instanceof HashnodeError) return hashnodeErrorCode(error);
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';

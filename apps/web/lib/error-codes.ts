@@ -67,6 +67,8 @@ export const ERROR_CODES = {
   MASTODON_HOST_BLOCKED: 'MASTODON_HOST_BLOCKED',
   MASTODON_REGISTRATION_DISABLED: 'MASTODON_REGISTRATION_DISABLED',
   MASTODON_INSTANCE_REJECTED: 'MASTODON_INSTANCE_REJECTED',
+  DEVTO_CREDENTIAL_REJECTED: 'DEVTO_CREDENTIAL_REJECTED',
+  DEVTO_RATE_LIMITED: 'DEVTO_RATE_LIMITED',
   HASHNODE_TOKEN_REJECTED: 'HASHNODE_TOKEN_REJECTED',
   HASHNODE_PLAN_REQUIRED: 'HASHNODE_PLAN_REQUIRED',
   HASHNODE_PUBLICATION_PERMISSION_DENIED: 'HASHNODE_PUBLICATION_PERMISSION_DENIED',
@@ -196,6 +198,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   MASTODON_REGISTRATION_DISABLED:
     'This Mastodon instance does not allow app registration. Ask its administrator or use another instance.',
   MASTODON_HOST_BLOCKED: 'That Mastodon host is not allowed. Use the public HTTPS address of your instance.',
+  DEVTO_CREDENTIAL_REJECTED: 'Dev.to rejected the API key. Copy a current key from Dev.to Settings → Extensions and try again.',
+  DEVTO_RATE_LIMITED: 'Dev.to is rate limiting requests right now. Wait a moment and try again.',
   HASHNODE_TOKEN_REJECTED:
     'Hashnode rejected the Personal Access Token. Create a new token in Hashnode settings and try again.',
   HASHNODE_PLAN_REQUIRED:
@@ -211,7 +215,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   HASHNODE_RATE_LIMITED: 'Hashnode rate-limited the request. Wait a moment and try again.',
   HASHNODE_CONNECT_FAILED: 'Could not reach Hashnode right now. Try again shortly.',
   INTERNAL_ERROR: 'Something went wrong. Please try again later.',
-  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost, WordPress, Mastodon and Hashnode.',
+  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost, WordPress, Mastodon, Dev.to and Hashnode.',
   VIDEO_PROVIDER_UNSUPPORTED: 'This network does not accept video uploads. Upload a JPEG or PNG image instead.',
   MEDIA_PROVIDER_UNSUPPORTED: 'One or more selected providers cannot publish this media type.',
   VIDEO_UPLOAD_CONSUMED: 'This video upload was already used. Upload it again to publish.',

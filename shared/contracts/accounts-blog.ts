@@ -16,6 +16,17 @@ export const BloggerAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+export const DevtoAccountSchema = z.object({
+  provider: z.literal('devto'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  username: z.string().optional(),
+  name: z.string().nullable().optional(),
+  profilePictureUrl: z.string().optional(),
+  ...accountTimestamps,
+});
+
 export const HashnodeAccountSchema = z.object({
   provider: z.literal('hashnode'),
   recordId: z.string(),

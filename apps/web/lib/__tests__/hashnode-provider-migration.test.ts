@@ -6,7 +6,7 @@ import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { REQUIRED_COLUMNS } from '@/lib/schema-expectations.gen';
 
 const root = findRepoRoot(import.meta.url);
-const sql = readFileSync(join(root, 'supabase', 'migrations', '159_hashnode-provider.sql'), 'utf8');
+const sql = readFileSync(join(root, 'supabase', 'migrations', '160_hashnode-provider.sql'), 'utf8');
 const snapshot = JSON.parse(readFileSync(join(root, 'supabase', 'schema.snapshot.json'), 'utf8')) as {
   tables: Record<string, {
     columns: Array<{ name: string; type: string; default: string | null; notNull: boolean }>;
@@ -33,6 +33,7 @@ const PROVIDERS_WITH_HASHNODE = [
   'wordpress',
   'blogger',
   'mastodon',
+  'devto',
   'hashnode',
 ];
 const ACCOUNT_PROVIDERS_WITH_HASHNODE = [...PROVIDERS_WITH_HASHNODE, 'kick'];
@@ -52,7 +53,7 @@ function functionBody(name: string): string {
   return sql.slice(start, sql.indexOf('$$;', end + 5));
 }
 
-describe('supabase/migrations/159_hashnode-provider.sql', () => {
+describe('supabase/migrations/160_hashnode-provider.sql', () => {
   it('adds the schedules hashnode account column with an empty default', () => {
     expect(sql).toContain("add column if not exists hashnode_account_ids text[] not null default '{}'");
   });
@@ -89,6 +90,7 @@ describe('supabase/migrations/159_hashnode-provider.sql', () => {
     '%s is recreated with the hashnode account ids in the schedule payload and keeps the 30s timeout',
     (name) => {
       const body = functionBody(name);
+      expect(body).toContain("'devto_account_ids', s.devto_account_ids");
       expect(body).toContain("'hashnode_account_ids', s.hashnode_account_ids");
       expect(body).toContain("'telegram_account_ids', s.telegram_account_ids");
       expect(body).toContain("'tumblr_account_ids', s.tumblr_account_ids");
@@ -118,10 +120,10 @@ describe('supabase/migrations/159_hashnode-provider.sql', () => {
   it('updates the generated database types and required columns', () => {
     expect(REQUIRED_COLUMNS.schedules).toContain('hashnode_account_ids');
     expect(databaseGen).toContain('hashnode_account_ids: string[]');
-    expect(databaseGen).toContain("'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'hashnode' | 'kick'");
+    expect(databaseGen).toContain("'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'devto' | 'hashnode' | 'kick'");
   });
 
-  it('lists migration 159 in the supabase README', () => {
-    expect(readme).toContain('| 159 | `migrations/159_hashnode-provider.sql` |');
+  it('lists migration 160 in the supabase README', () => {
+    expect(readme).toContain('| 160 | `migrations/160_hashnode-provider.sql` |');
   });
 });

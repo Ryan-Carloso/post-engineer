@@ -337,6 +337,7 @@
                 "wordpress",
                 "blogger",
                 "mastodon",
+                "devto",
                 "hashnode"
               ]
             }
@@ -2876,6 +2877,12 @@
                               "type": "string"
                             }
                           },
+                          "devto_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "hashnode_account_ids": {
                             "type": "array",
                             "items": {
@@ -4678,6 +4685,7 @@
                         "wordpress",
                         "blogger",
                         "mastodon",
+                        "devto",
                         "hashnode"
                       ]
                     },
@@ -4844,6 +4852,7 @@
                       "wordpress",
                       "blogger",
                       "mastodon",
+                      "devto",
                       "hashnode"
                     ]
                   },

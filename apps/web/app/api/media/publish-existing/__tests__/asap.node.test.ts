@@ -97,6 +97,7 @@ function imageCtx(): PublishExistingContext {
     wordpress: [],
     blogger: [],
     mastodon: [],
+    devto: [],
     hashnode: [],
   } satisfies Record<Provider, string[]>;
   return {

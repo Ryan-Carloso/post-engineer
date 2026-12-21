@@ -15,7 +15,7 @@ const FULL_DEFAULTS = {
   fanvue: [],
   telegram: [],
   tumblr: [], ghost: [],
-  wordpress: [], blogger: [], mastodon: [], hashnode: [],
+  wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
 };
 
 function mockClient(payload: unknown): PostEngineerClient {

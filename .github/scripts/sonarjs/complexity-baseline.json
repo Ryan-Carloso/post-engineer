@@ -33,7 +33,7 @@
   "apps/web/lib/metrics/post-metrics-reopen.ts": 38,
   "apps/web/lib/metrics/post-metrics.ts": 41,
   "apps/web/lib/oauth-connect.ts": 19,
-  "apps/web/lib/post-composer/compose.ts": 29,
+  "apps/web/lib/post-composer/compose.ts": 21,
   "apps/web/lib/post-detail-metrics.ts": 27,
   "apps/web/lib/publish-links.ts": 20,
   "apps/web/lib/publisher/account-results.ts": 18,

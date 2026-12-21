@@ -4,7 +4,7 @@ import type { UploadContentResult } from '@/lib/types';
 
 type StoreState = ReturnType<typeof useUploadStore.getState>;
 const emptyState: Partial<StoreState> = {
-  selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], hashnode: [] },
+  selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] },
   mode: 'youtube',
   file: null,
   title: '',
@@ -112,7 +112,7 @@ describe('useUploadStore setters', () => {
       '3speak': [],
       rumble: [],
       fanvue: [], telegram: [], tumblr: [], ghost: [],
-      wordpress: [], blogger: [], mastodon: [], hashnode: [],
+      wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
 
     });
 
@@ -128,7 +128,7 @@ describe('useUploadStore setters', () => {
       '3speak': [],
       rumble: [],
       fanvue: [], telegram: [], tumblr: [], ghost: [],
-      wordpress: [], blogger: [], mastodon: [], hashnode: [],
+      wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
 
     });
   });

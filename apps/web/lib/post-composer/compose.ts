@@ -310,6 +310,28 @@ function collectMediaProviderIssues(
   }
 }
 
+function resolveSchedule(
+  draft: ComposerDraft,
+  issues: ComposerIssue[],
+  now: Date,
+): { publishAt: string; timezone: string } | null {
+  if (draft.mode !== 'scheduled') return null;
+  if (!isValidTimezone(draft.timezone)) {
+    issues.push({ field: 'schedule', key: 'composer.validationTimezone' });
+    return null;
+  }
+  const at = parseZonedDateTime(draft.publishAt, draft.timezone);
+  if (at === null || !validateScheduleWindow(at, now).ok) {
+    issues.push({
+      field: 'schedule',
+      key: 'composer.validationSchedule',
+      vars: { min: SCHEDULE_MIN_ADVANCE_HOURS, max: SCHEDULE_MAX_AHEAD_DAYS },
+    });
+    return null;
+  }
+  return { publishAt: draft.publishAt.trim(), timezone: draft.timezone };
+}
+
 export function buildSubmission(
   draft: ComposerDraft,
   options: BuildSubmissionOptions,
@@ -366,23 +388,7 @@ export function buildSubmission(
     issues.push({ field: 'board', key: 'composer.validationBoard' });
   }
 
-  let schedule: { publishAt: string; timezone: string } | null = null;
-  if (draft.mode === 'scheduled') {
-    if (!isValidTimezone(draft.timezone)) {
-      issues.push({ field: 'schedule', key: 'composer.validationTimezone' });
-    } else {
-      const at = parseZonedDateTime(draft.publishAt, draft.timezone);
-      if (at === null || !validateScheduleWindow(at, options.now).ok) {
-        issues.push({
-          field: 'schedule',
-          key: 'composer.validationSchedule',
-          vars: { min: SCHEDULE_MIN_ADVANCE_HOURS, max: SCHEDULE_MAX_AHEAD_DAYS },
-        });
-      } else {
-        schedule = { publishAt: draft.publishAt.trim(), timezone: draft.timezone };
-      }
-    }
-  }
+  const schedule = resolveSchedule(draft, issues, options.now);
 
   if (issues.length > 0) return { ok: false, issues };
 

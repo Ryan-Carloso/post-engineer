@@ -1,6 +1,7 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { asOptionalNumber, asOptionalString, asStatistics, createdAtTimestamp, lastUsedTimestamp } from './provider-def';
 import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
@@ -12,47 +13,27 @@ export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
 export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
 const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
-export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, MastodonAccountData, LinkedinAccountData, PinterestAccountData, PublicAccountItem, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
-import type { PublicAccountItem } from '@/lib/providers/registry-account-data';
+export interface DevtoAccountData {
+  provider: 'devto';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  username?: string;
+  name?: string;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
+export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, MastodonAccountData, LinkedinAccountData, PinterestAccountData, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
+import type { PublicAccountItem as RegistryPublicAccountItem } from '@/lib/providers/registry-account-data';
+
+export type PublicAccountItem = RegistryPublicAccountItem | DevtoAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean, Item extends PublicAccountItem = PublicAccountItem> {
   supportsOAuthCallback: OAuth;
   toPublicAccount(record: SocialAccountRecord): Item;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function asOptionalString(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined;
-}
-
-function asOptionalNumber(value: unknown): number | undefined {
-  return typeof value === 'number' ? value : undefined;
-}
-
-function asStatistics(value: unknown): AccountData['statistics'] {
-  if (!isRecord(value)) return undefined;
-  return {
-    subscriberCount: asOptionalString(value.subscriberCount),
-    viewCount: asOptionalString(value.viewCount),
-    videoCount: asOptionalString(value.videoCount),
-    hiddenSubscriberCount:
-      typeof value.hiddenSubscriberCount === 'boolean'
-        ? value.hiddenSubscriberCount
-        : undefined,
-  };
-}
-
-function createdAtTimestamp(record: SocialAccountRecord): number {
-  return new Date(record.createdAt).getTime();
-}
-
-function lastUsedTimestamp(record: SocialAccountRecord): number {
-  return record.lastUsedAt
-    ? new Date(record.lastUsedAt).getTime()
-    : createdAtTimestamp(record);
 }
 
 const youtubeDef: ProviderDef<true, AccountData> = {
@@ -363,6 +344,25 @@ const mastodonDef: ProviderDef<false> = {
   },
 };
 
+const devtoDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const profileImage = asOptionalString(metadata.profile_image) ?? asOptionalString(metadata.profilePictureUrl);
+    return {
+      provider: 'devto',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      username: asOptionalString(metadata.username),
+      name: asOptionalString(metadata.name) ?? record.accountName ?? undefined,
+      profilePictureUrl: profileImage === undefined || profileImage === '' ? undefined : profileImage,
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const hashnodeDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -428,6 +428,7 @@ export const PROVIDER_REGISTRY = {
   wordpress: wordpressDef,
   blogger: bloggerDef,
   mastodon: mastodonDef,
+  devto: devtoDef,
   hashnode: hashnodeDef,
   kick: kickDef,
 } satisfies Record<AccountProvider, ProviderDef>;

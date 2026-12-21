@@ -33,6 +33,15 @@ export function httpStatusOf(error: unknown): number | undefined {
   );
 }
 
+const NAMED_UNAUTHORIZED_CODES: ReadonlyArray<readonly [string, string]> = [
+  ['BlueskyError', 'invalid_credentials'],
+  ['ThreespeakError', 'invalid_credentials'],
+  ['RumbleError', 'invalid_token'],
+  ['WordpressError', 'invalid_credential'],
+  ['MastodonError', 'unauthorized'],
+  ['DevtoError', 'invalid_credentials'],
+];
+const BLOGGER_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token']);
 const TUMBLR_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token', 'revoked']);
 
 function ghostCode(error: unknown): string | null {
@@ -40,15 +49,6 @@ function ghostCode(error: unknown): string | null {
   const record = error as Record<string, unknown>;
   if (record.name !== 'GhostError' || typeof record.code !== 'string') return null;
   return record.code;
-}
-
-function isNamedUnauthorizedError(error: unknown): boolean {
-  if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;
-  if (isNamedCode(error, 'ThreespeakError', 'invalid_credentials')) return true;
-  if (isNamedCode(error, 'RumbleError', 'invalid_token')) return true;
-  if (isNamedCode(error, 'WordpressError', 'invalid_credential')) return true;
-  if (error instanceof BloggerError && (error.code === 'unauthorized' || error.code === 'invalid_grant' || error.code === 'invalid_token')) return true;
-  return isNamedCode(error, 'MastodonError', 'unauthorized');
 }
 
 export function isUnauthorizedError(error: unknown): boolean {
@@ -61,7 +61,8 @@ export function isUnauthorizedError(error: unknown): boolean {
   if (ghost !== null) return ghost === 'unauthorized' || ghost === 'invalid_key';
   if (httpStatusOf(error) === 401) return true;
   if (isMetaInvalidToken(error)) return true;
-  if (isNamedUnauthorizedError(error)) return true;
+  if (NAMED_UNAUTHORIZED_CODES.some(([name, code]) => isNamedCode(error, name, code))) return true;
+  if (error instanceof BloggerError && BLOGGER_CREDENTIAL_CODES.has(error.code)) return true;
   return error instanceof Error && /^unauthorized$/i.test(error.message.trim());
 }
 

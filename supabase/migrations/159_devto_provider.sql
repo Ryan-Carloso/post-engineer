@@ -1,23 +1,23 @@
 alter table public.schedules
-  add column if not exists hashnode_account_ids text[] not null default '{}';
+  add column if not exists devto_account_ids text[] not null default '{}';
 
 alter table public.social_accounts
   drop constraint if exists social_accounts_provider_check;
 alter table public.social_accounts
   add constraint social_accounts_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'mastodon', 'hashnode', 'kick'));
+  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'mastodon', 'devto', 'kick'));
 
 alter table public.post_metrics
   drop constraint if exists post_metrics_provider_check;
 alter table public.post_metrics
   add constraint post_metrics_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'mastodon', 'hashnode'));
+  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'mastodon', 'devto'));
 
 alter table public.post_metrics_daily
   drop constraint if exists post_metrics_daily_provider_check;
 alter table public.post_metrics_daily
   add constraint post_metrics_daily_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'mastodon', 'hashnode'));
+  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'mastodon', 'devto'));
 
 create or replace function public.claim_publish_slot(
   p_slot_id uuid,
@@ -120,7 +120,7 @@ begin
           'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
           'mastodon_account_ids', s.mastodon_account_ids,
-          'hashnode_account_ids', s.hashnode_account_ids,
+          'devto_account_ids', s.devto_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)
             from public.personas p
@@ -216,7 +216,7 @@ begin
           'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
           'mastodon_account_ids', s.mastodon_account_ids,
-          'hashnode_account_ids', s.hashnode_account_ids,
+          'devto_account_ids', s.devto_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)
             from public.personas p
@@ -237,3 +237,22 @@ $$;
 
 alter function public.claim_next_publish_slot(timestamptz, interval) set statement_timeout = '30s';
 alter function public.claim_publish_slot(uuid, bigint, timestamptz, interval) set statement_timeout = '30s';
+
+
+do $$
+begin
+  revoke execute on function public.claim_publish_slot(uuid, bigint, timestamptz, interval) from public;
+  revoke execute on function public.claim_next_publish_slot(timestamptz, interval) from public;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke execute on function public.claim_publish_slot(uuid, bigint, timestamptz, interval) from anon;
+    revoke execute on function public.claim_next_publish_slot(timestamptz, interval) from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke execute on function public.claim_publish_slot(uuid, bigint, timestamptz, interval) from authenticated;
+    revoke execute on function public.claim_next_publish_slot(timestamptz, interval) from authenticated;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.claim_publish_slot(uuid, bigint, timestamptz, interval) to service_role;
+    grant execute on function public.claim_next_publish_slot(timestamptz, interval) to service_role;
+  end if;
+end $$;

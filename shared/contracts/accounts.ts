@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { ACCOUNT_PROVIDERS, OAUTH_CONNECT_PROVIDERS } from './providers.js';
-import { accountTimestamps, BloggerAccountSchema, GhostAccountSchema, HashnodeAccountSchema, MastodonAccountSchema, TumblrAccountSchema, WordpressAccountSchema } from './accounts-blog.js';
+import { accountTimestamps, BloggerAccountSchema, DevtoAccountSchema, GhostAccountSchema, HashnodeAccountSchema, MastodonAccountSchema, TumblrAccountSchema, WordpressAccountSchema } from './accounts-blog.js';
 
 const YoutubeAccountSchema = z.object({
   provider: z.literal('youtube'),
@@ -148,6 +148,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   WordpressAccountSchema,
   BloggerAccountSchema,
   MastodonAccountSchema,
+  DevtoAccountSchema,
   HashnodeAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
@@ -206,6 +207,10 @@ export const HashnodeConnectBodySchema = z.strictObject({
   publication: nonBlank('Hashnode publication ID or host is required.').optional(),
   publicationId: nonBlank('Hashnode publication ID is required.').optional(),
   publicationHost: nonBlank('Hashnode publication host is required.').optional(),
+});
+
+export const DevtoConnectBodySchema = z.object({
+  apiKey: nonBlank('Dev.to API key is required.'),
 });
 
 export const MastodonStartConnectBodySchema = z.strictObject({
@@ -362,6 +367,13 @@ export const HashnodeConnectResponseSchema = z.object({
   publicationHost: z.string(),
 });
 
+export const DevtoConnectResponseSchema = z.object({
+  success: z.literal(true),
+  accountId: z.string(),
+  providerAccountId: z.string(),
+  username: z.string(),
+});
+
 const PinterestBoardSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -390,6 +402,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   wordpress: z.array(z.string()),
   blogger: z.array(z.string()),
   mastodon: z.array(z.string()),
+  devto: z.array(z.string()),
   hashnode: z.array(z.string()),
 });
 

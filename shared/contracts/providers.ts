@@ -15,6 +15,7 @@ export const SOCIAL_PROVIDERS = [
   'wordpress',
   'blogger',
   'mastodon',
+  'devto',
   'hashnode',
 ] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
@@ -36,6 +37,7 @@ export const ACCOUNT_PROVIDERS = [
   'wordpress',
   'blogger',
   'mastodon',
+  'devto',
   'hashnode',
   'kick',
 ] as const;
@@ -67,7 +69,7 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
   return typeof value === 'string' && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'ghost', 'wordpress', 'hashnode'] as const satisfies readonly SocialProvider[];
+export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'ghost', 'wordpress', 'devto', 'hashnode'] as const satisfies readonly SocialProvider[];
 export type DirectConnectProvider = (typeof DIRECT_CONNECT_PROVIDERS)[number];
 
 export const WEB_ONLY_CONNECT_PROVIDERS = ['mastodon'] as const satisfies readonly AccountProvider[];
@@ -115,6 +117,7 @@ export const PROVIDER_MEDIA_CAPABILITIES = {
   wordpress: { image: true, video: true, text: false, maxItems: 1 },
   blogger: { image: false, video: false, text: true, maxItems: 0 },
   mastodon: { image: true, video: true, text: false, maxItems: 1 },
+  devto: { image: true, video: false, text: false, maxItems: 1 },
   hashnode: { image: true, video: false, text: false, maxItems: 1 },
 } as const satisfies Record<SocialProvider, ProviderMediaCapability>;
 type ImageProvider = {
@@ -132,7 +135,6 @@ export function providerRequiresMedia(provider: SocialProvider): boolean {
   const capability = PROVIDER_MEDIA_CAPABILITIES[provider];
   return capability.image || capability.video;
 }
-
 export function isImageProvider(value: unknown): value is ImageProvider {
   return typeof value === 'string' && (IMAGE_PROVIDERS as readonly string[]).includes(value);
 }
@@ -141,7 +143,7 @@ export function isTextOnlyProvider(value: unknown): value is TextOnlyProvider {
   return typeof value === 'string' && (TEXT_ONLY_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'ghost', 'wordpress', 'blogger', 'hashnode'] as const satisfies readonly SocialProvider[];
+export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'ghost', 'wordpress', 'blogger', 'devto', 'hashnode'] as const satisfies readonly SocialProvider[];
 type TitleProvider = (typeof TITLE_PROVIDERS)[number];
 
 export function isTitleProvider(value: unknown): value is TitleProvider {
@@ -173,7 +175,7 @@ export function isCommentProvider(value: unknown): value is CommentProvider {
 export const EMBED_PROVIDERS = ['youtube', 'instagram', 'facebook', 'threads', 'telegram', 'rumble', '3speak', 'pinterest', 'linkedin'] as const satisfies readonly SocialProvider[];
 export type EmbedProvider = (typeof EMBED_PROVIDERS)[number];
 
-export const PUBLISH_ACCOUNT_FIELDS: Record<SocialProvider, string> = {
+export const PUBLISH_ACCOUNT_FIELDS = {
   youtube: 'accountIds',
   instagram: 'igAccountIds',
   bluesky: 'did',
@@ -190,8 +192,9 @@ export const PUBLISH_ACCOUNT_FIELDS: Record<SocialProvider, string> = {
   wordpress: 'wordpressAccountIds',
   blogger: 'bloggerAccountIds',
   mastodon: 'mastodonAccountIds',
+  devto: 'devtoAccountIds',
   hashnode: 'hashnodeAccountIds',
-};
+} as const satisfies Record<SocialProvider, string>;
 
 export const SCHEDULE_ACCOUNT_COLUMNS = {
   youtube: 'youtube_account_ids',
@@ -210,6 +213,7 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   wordpress: 'wordpress_account_ids',
   blogger: 'blogger_account_ids',
   mastodon: 'mastodon_account_ids',
+  devto: 'devto_account_ids',
   hashnode: 'hashnode_account_ids',
 } as const satisfies Record<SocialProvider, string>;
 

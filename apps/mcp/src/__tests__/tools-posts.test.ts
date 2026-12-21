@@ -69,7 +69,7 @@ const SLOT_DETAIL = {
     telegramAccountIds: [],
     tumblrAccountIds: [], ghostAccountIds: [],
     wordpressAccountIds: [], bloggerAccountIds: [],
-    mastodonAccountIds: [], hashnodeAccountIds: [],
+    mastodonAccountIds: [], devtoAccountIds: [], hashnodeAccountIds: [],
     timezone: 'UTC',
     publishMode: 'scheduled',
   },

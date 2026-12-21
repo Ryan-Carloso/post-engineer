@@ -25,6 +25,7 @@ const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   wordpress: TOKEN_REFRESH_WINDOW_MS,
   blogger: BLOGGER_TOKEN_REFRESH_WINDOW_MS,
   mastodon: TOKEN_REFRESH_WINDOW_MS,
+  devto: TOKEN_REFRESH_WINDOW_MS,
   hashnode: TOKEN_REFRESH_WINDOW_MS,
 };
 

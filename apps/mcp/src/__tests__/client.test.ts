@@ -86,7 +86,7 @@ describe('PostEngineerClient', () => {
       fanvue: [],
       telegram: [],
       tumblr: [], ghost: [],
-      wordpress: [], blogger: [], mastodon: [], hashnode: [],
+      wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
     };
     const mockList = {
       authenticated: true,
@@ -254,7 +254,7 @@ describe('PostEngineerClient', () => {
           telegram_account_ids: [],
           tumblr_account_ids: [], ghost_account_ids: [],
           wordpress_account_ids: [], blogger_account_ids: [],
-          mastodon_account_ids: [], hashnode_account_ids: [],
+          mastodon_account_ids: [], devto_account_ids: [], hashnode_account_ids: [],
           days_of_week: [1, 3, 5],
           start_hour: 9,
           end_hour: 17,
@@ -411,7 +411,7 @@ describe('PostEngineerClient', () => {
         telegramAccountIds: [],
         tumblrAccountIds: [], ghostAccountIds: [],
         wordpressAccountIds: [], bloggerAccountIds: [],
-        mastodonAccountIds: [], hashnodeAccountIds: [],
+        mastodonAccountIds: [], devtoAccountIds: [], hashnodeAccountIds: [],
         timezone: 'UTC',
         publishMode: 'scheduled',
       },

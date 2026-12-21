@@ -97,6 +97,7 @@ table['POST /api/rumble-connect'] = 'rumble_connected';
 table['POST /api/telegram-connect'] = 'telegram_connected';
 table['POST /api/ghost-connect'] = 'ghost_connected';
 table['POST /api/wordpress-connect'] = 'wordpress_connected';
+table['POST /api/devto-connect'] = 'devto_connected';
 table['POST /api/mastodon-connect/start'] = 'mastodon_oauth_started';
 table['POST /api/hashnode-connect'] = 'hashnode_connected';
 table['POST /api/hashnode-connect/publications'] = 'hashnode_publications_listed';

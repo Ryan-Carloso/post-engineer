@@ -287,6 +287,16 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
       }
     },
   },
+  devto: {
+    fields: (ctx) => [
+      ['title', ctx.title.trim()],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('devto', ctx);
+      ensure(ctx.title.trim() !== '', 'devto publish requires a non-empty title');
+    },
+  },
   hashnode: {
     fields: (ctx) => [
       ['title', ctx.title],

@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, TumblrAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, MastodonAccountData, HashnodeAccountData } from '@/lib/providers/registry';
+import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, TumblrAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, MastodonAccountData, DevtoAccountData, HashnodeAccountData } from '@/lib/providers/registry';
 import type { AccountResponse, AccountData, InstagramAccountResponse, InstagramAccountData } from '@/lib/types';
 import { logger } from '@/lib/logger';
 import { TIMEOUT_CONFIG } from '@/lib/timeout';
@@ -109,6 +109,7 @@ const selectGhostAccounts = selectProviderAccounts<GhostAccountData>('ghost');
 const selectWordpressAccounts = selectProviderAccounts<WordpressAccountData>('wordpress');
 const selectBloggerAccounts = selectProviderAccounts<BloggerAccountData>('blogger');
 const selectMastodonAccounts = selectProviderAccounts<MastodonAccountData>('mastodon');
+const selectDevtoAccounts = selectProviderAccounts<DevtoAccountData>('devto');
 const selectHashnodeAccounts = selectProviderAccounts<HashnodeAccountData>('hashnode');
 export function useYouTubeAccountsQuery(): UseQueryResult<AccountResponse, Error> {
   return useSocialAccountsQuery(selectYouTubeAccounts);
@@ -166,6 +167,10 @@ export function useBloggerAccountsQuery(): UseQueryResult<ProviderAccountsRespon
 
 export function useMastodonAccountsQuery(): UseQueryResult<ProviderAccountsResponse<MastodonAccountData>, Error> {
   return useSocialAccountsQuery(selectMastodonAccounts);
+}
+
+export function useDevtoAccountsQuery(): UseQueryResult<ProviderAccountsResponse<DevtoAccountData>, Error> {
+  return useSocialAccountsQuery(selectDevtoAccounts);
 }
 
 export function useHashnodeAccountsQuery(): UseQueryResult<ProviderAccountsResponse<HashnodeAccountData>, Error> {

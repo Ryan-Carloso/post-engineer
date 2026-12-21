@@ -45,7 +45,7 @@ function makeSchedule(overrides: Partial<ScheduleConfig> = {}): ScheduleConfig {
     telegramAccountIds: [],
     tumblrAccountIds: [], ghostAccountIds: [],
     wordpressAccountIds: [],
-    bloggerAccountIds: [],
+    bloggerAccountIds: [], devtoAccountIds: [],
     mastodonAccountIds: [],
     hashnodeAccountIds: [],
     daysOfWeek: [1, 2, 3],

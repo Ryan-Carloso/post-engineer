@@ -17,9 +17,10 @@ export interface ScheduleDetailRow {
     tumblr_account_ids: string[] | null;
     ghost_account_ids: string[] | null;
     wordpress_account_ids: string[] | null;
-    hashnode_account_ids: string[] | null;
     blogger_account_ids: string[] | null;
     mastodon_account_ids: string[] | null;
+    devto_account_ids: string[] | null;
+    hashnode_account_ids: string[] | null;
     timezone: string;
     publish_mode: string | null;
 }
@@ -43,12 +44,13 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
   const tumblrAccountIdsOut = scheduleRow.tumblr_account_ids === null || scheduleRow.tumblr_account_ids === undefined ? [] : scheduleRow.tumblr_account_ids;
   const ghostAccountIdsOut = scheduleRow.ghost_account_ids === null ? [] : scheduleRow.ghost_account_ids;
   const wordpressAccountIdsOut = scheduleRow.wordpress_account_ids === null ? [] : scheduleRow.wordpress_account_ids;
-  const hashnodeAccountIdsOut = Array.isArray(scheduleRow.hashnode_account_ids) ? scheduleRow.hashnode_account_ids : [];
   const bloggerAccountIdsOut = scheduleRow.blogger_account_ids === null || scheduleRow.blogger_account_ids === undefined ? [] : scheduleRow.blogger_account_ids;
   const mastodonAccountIdsOut =
     scheduleRow.mastodon_account_ids === null || scheduleRow.mastodon_account_ids === undefined
       ? []
       : scheduleRow.mastodon_account_ids;
+  const devtoAccountIdsOut = Array.isArray(scheduleRow.devto_account_ids) ? scheduleRow.devto_account_ids : [];
+  const hashnodeAccountIdsOut = Array.isArray(scheduleRow.hashnode_account_ids) ? scheduleRow.hashnode_account_ids : [];
   const timezoneOut = scheduleRow.timezone;
   const publishModeOut: 'asap' | 'scheduled' = scheduleRow.publish_mode === 'asap' ? 'asap' : 'scheduled';
   return {
@@ -70,9 +72,10 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
     tumblrAccountIds: tumblrAccountIdsOut,
     ghostAccountIds: ghostAccountIdsOut,
     wordpressAccountIds: wordpressAccountIdsOut,
-    hashnodeAccountIds: hashnodeAccountIdsOut,
     bloggerAccountIds: bloggerAccountIdsOut,
     mastodonAccountIds: mastodonAccountIdsOut,
+    devtoAccountIds: devtoAccountIdsOut,
+    hashnodeAccountIds: hashnodeAccountIdsOut,
     timezone: timezoneOut,
     publishMode: publishModeOut,
   };

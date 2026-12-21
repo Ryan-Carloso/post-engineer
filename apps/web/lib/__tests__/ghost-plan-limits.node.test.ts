@@ -58,7 +58,7 @@ describe('Ghost media and title capability contract', () => {
     expect(() => assertUploadFitsProviders(videoRow, ['youtube'])).not.toThrow();
     expect(() => assertUploadFitsProviders(imageRow, ['youtube'])).toThrowError(VideoUploadError);
     expect(() => assertUploadFitsProviders(imageRow, ['youtube'])).toThrow(
-      'This upload is an image: youtube publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon, hashnode.',
+      'This upload is an image: youtube publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon, devto, hashnode.',
     );
     let caught: unknown;
     try {
