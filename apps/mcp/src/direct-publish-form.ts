@@ -1,5 +1,5 @@
 import type { PublishUploadedVideoInput, PublishVideoDirectInput } from './client-types.js';
-import { isCommentProvider, isTitleProvider } from './contracts/providers.js';
+import { isCommentProvider, isTextOnlyProvider, isTitleProvider } from './contracts/providers.js';
 
 export type DirectPublishFieldInput = PublishVideoDirectInput | PublishUploadedVideoInput;
 
@@ -34,7 +34,45 @@ function requirePersonaAndFirstComment(input: DirectPublishFieldInput): string {
   return firstComment;
 }
 
+function youtubeFields(input: DirectPublishFieldInput): { tags: string[]; privacyStatus: string } {
+  if (input.tags === undefined || input.tags.length === 0) {
+    throw new Error('tags is required for youtube.');
+  }
+  const validPrivacy = ['public', 'private', 'unlisted'];
+  if (input.privacyStatus === undefined || !validPrivacy.includes(input.privacyStatus)) {
+    throw new Error('privacyStatus is required for youtube.');
+  }
+  return { tags: input.tags, privacyStatus: input.privacyStatus };
+}
+
+function pinterestFields(input: DirectPublishFieldInput): {
+  title: string;
+  description: string;
+  caption: string;
+  boardId: string;
+} {
+  if (input.boardId === undefined || input.boardId.trim().length === 0) {
+    throw new Error('boardId is required for pinterest.');
+  }
+  const explicitDescription = input.description?.trim() ?? '';
+  const description = explicitDescription !== '' ? explicitDescription : (input.caption?.trim() ?? '');
+  if (description.length === 0) {
+    throw new Error('description or caption is required for pinterest.');
+  }
+  return {
+    boardId: input.boardId.trim(),
+    description,
+    caption: input.caption?.trim() ?? '',
+    title: input.title?.trim() ?? '',
+  };
+}
+
 export function requireDirectPublishFields(input: DirectPublishFieldInput): DirectPublishFields {
+  if (isTextOnlyProvider(input.provider)) {
+    throw new Error(
+      `${input.provider} publishes text only: use publish_video (action: publish_existing) with mediaKind text, title and description.`,
+    );
+  }
   const firstComment = requirePersonaAndFirstComment(input);
   let title = '';
   let description = '';
@@ -45,28 +83,10 @@ export function requireDirectPublishFields(input: DirectPublishFieldInput): Dire
   if (isTitleProvider(input.provider)) {
     ({ title, description } = requireTitleAndDescription(input));
     if (input.provider === 'youtube') {
-      if (input.tags === undefined || input.tags.length === 0) {
-        throw new Error('tags is required for youtube.');
-      }
-      const validPrivacy = ['public', 'private', 'unlisted'];
-      if (input.privacyStatus === undefined || !validPrivacy.includes(input.privacyStatus)) {
-        throw new Error('privacyStatus is required for youtube.');
-      }
-      tags = input.tags;
-      privacyStatus = input.privacyStatus;
+      ({ tags, privacyStatus } = youtubeFields(input));
     }
   } else if (input.provider === 'pinterest') {
-    if (input.boardId === undefined || input.boardId.trim().length === 0) {
-      throw new Error('boardId is required for pinterest.');
-    }
-    boardId = input.boardId.trim();
-    const explicitDescription = input.description?.trim() ?? '';
-    description = explicitDescription !== '' ? explicitDescription : (input.caption?.trim() ?? '');
-    if (description.length === 0) {
-      throw new Error('description or caption is required for pinterest.');
-    }
-    caption = input.caption?.trim() ?? '';
-    title = input.title?.trim() ?? '';
+    ({ title, description, caption, boardId } = pinterestFields(input));
   } else {
     if (input.caption === undefined || input.caption.trim().length === 0) {
       throw new Error(`caption is required for ${input.provider}.`);

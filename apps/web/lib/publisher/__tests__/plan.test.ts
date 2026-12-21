@@ -181,3 +181,28 @@ describe('validatePublishPlan', () => {
     expect(() => validatePublishPlan(schedule, 'Porto', '  ', null)).toThrow(PublishPlanError);
   });
 });
+
+
+describe('buildProviderPlan Blogger', () => {
+  it('builds a text plan with the trimmed title, description and blogger account ids', () => {
+    const plan = buildProviderPlan('blogger', '  Porto notes  ', scheduleFor('blogger'), ' <p>Hello</p> ');
+    expect(plan.fields).toEqual([
+      ['title', 'Porto notes'],
+      ['description', '<p>Hello</p>'],
+      ['bloggerAccountIds', 'acc-1'],
+      ['bloggerAccountIds', 'acc-2'],
+    ]);
+    expect(plan.fields.find(([key]) => key === 'tags')).toBeUndefined();
+    expect(plan.fields.find(([key]) => key === 'aiLabel')).toBeUndefined();
+  });
+
+  it('rejects a Blogger post without a title or accounts', () => {
+    expect(() => buildProviderPlan('blogger', '   ', scheduleFor('blogger'), 'copy')).toThrow(
+      'blogger publish requires a non-empty title',
+    );
+    const noAccounts = makeSchedule({ providers: ['blogger'], accountIds: emptyAccountIds() });
+    expect(() => buildProviderPlan('blogger', 'Title', noAccounts, 'copy')).toThrow(
+      'blogger publish requires at least one account id',
+    );
+  });
+});

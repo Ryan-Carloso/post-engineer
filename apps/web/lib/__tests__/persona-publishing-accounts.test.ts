@@ -105,6 +105,7 @@ describe('getPersonaDefaultAccounts', () => {
       rumble: [],
       fanvue: [],
       telegram: [],
+      blogger: [],
     });
   });
 
@@ -284,6 +285,7 @@ describe('emptyPersonaDefaultAccounts', () => {
       rumble: [],
       fanvue: [],
       telegram: [],
+      blogger: [],
     });
   });
 });

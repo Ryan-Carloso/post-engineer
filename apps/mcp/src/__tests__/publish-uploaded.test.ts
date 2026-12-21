@@ -8,6 +8,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { PostEngineerClient } from '../client.js';
 import { completeVideoUpload, createVideoUpload, publishUploadedVideo } from '../client-publish-uploaded.js';
 import { publishVideoDirect } from '../client-publish-file.js';
+import { PublishVideoDirectSchema } from '../publish-direct-shape.js';
 import { ApiError } from '../errors.js';
 import {
   CompleteVideoUploadSchema,
@@ -64,6 +65,41 @@ describe('signed-upload schemas are JSON-only', () => {
     expect(missingComment.success).toBe(false);
     expect(JSON.stringify(missingComment.error?.issues)).toContain('firstComment');
     expect(PublishUploadedVideoSchema.safeParse({ ...noComment, provider: 'pinterest', boardId: 'b1', title: 'Pin' }).success).toBe(true);
+  });
+
+  it('rejects text-only Blogger for uploads and direct files with guidance to publish_existing', () => {
+    const uploaded = {
+      provider: 'blogger' as const,
+      personaId: PERSONA_ID,
+      uploadId: '11111111-1111-4111-8111-111111111111',
+      accountIds: ['blog-1'],
+      title: 'T',
+      description: 'D',
+    };
+    const uploadedResult = PublishUploadedVideoSchema.safeParse(uploaded);
+    expect(uploadedResult.success).toBe(false);
+    expect(JSON.stringify(uploadedResult.error?.issues)).toContain(
+      'blogger publishes text only: use publish_video (action: publish_existing) with mediaKind text, title and description.',
+    );
+    const { uploadId: _uploadId, ...direct } = uploaded;
+    const directResult = PublishVideoDirectSchema.safeParse({ ...direct, videoPath: '/tmp/clip.mp4' });
+    expect(directResult.success).toBe(false);
+    expect(JSON.stringify(directResult.error?.issues)).toContain(
+      'blogger publishes text only: use publish_video (action: publish_existing) with mediaKind text, title and description.',
+    );
+  });
+
+  it('requires title and description for uploads to title providers', () => {
+    const base = {
+      provider: 'rumble' as const,
+      personaId: PERSONA_ID,
+      uploadId: '11111111-1111-4111-8111-111111111111',
+      accountIds: ['r-1'],
+    };
+    expect(PublishUploadedVideoSchema.safeParse(base).success).toBe(false);
+    expect(PublishUploadedVideoSchema.safeParse({ ...base, title: ' ', description: 'D' }).success).toBe(false);
+    expect(PublishUploadedVideoSchema.safeParse({ ...base, title: 'T', description: ' ' }).success).toBe(false);
+    expect(PublishUploadedVideoSchema.safeParse({ ...base, title: 'T', description: 'D' }).success).toBe(true);
   });
 
   it('create_video_upload accepts video and JPEG/PNG types within the size ceiling', () => {
@@ -146,6 +182,39 @@ describe('signed-upload client calls', () => {
     const body = JSON.parse(init.body) as Record<string, unknown>;
     expect(body).toMatchObject({ personaId: PERSONA_ID, firstComment: 'First!', uploadId: '11111111-1111-4111-8111-111111111111', provider: 'instagram', caption: 'hi' });
     expect(body).not.toHaveProperty('videoPath');
+  });
+
+  it('publishUploadedVideo refuses Blogger before any fetch and points at publish_existing', async () => {
+    const request = vi.fn(async (_path: string, _init?: unknown) => ({}));
+    await expect(
+      publishUploadedVideo(fakeClient(request), {
+        provider: 'blogger',
+        personaId: PERSONA_ID,
+        uploadId: '11111111-1111-4111-8111-111111111111',
+        accountIds: ['blog-1'],
+        title: 'T',
+        description: 'D',
+      }),
+    ).rejects.toThrow(
+      'blogger publishes text only: use publish_video (action: publish_existing) with mediaKind text, title and description.',
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('rejects a text-only Blogger provider in the uploaded tool handler before calling the API', async () => {
+    const request = vi.fn(async (_path: string, _init?: unknown) => ({}));
+    const response = await handlePublishUploadedVideo(fakeClient(request), {
+      provider: 'blogger',
+      personaId: PERSONA_ID,
+      uploadId: '11111111-1111-4111-8111-111111111111',
+      accountIds: ['blog-1'],
+      title: 'T',
+      description: 'D',
+    });
+    expect(response.isError).toBe(true);
+    const block = response.content[0];
+    expect(block?.type === 'text' && block.text).toContain('blogger publishes text only');
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('publishUploadedVideo fails fast on missing provider fields before any fetch', async () => {

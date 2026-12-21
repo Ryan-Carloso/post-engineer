@@ -186,6 +186,7 @@ describe('post-composer compose', () => {
       'telegram',
     ]);
     expect(providersForMedia('video')).toContain('youtube');
+    expect(providersForMedia('text')).toEqual(['blogger']);
   });
 
   it('parses tags with commas and new lines, without duplicates', () => {
@@ -379,6 +380,65 @@ describe('post-composer compose timezones', () => {
     } finally {
       vi.stubGlobal('Intl', original);
       vi.resetModules();
+    }
+  });
+});
+
+
+describe('post-composer compose text-only Blogger', () => {
+  it('builds a text plan for Blogger without media, tags or a first comment', () => {
+    const result = build({
+      mediaKind: 'text',
+      accounts: { blogger: ['blog-1'] },
+      mode: 'asap',
+      title: '  Porto notes  ',
+      description: ' <p>Hello</p> ',
+      caption: '',
+      firstComment: '',
+      tags: '',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan).toMatchObject({
+      mediaKind: 'text',
+      providers: ['blogger'],
+      accounts: { blogger: ['blog-1'] },
+      title: 'Porto notes',
+      description: '<p>Hello</p>',
+      caption: null,
+      tags: undefined,
+      privacyStatus: undefined,
+      firstComment: null,
+      schedule: null,
+    });
+  });
+
+  it('rejects text on a media provider and media on a text-only provider', () => {
+    const textOnYoutube = build({
+      mediaKind: 'text',
+      accounts: { youtube: ['ch-1'] },
+      firstComment: 'First!',
+    });
+    expect(textOnYoutube.ok).toBe(false);
+    if (!textOnYoutube.ok) {
+      expect(textOnYoutube.issues).toContainEqual({
+        field: 'accounts',
+        key: 'composer.validationTextProviders',
+        vars: { providers: 'blogger' },
+      });
+    }
+
+    const videoOnBlogger = build({
+      mediaKind: 'video',
+      accounts: { blogger: ['blog-1'] },
+    });
+    expect(videoOnBlogger.ok).toBe(false);
+    if (!videoOnBlogger.ok) {
+      expect(videoOnBlogger.issues).toContainEqual({
+        field: 'accounts',
+        key: 'composer.validationMediaForTextOnly',
+        vars: { providers: 'blogger' },
+      });
     }
   });
 });

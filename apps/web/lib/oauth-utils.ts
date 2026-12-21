@@ -98,6 +98,16 @@ function clearFanvueCodeVerifierCookie(response: NextResponse): void {
   });
 }
 
+export function clearOAuthNonceCookie(response: NextResponse): void {
+  response.cookies.set({
+    name: OAUTH_NONCE_COOKIE,
+    value: '',
+    httpOnly: true,
+    path: '/',
+    maxAge: 0,
+  });
+}
+
 export function verifyOAuthNonce(
   request: NextRequest,
   statePayload: OAuthStatePayload | null

@@ -135,6 +135,16 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     },
   },
   telegram: accountsSpec('telegram', (ctx) => [['caption', truncateChars(ctx.copy, TELEGRAM_CAPTION_MAX_LENGTH)]]),
+  blogger: {
+    fields: (ctx) => [
+      ['title', ctx.title.trim()],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('blogger', ctx);
+      ensure(ctx.title.trim() !== '', 'blogger publish requires a non-empty title');
+    },
+  },
 };
 
 export function buildProviderPlan(

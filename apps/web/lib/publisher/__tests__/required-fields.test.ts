@@ -152,3 +152,75 @@ describe('loadPersonaBoundAccounts', () => {
     );
   });
 });
+
+
+describe('validateRequiredPublishFields text-only Blogger', () => {
+  const bloggerSchedule = () =>
+    makeSchedule({ providers: ['blogger'], accountIds: { ...emptyAccountIds(), blogger: ['blog-1'] } });
+  const base = {
+    schedule: bloggerSchedule(),
+    title: 'Porto notes',
+    description: '<p>A note</p>',
+    boundAccounts: { blogger: ['blog-1'] },
+  };
+
+  it('accepts a stored text slot for Blogger', () => {
+    expect(() =>
+      validateRequiredPublishFields({ ...base, mediaKind: 'text', mediaRef: null, requireMedia: true }),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ['an upload', { mediaKind: 'upload', mediaRef: 'upload-1', requireMedia: true }, 'blogger publish text only: remove the media upload'],
+    ['an image', { mediaKind: 'image', mediaRef: 'scheduled-media/u/a.png', requireMedia: true }, 'blogger publish text only: remove the media upload'],
+    ['no media', { mediaKind: null, mediaRef: null, requireMedia: true }, 'text media is required to publish to blogger'],
+    ['no media without requireMedia', { mediaKind: null, mediaRef: null }, 'text media is required to publish to blogger'],
+  ])('rejects %s', (_label, overrides, message) => {
+    expect(() => validateRequiredPublishFields({ ...base, ...overrides })).toThrow(message);
+  });
+
+  it('accepts a stored text slot row for Blogger', async () => {
+    const client = boundClient([{ provider: 'blogger', provider_account_id: 'blog-1' }]);
+    await expect(
+      validateStoredPublishSlot(
+        client,
+        { ...slot, media_kind: 'text', media_ref: null },
+        {
+          ...scheduleRow,
+          persona_id: 'persona-1',
+          providers: ['blogger'],
+          blogger_account_ids: ['blog-1'],
+        },
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('rejects text media on a media provider and mixing text-only with media providers', () => {
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: makeSchedule(),
+        title: 'Porto',
+        description: 'copy',
+        boundAccounts: { youtube: ['yt-1'] },
+        mediaKind: 'text',
+        mediaRef: null,
+        requireMedia: true,
+      }),
+    ).toThrow('youtube require a video or image upload: text-only posts are not accepted');
+    const mixed = makeSchedule({
+      providers: ['blogger', 'youtube'],
+      accountIds: { ...emptyAccountIds(), blogger: ['blog-1'], youtube: ['yt-1'] },
+    });
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: mixed,
+        title: 'Porto',
+        description: 'copy',
+        boundAccounts: { blogger: ['blog-1'], youtube: ['yt-1'] },
+        mediaKind: 'text',
+        mediaRef: null,
+        requireMedia: true,
+      }),
+    ).toThrow('cannot mix text-only providers (blogger) with media providers (youtube) in one slot');
+  });
+});

@@ -2,7 +2,10 @@ import {
   COMMENT_PROVIDERS,
   IMAGE_PROVIDERS,
   SOCIAL_PROVIDERS,
+  TEXT_ONLY_PROVIDERS,
   isImageProvider,
+  isTextOnlyProvider,
+  providerAcceptsMediaKind,
   type SocialProvider,
 } from '@/lib/contracts/providers';
 import {
@@ -20,7 +23,7 @@ import { isValidTimezone, parseZonedDateTime, utcToZonedInputValue } from '@/lib
 export const TITLE_MAX_LENGTH = 100;
 export const DESCRIPTION_MAX_LENGTH = 5000;
 
-export type ComposerMediaKind = 'video' | 'image';
+export type ComposerMediaKind = 'video' | 'image' | 'text';
 export type ComposerMode = 'asap' | 'scheduled';
 export type ComposerPrivacy = 'public' | 'unlisted' | 'private';
 export type MediaContentType =
@@ -63,6 +66,8 @@ type ComposerIssueKey =
   | 'composer.validationPersona'
   | 'composer.validationPersonaAccounts'
   | 'composer.validationImageProviders'
+  | 'composer.validationTextProviders'
+  | 'composer.validationMediaForTextOnly'
   | 'composer.validationTitle'
   | 'composer.validationTitleLong'
   | 'composer.validationDescription'
@@ -97,6 +102,7 @@ export interface ComposerDraft {
 }
 
 export interface SubmissionPlan {
+  mediaKind: ComposerMediaKind;
   mode: ComposerMode;
   providers: SocialProvider[];
   accounts: Record<string, string[]>;
@@ -138,7 +144,10 @@ export function mediaMaxBytes(contentType: MediaContentType): number {
 }
 
 export function providersForMedia(kind: ComposerMediaKind | null): readonly SocialProvider[] {
-  return kind === 'image' ? IMAGE_PROVIDERS : SOCIAL_PROVIDERS;
+  if (kind === null) return SOCIAL_PROVIDERS;
+  if (kind === 'image') return IMAGE_PROVIDERS;
+  if (kind === 'text') return TEXT_ONLY_PROVIDERS;
+  return SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMediaKind(provider, 'video'));
 }
 
 export function selectedProviders(
@@ -251,6 +260,37 @@ function collectPersonaIssues(
   }
 }
 
+function collectMediaProviderIssues(
+  issues: ComposerIssue[],
+  mediaKind: ComposerMediaKind | null,
+  providers: readonly SocialProvider[],
+): void {
+  if (providers.length === 0 && mediaKind !== null) {
+    issues.push({ field: 'accounts', key: 'composer.validationAccounts' });
+  }
+  if (mediaKind === 'image' && providers.some((provider) => !isImageProvider(provider))) {
+    issues.push({
+      field: 'accounts',
+      key: 'composer.validationImageProviders',
+      vars: { providers: IMAGE_PROVIDERS.join(', ') },
+    });
+  }
+  if (mediaKind === 'text' && providers.some((provider) => !isTextOnlyProvider(provider))) {
+    issues.push({
+      field: 'accounts',
+      key: 'composer.validationTextProviders',
+      vars: { providers: TEXT_ONLY_PROVIDERS.join(', ') },
+    });
+  }
+  if (mediaKind !== null && mediaKind !== 'text' && providers.some((provider) => isTextOnlyProvider(provider))) {
+    issues.push({
+      field: 'accounts',
+      key: 'composer.validationMediaForTextOnly',
+      vars: { providers: TEXT_ONLY_PROVIDERS.join(', ') },
+    });
+  }
+}
+
 export function buildSubmission(
   draft: ComposerDraft,
   options: BuildSubmissionOptions,
@@ -270,19 +310,7 @@ export function buildSubmission(
   const accounts = effectiveAccounts(draft, bound);
   const providers = selectedProviders(accounts);
 
-  if (providers.length === 0 && draft.mediaKind !== null) {
-    issues.push({ field: 'accounts', key: 'composer.validationAccounts' });
-  }
-  if (
-    draft.mediaKind === 'image' &&
-    providers.some((provider) => !isImageProvider(provider))
-  ) {
-    issues.push({
-      field: 'accounts',
-      key: 'composer.validationImageProviders',
-      vars: { providers: IMAGE_PROVIDERS.join(', ') },
-    });
-  }
+  collectMediaProviderIssues(issues, draft.mediaKind, providers);
 
   if (title === '') {
     issues.push({ field: 'title', key: 'composer.validationTitle' });
@@ -338,9 +366,12 @@ export function buildSubmission(
 
   if (issues.length > 0) return { ok: false, issues };
 
+  if (draft.mediaKind === null) return { ok: false, issues };
+
   return {
     ok: true,
     plan: {
+      mediaKind: draft.mediaKind,
       mode: draft.mode,
       providers,
       accounts,

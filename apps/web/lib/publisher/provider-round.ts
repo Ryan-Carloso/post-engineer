@@ -134,7 +134,12 @@ function finishOutcome(
   }
   const source = target === undefined ? {} : target.source;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
-  failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, context.now);
+  failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, context.now, {
+    ...(typeof source.detail === 'string' && source.detail !== '' ? { detail: source.detail } : {}),
+    ...(typeof source.retryAfterSeconds === 'number' && Number.isFinite(source.retryAfterSeconds)
+      ? { retryAfterSeconds: source.retryAfterSeconds }
+      : {}),
+  });
   const waiting = context.parked.get(outcome.accountId);
   if (waiting !== undefined) outcome.uploadState = waiting.state;
   if (context.deadlineCut && outcome.status === 'retrying' && outcome.code === 'transient') {

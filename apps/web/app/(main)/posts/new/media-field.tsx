@@ -22,18 +22,24 @@ const ACCEPT = '.mp4,.mov,.jpg,.jpeg,.png,video/mp4,video/quicktime,image/jpeg,i
 
 export function MediaField({
   media,
+  textMode,
   issue,
   error,
   disabled,
   onSelect,
   onRemove,
+  onSelectText,
+  onClearText,
 }: {
   media: MediaSelection | null;
+  textMode: boolean;
   issue: string | null;
   error: string | null;
   disabled: boolean;
   onSelect: (file: File) => void;
   onRemove: () => void;
+  onSelectText: () => void;
+  onClearText: () => void;
 }) {
   const { t } = useI18n();
   const inputId = useId();
@@ -78,7 +84,19 @@ export function MediaField({
         data-testid="composer-file-input"
       />
 
-      {media === null ? (
+      {textMode && (
+        <div
+          className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-6"
+          data-testid="composer-text-only"
+        >
+          <p className="text-sm font-semibold text-ink">{t('composer.textOnlyTitle')}</p>
+          <p className="text-sm text-muted-text">{t('composer.textOnlyHint')}</p>
+          <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onClearText}>
+            {t('composer.textOnlyUseFile')}
+          </Button>
+        </div>
+      )}
+      {!textMode && media === null && (
         <div className="mt-4 flex flex-col items-center gap-3 rounded-xl border border-dashed border-line bg-surface px-4 py-8 text-center">
           <span className="flex size-11 items-center justify-center rounded-full bg-sunken text-muted-text">
             <UploadIcon />
@@ -94,8 +112,19 @@ export function MediaField({
             <UploadIcon />
             {t('composer.mediaChoose')}
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={onSelectText}
+            data-testid="composer-text-mode"
+          >
+            {t('composer.textOnlyChoose')}
+          </Button>
         </div>
-      ) : (
+      )}
+      {!textMode && media !== null && (
         <div className="mt-4 space-y-3">
           <div className="overflow-hidden rounded-xl border border-line bg-black">
             {media.kind === 'video' ? (

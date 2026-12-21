@@ -53,6 +53,10 @@ descriptions live here, not in `.env.example`.
 | `KICK_CLIENT_SECRET` | Per network: Kick. Required to go live there. |
 | `KICK_REDIRECT_URI` | Per network: Kick. Production OAuth callback URL. |
 | `KICK_REDIRECT_URI_LOCAL` | Per network: Kick. Local OAuth callback URL. |
+| `BLOGGER_CLIENT_ID` | Per network: Blogger. Optional; required to connect Blogger blogs. Google OAuth client id (same Google Cloud project may also host the YouTube client). |
+| `BLOGGER_CLIENT_SECRET` | Per network: Blogger. Google OAuth client secret. |
+| `BLOGGER_REDIRECT_URI` | Per network: Blogger. Production OAuth callback URL (`/api/blogger-connect/callback`). |
+| `BLOGGER_REDIRECT_URI_LOCAL` | Per network: Blogger. Local OAuth callback URL (`/api/blogger-connect/callback`). |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Optional. Browser PostHog project key. Telemetry stays off when this is empty. |
 | `NEXT_PUBLIC_POSTHOG_HOST` | Optional. PostHog ingest host, for example https://eu.i.posthog.com. |
 | `POSTHOG_API_KEY` | Optional. Server PostHog key. Falls back to NEXT_PUBLIC_POSTHOG_KEY when unset. |
@@ -66,6 +70,24 @@ descriptions live here, not in `.env.example`.
 | `ACCOUNT_BREAK_FROM` | Optional. From address for that owner email. Used with RESEND_API_KEY. |
 | `THREESPEAK_EMBED_API_KEY` | Required for 3Speak uploads. API key for the 3Speak embed upload service (`embed2.3speak.tv`). Connecting a Hive account validates the posting key on chain and does not need it. |
 | `THREESPEAK_EMBED_API_URL` | Optional. Base URL of the 3Speak embed upload service. Defaults to https://embed2.3speak.tv. |
+
+## Blogger OAuth and API quota
+
+Blogger uses Google OAuth 2.0 with the single scope
+`https://www.googleapis.com/auth/blogger`. That scope is classified by Google
+as **sensitive**, so the Google Cloud OAuth consent screen must be configured
+for it and the app must pass Google OAuth verification before external users
+can grant access; while the app is in testing or pending verification, only
+users added as test users on the project can connect a blog. Without verified
+publishing status Google accounts also see the "unverified app" warning.
+
+The Blogger API v3 is enabled per Google Cloud project and is subject to
+Google's daily quota on API calls (blog list, blog lookup and `posts.insert`
+each consume quota). A project at its daily quota gets 403 quota responses,
+which Post Engineer treats as a provider quota/retry condition rather than a
+credential failure. Request quota increases in the Google Cloud console before
+onboarding many blogs; raising the quota has a cost according to Google's
+Blogger API pricing.
 
 ## Native scheduling E2E (fake networks)
 

@@ -167,3 +167,26 @@ describe('buildExistingMediaForm thumbnail', () => {
     expect(form.has('thumbnail')).toBe(false);
   });
 });
+
+
+describe('buildExistingMediaForm text-only Blogger', () => {
+  it('builds a text-only Blogger form with title, description and account ids and no file', () => {
+    const form = buildExistingMediaForm('blogger', { ...BASE_FIELDS, title: '  Porto walk  ' }, null, 'text/plain');
+    expect(form.get('provider')).toBe('blogger');
+    expect(form.get('title')).toBe('Porto walk');
+    expect(form.get('description')).toBe('Walking the riverside at sunset.');
+    expect(form.getAll('bloggerAccountIds')).toEqual(['acc-1', 'acc-2']);
+    expect(form.get('video')).toBeNull();
+    expect(form.get('file')).toBeNull();
+    expect(form.has('caption')).toBe(false);
+    expect(form.has('firstComment')).toBe(false);
+    expect(form.has('aiLabel')).toBe(false);
+  });
+
+  it('never appends bytes for a text-only provider even when media is passed', () => {
+    const form = buildExistingMediaForm('blogger', BASE_FIELDS, Buffer.from([1, 2]), 'video/mp4');
+    expect(form.get('video')).toBeNull();
+    expect(form.get('file')).toBeNull();
+    expect(form.get('title')).toBe('Porto walk');
+  });
+});

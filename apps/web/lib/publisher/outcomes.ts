@@ -186,9 +186,23 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
   }
 }
 
-export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
+export interface FailOutcomeOptions {
+  detail?: string;
+  retryAfterSeconds?: number;
+}
+
+export function failOutcome(
+  outcome: AccountOutcome,
+  message: string,
+  errorCode: string | null,
+  now: Date,
+  options: FailOutcomeOptions = {},
+): void {
   delete outcome.uploadState;
-  outcome.error = scrubErrorText(message, 200);
+  outcome.error = scrubErrorText(options.detail ?? message, 200);
+  const retryAfter = options.retryAfterSeconds;
+  if (retryAfter === undefined) delete outcome.retryAfterSeconds;
+  else outcome.retryAfterSeconds = Math.max(0, Math.trunc(retryAfter));
   if (errorCode === 'publish_in_progress') {
     const wait = inProgressWait(outcome.inProgressWaitSeconds ?? 0);
     if (wait.exhausted) {
@@ -227,7 +241,8 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
   outcome.code = decision.code;
   outcome.requiresUser = false;
   outcome.notice = null;
-  const retryAt = new Date(now.getTime() + decision.delaySeconds * 1000).toISOString();
+  const delaySeconds = outcome.retryAfterSeconds === undefined ? decision.delaySeconds : Math.max(decision.delaySeconds, outcome.retryAfterSeconds);
+  const retryAt = new Date(now.getTime() + delaySeconds * 1000).toISOString();
   outcome.retryAt = retryAt;
   stampRetryEvent(outcome, retryAt);
 }
@@ -236,6 +251,7 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   delete outcome.pendingRemote;
   delete outcome.uploadState;
   outcome.status = 'published';
+  delete outcome.retryAfterSeconds;
   outcome.code = null;
   outcome.requiresUser = false;
   outcome.notice = null;

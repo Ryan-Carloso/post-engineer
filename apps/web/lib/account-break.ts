@@ -1,3 +1,5 @@
+import { BloggerError } from '@/lib/errors';
+
 export type AccountBreakClass =
   | 'token_undecryptable'
   | 'unauthorized'
@@ -36,6 +38,7 @@ export function isUnauthorizedError(error: unknown): boolean {
   if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;
   if (isNamedCode(error, 'ThreespeakError', 'invalid_credentials')) return true;
   if (isNamedCode(error, 'RumbleError', 'invalid_token')) return true;
+  if (error instanceof BloggerError && (error.code === 'unauthorized' || error.code === 'invalid_grant' || error.code === 'invalid_token')) return true;
   return error instanceof Error && /^unauthorized$/i.test(error.message.trim());
 }
 
@@ -66,12 +69,25 @@ function errorText(error: unknown): string {
 }
 
 export function isServerMisconfig(error: unknown): boolean {
+  if (error instanceof BloggerError && (error.code === 'invalid_client' || error.code === 'token_error')) return true;
   return KEY_MISCONFIG.test(errorText(error));
+}
+
+function bloggerAccountBreak(code: BloggerError['code']): AccountBreakClass | null | undefined {
+  if (code === 'invalid_client' || code === 'token_error') return null;
+  if (code === 'account_suspended') return 'account_suspended';
+  if (code === 'insufficient_permissions') return 'insufficient_scopes';
+  if (code === 'unauthorized' || code === 'invalid_grant' || code === 'invalid_token') return 'unauthorized';
+  return undefined;
 }
 
 export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
   const message = errorText(error);
   if (KEY_MISCONFIG.test(message)) return null;
+  if (error instanceof BloggerError) {
+    const mapped = bloggerAccountBreak(error.code);
+    if (mapped !== undefined) return mapped;
+  }
   if (ACCOUNT_SUSPENDED.test(message)) return 'account_suspended';
   if (INSUFFICIENT_SCOPES.test(message)) return 'insufficient_scopes';
   if (isNamedCode(error, 'BlueskyError', 'email_not_verified')) return 'email_not_verified';

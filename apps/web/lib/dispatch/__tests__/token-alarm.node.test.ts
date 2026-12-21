@@ -8,7 +8,7 @@ import {
   syncTokenAlarmWith,
   tokenAlarmAt,
 } from '@/lib/dispatch/token-alarm';
-import { TOKEN_REFRESH_WINDOW_MS } from '@/lib/social-token-refresh';
+import { BLOGGER_TOKEN_REFRESH_WINDOW_MS, TOKEN_REFRESH_WINDOW_MS } from '@/lib/social-token-refresh';
 import { alarmHarness } from '@/test/alarm-deps';
 
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => ({ from: vi.fn() }) }));
@@ -20,37 +20,51 @@ const EXPIRES = new Date(NOW.getTime() + 60 * DAY);
 const DUE = new Date(EXPIRES.getTime() - TOKEN_REFRESH_WINDOW_MS);
 
 describe('tokenAlarmAt', () => {
-  it('is the expiry minus the refresh window', () => {
-    expect(tokenAlarmAt(EXPIRES, NOW, null)).toEqual(DUE);
+  it('is the expiry minus the provider refresh window', () => {
+    expect(tokenAlarmAt(EXPIRES, NOW, null, 'instagram')).toEqual(DUE);
+    const bloggerExpires = new Date(NOW.getTime() + DAY);
+    expect(tokenAlarmAt(bloggerExpires, NOW, null, 'blogger')).toEqual(
+      new Date(bloggerExpires.getTime() - BLOGGER_TOKEN_REFRESH_WINDOW_MS),
+    );
   });
 
-  it('is now for a token already inside the window, and never for an expired token', () => {
-    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, null)).toEqual(NOW);
-    expect(tokenAlarmAt(NOW, NOW, null)).toBeNull();
+  it('is now for a token already inside the window or already expired', () => {
+    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, null, 'instagram')).toEqual(NOW);
+    expect(tokenAlarmAt(NOW, NOW, null, 'instagram')).toEqual(NOW);
+    expect(tokenAlarmAt(new Date(NOW.getTime() - 1), NOW, null, 'instagram')).toEqual(NOW);
   });
 
   it('is always after the fire that re-arms it, so the Worker accepts the higher version', () => {
-    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, NOW)).toEqual(new Date(NOW.getTime() + 1));
+    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, NOW, 'instagram')).toEqual(new Date(NOW.getTime() + 1));
   });
 });
 
 describe('syncTokenAlarmWith', () => {
   it('sets token:<accountId> at expiry minus the window, versioned by that time in ms', async () => {
     const h = alarmHarness({}, { now: NOW });
-    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES.toISOString())).toBe('scheduled');
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES.toISOString(), 'instagram')).toBe('scheduled');
     expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, DUE, DUE.getTime());
   });
 
-  it('sets nothing for a token without expiry or already expired', async () => {
+  it('sets nothing for a token without expiry and schedules an expired token immediately', async () => {
     const h = alarmHarness({}, { now: NOW });
-    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, null)).toBe('none');
-    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, new Date(NOW.getTime() - 1))).toBe('none');
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, null, 'instagram')).toBe('none');
     expect(h.wakeup.set).not.toHaveBeenCalled();
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, new Date(NOW.getTime() - 1), 'instagram')).toBe('scheduled');
+    expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, NOW, NOW.getTime());
+  });
+
+  it('uses the shorter Blogger window', async () => {
+    const h = alarmHarness({}, { now: NOW });
+    const bloggerExpires = new Date(NOW.getTime() + DAY);
+    const due = new Date(bloggerExpires.getTime() - BLOGGER_TOKEN_REFRESH_WINDOW_MS);
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, bloggerExpires, 'blogger')).toBe('scheduled');
+    expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, due, due.getTime());
   });
 
   it('logs and answers failed when the Worker is down', async () => {
     const h = alarmHarness({}, { now: NOW, failWakeup: true });
-    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES)).toBe('failed');
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES, 'instagram')).toBe('failed');
     expect(h.warn).toHaveBeenCalledTimes(1);
   });
 });
@@ -99,7 +113,7 @@ describe('interval mode', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     vi.stubEnv('PUBLISH_DISPATCH', '');
-    expect(await syncTokenAlarm(ACCOUNT, EXPIRES)).toBe('interval');
+    expect(await syncTokenAlarm(ACCOUNT, EXPIRES, 'instagram')).toBe('interval');
     expect(await cancelTokenAlarm(ACCOUNT)).toBe('interval');
     expect(fetchSpy).not.toHaveBeenCalled();
   });

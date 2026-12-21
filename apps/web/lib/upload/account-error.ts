@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, RumbleError, ValidationError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, BloggerError, RumbleError, ValidationError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
 import { classifyProviderError } from './provider-error-class';
@@ -28,24 +28,40 @@ function providerCodeOf(error: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
+function errorExtras(error: unknown): { detail?: string; retryAfterSeconds?: number } {
+  if (!(error instanceof BloggerError)) return {};
+  return {
+    ...(error.detail === undefined || error.detail === '' ? {} : { detail: error.detail }),
+    ...(error.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: error.retryAfterSeconds }),
+  };
+}
+
+export interface ClassifiedUploadAccountError {
+  error: string;
+  errorCode: UploadAccountErrorCode;
+  detail?: string;
+  retryAfterSeconds?: number;
+}
+
 export function classifyUploadAccountError(
   error: unknown,
   code?: UploadAccountErrorCode,
-): { error: string; errorCode: UploadAccountErrorCode } {
+): ClassifiedUploadAccountError {
   const message = messageOf(error);
-  if (code !== undefined && code !== 'publish_rejected') return { error: message, errorCode: code };
+  const extras = errorExtras(error);
+  if (code !== undefined && code !== 'publish_rejected') return { error: message, errorCode: code, ...extras };
   const classified = codeForError(error, message);
   if (code === 'publish_rejected' && !SPECIFIC_UPGRADE.has(classified)) {
-    return { error: message, errorCode: 'publish_rejected' };
+    return { error: message, errorCode: 'publish_rejected', ...extras };
   }
-  return { error: message, errorCode: classified };
+  return { error: message, errorCode: classified, ...extras };
 }
 
 export function accountFailure(
   accountId: string,
   error: unknown,
   code?: UploadAccountErrorCode,
-): { accountId: string; success: false; error: string; errorCode: UploadAccountErrorCode } {
+): { accountId: string; success: false; error: string; errorCode: UploadAccountErrorCode; detail?: string; retryAfterSeconds?: number } {
   return { accountId, success: false, ...classifyUploadAccountError(error, code) };
 }
 
@@ -62,8 +78,23 @@ function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
   return providerTypedErrorCode(error);
 }
 
+function bloggerTypedErrorCode(error: BloggerError): UploadAccountErrorCode {
+  if (error.code === 'unauthorized' || error.code === 'invalid_grant' || error.code === 'invalid_token' || error.code === 'invalid_client' || error.code === 'token_error') {
+    return 'token_expired';
+  }
+  if (error.code === 'insufficient_permissions') return 'insufficient_scopes';
+  if (error.code === 'account_suspended') return 'account_suspended';
+  if (error.code === 'rate_limited' || error.code === 'quota_exceeded') return 'upload_limit';
+  if (error.code === 'content_rejected') return 'content_rejected';
+  if (error.code === 'publish_unknown') return 'publish_unknown';
+  if (error.code === 'not_found' || error.code === 'no_blogs') return 'disconnected';
+  if (error.code === 'transient') return 'transient';
+  return 'publish_rejected';
+}
+
 function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof ValidationError) return 'content_rejected';
+  if (error instanceof BloggerError) return bloggerTypedErrorCode(error);
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
   if (isMetaInvalidToken(error)) return 'token_expired';

@@ -15,6 +15,7 @@ export interface AccountOutcome {
   notice: string | null;
   error: string | null;
   retryAt: string | null;
+  retryAfterSeconds?: number;
   inProgressWaitSeconds?: number;
   dayRetryUsed?: boolean;
   videoUrl?: string;
@@ -111,6 +112,16 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
   }
 }
 
+function attachOutcomeFields(outcome: AccountOutcome, item: Record<string, unknown>): void {
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds)) outcome.retryAfterSeconds = item.retryAfterSeconds;
+  if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
+  if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
+  if (typeof item.permalink === 'string') outcome.permalink = item.permalink;
+  if (typeof item.postId === 'string') outcome.postId = item.postId;
+  const warnings = stringList(item.warnings);
+  if (warnings.length > 0) outcome.warnings = warnings;
+}
+
 function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   const outcome: AccountOutcome = {
     provider: typeof item.provider === 'string' ? item.provider : '',
@@ -124,12 +135,7 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
     error: typeof item.error === 'string' ? item.error : null,
     retryAt: typeof item.retryAt === 'string' ? item.retryAt : null,
   };
-  if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
-  if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
-  if (typeof item.permalink === 'string') outcome.permalink = item.permalink;
-  if (typeof item.postId === 'string') outcome.postId = item.postId;
-  const warnings = stringList(item.warnings);
-  if (warnings.length > 0) outcome.warnings = warnings;
+  attachOutcomeFields(outcome, item);
   attachParkedWork(outcome, item);
   attachScheduleState(outcome, item);
   return outcome;

@@ -68,7 +68,9 @@ export async function handleConnectAccount(
           text:
             `To connect your ${args.provider} account, open this URL in a browser where you are signed in to Post Engineer with the same account as this API key, and authorize Post Engineer:\n\n` +
             `${result.auth_url}\n\n` +
-            `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`,
+            (args.provider === 'blogger'
+              ? `After you authorize Google, pick the blog to connect in the popup that opens — Post Engineer never guesses a blog from your Google account. Once the blog is saved, verify with accounts (action: list).`
+              : `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`),
         },
       ],
     };

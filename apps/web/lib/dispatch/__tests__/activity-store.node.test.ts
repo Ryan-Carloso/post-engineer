@@ -11,7 +11,7 @@ function fakeSupabase(tables: Record<string, Result>, rpcs: Record<string, Resul
   const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
   const from = vi.fn((table: string) => {
     const chain: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'in', 'gt', 'lte', 'order', 'limit']) {
+    for (const method of ['select', 'eq', 'in', 'gt', 'lte', 'not', 'order', 'limit']) {
       chain[method] = (...args: unknown[]) => {
         calls.push({ table, method, args });
         return chain;
@@ -70,18 +70,18 @@ describe('createActivityHookStore', () => {
     const fake = fakeSupabase({
       social_accounts: {
         data: [
-          { id: 'acct-1', token_expires_at: '2030-02-01T00:00:00.000Z' },
-          { id: 'acct-2', token_expires_at: null },
+          { id: 'acct-1', provider: 'instagram', token_expires_at: '2030-02-01T00:00:00.000Z' },
+          { id: 'acct-2', provider: 'instagram', token_expires_at: null },
         ],
         error: null,
       },
     });
     expect(await createActivityHookStore(fake.client).tokenAccounts(USER, NOW)).toEqual([
-      { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z' },
+      { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'instagram' },
     ]);
     expect(fake.called('social_accounts', 'eq')).toEqual([['user_id', USER]]);
-    expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['instagram', 'threads']]]);
-    expect(fake.called('social_accounts', 'gt')).toEqual([['token_expires_at', NOW.toISOString()]]);
+    expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['instagram', 'threads', 'blogger']]]);
+    expect(fake.called('social_accounts', 'not')).toEqual([['token_expires_at', 'is', null]]);
     expect(fake.called('social_accounts', 'limit')).toEqual([[ACTIVITY_MAX_ACCOUNTS]]);
   });
 

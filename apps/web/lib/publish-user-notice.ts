@@ -148,7 +148,8 @@ function presentedFailure(row: Record<string, unknown>): PresentedFailure | null
   const requiresUser = presentedRequiresUser(code, row.requiresUser);
   const userNotice =
     requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
-  const detail = scrubSecretValues(textOf(row.error));
+  const rawDetail = textOf(row.detail) !== '' ? textOf(row.detail) : textOf(row.error);
+  const detail = scrubSecretValues(rawDetail);
   const failure: PublishProviderFailure = { provider, accountId, code, status: retryingUploadLimit ? 'retrying' : 'failed', requiresUser, notice };
   if (detail !== '') failure.detail = detail;
   return { key: `${provider}:${accountId}:${code}`, userNotice, failure };

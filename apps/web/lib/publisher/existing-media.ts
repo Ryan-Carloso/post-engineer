@@ -59,6 +59,13 @@ async function cleanupExistingMedia(
   }
 }
 
+function resolveText(): ResolvedMedia {
+  return {
+    media: { name: 'post.txt', bytes: null, contentType: 'text/plain' },
+    cleanup: null,
+  };
+}
+
 export async function resolveExistingMedia(
   store: PublisherStore,
   failPermanently: FailPermanently,
@@ -68,6 +75,7 @@ export async function resolveExistingMedia(
 ): Promise<ResolvedMedia | null> {
   if (slot.mediaKind === 'upload') return resolveUpload(store, failPermanently, slot, now, resumed);
   if (slot.mediaKind === 'image') return resolveImage(store, failPermanently, slot);
+  if (slot.mediaKind === 'text') return resolveText();
   return null;
 }
 

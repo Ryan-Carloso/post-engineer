@@ -8,7 +8,7 @@ import { syncMetricsAlarmWith, type MetricsAlarmResult } from '@/lib/dispatch/me
 import { syncSlotDispatchWith, type SlotDispatchResult } from '@/lib/dispatch/slot-dispatch';
 import { syncTokenAlarmWith } from '@/lib/dispatch/token-alarm';
 import { createMetricsAlarmStore } from '@/lib/metrics/metrics-alarm';
-import { TOKEN_REFRESH_PROVIDERS } from '@/lib/social-token-refresh';
+import { TOKEN_REFRESH_PROVIDERS } from '@/lib/contracts/providers';
 
 export const BACKFILL_PHASES = ['slots', 'uploads', 'slotImages', 'tokens', 'metrics'] as const;
 type BackfillPhase = (typeof BACKFILL_PHASES)[number];
@@ -163,10 +163,16 @@ export async function runDispatchBackfill(deps: BackfillDeps, options: BackfillO
     deps,
     options,
     'tokens',
-    read('tokens', 'social_accounts', 'id, token_expires_at', (query) =>
+    read('tokens', 'social_accounts', 'id, provider, token_expires_at', (query) =>
       query.in('provider', [...TOKEN_REFRESH_PROVIDERS]).eq('needs_reconnect', false).not('token_expires_at', 'is', null),
     ),
-    (row) => syncTokenAlarmWith(deps, String(row.id), text(row, 'token_expires_at')),
+    (row) => {
+      const provider = text(row, 'provider');
+      if (provider === null) {
+        return Promise.reject(new Error(`tokens backfill row ${String(row.id)} is missing its provider`));
+      }
+      return syncTokenAlarmWith(deps, String(row.id), text(row, 'token_expires_at'), provider);
+    },
   );
   const metrics = await runMetrics(deps, options);
   return { slots, uploads, slotImages, tokens, metrics };

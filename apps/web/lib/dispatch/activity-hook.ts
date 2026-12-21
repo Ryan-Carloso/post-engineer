@@ -1,3 +1,5 @@
+import { hasRefreshableToken } from '@/lib/dispatch/token-alarm';
+
 export const ACTIVITY_HOOK_MIN_INTERVAL_MS = 60 * 60 * 1000;
 export const ACTIVITY_HOOK_BUDGET_MS = 45_000;
 export const ACTIVITY_OVERDUE_GRACE_MS = 2 * 60 * 1000;
@@ -7,6 +9,7 @@ export const ACTIVITY_MAX_ACCOUNTS = 20;
 export interface TokenAccountExpiry {
   id: string;
   expiresAt: string;
+  provider: string;
 }
 
 export interface ActivityHookStore {
@@ -25,7 +28,7 @@ export interface ActivityHookDeps {
   store: ActivityHookStore;
   seedNative(slotIds: readonly string[]): Promise<readonly string[]>;
   syncSlots(slotIds: readonly string[]): Promise<readonly string[]>;
-  syncToken(accountId: string, expiresAt: string): Promise<string>;
+  syncToken(accountId: string, expiresAt: string, provider: string): Promise<string>;
   syncMetrics(userId: string): Promise<string>;
   clock: () => Date;
   logger: ActivityLogger;
@@ -70,7 +73,11 @@ const rearmSlots: Step = async (deps, userId, now, report) => {
 
 const rearmTokens: Step = async (deps, userId, now, report) => {
   const accounts = await deps.store.tokenAccounts(userId, now);
-  report.tokens = countSet(await Promise.all(accounts.map((account) => deps.syncToken(account.id, account.expiresAt))));
+  report.tokens = countSet(await Promise.all(accounts.map((account) =>
+    hasRefreshableToken(account.provider)
+      ? deps.syncToken(account.id, account.expiresAt, account.provider)
+      : Promise.resolve('none'),
+  )));
 };
 
 const rearmMetrics: Step = async (deps, userId, now, report) => {

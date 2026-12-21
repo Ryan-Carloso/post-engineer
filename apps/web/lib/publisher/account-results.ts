@@ -16,6 +16,15 @@ function failure(error: string, errorCode: string | null = null): AccountTarget 
   return { kind: 'failed', source: { error, errorCode } };
 }
 
+function withExtras(target: AccountTarget, result: Record<string, unknown>): AccountTarget {
+  if (target.kind !== 'failed') return target;
+  if (typeof result.detail === 'string' && result.detail !== '') target.source.detail = result.detail;
+  if (typeof result.retryAfterSeconds === 'number' && Number.isFinite(result.retryAfterSeconds)) {
+    target.source.retryAfterSeconds = result.retryAfterSeconds;
+  }
+  return target;
+}
+
 function errorCodeOf(result: Record<string, unknown>): string | null {
   return typeof result.errorCode === 'string' ? result.errorCode : null;
 }
@@ -25,7 +34,7 @@ export function interpretResult(result: Record<string, unknown>): AccountTarget 
     return result.success === false ? { kind: 'failed', source: result } : { kind: 'published', source: result };
   }
   const message = typeof result.error === 'string' && result.error !== '' ? result.error : DEFAULT_FAILURE;
-  const parked = failure(message, errorCodeOf(result));
+  const parked = withExtras(failure(message, errorCodeOf(result)), result);
   if (result.pendingRemote !== undefined) parked.source.pendingRemote = result.pendingRemote;
   return parked;
 }

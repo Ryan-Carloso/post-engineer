@@ -3,6 +3,7 @@ import {
   checkPublishExistingSemantics,
   imageProvidersIssue,
   INLINE_IMAGE_RETIRED_MESSAGE,
+  mediaCapabilityIssue,
   parsePublishExistingBody,
 } from '../schema';
 import { IMAGE_PROVIDERS } from '@/lib/contracts/providers';
@@ -55,14 +56,14 @@ describe('parsePublishExistingBody issues', () => {
     });
     expect(parsePublishExistingBody(body({ media: { kind: 'video' } }))).toEqual({
       ok: false,
-      issues: [issue('media.kind must be upload.', 'media.kind')],
+      issues: [issue('media.kind must be upload or text.', 'media.kind')],
     });
   });
 
   it.each([undefined, null, 'upload', { kind: 3 }])('leaves media %j to the body schema', (media) => {
     const parsed = parsePublishExistingBody(body({ media }));
     expect(parsed.ok).toBe(false);
-    expect(parsed.ok ? [] : parsed.issues.map((entry) => entry.message)).not.toContain('media.kind must be upload.');
+    expect(parsed.ok ? [] : parsed.issues.map((entry) => entry.message)).not.toContain('media.kind must be upload or text.');
   });
 
   it.each([
@@ -218,5 +219,62 @@ describe('checkPublishExistingSemantics issues', () => {
     expect(issuesOf(input({ publishing: asap, tags: ['a'], privacyStatus: 'public' }))).not.toContainEqual(tags);
     expect(issuesOf(input({ publishing: publishing({ providers: ['youtube'] }) }))).not.toContainEqual(tags);
     expect(issuesOf(input({ privacyStatus: 'secret' }))).toEqual([privacy]);
+  });
+});
+
+
+describe('text-only media', () => {
+  const TEXT = { kind: 'text' as const };
+
+  it('parses an exact { kind: text } media object', () => {
+    expect(parsePublishExistingBody(body({ media: TEXT }))).toMatchObject({ ok: true, value: { media: TEXT } });
+    expect(parsePublishExistingBody(body({ media: { kind: 'text', uploadId: UPLOAD_ID } }))).toEqual({
+      ok: false,
+      issues: [issue('Unrecognized key: "uploadId"', 'media')],
+    });
+    expect(parsePublishExistingBody(body({ media: { kind: 'text', imageData: 'aGk=' } })).ok).toBe(false);
+  });
+
+  it('publishes text to Blogger without a first comment or media', () => {
+    const checked = checkPublishExistingSemantics(
+      input({ media: TEXT, publishing: publishing({ mode: 'asap', schedule: undefined, providers: ['blogger'] }) }),
+    );
+    expect(checked.ok).toBe(true);
+    if (checked.ok) expect(checked.value).toMatchObject({ media: TEXT, firstComment: null });
+    expect(issuesOf(input({ media: TEXT, publishing: publishing({ providers: ['blogger'] }) }))).toEqual([]);
+  });
+
+  it('refuses text on a media provider and upload on a text-only provider', () => {
+    expect(mediaCapabilityIssue('text', ['youtube', 'bluesky'])).toEqual(
+      issue(
+        'Text-only posts are not accepted by youtube, bluesky: use media.kind upload with a video or image.',
+        'publishing.providers',
+      ),
+    );
+    expect(issuesOf(input({ media: TEXT }))).toEqual([
+      issue(
+        'Text-only posts are not accepted by rumble: use media.kind upload with a video or image.',
+        'publishing.providers',
+      ),
+    ]);
+    expect(issuesOf(input({ publishing: publishing({ providers: ['blogger'] }) }))).toEqual([
+      issue('blogger publish text only: use media.kind text (no media upload).', 'media.kind'),
+    ]);
+  });
+
+  it('refuses mixing text-only and media providers in either media kind', () => {
+    const mixed = publishing({ providers: ['blogger', 'youtube'] });
+    expect(issuesOf(input({ media: TEXT, publishing: mixed, firstComment: 'Link in bio' }))).toEqual([
+      issue(
+        'Text-only posts are not accepted by youtube: use media.kind upload with a video or image.',
+        'publishing.providers',
+      ),
+    ]);
+    expect(issuesOf(input({ publishing: mixed, firstComment: 'Link in bio' }))).toEqual([
+      issue(
+        'Cannot mix text-only providers (blogger) with media providers (youtube) in one post.',
+        'publishing.providers',
+      ),
+    ]);
   });
 });
