@@ -63,6 +63,19 @@ function httpsUrlOf(value: unknown): string | null {
   }
 }
 
+function blogUrlOf(value: unknown): string | null {
+  const url = stringOf(value);
+  if (url === null) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    parsed.protocol = 'https:';
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 function avatarUrlOf(blog: Record<string, unknown>): string | null {
   const image = recordOf(blog.image);
   if (image !== null) {
@@ -83,7 +96,7 @@ function normalizeBlog(value: unknown): BloggerBlog | null {
   const id = stringOf(blog.id);
   const name = stringOf(blog.name);
   if (id === null || name === null) return null;
-  const url = httpsUrlOf(blog.url);
+  const url = blogUrlOf(blog.url);
   if (url === null) return null;
   const customDomain = stringOf(blog.customDomain);
   return {

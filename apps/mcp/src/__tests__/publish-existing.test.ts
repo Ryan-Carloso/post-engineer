@@ -450,6 +450,41 @@ describe('publish_existing tool handler', () => {
     expect(image.request).not.toHaveBeenCalled();
   });
 
+  it('names only the comment networks when firstComment is missing in a mixed call', async () => {
+    const { client, request } = fakeClient(async () => ASAP_REPLY);
+    const response = await handlePublishExisting(
+      client,
+      args({ mediaKind: 'upload', accounts: ['blog-1', 'ig-1'], firstComment: undefined, mode: 'asap', publishAt: undefined }),
+    );
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('firstComment is required for instagram:');
+    expect(textOf(response)).not.toContain('firstComment is required for blogger');
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('rejects a blank title or description for a text-only post', async () => {
+    for (const overrides of [{ title: '   ' }, { description: '   ' }]) {
+      const { client, request } = fakeClient(async () => ASAP_REPLY);
+      const response = await handlePublishExisting(
+        client,
+        args({
+          mediaKind: 'text',
+          uploadId: undefined,
+          accounts: ['blog-1'],
+          firstComment: undefined,
+          mode: 'asap',
+          publishAt: undefined,
+          ...overrides,
+        }),
+      );
+      expect(response.isError).toBe(true);
+      expect(textOf(response)).toContain(
+        'blogger publish text only: title and description are the post and must not be blank.',
+      );
+      expect(request).not.toHaveBeenCalled();
+    }
+  });
+
   it('rejects text media on YouTube and mixing Blogger with YouTube', async () => {
     const youtube = fakeClient(async () => ASAP_REPLY);
     const youtubeResponse = await handlePublishExisting(

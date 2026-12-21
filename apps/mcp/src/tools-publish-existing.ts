@@ -178,16 +178,17 @@ function publishedSummary(result: Extract<PublishExistingResult, { publishes: un
 }
 
 function providerRulesFailure(providers: Provider[], input: PublishExistingArgs): string | null {
-  if (
-    (input.firstComment === undefined || input.firstComment.trim() === '') &&
-    providers.some((provider) => postsFirstComment(provider))
-  ) {
-    return `firstComment is required for ${providers.join(', ')}: those networks post a first comment. Send firstComment with the publish call.`;
+  const commenters = providers.filter((provider) => postsFirstComment(provider));
+  if ((input.firstComment === undefined || input.firstComment.trim() === '') && commenters.length > 0) {
+    return `firstComment is required for ${commenters.join(', ')}: those networks post a first comment. Send firstComment with the publish call.`;
   }
   const textOnly = providers.filter((provider) => isTextOnlyProvider(provider));
   if (input.mediaKind === 'text' && textOnly.length !== providers.length) {
     const notText = providers.filter((provider) => !isTextOnlyProvider(provider));
     return `mediaKind text goes to ${TEXT_ONLY_PROVIDERS.join(', ')} only; drop the ${notText.join(', ')} account(s).`;
+  }
+  if (input.mediaKind === 'text' && (input.title.trim() === '' || input.description.trim() === '')) {
+    return `${textOnly.join(', ')} publish text only: title and description are the post and must not be blank.`;
   }
   if (input.mediaKind !== 'text' && textOnly.length > 0) {
     return textOnly.length === providers.length

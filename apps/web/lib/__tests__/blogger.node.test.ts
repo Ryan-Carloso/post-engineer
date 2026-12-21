@@ -248,11 +248,18 @@ describe('fetchBloggerUserBlogs', () => {
     });
   });
 
-  it('rejects an invalid blog list response and a blog missing its url', async () => {
+  it('rejects an invalid blog list response and a blog with a non-http url', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ items: 'not-an-array' }));
     await expect(fetchBloggerUserBlogs('bg-access')).rejects.toMatchObject({ code: 'api_error', status: 502 });
-    mockFetch.mockResolvedValueOnce(jsonResponse({ items: [blog('1', 'Bad', 'http://insecure.example')] }));
+    mockFetch.mockResolvedValueOnce(jsonResponse({ items: [blog('1', 'Bad', 'ftp://insecure.example')] }));
     await expect(fetchBloggerUserBlogs('bg-access')).rejects.toMatchObject({ code: 'api_error', status: 502 });
+  });
+
+  it('accepts an http blog url from the API and stores it as https', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ items: [blog('1', 'Plain', 'http://plain.blogspot.com/')] }));
+    await expect(fetchBloggerUserBlogs('bg-access')).resolves.toMatchObject([
+      { id: '1', name: 'Plain', url: 'https://plain.blogspot.com/' },
+    ]);
   });
 });
 
@@ -395,11 +402,11 @@ describe('createBloggerPost', () => {
     expect((failure as BloggerError).code).toBe('publish_unknown');
   });
 
-  it('classifies a network failure after sending POST as transient', async () => {
+  it('classifies a network failure after sending POST as publish_unknown', async () => {
     mockFetch.mockRejectedValueOnce(new TypeError('fetch failed'));
     await expect(
       createBloggerPost({ blogId: '101', accessToken: 'bg-access', title: 'T', content: 'B' }),
-    ).rejects.toMatchObject({ code: 'transient', status: 0 });
+    ).rejects.toMatchObject({ code: 'publish_unknown', status: 0 });
   });
 
   it('classifies an unreadable, HTML or invalid 2xx response after sending POST as publish_unknown', async () => {

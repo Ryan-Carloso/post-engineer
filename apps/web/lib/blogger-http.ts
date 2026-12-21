@@ -86,12 +86,12 @@ async function safeBloggerFetch(
     });
   } catch (error) {
     const timedOut = isTimeoutError(error);
-    if (options.postCreation === true && timedOut) {
+    if (options.postCreation === true) {
       throw new BloggerError(
         'publish_unknown',
-        'Blogger timed out while creating the post. It may already be published; check the blog before retrying.',
+        'Blogger did not confirm the post creation. It may already be published; check the blog before retrying.',
         0,
-        { detail: redactSecrets('request timed out', secrets) },
+        { detail: redactSecrets(timedOut ? 'request timed out' : 'network error', secrets) },
       );
     }
     const reason = timedOut ? 'request timed out' : 'network error';

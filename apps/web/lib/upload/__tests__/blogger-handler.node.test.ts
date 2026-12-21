@@ -257,7 +257,7 @@ describe('handleBloggerUpload publishing', () => {
     ['404 blog', { status: 404, body: { error: { code: 404, message: 'Not Found' } } }, 'disconnected', {}],
     ['429', { status: 429, body: { error: { message: 'slow' } } }, 'upload_limit', { retryAfterSeconds: 15, headers: { 'retry-after': '15' } }],
     ['400 content', { status: 400, body: { error: { code: 400, message: 'bad', errors: [{ reason: 'invalid' }] } } }, 'content_rejected', {}],
-    ['500 transient', { status: 500, body: { error: { code: 500, message: 'backend' } } }, 'transient', {}],
+    ['500 ambiguous', { status: 500, body: { error: { code: 500, message: 'backend' } } }, 'publish_unknown', {}],
   ] as const)('classifies %s as %s carrying user-safe metadata', async (_label, response, code, extra) => {
     mockFetch.mockResolvedValueOnce(
       new Response(JSON.stringify(response.body), {
@@ -286,7 +286,7 @@ describe('handleBloggerUpload publishing', () => {
     const result = await handleBloggerUpload(formData({ ids: ['101', '202'] }), USER_ID);
     expect(result.success).toBe(true);
     expect(result.results.map((entry) => entry.success)).toEqual([false, true]);
-    expect(result.results[0]).toMatchObject({ accountId: '101', errorCode: 'transient' });
+    expect(result.results[0]).toMatchObject({ accountId: '101', errorCode: 'publish_unknown' });
     expect(result.results[1]).toMatchObject({ accountId: '202', success: true, postId: 'post-42' });
     expect(h.touchSocialAccount).toHaveBeenCalledTimes(1);
   });
