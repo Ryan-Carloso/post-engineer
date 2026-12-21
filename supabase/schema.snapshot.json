@@ -246,13 +246,13 @@
                     "notNull": true
                 },
                 {
-                    "name": "tumblr_account_ids",
+                    "name": "wordpress_account_ids",
                     "type": "text[]",
                     "default": "'{}'::text[]",
                     "notNull": true
                 },
                 {
-                    "name": "wordpress_account_ids",
+                    "name": "tumblr_account_ids",
                     "type": "text[]",
                     "default": "'{}'::text[]",
                     "notNull": true

@@ -139,6 +139,24 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
       'Reconnect the account and accept every permission requested.'
     );
   }
+  if (code === 'permission_denied') {
+    return (
+      `${label} refused this post because the connected user does not have permission to publish or upload media. ` +
+      'Only you can fix it: check the account role and permissions on the provider, then retry the post.'
+    );
+  }
+  if (code === 'provider_unavailable') {
+    if (provider === 'wordpress') {
+      return (
+        `${label} could not be reached at the configured site URL or its API is blocked. ` +
+        'Only you can fix it: check the site URL and that the REST API is enabled and not blocked, then retry the post.'
+      );
+    }
+    return (
+      `${label} could not be reached. ` +
+      'Only you can fix it: check the account connection with the provider, then retry the post.'
+    );
+  }
   return `${label} did not publish.`;
 }
 
@@ -152,6 +170,7 @@ function presentedRequiresUser(code: string, stored: unknown): boolean {
   if (code === 'publish_unknown') return true;
   if (code === 'content_rejected') return true;
   if (code === 'account_suspended' || code === 'insufficient_scopes') return true;
+  if (code === 'permission_denied' || code === 'provider_unavailable') return true;
   if (code === 'access_lapsed_removed' || code === 'access_lapsed_kept') return true;
   return stored === true && isUserActionCode(code);
 }
