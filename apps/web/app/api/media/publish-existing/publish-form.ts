@@ -32,7 +32,7 @@ function thumbnailFile(thumbnail: YoutubeThumbnail): File {
 }
 
 function mediaFieldName(provider: SocialProvider): string {
-  if (provider === 'instagram') return 'file';
+  if (provider === 'instagram' || provider === 'mastodon') return 'file';
   if (provider === 'devto') return 'image';
   return 'video';
 }
@@ -51,7 +51,6 @@ function appendMedia(
     return;
   }
   formData.append(mediaFieldName(provider), file);
-  formData.append(provider === 'instagram' || provider === 'mastodon' ? 'file' : 'video', file);
 }
 
 
