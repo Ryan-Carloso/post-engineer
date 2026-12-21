@@ -124,6 +124,14 @@ export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalo
     rateLimitCodes: [],
     contentCodes: [],
   },
+  wordpress: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
   blogger: {
     uploadLimit: ['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'quotaExceeded', 'RATE_LIMIT_EXCEEDED', 'RESOURCE_EXHAUSTED', 'QUOTA_EXCEEDED'],
     auth: ['insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'invalid_grant', 'invalid_token'],

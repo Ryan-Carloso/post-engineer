@@ -144,6 +144,7 @@ function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date
   outcome.requiresUser = false;
   outcome.notice = null;
   outcome.error = null;
+  delete outcome.detail;
   outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
   outcome.retryAt = retryAt.toISOString();
   stampRetryEvent(outcome, retryAt.toISOString());
@@ -183,12 +184,8 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     delete outcome.nextEventAt;
     delete outcome.pendingRemote;
     delete outcome.uploadState;
+    delete outcome.detail;
   }
-}
-
-export interface FailOutcomeOptions {
-  detail?: string;
-  retryAfterSeconds?: number;
 }
 
 export function failOutcome(
@@ -196,13 +193,21 @@ export function failOutcome(
   message: string,
   errorCode: string | null,
   now: Date,
-  options: FailOutcomeOptions = {},
+  detail?: string | null,
+  retryAfterSeconds?: number | null,
 ): void {
   delete outcome.uploadState;
-  outcome.error = scrubErrorText(options.detail ?? message, 200);
-  const retryAfter = options.retryAfterSeconds;
-  if (retryAfter === undefined) delete outcome.retryAfterSeconds;
-  else outcome.retryAfterSeconds = Math.max(0, Math.trunc(retryAfter));
+  outcome.error = scrubErrorText(message, 200);
+  if (typeof detail === 'string' && detail.trim() !== '') {
+    outcome.detail = scrubErrorText(detail, 300);
+  } else {
+    delete outcome.detail;
+  }
+  if (typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
+    outcome.retryAfterSeconds = Math.ceil(retryAfterSeconds);
+  } else {
+    delete outcome.retryAfterSeconds;
+  }
   if (errorCode === 'publish_in_progress') {
     const wait = inProgressWait(outcome.inProgressWaitSeconds ?? 0);
     if (wait.exhausted) {
@@ -226,7 +231,11 @@ export function failOutcome(
     stampRetryEvent(outcome, retryAt);
     return;
   }
-  const decision = decidePublishRetry(errorCode, attemptsOf(outcome));
+  const retryAfter =
+    typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+      ? Math.ceil(retryAfterSeconds)
+      : null;
+  const decision = decidePublishRetry(errorCode, attemptsOf(outcome), retryAfter);
   outcome.requiresUser = decision.requiresUser;
   if (decision.action === 'fail') {
     delete outcome.pendingRemote;
@@ -241,8 +250,7 @@ export function failOutcome(
   outcome.code = decision.code;
   outcome.requiresUser = false;
   outcome.notice = null;
-  const delaySeconds = outcome.retryAfterSeconds === undefined ? decision.delaySeconds : Math.max(decision.delaySeconds, outcome.retryAfterSeconds);
-  const retryAt = new Date(now.getTime() + delaySeconds * 1000).toISOString();
+  const retryAt = new Date(now.getTime() + decision.delaySeconds * 1000).toISOString();
   outcome.retryAt = retryAt;
   stampRetryEvent(outcome, retryAt);
 }
@@ -256,6 +264,7 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   outcome.requiresUser = false;
   outcome.notice = null;
   outcome.error = null;
+  delete outcome.detail;
   outcome.retryAt = null;
   delete outcome.nextEventAt;
   for (const name of LINK_FIELDS) {

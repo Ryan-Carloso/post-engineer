@@ -145,9 +145,7 @@ export function mediaMaxBytes(contentType: MediaContentType): number {
 
 export function providersForMedia(kind: ComposerMediaKind | null): readonly SocialProvider[] {
   if (kind === null) return SOCIAL_PROVIDERS;
-  if (kind === 'image') return IMAGE_PROVIDERS;
-  if (kind === 'text') return TEXT_ONLY_PROVIDERS;
-  return SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMediaKind(provider, 'video'));
+  return SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMediaKind(provider, kind));
 }
 
 export function selectedProviders(

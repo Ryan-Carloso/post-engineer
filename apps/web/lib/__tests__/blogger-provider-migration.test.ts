@@ -5,7 +5,7 @@ import { findRepoRoot } from '@/test/repo-root';
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 
 const repoRoot = findRepoRoot(import.meta.url);
-const sql = readFileSync(join(repoRoot, 'supabase', 'migrations', '154_blogger-provider.sql'), 'utf8');
+const sql = readFileSync(join(repoRoot, 'supabase', 'migrations', '157_blogger-provider.sql'), 'utf8');
 const readme = readFileSync(join(repoRoot, 'supabase', 'README.md'), 'utf8');
 const snapshot = JSON.parse(readFileSync(join(repoRoot, 'supabase', 'schema.snapshot.json'), 'utf8')) as {
   tables: Record<string, { columns: Array<{ name: string; type: string; default: string | null; notNull: boolean }>; constraints: Record<string, string> }>;
@@ -32,7 +32,7 @@ function functionBody(name: string): string {
   return sql.slice(start, end);
 }
 
-describe('supabase/migrations/154_blogger-provider.sql', () => {
+describe('supabase/migrations/157_blogger-provider.sql', () => {
   it('adds the schedules blogger account column with an empty default', () => {
     expect(sql).toContain("add column if not exists blogger_account_ids text[] not null default '{}'");
   });
@@ -75,10 +75,11 @@ describe('supabase/migrations/154_blogger-provider.sql', () => {
   });
 
   it.each(['claim_publish_slot', 'claim_next_publish_slot'])(
-    '%s returns blogger_account_ids from schedules',
+    '%s returns wordpress and blogger account ids from schedules',
     (name) => {
       const body = functionBody(name);
       expect(body).toContain("'blogger_account_ids', s.blogger_account_ids");
+      expect(body).toContain("'wordpress_account_ids', s.wordpress_account_ids");
       expect(body).toContain("'telegram_account_ids', s.telegram_account_ids");
       expect(body).toContain("'youtube_account_ids', s.youtube_account_ids");
       expect(body).toContain('set search_path = public');
@@ -90,8 +91,8 @@ describe('supabase/migrations/154_blogger-provider.sql', () => {
     expect(sql).toContain("alter function public.claim_publish_slot(uuid, bigint, timestamptz, interval) set statement_timeout = '30s'");
   });
 
-  it('lists migration 154 in supabase/README.md', () => {
-    expect(readme).toContain('| 154 | `migrations/154_blogger-provider.sql` |');
+  it('lists migration 157 in supabase/README.md', () => {
+    expect(readme).toContain('| 157 | `migrations/157_blogger-provider.sql` |');
     expect(readme).toContain('blogger_account_ids');
     expect(readme).toContain('pending_tokens');
     expect(readme).toContain('pending_blogs');

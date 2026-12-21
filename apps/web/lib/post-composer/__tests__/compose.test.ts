@@ -184,6 +184,7 @@ describe('post-composer compose', () => {
       'facebook',
       'pinterest',
       'telegram',
+      'wordpress',
     ]);
     expect(providersForMedia('video')).toContain('youtube');
     expect(providersForMedia('text')).toEqual(['blogger']);

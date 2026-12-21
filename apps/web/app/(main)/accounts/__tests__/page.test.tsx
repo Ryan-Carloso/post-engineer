@@ -42,6 +42,7 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: vi.fn(),
   useTelegramAccountsQuery: vi.fn(),
+  useWordpressAccountsQuery: vi.fn(),
   useBloggerAccountsQuery: vi.fn(),
 }));
 
@@ -178,7 +179,7 @@ import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
 import { trackClientEvent } from '@/lib/client-analytics';
 import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
-import { useBloggerAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { useInstagramOAuth } from '@/lib/oauth/instagram-handler';
@@ -212,6 +213,7 @@ function failEveryAccountList(message: string): void {
   vi.mocked(useFanvueAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useBloggerAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue(failed);
 }
@@ -259,6 +261,7 @@ beforeEach(() => {
   vi.mocked(useFanvueOAuth).mockReturnValue(fanvueOAuth);
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useBloggerAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useLinkedInOAuth).mockReturnValue({

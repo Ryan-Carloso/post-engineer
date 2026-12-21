@@ -131,11 +131,7 @@ export interface PublishUploadedResult {
   logId: string;
 }
 
-function parseAccountResult(provider: SocialProvider, item: unknown): ContentUploadAccountResult {
-  if (!isRecord(item) || typeof item.accountId !== 'string' || typeof item.success !== 'boolean') {
-    throw new Error(`The ${provider} publish handler returned a malformed account result.`);
-  }
-  const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
+function applyPublishResultFields(result: ContentUploadAccountResult, item: Record<string, unknown>): void {
   if (typeof item.videoId === 'string') result.videoId = item.videoId;
   if (typeof item.videoUrl === 'string') result.videoUrl = item.videoUrl;
   if (typeof item.postId === 'string') result.postId = item.postId;
@@ -149,8 +145,8 @@ function parseAccountResult(provider: SocialProvider, item: unknown): ContentUpl
   }
   const warnings = narrowFirstCommentWarnings(item.warnings);
   if (warnings.length > 0) result.warnings = warnings;
-  return result;
 }
+
 
 function normalizePublishResponse(
   provider: SocialProvider,
@@ -160,7 +156,15 @@ function normalizePublishResponse(
   if (!isRecord(response) || !Array.isArray(response.results)) {
     throw new Error(`The ${provider} publish handler returned a malformed response.`);
   }
-  const results = (response.results as unknown[]).map((item) => parseAccountResult(provider, item));
+  const results: ContentUploadAccountResult[] = [];
+  for (const item of response.results as unknown[]) {
+    if (!isRecord(item) || typeof item.accountId !== 'string' || typeof item.success !== 'boolean') {
+      throw new Error(`The ${provider} publish handler returned a malformed account result.`);
+    }
+    const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
+    applyPublishResultFields(result, item);
+    results.push(result);
+  }
   return {
     success: response.success === true,
     provider,

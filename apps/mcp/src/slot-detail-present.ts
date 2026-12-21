@@ -18,6 +18,8 @@ export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
       providerFailures: slot.providerFailures,
       media: slot.media,
       retry: slot.retry,
+      nextRetryAt: slot.nextRetryAt ?? null,
+      retryNotice: slot.retryNotice ?? null,
     },
     schedule: {
       scheduleId: schedule.id,
@@ -35,6 +37,7 @@ export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
       rumbleAccountIds: schedule.rumbleAccountIds,
       fanvueAccountIds: schedule.fanvueAccountIds,
       telegramAccountIds: schedule.telegramAccountIds,
+      wordpressAccountIds: schedule.wordpressAccountIds,
       bloggerAccountIds: schedule.bloggerAccountIds,
       timezone: schedule.timezone,
       publishMode: schedule.publishMode,

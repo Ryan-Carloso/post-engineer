@@ -171,7 +171,7 @@ SOCIAL ACCOUNTS
 ================================================================================
 
 Supported: YouTube, Instagram, LinkedIn, Threads, Facebook Pages, Bluesky,
-3Speak, Rumble, Fanvue, Pinterest, Telegram and Blogger. Connect via
+3Speak, Rumble, Fanvue, Pinterest, Telegram, WordPress and Blogger. Connect via
 POST /api/account/connect-url (returns an https auth_url to open in a
 browser). Blogger connects with Google OAuth and one connected account is
 one blog: the callback lists the account's blogs and the user picks which
@@ -182,7 +182,10 @@ browser: Bluesky with an app password, 3Speak with a Hive posting key, Rumble
 with a channel ID and an access token issued by emailing bd@rumble.com,
 Telegram with a @BotFather bot token, the chat ID or @username, and chatType
 channel or group (a channel bot must be an administrator who can post, a
-group bot a member allowed to send). Then map accounts to a persona with
+group bot a member allowed to send), and
+WordPress with its HTTPS site URL, a username and an Application Password
+generated under Users -> Profile -> Application Passwords (the site must
+expose the REST API). Then map accounts to a persona with
 PUT /api/persona/publishing-accounts.
 
 ================================================================================

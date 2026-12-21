@@ -9,19 +9,19 @@ alter table public.social_accounts
   drop constraint if exists social_accounts_provider_check;
 alter table public.social_accounts
   add constraint social_accounts_provider_check
-  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'blogger'::text, 'kick'::text]));
+  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'wordpress'::text, 'blogger'::text, 'kick'::text]));
 
 alter table public.post_metrics
   drop constraint if exists post_metrics_provider_check;
 alter table public.post_metrics
   add constraint post_metrics_provider_check
-  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'blogger'::text]));
+  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'wordpress'::text, 'blogger'::text]));
 
 alter table public.post_metrics_daily
   drop constraint if exists post_metrics_daily_provider_check;
 alter table public.post_metrics_daily
   add constraint post_metrics_daily_provider_check
-  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'blogger'::text]));
+  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'wordpress'::text, 'blogger'::text]));
 
 alter table public.scheduled_posts
   drop constraint if exists scheduled_posts_media_kind_check;
@@ -131,6 +131,7 @@ begin
           'rumble_account_ids', s.rumble_account_ids,
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
+          'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)
@@ -222,6 +223,7 @@ begin
           'rumble_account_ids', s.rumble_account_ids,
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
+          'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)

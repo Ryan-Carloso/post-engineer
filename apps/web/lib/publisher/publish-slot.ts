@@ -30,7 +30,7 @@ import { isSeededOutcome } from '@/lib/native/seed';
 import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
-import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
+import { PublishPlanError, publishMediaChoice, validatePublishPlan } from '@/lib/publisher/plan';
 import {
   publishSlotAccounts,
   type AccountPublishResult,
@@ -184,7 +184,14 @@ async function validateBoundPlan(
     return bindingReadFailed(deps, slot, error, now);
   }
   try {
-    validatePublishPlan(slot.schedule, title, description, bound, { tags: slot.youtubeTags, privacy: slot.youtubePrivacy });
+    validatePublishPlan(
+      slot.schedule,
+      title,
+      description,
+      bound,
+      { tags: slot.youtubeTags, privacy: slot.youtubePrivacy },
+      publishMediaChoice(slot.mediaKind, slot.mediaContentType),
+    );
   } catch (error) {
     if (error instanceof PublishPlanError) return { failure: error.message };
     throw error;

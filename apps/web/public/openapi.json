@@ -331,6 +331,7 @@
                 "rumble",
                 "fanvue",
                 "telegram",
+                "wordpress",
                 "blogger"
               ]
             }
@@ -2840,6 +2841,12 @@
                               "type": "string"
                             }
                           },
+                          "wordpress_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "blogger_account_ids": {
                             "type": "array",
                             "items": {
@@ -4637,6 +4644,7 @@
                         "rumble",
                         "fanvue",
                         "telegram",
+                        "wordpress",
                         "blogger"
                       ]
                     },
@@ -4798,6 +4806,7 @@
                       "rumble",
                       "fanvue",
                       "telegram",
+                      "wordpress",
                       "blogger"
                     ]
                   },

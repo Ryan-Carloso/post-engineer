@@ -295,9 +295,11 @@ describe('nextEventAt stamping for retry waits', () => {
     publishOutcome(published, { videoUrl: 'https://youtube.example/watch?v=1' });
     expect(published).not.toHaveProperty('nextEventAt');
 
-    const pending = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z' });
+    const pending = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z', detail: 'old detail' });
     failPendingOutcomes([pending], 'hops spent');
     expect(pending).not.toHaveProperty('nextEventAt');
+    expect(pending).not.toHaveProperty('detail');
+    expect(pending.error).toBe('hops spent');
   });
 });
 

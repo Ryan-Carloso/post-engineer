@@ -4,7 +4,7 @@ import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first
 import {
   IMAGE_PROVIDERS,
   isCommentProvider,
-  isImageProvider,
+  providerSupportsMedia,
   isTextOnlyProvider,
 } from '@/lib/contracts/providers';
 import { isPrivacyStatus } from '@/lib/types';
@@ -291,7 +291,12 @@ function thumbnailIssue(
 }
 
 export function imageProvidersIssue(providers: readonly string[]): ValidationIssue | null {
-  const videoOnly = providers.filter((provider) => !isImageProvider(provider));
+  if (providers.length === 0) return null;
+  const checked = validateProviders([...providers]);
+  if (!checked.ok) {
+    return checked.issues[0] ?? invalid('Invalid provider.', 'publishing.providers');
+  }
+  const videoOnly = checked.value.filter((provider) => !providerSupportsMedia(provider, 'image'));
   if (videoOnly.length === 0) return null;
   return invalid(
     `Images can be published to ${IMAGE_PROVIDERS.join(', ')} only; ${videoOnly.join(', ')} take${videoOnly.length === 1 ? 's' : ''} video.`,

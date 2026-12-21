@@ -4,6 +4,7 @@ import {
   AccountNotBoundError,
   PublishPlanError,
   buildProviderPlan,
+  publishMediaChoice,
   validatePublishPlan,
 } from '@/lib/publisher/plan';
 import { emptyAccountIds, makeSchedule } from './helpers';
@@ -20,6 +21,33 @@ function scheduleFor(provider: string, extra: Partial<ReturnType<typeof makeSche
 function field(plan: ReturnType<typeof buildProviderPlan>, name: string): string | undefined {
   return plan.fields.find(([key]) => key === name)?.[1];
 }
+
+describe('publishMediaChoice', () => {
+  it('defaults a missing image content type to JPEG and keeps a known one', () => {
+    expect(publishMediaChoice('image', null)).toEqual({ kind: 'image', contentType: 'image/jpeg' });
+    expect(publishMediaChoice('image', undefined)).toEqual({ kind: 'image', contentType: 'image/jpeg' });
+    expect(publishMediaChoice('image', 'image/png')).toEqual({ kind: 'image', contentType: 'image/png' });
+  });
+
+  it('derives the upload kind from its content type and ignores uploads without one', () => {
+    expect(publishMediaChoice('upload', 'video/mp4')).toEqual({ kind: 'video', contentType: 'video/mp4' });
+    expect(publishMediaChoice('upload', 'image/png')).toEqual({ kind: 'image', contentType: 'image/png' });
+    expect(publishMediaChoice('upload', null)).toBeNull();
+    expect(publishMediaChoice(null, null)).toBeNull();
+  });
+
+  it('keeps the text kind for text-only providers', () => {
+    expect(publishMediaChoice('text', null)).toEqual({ kind: 'text', contentType: null });
+  });
+
+  it('rejects an upload whose content type is neither image nor video', () => {
+    expect(() => publishMediaChoice('upload', 'application/pdf')).toThrow(PublishPlanError);
+    expect(() => publishMediaChoice('upload', 'application/pdf')).toThrow('unsupported media type: application/pdf');
+    expect(() => publishMediaChoice('upload', 'application/octet-stream')).toThrow(
+      'unsupported media type: application/octet-stream',
+    );
+  });
+});
 
 describe('buildProviderPlan', () => {
   it('youtube uses the slot title, the agent description, tags from the title and public privacy', () => {
@@ -200,6 +228,9 @@ describe('buildProviderPlan Blogger', () => {
     expect(() => buildProviderPlan('blogger', '   ', scheduleFor('blogger'), 'copy')).toThrow(
       'blogger publish requires a non-empty title',
     );
+    expect(() =>
+      buildProviderPlan('youtube', 'Title', scheduleFor('youtube'), 'copy', null, {}, publishMediaChoice('text', null)),
+    ).toThrow('youtube cannot publish text media: choose a different media or provider');
     const noAccounts = makeSchedule({ providers: ['blogger'], accountIds: emptyAccountIds() });
     expect(() => buildProviderPlan('blogger', 'Title', noAccounts, 'copy')).toThrow(
       'blogger publish requires at least one account id',

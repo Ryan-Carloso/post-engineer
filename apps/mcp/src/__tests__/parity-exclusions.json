@@ -100,6 +100,9 @@
     "POST /api/logout": {
       "kind": "session-only"
     },
+    "POST /api/wordpress-connect": {
+      "kind": "web-only"
+    },
     "POST /api/persona/bible/proposals/[id]/approve": {
       "kind": "bearer-rejected"
     },

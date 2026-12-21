@@ -15,6 +15,8 @@ const NUMBER_WORDS: Record<string, number> = {
   ten: 10,
   eleven: 11,
   twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
 };
 
 function readCount(text: string, pattern: RegExp): number {

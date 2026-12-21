@@ -129,7 +129,7 @@ async function publishBloggerAccount(
       success: true,
       postId: published.id,
       permalink: published.url,
-      ...(published.selfLink === '' ? {} : { videoUrl: published.url }),
+      ...(published.selfLink === null ? {} : { videoUrl: published.url }),
     };
   } catch (error) {
     const remote = remoteAccountResult(accountId, error);

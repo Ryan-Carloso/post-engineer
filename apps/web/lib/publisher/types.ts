@@ -14,6 +14,7 @@ export interface AccountOutcome {
   requiresUser: boolean;
   notice: string | null;
   error: string | null;
+  detail?: string | null;
   retryAt: string | null;
   retryAfterSeconds?: number;
   inProgressWaitSeconds?: number;
@@ -112,7 +113,8 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
   }
 }
 
-function attachOutcomeFields(outcome: AccountOutcome, item: Record<string, unknown>): void {
+function attachOutcomeResult(outcome: AccountOutcome, item: Record<string, unknown>): void {
+  if (typeof item.detail === 'string') outcome.detail = item.detail;
   if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds)) outcome.retryAfterSeconds = item.retryAfterSeconds;
   if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
   if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
@@ -135,7 +137,7 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
     error: typeof item.error === 'string' ? item.error : null,
     retryAt: typeof item.retryAt === 'string' ? item.retryAt : null,
   };
-  attachOutcomeFields(outcome, item);
+  attachOutcomeResult(outcome, item);
   attachParkedWork(outcome, item);
   attachScheduleState(outcome, item);
   return outcome;

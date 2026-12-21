@@ -4,6 +4,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateRequiredPublishFields } from '@/lib/publisher/required-fields';
+import { optionalString } from '@/lib/publisher/types';
 import type { PublishExistingContext } from './context';
 import type { Provider } from './providers-validation';
 import type { PublishExistingRequest } from './schema';
@@ -20,6 +21,7 @@ export interface PublishExistingPlanFields {
   youtubePrivacy?: string | null;
   mediaKind?: string | null;
   mediaRef?: string | null;
+  mediaContentType?: string | null;
   requireMedia?: boolean;
 }
 
@@ -42,6 +44,7 @@ export function validatePublishExistingPlan(fields: PublishExistingPlanFields): 
     youtubePrivacy: fields.youtubePrivacy ?? null,
     mediaKind: fields.mediaKind ?? null,
     mediaRef: fields.mediaRef ?? null,
+    mediaContentType: fields.mediaContentType ?? null,
     requireMedia: fields.requireMedia ?? false,
   });
 }
@@ -75,6 +78,7 @@ export function publishExistingInputPlanFailure(
   personaId: string | null,
   accountIds: Record<Provider, string[]>,
   route: string,
+  uploadContentType: string | null = null,
 ): NextResponse | null {
   return publishExistingPlanFailure(
     {
@@ -89,6 +93,7 @@ export function publishExistingInputPlanFailure(
       youtubePrivacy: input.privacyStatus ?? null,
       mediaKind: input.media.kind,
       mediaRef: publishMediaRef(input.media),
+      mediaContentType: input.media.kind === 'image' ? input.media.contentType : uploadContentType,
       requireMedia: true,
     },
     route,
@@ -98,14 +103,18 @@ export function publishExistingInputPlanFailure(
 function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
   let mediaKind: string | null = null;
   let mediaRef: string | null = null;
+  let mediaContentType: string | null = null;
   if (ctx.input.media.kind === 'text') {
     mediaKind = 'text';
   } else if (ctx.uploadRow !== null) {
     mediaKind = 'upload';
     mediaRef = ctx.uploadRow.id;
+    mediaContentType =
+      optionalString(ctx.uploadRow.detected_content_type) ?? optionalString(ctx.uploadRow.declared_content_type);
   } else if (ctx.image !== null) {
     mediaKind = 'image';
     mediaRef = 'inline-image';
+    mediaContentType = ctx.image.contentType;
   }
   return {
     userId: ctx.userId,
@@ -119,6 +128,7 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
     youtubePrivacy: ctx.input.privacyStatus ?? null,
     mediaKind,
     mediaRef,
+    mediaContentType,
     requireMedia: true,
   };
 }

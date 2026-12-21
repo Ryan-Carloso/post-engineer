@@ -100,7 +100,7 @@ export async function resolveCustomThumbnailUrl(
   if (!THUMBNAIL_STATUSES.has(row.status)) return null;
   try {
     return await signUploadPreviewUrl(service, slotId, userId, row.thumbnail_upload_id, {
-      allowConsumed: row.status === 'published',
+      allowConsumed: true,
     });
   } catch (error) {
     logger.warn('[post-detail] thumbnail preview lookup failed', {
@@ -199,7 +199,7 @@ export async function resolveSlotMedia(
     }
     if (uploadId === null) return media;
     media.url = await signUploadPreviewUrl(service, slotId, userId, uploadId, {
-      allowConsumed: row.status === 'failed',
+      allowConsumed: true,
     });
     return media;
   } catch (error) {
@@ -280,7 +280,6 @@ async function resolvePreparedSlotMedia(
     if (entry.uploadId === null) return media;
     const upload = uploadsById.get(entry.uploadId);
     if (upload === undefined || upload.user_id !== userId) return media;
-    if (upload.status === 'consumed' && entry.row.status !== 'failed') return media;
     media.url = await cachedSign(uploadSignCache, upload.storage_path, () =>
       signUploadObjectUrl(service, upload.storage_path, entry.slotId),
     );

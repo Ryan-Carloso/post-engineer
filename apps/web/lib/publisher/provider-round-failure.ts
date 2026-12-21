@@ -1,0 +1,44 @@
+import { logger } from '@/lib/logger';
+import type { PublishContentRejected } from '@/lib/upload/publish-content';
+import { failOutcome } from '@/lib/publisher/outcomes';
+import { diagnosticOf } from '@/lib/publisher/scrub-error';
+import type { AccountOutcome } from '@/lib/publisher/types';
+import type { ProviderRound } from '@/lib/publisher/provider-round';
+
+interface PublishFailureMeta {
+  detail: string | null;
+  retryAfterSeconds: number | null;
+}
+
+function publishFailureMeta(cause: unknown): PublishFailureMeta {
+  if (typeof cause !== 'object' || cause === null) return { detail: null, retryAfterSeconds: null };
+  const record = cause as { detail?: unknown; retryAfterSeconds?: unknown };
+  return {
+    detail: typeof record.detail === 'string' ? record.detail : null,
+    retryAfterSeconds:
+      typeof record.retryAfterSeconds === 'number' && Number.isFinite(record.retryAfterSeconds)
+        ? record.retryAfterSeconds
+        : null,
+  };
+}
+
+export function notePublishRejection(
+  round: ProviderRound,
+  provider: string,
+  started: AccountOutcome[],
+  publishResult: PublishContentRejected,
+  now: Date,
+): void {
+  const { detail, retryAfterSeconds } = publishFailureMeta(publishResult.cause);
+  for (const outcome of started) {
+    failOutcome(outcome, publishResult.error, publishResult.errorCode, now, detail, retryAfterSeconds);
+  }
+  round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode });
+  round.noteError(publishResult.error);
+  logger.warn('[publisher] provider publish rejected', {
+    slotId: round.slot.id,
+    provider,
+    status: publishResult.status,
+    reason: diagnosticOf(publishResult.cause),
+  });
+}

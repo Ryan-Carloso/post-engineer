@@ -20,6 +20,13 @@ describe('ProviderIcon', () => {
     }
   });
 
+  it('renders the WordPress glyph in its brand colour', () => {
+    render(<ProviderIcon provider="wordpress" />);
+    const icon = screen.getByRole('img', { name: 'wordpress' });
+    expect(icon).toHaveClass('text-[#21759b]');
+    expect(icon.querySelector('path')?.getAttribute('d')).toContain('M12 2a10 10 0 1 0 0 20');
+  });
+
   it('hides the svg from assistive tech (the span carries the name)', () => {
     render(<ProviderIcon provider="youtube" />);
     const svg = screen.getByRole('img', { name: 'youtube' }).querySelector('svg');

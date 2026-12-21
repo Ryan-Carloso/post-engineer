@@ -42,7 +42,7 @@ export interface CreateBloggerPostInput {
 export interface BloggerCreatedPost {
   id: string;
   url: string;
-  selfLink: string;
+  selfLink: string | null;
 }
 
 function authHeaders(accessToken: string): Record<string, string> {
@@ -188,7 +188,8 @@ function collectBlogPage(
   if (items !== undefined && !Array.isArray(items)) {
     throw new BloggerError('api_error', 'Blogger returned an invalid blog list.', 502);
   }
-  for (const item of items ?? []) {
+  if (!Array.isArray(items)) return;
+  for (const item of items) {
     const blog = normalizeBlog(item);
     if (blog === null) {
       throw new BloggerError('api_error', 'Blogger returned a blog without a valid id, name or URL.', 502);
@@ -350,6 +351,5 @@ export async function createBloggerPost(input: CreateBloggerPostInput): Promise<
       502,
     );
   }
-  const selfLink = httpsUrlOf(body.selfLink) ?? '';
-  return { id, url: postUrl, selfLink };
+  return { id, url: postUrl, selfLink: httpsUrlOf(body.selfLink) };
 }
