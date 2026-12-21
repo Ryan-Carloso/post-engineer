@@ -1,3 +1,4 @@
+import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
 
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
@@ -17,21 +18,9 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   devto: 'Dev.to',
 };
 
-const SCHEDULE_ACCOUNT_ID_KEYS = [
-  'youtubeAccountIds',
-  'instagramAccountIds',
-  'blueskyAccountIds',
-  'linkedinAccountIds',
-  'threadsAccountIds',
-  'facebookAccountIds',
-  'pinterestAccountIds',
-  'threespeakAccountIds',
-  'rumbleAccountIds',
-  'fanvueAccountIds',
-  'telegramAccountIds',
-  'wordpressAccountIds',
-  'devtoAccountIds',
-] as const;
+const SCHEDULE_ACCOUNT_ID_KEYS = Object.values(SCHEDULE_ACCOUNT_COLUMNS).map((column) =>
+  column.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()),
+);
 type ScheduleAccountIdKey = (typeof SCHEDULE_ACCOUNT_ID_KEYS)[number];
 
 export function scheduleAccountIds(schedule: Partial<Record<ScheduleAccountIdKey, string[] | null>>): string[] {
