@@ -20,6 +20,7 @@ function scheduleRow(overrides: Partial<ScheduleRow> = {}): ScheduleRow {
     fanvue_account_ids: [],
     telegram_account_ids: [],
     wordpress_account_ids: ['https://example.com:1'],
+    devto_account_ids: [],
     days_of_week: null,
     start_hour: null,
     end_hour: null,

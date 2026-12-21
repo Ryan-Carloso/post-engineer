@@ -20,8 +20,11 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
 
 const SCHEDULE_ACCOUNT_ID_KEYS = Object.values(SCHEDULE_ACCOUNT_COLUMNS).map((column) =>
   column.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()),
-);
-type ScheduleAccountIdKey = (typeof SCHEDULE_ACCOUNT_ID_KEYS)[number];
+) as ScheduleAccountIdKey[];
+type CamelCase<S extends string> = S extends `${infer Head}_${infer Tail}`
+  ? `${Head}${Capitalize<CamelCase<Tail>>}`
+  : S;
+type ScheduleAccountIdKey = CamelCase<(typeof SCHEDULE_ACCOUNT_COLUMNS)[keyof typeof SCHEDULE_ACCOUNT_COLUMNS]>;
 
 export function scheduleAccountIds(schedule: Partial<Record<ScheduleAccountIdKey, string[] | null>>): string[] {
   const ids: string[] = [];
