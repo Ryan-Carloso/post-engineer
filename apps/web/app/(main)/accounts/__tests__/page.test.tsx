@@ -941,7 +941,7 @@ describe('Facebook Pages accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: false, status, json: async () => body }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[10]);
+    fireEvent.click(connectButton('3speak'));
     fireEvent.change(await screen.findByTestId('threespeak-handle-input'), { target: { value: 'alice' } });
     fireEvent.change(screen.getByTestId('threespeak-password-input'), { target: { value: '5K-posting-key' } });
     fireEvent.click(screen.getByTestId('threespeak-connect-button'));
@@ -975,7 +975,7 @@ describe('Facebook Pages accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, accountId: 'row-1', username: 'alice' }) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[10]);
+    fireEvent.click(connectButton('3speak'));
     fireEvent.change(await screen.findByTestId('threespeak-handle-input'), { target: { value: 'alice' } });
     fireEvent.change(screen.getByTestId('threespeak-password-input'), { target: { value: '5K-posting-key' } });
     fireEvent.click(screen.getByTestId('threespeak-connect-button'));
@@ -988,7 +988,7 @@ describe('Facebook Pages accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[10]);
+    fireEvent.click(connectButton('3speak'));
     fireEvent.click(await screen.findByTestId('threespeak-connect-button'));
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -1059,7 +1059,7 @@ describe('Fanvue accounts section', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('accounts.fanvueLabel')).toBeTruthy();
     expect(screen.getByText('accounts.fanvueDescription')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[7] as HTMLElement);
+    fireEvent.click(connectButton('fanvue'));
     expect(fanvueOAuth.startOAuth).toHaveBeenCalledTimes(1);
   });
 
@@ -1089,7 +1089,7 @@ describe('Rumble accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: status >= 200 && status < 300, status, json: async () => body }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
+    fireEvent.click(connectButton('rumble'));
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1100,7 +1100,7 @@ describe('Rumble accounts section', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('accounts.rumbleLabel')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleDescription')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
+    fireEvent.click(connectButton('rumble'));
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     expect(screen.getByTestId('rumble-password-input')).toBeTruthy();
   });
@@ -1131,7 +1131,7 @@ describe('Rumble accounts section', () => {
   it('renders the dialog copy and starts closed with empty fields', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
+    fireEvent.click(connectButton('rumble'));
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleConnectTitle')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleConnectHint')).toBeTruthy();
@@ -1147,7 +1147,7 @@ describe('Rumble accounts section', () => {
 
   it('closes the Rumble dialog from its close button', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
+    fireEvent.click(connectButton('rumble'));
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'accounts.closeDialog' }));
     await waitFor(() => expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument());
@@ -1155,7 +1155,7 @@ describe('Rumble accounts section', () => {
 
   it('keeps the Rumble connect button disabled until both fields are non-blank', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
+    fireEvent.click(connectButton('rumble'));
     const button = await screen.findByTestId('rumble-connect-button');
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByTestId('rumble-handle-input'), { target: { value: '   ' } });
@@ -1190,7 +1190,7 @@ describe('Rumble accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true }) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
+    fireEvent.click(connectButton('rumble'));
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: '  chan-1  ' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1211,7 +1211,7 @@ describe('Rumble accounts section', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
+    fireEvent.click(connectButton('rumble'));
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1234,7 +1234,7 @@ describe('Rumble accounts section', () => {
   it('shows the error text when the connect request throws', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
+    fireEvent.click(connectButton('rumble'));
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1717,7 +1717,7 @@ describe('app/(main)/accounts/page — unconfigured OAuth networks', () => {
 
 describe('app/(main)/accounts/page — Mastodon connect', () => {
   const mastodonConnectButton = (): HTMLElement =>
-    screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-2) as HTMLElement;
+    connectButton('mastodon');
 
   it('opens the instance dialog with its copy and keeps submit disabled until a host is typed', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });

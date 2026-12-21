@@ -42,6 +42,15 @@ function ghostCode(error: unknown): string | null {
   return record.code;
 }
 
+function isNamedUnauthorizedError(error: unknown): boolean {
+  if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;
+  if (isNamedCode(error, 'ThreespeakError', 'invalid_credentials')) return true;
+  if (isNamedCode(error, 'RumbleError', 'invalid_token')) return true;
+  if (isNamedCode(error, 'WordpressError', 'invalid_credential')) return true;
+  if (error instanceof BloggerError && (error.code === 'unauthorized' || error.code === 'invalid_grant' || error.code === 'invalid_token')) return true;
+  return isNamedCode(error, 'MastodonError', 'unauthorized');
+}
+
 export function isUnauthorizedError(error: unknown): boolean {
   if (error instanceof HashnodeError) return error.code === 'unauthorized';
   if (error instanceof TumblrError) {
@@ -52,12 +61,7 @@ export function isUnauthorizedError(error: unknown): boolean {
   if (ghost !== null) return ghost === 'unauthorized' || ghost === 'invalid_key';
   if (httpStatusOf(error) === 401) return true;
   if (isMetaInvalidToken(error)) return true;
-  if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;
-  if (isNamedCode(error, 'ThreespeakError', 'invalid_credentials')) return true;
-  if (isNamedCode(error, 'RumbleError', 'invalid_token')) return true;
-  if (isNamedCode(error, 'WordpressError', 'invalid_credential')) return true;
-  if (error instanceof BloggerError && (error.code === 'unauthorized' || error.code === 'invalid_grant' || error.code === 'invalid_token')) return true;
-  if (isNamedCode(error, 'MastodonError', 'unauthorized')) return true;
+  if (isNamedUnauthorizedError(error)) return true;
   return error instanceof Error && /^unauthorized$/i.test(error.message.trim());
 }
 

@@ -37,6 +37,10 @@ interface CardAccount {
   card: React.ReactNode;
 }
 
+function accountsOrEmpty<T>(data: { accounts: T[] } | null | undefined): T[] {
+  return data === undefined || data === null ? [] : data.accounts;
+}
+
 export function PersonaPublishingAccountsSection({ personaId }: { personaId?: string }) {
   const { t, locale } = useI18n();
   const youtube = useYouTubeAccountsQuery();
@@ -325,7 +329,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    tumblr: (tumblr.data === undefined || tumblr.data === null ? [] : tumblr.data.accounts).map((account) => ({
+    tumblr: accountsOrEmpty(tumblr.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -340,7 +344,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    ghost: (ghost.data === undefined || ghost.data === null ? [] : ghost.data.accounts).map((account) => ({
+    ghost: accountsOrEmpty(ghost.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -354,7 +358,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    wordpress: (wordpress.data === undefined ? [] : wordpress.data.accounts).map((account) => ({
+    wordpress: accountsOrEmpty(wordpress.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -368,7 +372,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    blogger: (blogger.data === undefined ? [] : blogger.data.accounts).map((account) => ({
+    blogger: accountsOrEmpty(blogger.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -382,7 +386,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    mastodon: (mastodon.data === undefined ? [] : mastodon.data.accounts).map((account) => ({
+    mastodon: accountsOrEmpty(mastodon.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -396,7 +400,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    hashnode: (hashnode.data === undefined ? [] : hashnode.data.accounts).map((account) => ({
+    hashnode: accountsOrEmpty(hashnode.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
