@@ -215,11 +215,7 @@ export function PostComposer() {
     setMedia(null);
     setFileError(null);
     resetSubmission();
-    setDraft((current) => ({
-      ...current,
-      mediaKind: 'text',
-      accounts: pruneAccounts(current.accounts, 'text'),
-    }));
+    setDraft((current) => ({ ...current, mediaKind: 'text', accounts: pruneAccounts(current.accounts, 'text') }));
   }, [resetSubmission]);
 
   const onClearTextMode = useCallback(() => {
