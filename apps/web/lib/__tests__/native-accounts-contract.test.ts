@@ -34,6 +34,7 @@ const SCHEDULE = {
   rumbleAccountIds: [],
   fanvueAccountIds: [],
   telegramAccountIds: [],
+  devtoAccountIds: [],
   timezone: 'Europe/Lisbon',
   publishMode: 'scheduled' as const,
 };

@@ -108,6 +108,19 @@ describe('resolvePublishLinks', () => {
     expect(resolvePublishLinks([{ provider: 'bluesky', postId: 'at://did/app.bsky.feed.post/' }])).toEqual([]);
   });
 
+  it('uses the Dev.to article url as-is and drops a non-https one', () => {
+    expect(
+      resolvePublishLinks([
+        { provider: 'devto', accountId: '42', postId: '987', permalink: 'https://dev.to/alice/my-article-2j5' },
+      ]),
+    ).toEqual([
+      { provider: 'devto', url: 'https://dev.to/alice/my-article-2j5', accountId: '42' },
+    ]);
+    expect(
+      resolvePublishLinks([{ provider: 'devto', permalink: 'javascript:alert(1)' }]),
+    ).toEqual([]);
+  });
+
   it('lists every published provider, one entry each', () => {
     expect(
       resolvePublishLinks([

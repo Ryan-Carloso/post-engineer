@@ -8,6 +8,7 @@ import { AccountsFrame } from './accounts-frame';
 import { useI18n } from '@/lib/i18n/provider';
 import {
   BlueskyAccountsSection,
+  DevtoAccountsSection,
   FacebookAccountsSection,
   FanvueAccountsSection,
   InstagramAccountsSection,
@@ -42,6 +43,7 @@ export default function AccountsPage(): ReactNode {
           <ThreespeakAccountsSection />
           <RumbleAccountsSection />
           <TelegramAccountsSection />
+          <DevtoAccountsSection />
         </main>
       </DeferredLoading>
     </AccountsFrame>

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
 import { ProviderIcon } from '@/components/provider-icon';
-import { KeyConnectDialog } from '@/components/ui/social-accounts-section';
+import { ApiKeyConnectDialog, KeyConnectDialog } from '@/components/ui/social-accounts-section';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import {
   useBlueskyAccountsQuery,
@@ -18,7 +18,7 @@ import type { AccountProvider, DirectConnectProvider, OAuthConnectProvider } fro
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
-import { useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
+import { useDevtoAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useKickAccountsQuery } from '@/lib/kick-accounts';
@@ -32,7 +32,7 @@ import { usePinterestOAuth } from '@/lib/oauth/pinterest-handler';
 import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
 import { useKickOAuth } from '@/lib/oauth/kick-handler';
 import { ProviderAccountsSection, storedLabelOrigin, storedName, type AccountListQuery, type StoredNameAccount } from './provider-accounts-section';
-import { useKeyConnect } from './use-key-connect';
+import { useApiKeyConnect, useKeyConnect } from './use-key-connect';
 import { useOAuthConnect } from './use-oauth-connect';
 
 export function YoutubeAccountsSection(): ReactNode {
@@ -235,6 +235,58 @@ export function ThreespeakAccountsSection(): ReactNode {
         ? t('accounts.threespeakCredentialRejected')
         : t('accounts.threespeakConnectError')}
       renderAccount={(account, onDisconnect, show) => <AccountCard key={account.recordId} type="3speak" name={storedName(account)} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
+    />
+  );
+}
+
+export function DevtoAccountsSection(): ReactNode {
+  const { t } = useI18n();
+  const query = useDevtoAccountsQuery();
+  const keys = useApiKeyConnect({
+    endpoint: '/api/devto-connect',
+    field: 'apiKey',
+    failureMessage: t('accounts.devtoConnectError'),
+    rejectedMessage: (code) => code === ERROR_CODES.DEVTO_CREDENTIAL_REJECTED
+      ? t('accounts.devtoCredentialRejected')
+      : t('accounts.devtoConnectError'),
+    onConnected: () => void query.refetch(),
+  });
+  return (
+    <ProviderAccountsSection
+      provider="devto"
+      icon={<ProviderIcon provider="devto" />}
+      labelKey="accounts.devtoLabel"
+      descriptionKey="accounts.devtoDescription"
+      query={query}
+      renderAccount={(account, onDisconnect) => {
+        const label = account.username !== undefined ? `@${account.username}` : storedName(account);
+        return (
+          <AccountCard
+            key={account.recordId}
+            type="devto"
+            name={label}
+            storedDisplayName={account.name ?? account.accountName ?? undefined}
+            thumbnail={account.profilePictureUrl}
+            error={account.status === 'error'}
+            onReconnect={keys.show}
+            showDisconnect
+            onDisconnect={() => onDisconnect(account.providerAccountId, label)}
+          />
+        );
+      }}
+      onConnect={() => keys.show()}
+      dialog={keys.open ? (
+        <ApiKeyConnectDialog
+          idPrefix="devto"
+          title={t('accounts.devtoConnectTitle')}
+          hint={t('accounts.devtoConnectHint')}
+          apiKeyLabel={t('accounts.devtoApiKeyLabel')}
+          submitLabel={t('accounts.devtoConnect')}
+          securityHint={t('accounts.devtoSecurityHint')}
+          closeLabel={t('accounts.closeDialog')}
+          {...keys.dialogProps}
+        />
+      ) : null}
     />
   );
 }

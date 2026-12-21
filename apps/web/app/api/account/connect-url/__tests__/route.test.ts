@@ -133,6 +133,14 @@ describe('POST /api/account/connect-url', () => {
     expect(body.error).toBe('bluesky_requires_app_password');
   });
 
+  it('returns 400 + code for devto (direct API-key connect)', async () => {
+    mockAuth(true);
+    const res = await POST(makeRequest({ provider: 'devto' }));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe('devto_requires_api_key');
+    expect(buildOAuthConnectUrl).not.toHaveBeenCalled();
+  });
+
   it('returns 500 + code when the redirect URI does not resolve', async () => {
     mockAuth(true);
     vi.mocked(resolveOAuthRedirectUri).mockImplementationOnce(() => {

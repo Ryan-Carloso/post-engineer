@@ -7,20 +7,26 @@ export type ScheduleAccountColumns = {
   [P in Provider as (typeof PROVIDER_ACCOUNT_COLUMNS)[P]]: string[];
 };
 
+function idsFor(accountIds: Partial<Record<Provider, string[]>>, provider: Provider): string[] {
+  const ids = accountIds[provider];
+  return ids === undefined ? [] : ids;
+}
+
 export function scheduleAccountColumns(
   accountIds: Partial<Record<Provider, string[]>>,
 ): ScheduleAccountColumns {
   return {
-    youtube_account_ids: accountIds.youtube ?? [],
-    instagram_account_ids: accountIds.instagram ?? [],
-    linkedin_account_ids: accountIds.linkedin ?? [],
-    bluesky_account_ids: accountIds.bluesky ?? [],
-    threads_account_ids: accountIds.threads ?? [],
-    facebook_account_ids: accountIds.facebook ?? [],
-    pinterest_account_ids: accountIds.pinterest ?? [],
-    threespeak_account_ids: accountIds['3speak'] ?? [],
-    rumble_account_ids: accountIds.rumble ?? [],
-    fanvue_account_ids: accountIds.fanvue ?? [],
-    telegram_account_ids: accountIds.telegram ?? [],
+    youtube_account_ids: idsFor(accountIds, 'youtube'),
+    instagram_account_ids: idsFor(accountIds, 'instagram'),
+    linkedin_account_ids: idsFor(accountIds, 'linkedin'),
+    bluesky_account_ids: idsFor(accountIds, 'bluesky'),
+    threads_account_ids: idsFor(accountIds, 'threads'),
+    facebook_account_ids: idsFor(accountIds, 'facebook'),
+    pinterest_account_ids: idsFor(accountIds, 'pinterest'),
+    threespeak_account_ids: idsFor(accountIds, '3speak'),
+    rumble_account_ids: idsFor(accountIds, 'rumble'),
+    fanvue_account_ids: idsFor(accountIds, 'fanvue'),
+    telegram_account_ids: idsFor(accountIds, 'telegram'),
+    devto_account_ids: idsFor(accountIds, 'devto'),
   };
 }

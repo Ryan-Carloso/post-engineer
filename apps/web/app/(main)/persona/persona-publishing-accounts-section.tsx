@@ -17,7 +17,7 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
-import { useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
+import { useDevtoAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
@@ -84,6 +84,10 @@ interface CardAccount {
   card: React.ReactNode;
 }
 
+function accountsOf<T>(data: { accounts: T[] } | undefined): T[] {
+  return data === undefined ? [] : data.accounts;
+}
+
 export function PersonaPublishingAccountsSection({ personaId }: { personaId?: string }) {
   const { t, locale } = useI18n();
   const youtube = useYouTubeAccountsQuery();
@@ -97,6 +101,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const rumble = useRumbleAccountsQuery();
   const fanvue = useFanvueAccountsQuery();
   const telegram = useTelegramAccountsQuery();
+  const devto = useDevtoAccountsQuery();
 
   const isDraft = personaId === undefined;
   const draftSelection = usePersonaStore((s) => s.publishingAccounts);
@@ -169,6 +174,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     if (rumble.data !== undefined) connected.rumble = rumble.data.accounts.map((account) => account.providerAccountId);
     if (fanvue.data !== undefined) connected.fanvue = fanvue.data.accounts.map((account) => account.providerAccountId);
     if (telegram.data !== undefined) connected.telegram = telegram.data.accounts.map((account) => account.providerAccountId);
+    if (devto.data !== undefined) connected.devto = devto.data.accounts.map((account) => account.providerAccountId);
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
   }, [
@@ -188,6 +194,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     rumble.data,
     fanvue.data,
     telegram.data,
+    devto.data,
   ]);
 
   const toggle = (provider: PublishingProvider, id: string) => {
@@ -203,7 +210,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     : !loading && loadError === null && totalBoundAccounts(selection) === 0;
 
   const connectedByProvider: Record<PublishingProvider, CardAccount[]> = {
-    youtube: (youtube.data?.accounts ?? []).map((account) => ({
+    youtube: accountsOf(youtube.data).map((account) => ({
       id: account.channelId,
       card: (
         <AccountCard
@@ -217,7 +224,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    instagram: (instagram.data?.accounts ?? []).map((account) => ({
+    instagram: accountsOf(instagram.data).map((account) => ({
       id: account.igUserId,
       card: (
         <AccountCard
@@ -231,7 +238,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    bluesky: (bluesky.data?.accounts ?? []).map((account) => ({
+    bluesky: accountsOf(bluesky.data).map((account) => ({
       id: account.did,
       card: (
         <AccountCard
@@ -244,7 +251,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    linkedin: (linkedin.data?.accounts ?? []).map((account) => ({
+    linkedin: accountsOf(linkedin.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -258,7 +265,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    threads: (threads.data?.accounts ?? []).map((account) => ({
+    threads: accountsOf(threads.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -272,7 +279,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    facebook: (facebook.data?.accounts ?? []).map((account) => ({
+    facebook: accountsOf(facebook.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -286,7 +293,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    pinterest: (pinterest.data?.accounts ?? []).map((account) => ({
+    pinterest: accountsOf(pinterest.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -300,7 +307,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    '3speak': (threespeak.data?.accounts ?? []).map((account) => ({
+    '3speak': accountsOf(threespeak.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -313,7 +320,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    rumble: (rumble.data?.accounts ?? []).map((account) => ({
+    rumble: accountsOf(rumble.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -326,7 +333,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    fanvue: (fanvue.data?.accounts ?? []).map((account) => ({
+    fanvue: accountsOf(fanvue.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -340,7 +347,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    telegram: (telegram.data?.accounts ?? []).map((account) => ({
+    telegram: accountsOf(telegram.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -350,6 +357,21 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           labelOrigin={account.accountName ? 'stored' : 'provider_id'}
           selected={selection.telegram.includes(account.providerAccountId)}
           onSelect={() => toggle('telegram', account.providerAccountId)}
+        />
+      ),
+    })),
+    devto: accountsOf(devto.data).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`devto:${account.providerAccountId}`}
+          type="devto"
+          name={account.username !== undefined ? `@${account.username}` : account.accountName ?? account.providerAccountId}
+          storedDisplayName={account.name ?? account.accountName ?? undefined}
+          labelOrigin={account.username !== undefined || account.accountName !== null ? 'stored' : 'provider_id'}
+          thumbnail={account.profilePictureUrl}
+          selected={selection.devto.includes(account.providerAccountId)}
+          onSelect={() => toggle('devto', account.providerAccountId)}
         />
       ),
     })),

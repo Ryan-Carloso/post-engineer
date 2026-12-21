@@ -134,6 +134,17 @@ const TelegramAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const DevtoAccountSchema = z.object({
+  provider: z.literal('devto'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  username: z.string().optional(),
+  name: z.string().nullable().optional(),
+  profilePictureUrl: z.string().optional(),
+  ...accountTimestamps,
+});
+
 export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   YoutubeAccountSchema,
   InstagramAccountSchema,
@@ -147,6 +158,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   FanvueAccountSchema,
   KickAccountSchema,
   TelegramAccountSchema,
+  DevtoAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
@@ -182,6 +194,10 @@ export const TelegramConnectBodySchema = z.object({
   chatType: z.enum(['channel', 'group'], {
     error: () => 'chatType must be channel or group.',
   }),
+});
+
+export const DevtoConnectBodySchema = z.object({
+  apiKey: nonBlank('Dev.to API key is required.'),
 });
 
 const DisconnectAccountQuerySchema = z.strictObject({
@@ -288,6 +304,13 @@ export const TelegramConnectResponseSchema = z.object({
   title: z.string(),
 });
 
+export const DevtoConnectResponseSchema = z.object({
+  success: z.literal(true),
+  accountId: z.string(),
+  providerAccountId: z.string(),
+  username: z.string(),
+});
+
 const PinterestBoardSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -311,6 +334,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   rumble: z.array(z.string()),
   fanvue: z.array(z.string()),
   telegram: z.array(z.string()),
+  devto: z.array(z.string()),
 });
 
 export const PersonaPublishingAccountsResponseSchema = z.object({

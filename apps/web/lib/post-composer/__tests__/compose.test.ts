@@ -126,6 +126,42 @@ describe('post-composer compose', () => {
     }
   });
 
+  it('rejects a video on Dev.to at entry and accepts an image', () => {
+    const video = build({
+      mediaKind: 'video',
+      accounts: { devto: ['user-42'] },
+      title: 'Article title',
+      description: 'Article body',
+      mode: 'asap',
+      tags: '',
+      firstComment: '',
+    });
+    expect(video.ok).toBe(false);
+    if (!video.ok) {
+      expect(video.issues).toContainEqual(
+        expect.objectContaining({
+          field: 'accounts',
+          key: 'composer.validationVideoProviders',
+          vars: { providers: expect.not.stringContaining('devto') },
+        }),
+      );
+    }
+
+    const image = build({
+      mediaKind: 'image',
+      accounts: { devto: ['user-42'] },
+      title: 'Article title',
+      description: 'Article body',
+      mode: 'scheduled',
+      publishAt: '2026-12-02T20:00',
+    });
+    expect(image.ok).toBe(true);
+    if (image.ok) {
+      expect(image.plan.providers).toEqual(['devto']);
+      expect(image.plan.accounts).toEqual({ devto: ['user-42'] });
+    }
+  });
+
   it('keeps only the persona bound accounts and fails when the persona has none', () => {
     const bound = emptyPersonaDefaultAccounts();
     const result = buildSubmission(
@@ -184,6 +220,7 @@ describe('post-composer compose', () => {
       'facebook',
       'pinterest',
       'telegram',
+      'devto',
     ]);
     expect(providersForMedia('video')).toContain('youtube');
   });

@@ -85,6 +85,7 @@ describe('PostEngineerClient', () => {
       rumble: [],
       fanvue: [],
       telegram: [],
+      devto: [],
     };
     const mockList = {
       authenticated: true,
@@ -250,6 +251,7 @@ describe('PostEngineerClient', () => {
           rumble_account_ids: [],
           fanvue_account_ids: [],
           telegram_account_ids: [],
+          devto_account_ids: [],
           days_of_week: [1, 3, 5],
           start_hour: 9,
           end_hour: 17,
@@ -404,6 +406,7 @@ describe('PostEngineerClient', () => {
         rumbleAccountIds: [],
         fanvueAccountIds: [],
         telegramAccountIds: [],
+        devtoAccountIds: [],
         timezone: 'UTC',
         publishMode: 'scheduled',
       },

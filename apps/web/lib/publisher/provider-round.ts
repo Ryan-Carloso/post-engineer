@@ -134,7 +134,17 @@ function finishOutcome(
   }
   const source = target === undefined ? {} : target.source;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
-  failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, context.now);
+  const retryAfter =
+    typeof source.retryAfterSeconds === 'number' && Number.isFinite(source.retryAfterSeconds) && source.retryAfterSeconds > 0
+      ? source.retryAfterSeconds
+      : undefined;
+  failOutcome(
+    outcome,
+    message,
+    typeof source.errorCode === 'string' ? source.errorCode : null,
+    context.now,
+    retryAfter,
+  );
   const waiting = context.parked.get(outcome.accountId);
   if (waiting !== undefined) outcome.uploadState = waiting.state;
   if (context.deadlineCut && outcome.status === 'retrying' && outcome.code === 'transient') {
@@ -422,7 +432,9 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   }
 
   if (!publishResult.ok) {
-    for (const outcome of started) failOutcome(outcome, publishResult.error, publishResult.errorCode, clock());
+    for (const outcome of started) {
+      failOutcome(outcome, publishResult.error, publishResult.errorCode, clock(), publishResult.retryAfterSeconds);
+    }
     round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode });
     round.noteError(publishResult.error);
     logger.warn('[publisher] provider publish rejected', {

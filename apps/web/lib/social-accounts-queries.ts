@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData } from '@/lib/providers/registry';
+import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, DevtoAccountData } from '@/lib/providers/registry';
 import type {
   AccountResponse,
   AccountData,
@@ -109,6 +109,7 @@ const selectFacebookAccounts = selectProviderAccounts<FacebookAccountData>('face
 const selectThreespeakAccounts = selectProviderAccounts<ThreespeakAccountData>('3speak');
 const selectRumbleAccounts = selectProviderAccounts<RumbleAccountData>('rumble');
 const selectTelegramAccounts = selectProviderAccounts<TelegramAccountData>('telegram');
+const selectDevtoAccounts = selectProviderAccounts<DevtoAccountData>('devto');
 export function useYouTubeAccountsQuery(): UseQueryResult<AccountResponse, Error> {
   return useSocialAccountsQuery(selectYouTubeAccounts);
 }
@@ -145,4 +146,8 @@ export function useRumbleAccountsQuery(): UseQueryResult<ProviderAccountsRespons
 
 export function useTelegramAccountsQuery(): UseQueryResult<ProviderAccountsResponse<TelegramAccountData>, Error> {
   return useSocialAccountsQuery(selectTelegramAccounts);
+}
+
+export function useDevtoAccountsQuery(): UseQueryResult<ProviderAccountsResponse<DevtoAccountData>, Error> {
+  return useSocialAccountsQuery(selectDevtoAccounts);
 }

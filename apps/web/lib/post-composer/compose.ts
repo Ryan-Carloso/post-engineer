@@ -2,7 +2,7 @@ import {
   COMMENT_PROVIDERS,
   IMAGE_PROVIDERS,
   SOCIAL_PROVIDERS,
-  isImageProvider,
+  providerAcceptsMediaKind,
   type SocialProvider,
 } from '@/lib/contracts/providers';
 import {
@@ -63,6 +63,7 @@ type ComposerIssueKey =
   | 'composer.validationPersona'
   | 'composer.validationPersonaAccounts'
   | 'composer.validationImageProviders'
+  | 'composer.validationVideoProviders'
   | 'composer.validationTitle'
   | 'composer.validationTitleLong'
   | 'composer.validationDescription'
@@ -138,7 +139,8 @@ export function mediaMaxBytes(contentType: MediaContentType): number {
 }
 
 export function providersForMedia(kind: ComposerMediaKind | null): readonly SocialProvider[] {
-  return kind === 'image' ? IMAGE_PROVIDERS : SOCIAL_PROVIDERS;
+  if (kind === null) return SOCIAL_PROVIDERS;
+  return SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMediaKind(provider, kind));
 }
 
 export function selectedProviders(
@@ -251,6 +253,28 @@ function collectPersonaIssues(
   }
 }
 
+function resolveSchedule(
+  draft: ComposerDraft,
+  issues: ComposerIssue[],
+  now: Date,
+): { publishAt: string; timezone: string } | null {
+  if (draft.mode !== 'scheduled') return null;
+  if (!isValidTimezone(draft.timezone)) {
+    issues.push({ field: 'schedule', key: 'composer.validationTimezone' });
+    return null;
+  }
+  const at = parseZonedDateTime(draft.publishAt, draft.timezone);
+  if (at === null || !validateScheduleWindow(at, now).ok) {
+    issues.push({
+      field: 'schedule',
+      key: 'composer.validationSchedule',
+      vars: { min: SCHEDULE_MIN_ADVANCE_HOURS, max: SCHEDULE_MAX_AHEAD_DAYS },
+    });
+    return null;
+  }
+  return { publishAt: draft.publishAt.trim(), timezone: draft.timezone };
+}
+
 export function buildSubmission(
   draft: ComposerDraft,
   options: BuildSubmissionOptions,
@@ -275,12 +299,24 @@ export function buildSubmission(
   }
   if (
     draft.mediaKind === 'image' &&
-    providers.some((provider) => !isImageProvider(provider))
+    providers.some((provider) => !providerAcceptsMediaKind(provider, 'image'))
   ) {
     issues.push({
       field: 'accounts',
       key: 'composer.validationImageProviders',
       vars: { providers: IMAGE_PROVIDERS.join(', ') },
+    });
+  }
+  if (
+    draft.mediaKind === 'video' &&
+    providers.some((provider) => !providerAcceptsMediaKind(provider, 'video'))
+  ) {
+    issues.push({
+      field: 'accounts',
+      key: 'composer.validationVideoProviders',
+      vars: {
+        providers: SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMediaKind(provider, 'video')).join(', '),
+      },
     });
   }
 
@@ -318,23 +354,7 @@ export function buildSubmission(
     issues.push({ field: 'board', key: 'composer.validationBoard' });
   }
 
-  let schedule: { publishAt: string; timezone: string } | null = null;
-  if (draft.mode === 'scheduled') {
-    if (!isValidTimezone(draft.timezone)) {
-      issues.push({ field: 'schedule', key: 'composer.validationTimezone' });
-    } else {
-      const at = parseZonedDateTime(draft.publishAt, draft.timezone);
-      if (at === null || !validateScheduleWindow(at, options.now).ok) {
-        issues.push({
-          field: 'schedule',
-          key: 'composer.validationSchedule',
-          vars: { min: SCHEDULE_MIN_ADVANCE_HOURS, max: SCHEDULE_MAX_AHEAD_DAYS },
-        });
-      } else {
-        schedule = { publishAt: draft.publishAt.trim(), timezone: draft.timezone };
-      }
-    }
-  }
+  const schedule = resolveSchedule(draft, issues, options.now);
 
   if (issues.length > 0) return { ok: false, issues };
 

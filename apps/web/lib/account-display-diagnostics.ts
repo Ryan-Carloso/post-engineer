@@ -17,6 +17,7 @@ export const ACCOUNT_NAME_FALLBACKS = {
   fanvue: null,
   kick: null,
   telegram: null,
+  devto: null,
 } as const satisfies Record<AccountProvider, string | null>;
 
 export const THUMBNAIL_HOST_ALLOWLIST = [
@@ -28,6 +29,9 @@ export const THUMBNAIL_HOST_ALLOWLIST = [
   'media.licdn.com',
   'i.pinimg.com',
   'media.fanvue.com',
+  'dev.to',
+  'media2.dev.to',
+  'dev-to-uploads.s3.amazonaws.com',
 ] as const;
 
 export const THUMBNAIL_HOST_SUFFIXES = ['.cdninstagram.com', '.fbcdn.net'] as const;

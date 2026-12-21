@@ -1,3 +1,4 @@
+import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import type { OAuthProvider, SocialProvider } from '@/lib/providers/registry';
 
@@ -13,6 +14,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   '3speak': 'accounts.threespeakDescription',
   rumble: 'accounts.rumbleDescription',
   telegram: 'accounts.telegramDescription',
+  devto: 'accounts.devtoDescription',
 };
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
@@ -89,16 +91,17 @@ export type CredentialProvider = Exclude<SocialProvider, OAuthProvider>;
 
 interface CredentialConnectConfig {
   endpoint: string;
-  handleField: string;
+  handleField?: string;
   passwordField: string;
   titleKey: TranslationKey;
   hintKey: TranslationKey;
-  handleLabelKey: TranslationKey;
+  handleLabelKey?: TranslationKey;
   passwordLabelKey: TranslationKey;
   submitLabelKey: TranslationKey;
   securityHintKey: TranslationKey;
   errorKey: TranslationKey;
   credentialRejectedKey?: TranslationKey;
+  credentialRejectedCode?: string;
 }
 
 export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConfig> = {
@@ -126,6 +129,7 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     securityHintKey: 'accounts.threespeakSecurityHint',
     errorKey: 'accounts.threespeakConnectError',
     credentialRejectedKey: 'accounts.threespeakCredentialRejected',
+    credentialRejectedCode: ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED,
   },
   rumble: {
     endpoint: '/api/rumble-connect',
@@ -150,5 +154,17 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     submitLabelKey: 'accounts.telegramConnect',
     securityHintKey: 'accounts.telegramSecurityHint',
     errorKey: 'accounts.telegramConnectError',
+  },
+  devto: {
+    endpoint: '/api/devto-connect',
+    passwordField: 'apiKey',
+    titleKey: 'accounts.devtoConnectTitle',
+    hintKey: 'accounts.devtoConnectHint',
+    passwordLabelKey: 'accounts.devtoApiKeyLabel',
+    submitLabelKey: 'accounts.devtoConnect',
+    securityHintKey: 'accounts.devtoSecurityHint',
+    errorKey: 'accounts.devtoConnectError',
+    credentialRejectedKey: 'accounts.devtoCredentialRejected',
+    credentialRejectedCode: ERROR_CODES.DEVTO_CREDENTIAL_REJECTED,
   },
 };

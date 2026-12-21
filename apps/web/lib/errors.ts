@@ -136,6 +136,29 @@ export class RumbleError extends Error {
   }
 }
 
+export type DevtoErrorCode =
+  | 'invalid_credentials'
+  | 'content_rejected'
+  | 'rate_limited'
+  | 'transient'
+  | 'publish_unknown'
+  | 'invalid_response';
+
+export class DevtoError extends Error {
+  readonly code: DevtoErrorCode;
+
+  constructor(
+    code: DevtoErrorCode,
+    message: string,
+    public statusCode: number,
+    public retryAfterSeconds?: number,
+  ) {
+    super(message);
+    this.name = 'DevtoError';
+    this.code = code;
+  }
+}
+
 export class NetworkError extends Error {
   constructor(message: string, public networkDetails?: Record<string, unknown>) {
     super(message);

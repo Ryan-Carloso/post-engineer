@@ -83,6 +83,7 @@ function imageCtx(): PublishExistingContext {
     rumble: [],
     fanvue: [],
     telegram: [],
+    devto: [],
   } satisfies Record<Provider, string[]>;
   return {
     aiLabel: false,

@@ -1,3 +1,4 @@
+import { PUBLISH_ACCOUNT_FIELDS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
 
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
@@ -13,34 +14,19 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   fanvue: 'Fanvue',
   kick: 'Kick',
   telegram: 'Telegram',
+  devto: 'Dev.to',
 };
 
-export function scheduleAccountIds(schedule: {
-  youtubeAccountIds?: string[];
-  instagramAccountIds?: string[];
-  linkedinAccountIds?: string[];
-  blueskyAccountIds?: string[];
-  threadsAccountIds?: string[];
-  facebookAccountIds?: string[];
-  pinterestAccountIds?: string[];
-  threespeakAccountIds?: string[];
-  rumbleAccountIds?: string[];
-  fanvueAccountIds?: string[];
-  telegramAccountIds?: string[];
-}): string[] {
-  return [
-    ...(schedule.youtubeAccountIds ?? []),
-    ...(schedule.instagramAccountIds ?? []),
-    ...(schedule.linkedinAccountIds ?? []),
-    ...(schedule.blueskyAccountIds ?? []),
-    ...(schedule.threadsAccountIds ?? []),
-    ...(schedule.facebookAccountIds ?? []),
-    ...(schedule.pinterestAccountIds ?? []),
-    ...(schedule.threespeakAccountIds ?? []),
-    ...(schedule.rumbleAccountIds ?? []),
-    ...(schedule.fanvueAccountIds ?? []),
-    ...(schedule.telegramAccountIds ?? []),
-  ];
+const SCHEDULE_ACCOUNT_ID_KEYS = SOCIAL_PROVIDERS.map((provider) => PUBLISH_ACCOUNT_FIELDS[provider]);
+type ScheduleAccountIdKey = (typeof SCHEDULE_ACCOUNT_ID_KEYS)[number];
+
+export function scheduleAccountIds(schedule: Partial<Record<ScheduleAccountIdKey, string[]>>): string[] {
+  const ids: string[] = [];
+  for (const key of SCHEDULE_ACCOUNT_ID_KEYS) {
+    const value = schedule[key];
+    if (value !== undefined) ids.push(...value);
+  }
+  return ids;
 }
 
 export interface AccountOption {
@@ -106,6 +92,14 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
+  },
+  devto: (account) => {
+    if (account.provider !== 'devto') throw new Error(`accountOption: devto builder got a ${account.provider} account`);
+    return {
+      id: account.providerAccountId,
+      provider: 'devto',
+      label: account.username === undefined ? account.accountName ?? account.providerAccountId : formatSocialHandle(account.username),
+    };
   },
 };
 

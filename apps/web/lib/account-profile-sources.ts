@@ -16,6 +16,7 @@ import { fetchLinkedInMemberProfile } from './linkedin';
 import { fetchBlueskyPublicProfile } from './bluesky-profile';
 import { createGoogleOAuth2Client } from './youtube';
 import { fetchYouTubeChannel } from './youtube-channel';
+import { getDevtoUser } from './devto';
 
 export interface FetchedProfile {
   accountName: string | null;
@@ -224,6 +225,23 @@ const telegram: ProfileSource = {
   },
 };
 
+const devto: ProfileSource = {
+  pictureKey: 'profile_image',
+  applies: always,
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const profile = await getDevtoUser(await accessToken(supabase, userId, record, preloadedAccessToken));
+    return {
+      accountName: profile.name,
+      pictureUrl: profile.profileImage === '' ? null : profile.profileImage,
+      metadata: {
+        username: profile.username,
+        name: profile.name,
+        profile_image: profile.profileImage,
+      },
+    };
+  },
+};
+
 export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   instagram,
   threads,
@@ -237,4 +255,5 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   fanvue,
   kick,
   telegram,
+  devto,
 };

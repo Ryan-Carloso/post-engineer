@@ -130,6 +130,19 @@ export interface PublishUploadedResult {
   logId: string;
 }
 
+function copyPublishResultFields(result: ContentUploadAccountResult, item: Record<string, unknown>): void {
+  if (typeof item.videoId === 'string') result.videoId = item.videoId;
+  if (typeof item.videoUrl === 'string') result.videoUrl = item.videoUrl;
+  if (typeof item.postId === 'string') result.postId = item.postId;
+  if (typeof item.mediaId === 'string') result.mediaId = item.mediaId;
+  if (typeof item.permalink === 'string') result.permalink = item.permalink;
+  if (typeof item.error === 'string') result.error = item.error;
+  if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds)) {
+    result.retryAfterSeconds = item.retryAfterSeconds;
+  }
+}
+
 function normalizePublishResponse(
   provider: SocialProvider,
   response: unknown,
@@ -144,12 +157,7 @@ function normalizePublishResponse(
       throw new Error(`The ${provider} publish handler returned a malformed account result.`);
     }
     const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
-    if (typeof item.videoId === 'string') result.videoId = item.videoId;
-    if (typeof item.videoUrl === 'string') result.videoUrl = item.videoUrl;
-    if (typeof item.postId === 'string') result.postId = item.postId;
-    if (typeof item.mediaId === 'string') result.mediaId = item.mediaId;
-    if (typeof item.permalink === 'string') result.permalink = item.permalink;
-    if (typeof item.error === 'string') result.error = item.error;
+    copyPublishResultFields(result, item);
     const warnings = narrowFirstCommentWarnings(item.warnings);
     if (warnings.length > 0) result.warnings = warnings;
     results.push(result);

@@ -112,6 +112,19 @@ export interface TelegramAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface DevtoAccountData {
+  provider: 'devto';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  username?: string;
+  name?: string;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface FanvueAccountData {
   provider: 'fanvue';
   recordId: string;
@@ -135,7 +148,8 @@ export type PublicAccountItem =
   | RumbleAccountData
   | FanvueAccountData
   | KickAccountData
-  | TelegramAccountData;
+  | TelegramAccountData
+  | DevtoAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -383,6 +397,25 @@ const telegramDef: ProviderDef<false> = {
   },
 };
 
+const devtoDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const profileImage = asOptionalString(metadata.profile_image) ?? asOptionalString(metadata.profilePictureUrl);
+    return {
+      provider: 'devto',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      username: asOptionalString(metadata.username),
+      name: asOptionalString(metadata.name) ?? record.accountName ?? undefined,
+      profilePictureUrl: profileImage === undefined || profileImage === '' ? undefined : profileImage,
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 export const PROVIDER_REGISTRY = {
   youtube: youtubeDef,
   instagram: instagramDef,
@@ -396,6 +429,7 @@ export const PROVIDER_REGISTRY = {
   fanvue: fanvueDef,
   kick: kickDef,
   telegram: telegramDef,
+  devto: devtoDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

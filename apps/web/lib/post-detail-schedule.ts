@@ -14,6 +14,7 @@ export interface ScheduleDetailRow {
     rumble_account_ids: string[] | null;
     fanvue_account_ids: string[] | null;
     telegram_account_ids: string[] | null;
+    devto_account_ids: string[];
     timezone: string;
     publish_mode: string | null;
 }
@@ -52,6 +53,7 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
     rumbleAccountIds: rumbleAccountIdsOut,
     fanvueAccountIds: fanvueAccountIdsOut,
     telegramAccountIds: telegramAccountIdsOut,
+    devtoAccountIds: scheduleRow.devto_account_ids,
     timezone: timezoneOut,
     publishMode: publishModeOut,
   };

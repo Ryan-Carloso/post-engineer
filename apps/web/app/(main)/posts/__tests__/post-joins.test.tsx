@@ -43,6 +43,7 @@ function makeSchedule(overrides: Partial<ScheduleConfig> = {}): ScheduleConfig {
     rumbleAccountIds: [],
     fanvueAccountIds: [],
     telegramAccountIds: [],
+    devtoAccountIds: [],
     daysOfWeek: [1, 2, 3],
     startHour: 9,
     endHour: 17,

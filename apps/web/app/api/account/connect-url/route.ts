@@ -24,6 +24,7 @@ export const CONNECT_URL_ERRORS = {
   BLUESKY_REQUIRES_APP_PASSWORD: 'bluesky_requires_app_password',
   RUMBLE_REQUIRES_ACCESS_TOKEN: 'rumble_requires_access_token',
   TELEGRAM_REQUIRES_BOT_TOKEN: 'telegram_requires_bot_token',
+  DEVTO_REQUIRES_API_KEY: 'devto_requires_api_key',
   INVALID_PROVIDER: 'invalid_provider',
   REDIRECT_URI_UNAVAILABLE: 'redirect_uri_unavailable',
   PROVIDER_NOT_CONFIGURED: 'provider_not_configured',
@@ -39,6 +40,7 @@ const DIRECT_CONNECT_ERRORS: Record<DirectConnectProvider, ConnectUrlErrorCode> 
   '3speak': CONNECT_URL_ERRORS.INVALID_PROVIDER,
   rumble: CONNECT_URL_ERRORS.RUMBLE_REQUIRES_ACCESS_TOKEN,
   telegram: CONNECT_URL_ERRORS.TELEGRAM_REQUIRES_BOT_TOKEN,
+  devto: CONNECT_URL_ERRORS.DEVTO_REQUIRES_API_KEY,
 };
 
 function isDirectConnectProvider(value: unknown): value is DirectConnectProvider {

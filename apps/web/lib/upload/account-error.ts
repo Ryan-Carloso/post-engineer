@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, RumbleError, ValidationError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, DevtoError, RumbleError, ValidationError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
 import { classifyProviderError } from './provider-error-class';
@@ -15,6 +15,15 @@ const SPECIFIC_UPGRADE: ReadonlySet<UploadAccountErrorCode> = new Set([
   'disconnected',
   'email_not_verified',
 ]);
+
+const DEVTO_ERROR_CODES: Record<DevtoError['code'], UploadAccountErrorCode> = {
+  invalid_credentials: 'token_expired',
+  content_rejected: 'content_rejected',
+  rate_limited: 'upload_limit',
+  publish_unknown: 'publish_unknown',
+  transient: 'transient',
+  invalid_response: 'transient',
+};
 
 function messageOf(error: unknown): string {
   if (typeof error === 'string') return error;
@@ -66,6 +75,7 @@ function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof ValidationError) return 'content_rejected';
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
+  if (error instanceof DevtoError) return DEVTO_ERROR_CODES[error.code];
   if (isMetaInvalidToken(error)) return 'token_expired';
   return null;
 }

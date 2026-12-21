@@ -79,6 +79,11 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
     path:
       'M21.9 4.6c.2-1-.6-1.7-1.5-1.3L2.7 10c-1 .4-1 1.8.2 2.1l4.4 1.4 1.7 5.3c.3.8 1.3 1 1.9.3l2.4-2.3 4.5 3.3c.8.6 2 .2 2.3-.8l2.6-14.7ZM8.5 12.6l9.5-6c.3-.2.6.2.3.4l-8 7.2-.3 3.2-1.5-4.8Z',
   },
+  devto: {
+    label: 'devto',
+    className: 'text-foreground',
+    path: 'M7.4 8.6v6.8H4.5V8.6h2.9Zm-1.4 1.5v3.8h.4v-3.8h-.4Zm7.6-1.5c1.6 0 2.4 1 2.4 2.5v1.8c0 1.5-.8 2.5-2.4 2.5h-2.7V8.6h2.7Zm-.5 1.5h-.8v3.8h.8c.8 0 1.1-.4 1.1-1.2v-1.4c0-.8-.3-1.2-1.1-1.2Zm6.8-1.5v1.5h-2.6v1.2h2.2v1.4h-2.2v1.2h2.6v1.5h-4.1V8.6h4.1Z',
+  },
 } satisfies Record<AccountProvider, ProviderGlyph>;
 
 export const PROVIDER_LABEL_KEYS = {
@@ -94,6 +99,7 @@ export const PROVIDER_LABEL_KEYS = {
   fanvue: 'accounts.fanvueLabel',
   kick: 'accounts.kickLabel',
   telegram: 'accounts.telegramLabel',
+  devto: 'accounts.devtoLabel',
 } satisfies Record<AccountProvider, TranslationKey>;
 
 export function ProviderIcon({ provider }: { provider: AccountProvider }) {

@@ -186,7 +186,13 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
   }
 }
 
-export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
+export function failOutcome(
+  outcome: AccountOutcome,
+  message: string,
+  errorCode: string | null,
+  now: Date,
+  retryAfterSeconds?: number,
+): void {
   delete outcome.uploadState;
   outcome.error = scrubErrorText(message, 200);
   if (errorCode === 'publish_in_progress') {
@@ -227,7 +233,10 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
   outcome.code = decision.code;
   outcome.requiresUser = false;
   outcome.notice = null;
-  const retryAt = new Date(now.getTime() + decision.delaySeconds * 1000).toISOString();
+  const honored = retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+    ? Math.max(decision.delaySeconds, Math.ceil(retryAfterSeconds))
+    : decision.delaySeconds;
+  const retryAt = new Date(now.getTime() + honored * 1000).toISOString();
   outcome.retryAt = retryAt;
   stampRetryEvent(outcome, retryAt);
 }

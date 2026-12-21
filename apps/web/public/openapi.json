@@ -329,7 +329,8 @@
                 "3speak",
                 "rumble",
                 "fanvue",
-                "telegram"
+                "telegram",
+                "devto"
               ]
             }
           },
@@ -2823,6 +2824,12 @@
                               "type": "string"
                             }
                           },
+                          "devto_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "days_of_week": {
                             "type": "array",
                             "items": {
@@ -4613,7 +4620,8 @@
                         "3speak",
                         "rumble",
                         "fanvue",
-                        "telegram"
+                        "telegram",
+                        "devto"
                       ]
                     },
                     "slot": {
@@ -4773,7 +4781,8 @@
                       "3speak",
                       "rumble",
                       "fanvue",
-                      "telegram"
+                      "telegram",
+                      "devto"
                     ]
                   },
                   "accountIds": {

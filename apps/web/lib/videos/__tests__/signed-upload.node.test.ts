@@ -484,7 +484,7 @@ describe('image uploads', () => {
     await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram', 'rumble'])).rejects.toMatchObject({
       status: 400,
       code: 'IMAGE_PROVIDER_UNSUPPORTED',
-      message: 'This upload is an image: rumble publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram.',
+      message: 'This upload is an image: rumble publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, devto.',
     });
     expect(store.rows.get('upload-1')?.status).toBe('ready');
     expect(storage.removed).toEqual([]);
@@ -495,6 +495,23 @@ describe('image uploads', () => {
     const claimed = await claimUploadForPublish(store, makeStorage(JPEG), USER, 'upload-1', NOW, ['bluesky', 'pinterest', 'instagram']);
     expect(claimed.contentType).toBe('image/jpeg');
     expect(store.rows.get('upload-1')?.status).toBe('consumed');
+  });
+
+  it('claims an image upload for Dev.to and rejects a video upload for Dev.to', async () => {
+    const imageStore = makeStore([row({ status: 'ready', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })]);
+    const claimed = await claimUploadForPublish(imageStore, makeStorage(JPEG), USER, 'upload-1', NOW, ['devto']);
+    expect(claimed.contentType).toBe('image/jpeg');
+    expect(imageStore.rows.get('upload-1')?.status).toBe('consumed');
+
+    const videoStore = makeStore([row({ status: 'ready', declared_content_type: 'video/mp4', detected_content_type: 'video/mp4' })]);
+    const storage = makeStorage(MP4);
+    await expect(claimUploadForPublish(videoStore, storage, USER, 'upload-1', NOW, ['devto'])).rejects.toMatchObject({
+      status: 400,
+      code: 'VIDEO_PROVIDER_UNSUPPORTED',
+      message: 'This upload is a video: devto do not accept video media.',
+    });
+    expect(videoStore.rows.get('upload-1')?.status).toBe('ready');
+    expect(storage.removed).toEqual([]);
   });
 });
 

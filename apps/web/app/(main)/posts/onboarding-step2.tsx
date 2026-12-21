@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
 import { ProviderIcon } from '@/components/provider-icon';
-import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { useOAuthFlow } from '@/lib/oauth/oauth-flow';
@@ -274,7 +273,7 @@ async function credentialErrorKey(
   if (config.credentialRejectedKey) {
     const body: unknown = await response.json().catch(() => null);
     const code = (body as { code?: unknown } | null)?.code;
-    return code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED ? config.credentialRejectedKey : config.errorKey;
+    return code === config.credentialRejectedCode ? config.credentialRejectedKey : config.errorKey;
   }
   return config.errorKey;
 }
@@ -300,7 +299,8 @@ function useCredentialConnect(provider: CredentialProvider) {
 
   const connect = async (): Promise<void> => {
     if (pending) return;
-    if (!handle.trim() || !appPassword.trim()) {
+    const needsHandle = config.handleField !== undefined;
+    if ((needsHandle && !handle.trim()) || !appPassword.trim()) {
       setError(t('onboarding.step2MissingFields'));
       return;
     }
@@ -308,7 +308,7 @@ function useCredentialConnect(provider: CredentialProvider) {
     setError(null);
     try {
       const formData = new FormData();
-      formData.append(config.handleField, handle.trim());
+      if (config.handleField !== undefined) formData.append(config.handleField, handle.trim());
       formData.append(config.passwordField, appPassword);
       if (provider === 'telegram') formData.append('chatType', chatKind);
       const response = await fetch(config.endpoint, { method: 'POST', body: formData });
@@ -358,18 +358,20 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
     >
       <p className="text-sm leading-5 text-muted-text">{t(config.hintKey)}</p>
       {provider === 'telegram' ? <TelegramSetupGuide kind={chatKind} onKindChange={setChatKind} /> : null}
-      <FieldLabel>
-        {t(config.handleLabelKey)}
-        <input
-          data-testid={`${provider}-handle-input`}
-          type="text"
-          value={handle}
-          onChange={(event) => setHandle(event.target.value)}
-          autoComplete="off"
-          required
-          className={cn(INPUT_CLASS, 'min-h-12 text-base')}
-        />
-      </FieldLabel>
+      {config.handleField !== undefined && config.handleLabelKey !== undefined ? (
+        <FieldLabel>
+          {t(config.handleLabelKey)}
+          <input
+            data-testid={`${provider}-handle-input`}
+            type="text"
+            value={handle}
+            onChange={(event) => setHandle(event.target.value)}
+            autoComplete="off"
+            required
+            className={cn(INPUT_CLASS, 'min-h-12 text-base')}
+          />
+        </FieldLabel>
+      ) : null}
       <FieldLabel>
         {t(config.passwordLabelKey)}
         <input

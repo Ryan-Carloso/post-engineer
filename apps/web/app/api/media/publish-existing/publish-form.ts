@@ -29,6 +29,12 @@ function thumbnailFile(thumbnail: YoutubeThumbnail): File {
   return new File([new Uint8Array(thumbnail.buffer)], name, { type: thumbnail.contentType });
 }
 
+function mediaFieldName(provider: SocialProvider): string {
+  if (provider === 'instagram') return 'file';
+  if (provider === 'devto') return 'image';
+  return 'video';
+}
+
 function appendMedia(
   formData: FormData,
   provider: SocialProvider,
@@ -42,7 +48,7 @@ function appendMedia(
     formData.append('storedMediaKind', contentType.startsWith('video/') ? 'video' : 'image');
     return;
   }
-  formData.append(provider === 'instagram' ? 'file' : 'video', file);
+  formData.append(mediaFieldName(provider), file);
 }
 
 export function buildExistingMediaForm(

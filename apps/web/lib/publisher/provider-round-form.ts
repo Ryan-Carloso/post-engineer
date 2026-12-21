@@ -19,21 +19,30 @@ export function accountIdsFor(provider: string, slot: PublishSlot): string[] {
   return ids.length > 0 ? ids : [''];
 }
 
-export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null, thumbnail: SlotMedia | null): FormData {
-  const form = new FormData();
-  for (const [name, value] of plan.fields) form.append(name, value);
-  appendFirstComment(form, plan.provider, firstComment);
+function mediaFieldName(provider: string): string {
+  if (provider === 'instagram') return 'file';
+  if (provider === 'devto') return 'image';
+  return 'video';
+}
+
+function appendPlanMedia(form: FormData, plan: ProviderPlan, media: SlotMedia): void {
   if (URL_INGEST_PROVIDERS.has(plan.provider) && media.storageRef !== undefined) {
     form.append('storedMediaPath', media.storageRef.path);
     form.append('storedMediaBucket', media.storageRef.bucket);
     form.append('storedMediaKind', media.contentType.startsWith('video/') ? 'video' : 'image');
-  } else {
-    if (media.bytes === null) {
-      throw new Error(`media bytes are required to publish to ${plan.provider}`);
-    }
-    const fileField = plan.provider === 'instagram' ? 'file' : 'video';
-    form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
+    return;
   }
+  if (media.bytes === null) {
+    throw new Error(`media bytes are required to publish to ${plan.provider}`);
+  }
+  form.append(mediaFieldName(plan.provider), new File([media.bytes], media.name, { type: media.contentType }));
+}
+
+export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null, thumbnail: SlotMedia | null): FormData {
+  const form = new FormData();
+  for (const [name, value] of plan.fields) form.append(name, value);
+  appendFirstComment(form, plan.provider, firstComment);
+  appendPlanMedia(form, plan, media);
   if (plan.provider === 'youtube' && thumbnail !== null) {
     if (thumbnail.bytes === null) {
       throw new Error('thumbnail bytes are required to publish to youtube');

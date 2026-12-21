@@ -13,6 +13,7 @@ vi.mock('@/lib/upload/rumble-handler', () => ({ handleRumbleUpload: vi.fn() }));
 vi.mock('@/lib/upload/threads-handler', () => ({ handleThreadsUpload: vi.fn() }));
 vi.mock('@/lib/upload/threespeak-handler', () => ({ handleThreespeakUpload: vi.fn() }));
 vi.mock('@/lib/upload/telegram-handler', () => ({ handleTelegramUpload: vi.fn() }));
+vi.mock('@/lib/upload/devto-handler', () => ({ handleDevtoUpload: vi.fn() }));
 
 import { ValidationError } from '@/lib/errors';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
@@ -23,6 +24,7 @@ import { handleLinkedinUpload } from '@/lib/upload/linkedin-handler';
 import { handlePinterestUpload } from '@/lib/upload/pinterest-handler';
 import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
+import { handleDevtoUpload } from '@/lib/upload/devto-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
@@ -44,6 +46,7 @@ const HANDLER_BY_PROVIDER = {
   '3speak': handleThreespeakUpload,
   rumble: handleRumbleUpload,
   telegram: handleTelegramUpload,
+  devto: handleDevtoUpload,
 } as const satisfies Record<SocialProvider, unknown>;
 
 beforeEach(() => {
@@ -322,6 +325,31 @@ describe('dispatchPublish', () => {
       expect(result.success).toBe(true);
       expect(vi.mocked(HANDLER_BY_PROVIDER[provider])).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('preserves Dev.to errorCode and retryAfterSeconds and drops values of the wrong type', async () => {
+    vi.mocked(handleDevtoUpload).mockResolvedValueOnce({
+      success: false,
+      logId: 'devto-log',
+      results: [
+        { accountId: '42', success: false, error: 'Dev.to rate limit reached.', errorCode: 'upload_limit', retryAfterSeconds: 30 },
+        { accountId: '43', success: false, error: 'bad shape', errorCode: 7, retryAfterSeconds: '30' },
+        { accountId: '44', success: false, error: 'ambiguous', errorCode: 'publish_unknown', retryAfterSeconds: Number.NaN },
+      ],
+    } as never);
+
+    const result = await dispatchPublish('devto', form(), USER, 'log-caller', 10);
+
+    expect(result).toEqual({
+      success: false,
+      provider: 'devto',
+      logId: 'devto-log',
+      results: [
+        { accountId: '42', success: false, error: 'Dev.to rate limit reached.', errorCode: 'upload_limit', retryAfterSeconds: 30 },
+        { accountId: '43', success: false, error: 'bad shape' },
+        { accountId: '44', success: false, error: 'ambiguous', errorCode: 'publish_unknown' },
+      ],
+    });
   });
 
   it('keeps the first comment warning codes of the handler answer and drops unknown ones', async () => {
