@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { SOCIAL_PROVIDERS, PUBLISH_ACCOUNT_FIELDS, SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import {
   AccountNotBoundError,
   PublishPlanError,
   buildProviderPlan,
+  loadPlanAccountLimits,
   publishMediaChoice,
   validatePublishPlan,
 } from '@/lib/publisher/plan';
@@ -207,6 +210,109 @@ describe('validatePublishPlan', () => {
 
   it('rejects a blank description before anything else', () => {
     expect(() => validatePublishPlan(schedule, 'Porto', '  ', null)).toThrow(PublishPlanError);
+  });
+
+  it('rejects non-null media with neither a kind nor a content type', () => {
+    expect(() =>
+      validatePublishPlan(schedule, 'Porto', 'copy', null, {
+        media: { kind: null, contentType: null, sizeBytes: 12 },
+      }),
+    ).toThrow('youtube publish media is missing its kind or content type');
+    expect(() =>
+      validatePublishPlan(schedule, 'Porto', 'copy', null, {
+        media: { kind: null, contentType: '   ', sizeBytes: 12 },
+      }),
+    ).toThrow('youtube publish media is missing its kind or content type');
+  });
+
+  it('qualifies account publish limits by provider so accounts sharing an id do not collide', () => {
+    const accountLimits = {
+      'youtube:shared': { maxTextChars: 50, maxImageBytes: 1024, maxVideoBytes: 2048 },
+      'bluesky:shared': { maxTextChars: 5, maxImageBytes: 1024, maxVideoBytes: 2048 },
+    };
+    const twoProviders = makeSchedule({
+      providers: ['youtube', 'bluesky'],
+      accountIds: { ...emptyAccountIds(), youtube: ['shared'], bluesky: ['shared'] },
+    });
+    expect(() =>
+      validatePublishPlan(twoProviders, 'Porto', 'hello world', null, { accountLimits }),
+    ).toThrow('bluesky publish text exceeds the 5-character limit for account shared');
+    const youtubeOnly = makeSchedule({
+      providers: ['youtube'],
+      accountIds: { ...emptyAccountIds(), youtube: ['shared'] },
+    });
+    expect(() =>
+      validatePublishPlan(youtubeOnly, 'Porto', 'hello world', null, { accountLimits }),
+    ).not.toThrow();
+  });
+});
+
+describe('loadPlanAccountLimits', () => {
+  it('keys the loaded limits by provider and account id', async () => {
+    const rowsByProvider: Record<string, unknown[]> = {
+      youtube: [{ provider_account_id: 'shared', account_metadata: { publishLimits: { maxTextChars: 10 } } }],
+      bluesky: [{ provider_account_id: 'shared', account_metadata: { publishLimits: { maxTextChars: 300 } } }],
+    };
+    let provider = '';
+    const chain: Record<string, unknown> = {};
+    chain.select = () => chain;
+    chain.eq = (column: string, value: string) => {
+      if (column === 'provider') provider = value;
+      return chain;
+    };
+    chain.in = async () => ({ data: rowsByProvider[provider] ?? [], error: null });
+    const supabase = { from: () => chain } as unknown as SupabaseClient;
+    const schedule = makeSchedule({
+      providers: ['youtube', 'bluesky'],
+      accountIds: { ...emptyAccountIds(), youtube: ['shared'], bluesky: ['shared'] },
+    });
+
+    const limits = await loadPlanAccountLimits(supabase, 'user-1', schedule);
+    expect(Object.keys(limits).sort()).toEqual(['bluesky:shared', 'youtube:shared']);
+    expect(limits['youtube:shared']?.maxTextChars).toBe(10);
+    expect(limits['bluesky:shared']?.maxTextChars).toBe(300);
+  });
+});
+
+describe('account publish limits', () => {
+  const limits = (overrides: Partial<AccountPublishLimits>): AccountPublishLimits => ({
+    maxTextChars: null,
+    maxImageBytes: 10 * 1024 * 1024,
+    maxVideoBytes: 100 * 1024 * 1024,
+    ...overrides,
+  });
+
+  it('rejects text over an account limit and ignores limits keyed for another provider', () => {
+    const schedule = scheduleFor('tumblr');
+    expect(() => buildProviderPlan('tumblr', 't', schedule, 'hello', null, {
+      accountLimits: { 'tumblr:acc-1': limits({ maxTextChars: 4 }) },
+    })).toThrow('tumblr publish text exceeds the 4-character limit for account acc-1');
+    expect(() => buildProviderPlan('tumblr', 't', schedule, 'hello', null, {
+      accountLimits: { 'instagram:acc-1': limits({ maxTextChars: 4 }) },
+    })).not.toThrow();
+  });
+
+  it('rejects media over an account media limit', () => {
+    expect(() => buildProviderPlan('instagram', 't', scheduleFor('instagram'), 'copy', null, {
+      media: { kind: 'image', contentType: 'image/png', sizeBytes: 11 },
+      accountLimits: { 'instagram:acc-1': limits({ maxImageBytes: 10 }) },
+    })).toThrow(/limit for account acc-1/);
+  });
+
+  it('checks the account text limit against the caption the provider actually sends', () => {
+    const raw = 'b'.repeat(500);
+    expect(() => buildProviderPlan('bluesky', 't', scheduleFor('bluesky'), raw, null, {
+      accountLimits: { 'bluesky:acc-1': limits({ maxTextChars: 300 }) },
+    })).not.toThrow();
+    expect(() => buildProviderPlan('bluesky', 't', scheduleFor('bluesky'), raw, null, {
+      accountLimits: { 'bluesky:acc-1': limits({ maxTextChars: 200 }) },
+    })).toThrow('bluesky publish text exceeds the 200-character limit for account acc-1');
+    expect(() => buildProviderPlan('telegram', 't', scheduleFor('telegram'), 'x'.repeat(1500), null, {
+      accountLimits: { 'telegram:acc-1': limits({ maxTextChars: 1024 }) },
+    })).not.toThrow();
+    expect(() => buildProviderPlan('telegram', 't', scheduleFor('telegram'), 'x'.repeat(1500), null, {
+      accountLimits: { 'telegram:acc-2': limits({ maxTextChars: 1023 }) },
+    })).toThrow('telegram publish text exceeds the 1023-character limit for account acc-2');
   });
 });
 

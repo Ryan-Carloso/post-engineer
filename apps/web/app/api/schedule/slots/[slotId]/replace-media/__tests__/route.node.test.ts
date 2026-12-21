@@ -129,9 +129,16 @@ function mockClient(
         return { data: null, error: { code: 'PGRST116' } };
       }),
       maybeSingle: vi.fn(async () => {
-        const scheduleRow = () => ('schedule' in options ? options.schedule : schedule);
-        const data = table === 'schedules' ? scheduleRow() : null;
-        return { data, error: null };
+        if (table === 'schedules') {
+          return { data: 'schedule' in options ? options.schedule : schedule, error: null };
+        }
+        if (table === 'video_uploads') {
+          return {
+            data: { declared_content_type: 'video/mp4', detected_content_type: null, size_bytes: 1024 },
+            error: null,
+          };
+        }
+        return { data: null, error: null };
       }),
       then: (resolve: (value: { data: unknown; error: null }) => unknown) => {
         let data: unknown[] = [];

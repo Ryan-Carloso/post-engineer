@@ -11,6 +11,7 @@ const VALIDATION_MARKERS = new Set([
   'validateRequiredPublishFields',
   'validateRequiredAccountFields',
   'validateStoredPublishSlot',
+  'validateBoundPlan',
   'validateOwnedSlotPlan',
   'validatePublishExistingPlan',
   'validatePublishExistingContext',

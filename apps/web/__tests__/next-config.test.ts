@@ -166,6 +166,7 @@ describe('next.config images', () => {
       '**.fbcdn.net',
       'cdn.bsky.app',
       'media.licdn.com',
+      '**.media.tumblr.com',
       'blogger.googleusercontent.com',
       '**.bp.blogspot.com',
     ]) {

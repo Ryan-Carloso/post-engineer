@@ -291,6 +291,28 @@ describe('publishSlot', () => {
     expect(JSON.stringify(events)).not.toContain('uploadLimitExceeded');
   });
 
+  it('waits for the provider Retry-After when it is later than the scheduled upload-limit backoff', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        {
+          accountId: 'yt-1',
+          success: false,
+          error: 'rate limited',
+          errorCode: 'upload_limit',
+          retryAfterSeconds: 90_000,
+        },
+      ]),
+    );
+    const { deps, store } = build(publish);
+    const published = await publishSlot(deps, makeSlot());
+
+    expect(published).toBe(false);
+    const expected = new Date(NOW.getTime() + 90_000 * 1000).toISOString();
+    expect(store.updates.at(-1)).toMatchObject({ status: 'publishing', publish_not_before: expected });
+    const outcomes = store.updates.at(-1)?.publish_outcomes;
+    expect(outcomes).toEqual([expect.objectContaining({ retryAt: expected, retryAfterSeconds: 90_000 })]);
+  });
+
   it('fails an upload limit after every attempt without putting the provider body in Discord or the stored error', async () => {
     const limit = 'YouTube upload session failed (HTTP 400: uploadLimitExceeded: The user has exceeded the number of videos they may upload.)';
     const publish = vi.fn<PublishFn>(async () =>
@@ -518,6 +540,113 @@ describe('publishSlot', () => {
     );
   });
 
+  it('uses default limits when the account limits read fails instead of consuming publish attempts', async () => {
+    const { deps, store } = build(publishedOk(), {
+      accountPublishLimits: vi.fn(async () => {
+        throw new Error('limits db down');
+      }),
+    });
+    expect(await publishSlot(deps, makeSlot())).toBe(true);
+    expect(store.updates.at(-1)).toMatchObject({ status: 'published' });
+    expect(logger.warn).toHaveBeenCalledWith('[publisher] account limits read failed, using defaults', {
+      slotId: SLOT_ID,
+      reason: 'limits db down',
+    });
+  });
+
+  it('fails the plan when an account limit rejects the copy', async () => {
+    const { deps, store } = build(publishedOk(), {
+      accountPublishLimits: vi.fn(async () => ({
+        'youtube:yt-1': { maxTextChars: 4, maxImageBytes: 10, maxVideoBytes: 10 },
+      })),
+    });
+    expect(await publishSlot(deps, makeSlot({ description: 'This description is over the limit' }))).toBe(false);
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      error: 'youtube publish text exceeds the 4-character limit for account yt-1',
+    });
+  });
+
+  it('publishes an upload slot whose stored media content type is null by reading the upload facts', async () => {
+    const { deps, store } = build(publishedOk());
+    expect(await publishSlot(deps, makeSlot({ mediaContentType: null }))).toBe(true);
+    expect(store.getVideoUpload).toHaveBeenCalledWith(UPLOAD_ID);
+    expect(store.updates.at(-1)).toMatchObject({ status: 'published' });
+  });
+
+  it('fails the plan when the upload facts exceed an account media limit', async () => {
+    const { deps, store } = build(publishedOk(), {
+      getVideoUpload: vi.fn(async () => readyUpload({ size_bytes: 101 })),
+      accountPublishLimits: vi.fn(async () => ({
+        'youtube:yt-1': { maxTextChars: null, maxImageBytes: 1024, maxVideoBytes: 100 },
+      })),
+    });
+    expect(await publishSlot(deps, makeSlot())).toBe(false);
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      error: expect.stringMatching(/^youtube publish video media exceeds the .* MB limit for account yt-1$/),
+    });
+    expect(store.openVideoUpload).not.toHaveBeenCalled();
+  });
+
+  it('fails the plan when an image slot upload facts exceed an account image limit', async () => {
+    const { deps, store } = build(publishedOk(), {
+      getVideoUpload: vi.fn(async () =>
+        readyUpload({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg', size_bytes: 101 }),
+      ),
+      personaBoundAccounts: vi.fn(async () => ({ tumblr: ['blog-1'] })),
+      accountPublishLimits: vi.fn(async () => ({
+        'tumblr:blog-1': { maxTextChars: null, maxImageBytes: 100, maxVideoBytes: 1024 },
+      })),
+    });
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['tumblr'],
+        accountIds: { ...emptyAccountIds(), tumblr: ['blog-1'] },
+      }),
+      mediaKind: 'image',
+      mediaRef: '22222222-2222-4222-8222-222222222222',
+      mediaContentType: 'image/jpeg',
+    });
+    expect(await publishSlot(deps, slot)).toBe(false);
+    expect(store.getVideoUpload).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222');
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      error: expect.stringMatching(/image media exceeds/),
+    });
+  });
+
+  it('defers the slot for the next tick when the upload facts cannot be read', async () => {
+    const getVideoUpload = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('facts down'))
+      .mockResolvedValue(readyUpload());
+    const { deps, store, events } = build(publishedOk(), { getVideoUpload });
+    expect(await publishSlot(deps, makeSlot())).toBe(false);
+    expect(store.updates).toEqual([{ publish_not_before: '2026-11-27T12:01:00.000Z', publish_attempts: 1 }]);
+    expect(events).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledWith('[publisher] upload media facts read failed, leaving the slot for the next tick', {
+      slotId: SLOT_ID,
+      attempts: 1,
+      reason: 'facts down',
+    });
+    expect(await publishSlot(deps, makeSlot({ attempts: 1 }))).toBe(true);
+  });
+
+  it('fails the slot after the third upload facts retry instead of deferring it forever', async () => {
+    const { deps, store } = build(publishedOk(), {
+      getVideoUpload: vi.fn(async () => {
+        throw new Error('facts down');
+      }),
+    });
+    await publishSlot(deps, makeSlot({ attempts: 3 }));
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      publish_attempts: 4,
+      error: 'the upload media facts could not be read after 3 retries: facts down',
+    });
+  });
+
   it('skips the binding read for a slot without a persona but still checks the plan', async () => {
     const slot = makeSlot({ schedule: makeSchedule({ personaId: null }) });
     const { deps, store } = build(publishedOk());
@@ -589,6 +718,7 @@ describe('publishSlot', () => {
     const slot = makeSlot({
       mediaKind: 'image',
       mediaRef: ref,
+      mediaContentType: 'image/jpeg',
       schedule: makeSchedule({ providers: ['bluesky'], accountIds: { ...emptyAccountIds(), bluesky: ['bs-1'] } }),
     });
     const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'bs-1', success: true, postId: 'p' }]));

@@ -121,6 +121,24 @@
     "POST /api/telegram-connect": {
       "kind": "web-only"
     },
+    "POST /api/live/pairing/exchange": {
+      "kind": "pairing-code"
+    },
+    "GET /api/tumblr-connect/start": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/tumblr-connect/callback": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/tumblr-connect/blogs": {
+      "kind": "web-only"
+    },
+    "POST /api/tumblr-connect/select": {
+      "kind": "web-only"
+    },
+    "POST /api/wordpress-connect": {
+      "kind": "web-only"
+    },
     "POST /api/threespeak-connect": {
       "kind": "web-only"
     },

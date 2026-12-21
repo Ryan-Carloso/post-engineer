@@ -227,8 +227,8 @@ function presentedFailure(row: Record<string, unknown>, now: Date): PresentedFai
   const requiresUser = presentedRequiresUser(code, row.requiresUser);
   const userNotice =
     requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
-  const rawDetail = textOf(row.detail);
-  const detail = scrubSecretValues(rawDetail !== '' ? rawDetail : textOf(row.error));
+  const rawDetail = textOf(row.detail) !== '' ? textOf(row.detail) : textOf(row.error);
+  const detail = scrubSecretValues(rawDetail);
   const status = retryingUploadLimit || retryingDayRetry ? 'retrying' : 'failed';
   const failure: PublishProviderFailure = { provider, accountId, code, status, requiresUser, notice };
   if (detail !== '') failure.detail = detail;

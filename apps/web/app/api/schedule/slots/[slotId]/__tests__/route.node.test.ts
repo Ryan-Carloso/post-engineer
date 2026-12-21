@@ -117,11 +117,17 @@ function mockSlotsClient(options: {
     error: options.promptVersionError ?? null,
   }));
   const thumbnailTagsChain = { select: () => ({ in: async () => ({ data: [], error: null }) }) };
+  const videoUploadsChain = makeChain('video_uploads');
+  (videoUploadsChain as Record<string, unknown>).maybeSingle = vi.fn(async () => ({
+    data: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 1024 },
+    error: null,
+  }));
   const chains: Record<string, unknown> = {
     post_thumbnail_tags: thumbnailTagsChain,
     prompt_versions: promptVersionsChain,
     scheduled_posts: postsChain,
     schedules: schedulesChain,
+    video_uploads: videoUploadsChain,
   };
   const from = vi.fn((table: string) => chains[table] ?? personasChain);
   const rpc = vi.fn(async () => ({
@@ -409,7 +415,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('changes the scheduled post on the network before the new title is saved', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -431,7 +437,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('moves the scheduled post on the network when the time changes', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', media_kind: 'upload', media_ref: 'upload-1', media_expires_at: '2099-01-01T00:00:00.000Z', youtube_tags: ['tag'], youtube_privacy: 'public' },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', media_expires_at: '2099-01-01T00:00:00.000Z', youtube_tags: ['tag'], youtube_privacy: 'public' },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -446,7 +452,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('refuses the edit when the network will not change the scheduled item', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -463,7 +469,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('does not touch the network for a first comment, which this app posts after publishing', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['instagram'], instagram_account_ids: ['ig1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -478,7 +484,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('sends the new thumbnail to YouTube on a scheduled video and keeps the upload id', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', slot_at: '2099-01-01T00:00:00.000Z', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', slot_at: '2099-01-01T00:00:00.000Z', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -505,7 +511,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('refuses a thumbnail on a slot that does not publish to YouTube', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['instagram'], instagram_account_ids: ['ig1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -535,7 +541,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('passes an unusable thumbnail upload back to the caller and writes nothing', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -556,7 +562,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('edits the title of a ready slot and returns the trimmed value', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -571,7 +577,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     const updateCall = client.calls.find((c) => c.op === 'update');
     expect(updateCall).toBeDefined();
     expect(updateCall?.args?.[0]).toEqual({ title: 'Novo tema' });
-    const inCall = client.calls.find((c) => c.op === 'in');
+    const inCall = client.calls.find((c) => c.op === 'in' && c.args?.[0] === 'status');
     expect(inCall?.args?.[0]).toBe('status');
     expect(inCall?.args?.[1]).toEqual(['ready']);
     expect(syncSlotDispatch).not.toHaveBeenCalled();
@@ -588,7 +594,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       title: 'Old',
       description: field === 'description' ? null : 'D',
       media_kind: 'upload',
-      media_ref: 'upload-1',
+      media_ref: '22222222-2222-4222-8222-222222222222',
       youtube_tags: null,
       youtube_privacy: null,
     };
@@ -617,7 +623,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
         title: 'Old',
         description: null,
         media_kind: 'upload',
-        media_ref: 'upload-1',
+        media_ref: '22222222-2222-4222-8222-222222222222',
         youtube_tags: null,
         youtube_privacy: null,
       },
@@ -643,7 +649,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
         title: 'Old',
         description: 'D',
         media_kind: 'upload',
-        media_ref: 'upload-1',
+        media_ref: '22222222-2222-4222-8222-222222222222',
         youtube_tags: null,
         youtube_privacy: null,
       },
@@ -661,7 +667,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('reschedules a ready slot within the window', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -678,7 +684,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('rejects rescheduling with 402 when access is inactive but allows a title edit', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -694,7 +700,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('edits the title and reschedules in one call', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -712,7 +718,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('returns 400 when the new time is inside the 3h lead', async () => {
     const slotAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -727,7 +733,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('returns 400 when the new time is more than 30 days ahead', async () => {
     const slotAt = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -741,7 +747,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 400 for an invalid slotAt', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -758,7 +764,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       .toISOString()
       .replace(/Z$/, '');
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -775,7 +781,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('returns 409 when rescheduling an ASAP slot', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null, publish_mode: 'asap' },
     });
     mockAuth();
@@ -789,7 +795,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 400 when none of title, slotAt or firstComment is provided', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -804,7 +810,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   describe('first comment', () => {
     function readySlot() {
       const client = mockSlotsClient({
-        slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+        slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
         schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       });
       mockAuth();
@@ -832,7 +838,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
     it('clears the first comment when no selected network posts one', async () => {
       const client = mockSlotsClient({
-        slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+        slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
         schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['pinterest'], pinterest_account_ids: ['p1'], pinterest_board_id: 'board-1' },
       });
       mockAuth();
@@ -866,7 +872,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
     it('returns 409 for a slot that is no longer ready', async () => {
       const client = mockSlotsClient({
-        slot: { id: 'slot-1', schedule_id: 's1', status: 'published', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+        slot: { id: 'slot-1', schedule_id: 's1', status: 'published', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
         schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       });
       mockAuth();
@@ -879,7 +885,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 409 when the slot dispatches between the status check and the update', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       updateConflict: true,
     });
@@ -895,7 +901,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('uses the service client for OAuth callers (no cookie session)', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockOAuthAuth();
@@ -910,7 +916,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 400 for an empty or whitespace-only title', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -925,7 +931,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 409 for a slot that already dispatched (not ready)', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'published', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'published', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -939,7 +945,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 404 when the slot belongs to another user', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: 'someone-else' },
     });
     mockAuth();
@@ -953,7 +959,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 404 and does not update a slot outside the API key persona scope', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: 'p-other' },
     });
     mockAuth(['p-allowed']);
@@ -972,7 +978,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     title: 'Old',
     description: 'D',
     media_kind: 'upload',
-    media_ref: 'upload-1',
+    media_ref: '22222222-2222-4222-8222-222222222222',
     media_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     youtube_tags: null,
     youtube_privacy: null,
@@ -998,7 +1004,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
     expect(response.status).toBe(200);
     expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({ title: 'Fixed title' });
-    expect(client.calls.find((c) => c.op === 'in')?.args?.[1]).toEqual(['failed']);
+    expect(client.calls.find((c) => c.op === 'in' && c.args?.[0] === 'status')?.args?.[1]).toEqual(['failed']);
   });
 
   it('re-queues a failed slot when its scheduled time moves', async () => {
@@ -1041,7 +1047,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('does not seed the upload step when a ready slot only moves its time', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
@@ -1709,7 +1715,7 @@ describe('slot id normalization', () => {
   });
 
   it('updates a cookie session slot on the service client when the session update is denied', async () => {
-    const slot = { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null };
+    const slot = { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: '22222222-2222-4222-8222-222222222222', youtube_tags: null, youtube_privacy: null };
     const schedule = { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null };
     const session = mockSlotsClient({ slot, schedule, updateConflict: true });
     const service = mockSlotsClient({ slot, schedule });

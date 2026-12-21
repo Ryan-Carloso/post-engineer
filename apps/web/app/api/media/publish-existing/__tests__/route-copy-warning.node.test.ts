@@ -20,7 +20,12 @@ vi.mock('@/lib/videos/upload-slot-reference', async (importOriginal) => ({
 }));
 vi.mock('../media-resolve', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../media-resolve')>()),
-  loadReadyVideoUpload: vi.fn(async () => ({ id: UPLOAD_ID })),
+  loadReadyVideoUpload: vi.fn(async () => ({
+    id: UPLOAD_ID,
+    declared_content_type: 'video/mp4',
+    detected_content_type: 'video/mp4',
+    size_bytes: 3,
+  })),
 }));
 vi.mock('../resolve-accounts', () => ({
   resolvePublishAccounts: vi.fn(async () => ({ accountIds: { youtube: ['UC1'] }, reconnectWarning: null })),
