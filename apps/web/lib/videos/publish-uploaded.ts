@@ -152,7 +152,7 @@ function applyPublishResultFields(result: ContentUploadAccountResult, item: Reco
   if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
   if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
   if (typeof item.idempotencyKey === 'string') result.idempotencyKey = item.idempotencyKey;
-  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds > 0) {
     result.retryAfterSeconds = item.retryAfterSeconds;
   }
 }

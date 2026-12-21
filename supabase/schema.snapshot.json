@@ -252,13 +252,13 @@
                     "notNull": true
                 },
                 {
-                    "name": "mastodon_account_ids",
+                    "name": "ghost_account_ids",
                     "type": "text[]",
                     "default": "'{}'::text[]",
                     "notNull": true
                 },
                 {
-                    "name": "ghost_account_ids",
+                    "name": "mastodon_account_ids",
                     "type": "text[]",
                     "default": "'{}'::text[]",
                     "notNull": true

@@ -58,6 +58,7 @@ function textCtx(): PublishExistingContext {
     thumbnail: null,
     logId: 'log-1',
     startTime: 0,
+    publishKey: 'publish-key-1',
   };
 }
 
