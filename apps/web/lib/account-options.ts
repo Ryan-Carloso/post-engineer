@@ -14,6 +14,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   kick: 'Kick',
   telegram: 'Telegram',
   ghost: 'Ghost',
+  wordpress: 'WordPress',
 };
 
 export function scheduleAccountIds(schedule: {
@@ -29,6 +30,7 @@ export function scheduleAccountIds(schedule: {
   fanvueAccountIds?: string[];
   telegramAccountIds?: string[];
   ghostAccountIds?: string[];
+  wordpressAccountIds?: string[] | null;
 }): string[] {
   return [
     ...(schedule.youtubeAccountIds ?? []),
@@ -43,6 +45,9 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.fanvueAccountIds ?? []),
     ...(schedule.telegramAccountIds ?? []),
     ...(schedule.ghostAccountIds === undefined ? [] : schedule.ghostAccountIds),
+    ...(schedule.wordpressAccountIds === undefined || schedule.wordpressAccountIds === null
+      ? []
+      : schedule.wordpressAccountIds),
   ];
 }
 
@@ -113,6 +118,11 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   ghost: (account) => {
     if (account.provider !== 'ghost') throw new Error(`accountOption: ghost builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'ghost', label: account.accountName ?? account.providerAccountId };
+  },
+  wordpress: (account) => {
+    if (account.provider !== 'wordpress') throw new Error(`accountOption: wordpress builder got a ${account.provider} account`);
+    const site = account.siteName ?? account.siteUrl;
+    return { id: account.providerAccountId, provider: 'wordpress', label: `${site} (${account.username})` };
   },
 };
 

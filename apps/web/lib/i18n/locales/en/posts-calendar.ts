@@ -65,6 +65,12 @@ export const postsCalendarStrings = {
     failureScopes: 'The {provider} account needs more permissions. Reconnect and accept every permission requested.',
     failureSiteUrl:
       'The {provider} account has the wrong site URL or API path. Reconnect it with the correct Admin API URL.',
+    failurePermissionDenied:
+      '{provider} refused this post because the connected user does not have permission to publish or upload media. Check the account role and permissions on the provider, then retry the post.',
+    failureProviderUnavailable:
+      '{provider} could not be reached at the configured site URL or its API is blocked. Check the site URL and that the REST API is enabled and not blocked, then retry the post.',
+    failureProviderUnavailableGeneric:
+      '{provider} could not be reached. Check the account connection with the provider, then retry the post.',
     failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',
     failureRetryAt: 'Automatic retry scheduled for {retryAt}. No action is needed; do not wait for it now.',
     failureUnknown: '{provider} did not publish. The exact reason could not be confirmed.',

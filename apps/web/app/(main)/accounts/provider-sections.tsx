@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
 import { ProviderIcon } from '@/components/provider-icon';
-import { KeyConnectDialog } from '@/components/ui/social-accounts-section';
+import { KeyConnectDialog, WordpressConnectDialog } from '@/components/ui/social-accounts-section';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import { GhostSetupGuide, ghostConnectErrorKey } from '@/components/ghost-setup-guide';
 import {
@@ -19,7 +19,7 @@ import type { AccountProvider, DirectConnectProvider, OAuthConnectProvider } fro
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
-import { useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
+import { useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useKickAccountsQuery } from '@/lib/kick-accounts';
@@ -34,6 +34,7 @@ import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
 import { useKickOAuth } from '@/lib/oauth/kick-handler';
 import { ProviderAccountsSection, storedLabelOrigin, storedName, type AccountListQuery, type StoredNameAccount } from './provider-accounts-section';
 import { useKeyConnect } from './use-key-connect';
+import { useWordpressConnect } from '@/lib/use-wordpress-connect';
 import { useOAuthConnect } from './use-oauth-connect';
 
 export function YoutubeAccountsSection(): ReactNode {
@@ -274,6 +275,49 @@ export function GhostAccountsSection(): ReactNode {
       rejectedMessage={(code) => t(ghostConnectErrorKey(code))}
       guide={<GhostSetupGuide />}
       renderAccount={(account, onDisconnect, show) => <AccountCard key={account.recordId} type="ghost" name={storedName(account)} thumbnail={account.icon} labelOrigin={storedLabelOrigin(account)} error={account.status === 'error'} onReconnect={() => show(account.providerAccountId)} showDisconnect onDisconnect={() => onDisconnect(account.providerAccountId, storedName(account))} />}
+    />
+  );
+}
+
+export function WordpressAccountsSection(): ReactNode {
+  const { t } = useI18n();
+  const query = useWordpressAccountsQuery();
+  const connect = useWordpressConnect(() => void query.refetch());
+  return (
+    <ProviderAccountsSection
+      provider="wordpress"
+      icon={<ProviderIcon provider="wordpress" />}
+      labelKey="accounts.wordpressLabel"
+      descriptionKey="accounts.wordpressDescription"
+      query={query}
+      renderAccount={(account, onDisconnect) => (
+        <AccountCard
+          key={account.recordId}
+          type="wordpress"
+          name={account.siteName ?? account.siteUrl}
+          email={`${account.username} · ${account.siteUrl}`}
+          thumbnail={account.avatar}
+          storedDisplayName={account.siteName ?? undefined}
+          error={account.status === 'error'}
+          onReconnect={() => connect.show({ siteUrl: account.siteUrl, username: account.username })}
+          showDisconnect
+          onDisconnect={() => onDisconnect(account.providerAccountId, account.siteName ?? account.siteUrl)}
+        />
+      )}
+      onConnect={() => connect.show()}
+      dialog={connect.open ? (
+        <WordpressConnectDialog
+          title={t('accounts.wordpressConnectTitle')}
+          hint={t('accounts.wordpressConnectHint')}
+          siteUrlLabel={t('accounts.wordpressSiteUrlLabel')}
+          usernameLabel={t('accounts.wordpressUsernameLabel')}
+          passwordLabel={t('accounts.wordpressApplicationPasswordLabel')}
+          submitLabel={t('accounts.wordpressConnect')}
+          securityHint={t('accounts.wordpressSecurityHint')}
+          closeLabel={t('accounts.closeDialog')}
+          {...connect.dialogProps}
+        />
+      ) : null}
     />
   );
 }

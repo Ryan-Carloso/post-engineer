@@ -85,6 +85,12 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
     path:
       'M12 2a8 8 0 0 0-8 8v10l3-2 2.5 2 2.5-2 2.5 2L17 20l3 2V10a8 8 0 0 0-8-8Zm-3 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm6 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z',
   },
+  wordpress: {
+    label: 'wordpress',
+    className: 'text-[#21759b]',
+    path:
+      'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-3.9 14.8-2.7-8.1c.4 0 .9-.1 1.1-.1.4-.1.4-.6 0-.6-1.1.1-1.8.1-1.8.1s-.6 0-1-.1c1.7-2.5 4.4-4.2 7.5-4.2 2 0 3.8.7 5.2 1.8h-.3c-.7 0-1.2.6-1.2 1.3 0 .6.3 1.2.7 1.8.3.5.6 1.2.6 2.1 0 .7-.3 1.4-.6 2.4l-.8 2.6-1.3-3.9c-.2-.6-.4-1.1-.4-1.5 0-.6.3-1.2.7-1.3h.4l-1.8-.1s-.9 0-1.4-.1c-.4-.1-.4-.6 0-.6.4 0 .8.1.8.1l1.1.1 1.7-5 .4 1.2-2.5 6.8-1-3c-.2-.6-.4-1.1-.4-1.5 0-.6.3-1.2.7-1.3h.4L9 8.8c-.7 0-1.4 0-1.4 0-.2 0-.4-.3-.4-.6 0-.6.4-1.3 1-1.3h.3c.7 0 1.5-.2 1.5-.2l2.1-.1s-.2.1-.7.3c-.2 0-.3.2-.4.4l-1.5 4.2-1 3-1.5-4.5c-.2-.6-.4-1.1-.4-1.5 0-.6.3-1.2.7-1.3h.4L4.9 8.7h.1c.3 0 .6.1.8.5l2.3 6.3 2.1-6.1c.1-.4.2-.7.2-1 0-.3-.2-.6-.6-.6h-.2L12 4.2c3.9 0 7.2 2.7 7.9 6.3h-.4c-.7 0-1.2.6-1.2 1.3 0 .1 0 .2.1.4l-.1.2-2.9 8.1c1.9-1.2 3.2-3.2 3.7-5.6 0 0 .4-1.7.4-3.3 0-1.2-.3-2.3-.7-3.3.2 0 .4-.1.5-.1L19.9 12Z',
+  },
 } satisfies Record<AccountProvider, ProviderGlyph>;
 
 export const PROVIDER_LABEL_KEYS = {
@@ -101,6 +107,7 @@ export const PROVIDER_LABEL_KEYS = {
   kick: 'accounts.kickLabel',
   telegram: 'accounts.telegramLabel',
   ghost: 'accounts.ghostLabel',
+  wordpress: 'accounts.wordpressLabel',
 } satisfies Record<AccountProvider, TranslationKey>;
 
 export function ProviderIcon({ provider }: { provider: AccountProvider }) {

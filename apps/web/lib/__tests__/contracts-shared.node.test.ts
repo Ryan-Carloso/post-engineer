@@ -62,8 +62,8 @@ describe('contracts shared source', () => {
       const provider = (variant.shape as { provider: { value: string } }).provider.value;
       expect(registry).toContain(`provider: '${provider}'`);
     }
-    expect(PublicAccountItemSchema.options).toHaveLength(13);
-    for (const name of ['AccountData', 'InstagramAccountData', 'BlueskyAccountData', 'LinkedinAccountData', 'ThreadsAccountData', 'FacebookAccountData', 'PinterestAccountData', 'ThreespeakAccountData', 'RumbleAccountData', 'FanvueAccountData', 'KickAccountData', 'GhostAccountData']) {
+    expect(PublicAccountItemSchema.options).toHaveLength(14);
+    for (const name of ['AccountData', 'InstagramAccountData', 'BlueskyAccountData', 'LinkedinAccountData', 'ThreadsAccountData', 'FacebookAccountData', 'PinterestAccountData', 'ThreespeakAccountData', 'RumbleAccountData', 'FanvueAccountData', 'KickAccountData', 'GhostAccountData', 'WordpressAccountData']) {
       expect(registry).toContain(name);
     }
   });

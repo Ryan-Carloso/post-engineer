@@ -41,7 +41,7 @@ describe('decidePublishRetry', () => {
     });
   });
 
-  it('uses a positive Retry-After instead of the scheduled delay and still stops at the attempt cap', () => {
+  it('honors a positive Retry-After and still stops at the attempt cap', () => {
     expect(decidePublishRetry('transient', 1, 90)).toEqual({
       action: 'backoff',
       delaySeconds: 90,
@@ -51,7 +51,7 @@ describe('decidePublishRetry', () => {
     });
     expect(decidePublishRetry('upload_limit', 1, 300)).toEqual({
       action: 'later',
-      delaySeconds: 300,
+      delaySeconds: UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0],
       code: 'upload_limit',
       requiresUser: false,
       exhausted: false,
@@ -68,6 +68,15 @@ describe('decidePublishRetry', () => {
     });
   });
 
+  it('clamps a provider Retry-After to one day and ignores a negative one', () => {
+    expect(decidePublishRetry('transient', 1, 365 * 24 * 60 * 60)).toMatchObject({
+      action: 'backoff',
+      delaySeconds: 24 * 60 * 60,
+    });
+    expect(decidePublishRetry('transient', 1, 3600)).toMatchObject({ delaySeconds: 3600 });
+    expect(decidePublishRetry('transient', 1, -5)).toMatchObject({ delaySeconds: 30 });
+  });
+
   it('does not retry auth failures or permanent content rejections', () => {
     for (const code of [
       'token_expired',
@@ -77,6 +86,7 @@ describe('decidePublishRetry', () => {
       'publish_unknown',
       'account_suspended',
       'insufficient_scopes',
+      'permission_denied',
     ]) {
       expect(decidePublishRetry(code, 1)).toMatchObject({ action: 'fail', requiresUser: true, exhausted: false, code });
     }
@@ -87,6 +97,36 @@ describe('decidePublishRetry', () => {
       requiresUser: true,
       exhausted: false,
     });
+  });
+
+  it('treats provider_unavailable as a user-action failure that does not retry', () => {
+    expect(failureDisposition('provider_unavailable')).toEqual({
+      code: 'provider_unavailable',
+      requiresUser: true,
+      retry: 'none',
+    });
+    expect(decidePublishRetry('provider_unavailable', 1)).toMatchObject({
+      action: 'fail',
+      delaySeconds: null,
+      code: 'provider_unavailable',
+      requiresUser: true,
+      exhausted: false,
+    });
+  });
+
+  it('honors a longer Retry-After on a retryable failure and never shortens the computed delay', () => {
+    expect(decidePublishRetry('upload_limit', 1, 8 * 60 * 60)).toMatchObject({
+      action: 'later',
+      delaySeconds: 8 * 60 * 60,
+      code: 'upload_limit',
+    });
+    expect(decidePublishRetry('upload_limit', 1, 60).delaySeconds).toBe(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0]);
+    expect(decidePublishRetry('transient', 1, 90)).toMatchObject({
+      action: 'backoff',
+      delaySeconds: 90,
+      code: 'transient',
+    });
+    expect(decidePublishRetry('transient', 1, 5).delaySeconds).toBe(30);
   });
 
   it('does not retry an unknown rejection, and still treats a missing code as transient', () => {

@@ -123,6 +123,7 @@ describe('requestPinned response edges', () => {
       requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], { timeoutMs: 1000 }),
     ).rejects.toThrow('response had no status');
   });
+
 });
 
 describe('requestPinned response headers, limits and cancellation', () => {

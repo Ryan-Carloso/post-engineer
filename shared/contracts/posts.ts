@@ -96,6 +96,7 @@ const SlotScheduleSchema = z.object({
   fanvueAccountIds: z.array(z.string()),
   telegramAccountIds: z.array(z.string()),
   ghostAccountIds: z.array(z.string()),
+  wordpressAccountIds: z.array(z.string()),
   timezone: z.string(),
   publishMode: z.enum(['scheduled', 'asap']),
 });

@@ -72,6 +72,7 @@ const FULL_SCHEDULE_ROW: ResponseOf<typeof listSchedulesContract>['schedules'][n
   fanvue_account_ids: [],
   telegram_account_ids: [],
   ghost_account_ids: [],
+  wordpress_account_ids: [],
   days_of_week: [1, 3, 5],
   start_hour: 9,
   end_hour: 17,
@@ -133,6 +134,7 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     fanvueAccountIds: [],
     telegramAccountIds: [],
     ghostAccountIds: [],
+    wordpressAccountIds: [],
     timezone: 'Europe/Lisbon',
     publishMode: 'scheduled',
   },
@@ -236,7 +238,7 @@ describe('MCP Tool Handlers', () => {
   it('handleGetPersonaPublishingAccounts returns the persona defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [] },
+      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [] },
     });
 
     const response = await handleGetPersonaPublishingAccounts(mockClient, { personaId: 'p-1' });
@@ -252,7 +254,7 @@ describe('MCP Tool Handlers', () => {
   it('handleSetPersonaPublishingAccounts replaces the defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [] },
     });
 
     const response = await handleSetPersonaPublishingAccounts(mockClient, {

@@ -2,6 +2,8 @@ import http from 'node:http';
 import type { ClientRequest, IncomingMessage } from 'node:http';
 import https from 'node:https';
 
+export const RESPONSE_OVERFLOW_HEADER = 'x-post-engineer-response-overflow';
+
 export interface PinnedRequestOptions {
   method?: string;
   headers?: Readonly<Record<string, string>>;
@@ -50,9 +52,17 @@ function headersFrom(incoming: IncomingMessage): Headers {
   if (typeof location === 'string' && location.length > 0) {
     headers.set('location', location);
   }
+  const link = incoming.headers.link;
+  if (typeof link === 'string' && link.length > 0) {
+    headers.set('link', link);
+  }
   const retryAfter = incoming.headers['retry-after'];
   if (typeof retryAfter === 'string' && retryAfter.length > 0) {
     headers.set('retry-after', retryAfter);
+  }
+  const wwwAuthenticate = incoming.headers['www-authenticate'];
+  if (typeof wwwAuthenticate === 'string' && wwwAuthenticate.length > 0) {
+    headers.set('www-authenticate', wwwAuthenticate);
   }
   return headers;
 }
@@ -75,13 +85,14 @@ export function requestPinned(
   const parsed = new URL(url);
   const transport = parsed.protocol === 'https:' ? https : http;
   const method = options.method ?? 'GET';
-  const body = options.body;
-  const headers = body === undefined
-    ? options.headers
-    : {
-      ...options.headers,
-      'content-length': String(typeof body === 'string' ? Buffer.byteLength(body) : body.byteLength),
-    };
+  let bodyBytes: Buffer | null = null;
+  if (options.body !== undefined) {
+    bodyBytes = typeof options.body === 'string' ? Buffer.from(options.body, 'utf8') : Buffer.from(options.body);
+  }
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
+  if (bodyBytes !== null && !Object.keys(headers).some((name) => name.toLowerCase() === 'content-length')) {
+    headers['Content-Length'] = String(bodyBytes.length);
+  }
   return new Promise((resolve, reject) => {
     let settled = false;
     const state: { req?: ClientRequest; deadline?: ReturnType<typeof setTimeout> } = {};
@@ -118,7 +129,7 @@ export function requestPinned(
           return;
         }
         const headerValues = headersFrom(incoming);
-        if (method === 'HEAD' || (status >= 300 && status < 400)) {
+        if (method === 'HEAD' || (status >= 300 && status < 400) || status === 204 || status === 304) {
           incoming.resume();
           settle(() => resolve(new Response(null, { status, headers: headerValues })));
           return;
@@ -165,7 +176,7 @@ export function requestPinned(
       }
       signal.addEventListener('abort', onAbort, { once: true });
     }
-    if (body !== undefined) state.req.write(body);
+    if (bodyBytes !== null) state.req.write(bodyBytes);
     state.req.end();
   });
 }

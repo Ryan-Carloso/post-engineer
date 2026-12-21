@@ -434,6 +434,7 @@ describe('prompts write actions', () => {
             fanvue: [],
             telegram: [],
             ghost: [],
+            wordpress: [],
           },
         },
       ],

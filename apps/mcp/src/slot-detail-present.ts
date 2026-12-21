@@ -38,6 +38,7 @@ export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
       fanvueAccountIds: schedule.fanvueAccountIds,
       telegramAccountIds: schedule.telegramAccountIds,
       ghostAccountIds: schedule.ghostAccountIds,
+      wordpressAccountIds: schedule.wordpressAccountIds,
       timezone: schedule.timezone,
       publishMode: schedule.publishMode,
     },

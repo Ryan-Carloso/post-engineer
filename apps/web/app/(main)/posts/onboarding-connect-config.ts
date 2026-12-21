@@ -14,6 +14,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   rumble: 'accounts.rumbleDescription',
   telegram: 'accounts.telegramDescription',
   ghost: 'accounts.ghostDescription',
+  wordpress: 'accounts.wordpressDescription',
 };
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
@@ -163,5 +164,17 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     submitLabelKey: 'accounts.ghostConnect',
     securityHintKey: 'accounts.ghostSecurityHint',
     errorKey: 'accounts.ghostConnectError',
+  },
+  wordpress: {
+    endpoint: '/api/wordpress-connect',
+    handleField: 'username',
+    passwordField: 'applicationPassword',
+    titleKey: 'accounts.wordpressConnectTitle',
+    hintKey: 'accounts.wordpressConnectHint',
+    handleLabelKey: 'accounts.wordpressUsernameLabel',
+    passwordLabelKey: 'accounts.wordpressApplicationPasswordLabel',
+    submitLabelKey: 'accounts.wordpressConnect',
+    securityHintKey: 'accounts.wordpressSecurityHint',
+    errorKey: 'accounts.wordpressConnectError',
   },
 };

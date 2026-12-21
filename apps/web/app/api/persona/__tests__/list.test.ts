@@ -85,6 +85,7 @@ const EMPTY_BINDING = {
   fanvue: [],
   telegram: [],
   ghost: [],
+  wordpress: [],
 };
 
 function mockSupabase(

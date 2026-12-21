@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { WordpressError } from '@/lib/errors';
 import { notifyAccountBreak, notifyConnectFailed, normalizeFrom, type OwnerAlertDeps } from '@/lib/owner-alert-mail';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -322,5 +323,42 @@ describe('notifyConnectFailed', () => {
     );
     expect(harness.calls.resend).toBe(1);
     expect(harness.sent[0]?.html).toContain('The account could not be connected.');
+  });
+
+  it('does not email user-facing WordPress connect errors', async () => {
+    const codes = [
+      'invalid_url',
+      'insecure_url',
+      'unsafe_host',
+      'port_blocked',
+      'cross_origin_redirect',
+      'invalid_rest_link',
+      'invalid_credential',
+      'permission_denied',
+      'rest_disabled',
+      'content_rejected',
+      'media_rejected',
+      'redirect_not_followed',
+    ] as const;
+    for (const code of codes) {
+      const harness = db();
+      await notifyConnectFailed(
+        { userId: USER_ID, provider: 'wordpress', error: new WordpressError(code, 'WordPress failure') },
+        harness.deps,
+      );
+      expect(harness.calls.claim).toBe(0);
+      expect(harness.calls.resend).toBe(0);
+    }
+  });
+
+  it('still emails infrastructure and unexpected WordPress connect failures', async () => {
+    for (const code of ['network_error', 'timeout', 'server_error', 'invalid_response'] as const) {
+      const harness = db();
+      await notifyConnectFailed(
+        { userId: USER_ID, provider: 'wordpress', error: new WordpressError(code, 'WordPress failure') },
+        harness.deps,
+      );
+      expect(harness.calls.resend).toBe(1);
+    }
   });
 });

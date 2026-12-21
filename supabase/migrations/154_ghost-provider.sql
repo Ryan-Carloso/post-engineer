@@ -7,7 +7,7 @@ alter table public.social_accounts
   check (
     provider in (
       'youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook',
-      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'kick', 'ghost'
+      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'kick', 'wordpress', 'ghost'
     )
   );
 
@@ -17,7 +17,7 @@ alter table public.post_metrics
   check (
     provider in (
       'youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook',
-      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'ghost'
+      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'ghost'
     )
   );
 
@@ -27,7 +27,7 @@ alter table public.post_metrics_daily
   check (
     provider in (
       'youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook',
-      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'ghost'
+      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'ghost'
     )
   );
 
@@ -127,6 +127,7 @@ begin
           'rumble_account_ids', s.rumble_account_ids,
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
+          'wordpress_account_ids', s.wordpress_account_ids,
           'ghost_account_ids', s.ghost_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)
@@ -218,6 +219,7 @@ begin
           'rumble_account_ids', s.rumble_account_ids,
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
+          'wordpress_account_ids', s.wordpress_account_ids,
           'ghost_account_ids', s.ghost_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)

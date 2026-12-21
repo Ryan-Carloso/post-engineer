@@ -239,6 +239,7 @@ function scheduleBody(
     fanvue_account_ids: [],
     telegram_account_ids: [],
     ghost_account_ids: [],
+    wordpress_account_ids: [],
     ...overrides,
   };
 }

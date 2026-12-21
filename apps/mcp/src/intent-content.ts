@@ -26,12 +26,12 @@ function publishDescription(remote: boolean): string {
     `create_upload → complete_upload → publish_upload: a signed upload, video or JPEG/PNG (PUT straight to storage; expires in 15 min), queued to publish now; publishing consumes it. ` +
     `${nowOrScheduled} answer at once with a postId due now: nothing is live yet: poll posts (action: get, postId) until it is published or failed. ` +
     'publish_upload is only for an upload this agent just completed with create_upload; publish_existing is for any upload that already existed, and it is the only one that schedules or reaches several networks in one call. ' +
-    `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'}, with an optional thumbnailUploadId (a JPEG/PNG upload) as the YouTube custom thumbnail, to every network of its accounts in one call (images: ${IMAGE_PROVIDERS.join('/')} only; YouTube and the other networks take video), with mode asap (now) or scheduled (once, at publishAt; scheduled posts accept a promptVersionId for experiments). ` +
-    'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue and Ghost title and description (Ghost: images only, one per post); the other networks a caption (publish_existing uses description). ' +
-    'Publishing needs an active account: the first 30 accounts are admitted at signup, and without an active access window (seats taken, revoked or ended) it fails with BETA_ACCESS_REQUIRED naming the Discord invite. ' +
-    'publish_existing compares title and description with the persona\'s recent posts: a near copy still publishes and carries a NEAR_DUPLICATE_COPY warning naming the similar post. ' +
-    'The publish_existing answer carries the idempotencyKey used: retry a timed-out call with that key and the original result is replayed. ' +
-    `${nowOrScheduled} take no key: a timed-out call is not safe to retry blindly; check posts (action: list) first. ` +
+    `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'}, with an optional thumbnailUploadId (a JPEG/PNG upload) as the YouTube custom thumbnail, to every network of its accounts in one call (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost takes images only, YouTube and the other networks take video), with mode asap (now) or scheduled (once, at publishAt; scheduled posts accept a promptVersionId for experiments). ` +
+    'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue, WordPress and Ghost title and description (Ghost: images only, one per post); the other networks a caption (publish_existing uses description). ' +
+    'Publishing needs an active account: the first 30 accounts are admitted at signup, and with no active access window (seats taken, revoked or ended) the call fails with BETA_ACCESS_REQUIRED and names the Discord invite. ' +
+    'publish_existing compares the title and description with the same persona\'s recent posts: a near copy still publishes, and the result carries a NEAR_DUPLICATE_COPY warning naming the similar post. ' +
+    'The publish_existing answer carries the idempotencyKey that was used: retry a timed-out call with that key and the original result is replayed instead of publishing again. ' +
+    `${nowOrScheduled} take no key, so a timed-out call is not safe to retry blindly: check posts (action: list) before publishing again. ` +
     'A result with errorCode publish_unknown must NOT be retried: the post may be live, check the account first.'
   );
 }

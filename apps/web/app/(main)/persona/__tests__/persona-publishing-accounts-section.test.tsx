@@ -59,6 +59,7 @@ const mockQueries = vi.hoisted(() => ({
   fanvue: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   telegram: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   ghost: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
+  wordpress: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -83,6 +84,7 @@ vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: () => mockQueries.rumble,
   useTelegramAccountsQuery: () => mockQueries.telegram,
   useGhostAccountsQuery: () => mockQueries.ghost,
+  useWordpressAccountsQuery: () => mockQueries.wordpress,
 }));
 
 vi.mock('@/lib/account-card-telemetry', () => ({
@@ -158,6 +160,7 @@ function setConnectedAccounts() {
   mockQueries.rumble = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.fanvue = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.ghost = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
+  mockQueries.wordpress = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
 }
 
 beforeEach(() => {

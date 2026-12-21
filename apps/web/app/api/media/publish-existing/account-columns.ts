@@ -8,8 +8,9 @@ export type ScheduleAccountColumns = {
 };
 
 export function scheduleAccountColumns(
-  accountIds: Partial<Record<Provider, string[]>>,
+  accountIds: Partial<Record<Provider, string[] | null>>,
 ): ScheduleAccountColumns {
+  const wordpressAccountIds = accountIds.wordpress;
   return {
     youtube_account_ids: accountIds.youtube ?? [],
     instagram_account_ids: accountIds.instagram ?? [],
@@ -22,6 +23,8 @@ export function scheduleAccountColumns(
     rumble_account_ids: accountIds.rumble ?? [],
     fanvue_account_ids: accountIds.fanvue ?? [],
     telegram_account_ids: accountIds.telegram ?? [],
-    ghost_account_ids: accountIds.ghost === undefined ? [] : accountIds.ghost,
+    ghost_account_ids: accountIds.ghost === undefined || accountIds.ghost === null ? [] : accountIds.ghost,
+    wordpress_account_ids:
+      wordpressAccountIds === undefined || wordpressAccountIds === null ? [] : wordpressAccountIds,
   };
 }

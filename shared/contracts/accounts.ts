@@ -145,6 +145,18 @@ const GhostAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const WordpressAccountSchema = z.object({
+  provider: z.literal('wordpress'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  siteUrl: z.string(),
+  home: z.string(),
+  siteName: z.string().nullable(),
+  username: z.string(),
+  avatar: z.string().optional(),
+  ...accountTimestamps,
+});
+
 export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   YoutubeAccountSchema,
   InstagramAccountSchema,
@@ -159,6 +171,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   KickAccountSchema,
   TelegramAccountSchema,
   GhostAccountSchema,
+  WordpressAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
@@ -199,6 +212,12 @@ export const TelegramConnectBodySchema = z.object({
 export const GhostConnectBodySchema = z.object({
   adminApiUrl: nonBlank('Ghost Admin API URL is required.'),
   adminApiKey: nonBlank('Ghost Admin API key is required.'),
+});
+
+export const WordpressConnectBodySchema = z.object({
+  siteUrl: nonBlank('WordPress site URL is required.'),
+  username: nonBlank('WordPress username is required.'),
+  applicationPassword: nonBlank('WordPress application password is required.'),
 });
 
 const DisconnectAccountQuerySchema = z.strictObject({
@@ -312,6 +331,17 @@ export const GhostConnectResponseSchema = z.object({
   siteUrl: z.string(),
 });
 
+export const WordpressConnectResponseSchema = z.object({
+  success: z.literal(true),
+  accountId: z.string(),
+  providerAccountId: z.string(),
+  siteUrl: z.string(),
+  home: z.string(),
+  siteName: z.string().nullable(),
+  username: z.string(),
+  avatar: z.string().optional(),
+});
+
 const PinterestBoardSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -336,6 +366,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   fanvue: z.array(z.string()),
   telegram: z.array(z.string()),
   ghost: z.array(z.string()),
+  wordpress: z.array(z.string()),
 });
 
 export const PersonaPublishingAccountsResponseSchema = z.object({

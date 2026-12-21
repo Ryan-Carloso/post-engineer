@@ -100,6 +100,9 @@
     "POST /api/ghost-connect": {
       "kind": "web-only"
     },
+    "POST /api/wordpress-connect": {
+      "kind": "web-only"
+    },
     "POST /api/persona/bible/rollback": {
       "kind": "bearer-rejected"
     },

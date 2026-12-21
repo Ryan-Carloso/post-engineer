@@ -107,16 +107,16 @@ describe('failOutcome', () => {
 
   it('uses a positive Retry-After for the retry time and ignores unusable values', () => {
     const limited = outcome({ attempts: 1 });
-    failOutcome(limited, 'slow down', 'upload_limit', NOW, 180);
+    failOutcome(limited, 'slow down', 'upload_limit', NOW, null, 180);
     expect(limited).toMatchObject({ status: 'retrying', code: 'upload_limit', notice: null });
     expect(limited.retryAt).toBe('2026-11-27T12:03:00.000Z');
 
     const invalid = outcome({ attempts: 1 });
-    failOutcome(invalid, 'busy', 'transient', NOW, 0);
+    failOutcome(invalid, 'busy', 'transient', NOW, null, 0);
     expect(invalid.retryAt).toBe('2026-11-27T12:00:30.000Z');
 
     const spent = outcome({ attempts: 3 });
-    failOutcome(spent, 'slow down', 'upload_limit', NOW, 180);
+    failOutcome(spent, 'slow down', 'upload_limit', NOW, null, 180);
     expect(spent).toMatchObject({ status: 'failed', code: 'upload_limit', requiresUser: false, retryAt: null });
   });
 
@@ -310,9 +310,11 @@ describe('nextEventAt stamping for retry waits', () => {
     publishOutcome(published, { videoUrl: 'https://youtube.example/watch?v=1' });
     expect(published).not.toHaveProperty('nextEventAt');
 
-    const pending = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z' });
+    const pending = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z', detail: 'old detail' });
     failPendingOutcomes([pending], 'hops spent');
     expect(pending).not.toHaveProperty('nextEventAt');
+    expect(pending).not.toHaveProperty('detail');
+    expect(pending.error).toBe('hops spent');
   });
 });
 

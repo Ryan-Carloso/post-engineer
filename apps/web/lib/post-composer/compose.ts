@@ -3,7 +3,7 @@ import {
   IMAGE_PROVIDERS,
   SOCIAL_PROVIDERS,
   isSocialProvider,
-  providerAcceptsMedia,
+  providerSupportsMedia,
   type SocialProvider,
 } from '@/lib/contracts/providers';
 import {
@@ -141,11 +141,11 @@ export function mediaMaxBytes(contentType: MediaContentType): number {
 
 export function providersForMedia(kind: ComposerMediaKind | null): readonly SocialProvider[] {
   if (kind === null) return SOCIAL_PROVIDERS;
-  return SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMedia(provider, kind));
+  return SOCIAL_PROVIDERS.filter((provider) => providerSupportsMedia(provider, kind));
 }
 
 function mediaCanPublishTo(provider: string, kind: ComposerMediaKind): boolean {
-  return isSocialProvider(provider) && providerAcceptsMedia(provider, kind);
+  return isSocialProvider(provider) && providerSupportsMedia(provider, kind);
 }
 
 export function selectedProviders(

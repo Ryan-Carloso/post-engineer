@@ -59,6 +59,7 @@ const BINDING: PersonaDefaultAccounts = {
   fanvue: [],
   telegram: [],
   ghost: [],
+  wordpress: [],
 };
 
 describe('savePersonaBinding', () => {

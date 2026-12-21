@@ -139,6 +139,7 @@ const TARGET_EXTRACTORS: Record<MeasuredProvider, (record: Record<string, unknow
   fanvue: (record) => readString(record, 'postId'),
   telegram: (record) => readString(record, 'postId'),
   ghost: (record) => readString(record, 'postId'),
+  wordpress: (record) => readString(record, 'postId'),
 };
 
 function isMeasuredProvider(value: unknown): value is MeasuredProvider {

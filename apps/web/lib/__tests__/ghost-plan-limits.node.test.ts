@@ -11,7 +11,7 @@ import {
   SOCIAL_PROVIDERS,
   TITLE_PROVIDERS,
   isTitleProvider,
-  providerAcceptsMedia,
+  providerSupportsMedia,
   providerRejectsVideo,
 } from '@/lib/contracts/providers';
 import { PublishPlanError, buildProviderPlan } from '@/lib/publisher/plan';
@@ -37,8 +37,8 @@ function field(plan: ReturnType<typeof buildProviderPlan>, name: string): string
 
 describe('Ghost media and title capability contract', () => {
   it('declares Ghost as image-only and wires the provider lists', () => {
-    expect(providerAcceptsMedia('ghost', 'image')).toBe(true);
-    expect(providerAcceptsMedia('ghost', 'video')).toBe(false);
+    expect(providerSupportsMedia('ghost', 'image')).toBe(true);
+    expect(providerSupportsMedia('ghost', 'video')).toBe(false);
     expect(providerRejectsVideo('ghost')).toBe(true);
     expect(providerRejectsVideo('youtube')).toBe(false);
     expect(providerRejectsVideo('instagram')).toBe(false);

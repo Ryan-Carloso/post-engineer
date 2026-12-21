@@ -4,6 +4,8 @@ import {
   UPLOAD_LIMIT_RETRY_DELAY_SECONDS,
 } from '@/lib/publisher/constants';
 
+const MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
+
 const USER_CODES: readonly string[] = [
   'email_not_verified',
   'token_expired',
@@ -12,6 +14,8 @@ const USER_CODES: readonly string[] = [
   'account_suspended',
   'insufficient_scopes',
   'invalid_site_url',
+  'permission_denied',
+  'provider_unavailable',
 ];
 
 export interface FailureDisposition {
@@ -45,7 +49,7 @@ export type PublishRetryDecision =
 export function decidePublishRetry(
   errorCode: string | null,
   attempts: number,
-  retryAfterSeconds?: number,
+  retryAfterSeconds?: number | null,
 ): PublishRetryDecision {
   const disposition = failureDisposition(errorCode);
   if (disposition.retry === 'none') {
@@ -65,12 +69,13 @@ export function decidePublishRetry(
     return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };
   }
   const retryAfter =
-    typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
-      ? retryAfterSeconds
-      : undefined;
+    typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+      ? Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS)
+      : null;
+  const delaySeconds = retryAfter !== null && retryAfter > delay ? retryAfter : delay;
   return {
     action: disposition.retry === 'later' ? 'later' : 'backoff',
-    delaySeconds: retryAfter ?? delay,
+    delaySeconds,
     code: disposition.code,
     requiresUser: false,
     exhausted: false,
