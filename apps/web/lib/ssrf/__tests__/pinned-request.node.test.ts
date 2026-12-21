@@ -4,7 +4,7 @@ import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PINNED_RESPONSE_TOO_LARGE_HEADER, requestPinned } from '../pinned-request';
+import { RESPONSE_OVERFLOW_HEADER, requestPinned } from '../pinned-request';
 
 type PinnedLookup = (
   hostname: string,
@@ -196,6 +196,39 @@ describe('requestPinned response edges', () => {
     ).rejects.toThrow('response had no status');
   });
 
+  it('resolves a synthetic 413 on overflow without throwing when more data or end arrives', async () => {
+    vi.spyOn(https, 'request').mockImplementation(((_url, _options, callback) => {
+      const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: (error?: Error) => void };
+      req.destroy = (error?: Error) => {
+        req.emit('error', error ?? new Error('destroyed'));
+        req.emit('close');
+      };
+      req.end = () => {
+        const incoming = new EventEmitter() as EventEmitter & {
+          statusCode: number;
+          headers: IncomingMessage['headers'];
+          resume: () => void;
+        };
+        incoming.statusCode = 200;
+        incoming.headers = {};
+        incoming.resume = () => undefined;
+        if (callback) callback(incoming as IncomingMessage);
+        incoming.emit('data', Buffer.alloc(4));
+        incoming.emit('data', Buffer.alloc(4));
+        incoming.emit('data', Buffer.alloc(4));
+        expect(() => incoming.emit('end')).not.toThrow();
+      };
+      return req;
+    }) as typeof https.request);
+
+    const response = await requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], {
+      timeoutMs: 1000,
+      maxBytes: 4,
+    });
+    expect(response.status).toBe(413);
+    expect(response.headers.get(RESPONSE_OVERFLOW_HEADER)).toBe('1');
+  });
+
   it('marks an over-cap success body as too large instead of a plain 413', async () => {
     vi.spyOn(https, 'request').mockImplementation(((_url, _options, callback) => {
       const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: (error?: Error) => void };
@@ -223,7 +256,7 @@ describe('requestPinned response edges', () => {
       maxBytes: 8,
     });
     expect(response.status).toBe(413);
-    expect(response.headers.get(PINNED_RESPONSE_TOO_LARGE_HEADER)).toBe('1');
+    expect(response.headers.get(RESPONSE_OVERFLOW_HEADER)).toBe('1');
     await expect(response.text()).resolves.toBe('');
   });
 });

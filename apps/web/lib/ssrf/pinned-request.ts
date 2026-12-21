@@ -2,12 +2,12 @@ import http from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import https from 'node:https';
 
-export const PINNED_RESPONSE_TOO_LARGE_HEADER = 'x-pinned-response-too-large';
+export const RESPONSE_OVERFLOW_HEADER = 'x-post-engineer-response-overflow';
 
 export interface PinnedRequestOptions {
   method?: string;
   headers?: Readonly<Record<string, string>>;
-  body?: string | Uint8Array;
+  body?: Uint8Array | string;
   timeoutMs: number;
   maxBytes?: number;
   signal?: AbortSignal;
@@ -50,9 +50,17 @@ function headersFrom(incoming: IncomingMessage): Headers {
   if (typeof location === 'string' && location.length > 0) {
     headers.set('location', location);
   }
+  const link = incoming.headers.link;
+  if (typeof link === 'string' && link.length > 0) {
+    headers.set('link', link);
+  }
   const retryAfter = incoming.headers['retry-after'];
   if (typeof retryAfter === 'string' && retryAfter.length > 0) {
     headers.set('retry-after', retryAfter);
+  }
+  const wwwAuthenticate = incoming.headers['www-authenticate'];
+  if (typeof wwwAuthenticate === 'string' && wwwAuthenticate.length > 0) {
+    headers.set('www-authenticate', wwwAuthenticate);
   }
   return headers;
 }
@@ -69,13 +77,13 @@ export function requestPinned(
   if (signal?.aborted === true) {
     return Promise.reject(abortError(signal));
   }
-  let body: Buffer | undefined;
+  let bodyBytes: Buffer | null = null;
   if (options.body !== undefined) {
-    body = typeof options.body === 'string' ? Buffer.from(options.body, 'utf8') : Buffer.from(options.body);
+    bodyBytes = typeof options.body === 'string' ? Buffer.from(options.body, 'utf8') : Buffer.from(options.body);
   }
-  const headers: Record<string, string> = { ...options.headers };
-  if (body !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === 'content-length')) {
-    headers['Content-Length'] = String(body.length);
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
+  if (bodyBytes !== null && !Object.keys(headers).some((name) => name.toLowerCase() === 'content-length')) {
+    headers['Content-Length'] = String(bodyBytes.length);
   }
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -98,8 +106,7 @@ export function requestPinned(
     };
     const onAbort = (): void => {
       if (signal === undefined) return;
-      const error = abortError(signal);
-      finishReject(error);
+      finishReject(abortError(signal));
       req.destroy();
     };
     const req = transport.request(
@@ -117,26 +124,33 @@ export function requestPinned(
           return;
         }
         const headers = headersFrom(incoming);
-        if (method === 'HEAD' || (status >= 300 && status < 400)) {
+        if (method === 'HEAD' || (status >= 300 && status < 400) || status === 204 || status === 304) {
           incoming.resume();
           finishResolve(new Response(null, { status, headers }));
           return;
         }
         const chunks: Buffer[] = [];
         let size = 0;
+        let overflowed = false;
         const maxBytes = options.maxBytes;
         incoming.on('data', (chunk: Buffer) => {
+          if (overflowed) return;
           size += chunk.length;
           if (maxBytes !== undefined && size > maxBytes) {
-            req.destroy();
+            overflowed = true;
             finishResolve(
-              new Response(null, { status: 413, headers: { [PINNED_RESPONSE_TOO_LARGE_HEADER]: '1' } }),
+              new Response(null, {
+                status: 413,
+                headers: { [RESPONSE_OVERFLOW_HEADER]: '1' },
+              }),
             );
+            req.destroy();
             return;
           }
           chunks.push(chunk);
         });
         incoming.on('end', () => {
+          if (overflowed) return;
           finishResolve(new Response(Buffer.concat(chunks, size), { status, headers }));
         });
         incoming.on('error', finishReject);
@@ -147,10 +161,11 @@ export function requestPinned(
     }, options.timeoutMs);
     req.on('close', () => {
       if (deadline !== undefined) clearTimeout(deadline);
+      signal?.removeEventListener('abort', onAbort);
     });
     req.on('error', finishReject);
     signal?.addEventListener('abort', onAbort, { once: true });
-    if (body !== undefined) req.write(body);
+    if (bodyBytes !== null) req.write(bodyBytes);
     req.end();
   });
 }

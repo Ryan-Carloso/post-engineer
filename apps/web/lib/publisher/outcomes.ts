@@ -186,6 +186,7 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     delete outcome.pendingRemote;
     delete outcome.uploadState;
     delete outcome.retryAfterSeconds;
+    delete outcome.detail;
   }
 }
 
@@ -194,13 +195,16 @@ export function failOutcome(
   message: string,
   errorCode: string | null,
   now: Date,
-  detail?: string,
-  retryAfterSeconds?: number,
+  detail?: string | null,
+  retryAfterSeconds?: number | null,
 ): void {
   delete outcome.uploadState;
   outcome.error = scrubErrorText(message, 200);
-  if (detail !== undefined && detail.trim() !== '') outcome.detail = scrubErrorText(detail, 300);
-  else delete outcome.detail;
+  if (typeof detail === 'string' && detail.trim() !== '') {
+    outcome.detail = scrubErrorText(detail, 300);
+  } else {
+    delete outcome.detail;
+  }
   if (typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
     outcome.retryAfterSeconds = retryAfterSeconds;
   } else {
@@ -230,7 +234,11 @@ export function failOutcome(
     stampRetryEvent(outcome, retryAt);
     return;
   }
-  const decision = decidePublishRetry(errorCode, attemptsOf(outcome), outcome.retryAfterSeconds);
+  const retryAfter =
+    typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+      ? Math.ceil(retryAfterSeconds)
+      : null;
+  const decision = decidePublishRetry(errorCode, attemptsOf(outcome), retryAfter);
   outcome.requiresUser = decision.requiresUser;
   if (decision.action === 'fail') {
     delete outcome.pendingRemote;

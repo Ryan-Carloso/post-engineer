@@ -59,6 +59,8 @@ import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingContextFailureWithAccounts } from './plan-validation';
 import { publishExistingPlanOrClaimFailure } from './experiment-claim';
+import { PublishPlanError } from '@/lib/publisher/plan';
+import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -133,12 +135,44 @@ async function replayExisting(
   return replayAsapQueue(supabase, scheduleId, userId, ROUTE, copyWarning);
 }
 
-async function resolveAsapAiLabel(
+async function checkWordpressMediaConstraints(
   supabase: PublishExistingContext['supabase'],
   userId: string,
+  accountIds: readonly string[],
+  uploadRow: VideoUploadRow | null,
+  image: { buffer: Buffer; contentType: ImageContentType } | null,
+  ledger: AsapLedger | null,
+): Promise<NextResponse | null> {
+  try {
+    let media = null;
+    if (uploadRow !== null) {
+      media = mediaConstraintFactsFromUpload(uploadRow);
+    } else if (image !== null) {
+      media = { kind: 'image' as const, contentType: image.contentType, sizeBytes: image.buffer.length };
+    }
+    await assertWordpressAccountConstraints(supabase, userId, 'wordpress', accountIds, media);
+    return null;
+  } catch (error) {
+    if (ledger !== null) await releaseAsapLedger(ledger, 'account media constraint failed');
+    if (error instanceof PublishPlanError) {
+      return apiErrorResponse(400, error.message, {
+        route: ROUTE,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'media',
+      });
+    }
+    throw error;
+  }
+}
+
+async function resolvePublishAiLabel(
+  supabase: PublishExistingContext['supabase'],
+  input: PublishExistingContext['input'],
   personaId: string,
+  userId: string,
   ledger: AsapLedger | null,
 ): Promise<{ ok: true; aiLabel: boolean } | { ok: false; response: NextResponse }> {
+  if (input.publishing.mode !== 'asap') return { ok: true, aiLabel: false };
   const { data: personaRow, error: personaError } = await supabase
     .from('personas')
     .select('ai_label')
@@ -297,13 +331,21 @@ async function postHandler(request: Request): Promise<NextResponse> {
     if (ledger !== null) await releaseAsapLedger(ledger, 'media verification failed');
     return verified;
   }
-
-  let aiLabel = false;
-  if (input.publishing.mode === 'asap') {
-    const label = await resolveAsapAiLabel(supabase, userId, personaId, ledger);
-    if (!label.ok) return label.response;
-    aiLabel = label.aiLabel;
+  if (input.publishing.providers.includes('wordpress')) {
+    const constraintFailure = await checkWordpressMediaConstraints(
+      supabase,
+      userId,
+      accountIds.wordpress,
+      verified.uploadRow,
+      verified.image,
+      ledger,
+    );
+    if (constraintFailure !== null) return constraintFailure;
   }
+
+  const aiLabelResult = await resolvePublishAiLabel(supabase, input, personaId, userId, ledger);
+  if (!aiLabelResult.ok) return aiLabelResult.response;
+  const aiLabel = aiLabelResult.aiLabel;
 
   const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, publishKey: idem.scheduleId, ...verified, logId, startTime };
   const contextPlanFailure = await publishExistingContextPlanFailure(supabase, ctx, ledger);

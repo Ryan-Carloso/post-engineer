@@ -43,6 +43,23 @@ function fields(overrides: Partial<PublishExistingPlanFields> = {}): PublishExis
   };
 }
 
+function contextInput(): PublishExistingRequest {
+  return {
+    media: { kind: 'upload', uploadId: '00000000-0000-4000-8000-000000000001' },
+    title: 'Porto in one minute',
+    description: 'A short guide to Porto',
+    personaId: '33333333-3333-4333-8333-333333333333',
+    publishing: { mode: 'asap', providers: ['youtube'], accounts: undefined, schedule: undefined, pinterestBoardId: null },
+    tags: ['porto'],
+    privacyStatus: 'public',
+    caption: undefined,
+    firstComment: null,
+    promptVersionId: undefined,
+    thumbnailUploadId: undefined,
+    idempotencyKey: undefined,
+  };
+}
+
 describe('validatePublishExistingPlan', () => {
   it('accepts a complete scheduled youtube plan with tags derived from the title', () => {
     expect(() => validatePublishExistingPlan(fields())).not.toThrow();
@@ -109,27 +126,63 @@ describe('validatePublishExistingPlan', () => {
     };
     const ids = accountIds({ youtube: ['UC1'] });
     expect(publishExistingInputPlanFailure(base, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')).toBeNull();
-    const image = { ...base, media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const };
-    expect(publishExistingInputPlanFailure(image, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')).toBeNull();
+    const imageProviderIds = accountIds({ instagram: ['ig-1'] });
+    const image: PublishExistingRequest = { ...base, media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' }, publishing: { ...base.publishing, providers: ['instagram'] } };
+    expect(publishExistingInputPlanFailure(image, 'user-1', '33333333-3333-4333-8333-333333333333', imageProviderIds, 'POST /x')).toBeNull();
+    expect(publishExistingInputPlanFailure({ ...base, media: image.media }, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
     const blank = { ...base, description: ' ' };
     expect(publishExistingInputPlanFailure(blank, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
   });
 
-  it('validates a context plan from upload, image, and missing media', () => {
-    const input: PublishExistingRequest = {
-      media: { kind: 'upload', uploadId: '00000000-0000-4000-8000-000000000001' },
-      title: 'Porto in one minute',
-      description: 'A short guide to Porto',
-      personaId: '33333333-3333-4333-8333-333333333333',
-      publishing: { mode: 'asap', providers: ['youtube'], accounts: undefined, schedule: undefined, pinterestBoardId: null },
-      tags: ['porto'],
-      privacyStatus: 'public',
-      caption: undefined,
-      firstComment: null,
-      promptVersionId: undefined,
-      thumbnailUploadId: undefined,
-      idempotencyKey: undefined,
+  it('names the upload content type when the provider cannot publish that media', async () => {
+    const response = publishExistingInputPlanFailure(
+      contextInput(),
+      'user-1',
+      '33333333-3333-4333-8333-333333333333',
+      accountIds({ youtube: ['UC1'] }),
+      'POST /x',
+      'image/png',
+    );
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      field: 'publishing.providers',
+      error: 'youtube cannot publish image media (image/png): choose a different media or provider',
+    });
+    expect(
+      publishExistingInputPlanFailure(
+        contextInput(),
+        'user-1',
+        '33333333-3333-4333-8333-333333333333',
+        accountIds({ youtube: ['UC1'] }),
+        'POST /x',
+        'video/mp4',
+      ),
+    ).toBeNull();
+  });
+
+  it('names the inline image content type when the provider cannot publish images', async () => {
+    const image: PublishExistingRequest = {
+      ...contextInput(),
+      media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' },
     };
+    const response = publishExistingInputPlanFailure(
+      image,
+      'user-1',
+      '33333333-3333-4333-8333-333333333333',
+      accountIds({ youtube: ['UC1'] }),
+      'POST /x',
+    );
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      field: 'publishing.providers',
+      error: 'youtube cannot publish image media (image/png): choose a different media or provider',
+    });
+  });
+
+  it('validates a context plan from upload, image, and missing media', () => {
+    const input = contextInput();
     const ctx = {
       route: 'POST /x',
       userId: 'user-1',
@@ -140,10 +193,28 @@ describe('validatePublishExistingPlan', () => {
     } as unknown as PublishExistingContext;
     expect(() => validatePublishExistingContext(ctx)).not.toThrow();
     expect(publishExistingContextFailure(ctx)).toBeNull();
-    const imageCtx = { ...ctx, uploadRow: null, image: { buffer: Buffer.from('x'), contentType: 'image/png' } } as unknown as PublishExistingContext;
+    const imageCtx = { ...ctx, accountIds: accountIds({ instagram: ['ig-1'] }), uploadRow: null, image: { buffer: Buffer.from('x'), contentType: 'image/png' }, input: { ...input, publishing: { ...input.publishing, providers: ['instagram'] } } } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(imageCtx)).toBeNull();
     const bareCtx = { ...ctx, uploadRow: null, image: null } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(bareCtx)?.status).toBe(400);
+  });
+
+  it('falls back to the declared media content type when the detected type is empty', async () => {
+    const ctx = {
+      route: 'POST /x',
+      userId: 'user-1',
+      input: contextInput(),
+      accountIds: accountIds({ youtube: ['UC1'] }),
+      uploadRow: { id: 'upload-1', detected_content_type: '', declared_content_type: 'image/png' },
+      image: null,
+    } as unknown as PublishExistingContext;
+    const response = publishExistingContextFailure(ctx);
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      field: 'publishing.providers',
+      error: 'youtube cannot publish image media (image/png): choose a different media or provider',
+    });
   });
 });
 

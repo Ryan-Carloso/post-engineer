@@ -41,8 +41,16 @@ describe('account-columns', () => {
       threespeak_account_ids: [],
       fanvue_account_ids: [],
       telegram_account_ids: [],
+      wordpress_account_ids: [],
       mastodon_account_ids: [],
     });
+  });
+
+  it('writes an empty list for null WordPress account ids', () => {
+    expect(scheduleAccountColumns({ wordpress: null }).wordpress_account_ids).toEqual([]);
+    expect(scheduleAccountColumns({ wordpress: ['https://example.com:1'] }).wordpress_account_ids).toEqual([
+      'https://example.com:1',
+    ]);
   });
 
   it('writes each provider to its own column', () => {

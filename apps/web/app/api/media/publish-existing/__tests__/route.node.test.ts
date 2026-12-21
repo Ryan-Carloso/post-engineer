@@ -544,6 +544,25 @@ describe('POST /api/media/publish-existing', () => {
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
   });
 
+  it('refuses an inline image for WordPress with the signed-upload guidance, not a media-type error', async () => {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(
+      fakeSupabase({ socialRows: [{ provider: 'wordpress', provider_account_id: 'https://example.com:1' }] }) as never,
+    );
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'image', imageData: 'AAAA', contentType: 'image/jpeg' },
+        title: 'Sunset photo',
+        description: 'Edited photo.',
+        publishing: { mode: 'asap', providers: ['wordpress'], accounts: { wordpress: ['https://example.com:1'] } },
+      }),
+    );
+    expect(response.status).toBe(400);
+    const body = JSON.stringify(await response.json());
+    expect(body).toContain('POST /api/videos/upload-url');
+    expect(body).not.toContain('require a known media type');
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+  });
+
   it('publishes an uploaded image ASAP to instagram through the image handler', async () => {
     const client = fakeSupabase({
       socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],

@@ -14,6 +14,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   fanvue: 'Fanvue',
   kick: 'Kick',
   telegram: 'Telegram',
+  wordpress: 'WordPress',
   mastodon: 'Mastodon',
 };
 
@@ -29,6 +30,7 @@ export function scheduleAccountIds(schedule: {
   rumbleAccountIds?: string[];
   fanvueAccountIds?: string[];
   telegramAccountIds?: string[];
+  wordpressAccountIds?: string[] | null;
   mastodonAccountIds?: string[];
 }): string[] {
   return [
@@ -43,6 +45,9 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.rumbleAccountIds ?? []),
     ...(schedule.fanvueAccountIds ?? []),
     ...(schedule.telegramAccountIds ?? []),
+    ...(schedule.wordpressAccountIds === undefined || schedule.wordpressAccountIds === null
+      ? []
+      : schedule.wordpressAccountIds),
     ...(schedule.mastodonAccountIds === undefined ? [] : schedule.mastodonAccountIds),
   ];
 }
@@ -110,6 +115,11 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
+  },
+  wordpress: (account) => {
+    if (account.provider !== 'wordpress') throw new Error(`accountOption: wordpress builder got a ${account.provider} account`);
+    const site = account.siteName ?? account.siteUrl;
+    return { id: account.providerAccountId, provider: 'wordpress', label: `${site} (${account.username})` };
   },
   mastodon: (account) => {
     if (account.provider !== 'mastodon') throw new Error(`accountOption: mastodon builder got a ${account.provider} account`);

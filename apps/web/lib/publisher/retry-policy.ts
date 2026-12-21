@@ -4,6 +4,8 @@ import {
   UPLOAD_LIMIT_RETRY_DELAY_SECONDS,
 } from '@/lib/publisher/constants';
 
+const MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
+
 const USER_CODES: readonly string[] = [
   'email_not_verified',
   'token_expired',
@@ -11,6 +13,8 @@ const USER_CODES: readonly string[] = [
   'disconnected',
   'account_suspended',
   'insufficient_scopes',
+  'permission_denied',
+  'provider_unavailable',
 ];
 
 export interface FailureDisposition {
@@ -43,26 +47,15 @@ export type PublishRetryDecision =
   | { action: 'backoff' | 'later'; delaySeconds: number; code: string; requiresUser: false; exhausted: false }
   | { action: 'fail'; delaySeconds: null; code: string; requiresUser: boolean; exhausted: boolean };
 
-function retryDelay(
-  disposition: FailureDisposition,
-  attempts: number,
-  retryAfterSeconds: number | undefined,
-): number | null {
-  if (disposition.retry === 'later') {
-    const delay = delayAt(UPLOAD_LIMIT_RETRY_DELAY_SECONDS, attempts);
-    if (delay === null) return null;
-    if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
-      return delay;
-    }
-    return Math.max(delay, Math.ceil(retryAfterSeconds));
-  }
+function retryDelay(disposition: FailureDisposition, attempts: number): number | null {
+  if (disposition.retry === 'later') return delayAt(UPLOAD_LIMIT_RETRY_DELAY_SECONDS, attempts);
   return delayAt(PUBLISH_RETRY_DELAY_SECONDS, attempts);
 }
 
 export function decidePublishRetry(
   errorCode: string | null,
   attempts: number,
-  retryAfterSeconds?: number,
+  retryAfterSeconds: number | null = null,
 ): PublishRetryDecision {
   const disposition = failureDisposition(errorCode);
   if (disposition.retry === 'none') {
@@ -74,14 +67,19 @@ export function decidePublishRetry(
       exhausted: false,
     };
   }
-  const delay = retryDelay(disposition, attempts, retryAfterSeconds);
+  const delay = retryDelay(disposition, attempts);
   if (delay === null) {
     const code = disposition.retry === 'later' ? 'upload_limit' : 'retries_exhausted';
     return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };
   }
+  const retryAfter =
+    retryAfterSeconds !== null && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+      ? Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS)
+      : null;
+  const delaySeconds = retryAfter !== null && retryAfter > delay ? retryAfter : delay;
   return {
     action: disposition.retry === 'later' ? 'later' : 'backoff',
-    delaySeconds: delay,
+    delaySeconds,
     code: disposition.code,
     requiresUser: false,
     exhausted: false,

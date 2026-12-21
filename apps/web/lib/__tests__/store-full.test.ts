@@ -4,7 +4,7 @@ import type { UploadContentResult } from '@/lib/types';
 
 type StoreState = ReturnType<typeof useUploadStore.getState>;
 const emptyState: Partial<StoreState> = {
-  selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], mastodon: [] },
+  selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], mastodon: [] },
   mode: 'youtube',
   file: null,
   title: '',
@@ -111,7 +111,7 @@ describe('useUploadStore setters', () => {
       pinterest: [],
       '3speak': [],
       rumble: [],
-      fanvue: [], telegram: [], mastodon: [],
+      fanvue: [], telegram: [], wordpress: [], mastodon: [],
     });
 
     useUploadStore.getState().clearSelectedAccounts();
@@ -125,7 +125,7 @@ describe('useUploadStore setters', () => {
       pinterest: [],
       '3speak': [],
       rumble: [],
-      fanvue: [], telegram: [], mastodon: [],
+      fanvue: [], telegram: [], wordpress: [], mastodon: [],
     });
   });
 

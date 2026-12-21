@@ -13,7 +13,9 @@ const FULL_DEFAULTS = {
   '3speak': [],
   rumble: [],
   fanvue: [],
-  telegram: [], mastodon: [],
+  telegram: [],
+  wordpress: [],
+  mastodon: [],
 };
 
 function mockClient(payload: unknown): PostEngineerClient {

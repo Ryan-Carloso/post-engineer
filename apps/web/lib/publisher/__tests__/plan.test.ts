@@ -4,6 +4,7 @@ import {
   AccountNotBoundError,
   PublishPlanError,
   buildProviderPlan,
+  publishMediaChoice,
   validatePublishPlan,
 } from '@/lib/publisher/plan';
 import { emptyAccountIds, makeSchedule } from './helpers';
@@ -20,6 +21,29 @@ function scheduleFor(provider: string, extra: Partial<ReturnType<typeof makeSche
 function field(plan: ReturnType<typeof buildProviderPlan>, name: string): string | undefined {
   return plan.fields.find(([key]) => key === name)?.[1];
 }
+
+describe('publishMediaChoice', () => {
+  it('defaults a missing image content type to JPEG and keeps a known one', () => {
+    expect(publishMediaChoice('image', null)).toEqual({ kind: 'image', contentType: 'image/jpeg' });
+    expect(publishMediaChoice('image', undefined)).toEqual({ kind: 'image', contentType: 'image/jpeg' });
+    expect(publishMediaChoice('image', 'image/png')).toEqual({ kind: 'image', contentType: 'image/png' });
+  });
+
+  it('derives the upload kind from its content type and ignores uploads without one', () => {
+    expect(publishMediaChoice('upload', 'video/mp4')).toEqual({ kind: 'video', contentType: 'video/mp4' });
+    expect(publishMediaChoice('upload', 'image/png')).toEqual({ kind: 'image', contentType: 'image/png' });
+    expect(publishMediaChoice('upload', null)).toBeNull();
+    expect(publishMediaChoice(null, null)).toBeNull();
+  });
+
+  it('rejects an upload whose content type is neither image nor video', () => {
+    expect(() => publishMediaChoice('upload', 'application/pdf')).toThrow(PublishPlanError);
+    expect(() => publishMediaChoice('upload', 'application/pdf')).toThrow('unsupported media type: application/pdf');
+    expect(() => publishMediaChoice('upload', 'application/octet-stream')).toThrow(
+      'unsupported media type: application/octet-stream',
+    );
+  });
+});
 
 describe('buildProviderPlan', () => {
   it('youtube uses the slot title, the agent description, tags from the title and public privacy', () => {
@@ -90,9 +114,9 @@ describe('buildProviderPlan', () => {
       'acc-1': { maxCharacters: 500, charactersReservedPerUrl: 23 },
       'acc-2': { maxCharacters: 800, charactersReservedPerUrl: 23 },
     };
-    expect(field(buildProviderPlan('mastodon', 't', scheduleFor('mastodon'), 'x'.repeat(500), null, {}, limits), 'caption')).toHaveLength(500);
+    expect(field(buildProviderPlan('mastodon', 't', scheduleFor('mastodon'), 'x'.repeat(500), null, {}, null, limits), 'caption')).toHaveLength(500);
     expect(() =>
-      buildProviderPlan('mastodon', 't', scheduleFor('mastodon'), 'x'.repeat(501), null, {}, limits),
+      buildProviderPlan('mastodon', 't', scheduleFor('mastodon'), 'x'.repeat(501), null, {}, null, limits),
     ).toThrow('mastodon publish description exceeds the 500-character limit for account acc-1');
   });
 
@@ -109,7 +133,7 @@ describe('buildProviderPlan', () => {
       const mastodonLimits = Object.fromEntries(
         ['acc-1', 'acc-2'].map((accountId) => [accountId, { maxCharacters: 500, charactersReservedPerUrl: 23 }]),
       );
-      const plan = buildProviderPlan(provider, 'Some title here', scheduleFor(provider), 'copy', null, {}, mastodonLimits);
+      const plan = buildProviderPlan(provider, 'Some title here', scheduleFor(provider), 'copy', null, {}, null, mastodonLimits);
       expect(plan.fields.filter(([key]) => key === PUBLISH_ACCOUNT_FIELDS[provider]).map(([, id]) => id)).toEqual([
         'acc-1',
         'acc-2',

@@ -18,7 +18,43 @@ describe('Accounts — UI', () => {
     cy.wait('@getAccounts');
 
     cy.contains('h1', 'Redes conectadas').should('be.visible');
-    cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 13);
+    cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 14);
+  });
+
+  it('conecta um site WordPress pelo diálogo de Application Password', () => {
+    cy.intercept('GET', '/api/account', {
+      statusCode: 200,
+      body: { authenticated: true, accounts: [], message: 'ok' },
+    }).as('getAccounts');
+    cy.intercept('POST', '/api/wordpress-connect', {
+      statusCode: 200,
+      body: {
+        success: true,
+        accountId: 'row-1',
+        providerAccountId: 'https://example.com/blog:7',
+        siteUrl: 'https://example.com/blog',
+        home: 'https://example.com',
+        siteName: 'Meu Blog',
+        username: 'alice',
+      },
+    }).as('connectWordpress');
+
+    cy.visit('/accounts');
+    cy.wait('@getAccounts');
+
+    cy.contains('section', 'Publique posts com imagens ou vídeos em sites WordPress auto-hospedados.')
+      .scrollIntoView()
+      .within(() => {
+        cy.get('button[aria-label="Conectar uma conta"]').click();
+      });
+    cy.contains('h2', 'Conectar WordPress').should('be.visible');
+    cy.get('[data-testid="wordpress-connect-button"]').should('be.disabled');
+    cy.get('[data-testid="wordpress-site-url-input"]').type('https://example.com/blog');
+    cy.get('[data-testid="wordpress-username-input"]').type('alice');
+    cy.get('[data-testid="wordpress-password-input"]').type('abcd efgh ijkl');
+    cy.get('[data-testid="wordpress-connect-button"]').should('be.enabled').click();
+    cy.wait('@connectWordpress');
+    cy.contains('h2', 'Conectar WordPress').should('not.exist');
   });
 
   it('renderiza lista de contas conectadas com botão + Conectar outra', () => {

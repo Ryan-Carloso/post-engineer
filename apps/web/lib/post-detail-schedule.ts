@@ -14,6 +14,7 @@ export interface ScheduleDetailRow {
     rumble_account_ids: string[] | null;
     fanvue_account_ids: string[] | null;
     telegram_account_ids: string[] | null;
+    wordpress_account_ids: string[] | null;
     mastodon_account_ids: string[] | null;
     timezone: string;
     publish_mode: string | null;
@@ -35,6 +36,7 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
   const rumbleAccountIdsOut = scheduleRow.rumble_account_ids ?? [];
   const fanvueAccountIdsOut = scheduleRow.fanvue_account_ids ?? [];
   const telegramAccountIdsOut = scheduleRow.telegram_account_ids ?? [];
+  const wordpressAccountIdsOut = scheduleRow.wordpress_account_ids === null ? [] : scheduleRow.wordpress_account_ids;
   const mastodonAccountIdsOut =
     scheduleRow.mastodon_account_ids === null || scheduleRow.mastodon_account_ids === undefined
       ? []
@@ -57,6 +59,7 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
     rumbleAccountIds: rumbleAccountIdsOut,
     fanvueAccountIds: fanvueAccountIdsOut,
     telegramAccountIds: telegramAccountIdsOut,
+    wordpressAccountIds: wordpressAccountIdsOut,
     mastodonAccountIds: mastodonAccountIdsOut,
     timezone: timezoneOut,
     publishMode: publishModeOut,

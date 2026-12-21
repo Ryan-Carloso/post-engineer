@@ -2,6 +2,7 @@ import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
+import { notePublishRejection } from '@/lib/publisher/provider-round-failure';
 import {
   ledgerIntentsOf,
   rememberLedgerClaims,
@@ -30,12 +31,12 @@ import {
   uploadPendingOutcome,
   upsertOutcome,
 } from '@/lib/publisher/outcomes';
-import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
+import { PublishPlanError, buildProviderPlan, publishMediaChoice, type ProviderPlan } from '@/lib/publisher/plan';
 import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { mastodonIdempotencyKey } from '@/lib/mastodon';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
-import { diagnosticOf, errorMessageOf } from '@/lib/publisher/scrub-error';
+import { errorMessageOf } from '@/lib/publisher/scrub-error';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 import type {
@@ -137,13 +138,18 @@ function finishOutcome(
   }
   const source = target === undefined ? {} : target.source;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
+  const detail = typeof source.detail === 'string' ? source.detail : null;
+  const retryAfterSeconds =
+    typeof source.retryAfterSeconds === 'number' && Number.isFinite(source.retryAfterSeconds)
+      ? source.retryAfterSeconds
+      : null;
   failOutcome(
     outcome,
     message,
     typeof source.errorCode === 'string' ? source.errorCode : null,
     context.now,
-    typeof source.detail === 'string' ? source.detail : undefined,
-    typeof source.retryAfterSeconds === 'number' ? source.retryAfterSeconds : undefined,
+    detail,
+    retryAfterSeconds,
   );
   const waiting = context.parked.get(outcome.accountId);
   if (waiting !== undefined) outcome.uploadState = waiting.state;
@@ -304,6 +310,10 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
         tags: round.slot.youtubeTags,
         privacy: round.slot.youtubePrivacy,
       },
+      publishMediaChoice(
+        round.slot.mediaKind === 'image' && round.media.contentType.startsWith('image/') ? 'image' : 'upload',
+        round.media.contentType,
+      ),
       round.mastodonLimits ?? {},
     );
   } catch (error) {
@@ -443,15 +453,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   }
 
   if (!publishResult.ok) {
-    for (const outcome of started) failOutcome(outcome, publishResult.error, publishResult.errorCode, clock());
-    round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode });
-    round.noteError(publishResult.error);
-    logger.warn('[publisher] provider publish rejected', {
-      slotId: slot.id,
-      provider,
-      status: publishResult.status,
-      reason: diagnosticOf(publishResult.cause),
-    });
+    notePublishRejection(round, provider, started, publishResult, clock());
   } else {
     settleResponse(
       started,

@@ -238,6 +238,7 @@ function scheduleBody(
     rumble_account_ids: [],
     fanvue_account_ids: [],
     telegram_account_ids: [],
+    wordpress_account_ids: [],
     mastodon_account_ids: [],
     ...overrides,
   };

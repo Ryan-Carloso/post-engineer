@@ -20,9 +20,9 @@ function failure(
   retryAfterSeconds?: number,
 ): AccountTarget {
   const source: Record<string, unknown> = { error, errorCode };
-  if (detail !== undefined && detail !== '') source.detail = detail;
+  if (typeof detail === 'string' && detail !== '') source.detail = detail;
   if (idempotencyKey !== undefined && idempotencyKey !== '') source.idempotencyKey = idempotencyKey;
-  if (retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
+  if (typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
     source.retryAfterSeconds = retryAfterSeconds;
   }
   return { kind: 'failed', source };
@@ -38,13 +38,13 @@ function idempotencyKeyOf(result: Record<string, unknown>): string | undefined {
     : undefined;
 }
 
-function errorCodeOf(result: Record<string, unknown>): string | null {
-  return typeof result.errorCode === 'string' ? result.errorCode : null;
-}
-
 function retryAfterOf(result: Record<string, unknown>): number | undefined {
   const value = result.retryAfterSeconds;
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.ceil(value) : undefined;
+}
+
+function errorCodeOf(result: Record<string, unknown>): string | null {
+  return typeof result.errorCode === 'string' ? result.errorCode : null;
 }
 
 export function interpretResult(result: Record<string, unknown>): AccountTarget {

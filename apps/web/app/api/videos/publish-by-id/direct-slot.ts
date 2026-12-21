@@ -4,6 +4,7 @@ import { isTitleProvider } from '@/lib/contracts/providers';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { PublishPlanError } from '@/lib/publisher/plan';
+import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
@@ -223,6 +224,20 @@ export async function queueDirectPublish(
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);
   validateDirectMedia(input, row, mastodonAccountLimits);
+  if (input.provider === 'wordpress') {
+    try {
+      await assertWordpressAccountConstraints(
+        deps.supabase,
+        userId,
+        'wordpress',
+        input.accountIds,
+        mediaConstraintFactsFromUpload(row),
+      );
+    } catch (error) {
+      if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
+      throw error;
+    }
+  }
   const slotAt = now.toISOString();
   const extended = await deps.store.updateUpload(row.id, 'ready', {
     expires_at: uploadHoldUntil(now),

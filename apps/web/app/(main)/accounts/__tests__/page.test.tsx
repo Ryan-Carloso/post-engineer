@@ -42,6 +42,7 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: vi.fn(),
   useTelegramAccountsQuery: vi.fn(),
+  useWordpressAccountsQuery: vi.fn(),
   useMastodonAccountsQuery: vi.fn(),
 }));
 
@@ -178,7 +179,7 @@ import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
 import { trackClientEvent } from '@/lib/client-analytics';
 import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
-import { useRumbleAccountsQuery, useTelegramAccountsQuery, useMastodonAccountsQuery } from '@/lib/social-accounts-queries';
+import { useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery, useMastodonAccountsQuery } from '@/lib/social-accounts-queries';
 import { useMastodonOAuth } from '@/lib/oauth/mastodon-handler';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
@@ -213,6 +214,7 @@ function failEveryAccountList(message: string): void {
   vi.mocked(useFanvueAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue(failed);
 }
@@ -260,6 +262,7 @@ beforeEach(() => {
   vi.mocked(useFanvueOAuth).mockReturnValue(fanvueOAuth);
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useMastodonOAuth).mockReturnValue({ startOAuth: vi.fn().mockResolvedValue(true), isLoading: false, error: null });
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
@@ -302,7 +305,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
     vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
     rerender(<AccountsPage />);
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(14);
     expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
   });
 
@@ -327,7 +330,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(14);
   });
 
 

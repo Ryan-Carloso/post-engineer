@@ -20,9 +20,11 @@ import {
   type VideoUploadContentType,
 } from '@/lib/contracts/videos';
 import {
-  SOCIAL_PROVIDERS,
-  providerSupportsMediaKind,
-  type ProviderMediaKind,
+  IMAGE_PROVIDERS,
+  isImageProvider,
+  isSocialProvider,
+  mediaKindForContentType,
+  providerSupportsMedia,
 } from '@/lib/contracts/providers';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 
@@ -424,27 +426,26 @@ export interface ClaimedVideoUpload {
   release(): Promise<void>;
 }
 
-function mediaKindOfUpload(row: VideoUploadRow): ProviderMediaKind | null {
-  const contentType = row.detected_content_type ?? row.declared_content_type;
-  if (contentType === null || !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) return null;
-  return isImageUploadContentType(contentType) ? 'image' : 'video';
-}
-
 export function assertUploadFitsProviders(row: VideoUploadRow, providers: readonly string[]): void {
-  const kind = mediaKindOfUpload(row);
-  if (kind === null) return;
-  const unsupported = providers.filter((provider) => !providerSupportsMediaKind(provider, kind));
-  if (unsupported.length === 0) return;
-  const allowed = SOCIAL_PROVIDERS.filter((provider) => providerSupportsMediaKind(provider, kind));
-  if (kind === 'image') {
+  const contentType = row.detected_content_type ?? row.declared_content_type;
+  if (contentType === null || contentType === '') return;
+  if (isImageUploadContentType(contentType)) {
+    const videoOnly = providers.filter((provider) => !isImageProvider(provider));
+    if (videoOnly.length === 0) return;
     throw new VideoUploadError(
-      `This upload is an image: ${unsupported.join(', ')} publish${unsupported.length === 1 ? 'es' : ''} video only. Images go to ${allowed.join(', ')}.`,
+      `This upload is an image: ${videoOnly.join(', ')} publish${videoOnly.length === 1 ? 'es' : ''} video only. Images go to ${IMAGE_PROVIDERS.join(', ')}.`,
       400,
       'IMAGE_PROVIDER_UNSUPPORTED',
     );
   }
+  const mediaKind = mediaKindForContentType(contentType);
+  if (mediaKind === null) return;
+  const unsupported = providers.filter(
+    (provider) => isSocialProvider(provider) && !providerSupportsMedia(provider, mediaKind, contentType),
+  );
+  if (unsupported.length === 0) return;
   throw new VideoUploadError(
-    `This upload is a video: ${unsupported.join(', ')} publish${unsupported.length === 1 ? 'es' : ''} images only. Videos go to ${allowed.join(', ')}.`,
+    `This upload is a ${mediaKind}: ${unsupported.join(', ')} cannot publish ${mediaKind} media.`,
     400,
     'MEDIA_PROVIDER_UNSUPPORTED',
   );

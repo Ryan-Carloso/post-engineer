@@ -6,6 +6,7 @@ import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { validateRequiredPublishFields } from '@/lib/publisher/required-fields';
+import { optionalString } from '@/lib/publisher/types';
 import {
   loadMastodonAccountLimitsForAccounts,
   mastodonTextLimitsOf,
@@ -28,10 +29,10 @@ export interface PublishExistingPlanFields {
   youtubePrivacy?: string | null;
   mediaKind?: string | null;
   mediaRef?: string | null;
+  mediaContentType?: string | null;
   requireMedia?: boolean;
   mastodonLimits?: MastodonTextLimitsByAccount;
   mastodonAccountLimits?: MastodonLimitsByAccount;
-  mediaContentType?: string | null;
   mediaSizeBytes?: number | null;
 }
 
@@ -54,6 +55,7 @@ export function validatePublishExistingPlan(fields: PublishExistingPlanFields): 
     youtubePrivacy: fields.youtubePrivacy ?? null,
     mediaKind: fields.mediaKind ?? null,
     mediaRef: fields.mediaRef ?? null,
+    mediaContentType: fields.mediaContentType ?? null,
     requireMedia: fields.requireMedia ?? false,
     ...(fields.mastodonLimits === undefined ? {} : { mastodonLimits: fields.mastodonLimits }),
     ...(fields.mastodonAccountLimits === undefined ? {} : { mastodonAccountLimits: fields.mastodonAccountLimits }),
@@ -132,6 +134,7 @@ export function publishExistingInputPlanFailure(
   personaId: string | null,
   accountIds: Record<Provider, string[]>,
   route: string,
+  uploadContentType: string | null = null,
 ): NextResponse | null {
   return publishExistingPlanFailure(
     {
@@ -146,6 +149,7 @@ export function publishExistingInputPlanFailure(
       youtubePrivacy: input.privacyStatus ?? null,
       mediaKind: input.media.kind,
       mediaRef: input.media.kind === 'upload' ? input.media.uploadId : 'inline-image',
+      mediaContentType: input.media.kind === 'image' ? input.media.contentType : uploadContentType,
       requireMedia: true,
     },
     route,
@@ -159,6 +163,7 @@ export async function publishExistingInputPlanFailureWithAccounts(
   personaId: string | null,
   accountIds: Record<Provider, string[]>,
   route: string,
+  uploadContentType: string | null = null,
 ): Promise<NextResponse | null> {
   return publishExistingPlanFailureWithAccounts(
     supabase,
@@ -174,6 +179,7 @@ export async function publishExistingInputPlanFailureWithAccounts(
       youtubePrivacy: input.privacyStatus ?? null,
       mediaKind: input.media.kind,
       mediaRef: input.media.kind === 'upload' ? input.media.uploadId : 'inline-image',
+      mediaContentType: input.media.kind === 'image' ? input.media.contentType : uploadContentType,
       requireMedia: true,
     },
     route,
@@ -188,7 +194,8 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
   if (ctx.uploadRow !== null) {
     mediaKind = 'upload';
     mediaRef = ctx.uploadRow.id;
-    mediaContentType = ctx.uploadRow.detected_content_type ?? ctx.uploadRow.declared_content_type;
+    mediaContentType =
+      optionalString(ctx.uploadRow.detected_content_type) ?? optionalString(ctx.uploadRow.declared_content_type);
     mediaSizeBytes = ctx.uploadRow.size_bytes;
   } else if (ctx.image !== null) {
     mediaKind = 'image';

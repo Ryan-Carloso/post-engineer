@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
-import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
+import { PublishPlanError, publishMediaChoice, validatePublishPlan } from '@/lib/publisher/plan';
+import { assertWordpressAccountConstraints, loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
+import { createPublisherStore } from '@/lib/publisher/store';
 import {
   loadMastodonAccountLimits,
   mastodonTextLimitsOf,
@@ -9,6 +11,7 @@ import {
   type MastodonTextLimitsByAccount,
 } from '@/lib/publisher/mastodon-limits';
 import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
+import { storedPathBelongs } from '@/lib/upload/stored-media-path';
 
 export interface RequiredPublishFields {
   schedule: PublishSchedule;
@@ -19,10 +22,10 @@ export interface RequiredPublishFields {
   youtubePrivacy?: string | null;
   mediaKind?: string | null;
   mediaRef?: string | null;
+  mediaContentType?: string | null;
   requireMedia?: boolean;
   mastodonLimits?: MastodonTextLimitsByAccount;
   mastodonAccountLimits?: MastodonLimitsByAccount;
-  mediaContentType?: string | null;
   mediaSizeBytes?: number | null;
 }
 
@@ -72,6 +75,7 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
       tags: fields.youtubeTags ?? null,
       privacy: fields.youtubePrivacy ?? null,
     },
+    publishMediaChoice(fields.mediaKind, fields.mediaContentType),
     mastodonTextLimits,
   );
   if (fields.requireMedia === true && (fields.mediaKind !== 'upload' && fields.mediaKind !== 'image' || !fields.mediaRef)) {
@@ -117,6 +121,41 @@ export async function loadPersonaBoundAccounts(
     bound[row.provider] = accounts;
   }
   return bound;
+}
+
+async function assertStoredWordpressConstraints(
+  supabase: SupabaseClient,
+  slot: StoredPublishSlot,
+  schedule: PublishSchedule,
+): Promise<void> {
+  const accountIds = schedule.accountIds.wordpress;
+  if (slot.media_kind === 'upload' && typeof slot.media_ref === 'string' && slot.media_ref !== '') {
+    if (schedule.userId === null) {
+      throw new PublishPlanError('media: WordPress account limits require an owner user id');
+    }
+    const media = await loadUploadMediaConstraintFacts(supabase, schedule.userId, slot.media_ref);
+    await assertWordpressAccountConstraints(supabase, schedule.userId, 'wordpress', accountIds, media);
+    return;
+  }
+  if (slot.media_kind !== 'image') return;
+  const contentType = typeof slot.media_content_type === 'string' ? slot.media_content_type.trim() : '';
+  if (contentType === '') {
+    throw new PublishPlanError('media: WordPress image content type is missing');
+  }
+  const ref = typeof slot.media_ref === 'string' ? slot.media_ref : '';
+  if (schedule.userId === null || ref === '' || !storedPathBelongs('uploads', ref, schedule.userId)) {
+    throw new PublishPlanError('media: WordPress image storage path is invalid');
+  }
+  const store = createPublisherStore(supabase);
+  const head = store.headStorageObject === undefined ? null : await store.headStorageObject('uploads', ref);
+  if (head === null || !Number.isFinite(head.sizeBytes) || head.sizeBytes <= 0) {
+    throw new PublishPlanError('media: WordPress image could not be verified in storage');
+  }
+  await assertWordpressAccountConstraints(supabase, schedule.userId, 'wordpress', accountIds, {
+    kind: 'image',
+    contentType,
+    sizeBytes: head.sizeBytes,
+  });
 }
 
 async function uploadMediaFacts(
@@ -168,8 +207,12 @@ export async function validateStoredPublishSlot(
     youtubePrivacy: slot.youtube_privacy,
     mediaKind: slot.media_kind,
     mediaRef: slot.media_ref,
+    mediaContentType: slot.media_content_type ?? null,
     requireMedia: true,
     ...(mastodonAccountLimits === undefined ? {} : { mastodonAccountLimits }),
     ...(media === null ? {} : { mediaContentType: media.contentType, mediaSizeBytes: media.sizeBytes }),
   });
+  if (schedule.providers.includes('wordpress')) {
+    await assertStoredWordpressConstraints(supabase, slot, schedule);
+  }
 }

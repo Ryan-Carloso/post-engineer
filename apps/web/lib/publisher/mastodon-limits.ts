@@ -11,6 +11,7 @@ import {
   buildProviderPlan,
   validateProviderBindings,
   type ProviderPlan,
+  type PublishMediaChoice,
 } from '@/lib/publisher/plan';
 import type { PublishSchedule } from '@/lib/publisher/types';
 
@@ -41,6 +42,7 @@ export async function buildProviderPlanWithAccounts(
   description: string,
   onlyAccounts: readonly string[] | null = null,
   youtube: YoutubeChoice = {},
+  media: PublishMediaChoice | null = null,
 ): Promise<ProviderPlan> {
   let mastodonLimits: MastodonTextLimitsByAccount = {};
   if (provider === 'mastodon') {
@@ -51,7 +53,7 @@ export async function buildProviderPlanWithAccounts(
       real.length > 0 ? real : schedule.accountIds.mastodon,
     );
   }
-  return buildProviderPlan(provider, title, schedule, description, onlyAccounts, youtube, mastodonLimits);
+  return buildProviderPlan(provider, title, schedule, description, onlyAccounts, youtube, media, mastodonLimits);
 }
 
 export async function validatePublishPlanWithAccounts(
@@ -61,11 +63,12 @@ export async function validatePublishPlanWithAccounts(
   description: string,
   boundAccounts: Record<string, string[]> | null,
   youtube: YoutubeChoice = {},
+  media: PublishMediaChoice | null = null,
 ): Promise<void> {
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
   let mastodonLimits: MastodonTextLimitsByAccount = {};
   if (schedule.providers.includes('mastodon')) {
     mastodonLimits = await loadMastodonTextLimits(supabase, schedule.userId, schedule.accountIds.mastodon);
   }
-  validateProviderBindings(schedule, title, description, boundAccounts, youtube, mastodonLimits);
+  validateProviderBindings(schedule, title, description, boundAccounts, youtube, media, mastodonLimits);
 }
