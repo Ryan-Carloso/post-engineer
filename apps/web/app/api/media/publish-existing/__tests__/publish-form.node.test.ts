@@ -109,6 +109,27 @@ describe('buildExistingMediaForm', () => {
     expect(entries).toContainEqual(['rumbleAccountIds', 'acc-1']);
   });
 
+  it('builds the Ghost form with an image, title, description and Ghost account ids only', () => {
+    const form = buildExistingMediaForm(
+      'ghost',
+      { ...BASE_FIELDS, title: '  Porto walk  ', description: '  Walking the riverside.  ', firstComment: 'Link' },
+      Buffer.from([0xff, 0xd8, 0xff]),
+      'image/jpeg',
+    );
+    const entries = formEntries(form);
+    expect(entries).toContainEqual(['provider', 'ghost']);
+    expect(entries).toContainEqual(['video', 'FILE:image.jpg:image/jpeg']);
+    expect(entries).toContainEqual(['title', 'Porto walk']);
+    expect(entries).toContainEqual(['description', 'Walking the riverside.']);
+    expect(entries).toContainEqual(['ghostAccountIds', 'acc-1']);
+    expect(entries).toContainEqual(['ghostAccountIds', 'acc-2']);
+    expect(form.has('caption')).toBe(false);
+    expect(form.has('tags')).toBe(false);
+    expect(form.has('aiLabel')).toBe(false);
+    expect(form.has('firstComment')).toBe(false);
+    expect(form.has('boardId')).toBe(false);
+  });
+
   it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'telegram'] as const)(
     'sends the first comment to %s',
     (provider) => {
@@ -117,7 +138,7 @@ describe('buildExistingMediaForm', () => {
     },
   );
 
-  it.each(['pinterest', '3speak', 'rumble', 'fanvue', 'facebook'] as const)('leaves the first comment out for %s', (provider) => {
+  it.each(['pinterest', '3speak', 'rumble', 'fanvue', 'facebook', 'ghost'] as const)('leaves the first comment out for %s', (provider) => {
     const form = buildExistingMediaForm(provider, { ...BASE_FIELDS, firstComment: 'Link in bio' }, Buffer.from([1, 2]), 'video/mp4');
     expect(form.has('firstComment')).toBe(false);
   });

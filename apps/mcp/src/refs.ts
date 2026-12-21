@@ -89,6 +89,7 @@ const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {
   fanvue: 'providerAccountId',
   telegram: 'providerAccountId',
   tumblr: 'providerAccountId',
+  ghost: 'providerAccountId',
   wordpress: 'providerAccountId',
   blogger: 'providerAccountId',
 };

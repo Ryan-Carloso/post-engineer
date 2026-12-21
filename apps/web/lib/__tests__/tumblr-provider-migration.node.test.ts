@@ -46,6 +46,7 @@ describe('158_tumblr-provider.sql', () => {
     expect(flat).toContain("'kick'::text");
     expect(flat).toContain("'wordpress'::text");
     expect(flat).toContain("'blogger'::text");
+    expect(flat).toContain("'ghost'::text");
     expect(flat).toContain('post_metrics_provider_check');
     expect(flat).toContain('post_metrics_daily_provider_check');
     const tumblrCheckCount = (flat.match(/'tumblr'::text/g) ?? []).length;
@@ -67,9 +68,11 @@ describe('158_tumblr-provider.sql', () => {
     );
     expect(functionBody('claim_publish_slot')).toContain(
       "'blogger_account_ids', s.blogger_account_ids",
+      "'ghost_account_ids', s.ghost_account_ids",
     );
     expect(functionBody('claim_next_publish_slot')).toContain(
       "'blogger_account_ids', s.blogger_account_ids",
+      "'ghost_account_ids', s.ghost_account_ids",
     );
   });
 

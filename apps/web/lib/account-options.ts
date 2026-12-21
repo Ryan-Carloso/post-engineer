@@ -15,6 +15,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   kick: 'Kick',
   telegram: 'Telegram',
   tumblr: 'Tumblr',
+  ghost: 'Ghost',
   wordpress: 'WordPress',
   blogger: 'Blogger',
 };
@@ -32,6 +33,7 @@ export function scheduleAccountIds(schedule: {
   fanvueAccountIds?: string[];
   telegramAccountIds?: string[];
   tumblrAccountIds?: string[] | null;
+  ghostAccountIds?: string[];
   wordpressAccountIds?: string[] | null;
   bloggerAccountIds?: string[];
 }): string[] {
@@ -48,6 +50,7 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.fanvueAccountIds ?? []),
     ...(schedule.telegramAccountIds ?? []),
     ...(schedule.tumblrAccountIds === undefined || schedule.tumblrAccountIds === null ? [] : schedule.tumblrAccountIds),
+    ...(schedule.ghostAccountIds === undefined ? [] : schedule.ghostAccountIds),
     ...(schedule.wordpressAccountIds === undefined || schedule.wordpressAccountIds === null
       ? []
       : schedule.wordpressAccountIds),
@@ -123,6 +126,10 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
     if (account.provider !== 'tumblr') throw new Error(`accountOption: tumblr builder got a ${account.provider} account`);
     const blogName = normalizeTumblrBlogName(account.blogName);
     return { id: account.providerAccountId, provider: 'tumblr', label: blogName ?? account.providerAccountId };
+  },
+  ghost: (account) => {
+    if (account.provider !== 'ghost') throw new Error(`accountOption: ghost builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'ghost', label: account.accountName ?? account.providerAccountId };
   },
   wordpress: (account) => {
     if (account.provider !== 'wordpress') throw new Error(`accountOption: wordpress builder got a ${account.provider} account`);

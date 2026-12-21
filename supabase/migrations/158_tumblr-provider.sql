@@ -9,19 +9,19 @@ alter table public.social_accounts
   drop constraint if exists social_accounts_provider_check;
 alter table public.social_accounts
   add constraint social_accounts_provider_check
-  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'wordpress'::text, 'blogger'::text, 'kick'::text]));
+  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text, 'kick'::text]));
 
 alter table public.post_metrics
   drop constraint if exists post_metrics_provider_check;
 alter table public.post_metrics
   add constraint post_metrics_provider_check
-  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'wordpress'::text, 'blogger'::text]));
+  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text]));
 
 alter table public.post_metrics_daily
   drop constraint if exists post_metrics_daily_provider_check;
 alter table public.post_metrics_daily
   add constraint post_metrics_daily_provider_check
-  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'wordpress'::text, 'blogger'::text]));
+  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text]));
 
 create table if not exists public.social_token_refresh_leases (
   account_id uuid primary key references public.social_accounts(id) on delete cascade,
@@ -187,6 +187,7 @@ begin
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
           'tumblr_account_ids', s.tumblr_account_ids,
+          'ghost_account_ids', s.ghost_account_ids,
           'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
           'personas', (
@@ -280,6 +281,7 @@ begin
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
           'tumblr_account_ids', s.tumblr_account_ids,
+          'ghost_account_ids', s.ghost_account_ids,
           'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
           'personas', (

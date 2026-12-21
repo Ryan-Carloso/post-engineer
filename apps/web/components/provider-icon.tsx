@@ -84,6 +84,12 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
     className: 'text-[#36465d]',
     path: 'M13.8 21.5c-3.7 0-5.9-2-5.9-5.6v-5H5v-3c2.8-.9 4.2-2.9 4.6-5.9h3.1v5.4h3.7v3.5h-3.7v4.6c0 1.6.6 2.4 2 2.4.6 0 1.2-.1 1.7-.4v3.5c-.8.3-1.7.5-2.6.5Z',
   },
+  ghost: {
+    label: 'ghost',
+    className: 'text-foreground',
+    path:
+      'M12 2a8 8 0 0 0-8 8v10l3-2 2.5 2 2.5-2 2.5 2L17 20l3 2V10a8 8 0 0 0-8-8Zm-3 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm6 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z',
+  },
   wordpress: {
     label: 'wordpress',
     className: 'text-[#21759b]',
@@ -112,6 +118,7 @@ export const PROVIDER_LABEL_KEYS = {
   kick: 'accounts.kickLabel',
   telegram: 'accounts.telegramLabel',
   tumblr: 'accounts.tumblrLabel',
+  ghost: 'accounts.ghostLabel',
   wordpress: 'accounts.wordpressLabel',
   blogger: 'accounts.bloggerLabel',
 } satisfies Record<AccountProvider, TranslationKey>;

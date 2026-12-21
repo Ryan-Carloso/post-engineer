@@ -22,7 +22,7 @@ describe('interpretResult', () => {
     });
   });
 
-  it('keeps a valid retryAfterSeconds and drops invalid values', () => {
+  it('carries a positive Retry-After on the failed source and ignores unusable values', () => {
     expect(
       interpretResult({ success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 }),
     ).toEqual({
@@ -32,6 +32,14 @@ describe('interpretResult', () => {
     for (const retryAfterSeconds of [-1, Number.NaN, Number.POSITIVE_INFINITY, '120']) {
       const target = interpretResult({ success: false, error: 'x', errorCode: 'upload_limit', retryAfterSeconds });
       expect(target.source).not.toHaveProperty('retryAfterSeconds');
+    }
+    for (const retryAfterSeconds of [-5, Number.NaN, '120']) {
+      expect(
+        interpretResult({ success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds }),
+      ).toEqual({
+        kind: 'failed',
+        source: { error: 'slow down', errorCode: 'upload_limit' },
+      });
     }
   });
 });

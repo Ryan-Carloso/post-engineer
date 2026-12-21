@@ -255,7 +255,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;
-  const planFailure = await publishExistingPlanOrClaimFailure(supabase, { input, userId, personaId, accountIds }, ROUTE);
+  const planFailure = await publishExistingPlanOrClaimFailure(
+    supabase,
+    { input, userId, personaId, accountIds },
+    ROUTE,
+  );
   if (planFailure !== null) return planFailure;
 
   const queued = queuesAsap(input);

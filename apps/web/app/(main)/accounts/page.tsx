@@ -17,6 +17,7 @@ import {
   PinterestAccountsSection,
   RumbleAccountsSection,
   TelegramAccountsSection,
+  GhostAccountsSection,
   ThreadsAccountsSection,
   ThreespeakAccountsSection,
   TumblrAccountsSection,
@@ -46,6 +47,7 @@ export default function AccountsPage(): ReactNode {
           <ThreespeakAccountsSection />
           <RumbleAccountsSection />
           <TelegramAccountsSection />
+          <GhostAccountsSection />
           <WordpressAccountsSection />
           <BloggerAccountsSection />
         </main>

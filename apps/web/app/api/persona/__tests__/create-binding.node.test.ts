@@ -58,7 +58,7 @@ const BINDING: PersonaDefaultAccounts = {
   rumble: [],
   fanvue: [],
   telegram: [],
-  tumblr: [],
+  tumblr: [], ghost: [],
   wordpress: [],
   blogger: [],
 };

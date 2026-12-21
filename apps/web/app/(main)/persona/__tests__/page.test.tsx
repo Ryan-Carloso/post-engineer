@@ -51,7 +51,9 @@ vi.mock('@/lib/social-accounts-queries', () => {
     useTelegramAccountsQuery: vi.fn(empty),
     useBloggerAccountsQuery: vi.fn(empty),
     useTumblrAccountsQuery: vi.fn(empty),
+    useGhostAccountsQuery: vi.fn(empty),
     useWordpressAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
+    useBloggerAccountsQuery: vi.fn(empty),
   };
 });
 

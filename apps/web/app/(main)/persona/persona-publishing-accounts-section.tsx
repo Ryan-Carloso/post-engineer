@@ -17,7 +17,7 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
-import { useBloggerAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
@@ -109,6 +109,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const fanvue = useFanvueAccountsQuery();
   const telegram = useTelegramAccountsQuery();
   const tumblr = useTumblrAccountsQuery();
+  const ghost = useGhostAccountsQuery();
   const wordpress = useWordpressAccountsQuery();
   const blogger = useBloggerAccountsQuery();
 
@@ -184,6 +185,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       fanvue: fanvue.data?.accounts.map((account) => account.providerAccountId),
       telegram: telegram.data?.accounts.map((account) => account.providerAccountId),
       tumblr: tumblr.data?.accounts.map((account) => account.providerAccountId),
+      ghost: ghost.data?.accounts.map((account) => account.providerAccountId),
       wordpress: wordpress.data?.accounts.map((account) => account.providerAccountId),
       blogger: blogger.data?.accounts.map((account) => account.providerAccountId),
     });
@@ -207,6 +209,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     fanvue.data,
     telegram.data,
     tumblr.data,
+    ghost.data,
     wordpress.data,
     blogger.data,
   ]);
@@ -386,6 +389,20 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           labelOrigin="stored"
           selected={selection.tumblr.includes(account.providerAccountId)}
           onSelect={() => toggle('tumblr', account.providerAccountId)}
+        />
+      ),
+    })),
+    ghost: (ghost.data === undefined || ghost.data === null ? [] : ghost.data.accounts).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`ghost:${account.providerAccountId}`}
+          type="ghost"
+          name={account.accountName ?? account.providerAccountId}
+          labelOrigin={account.accountName ? 'stored' : 'provider_id'}
+          thumbnail={account.icon}
+          selected={selection.ghost.includes(account.providerAccountId)}
+          onSelect={() => toggle('ghost', account.providerAccountId)}
         />
       ),
     })),

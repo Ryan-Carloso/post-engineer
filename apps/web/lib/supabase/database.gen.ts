@@ -701,7 +701,7 @@ export interface Database {
         id: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'wordpress' | 'blogger';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger';
         account_id: string;
         external_id: string;
         metrics_window: '24h' | '3d' | '7d' | '28d';
@@ -726,7 +726,7 @@ export interface Database {
         id?: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'wordpress' | 'blogger';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger';
         account_id: string;
         external_id: string;
         metrics_window: '24h' | '3d' | '7d' | '28d';
@@ -751,7 +751,7 @@ export interface Database {
         id?: string;
         post_id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'wordpress' | 'blogger';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger';
         account_id?: string;
         external_id?: string;
         metrics_window?: '24h' | '3d' | '7d' | '28d';
@@ -779,7 +779,7 @@ export interface Database {
         id: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'wordpress' | 'blogger';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger';
         external_id: string;
         snapshot_date: string;
         views: number | null;
@@ -792,7 +792,7 @@ export interface Database {
         id?: string;
         post_id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'wordpress' | 'blogger';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger';
         external_id: string;
         snapshot_date: string;
         views?: number | null;
@@ -805,7 +805,7 @@ export interface Database {
         id?: string;
         post_id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'wordpress' | 'blogger';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger';
         external_id?: string;
         snapshot_date?: string;
         views?: number | null;
@@ -1194,6 +1194,7 @@ export interface Database {
         fanvue_account_ids: string[];
         telegram_account_ids: string[];
         wordpress_account_ids: string[];
+        ghost_account_ids: string[];
         blogger_account_ids: string[];
         tumblr_account_ids: string[];
         };
@@ -1226,6 +1227,7 @@ export interface Database {
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
+        ghost_account_ids?: string[];
         blogger_account_ids?: string[];
         tumblr_account_ids?: string[];
         };
@@ -1258,6 +1260,7 @@ export interface Database {
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
         wordpress_account_ids?: string[];
+        ghost_account_ids?: string[];
         blogger_account_ids?: string[];
         tumblr_account_ids?: string[];
         };
@@ -1267,7 +1270,7 @@ export interface Database {
         Row: {
         id: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'wordpress' | 'blogger' | 'kick';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'kick';
         provider_account_id: string;
         account_name: string | null;
         account_metadata: Json;
@@ -1282,7 +1285,7 @@ export interface Database {
         Insert: {
         id?: string;
         user_id: string;
-        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'wordpress' | 'blogger' | 'kick';
+        provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'kick';
         provider_account_id: string;
         account_name?: string | null;
         account_metadata: Json;
@@ -1297,7 +1300,7 @@ export interface Database {
         Update: {
         id?: string;
         user_id?: string;
-        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'wordpress' | 'blogger' | 'kick';
+        provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'kick';
         provider_account_id?: string;
         account_name?: string | null;
         account_metadata?: Json;

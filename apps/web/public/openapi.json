@@ -333,6 +333,7 @@
                 "fanvue",
                 "telegram",
                 "tumblr",
+                "ghost",
                 "wordpress",
                 "blogger"
               ]
@@ -2849,6 +2850,12 @@
                               "type": "string"
                             }
                           },
+                          "ghost_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "wordpress_account_ids": {
                             "type": "array",
                             "items": {
@@ -4653,6 +4660,7 @@
                         "fanvue",
                         "telegram",
                         "tumblr",
+                        "ghost",
                         "wordpress",
                         "blogger"
                       ]
@@ -4816,6 +4824,7 @@
                       "fanvue",
                       "telegram",
                       "tumblr",
+                      "ghost",
                       "wordpress",
                       "blogger"
                     ]

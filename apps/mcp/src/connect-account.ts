@@ -29,6 +29,7 @@ const DIRECT_CONNECT_INSTRUCTIONS: Record<DirectConnectProvider, string> = {
   '3speak': `3Speak connects with a Hive posting key, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose 3Speak, and paste the Hive username and posting key there — the credential is stored encrypted and never passes through this conversation.`,
   rumble: `Rumble connects with a channel ID and an upload access token, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Rumble, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
   telegram: `Telegram connects with a @BotFather bot token and a chat ID, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Telegram, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
+  ghost: `Ghost connects with a site Admin API URL and an Admin API key (id:secret from Settings → Integrations → Custom integration), which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Ghost, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
   wordpress: `WordPress connects with a site URL, a username and an Application Password generated under Users → Profile → Application Passwords, which this tool never accepts. The site must use HTTPS and expose the REST API. Open ${ACCOUNTS_PAGE}, choose WordPress, and paste all three there — the credential is stored encrypted and never passes through this conversation.`,
 };
 

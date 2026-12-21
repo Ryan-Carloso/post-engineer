@@ -14,6 +14,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   rumble: 'accounts.rumbleDescription',
   telegram: 'accounts.telegramDescription',
   tumblr: 'accounts.tumblrDescription',
+  ghost: 'accounts.ghostDescription',
   wordpress: 'accounts.wordpressDescription',
   blogger: 'accounts.bloggerDescription',
 };
@@ -169,6 +170,18 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     submitLabelKey: 'accounts.telegramConnect',
     securityHintKey: 'accounts.telegramSecurityHint',
     errorKey: 'accounts.telegramConnectError',
+  },
+  ghost: {
+    endpoint: '/api/ghost-connect',
+    handleField: 'adminApiUrl',
+    passwordField: 'adminApiKey',
+    titleKey: 'accounts.ghostConnectTitle',
+    hintKey: 'accounts.ghostConnectHint',
+    handleLabelKey: 'accounts.ghostAdminUrlLabel',
+    passwordLabelKey: 'accounts.ghostAdminKeyLabel',
+    submitLabelKey: 'accounts.ghostConnect',
+    securityHintKey: 'accounts.ghostSecurityHint',
+    errorKey: 'accounts.ghostConnectError',
   },
   wordpress: {
     endpoint: '/api/wordpress-connect',

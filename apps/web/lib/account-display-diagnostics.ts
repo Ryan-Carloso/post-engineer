@@ -18,6 +18,7 @@ export const ACCOUNT_NAME_FALLBACKS = {
   kick: null,
   telegram: null,
   tumblr: null,
+  ghost: null,
   wordpress: null,
   blogger: null,
 } as const satisfies Record<AccountProvider, string | null>;

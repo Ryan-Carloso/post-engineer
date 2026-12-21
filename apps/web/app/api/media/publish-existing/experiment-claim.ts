@@ -26,7 +26,12 @@ async function experimentClaimFailure(
 
 export async function publishExistingPlanOrClaimFailure(
   supabase: SupabaseClient,
-  plan: { input: PublishExistingRequest; userId: string; personaId: string; accountIds: Record<string, string[]> },
+  plan: {
+    input: PublishExistingRequest;
+    userId: string;
+    personaId: string;
+    accountIds: Record<string, string[]>;
+  },
   route: string,
 ): Promise<NextResponse | null> {
   const { input, userId, personaId, accountIds } = plan;

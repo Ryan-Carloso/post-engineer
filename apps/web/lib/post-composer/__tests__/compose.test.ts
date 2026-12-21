@@ -185,6 +185,7 @@ describe('post-composer compose', () => {
       'pinterest',
       'telegram',
       'tumblr',
+      'ghost',
       'wordpress',
     ]);
     expect(providersForMedia('video')).toContain('youtube');

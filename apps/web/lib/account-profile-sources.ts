@@ -18,6 +18,8 @@ import { createGoogleOAuth2Client } from './youtube';
 import { fetchYouTubeChannel } from './youtube-channel';
 import { fetchTumblrBlogInfo } from './tumblr';
 import { normalizeTumblrBlogName } from './tumblr-blog-name';
+import { fetchGhostSite, parseGhostAdminKey } from './ghost';
+import { GhostError } from './errors';
 import { fetchBloggerBlogInfo } from './blogger';
 
 export interface FetchedProfile {
@@ -250,6 +252,26 @@ const tumblr: ProfileSource = {
   },
 };
 
+const ghost: ProfileSource = {
+  pictureKey: 'icon',
+  applies: always,
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const rawKey = await accessToken(supabase, userId, record, preloadedAccessToken);
+    const key = parseGhostAdminKey(rawKey);
+    if (key === null) throw new GhostError('invalid_key', 'Ghost Admin API key is missing or invalid.');
+    const site = await fetchGhostSite(record.providerAccountId, key);
+    return {
+      accountName: site.title,
+      pictureUrl: site.icon ?? null,
+      metadata: {
+        siteTitle: site.title,
+        siteUrl: site.url,
+        icon: site.icon,
+      },
+    };
+  },
+};
+
 const blogger: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: always,
@@ -307,6 +329,7 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   kick,
   telegram,
   tumblr,
+  ghost,
   wordpress,
   blogger,
 };

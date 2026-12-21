@@ -110,6 +110,7 @@ const selectThreespeakAccounts = selectProviderAccounts<ThreespeakAccountData>('
 const selectRumbleAccounts = selectProviderAccounts<RumbleAccountData>('rumble');
 const selectTelegramAccounts = selectProviderAccounts<TelegramAccountData>('telegram');
 const selectTumblrAccounts = selectProviderAccounts<TumblrAccountData>('tumblr');
+const selectGhostAccounts = selectProviderAccounts<GhostAccountData>('ghost');
 const selectWordpressAccounts = selectProviderAccounts<WordpressAccountData>('wordpress');
 const selectBloggerAccounts = selectProviderAccounts<BloggerAccountData>('blogger');
 export function useYouTubeAccountsQuery(): UseQueryResult<AccountResponse, Error> {
@@ -152,6 +153,10 @@ export function useTelegramAccountsQuery(): UseQueryResult<ProviderAccountsRespo
 
 export function useTumblrAccountsQuery(): UseQueryResult<ProviderAccountsResponse<TumblrAccountData>, Error> {
   return useSocialAccountsQuery(selectTumblrAccounts);
+}
+
+export function useGhostAccountsQuery(): UseQueryResult<ProviderAccountsResponse<GhostAccountData>, Error> {
+  return useSocialAccountsQuery(selectGhostAccounts);
 }
 
 export function useWordpressAccountsQuery(): UseQueryResult<ProviderAccountsResponse<WordpressAccountData>, Error> {

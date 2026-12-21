@@ -93,6 +93,13 @@ describe('isUnauthorizedError', () => {
     expect(isUnauthorizedError({ name: 'BlueskyError', code: 'rate_limited' })).toBe(false);
   });
 
+  it('is true for a dead Ghost Admin API key and false for other Ghost failures', () => {
+    expect(isUnauthorizedError({ name: 'GhostError', code: 'unauthorized' })).toBe(true);
+    expect(isUnauthorizedError({ name: 'GhostError', code: 'invalid_key' })).toBe(true);
+    expect(isUnauthorizedError({ name: 'GhostError', code: 'forbidden' })).toBe(false);
+    expect(isUnauthorizedError({ name: 'GhostError', code: 'not_found' })).toBe(false);
+  });
+
   it('is true for a dead Meta token (HTTP 400 + OAuthException code 190, never a 401)', () => {
     const message =
       'Error validating access token: The session has been invalidated because the user changed their password.';
@@ -232,5 +239,45 @@ describe('reportAccountUnauthorized', () => {
   it('marks a locally missing or expired credential that never reached the provider', () => {
     rememberDeadCredential('bluesky', 'did:plc:1', 'user-1');
     expect(markAccountNeedsReconnect).toHaveBeenCalledWith('user-1', 'bluesky', 'did:plc:1');
+  });
+
+  it('marks a Ghost site with a broken URL or API path for reconnect and mails the owner without the unauthorized event', () => {
+    for (const code of ['not_found', 'invalid_url', 'url_not_allowed', 'invalid_response'] as const) {
+      markAccountNeedsReconnect.mockClear();
+      vi.mocked(notifyAccountBreak).mockClear();
+      const error = { name: 'GhostError', code, message: 'Ghost failed at https://blog.example.com/ghost' };
+      reportAccountUnauthorized('ghost', 'https://blog.example.com/ghost', 'user-1', error);
+      expect(trackApiEvent).not.toHaveBeenCalled();
+      expect(markAccountNeedsReconnect).toHaveBeenCalledWith('user-1', 'ghost', 'https://blog.example.com/ghost');
+      expect(notifyAccountBreak).toHaveBeenCalledWith({
+        userId: 'user-1',
+        provider: 'ghost',
+        accountId: 'https://blog.example.com/ghost',
+        error,
+      });
+    }
+  });
+
+  it('emits the unauthorized event and marks Ghost reconnect only for an unauthorized key', () => {
+    reportAccountUnauthorized('ghost', 'https://blog.example.com/ghost', 'user-1', {
+      name: 'GhostError',
+      code: 'unauthorized',
+    });
+    expect(trackApiEvent).toHaveBeenCalledWith(PUBLISH_ACCOUNT_UNAUTHORIZED_EVENT, {
+      provider: 'ghost',
+      account_id: 'https://blog.example.com/ghost',
+      user_id: 'user-1',
+      status: 401,
+    });
+    expect(markAccountNeedsReconnect).toHaveBeenCalledWith('user-1', 'ghost', 'https://blog.example.com/ghost');
+  });
+
+  it('does not mark a Ghost account for a transient failure', () => {
+    reportAccountUnauthorized('ghost', 'https://blog.example.com/ghost', 'user-1', {
+      name: 'GhostError',
+      code: 'transient',
+    });
+    expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
+    expect(notifyAccountBreak).not.toHaveBeenCalled();
   });
 });

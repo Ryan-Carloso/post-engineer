@@ -65,6 +65,7 @@ describe('Main Layout — Sidebar', () => {
 
   it('navega entre as páginas clicando nas abas da sidebar', () => {
     visitHomeAsReturningUser();
+    cy.location('pathname', { timeout: 15_000 }).should('eq', '/posts');
     cy.get('[data-testid=nav-brand]').should('be.visible');
     cy.wait('@getSchedules');
     cy.wait('@getScheduleStatus');

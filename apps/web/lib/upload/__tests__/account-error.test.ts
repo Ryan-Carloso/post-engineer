@@ -54,6 +54,53 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new AuthError('Failed to load account token', 'invalid_token')).errorCode).toBe('token_expired');
   });
 
+  it.each([
+    ['unauthorized', 'token_expired'],
+    ['forbidden', 'insufficient_scopes'],
+    ['not_found', 'invalid_site_url'],
+    ['invalid_url', 'invalid_site_url'],
+    ['url_not_allowed', 'invalid_site_url'],
+    ['invalid_response', 'invalid_site_url'],
+    ['invalid_key', 'token_expired'],
+    ['content_rejected', 'content_rejected'],
+    ['too_large', 'content_rejected'],
+    ['rate_limited', 'upload_limit'],
+    ['transient', 'transient'],
+    ['timeout', 'transient'],
+    ['publish_unknown', 'publish_unknown'],
+  ] as const)('maps a typed GhostError(%s) to %s', (ghostCode, expected) => {
+    const error = new GhostError(ghostCode, `Ghost failure: ${ghostCode}`);
+    const classified = classifyUploadAccountError(error);
+    expect(classified.errorCode).toBe(expected);
+    expect(classified.error).toBe(error.message);
+  });
+
+  it('carries a positive Ghost Retry-After and drops non-positive values', () => {
+    expect(classifyUploadAccountError(new GhostError('rate_limited', 'slow down', 429, 120))).toEqual({
+      error: 'slow down',
+      errorCode: 'upload_limit',
+      retryAfterSeconds: 120,
+    });
+    expect(classifyUploadAccountError(new GhostError('transient', 'busy', 503, 45))).toEqual({
+      error: 'busy',
+      errorCode: 'transient',
+      retryAfterSeconds: 45,
+    });
+    for (const retryAfterSeconds of [0, -1, Number.NaN]) {
+      expect(classifyUploadAccountError(new GhostError('rate_limited', 'slow down', 429, retryAfterSeconds))).toEqual({
+        error: 'slow down',
+        errorCode: 'upload_limit',
+      });
+    }
+    expect(accountFailure('site-1', new GhostError('rate_limited', 'slow down', 429, 30))).toEqual({
+      accountId: 'site-1',
+      success: false,
+      error: 'slow down',
+      errorCode: 'upload_limit',
+      retryAfterSeconds: 30,
+    });
+  });
+
   it('maps a dead Meta token (HTTP 400 + code 190) to token_expired, not publish_rejected', () => {
     const message = 'Error validating access token: The session has been invalidated.';
     expect(classifyUploadAccountError(new InstagramApiError(message, 400, undefined, 190)).errorCode).toBe('token_expired');
