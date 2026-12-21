@@ -7,7 +7,7 @@ import type { PublishExistingContext } from './context';
 import { insertScheduleRow } from './schedule-row';
 import { loadReplaySlots } from './replay';
 import { warningsField } from './warnings-field';
-import { publishExistingContextFailureAsync } from './plan-validation';
+import { publishExistingContextFailureWithAccounts } from './plan-validation';
 import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
@@ -47,7 +47,7 @@ export async function replayAsapQueue(
 }
 
 export async function scheduleAsapQueue(ctx: PublishExistingContext, scheduleId: string): Promise<NextResponse> {
-  const planFailure = await publishExistingContextFailureAsync(ctx.supabase, ctx);
+  const planFailure = await publishExistingContextFailureWithAccounts(ctx.supabase, ctx);
   if (planFailure !== null) return planFailure;
   const { supabase, userId, input } = ctx;
   const slotAtISO = new Date().toISOString();

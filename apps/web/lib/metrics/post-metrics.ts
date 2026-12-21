@@ -142,6 +142,7 @@ const TARGET_EXTRACTORS: Record<MeasuredProvider, (record: Record<string, unknow
   ghost: (record) => readString(record, 'postId'),
   wordpress: (record) => readString(record, 'postId'),
   blogger: (record) => readString(record, 'postId'),
+  mastodon: (record) => readString(record, 'postId'),
 };
 
 function isMeasuredProvider(value: unknown): value is MeasuredProvider {

@@ -15,23 +15,31 @@ function hasLink(result: Record<string, unknown>): boolean {
 function failure(
   error: string,
   errorCode: string | null = null,
-  detail?: string | null,
+  detail?: string,
+  idempotencyKey?: string,
   retryAfterSeconds?: number,
 ): AccountTarget {
   const source: Record<string, unknown> = { error, errorCode };
   if (typeof detail === 'string' && detail !== '') source.detail = detail;
-  if (retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
+  if (idempotencyKey !== undefined && idempotencyKey !== '') source.idempotencyKey = idempotencyKey;
+  if (typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
     source.retryAfterSeconds = retryAfterSeconds;
   }
   return { kind: 'failed', source };
 }
 
-function detailOf(result: Record<string, unknown>): string | null {
-  return typeof result.detail === 'string' && result.detail !== '' ? result.detail : null;
+function detailOf(result: Record<string, unknown>): string | undefined {
+  return typeof result.detail === 'string' && result.detail !== '' ? result.detail : undefined;
 }
 
 function errorCodeOf(result: Record<string, unknown>): string | null {
   return typeof result.errorCode === 'string' ? result.errorCode : null;
+}
+
+function idempotencyKeyOf(result: Record<string, unknown>): string | undefined {
+  return typeof result.idempotencyKey === 'string' && result.idempotencyKey !== ''
+    ? result.idempotencyKey
+    : undefined;
 }
 
 function retryAfterOf(result: Record<string, unknown>): number | undefined {
@@ -44,7 +52,13 @@ export function interpretResult(result: Record<string, unknown>): AccountTarget 
     return result.success === false ? { kind: 'failed', source: result } : { kind: 'published', source: result };
   }
   const message = typeof result.error === 'string' && result.error !== '' ? result.error : DEFAULT_FAILURE;
-  const parked = failure(message, errorCodeOf(result), detailOf(result), retryAfterOf(result));
+  const parked = failure(
+    message,
+    errorCodeOf(result),
+    detailOf(result),
+    idempotencyKeyOf(result),
+    retryAfterOf(result),
+  );
   if (result.pendingRemote !== undefined) parked.source.pendingRemote = result.pendingRemote;
   return parked;
 }
@@ -60,10 +74,12 @@ function placeholderTarget(results: Record<string, unknown>[]): AccountTarget {
     withError !== undefined && retryAfterOf(withError) !== undefined
       ? withError
       : results.find((item) => retryAfterOf(item) !== undefined);
+  const errorMessage = withError !== undefined && typeof withError.error === 'string' ? withError.error : DEFAULT_FAILURE;
   return failure(
-    typeof withError?.error === 'string' ? withError.error : DEFAULT_FAILURE,
+    errorMessage === '' ? DEFAULT_FAILURE : errorMessage,
     withCode === undefined ? null : errorCodeOf(withCode),
-    withError === undefined ? null : detailOf(withError),
+    withError === undefined ? undefined : detailOf(withError),
+    withError === undefined ? undefined : idempotencyKeyOf(withError),
     retryAfterSource === undefined ? undefined : retryAfterOf(retryAfterSource),
   );
 }

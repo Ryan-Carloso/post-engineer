@@ -127,6 +127,12 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
       'Only you can fix it.'
     );
   }
+  if (code === 'endpoint_unavailable') {
+    return (
+      `${label} did not publish because its API address is unavailable or refused publishing. ` +
+      'Check the account instance URL or reconnect the account.'
+    );
+  }
   if (code === 'account_suspended') {
     return (
       `${label} account is suspended, so this post did not publish. ` +
@@ -175,6 +181,7 @@ function failureNotice(provider: string, code: string, stored: string, exhausted
 function presentedRequiresUser(code: string, stored: unknown): boolean {
   if (code === 'publish_unknown') return true;
   if (code === 'content_rejected') return true;
+  if (code === 'endpoint_unavailable') return true;
   if (code === 'account_suspended' || code === 'insufficient_scopes' || code === 'invalid_site_url') return true;
   if (code === 'permission_denied' || code === 'provider_unavailable') return true;
   if (code === 'access_lapsed_removed' || code === 'access_lapsed_kept') return true;

@@ -87,6 +87,7 @@ const EMPTY_BINDING = {
   tumblr: [], ghost: [],
   wordpress: [],
   blogger: [],
+  mastodon: [],
 };
 
 function mockSupabase(

@@ -21,6 +21,7 @@ export const ACCOUNT_NAME_FALLBACKS = {
   ghost: null,
   wordpress: null,
   blogger: null,
+  mastodon: null,
 } as const satisfies Record<AccountProvider, string | null>;
 
 export const THUMBNAIL_HOST_ALLOWLIST = [

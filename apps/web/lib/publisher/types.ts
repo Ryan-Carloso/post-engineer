@@ -16,6 +16,7 @@ export interface AccountOutcome {
   notice: string | null;
   error: string | null;
   detail?: string | null;
+  idempotencyKey?: string;
   retryAfterSeconds?: number;
   retryAt: string | null;
   inProgressWaitSeconds?: number;
@@ -123,6 +124,7 @@ function attachOutcomeExtras(outcome: AccountOutcome, item: Record<string, unkno
   if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
   if (typeof item.permalink === 'string') outcome.permalink = item.permalink;
   if (typeof item.postId === 'string') outcome.postId = item.postId;
+  if (typeof item.idempotencyKey === 'string' && item.idempotencyKey !== '') outcome.idempotencyKey = item.idempotencyKey;
   const warnings = stringList(item.warnings);
   if (warnings.length > 0) outcome.warnings = warnings;
   attachParkedWork(outcome, item);

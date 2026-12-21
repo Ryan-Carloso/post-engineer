@@ -92,6 +92,7 @@ const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {
   ghost: 'providerAccountId',
   wordpress: 'providerAccountId',
   blogger: 'providerAccountId',
+  mastodon: 'providerAccountId',
 };
 
 function accountOf(entry: unknown): { provider: string; id: string; aliases: string[]; names: string[]; label: string } | null {

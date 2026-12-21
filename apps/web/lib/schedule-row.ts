@@ -18,6 +18,7 @@ export interface ScheduleRow {
   ghost_account_ids: string[];
   wordpress_account_ids: string[] | null;
   blogger_account_ids: string[];
+  mastodon_account_ids: string[];
   days_of_week: number[] | null;
   start_hour: number | null;
   end_hour: number | null;
@@ -47,6 +48,7 @@ export interface ScheduleConfig {
   ghostAccountIds: string[];
   wordpressAccountIds: string[];
   bloggerAccountIds: string[];
+  mastodonAccountIds: string[];
   daysOfWeek: number[];
   startHour: number | null;
   endHour: number | null;
@@ -81,6 +83,7 @@ export function mapSchedule(row: ScheduleRow): ScheduleConfig {
     ghostAccountIds: row.ghost_account_ids,
     wordpressAccountIds: Array.isArray(row.wordpress_account_ids) ? row.wordpress_account_ids : [],
     bloggerAccountIds: row.blogger_account_ids === null || row.blogger_account_ids === undefined ? [] : row.blogger_account_ids,
+    mastodonAccountIds: row.mastodon_account_ids === null ? [] : row.mastodon_account_ids,
     daysOfWeek: row.days_of_week ?? [],
     startHour: row.start_hour ?? null,
     endHour: row.end_hour ?? null,

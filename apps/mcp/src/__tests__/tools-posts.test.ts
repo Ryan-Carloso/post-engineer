@@ -2,14 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { getPost, getPostMetrics, getYouTubeRetentionCurve } from '../client-posts.js';
-import {
-  GetPostMetricsSchema,
-  GetYouTubeRetentionCurveSchema,
-  handleGetPost,
-  handleGetPostMetrics,
-  handleListPosts,
-  handleGetYouTubeRetentionCurve,
-} from '../tools-posts.js';
+import { GetPostMetricsSchema, GetYouTubeRetentionCurveSchema, handleGetPost, handleGetPostMetrics, handleListPosts, handleGetYouTubeRetentionCurve } from '../tools-posts.js';
 import { createPostEngineerMcpServer } from '../index.js';
 import type { PostEngineerClient } from '../client.js';
 import type { McpToolResponse } from '../tools-call.js';
@@ -75,10 +68,10 @@ const SLOT_DETAIL = {
     fanvueAccountIds: [],
     telegramAccountIds: [],
     tumblrAccountIds: [],
-    wordpressAccountIds: [], bloggerAccountIds: [],
+    wordpressAccountIds: [],
     ghostAccountIds: [],
-    
-    
+    bloggerAccountIds: [],
+    mastodonAccountIds: [],
     timezone: 'UTC',
     publishMode: 'scheduled',
   },

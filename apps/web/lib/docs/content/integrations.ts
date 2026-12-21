@@ -1,8 +1,4 @@
-import {
-  DIRECT_CONNECT_PROVIDERS,
-  OAUTH_CONNECT_PROVIDERS,
-  SOCIAL_PROVIDERS,
-} from '@/lib/contracts/providers';
+import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import type { DocPage } from '../types';
 
 export const integrationsGuide: DocPage = {
@@ -13,12 +9,12 @@ export const integrationsGuide: DocPage = {
     en: 'Every network Post Engineer publishes to, and how each account connects.',
   },
   updatedAt: '2026-12-21',
-  contentHash: '9d4abd256b4c01f69d095691be4a04edf48b280610f22d6693f5f71f78154077',
+  contentHash: '992290214786f5fa746133f5a92485f67460ee444f8ea30e9b3043c1b1bca10a',
   blocks: [
     {
       kind: 'paragraph',
       text: {
-        en: 'Post Engineer publishes to fifteen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot.',
+        en: 'Post Engineer publishes to sixteen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot.',
       },
     },
     { kind: 'heading', level: 2, text: { en: 'Networks' } },

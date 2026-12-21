@@ -180,6 +180,19 @@ const WordpressAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const MastodonAccountSchema = z.object({
+  provider: z.literal('mastodon'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  instance: z.string(),
+  acct: z.string(),
+  displayName: z.string().nullable().optional(),
+  avatar: z.string().nullable().optional(),
+  profilePictureUrl: z.string().optional(),
+  ...accountTimestamps,
+});
+
 export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   YoutubeAccountSchema,
   InstagramAccountSchema,
@@ -197,6 +210,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   GhostAccountSchema,
   WordpressAccountSchema,
   BloggerAccountSchema,
+  MastodonAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
@@ -243,6 +257,15 @@ export const WordpressConnectBodySchema = z.object({
   siteUrl: nonBlank('WordPress site URL is required.'),
   username: nonBlank('WordPress username is required.'),
   applicationPassword: nonBlank('WordPress application password is required.'),
+});
+
+export const MastodonStartConnectBodySchema = z.strictObject({
+  instance: nonBlank('Mastodon instance is required.'),
+});
+
+export const MastodonConnectResponseSchema = z.object({
+  success: z.literal(true),
+  auth_url: z.string().url(),
 });
 
 const DisconnectAccountQuerySchema = z.strictObject({
@@ -394,6 +417,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   ghost: z.array(z.string()),
   wordpress: z.array(z.string()),
   blogger: z.array(z.string()),
+  mastodon: z.array(z.string()),
 });
 
 export const PersonaPublishingAccountsResponseSchema = z.object({

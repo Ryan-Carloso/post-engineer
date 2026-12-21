@@ -376,8 +376,37 @@ describe('PostFailureNotice', () => {
     expect(screen.queryByText(raw)).toBeNull();
   });
 
+  it('localizes an unavailable endpoint failure and keeps its scrubbed detail in the disclosure', () => {
+    const raw = 'Mastodon did not publish because its API address is unavailable.';
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error={null}
+        retry="available"
+        providerFailures={[
+          {
+            provider: 'mastodon',
+            accountId: 'mastodon.social:1',
+            code: 'endpoint_unavailable',
+            status: 'failed',
+            requiresUser: true,
+            notice: raw,
+            detail: 'HTTP 200 text/html from /api/v2/media',
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent(
+      'posts.failureEndpointUnavailable:{"provider":"Mastodon"}',
+    );
+    expect(screen.queryByText(raw)).toBeNull();
+    const details = document.querySelector('[data-post-failure] details');
+    expect(details).toHaveTextContent('HTTP 200 text/html from /api/v2/media');
+  });
+
   it('uses the Tumblr label for upload-limit and publish_unknown notices', () => {
-    const upload = render(
+    render(
       <PostFailureNotice
         slotId="slot-1"
         status="publishing"
@@ -391,7 +420,32 @@ describe('PostFailureNotice', () => {
     expect(screen.getByTestId('provider-failure')).toHaveTextContent(
       'posts.failureUploadLimit:{"provider":"Tumblr"}',
     );
-    upload.unmount();
+  });
+
+  it.each(['awaiting', 'scheduled', 'publishing', 'partial', 'expired', 'published', 'failed'])(
+    'renders the upload limit notice in the %s slot state',
+    (status) => {
+      let retry: 'available' | 'media_expired' | null = null;
+      if (status === 'partial' || status === 'failed') retry = 'available';
+      else if (status === 'expired') retry = 'media_expired';
+      render(
+        <PostFailureNotice
+          slotId="slot-1"
+          status={status}
+          error={status === 'failed' ? 'publish failed' : null}
+          retry={retry}
+          providerFailures={[
+            { provider: 'mastodon', accountId: 'mastodon.social:1', code: 'upload_limit', status: 'retrying', requiresUser: false, notice: 'raw' },
+          ]}
+        />,
+      );
+      expect(screen.getByTestId('provider-failure')).toHaveTextContent(
+        'posts.failureUploadLimit:{"provider":"Mastodon"}',
+      );
+    },
+  );
+
+  it('hides the raw tumblr unknown notice behind the localized copy', () => {
     const raw = 'Tumblr may already have published this post, but the publish record was lost.';
     render(
       <PostFailureNotice

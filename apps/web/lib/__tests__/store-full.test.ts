@@ -4,7 +4,7 @@ import type { UploadContentResult } from '@/lib/types';
 
 type StoreState = ReturnType<typeof useUploadStore.getState>;
 const emptyState: Partial<StoreState> = {
-  selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [] },
+  selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [] },
   mode: 'youtube',
   file: null,
   title: '',
@@ -111,8 +111,9 @@ describe('useUploadStore setters', () => {
       pinterest: [],
       '3speak': [],
       rumble: [],
-      fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-      ghost: [], 
+      fanvue: [], telegram: [], ghost: [], wordpress: [],
+      blogger: [], mastodon: [],
+      tumblr: [],
       
     });
 
@@ -127,8 +128,9 @@ describe('useUploadStore setters', () => {
       pinterest: [],
       '3speak': [],
       rumble: [],
-      fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-      ghost: [], 
+      fanvue: [], telegram: [], ghost: [], wordpress: [],
+      blogger: [], mastodon: [],
+      tumblr: [],
       
     });
   });

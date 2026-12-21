@@ -2,35 +2,17 @@ import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
-import {
-  ledgerIntentsOf,
-  rememberLedgerClaims,
-  renewParkedClaims,
-  type RenewLedger,
-} from '@/lib/publisher/round-ledger';
+import { ledgerIntentsOf, rememberLedgerClaims, renewParkedClaims, type RenewLedger } from '@/lib/publisher/round-ledger';
 import { settleSeededOutcomes } from '@/lib/native/seed';
 import { nativeHandoffProperties } from '@/lib/publisher/events';
 import { alarmDue, applyNativeUpload, nativePlanOf, slotAtOf, type NativePlan } from '@/lib/publisher/native-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { isScheduledNative } from '@/lib/publisher/native-events';
 import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
-import {
-  blankOutcome,
-  continueOutcome,
-  exhaustOutcome,
-  failOutcome,
-  indexOutcomes,
-  isDue,
-  isTerminal,
-  leaseIso,
-  outcomeKey,
-  priorAttempts,
-  processingOutcome,
-  publishOutcome,
-  uploadPendingOutcome,
-  upsertOutcome,
-} from '@/lib/publisher/outcomes';
-import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
+import { blankOutcome, continueOutcome, exhaustOutcome, failOutcome, indexOutcomes, isDue, isTerminal, leaseIso, outcomeKey, priorAttempts, processingOutcome, publishOutcome, uploadPendingOutcome, upsertOutcome } from '@/lib/publisher/outcomes';
+import { PublishPlanError, buildProviderPlan, publishMediaChoice, type ProviderPlan } from '@/lib/publisher/plan';
+import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
+import { mastodonIdempotencyKey } from '@/lib/mastodon';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import type { ProviderMediaKind } from '@/lib/contracts/providers';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
@@ -39,14 +21,7 @@ import { errorMessageOf } from '@/lib/publisher/scrub-error';
 import { notePublishRejection } from '@/lib/publisher/provider-round-failure';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
-import type {
-  AccountPublishResult,
-  NativeUploadTarget,
-  PersistOutcomes,
-  PublishFn,
-  PublishWait,
-  SlotMedia,
-} from '@/lib/publisher/publish-accounts';
+import type { AccountPublishResult, NativeUploadTarget, PersistOutcomes, PublishFn, PublishWait, SlotMedia } from '@/lib/publisher/publish-accounts';
 import { PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
 import { accountIdsFor, addOutcomeWarning, buildForm, processingRemote } from '@/lib/publisher/provider-round-form';
 export { providerOrder, URL_INGEST_PROVIDERS } from '@/lib/publisher/provider-round-form';
@@ -77,6 +52,7 @@ function startAttempts(input: StartAttemptsInput): AccountOutcome[] {
     }
     const outcome = blankOutcome(provider, accountId, media.name, priorAttempts(prior, slot.attempts, legacySlot) + 1);
     if (prior !== undefined) carryParkedState(outcome, prior);
+    if (provider === 'mastodon') outcome.idempotencyKey = mastodonIdempotencyKey(slot.id, accountId);
     upsertOutcome(outcomes, outcome);
     indexed.set(key, outcome);
     started.push(outcome);
@@ -207,6 +183,7 @@ function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void 
   if (prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
   if (prior.dayRetryUsed === true) outcome.dayRetryUsed = true;
+  if (prior.idempotencyKey !== undefined) outcome.idempotencyKey = prior.idempotencyKey;
 }
 
 interface PendingQuery {
@@ -289,6 +266,7 @@ export interface ProviderRound {
   renewLedger?: RenewLedger;
   accountLimits?: Readonly<Record<string, AccountPublishLimits>>;
   track?: (event: string, properties: Record<string, unknown>) => void;
+  mastodonLimits?: MastodonTextLimitsByAccount;
 }
 
 function mediaKindOf(contentType: string): ProviderMediaKind | null {
@@ -316,7 +294,7 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
       privacy: round.slot.youtubePrivacy,
       media: roundMediaPlan(round),
       accountLimits: round.accountLimits ?? {},
-    });
+    }, publishMediaChoice(round.slot.mediaKind, round.media.contentType), round.mastodonLimits ?? {});
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;
     for (const outcome of started) failOutcome(outcome, error.message, 'content_rejected', round.clock());
@@ -429,6 +407,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   await round.syncAlarm?.();
 
   const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media);
+  if (provider === 'mastodon') form.append('publishKey', slot.id);
   const schedule = provider === 'youtube'
     ? youtubeRetrySchedule(slot, started, clock(), nativePlan)
     : { target: nativeTargetFor(slot, nativePlan), publishedLate: false };

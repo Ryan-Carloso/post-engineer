@@ -11,21 +11,12 @@ import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-res
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
 import { PUBLISH_ACCOUNT_FIELDS, isTextOnlyProvider } from '@/lib/contracts/providers';
 import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
-import {
-  createPublishLedgerClient,
-  mergePartitionResults,
-  partitionPublishAccounts,
-  type PublishLedgerPartition,
-} from '@/lib/upload/publish-ledger';
+import { createPublishLedgerClient, mergePartitionResults, partitionPublishAccounts, type PublishLedgerPartition } from '@/lib/upload/publish-ledger';
 import { startLedgerHeartbeat } from '@/lib/upload/publish-ledger-heartbeat';
 import { releaseGrantedClaims, settlePartition } from '@/lib/upload/publish-ledger-settle';
 import { dispatchPublish } from '@/lib/videos/publish-uploaded';
 import { ownerScopedStoredRef } from '@/lib/upload/stored-media-path';
-import {
-  VideoUploadError,
-  claimUploadForPublish,
-  createSupabaseVideoUploadStore,
-} from '@/lib/videos/signed-upload';
+import { VideoUploadError, claimUploadForPublish, createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import type { Provider } from './providers-validation';
@@ -37,7 +28,7 @@ import type { PublishExistingRequest } from './schema';
 import { warningsField } from './warnings-field';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { validatePublishExistingContextAsync } from './plan-validation';
+import { validatePublishExistingContextWithAccounts } from './plan-validation';
 
 export interface AsapLedger {
   client: SupabaseClient;
@@ -161,7 +152,7 @@ async function publishToProvider(
   try {
     const form = buildExistingMediaForm(
       provider,
-      fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel),
+      fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel, ctx.publishKey),
       media === null ? null : media.content,
       media === null ? 'text/plain' : media.contentType,
       ctx.thumbnail,
@@ -206,7 +197,7 @@ function publishStatuses(publishes: ProviderPublish[]): Array<{ status: string }
 
 async function validateHeldMediaPlan(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<void> {
   try {
-    await validatePublishExistingContextAsync(ctx.supabase, ctx);
+    await validatePublishExistingContextWithAccounts(ctx.supabase, ctx);
   } catch (error) {
     if (ledger !== null) await releaseAsapLedger(ledger, error);
     throw error;

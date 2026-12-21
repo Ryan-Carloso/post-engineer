@@ -1,4 +1,5 @@
 import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
+import { mastodonHandle } from '@/lib/mastodon-text';
 import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
@@ -18,6 +19,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   ghost: 'Ghost',
   wordpress: 'WordPress',
   blogger: 'Blogger',
+  mastodon: 'Mastodon',
 };
 
 export function scheduleAccountIds(schedule: {
@@ -36,6 +38,7 @@ export function scheduleAccountIds(schedule: {
   ghostAccountIds?: string[];
   wordpressAccountIds?: string[] | null;
   bloggerAccountIds?: string[];
+  mastodonAccountIds?: string[];
 }): string[] {
   return [
     ...(schedule.youtubeAccountIds ?? []),
@@ -55,6 +58,7 @@ export function scheduleAccountIds(schedule: {
       ? []
       : schedule.wordpressAccountIds),
     ...(schedule.bloggerAccountIds === undefined ? [] : schedule.bloggerAccountIds),
+    ...(schedule.mastodonAccountIds === undefined ? [] : schedule.mastodonAccountIds),
   ];
 }
 
@@ -139,6 +143,10 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   blogger: (account) => {
     if (account.provider !== 'blogger') throw new Error(`accountOption: blogger builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'blogger', label: account.accountName ?? account.providerAccountId };
+  },
+  mastodon: (account) => {
+    if (account.provider !== 'mastodon') throw new Error(`accountOption: mastodon builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'mastodon', label: mastodonHandle(account.acct, account.instance) };
   },
 };
 

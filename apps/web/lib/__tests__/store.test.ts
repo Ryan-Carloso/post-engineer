@@ -4,7 +4,7 @@ import { useUploadStore } from '@/lib/store';
 describe('useUploadStore', () => {
   beforeEach(() => {
     useUploadStore.setState({
-      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [] },
+      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [] },
       mode: 'youtube',
       file: null,
       title: '',
@@ -60,8 +60,9 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+        fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [], mastodon: [],
+        tumblr: [],
         
       });
     });
@@ -81,8 +82,9 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+        fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [], mastodon: [],
+        tumblr: [],
         
       });
     });
@@ -101,8 +103,9 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+        fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [], mastodon: [],
+        tumblr: [],
         
       });
     });
@@ -139,8 +142,9 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+        fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [], mastodon: [],
+        tumblr: [],
         
       });
     });
@@ -161,8 +165,9 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+        fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [], mastodon: [],
+        tumblr: [],
         
       });
     });
@@ -268,8 +273,9 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+        fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [], mastodon: [],
+        tumblr: [],
         
       });
     });
@@ -289,8 +295,9 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+        fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [], mastodon: [],
+        tumblr: [],
         
       });
     });
@@ -310,8 +317,9 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
-        ghost: [], 
+        fanvue: [], telegram: [], ghost: [], wordpress: [],
+        blogger: [], mastodon: [],
+        tumblr: [],
         
       });
     });

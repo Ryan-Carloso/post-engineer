@@ -11,7 +11,7 @@ const BOUND_ACCOUNTS = {
   fanvue: [],
   telegram: [],
   tumblr: [], ghost: [],
-  wordpress: [], blogger: [],
+  wordpress: [], blogger: [], mastodon: [],
 };
 
 const ACCOUNTS = {

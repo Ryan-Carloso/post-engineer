@@ -94,6 +94,78 @@ describe('requestPinned dials the validated address', () => {
 });
 
 describe('requestPinned response edges', () => {
+  it('forwards response headers including Retry-After', async () => {
+    vi.spyOn(https, 'request').mockImplementation(((_url, _options, callback) => {
+      const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: (error?: Error) => void };
+      req.destroy = (error?: Error) => {
+        req.emit('error', error ?? new Error('destroyed'));
+        req.emit('close');
+      };
+      req.end = () => {
+        const incoming = new EventEmitter() as EventEmitter & {
+          statusCode: number | null;
+          headers: IncomingMessage['headers'];
+          resume: () => void;
+        };
+        incoming.statusCode = 429;
+        incoming.headers = {
+          'content-type': 'application/json',
+          'content-length': '17',
+          'retry-after': '120',
+          location: 'https://pinned.invalid/next',
+        };
+        incoming.resume = () => undefined;
+        if (callback) callback(incoming as IncomingMessage);
+        queueMicrotask(() => {
+          incoming.emit('data', Buffer.from('{"error":"slow"}'));
+          incoming.emit('end');
+        });
+      };
+      return req;
+    }) as typeof https.request);
+
+    const response = await requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], { timeoutMs: 1000 });
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('120');
+    expect(response.headers.get('location')).toBe('https://pinned.invalid/next');
+    await expect(response.text()).resolves.toBe('{"error":"slow"}');
+  });
+
+  it('rejects an already-aborted request without starting it', async () => {
+    const request = vi.spyOn(https, 'request');
+    const controller = new AbortController();
+    controller.abort(new Error('caller cancelled'));
+    await expect(
+      requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], {
+        timeoutMs: 1000,
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow('caller cancelled');
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('destroys and rejects an in-flight request when the signal aborts', async () => {
+    let destroyed = false;
+    vi.spyOn(https, 'request').mockImplementation(((_url, _options, _callback) => {
+      const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: (error?: Error) => void };
+      req.destroy = (error?: Error) => {
+        destroyed = true;
+        req.emit('error', error ?? new Error('destroyed'));
+        req.emit('close');
+      };
+      req.end = () => undefined;
+      return req;
+    }) as typeof https.request);
+    const controller = new AbortController();
+    const pending = requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], {
+      timeoutMs: 1000,
+      signal: controller.signal,
+    });
+    controller.abort(new Error('caller cancelled'));
+    await expect(pending).rejects.toThrow('caller cancelled');
+    expect(destroyed).toBe(true);
+  });
+
   it('rejects a response that arrived with no status code', async () => {
     vi.spyOn(https, 'request').mockImplementation(((_url, _options, callback) => {
       const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: (error?: Error) => void };
@@ -248,5 +320,35 @@ describe('requestPinned response headers, limits and cancellation', () => {
     });
     expect(response.status).toBe(200);
     expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+  });
+
+  it('rejects an over-cap success body as too large instead of a plain 413', async () => {
+    vi.spyOn(https, 'request').mockImplementation(((_url, _options, callback) => {
+      const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: (error?: Error) => void };
+      req.destroy = () => undefined;
+      req.end = () => {
+        const incoming = new EventEmitter() as EventEmitter & {
+          statusCode: number;
+          headers: IncomingMessage['headers'];
+          resume: () => void;
+        };
+        incoming.statusCode = 200;
+        incoming.headers = { 'content-type': 'application/json' };
+        incoming.resume = () => undefined;
+        if (callback) callback(incoming as IncomingMessage);
+        queueMicrotask(() => {
+          incoming.emit('data', Buffer.from('{"padding":"0123456789"}'));
+          incoming.emit('end');
+        });
+      };
+      return req;
+    }) as typeof https.request);
+
+    await expect(
+      requestPinned('https://pinned.invalid/instance', ['93.184.215.14'], {
+        timeoutMs: 1000,
+        maxBytes: 8,
+      }),
+    ).rejects.toBeInstanceOf(PinnedResponseTooLargeError);
   });
 });

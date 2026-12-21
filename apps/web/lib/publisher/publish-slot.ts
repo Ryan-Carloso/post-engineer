@@ -1,41 +1,19 @@
 import { runAfterResponse } from '@/lib/after-response';
 import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
-import {
-  MAX_DISPATCH_HOPS,
-  SLOT_FAILED,
-  SLOT_PUBLISHED,
-  SLOT_PUBLISHING,
-  SLOT_READY,
-  WAKEUP_CALL_DEADLINE_MS,
-} from '@/lib/publisher/constants';
-import {
-  classifiedFailureFields,
-  partialFailureProperties,
-  providerFailedProperties,
-  publishFailedProperties,
-  publishTrackingContext,
-} from '@/lib/publisher/events';
+import { MAX_DISPATCH_HOPS, SLOT_FAILED, SLOT_PUBLISHED, SLOT_PUBLISHING, SLOT_READY, WAKEUP_CALL_DEADLINE_MS } from '@/lib/publisher/constants';
+import { classifiedFailureFields, partialFailureProperties, providerFailedProperties, publishFailedProperties, publishTrackingContext } from '@/lib/publisher/events';
 import { resolveExistingMedia } from '@/lib/publisher/existing-media';
 import { allAccountsPublished, publishedMediaExpiresAt } from '@/lib/publisher/media-retention';
-import {
-  DISPATCH_HOPS_EXHAUSTED_MESSAGE,
-  failPendingOutcomes,
-  nextDelaySeconds,
-  nextEventAtOf,
-} from '@/lib/publisher/outcomes';
+import { DISPATCH_HOPS_EXHAUSTED_MESSAGE, failPendingOutcomes, nextDelaySeconds, nextEventAtOf } from '@/lib/publisher/outcomes';
 import { isSeededOutcome } from '@/lib/native/seed';
 import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
+import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
+import { loadSlotMastodonLimits } from '@/lib/publisher/publish-slot-limits';
 import { validateBoundPlan } from '@/lib/publisher/publish-slot-plan';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
-import {
-  publishSlotAccounts,
-  type AccountPublishResult,
-  type PublishFn,
-  type PublishWait,
-  type SlotMedia,
-} from '@/lib/publisher/publish-accounts';
+import { publishSlotAccounts, type AccountPublishResult, type PublishFn, type PublishWait, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { providerFailureNotice } from '@/lib/publish-user-notice';
@@ -43,12 +21,7 @@ import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishFailedMail, PublishFailure, PublishPartialMail, PublishRetryingMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
-import {
-  partialPublishMessage,
-  slotFailedMessage,
-  slotPublishedMessage,
-  userActionMessage,
-} from '@/lib/publisher/discord';
+import { partialPublishMessage, slotFailedMessage, slotPublishedMessage, userActionMessage } from '@/lib/publisher/discord';
 
 export interface PublishSlotDeps {
   store: PublisherStore;
@@ -134,6 +107,43 @@ function soonestEvent(outcomes: AccountOutcome[], slotAt: string | null, now: Da
   return soonest === null ? null : new Date(soonest).toISOString();
 }
 
+async function ensureSlotReadyToPublish(
+  deps: PublishSlotDeps,
+  slot: PublishSlot,
+  description: string,
+  now: Date,
+): Promise<{ ok: true; mastodonLimits: MastodonTextLimitsByAccount; accountLimits: Record<string, AccountPublishLimits> } | { ok: false }> {
+  const limitsLoad = await loadSlotMastodonLimits(deps.store, slot, now);
+  if (limitsLoad.status === 'deferred') return { ok: false };
+  if (limitsLoad.status === 'failure') {
+    await failSlotPermanently(
+      deps,
+      slot,
+      limitsLoad.failure,
+      limitsLoad.attempts === undefined ? {} : { attempts: limitsLoad.attempts },
+    );
+    return { ok: false };
+  }
+  const plan = await validateBoundPlan(deps, slot, slot.title ?? '', description, now, limitsLoad.limits);
+  if (plan.status === 'deferred') return { ok: false };
+  if (plan.status === 'failed') {
+    await failSlotPermanently(deps, slot, plan.failure, plan.attempts === undefined ? {} : { attempts: plan.attempts });
+    return { ok: false };
+  }
+  return { ok: true, mastodonLimits: limitsLoad.limits, accountLimits: plan.accountLimits };
+}
+
+function trackPublishStarted(deps: PublishSlotDeps, slot: PublishSlot, now: Date): void {
+  if (slot.resumed) return;
+  const nativePlan = deps.native === undefined
+    ? undefined
+    : slot.schedule.providers.map((provider) => nativePlanOf(slot, provider, now)).find((plan) => plan !== null);
+  const context = publishTrackingContext(slot);
+  deps.track(
+    'video_publish_started',
+    nativePlan === undefined ? context : { ...context, native: true, publishAt: nativePlan.publishAt.toISOString() },
+  );
+}
 
 export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Promise<boolean> {
   const { store, clock } = deps;
@@ -141,27 +151,10 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   const title = slot.title ?? 'Scheduled post';
   const description = (slot.description ?? '').trim();
   const personaName = slot.schedule.personaName ?? 'Persona';
-  const resumed = slot.resumed;
   const wait = workWait(deps);
-
-  const plan = await validateBoundPlan(deps, slot, slot.title ?? '', description, now);
-  if (plan.status === 'deferred') return false;
-  if (plan.status === 'failed') {
-    await failSlotPermanently(deps, slot, plan.failure, plan.attempts === undefined ? {} : { attempts: plan.attempts });
-    return false;
-  }
-  const accountLimits = plan.accountLimits;
-
-  const nativePlan = deps.native === undefined
-    ? undefined
-    : slot.schedule.providers.map((provider) => nativePlanOf(slot, provider, now)).find((plan) => plan !== null);
-  if (!resumed) {
-    const context = publishTrackingContext(slot);
-    deps.track(
-      'video_publish_started',
-      nativePlan === undefined ? context : { ...context, native: true, publishAt: nativePlan.publishAt.toISOString() },
-    );
-  }
+  const ready = await ensureSlotReadyToPublish(deps, slot, description, now);
+  if (!ready.ok) return false;
+  trackPublishStarted(deps, slot, now);
   if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image' && slot.mediaKind !== 'text') {
     await failSlotPermanently(deps, slot, 'slot has no uploaded media');
     return false;
@@ -171,11 +164,11 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
     (reason) => failSlotPermanently(deps, slot, reason),
     slot,
     now,
-    resumed,
+    slot.resumed,
   );
   if (resolved === null) return false;
   try {
-    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait, accountLimits);
+    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait, ready.mastodonLimits, ready.accountLimits);
   } finally {
     await resolved.release?.();
   }
@@ -354,6 +347,7 @@ async function publishResolvedSlot(
   media: SlotMedia,
   { title, description, personaName }: { title: string; description: string; personaName: string },
   wait: PublishWait | undefined,
+  mastodonLimits: MastodonTextLimitsByAccount,
   accountLimits: Record<string, AccountPublishLimits>,
 ): Promise<boolean> {
   const { store, clock } = deps;
@@ -378,6 +372,7 @@ async function publishResolvedSlot(
     ...(deps.renewLedger === undefined ? {} : { renewLedger: deps.renewLedger }),
     accountLimits,
     track: deps.track,
+    mastodonLimits,
   });
 
   await reportAccountResults(deps, slot, result);

@@ -1,12 +1,7 @@
 import { z } from 'zod';
 
 import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first-comment';
-import {
-  IMAGE_PROVIDERS,
-  isCommentProvider,
-  providerSupportsMedia,
-  isTextOnlyProvider,
-} from '@/lib/contracts/providers';
+import { IMAGE_PROVIDERS, isCommentProvider, providerSupportsMedia, isTextOnlyProvider, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { isPrivacyStatus } from '@/lib/types';
 import { resolveTitle } from './request-title';
 import {
@@ -50,7 +45,7 @@ const PublishingScheduleSchema = z
 const PublishingSchema = z
   .object({
     mode: z.enum(['scheduled', 'asap']),
-    providers: z.array(z.string()).min(1).max(10),
+    providers: z.array(z.string()).min(1).max(SOCIAL_PROVIDERS.length),
     accounts: z.record(z.string(), z.array(z.string())).optional(),
     schedule: PublishingScheduleSchema.optional(),
     pinterestBoardId: z.string().max(100).optional(),

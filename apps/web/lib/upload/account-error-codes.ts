@@ -19,7 +19,8 @@ export type UploadAccountErrorCode =
   | 'content_rejected'
   | 'publish_rejected'
   | 'publish_in_progress'
-  | 'publish_unknown';
+  | 'publish_unknown'
+  | 'endpoint_unavailable';
 
 export function isUserAccountErrorCode(code: string): code is UserAccountErrorCode {
   return USER_ACCOUNT_ERROR_CODES.some((known) => known === code);

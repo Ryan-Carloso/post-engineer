@@ -22,6 +22,13 @@ import { normalizeTumblrBlogName } from './tumblr-blog-name';
 import { fetchGhostSite, parseGhostAdminKey } from './ghost';
 import { GhostError } from './errors';
 import { fetchBloggerBlogInfo } from './blogger';
+import {
+  fetchMastodonInstance,
+  mastodonAccountMetadata,
+  mastodonHandle,
+  mastodonInstanceFromMetadata,
+  verifyMastodonCredentials,
+} from './mastodon';
 
 export interface FetchedProfile {
   accountName: string | null;
@@ -321,6 +328,28 @@ const wordpress: ProfileSource = {
   },
 };
 
+const mastodon: ProfileSource = {
+  pictureKey: 'profilePictureUrl',
+  applies: always,
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const instanceHost = mastodonInstanceFromMetadata(record.accountMetadata);
+    if (instanceHost === null) {
+      throw new Error('MASTODON_INSTANCE_MISSING: Mastodon account metadata has no instance');
+    }
+    const token = await accessToken(supabase, userId, record, preloadedAccessToken);
+    const profile = await verifyMastodonCredentials(instanceHost, token);
+    const instance = await fetchMastodonInstance(instanceHost);
+    return {
+      accountName: mastodonHandle(profile.acct, instance.host),
+      pictureUrl: profile.avatar,
+      metadata: {
+        ...mastodonAccountMetadata(instance, profile),
+        profileSyncedAt: new Date().toISOString(),
+      },
+    };
+  },
+};
+
 export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   instagram,
   threads,
@@ -338,4 +367,5 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   ghost,
   wordpress,
   blogger,
+  mastodon,
 };

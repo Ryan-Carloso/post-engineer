@@ -12,6 +12,8 @@ import {
   type SlotMedia,
 } from '@/lib/publisher/publish-accounts';
 import { blankOutcome } from '@/lib/publisher/outcomes';
+import { mastodonIdempotencyKey } from '@/lib/mastodon';
+import { MASTODON_DEFAULT_MAX_CHARACTERS, MASTODON_DEFAULT_URL_RESERVED } from '@/lib/mastodon-text';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
@@ -29,6 +31,16 @@ function rejected(status: number, errorCode: string, error: string): PublishCont
 
 function setup(slot: PublishSlot, publish: PublishFn, thumbnail?: ResolvedThumbnail, media: SlotMedia = MEDIA) {
   const persisted: Array<{ outcomes: AccountOutcome[]; fields: Record<string, unknown> }> = [];
+  const mastodonIds = slot.schedule.providers.includes('mastodon') ? slot.schedule.accountIds.mastodon : [];
+  const mastodonLimits = Object.fromEntries(
+    mastodonIds.map((accountId) => [
+      accountId,
+      {
+        maxCharacters: MASTODON_DEFAULT_MAX_CHARACTERS,
+        charactersReservedPerUrl: MASTODON_DEFAULT_URL_RESERVED,
+      },
+    ]),
+  );
   const run = () =>
     publishSlotAccounts({
       slot,
@@ -43,6 +55,7 @@ function setup(slot: PublishSlot, publish: PublishFn, thumbnail?: ResolvedThumbn
       clock: () => NOW,
       logId: 'log-1',
       leaseSeconds: ATTEMPT_LEASE_SECONDS,
+      ...(mastodonIds.length === 0 ? {} : { mastodonLimits }),
     });
   return { run, persisted };
 }
@@ -749,5 +762,259 @@ describe('publishSlotAccounts with a wake-up work budget', () => {
     await promise;
 
     expect(persisted.some((snapshot) => snapshot[0]?.pendingRemote?.id === 'container-1')).toBe(true);
+  });
+});
+
+describe('publishSlotAccounts with Mastodon', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function mastodonSlot(overrides: Partial<PublishSlot> = {}): PublishSlot {
+    return makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1', 'other.example:1'] },
+      }),
+      ...overrides,
+    });
+  }
+
+  it('sends the caption, file, accounts and publishKey, and saves the deterministic idempotency key before the POST', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        { accountId: 'mastodon.social:1', success: true, permalink: 'https://mastodon.social/@a/1' },
+        { accountId: 'other.example:1', success: true, permalink: 'https://other.example/@b/1' },
+      ]),
+    );
+    const { run, persisted } = setup(mastodonSlot(), publish);
+    const result = await run();
+
+    const input = publish.mock.calls[0]![0];
+    expect(input.provider).toBe('mastodon');
+    expect(input.formData.get('caption')).toBe('A short guide');
+    expect(input.formData.get('publishKey')).toBe(SLOT_ID);
+    expect(input.formData.getAll('mastodonAccountIds')).toEqual(['mastodon.social:1', 'other.example:1']);
+    expect(input.formData.get('file')).toBeInstanceOf(File);
+    expect(input.formData.get('video')).toBeNull();
+    expect(result.anyPublished).toBe(true);
+    const firstKey = mastodonIdempotencyKey(SLOT_ID, 'mastodon.social:1');
+    const secondKey = mastodonIdempotencyKey(SLOT_ID, 'other.example:1');
+    expect(result.outcomes.map((item) => [item.accountId, item.idempotencyKey])).toEqual([
+      ['mastodon.social:1', firstKey],
+      ['other.example:1', secondKey],
+    ]);
+    expect(persisted[0]!.outcomes.map((item) => item.idempotencyKey)).toEqual([firstKey, secondKey]);
+  });
+
+  it('keeps the same idempotency key and publishKey across a retry', async () => {
+    const key = mastodonIdempotencyKey(SLOT_ID, 'mastodon.social:1');
+    const prior: AccountOutcome = {
+      ...blankOutcome('mastodon', 'mastodon.social:1', 'clip.mp4', 1),
+      status: 'retrying',
+      code: 'transient',
+      retryAt: '2026-11-27T11:00:00.000Z',
+      detail: 'old detail',
+      retryAfterSeconds: 30,
+      idempotencyKey: key,
+    };
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+      }),
+      outcomes: [prior],
+      attempts: 1,
+      resumed: true,
+    });
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'mastodon.social:1', success: true, permalink: 'https://mastodon.social/@a/1' }]),
+    );
+    const result = await setup(slot, publish).run();
+    const input = publish.mock.calls[0]![0];
+    expect(input.formData.get('publishKey')).toBe(SLOT_ID);
+    expect(result.outcomes[0]).toMatchObject({
+      status: 'published',
+      idempotencyKey: key,
+    });
+    expect(result.outcomes[0]).not.toHaveProperty('detail');
+    expect(result.outcomes[0]).not.toHaveProperty('retryAfterSeconds');
+  });
+
+  it('waits the capped provider Retry-After on an upload limit and scrubs the remote detail', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        {
+          accountId: 'mastodon.social:1',
+          success: false,
+          error: 'HTTP 429 Too Many Requests token=SECRET123',
+          errorCode: 'upload_limit',
+          detail: 'Mastodon 429 retry-after token=SECRET123',
+          retryAfterSeconds: 30 * 60 * 60,
+        },
+      ]),
+    );
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+      }),
+    });
+    const result = await setup(slot, publish).run();
+    expect(result.anyRetrying).toBe(true);
+    expect(result.outcomes[0]).toMatchObject({
+      status: 'retrying',
+      code: 'upload_limit',
+      retryAt: '2026-11-28T13:00:00.000Z',
+      retryAfterSeconds: 30 * 60 * 60,
+    });
+    expect(result.outcomes[0]?.detail).not.toContain('SECRET123');
+    expect(result.outcomes[0]?.error).not.toContain('SECRET123');
+    expect(result.providerFailures).toEqual([
+      expect.objectContaining({ provider: 'mastodon', code: 'upload_limit' }),
+    ]);
+  });
+
+  it('fails a 422 content rejection at once and keeps the localized user notice without leaking the remote body', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        {
+          accountId: 'mastodon.social:1',
+          success: false,
+          error: 'HTTP 422 validation failed token=SECRET123',
+          errorCode: 'content_rejected',
+          detail: '422 The status is too long token=SECRET123',
+        },
+      ]),
+    );
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+      }),
+    });
+    const result = await setup(slot, publish).run();
+    expect(result.anyRetrying).toBe(false);
+    expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'content_rejected', requiresUser: true });
+    expect(result.outcomes[0]?.notice).toContain('Only you can fix it');
+    expect(result.outcomes[0]?.detail).not.toContain('SECRET123');
+    expect(result.newUserNotices).toHaveLength(1);
+    expect(result.failureReason).toBe('all providers failed: mastodon');
+  });
+
+  it('parks a timed-out status POST as publish_unknown and never retries it', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        {
+          accountId: 'mastodon.social:1',
+          success: false,
+          error: 'Mastodon status request timed out token=SECRET123',
+          errorCode: 'publish_unknown',
+          detail: 'POST /api/v1/statuses timed out token=SECRET123',
+        },
+      ]),
+    );
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+      }),
+    });
+    const result = await setup(slot, publish).run();
+    expect(result.anyRetrying).toBe(false);
+    expect(result.outcomes[0]).toMatchObject({
+      status: 'failed',
+      code: 'publish_unknown',
+      requiresUser: true,
+      retryAt: null,
+      idempotencyKey: mastodonIdempotencyKey(SLOT_ID, 'mastodon.social:1'),
+    });
+    expect(result.outcomes[0]?.notice).toContain('may already have published');
+    expect(result.outcomes[0]?.detail).not.toContain('SECRET123');
+  });
+
+  it('fails a 401 as a reconnect failure', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        {
+          accountId: 'mastodon.social:1',
+          success: false,
+          error: 'HTTP 401 invalid token',
+          errorCode: 'token_expired',
+        },
+      ]),
+    );
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+      }),
+    });
+    const result = await setup(slot, publish).run();
+    expect(result.outcomes[0]).toMatchObject({
+      status: 'failed',
+      code: 'token_expired',
+      requiresUser: true,
+    });
+    expect(result.outcomes[0]?.notice).toContain('reconnect Mastodon');
+    expect(result.newUserNotices).toHaveLength(1);
+  });
+
+  it('rejects copy over the account limit before any provider POST', async () => {
+    const publish = vi.fn<PublishFn>();
+    const result = await publishSlotAccounts({
+      slot: makeSlot({
+        description: 'x'.repeat(501),
+        schedule: makeSchedule({
+          providers: ['mastodon'],
+          accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+        }),
+      }),
+      media: MEDIA,
+      title: 'Porto in one minute',
+      description: 'x'.repeat(501),
+      publish,
+      persistOutcomes: async () => undefined,
+      clock: () => NOW,
+      logId: 'log-1',
+      leaseSeconds: ATTEMPT_LEASE_SECONDS,
+      mastodonLimits: {
+        'mastodon.social:1': { maxCharacters: 500, charactersReservedPerUrl: 23 },
+      },
+    });
+    expect(publish).not.toHaveBeenCalled();
+    expect(result.outcomes[0]).toMatchObject({
+      status: 'failed',
+      code: 'content_rejected',
+      requiresUser: true,
+      idempotencyKey: mastodonIdempotencyKey(SLOT_ID, 'mastodon.social:1'),
+    });
+    expect(result.outcomes[0]?.error).toContain('500-character limit');
+  });
+
+  it('allows copy up to the instance limit supplied by the caller', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'mastodon.social:1', success: true, permalink: 'https://mastodon.social/@a/1' }]),
+    );
+    const result = await publishSlotAccounts({
+      slot: makeSlot({
+        description: 'x'.repeat(600),
+        schedule: makeSchedule({
+          providers: ['mastodon'],
+          accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+        }),
+      }),
+      media: MEDIA,
+      title: 'Porto in one minute',
+      description: 'x'.repeat(600),
+      publish,
+      persistOutcomes: async () => undefined,
+      clock: () => NOW,
+      logId: 'log-1',
+      leaseSeconds: ATTEMPT_LEASE_SECONDS,
+      mastodonLimits: { 'mastodon.social:1': { maxCharacters: 800, charactersReservedPerUrl: 23 } },
+    });
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(result.anyPublished).toBe(true);
   });
 });

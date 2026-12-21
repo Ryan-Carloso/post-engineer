@@ -102,6 +102,12 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
     path:
       'M14.5 2H9.5A7.5 7.5 0 0 0 2 9.5v5A7.5 7.5 0 0 0 9.5 22h5a7.5 7.5 0 0 0 7.5-7.5v-5A7.5 7.5 0 0 0 14.5 2Zm1.5 6h1a1.5 1.5 0 0 1 0 3h-1a1.5 1.5 0 0 1 0-3Zm-1 4h-4V9h4v3Zm1 5h-5v-3h5v3Z',
   },
+  mastodon: {
+    label: 'mastodon',
+    className: 'text-[#6364ff]',
+    path:
+      'M21.6 4.1c-1.6-1.2-4.4-1.9-7.6-1.9-2 0-3.6.2-4.8.5C5.6 3.3 4 5 4 8.2v6.4c0 3.4 2.4 5.1 5.7 5.1h.8v1.9c0 .8.7 1.2 1.4.8l3.3-2.1c1.8-.2 3.4-.8 4.5-1.7 1.7-1.4 2.4-3.6 2.4-6.6V8.2c0-1.9-.2-3.2-1.5-4.1ZM9.7 14.2H8.2V8.5c0-1 .4-1.6 1.3-1.6.8 0 1.2.5 1.2 1.5v3h1.2v-3c0-1 .4-1.5 1.2-1.5.9 0 1.3.6 1.3 1.6v5.7h-1.5V8.9c0-.3-.1-.5-.4-.5-.3 0-.4.2-.4.5v3.5h-1.2V8.9c0-.3-.1-.5-.4-.5-.3 0-.4.2-.4.5v5.3Z',
+  },
 } satisfies Record<AccountProvider, ProviderGlyph>;
 
 export const PROVIDER_LABEL_KEYS = {
@@ -121,6 +127,7 @@ export const PROVIDER_LABEL_KEYS = {
   ghost: 'accounts.ghostLabel',
   wordpress: 'accounts.wordpressLabel',
   blogger: 'accounts.bloggerLabel',
+  mastodon: 'accounts.mastodonLabel',
 } satisfies Record<AccountProvider, TranslationKey>;
 
 export function ProviderIcon({ provider }: { provider: AccountProvider }) {

@@ -335,7 +335,8 @@
                 "tumblr",
                 "ghost",
                 "wordpress",
-                "blogger"
+                "blogger",
+                "mastodon"
               ]
             }
           },
@@ -2868,6 +2869,12 @@
                               "type": "string"
                             }
                           },
+                          "mastodon_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "days_of_week": {
                             "type": "array",
                             "items": {
@@ -4662,7 +4669,8 @@
                         "tumblr",
                         "ghost",
                         "wordpress",
-                        "blogger"
+                        "blogger",
+                        "mastodon"
                       ]
                     },
                     "slot": {
@@ -4826,7 +4834,8 @@
                       "tumblr",
                       "ghost",
                       "wordpress",
-                      "blogger"
+                      "blogger",
+                      "mastodon"
                     ]
                   },
                   "accountIds": {

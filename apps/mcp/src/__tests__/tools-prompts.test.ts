@@ -2,13 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { InitializeResultSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import {
-  SERVER_INSTRUCTIONS,
-  ListPromptsShape,
-  GetPromptShape,
-  handleListPrompts,
-  handleGetPrompt,
-} from '../tools-prompts.js';
+import { SERVER_INSTRUCTIONS, ListPromptsShape, GetPromptShape, handleListPrompts, handleGetPrompt } from '../tools-prompts.js';
 import { createPostEngineerMcpServer } from '../index.js';
 import { PostEngineerClient } from '../client.js';
 import { MCP_ACTION_HEADER, MCP_TOOL_HEADER } from '../analytics.js';
@@ -47,7 +41,7 @@ function apiResponse(url: string): Response {
           name: 'Maria',
           createdAt: '2026-01-01T00:00:00Z',
           aiLabel: false,
-          boundAccounts: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [] },
+          boundAccounts: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [] , mastodon: [] },
         },
       ],
     });

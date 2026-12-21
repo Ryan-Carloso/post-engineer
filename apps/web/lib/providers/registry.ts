@@ -1,83 +1,25 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
-import type { BloggerAccountData, FanvueAccountData, GhostAccountData, WordpressAccountData } from './blog-account-data';
+import type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, TumblrAccountData, WordpressAccountData } from './blog-account-data';
+import type { BlueskyAccountData, FacebookAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, RumbleAccountData, TelegramAccountData, ThreespeakAccountData, ThreadsAccountData } from './social-account-data';
 
-export type { BloggerAccountData, FanvueAccountData, GhostAccountData, WordpressAccountData } from './blog-account-data';
+export type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, TumblrAccountData, WordpressAccountData } from './blog-account-data';
+export type {
+  BlueskyAccountData,
+  FacebookAccountData,
+  KickAccountData,
+  LinkedinAccountData,
+  PinterestAccountData,
+  RumbleAccountData,
+  TelegramAccountData,
+  ThreespeakAccountData,
+  ThreadsAccountData,
+} from './social-account-data';
 
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
-
-class UnmappableAccountError extends Error {}
-
-export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
-export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
-export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
-const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
-
-export interface BlueskyAccountData {
-  provider: 'bluesky'; recordId: string; did: string;
-  handle: string; displayName?: string; avatar?: string;
-  connectedAt: number; lastUsed: number; status?: AccountSyncStatus;
-}
-
-export interface LinkedinAccountData {
-  provider: 'linkedin'; recordId: string; providerAccountId: string;
-  accountName: string | null; accountMetadata?: { kind?: 'member' | 'organization'; name?: string | null }; profilePictureUrl?: string;
-  connectedAt: number; lastUsed: number; status?: AccountSyncStatus;
-}
-
-export interface ThreadsAccountData {
-  provider: 'threads'; recordId: string; providerAccountId: string;
-  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
-  lastUsed: number; status?: AccountSyncStatus;
-}
-
-export interface FacebookAccountData {
-  provider: 'facebook'; recordId: string; providerAccountId: string;
-  accountName: string | null; profilePictureUrl?: string; category?: string;
-  followersCount?: number; connectedAt: number; lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface PinterestAccountData {
-  provider: 'pinterest'; recordId: string; providerAccountId: string;
-  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
-  lastUsed: number; status?: AccountSyncStatus;
-}
-
-export interface ThreespeakAccountData {
-  provider: '3speak'; recordId: string; providerAccountId: string;
-  accountName: string | null; connectedAt: number; lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface RumbleAccountData {
-  provider: 'rumble'; recordId: string; providerAccountId: string;
-  accountName: string | null; connectedAt: number; lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface KickAccountData {
-  provider: 'kick'; recordId: string; providerAccountId: string;
-  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
-  lastUsed: number; status?: AccountSyncStatus;
-}
-
-export interface TelegramAccountData {
-  provider: 'telegram'; recordId: string; providerAccountId: string;
-  accountName: string | null; chatType?: 'channel' | 'group' | 'supergroup'; username?: string;
-  botUsername?: string; connectedAt: number; lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface TumblrAccountData {
-  provider: 'tumblr'; recordId: string; providerAccountId: string;
-  accountName: string | null; blogIdentifier: string; blogName: string;
-  blogTitle?: string | null; profilePictureUrl?: string; connectedAt: number;
-  lastUsed: number; status?: AccountSyncStatus;
-}
 
 export type PublicAccountItem =
   | AccountData
@@ -95,7 +37,16 @@ export type PublicAccountItem =
   | TumblrAccountData
   | GhostAccountData
   | WordpressAccountData
-  | BloggerAccountData;
+  | BloggerAccountData
+  | MastodonAccountData;
+
+
+class UnmappableAccountError extends Error {}
+
+export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
+export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
+export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
+const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -428,11 +379,56 @@ const wordpressDef: ProviderDef<false> = {
   },
 };
 
+class MastodonAccountMetadataError extends Error {
+  constructor() {
+    super('Mastodon account is missing its instance or acct metadata.');
+    this.name = 'MastodonAccountMetadataError';
+  }
+}
+
+const mastodonDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const instance = asOptionalString(metadata.instance);
+    const acct = asOptionalString(metadata.acct);
+    if (instance === undefined || instance === '' || acct === undefined || acct === '') {
+      throw new MastodonAccountMetadataError();
+    }
+    return {
+      provider: 'mastodon',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      instance,
+      acct,
+      displayName: asOptionalString(metadata.display_name),
+      avatar: asOptionalString(metadata.avatar),
+      profilePictureUrl: asOptionalString(metadata.avatar),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 export const PROVIDER_REGISTRY = {
-  youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef,
-  threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef,
-  rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef,
-  tumblr: tumblrDef, ghost: ghostDef, wordpress: wordpressDef, blogger: bloggerDef,
+  youtube: youtubeDef,
+  instagram: instagramDef,
+  bluesky: blueskyDef,
+  linkedin: linkedinDef,
+  threads: threadsDef,
+  facebook: facebookDef,
+  pinterest: pinterestDef,
+  '3speak': threespeakDef,
+  rumble: rumbleDef,
+  fanvue: fanvueDef,
+  kick: kickDef,
+  telegram: telegramDef,
+  ghost: ghostDef,
+  wordpress: wordpressDef,
+  blogger: bloggerDef,
+  tumblr: tumblrDef,
+  mastodon: mastodonDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {
@@ -455,7 +451,7 @@ export function toPublicAccountSafe(record: SocialAccountRecord, status: Account
   try {
     return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
   } catch (error) {
-    if (error instanceof UnmappableAccountError) return null;
+    if (error instanceof UnmappableAccountError || error instanceof MastodonAccountMetadataError) return null;
     throw error;
   }
 }
