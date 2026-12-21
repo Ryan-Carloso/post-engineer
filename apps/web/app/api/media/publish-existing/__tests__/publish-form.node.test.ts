@@ -142,6 +142,16 @@ describe('buildExistingMediaForm', () => {
     expect(form.get('video')).toBeInstanceOf(File);
     expect(form.get('storedMediaPath')).toBeNull();
   });
+
+  it('sends mastodon held media as the file field its handler reads', () => {
+    const form = buildExistingMediaForm('mastodon', BASE_FIELDS, Buffer.from([1, 2]), 'image/png', null, {
+      bucket: 'uploads',
+      path: 'user-1/direct-uploads/up-1.png',
+    });
+    expect(form.get('file')).toBeInstanceOf(File);
+    expect(form.get('storedMediaPath')).toBeNull();
+    expect(form.get('storedMediaKind')).toBeNull();
+  });
 });
 
 describe('buildExistingMediaForm thumbnail', () => {
