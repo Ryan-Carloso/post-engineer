@@ -1,4 +1,12 @@
-import { PUBLISH_ACCOUNT_FIELDS, SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
+import {
+  PUBLISH_ACCOUNT_FIELDS,
+  SOCIAL_PROVIDERS,
+  isSocialProvider,
+  mediaKindForContentType,
+  providerSupportsMedia,
+  type MediaKind,
+  type SocialProvider,
+} from '@/lib/contracts/providers';
 import { truncateBlueskyCaption } from '@/lib/bluesky';
 import { FACEBOOK_TEXT_MAX_CHARS } from '@/lib/facebook';
 import { PINTEREST_DESCRIPTION_MAX_CHARS, PINTEREST_TITLE_MAX_CHARS } from '@/lib/pinterest';
@@ -58,6 +66,24 @@ interface PlanContext {
 interface YoutubeChoice {
   tags?: readonly string[] | null;
   privacy?: string | null;
+}
+
+export interface PublishMediaChoice {
+  kind: MediaKind | null;
+  contentType?: string | null;
+}
+
+export function publishMediaChoice(
+  mediaKind: string | null | undefined,
+  contentType: string | null | undefined,
+): PublishMediaChoice | null {
+  if (mediaKind === 'image') return { kind: 'image', contentType: contentType ?? 'image/jpeg' };
+  if (mediaKind === 'upload' && typeof contentType === 'string' && contentType !== '') {
+    const kind = mediaKindForContentType(contentType);
+    if (kind === null) throw new PublishPlanError(`unsupported media type: ${contentType}`);
+    return { kind, contentType };
+  }
+  return null;
 }
 
 interface ProviderSpec {
@@ -135,7 +161,26 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     },
   },
   telegram: accountsSpec('telegram', (ctx) => [['caption', truncateChars(ctx.copy, TELEGRAM_CAPTION_MAX_LENGTH)]]),
+  wordpress: {
+    fields: (ctx) => [
+      ['title', ctx.title],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('wordpress', ctx);
+      ensure(ctx.title.trim() !== '', 'wordpress publish requires a non-empty title');
+    },
+  },
 };
+
+function validateProviderMedia(provider: SocialProvider, media: PublishMediaChoice | null): void {
+  if (media === null || media.kind === null) return;
+  const contentTypeNote = media.contentType ? ` (${media.contentType})` : '';
+  ensure(
+    providerSupportsMedia(provider, media.kind, media.contentType ?? null),
+    `${provider} cannot publish ${media.kind} media${contentTypeNote}: choose a different media or provider`,
+  );
+}
 
 export function buildProviderPlan(
   provider: string,
@@ -144,6 +189,7 @@ export function buildProviderPlan(
   description: string,
   onlyAccounts: readonly string[] | null = null,
   youtube: YoutubeChoice = {},
+  media: PublishMediaChoice | null = null,
 ): ProviderPlan {
   const copy = description.trim();
   if (copy === '') throw new PublishPlanError('slot has no video description: the agent must send one');
@@ -159,6 +205,7 @@ export function buildProviderPlan(
   };
   const spec = PROVIDER_SPECS[provider];
   spec.validate(ctx);
+  validateProviderMedia(provider, media);
   return {
     provider,
     fields: [...spec.fields(ctx), ...accountIds.map((id): PlanField => [PUBLISH_ACCOUNT_FIELDS[provider], id])],
@@ -172,13 +219,14 @@ export function validatePublishPlan(
   description: string,
   boundAccounts: Record<string, string[]> | null,
   youtube: YoutubeChoice = {},
+  media: PublishMediaChoice | null = null,
 ): void {
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
   for (const provider of schedule.providers) {
     if (!(SOCIAL_PROVIDERS as readonly string[]).includes(provider)) {
       throw new PublishPlanError(`unsupported publish provider: ${provider}`);
     }
-    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube);
+    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube, media);
     if (boundAccounts === null) continue;
     const bound = boundAccounts[provider] ?? [];
     for (const accountId of plan.accountIds) {

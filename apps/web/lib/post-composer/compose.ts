@@ -2,7 +2,8 @@ import {
   COMMENT_PROVIDERS,
   IMAGE_PROVIDERS,
   SOCIAL_PROVIDERS,
-  isImageProvider,
+  providerSupportsMedia,
+  type MediaKind,
   type SocialProvider,
 } from '@/lib/contracts/providers';
 import {
@@ -138,7 +139,8 @@ export function mediaMaxBytes(contentType: MediaContentType): number {
 }
 
 export function providersForMedia(kind: ComposerMediaKind | null): readonly SocialProvider[] {
-  return kind === 'image' ? IMAGE_PROVIDERS : SOCIAL_PROVIDERS;
+  if (kind === null) return SOCIAL_PROVIDERS;
+  return SOCIAL_PROVIDERS.filter((provider) => providerSupportsMedia(provider, kind as MediaKind));
 }
 
 export function selectedProviders(
@@ -275,7 +277,7 @@ export function buildSubmission(
   }
   if (
     draft.mediaKind === 'image' &&
-    providers.some((provider) => !isImageProvider(provider))
+    providers.some((provider) => !providerSupportsMedia(provider, 'image'))
   ) {
     issues.push({
       field: 'accounts',

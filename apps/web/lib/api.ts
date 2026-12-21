@@ -372,6 +372,7 @@ export interface SlotDetailPayload {
     rumbleAccountIds: string[];
     fanvueAccountIds: string[];
     telegramAccountIds: string[];
+    wordpressAccountIds: string[];
     timezone: string;
     publishMode: 'scheduled' | 'asap';
   };

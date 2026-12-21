@@ -19,7 +19,13 @@ import {
   type UploadContentType,
   type VideoUploadContentType,
 } from '@/lib/contracts/videos';
-import { IMAGE_PROVIDERS, isImageProvider } from '@/lib/contracts/providers';
+import {
+  IMAGE_PROVIDERS,
+  isImageProvider,
+  isSocialProvider,
+  mediaKindForContentType,
+  providerSupportsMedia,
+} from '@/lib/contracts/providers';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 
 export { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload-store';
@@ -421,13 +427,27 @@ export interface ClaimedVideoUpload {
 }
 
 export function assertUploadFitsProviders(row: VideoUploadRow, providers: readonly string[]): void {
-  if (!isImageUploadContentType(row.detected_content_type ?? row.declared_content_type)) return;
-  const videoOnly = providers.filter((provider) => !isImageProvider(provider));
-  if (videoOnly.length === 0) return;
+  const contentType = row.detected_content_type ?? row.declared_content_type;
+  if (contentType === null || contentType === '') return;
+  if (isImageUploadContentType(contentType)) {
+    const videoOnly = providers.filter((provider) => !isImageProvider(provider));
+    if (videoOnly.length === 0) return;
+    throw new VideoUploadError(
+      `This upload is an image: ${videoOnly.join(', ')} publish${videoOnly.length === 1 ? 'es' : ''} video only. Images go to ${IMAGE_PROVIDERS.join(', ')}.`,
+      400,
+      'IMAGE_PROVIDER_UNSUPPORTED',
+    );
+  }
+  const mediaKind = mediaKindForContentType(contentType);
+  if (mediaKind === null) return;
+  const unsupported = providers.filter(
+    (provider) => isSocialProvider(provider) && !providerSupportsMedia(provider, mediaKind, contentType),
+  );
+  if (unsupported.length === 0) return;
   throw new VideoUploadError(
-    `This upload is an image: ${videoOnly.join(', ')} publish${videoOnly.length === 1 ? 'es' : ''} video only. Images go to ${IMAGE_PROVIDERS.join(', ')}.`,
+    `This upload is a ${mediaKind}: ${unsupported.join(', ')} cannot publish ${mediaKind} media.`,
     400,
-    'IMAGE_PROVIDER_UNSUPPORTED',
+    'MEDIA_PROVIDER_UNSUPPORTED',
   );
 }
 
