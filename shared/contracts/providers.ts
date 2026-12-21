@@ -71,15 +71,13 @@ export function isOAuthConnectProvider(value: unknown): value is OAuthConnectPro
   return typeof value === 'string' && (OAUTH_CONNECT_PROVIDERS as readonly string[]).includes(value);
 }
 
-export type ProviderMediaKind = 'image' | 'video';
-
 interface ProviderMediaCapability {
   readonly image: boolean;
   readonly video: boolean;
   readonly maxItems: number;
 }
 
-export const PROVIDER_MEDIA_CAPABILITIES = {
+const PROVIDER_MEDIA_CAPABILITIES = {
   youtube: { image: false, video: true, maxItems: 1 },
   instagram: { image: true, video: true, maxItems: 1 },
   bluesky: { image: true, video: true, maxItems: 1 },
@@ -103,9 +101,6 @@ export const IMAGE_PROVIDERS = SOCIAL_PROVIDERS.filter(
   (provider): provider is ImageProvider => PROVIDER_MEDIA_CAPABILITIES[provider].image,
 );
 
-export function providerAcceptsMediaKind(provider: SocialProvider, kind: ProviderMediaKind): boolean {
-  return PROVIDER_MEDIA_CAPABILITIES[provider][kind];
-}
 
 export function isImageProvider(value: unknown): value is ImageProvider {
   return typeof value === 'string' && (IMAGE_PROVIDERS as readonly string[]).includes(value);
