@@ -74,7 +74,7 @@ function imageCtx(): PublishExistingContext {
   const accountIds = {
     youtube: ['UC1'],
     instagram: ['ig-1'],
-    bluesky: [],
+    bluesky: ['bsky-1'],
     linkedin: [],
     threads: [],
     facebook: [],
@@ -83,6 +83,7 @@ function imageCtx(): PublishExistingContext {
     rumble: [],
     fanvue: [],
     telegram: [],
+    wordpress: [],
   } satisfies Record<Provider, string[]>;
   return {
     aiLabel: false,
@@ -97,7 +98,7 @@ function imageCtx(): PublishExistingContext {
       personaId: '33333333-3333-4333-8333-333333333333',
       publishing: {
         mode: 'asap',
-        providers: ['youtube', 'instagram'],
+        providers: ['bluesky', 'instagram'],
         accounts: undefined,
         schedule: undefined,
         pinterestBoardId: null,
@@ -136,8 +137,8 @@ describe('publishHeldMedia', () => {
     expect(error).toBeInstanceOf(PartialPublishError);
     const partial = error as PartialPublishError;
     expect(partial.publishes).toHaveLength(1);
-    expect(partial.publishes[0]?.provider).toBe('youtube');
-    expect(partial.publishes[0]?.results[0]).toMatchObject({ accountId: 'UC1', success: true });
+    expect(partial.publishes[0]?.provider).toBe('bluesky');
+    expect(partial.publishes[0]?.results[0]).toMatchObject({ accountId: 'ig-1', success: true });
     expect(partial.message).toBe('form failed');
     expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
   });
@@ -148,7 +149,7 @@ describe('publishHeldMedia', () => {
     const publishes = await publishHeldMedia(imageCtx(), null);
 
     expect(publishes).toHaveLength(2);
-    expect(publishes.map((publish) => publish.provider)).toEqual(['youtube', 'instagram']);
+    expect(publishes.map((publish) => publish.provider)).toEqual(['bluesky', 'instagram']);
   });
 
   describe('held upload retention', () => {
