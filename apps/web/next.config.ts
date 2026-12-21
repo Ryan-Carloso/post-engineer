@@ -118,6 +118,14 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
+        hostname: 'blogger.googleusercontent.com',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.bp.blogspot.com',
+      },
+      {
+        protocol: 'https',
         hostname: 'cdn.hashnode.com',
       },
       ...storageRemotePatterns(),

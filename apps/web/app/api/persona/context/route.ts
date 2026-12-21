@@ -7,6 +7,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { PERSONA_CONTEXT_MEMORY_LIMIT, PERSONA_CONTEXT_POST_LIMIT } from '@/lib/contracts/persona-memory';
 import { checkPersonaScope, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
+import { renderPersonaPersonalityMarkdown } from '@/lib/contracts/persona-personality-markdown';
 import { loadPersonaBible } from '@/lib/persona-bible-store';
 import { listMemories } from '@/lib/persona-memory-store';
 import { recentPersonaPosts } from '@/lib/persona-context-posts';
@@ -36,8 +37,8 @@ async function getHandler(request: Request): Promise<NextResponse> {
   return NextResponse.json({
     success: true,
     persona: { id: personaId, name: persona.name },
-    bible: persona.bible,
-    bibleUpdatedAt: persona.bibleUpdatedAt,
+    personalityMarkdown: renderPersonaPersonalityMarkdown(persona.bible),
+    personalityUpdatedAt: persona.bibleUpdatedAt,
     memories: memories.memories,
     recentPosts,
   });

@@ -5,19 +5,19 @@ alter table public.social_accounts
   drop constraint if exists social_accounts_provider_check;
 alter table public.social_accounts
   add constraint social_accounts_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'kick', 'hashnode'));
+  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'blogger', 'hashnode', 'kick'));
 
 alter table public.post_metrics
   drop constraint if exists post_metrics_provider_check;
 alter table public.post_metrics
   add constraint post_metrics_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'hashnode'));
+  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'blogger', 'hashnode'));
 
 alter table public.post_metrics_daily
   drop constraint if exists post_metrics_daily_provider_check;
 alter table public.post_metrics_daily
   add constraint post_metrics_daily_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'hashnode'));
+  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'blogger', 'hashnode'));
 
 create or replace function public.claim_publish_slot(
   p_slot_id uuid,
@@ -116,6 +116,7 @@ begin
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
           'wordpress_account_ids', s.wordpress_account_ids,
+          'blogger_account_ids', s.blogger_account_ids,
           'hashnode_account_ids', s.hashnode_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)
@@ -208,6 +209,7 @@ begin
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
           'wordpress_account_ids', s.wordpress_account_ids,
+          'blogger_account_ids', s.blogger_account_ids,
           'hashnode_account_ids', s.hashnode_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)

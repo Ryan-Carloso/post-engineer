@@ -8,7 +8,7 @@ function stripOuterSlashes(value: string): string {
   return result;
 }
 
-function normalizeHost(value: string | null): string | null {
+export function normalizeHost(value: string | null): string | null {
   if (value === null) return null;
   let host = value.trim().toLowerCase();
   if (host === '') return null;
@@ -308,11 +308,7 @@ export async function resolveHashnodePublication(
   const cleaned = requireHashnodePat(pat);
   const parsed = normalizePublicationReference(reference);
   if (parsed === null) {
-    throw new HashnodeError(
-      'publication_not_found',
-      'Enter a valid Hashnode publication ID or host.',
-      400,
-    );
+    throw hashNodeError('publication_not_found', 400, { detail: 'Enter a valid Hashnode publication ID or host.' });
   }
   const variables: Record<string, unknown> = 'id' in parsed ? { id: parsed.id } : { host: parsed.host };
   const data = await hashnodeGraphql(

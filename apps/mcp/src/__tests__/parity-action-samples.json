@@ -834,7 +834,7 @@
       }
     }
   ],
-  "persona_bible.get": [
+  "persona_personality.get": [
     {
       "args": {
         "action": "get",
@@ -842,7 +842,7 @@
       }
     }
   ],
-  "persona_bible.history": [
+  "persona_personality.history": [
     {
       "args": {
         "action": "history",
@@ -1018,23 +1018,17 @@
       }
     }
   ],
-  "persona_bible_write.set": [
+  "persona_personality_write.set": [
     {
       "args": {
         "action": "set",
         "persona": "11111111-1111-4111-8111-111111111111",
-        "bible": {
-          "version": 1,
-          "summary": "Ana, 29, ex-bancária que ensina finanças sem jargão.",
-          "catchphrases": [
-            "dinheiro parado é dinheiro triste"
-          ]
-        },
+        "markdown": "# Personality\n\n## Summary\n\nAna, 29, ex-bancária que ensina finanças sem jargão.\n\n## Catchphrases\n\n- dinheiro parado é dinheiro triste\n",
         "reason": "Owner asked for a warmer tone"
       }
     }
   ],
-  "persona_bible_write.propose": [
+  "persona_personality_write.propose": [
     {
       "args": {
         "action": "propose",

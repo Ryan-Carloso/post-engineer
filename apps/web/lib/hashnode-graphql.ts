@@ -281,7 +281,7 @@ function classifyHttpFailure(
   return hashNodeError('api_error', status, options);
 }
 
-function isRedirectResponse(response: Response): boolean {
+export function isRedirectResponse(response: Response): boolean {
   return (response.status >= 300 && response.status < 400) || response.type === 'opaqueredirect';
 }
 

@@ -55,6 +55,7 @@ const POST_URL_FROM_ID: Record<SocialProvider, ((postId: string) => string | nul
   telegram: null,
   wordpress: null,
   hashnode: null,
+  blogger: null,
 };
 
 function directPublishUrl(provider: PublishProvider, record: Record<string, unknown>): string | null {

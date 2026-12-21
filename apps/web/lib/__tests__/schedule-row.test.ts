@@ -20,6 +20,7 @@ function scheduleRow(overrides: Partial<ScheduleRow> = {}): ScheduleRow {
     fanvue_account_ids: [],
     telegram_account_ids: [],
     wordpress_account_ids: ['https://example.com:1'],
+    blogger_account_ids: ['blog-1'],
     hashnode_account_ids: [],
     days_of_week: null,
     start_hour: null,
@@ -36,6 +37,7 @@ describe('mapSchedule', () => {
   it('maps WordPress account ids and keeps the other schedule fields', () => {
     const mapped = mapSchedule(scheduleRow({ persona_id: 'persona-1', publish_mode: 'asap' }));
     expect(mapped.wordpressAccountIds).toEqual(['https://example.com:1']);
+    expect(mapped.bloggerAccountIds).toEqual(['blog-1']);
     expect(mapped.personaId).toBe('persona-1');
     expect(mapped.publishMode).toBe('asap');
   });

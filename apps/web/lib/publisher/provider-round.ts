@@ -311,6 +311,7 @@ function mediaSizeBytesOf(bytes: SlotMedia['bytes']): number | null {
 }
 
 function roundMediaPlan(round: ProviderRound): { kind: ProviderMediaKind | null; contentType: string; sizeBytes: number | null } {
+  if (round.slot.mediaKind === 'text') return { kind: 'text', contentType: '', sizeBytes: null };
   const contentType = round.media.contentType;
   const kind = mediaKindOf(contentType);
   return { kind, contentType, sizeBytes: mediaSizeBytesOf(round.media.bytes) };

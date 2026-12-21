@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, HashnodeError, RumbleError, ValidationError, WordpressError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, BloggerError, HashnodeError, RumbleError, ValidationError, WordpressError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
 import { classifyProviderError } from './provider-error-class';
@@ -29,20 +29,27 @@ function providerCodeOf(error: unknown): number | undefined {
 }
 
 function detailOf(error: unknown): string | undefined {
-  if (!(error instanceof WordpressError)) return undefined;
+  if (!(error instanceof WordpressError) && !(error instanceof BloggerError)) return undefined;
   return typeof error.detail === 'string' && error.detail.trim() !== '' ? error.detail : undefined;
 }
 
 function retryAfterOf(error: unknown): number | undefined {
-  if (!(error instanceof WordpressError)) return undefined;
+  if (!(error instanceof WordpressError) && !(error instanceof BloggerError)) return undefined;
   const seconds = error.retryAfterSeconds;
   return typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : undefined;
+}
+
+export interface ClassifiedUploadAccountError {
+  error: string;
+  errorCode: UploadAccountErrorCode;
+  detail?: string;
+  retryAfterSeconds?: number;
 }
 
 export function classifyUploadAccountError(
   error: unknown,
   code?: UploadAccountErrorCode,
-): { error: string; errorCode: UploadAccountErrorCode; detail?: string; retryAfterSeconds?: number } {
+): ClassifiedUploadAccountError {
   const message = messageOf(error);
   const detail = detailOf(error);
   const retryAfterSeconds = retryAfterOf(error);
@@ -116,6 +123,20 @@ function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
   return providerTypedErrorCode(error);
 }
 
+function bloggerTypedErrorCode(error: BloggerError): UploadAccountErrorCode {
+  if (error.code === 'unauthorized' || error.code === 'invalid_grant' || error.code === 'invalid_token' || error.code === 'invalid_client' || error.code === 'token_error') {
+    return 'token_expired';
+  }
+  if (error.code === 'insufficient_permissions') return 'insufficient_scopes';
+  if (error.code === 'account_suspended') return 'account_suspended';
+  if (error.code === 'rate_limited' || error.code === 'quota_exceeded') return 'upload_limit';
+  if (error.code === 'content_rejected') return 'content_rejected';
+  if (error.code === 'publish_unknown') return 'publish_unknown';
+  if (error.code === 'not_found' || error.code === 'no_blogs') return 'disconnected';
+  if (error.code === 'transient') return 'transient';
+  return 'publish_rejected';
+}
+
 const HASHNODE_ERROR_CODES: Readonly<Record<string, UploadAccountErrorCode>> = {
   unauthorized: 'token_expired',
   plan_required: 'provider_plan_required',
@@ -136,6 +157,7 @@ function hashnodeErrorCode(error: HashnodeError): UploadAccountErrorCode | null 
 
 function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof ValidationError) return 'content_rejected';
+  if (error instanceof BloggerError) return bloggerTypedErrorCode(error);
   if (error instanceof HashnodeError) return hashnodeErrorCode(error);
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';

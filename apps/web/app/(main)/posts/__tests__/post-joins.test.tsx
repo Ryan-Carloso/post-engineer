@@ -44,6 +44,7 @@ function makeSchedule(overrides: Partial<ScheduleConfig> = {}): ScheduleConfig {
     fanvueAccountIds: [],
     telegramAccountIds: [],
     wordpressAccountIds: [],
+    bloggerAccountIds: [],
     hashnodeAccountIds: [],
     daysOfWeek: [1, 2, 3],
     startHour: 9,

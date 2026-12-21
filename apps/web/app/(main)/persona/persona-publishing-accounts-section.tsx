@@ -17,7 +17,7 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
-import { useHashnodeAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useHashnodeAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
@@ -98,6 +98,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const fanvue = useFanvueAccountsQuery();
   const telegram = useTelegramAccountsQuery();
   const wordpress = useWordpressAccountsQuery();
+  const blogger = useBloggerAccountsQuery();
   const hashnode = useHashnodeAccountsQuery();
 
   const isDraft = personaId === undefined;
@@ -172,6 +173,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     if (fanvue.data !== undefined) connected.fanvue = fanvue.data.accounts.map((account) => account.providerAccountId);
     if (telegram.data !== undefined) connected.telegram = telegram.data.accounts.map((account) => account.providerAccountId);
     if (wordpress.data !== undefined) connected.wordpress = wordpress.data.accounts.map((account) => account.providerAccountId);
+    if (blogger.data !== undefined) connected.blogger = blogger.data.accounts.map((account) => account.providerAccountId);
     if (hashnode.data !== undefined) connected.hashnode = hashnode.data.accounts.map((account) => account.providerAccountId);
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
@@ -193,6 +195,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     fanvue.data,
     telegram.data,
     wordpress.data,
+    blogger.data,
     hashnode.data,
   ]);
 
@@ -370,6 +373,20 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           thumbnail={account.avatar}
           selected={selection.wordpress.includes(account.providerAccountId)}
           onSelect={() => toggle('wordpress', account.providerAccountId)}
+        />
+      ),
+    })),
+    blogger: (blogger.data === undefined ? [] : blogger.data.accounts).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`blogger:${account.providerAccountId}`}
+          type="blogger"
+          name={account.accountName ?? account.customDomain ?? account.blogUrl}
+          labelOrigin={account.accountName ? 'stored' : 'provider_id'}
+          thumbnail={account.profilePictureUrl}
+          selected={selection.blogger.includes(account.providerAccountId)}
+          onSelect={() => toggle('blogger', account.providerAccountId)}
         />
       ),
     })),

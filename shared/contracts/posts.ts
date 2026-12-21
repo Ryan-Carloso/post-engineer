@@ -45,7 +45,7 @@ export const PublishProviderFailureSchema = z.object({
 });
 
 export const SlotMediaSchema = z.object({
-  kind: z.enum(['upload', 'image']),
+  kind: z.enum(['upload', 'image', 'text']),
   url: z.string().nullable(),
   contentType: z.string().nullable(),
   uploadId: z.string().nullable().optional(),
@@ -96,6 +96,7 @@ const SlotScheduleSchema = z.object({
   fanvueAccountIds: z.array(z.string()),
   telegramAccountIds: z.array(z.string()),
   wordpressAccountIds: z.array(z.string()),
+  bloggerAccountIds: z.array(z.string()),
   hashnodeAccountIds: z.array(z.string()),
   timezone: z.string(),
   publishMode: z.enum(['scheduled', 'asap']),

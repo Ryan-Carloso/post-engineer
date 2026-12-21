@@ -166,6 +166,8 @@ describe('next.config images', () => {
       '**.fbcdn.net',
       'cdn.bsky.app',
       'media.licdn.com',
+      'blogger.googleusercontent.com',
+      '**.bp.blogspot.com',
       'cdn.hashnode.com',
     ]) {
       expect(hosts).toContain(host);

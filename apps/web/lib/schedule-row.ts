@@ -16,6 +16,7 @@ export interface ScheduleRow {
   telegram_account_ids: string[];
   wordpress_account_ids: string[] | null;
   hashnode_account_ids: string[];
+  blogger_account_ids: string[];
   days_of_week: number[] | null;
   start_hour: number | null;
   end_hour: number | null;
@@ -43,6 +44,7 @@ export interface ScheduleConfig {
   telegramAccountIds: string[];
   wordpressAccountIds: string[];
   hashnodeAccountIds: string[];
+  bloggerAccountIds: string[];
   daysOfWeek: number[];
   startHour: number | null;
   endHour: number | null;
@@ -71,6 +73,7 @@ export function mapSchedule(row: ScheduleRow): ScheduleConfig {
     telegramAccountIds: row.telegram_account_ids ?? [],
     wordpressAccountIds: Array.isArray(row.wordpress_account_ids) ? row.wordpress_account_ids : [],
     hashnodeAccountIds: Array.isArray(row.hashnode_account_ids) ? row.hashnode_account_ids : [],
+    bloggerAccountIds: row.blogger_account_ids === null || row.blogger_account_ids === undefined ? [] : row.blogger_account_ids,
     daysOfWeek: row.days_of_week ?? [],
     startHour: row.start_hour ?? null,
     endHour: row.end_hour ?? null,

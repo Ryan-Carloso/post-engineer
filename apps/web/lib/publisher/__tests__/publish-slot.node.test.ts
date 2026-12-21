@@ -792,6 +792,35 @@ describe('publishSlot', () => {
     expect(outcomes.some((outcome) => outcome.status === 'retrying')).toBe(false);
   });
 
+  it('publishes a text-only Blogger slot without downloading or claiming any media', async () => {
+    const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'blog-1', success: true, postId: 'p1', permalink: 'https://blog.example/p1' }]));
+    const slot = makeSlot({
+      title: 'Porto notes',
+      description: '<p>Hello</p>',
+      mediaKind: 'text',
+      mediaRef: null,
+      schedule: makeSchedule({ providers: ['blogger'], accountIds: { ...emptyAccountIds(), blogger: ['blog-1'] } }),
+    });
+    const { deps, store } = build(publish, { personaBoundAccounts: vi.fn(async () => ({ blogger: ['blog-1'] })) });
+    expect(await publishSlot(deps, slot)).toBe(true);
+    expect(store.openVideoUpload).not.toHaveBeenCalled();
+    expect(store.downloadStorageObject).not.toHaveBeenCalled();
+    expect(store.claimVideoUpload).not.toHaveBeenCalled();
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
+    const input = publish.mock.calls[0]![0];
+    expect(input.provider).toBe('blogger');
+    const form = input.formData;
+    expect(form.get('title')).toBe('Porto notes');
+    expect(form.get('description')).toBe('<p>Hello</p>');
+    expect(form.getAll('bloggerAccountIds')).toEqual(['blog-1']);
+    expect(form.get('video')).toBeNull();
+    expect(form.get('file')).toBeNull();
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'published',
+      media_expires_at: new Date(NOW.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+    });
+  });
+
   it('sends the slot first comment through to the publish form', async () => {
     const publish = publishedOk();
     const { deps } = build(publish);

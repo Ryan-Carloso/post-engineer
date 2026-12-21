@@ -89,6 +89,7 @@ const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {
   fanvue: 'providerAccountId',
   telegram: 'providerAccountId',
   wordpress: 'providerAccountId',
+  blogger: 'providerAccountId',
   hashnode: 'providerAccountId',
 };
 

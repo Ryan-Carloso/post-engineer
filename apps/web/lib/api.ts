@@ -374,6 +374,7 @@ export interface SlotDetailPayload {
     telegramAccountIds: string[];
     wordpressAccountIds: string[];
     hashnodeAccountIds: string[];
+    bloggerAccountIds: string[];
     timezone: string;
     publishMode: 'scheduled' | 'asap';
   };

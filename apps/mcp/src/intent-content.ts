@@ -26,12 +26,12 @@ function publishDescription(remote: boolean): string {
     `create_upload → complete_upload → publish_upload: a signed upload, video or JPEG/PNG (PUT straight to storage, never via this server; expires in 15 min), queued to publish now; publishing consumes it. ` +
     `${nowOrScheduled} answer at once with a postId due now: nothing is live yet: poll posts (action: get, postId) until it is published or failed. ` +
     'publish_upload is only for an upload just completed with create_upload; publish_existing takes any existing upload and is the only action that schedules or reaches several networks in one call. ' +
-    `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'}, with an optional thumbnailUploadId (a JPEG/PNG upload) as the YouTube custom thumbnail, to every network of its accounts in one call (images: ${IMAGE_PROVIDERS.join('/')}; every network takes video), with mode asap or scheduled (at publishAt; scheduled posts accept a promptVersionId for experiments). ` +
-    'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue, WordPress title and description; others a caption (publish_existing uses description). ' +
-    'Publishing needs an active account: the first 30 accounts are admitted at signup, and with no active access window (seats taken, revoked or ended) the call fails with BETA_ACCESS_REQUIRED and names the Discord invite. ' +
-    'publish_existing compares the title and description with the same persona\'s recent posts: a near copy still publishes, and the result carries a NEAR_DUPLICATE_COPY warning naming the similar post. ' +
-    'The publish_existing answer carries the idempotencyKey that was used: retry a timed-out call with that key and the original result is replayed instead of publishing again. ' +
-    `${nowOrScheduled} take no key, so a timed-out call is not safe to retry blindly: check posts (action: list) before publishing again. ` +
+    `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'} or text (mediaKind text, Blogger), with an optional thumbnailUploadId (JPEG/PNG upload) as the YouTube custom thumbnail, to every network of its accounts in one call (images: ${IMAGE_PROVIDERS.join('/')}; media networks take video), with mode asap or scheduled (at publishAt; scheduled posts accept a promptVersionId for experiments). ` +
+    'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue, WordPress, Blogger, Hashnode title and description; others a caption (publish_existing: description). Blogger: text only, never mixed. ' +
+    'Publishing needs an active account: the first 30 accounts are admitted at signup; without an active access window (seats taken, revoked or ended) the call fails with BETA_ACCESS_REQUIRED naming the Discord invite. ' +
+    'publish_existing compares title and description with the same persona\'s recent posts: a near copy still publishes, with a NEAR_DUPLICATE_COPY warning naming the similar post. ' +
+    'The publish_existing answer returns the idempotencyKey used: retry a timed-out call with it to replay the original result instead of publishing again. ' +
+    `${nowOrScheduled} take no key, so check posts (action: list) before retrying a timed-out call. ` +
     'A result with errorCode publish_unknown must NOT be retried: the post may be live, check the account first.'
   );
 }
@@ -45,7 +45,7 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
     'publish_video',
     actionDescription(publishDescription(remote), offeredSpecs(PUBLISH_SPECS, publishOptions), {
       publish_existing:
-        'persona, mediaKind, title, description, mode, uploadId (mediaKind upload) or imagePath (mediaKind image), and firstComment when a target network takes comments',
+        'persona, mediaKind (upload|image|text), title, description, mode, uploadId or imagePath, firstComment for comment networks',
     }),
     PUBLISH_SPECS,
     titled(DESTRUCTIVE, 'Publish a video'),

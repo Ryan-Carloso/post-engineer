@@ -35,6 +35,7 @@ const SCHEDULE = {
   fanvueAccountIds: [],
   telegramAccountIds: [],
   wordpressAccountIds: [],
+  bloggerAccountIds: [],
   hashnodeAccountIds: [],
   timezone: 'Europe/Lisbon',
   publishMode: 'scheduled' as const,

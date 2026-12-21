@@ -92,6 +92,7 @@ function imageCtx(): PublishExistingContext {
     rumble: [],
     fanvue: [],
     wordpress: [],
+    blogger: [],
     telegram: ['tg-1'],
     hashnode: [],
   } satisfies Record<Provider, string[]>;
@@ -371,5 +372,51 @@ describe('asapReplayResponse', () => {
     const response = asapReplayResponse(input, 'user-1', 'log-1', ledger);
 
     await expect(response.json()).resolves.not.toHaveProperty('warnings');
+  });
+});
+
+describe('publishHeldMedia text-only Blogger', () => {
+  function textCtx(): PublishExistingContext {
+    const ctx = imageCtx();
+    return {
+      ...ctx,
+      input: {
+        ...ctx.input,
+        media: { kind: 'text' },
+        title: 'Porto notes',
+        description: '<p>Hello</p>',
+        publishing: { ...ctx.input.publishing, mode: 'asap', schedule: undefined, providers: ['blogger'] },
+      },
+      accountIds: { ...ctx.accountIds, blogger: ['blog-1'] },
+      image: null,
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockBuildExistingMediaForm.mockImplementation(() => new FormData());
+  });
+
+  it('publishes a text-only post with no media and the static text/plain content type', async () => {
+    const publishes = await publishHeldMedia(textCtx(), null);
+
+    expect(publishes).toHaveLength(1);
+    expect(publishes[0]?.provider).toBe('blogger');
+    expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
+    const call = mockBuildExistingMediaForm.mock.calls[0] as unknown[];
+    expect(call[0]).toBe('blogger');
+    expect(call[2]).toBeNull();
+    expect(call[3]).toBe('text/plain');
+    expect(call[5]).toBeNull();
+  });
+
+  it('returns mediaKind text from the ASAP response', async () => {
+    const response = await publishExistingMediaAsap(textCtx(), null);
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      mode: 'asap',
+      mediaKind: 'text',
+      publishes: [{ provider: 'blogger', success: true }],
+    });
   });
 });

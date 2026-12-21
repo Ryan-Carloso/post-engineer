@@ -169,6 +169,47 @@ export class RumbleError extends Error {
   }
 }
 
+export type BloggerErrorCode =
+  | 'unauthorized'
+  | 'invalid_grant'
+  | 'invalid_token'
+  | 'invalid_client'
+  | 'insufficient_permissions'
+  | 'account_suspended'
+  | 'rate_limited'
+  | 'quota_exceeded'
+  | 'content_rejected'
+  | 'publish_unknown'
+  | 'not_found'
+  | 'no_blogs'
+  | 'transient'
+  | 'api_error'
+  | 'redirect_blocked'
+  | 'token_error';
+
+export class BloggerError extends Error {
+  readonly code: BloggerErrorCode;
+  readonly status: number;
+  readonly statusCode: number;
+  readonly retryAfterSeconds?: number;
+  readonly detail?: string;
+
+  constructor(
+    code: BloggerErrorCode,
+    message: string,
+    statusCode: number,
+    options?: { retryAfterSeconds?: number; detail?: string },
+  ) {
+    super(message);
+    this.name = 'BloggerError';
+    this.code = code;
+    this.status = statusCode;
+    this.statusCode = statusCode;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
+    this.detail = options?.detail;
+  }
+}
+
 export class NetworkError extends Error {
   constructor(message: string, public networkDetails?: Record<string, unknown>) {
     super(message);

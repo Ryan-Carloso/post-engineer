@@ -387,7 +387,7 @@ async function verifyMedia(
       uploadRow = await loadReadyVideoUpload(createSupabaseVideoUploadStore(), userId, input.media.uploadId, new Date());
       assertUploadFitsProviders(uploadRow, input.publishing.providers);
       await assertUploadNotScheduled(supabase, userId, input.media.uploadId);
-    } else {
+    } else if (input.media.kind !== 'text') {
       return rejectInvalidRequest([inlineImageRetiredIssue()]);
     }
     if (input.thumbnailUploadId !== undefined) {

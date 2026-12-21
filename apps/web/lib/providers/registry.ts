@@ -127,6 +127,19 @@ export interface WordpressAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface BloggerAccountData {
+  provider: 'blogger';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  blogUrl: string;
+  customDomain?: string | null;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface FanvueAccountData {
   provider: 'fanvue';
   recordId: string;
@@ -151,7 +164,8 @@ export interface HashnodeAccountData {
   status?: AccountSyncStatus;
 }
 
-export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | RumbleAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | WordpressAccountData | HashnodeAccountData;
+export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | RumbleAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | WordpressAccountData
+  | BloggerAccountData | HashnodeAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -377,6 +391,29 @@ const kickDef: ProviderDef<true> = {
   },
 };
 
+const bloggerDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const blogUrl = asOptionalString(metadata.blogUrl);
+    if (blogUrl === undefined || blogUrl === '') {
+      throw new Error('Blogger account is missing verified blog metadata. Reconnect the blog.');
+    }
+    const customDomain = asOptionalString(metadata.customDomain);
+    return {
+      provider: 'blogger',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      blogUrl,
+      customDomain: customDomain === undefined ? null : customDomain,
+      profilePictureUrl: asOptionalString(metadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const telegramDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -452,7 +489,8 @@ const hashnodeDef: ProviderDef<false> = {
   },
 };
 
-export const PROVIDER_REGISTRY = { youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef, threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef, rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef, wordpress: wordpressDef, hashnode: hashnodeDef } satisfies Record<AccountProvider, ProviderDef>;
+export const PROVIDER_REGISTRY = { youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef, threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef, rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef, wordpress: wordpressDef,
+  blogger: bloggerDef, hashnode: hashnodeDef } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {
   [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true

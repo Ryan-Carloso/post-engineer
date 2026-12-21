@@ -59,6 +59,7 @@ const mockQueries = vi.hoisted(() => ({
   fanvue: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   telegram: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   wordpress: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
+  blogger: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   hashnode: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
 }));
 
@@ -84,6 +85,7 @@ vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: () => mockQueries.rumble,
   useTelegramAccountsQuery: () => mockQueries.telegram,
   useWordpressAccountsQuery: () => mockQueries.wordpress,
+  useBloggerAccountsQuery: () => mockQueries.blogger,
   useHashnodeAccountsQuery: () => mockQueries.hashnode,
 }));
 
@@ -160,6 +162,7 @@ function setConnectedAccounts() {
   mockQueries.rumble = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.fanvue = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.wordpress = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
+  mockQueries.blogger = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.hashnode = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
 }
 
