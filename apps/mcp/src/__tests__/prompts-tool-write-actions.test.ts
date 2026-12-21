@@ -437,8 +437,7 @@ describe('prompts write actions', () => {
             wordpress: [], blogger: [],
             devto: [],
             ghost: [],
-
-
+            mastodon: [],
           },
         },
       ],

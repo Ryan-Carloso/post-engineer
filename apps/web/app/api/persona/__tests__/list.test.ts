@@ -88,6 +88,7 @@ const EMPTY_BINDING = {
   wordpress: [],
   blogger: [],
   devto: [],
+  mastodon: [],
 };
 
 function mockSupabase(

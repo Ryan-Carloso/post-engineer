@@ -13,12 +13,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import {
-  VideoUploadError,
-  assertUploadFitsProviders,
-  createSupabaseVideoUploadStore,
-  type VideoUploadRow,
-} from '@/lib/videos/signed-upload';
+import { VideoUploadError, assertUploadFitsProviders, createSupabaseVideoUploadStore, type VideoUploadRow } from '@/lib/videos/signed-upload';
 import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import { readySlotRows, rollbackSlotInsert } from './slot-media';
@@ -27,37 +22,21 @@ import { checkPromptVersion } from '@/lib/prompt-version-check';
 import { insertScheduleRow } from './schedule-row';
 import { resolvePublishAccounts } from './resolve-accounts';
 import { invalid } from './validation-issues';
-import {
-  asapReplayResponse,
-  asapScopeKey,
-  claimAsapLedger,
-  hasGrantedAccounts,
-  publishExistingMediaAsap,
-  releaseAsapLedger,
-  type AsapLedger,
-} from './asap';
+import { asapReplayResponse, asapScopeKey, claimAsapLedger, hasGrantedAccounts, publishExistingMediaAsap, releaseAsapLedger, type AsapLedger } from './asap';
 import { replayAsapQueue, scheduleAsapQueue } from './asap-queue';
 import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlots } from '@/lib/native/seed-wiring';
 import type { PublishExistingContext } from './context';
-import {
-  checkPublishExistingSemantics,
-  inlineImageRetiredIssue,
-  parsePublishExistingBody,
-  type ImageContentType,
-} from './schema';
-import {
-  ExistingMediaError,
-  loadReadyVideoUpload,
-} from './media-resolve';
+import { checkPublishExistingSemantics, inlineImageRetiredIssue, parsePublishExistingBody, type ImageContentType } from './schema';
+import { ExistingMediaError, loadReadyVideoUpload } from './media-resolve';
 import { replaySchedule, toSlotSummaries } from './replay';
 import { resolvePublishAtSlot } from './schedule-slot';
 import { verifyThumbnailUpload } from './thumbnail-media';
 import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
-import { publishExistingContextFailureAsync } from './plan-validation';
+import { publishExistingContextFailureWithAccounts } from './plan-validation';
 import { resolvePublishAiLabel, wordpressConstraintFailure } from './preflight';
 import { publishExistingPlanOrClaimFailure } from './experiment-claim';
 
@@ -168,12 +147,16 @@ async function publishExistingContextPlanFailure(
   ledger: AsapLedger | null,
 ): Promise<NextResponse | null> {
   try {
-    const failure = await publishExistingContextFailureAsync(supabase, ctx);
-    if (failure !== null && ledger !== null) await releaseAsapLedger(ledger, 'publish plan validation failed');
+    const failure = await publishExistingContextFailureWithAccounts(supabase, ctx);
+    if (failure !== null && ledger !== null) await releaseAsapLedger(ledger, 'plan validation failed');
     return failure;
   } catch (error) {
-    if (ledger !== null) await releaseAsapLedger(ledger, error);
-    throw error;
+    logger.error('[publish-existing] plan validation failed', error, { userId: ctx.userId, logId: ctx.logId });
+    if (ledger !== null) await releaseAsapLedger(ledger, 'plan validation failed');
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route: ROUTE,
+      code: ERROR_CODES.INTERNAL_ERROR,
+    });
   }
 }
 
@@ -290,7 +273,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (!aiLabelResult.ok) return aiLabelResult.response;
   const aiLabel = aiLabelResult.aiLabel;
 
-  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
+  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, publishKey: idem.scheduleId, ...verified, logId, startTime };
   const contextPlanFailure = await publishExistingContextPlanFailure(supabase, ctx, ledger);
   if (contextPlanFailure !== null) return contextPlanFailure;
   if (input.publishing.mode === 'scheduled') {

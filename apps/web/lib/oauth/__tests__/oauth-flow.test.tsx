@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.mocked(openOAuthPopup).mockReset();
   vi.mocked(openOAuthPopup).mockReturnValue(null);
   vi.mocked(waitForOAuthPopup).mockReset();
-  vi.mocked(waitForOAuthPopup).mockResolvedValue(undefined);
+  vi.mocked(waitForOAuthPopup).mockResolvedValue({ type: 'oauth:success' });
 });
 
 afterEach(() => {

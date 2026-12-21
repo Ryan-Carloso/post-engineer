@@ -1,8 +1,4 @@
-import {
-  DIRECT_CONNECT_PROVIDERS,
-  OAUTH_CONNECT_PROVIDERS,
-  SOCIAL_PROVIDERS,
-} from '@/lib/contracts/providers';
+import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import type { DocPage } from '../types';
 
 export const integrationsGuide: DocPage = {
@@ -18,7 +14,7 @@ export const integrationsGuide: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        en: 'Post Engineer publishes to sixteen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot; Blogger publishes text posts, and Ghost and Dev.to publish articles from a text description and an image.',
+        en: 'Post Engineer publishes to seventeen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot; Blogger publishes text posts, and Ghost and Dev.to publish articles from a text description and an image.',
       },
     },
     { kind: 'heading', level: 2, text: { en: 'Networks' } },

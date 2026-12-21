@@ -31,6 +31,7 @@ export const ScheduleRowSchema = z.object({
   wordpress_account_ids: z.array(z.string()),
   blogger_account_ids: z.array(z.string()),
   devto_account_ids: z.array(z.string()),
+  mastodon_account_ids: z.array(z.string()),
   days_of_week: z.array(z.number()).nullable(),
   start_hour: z.number().nullable(),
   end_hour: z.number().nullable(),

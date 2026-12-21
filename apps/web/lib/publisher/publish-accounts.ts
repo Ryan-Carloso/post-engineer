@@ -3,18 +3,13 @@ import { runNativeEvents } from '@/lib/publisher/native-events';
 import { indexOutcomes, outcomeKey } from '@/lib/publisher/outcomes';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
+import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import type { PublishContentInput, PublishContentResult } from '@/lib/upload/publish-content';
 import { slotPublishScopeKey } from '@/lib/upload/ledger-contract';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
-import {
-  maxAttemptsOf,
-  providerOrder,
-  runProviderRound,
-  URL_INGEST_PROVIDERS,
-  type ProviderRound,
-} from '@/lib/publisher/provider-round';
+import { maxAttemptsOf, providerOrder, runProviderRound, URL_INGEST_PROVIDERS, type ProviderRound } from '@/lib/publisher/provider-round';
 
 export { URL_INGEST_PROVIDERS };
 
@@ -74,6 +69,7 @@ export interface PublishAccountsInput {
   renewLedger?: RenewLedger;
   accountLimits?: Readonly<Record<string, AccountPublishLimits>>;
   track?: (event: string, properties: Record<string, unknown>) => void;
+  mastodonLimits?: MastodonTextLimitsByAccount;
 }
 
 export interface NativeUploadTarget {
@@ -182,6 +178,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     ...(input.syncAlarm === undefined ? {} : { syncAlarm: input.syncAlarm }),
     ...(input.renewLedger === undefined ? {} : { renewLedger: input.renewLedger }),
     ...(input.track === undefined ? {} : { track: input.track }),
+    ...(input.mastodonLimits === undefined ? {} : { mastodonLimits: input.mastodonLimits }),
     ...(input.accountLimits === undefined ? {} : { accountLimits: input.accountLimits }),
   };
 

@@ -31,6 +31,7 @@ export function scheduleAccountColumns(
     ghost_account_ids: idsFor(accountIds, 'ghost'),
     wordpress_account_ids: idsFor(accountIds, 'wordpress'),
     blogger_account_ids: idsFor(accountIds, 'blogger'),
+    mastodon_account_ids: idsFor(accountIds, 'mastodon'),
     devto_account_ids: idsFor(accountIds, 'devto'),
   };
 }

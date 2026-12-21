@@ -2,13 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, TumblrAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, DevtoAccountData } from '@/lib/providers/registry';
-import type {
-  AccountResponse,
-  AccountData,
-  InstagramAccountResponse,
-  InstagramAccountData,
-} from '@/lib/types';
+import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, TumblrAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, MastodonAccountData, DevtoAccountData } from '@/lib/providers/registry';
+import type { AccountResponse, AccountData, InstagramAccountResponse, InstagramAccountData } from '@/lib/types';
 import { logger } from '@/lib/logger';
 import { TIMEOUT_CONFIG } from '@/lib/timeout';
 import { HttpStatusError } from '@/lib/errors';
@@ -114,6 +109,7 @@ const selectGhostAccounts = selectProviderAccounts<GhostAccountData>('ghost');
 const selectWordpressAccounts = selectProviderAccounts<WordpressAccountData>('wordpress');
 const selectBloggerAccounts = selectProviderAccounts<BloggerAccountData>('blogger');
 const selectDevtoAccounts = selectProviderAccounts<DevtoAccountData>('devto');
+const selectMastodonAccounts = selectProviderAccounts<MastodonAccountData>('mastodon');
 export function useYouTubeAccountsQuery(): UseQueryResult<AccountResponse, Error> {
   return useSocialAccountsQuery(selectYouTubeAccounts);
 }
@@ -170,4 +166,8 @@ export function useBloggerAccountsQuery(): UseQueryResult<ProviderAccountsRespon
 
 export function useDevtoAccountsQuery(): UseQueryResult<ProviderAccountsResponse<DevtoAccountData>, Error> {
   return useSocialAccountsQuery(selectDevtoAccounts);
+}
+
+export function useMastodonAccountsQuery(): UseQueryResult<ProviderAccountsResponse<MastodonAccountData>, Error> {
+  return useSocialAccountsQuery(selectMastodonAccounts);
 }

@@ -32,6 +32,7 @@ describe('publish_video description', () => {
   it.each(['stdio', 'http'] as const)('lists the image networks and leaves YouTube out of them (%s)', async (transport) => {
     const description = await publishVideoDescription(transport);
     expect(description).toContain('images: instagram/bluesky/linkedin/threads/facebook/pinterest/telegram/tumblr/ghost/wordpress/devto only; Ghost/Dev.to images only, Blogger text only');
+    expect(description).toContain('images: instagram/bluesky/linkedin/threads/facebook/pinterest/telegram/tumblr/ghost/wordpress/mastodon only; Ghost images only, Blogger text only, YouTube and the other networks take video');
     expect(description).not.toContain('Short');
   });
 });

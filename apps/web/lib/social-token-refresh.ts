@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { SocialTokenPayload } from '@/lib/social-accounts';
-import {
-  TOKEN_REFRESH_PROVIDERS,
-  type SocialProvider,
-  type TokenRefreshProvider,
-} from '@/lib/contracts/providers';
+import { TOKEN_REFRESH_PROVIDERS, type SocialProvider, type TokenRefreshProvider } from '@/lib/contracts/providers';
 
 export { TOKEN_REFRESH_PROVIDERS, type TokenRefreshProvider };
 
@@ -29,6 +25,7 @@ const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   blogger: BLOGGER_TOKEN_REFRESH_WINDOW_MS,
   devto: TOKEN_REFRESH_WINDOW_MS,
   ghost: TOKEN_REFRESH_WINDOW_MS,
+  mastodon: TOKEN_REFRESH_WINDOW_MS,
 };
 
 export function tokenRefreshWindowMs(provider: string | null | undefined): number {

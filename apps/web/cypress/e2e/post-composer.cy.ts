@@ -13,7 +13,7 @@ const BOUND_ACCOUNTS = {
   tumblr: [], ghost: [],
   wordpress: [],
   blogger: [],
-  devto: [],
+  devto: [], mastodon: [],
 };
 
 const ACCOUNTS = {

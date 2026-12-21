@@ -57,6 +57,7 @@ export function isUnauthorizedError(error: unknown): boolean {
   if (isNamedCode(error, 'WordpressError', 'invalid_credential')) return true;
   if (error instanceof BloggerError && (error.code === 'unauthorized' || error.code === 'invalid_grant' || error.code === 'invalid_token')) return true;
   if (isNamedCode(error, 'DevtoError', 'invalid_credentials')) return true;
+  if (isNamedCode(error, 'MastodonError', 'unauthorized')) return true;
   return error instanceof Error && /^unauthorized$/i.test(error.message.trim());
 }
 

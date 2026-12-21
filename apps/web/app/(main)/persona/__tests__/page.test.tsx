@@ -55,6 +55,8 @@ vi.mock('@/lib/social-accounts-queries', () => {
     useGhostAccountsQuery: vi.fn(empty),
     useWordpressAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
 
+    useMastodonAccountsQuery: vi.fn(empty),
+    
   };
 });
 

@@ -94,6 +94,12 @@
     "POST /api/bluesky-connect": {
       "kind": "web-only"
     },
+    "POST /api/mastodon-connect/start": {
+      "kind": "web-only"
+    },
+    "GET /api/mastodon-connect/callback": {
+      "kind": "oauth-redirect"
+    },
     "POST /api/ghost-connect": {
       "kind": "web-only"
     },

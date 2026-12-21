@@ -10,38 +10,17 @@ import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
 import { TUMBLR_TEXT_MAX_CHARS } from '@/lib/tumblr';
 import { THREADS_TEXT_MAX_CHARS } from '@/lib/threads';
 import { truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
+import { mastodonTextFits, type MastodonTextLimits } from '@/lib/mastodon-text';
+import { AccountNotBoundError, PublishPlanError, fieldForPlanError } from '@/lib/publisher/publish-errors';
 import type { PublishSchedule } from '@/lib/publisher/types';
+
+export { AccountNotBoundError, PublishPlanError, fieldForPlanError };
 
 const YOUTUBE_TITLE_MAX_CHARS = 100;
 const INSTAGRAM_CAPTION_MAX_CHARS = 2200;
 const LINKEDIN_CAPTION_MAX_CHARS = 3000;
 const FANVUE_TITLE_MAX_CHARS = 100;
 const FANVUE_DESCRIPTION_MAX_CHARS = 800;
-
-export class PublishPlanError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'PublishPlanError';
-  }
-}
-
-export class AccountNotBoundError extends PublishPlanError {
-  constructor(message: string) {
-    super(message);
-    this.name = 'AccountNotBoundError';
-  }
-}
-
-export function fieldForPlanError(message: string): string {
-  if (message.includes('description')) return 'description';
-  if (message.includes('tag')) return 'tags';
-  if (message.includes('board')) return 'publishing.pinterestBoardId';
-  if (message.includes('account')) return 'publishing.accounts';
-  if (message.includes('provider')) return 'publishing.providers';
-  if (message.includes('title')) return 'title';
-  if (message.includes('media')) return 'media';
-  return 'publishing';
-}
 
 type PlanField = [name: string, value: string];
 
@@ -63,6 +42,7 @@ interface PlanContext {
   schedule: PublishSchedule;
   accountIds: string[];
   youtube: YoutubePublishOptions;
+  mastodonLimits: Record<string, MastodonTextLimits>;
   media: PublishPlanMedia | null;
   accountLimits: Readonly<Record<string, AccountPublishLimits>>;
 }
@@ -293,6 +273,22 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
       ensure(ctx.title.trim() !== '', 'devto publish requires a non-empty title');
     },
   },
+  mastodon: {
+    fields: (ctx) => [['caption', ctx.copy]],
+    validate: (ctx) => {
+      validateAccounts('mastodon', ctx);
+      for (const accountId of ctx.accountIds) {
+        const limits = ctx.mastodonLimits[accountId];
+        if (limits === undefined) {
+          throw new PublishPlanError(`mastodon publish limits are unavailable for account ${accountId}`);
+        }
+        ensure(
+          mastodonTextFits(ctx.copy, limits),
+          `mastodon publish description exceeds the ${limits.maxCharacters}-character limit for account ${accountId}`,
+        );
+      }
+    },
+  },
 };
 
 export function buildProviderPlan(
@@ -303,6 +299,7 @@ export function buildProviderPlan(
   onlyAccounts: readonly string[] | null = null,
   youtube: PublishPlanOptions = {},
   media: PublishMediaChoice | null = null,
+  mastodonLimits: Record<string, MastodonTextLimits> = {},
 ): ProviderPlan {
   const copy = description.trim();
   if (copy === '') throw new PublishPlanError('slot has no video description: the agent must send one');
@@ -315,6 +312,7 @@ export function buildProviderPlan(
     schedule,
     accountIds,
     youtube: youtubePublishOptions(title, youtube.tags, youtube.privacy),
+    mastodonLimits,
     media: youtube.media ?? media,
     accountLimits: youtube.accountLimits ?? {},
   };
@@ -330,20 +328,21 @@ export function buildProviderPlan(
   };
 }
 
-export function validatePublishPlan(
+export function validateProviderBindings(
   schedule: PublishSchedule,
   title: string,
   description: string,
   boundAccounts: Record<string, string[]> | null,
   youtube: PublishPlanOptions = {},
   media: PublishMediaChoice | null = null,
+  mastodonLimits: Record<string, MastodonTextLimits> = {},
 ): void {
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
   for (const provider of schedule.providers) {
     if (!(SOCIAL_PROVIDERS as readonly string[]).includes(provider)) {
       throw new PublishPlanError(`unsupported publish provider: ${provider}`);
     }
-    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube, media);
+    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube, media, mastodonLimits);
     if (boundAccounts === null) continue;
     const bound = boundAccounts[provider] ?? [];
     for (const accountId of plan.accountIds) {
@@ -357,6 +356,17 @@ export function validatePublishPlan(
   }
 }
 
+export function validatePublishPlan(
+  schedule: PublishSchedule,
+  title: string,
+  description: string,
+  boundAccounts: Record<string, string[]> | null,
+  youtube: PublishPlanOptions = {},
+  media: PublishMediaChoice | null = null,
+  mastodonLimits: Record<string, MastodonTextLimits> = {},
+): void {
+  validateProviderBindings(schedule, title, description, boundAccounts, youtube, media, mastodonLimits);
+}
 
 export async function loadPlanAccountLimits(
   supabase: SupabaseClient,
@@ -365,7 +375,7 @@ export async function loadPlanAccountLimits(
 ): Promise<Record<string, AccountPublishLimits>> {
   const limits: Record<string, AccountPublishLimits> = {};
   for (const provider of schedule.providers) {
-    if (!isSocialProvider(provider)) continue;
+    if (!isSocialProvider(provider) || provider === 'mastodon') continue;
     const ids = schedule.accountIds[provider];
     if (ids === undefined || ids === null || ids.length === 0) continue;
     const loaded = await loadAccountPublishLimits({ supabase, userId, provider, accountIds: ids });

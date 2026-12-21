@@ -4,7 +4,7 @@ import type { UploadContentResult } from '@/lib/types';
 
 type StoreState = ReturnType<typeof useUploadStore.getState>;
 const emptyState: Partial<StoreState> = {
-  selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], devto: [] },
+  selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [] },
   mode: 'youtube',
   file: null,
   title: '',
@@ -111,8 +111,8 @@ describe('useUploadStore setters', () => {
       pinterest: [],
       '3speak': [],
       rumble: [],
-      fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], devto: [],
-
+      fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [],
+      
     });
 
     useUploadStore.getState().clearSelectedAccounts();
@@ -126,8 +126,8 @@ describe('useUploadStore setters', () => {
       pinterest: [],
       '3speak': [],
       rumble: [],
-      fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], devto: [],
-
+      fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [],
+      
     });
   });
 

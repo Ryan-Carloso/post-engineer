@@ -15,6 +15,7 @@ import {
   InstagramAccountsSection,
   KickAccountsSection,
   LinkedinAccountsSection,
+  MastodonAccountsSection,
   PinterestAccountsSection,
   RumbleAccountsSection,
   TelegramAccountsSection,
@@ -52,6 +53,7 @@ export default function AccountsPage(): ReactNode {
           <WordpressAccountsSection />
           <BloggerAccountsSection />
           <DevtoAccountsSection />
+          <MastodonAccountsSection />
         </main>
       </DeferredLoading>
     </AccountsFrame>

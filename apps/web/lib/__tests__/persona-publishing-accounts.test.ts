@@ -109,6 +109,7 @@ describe('getPersonaDefaultAccounts', () => {
       wordpress: [],
       blogger: [],
       devto: [],
+      mastodon: [],
     });
   });
 
@@ -292,6 +293,7 @@ describe('emptyPersonaDefaultAccounts', () => {
       wordpress: [],
       blogger: [],
       devto: [],
+      mastodon: [],
     });
   });
 });

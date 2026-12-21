@@ -42,6 +42,7 @@ export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
       wordpressAccountIds: schedule.wordpressAccountIds,
       bloggerAccountIds: schedule.bloggerAccountIds,
       devtoAccountIds: schedule.devtoAccountIds,
+      mastodonAccountIds: schedule.mastodonAccountIds,
       timezone: schedule.timezone,
       publishMode: schedule.publishMode,
     },

@@ -62,6 +62,7 @@ const BINDING: PersonaDefaultAccounts = {
   wordpress: [],
   blogger: [],
   devto: [],
+  mastodon: [],
 };
 
 describe('savePersonaBinding', () => {

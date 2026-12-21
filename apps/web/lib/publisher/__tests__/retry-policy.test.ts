@@ -86,10 +86,10 @@ describe('decidePublishRetry', () => {
     });
   });
 
-  it('clamps a provider Retry-After to one day and ignores a negative one', () => {
+  it('clamps a provider Retry-After to the cap and ignores a negative one', () => {
     expect(decidePublishRetry('transient', 1, 365 * 24 * 60 * 60)).toMatchObject({
       action: 'backoff',
-      delaySeconds: 24 * 60 * 60,
+      delaySeconds: 25 * 60 * 60,
     });
     expect(decidePublishRetry('transient', 1, 3600)).toMatchObject({ delaySeconds: 3600 });
     expect(decidePublishRetry('transient', 1, -5)).toMatchObject({ delaySeconds: 30 });
@@ -132,6 +132,21 @@ describe('decidePublishRetry', () => {
     });
   });
 
+  it('treats an unavailable Mastodon endpoint as a terminal failure that needs the user', () => {
+    expect(failureDisposition('endpoint_unavailable')).toEqual({
+      code: 'endpoint_unavailable',
+      requiresUser: true,
+      retry: 'none',
+    });
+    expect(decidePublishRetry('endpoint_unavailable', 1)).toEqual({
+      action: 'fail',
+      delaySeconds: null,
+      code: 'endpoint_unavailable',
+      requiresUser: true,
+      exhausted: false,
+    });
+  });
+
   it('honors a longer Retry-After on a retryable failure and never shortens the computed delay', () => {
     expect(decidePublishRetry('upload_limit', 1, 8 * 60 * 60)).toMatchObject({
       action: 'later',
@@ -145,6 +160,28 @@ describe('decidePublishRetry', () => {
       code: 'transient',
     });
     expect(decidePublishRetry('transient', 1, 5).delaySeconds).toBe(30);
+  });
+
+  it('waits for the Retry-After delay on an upload limit, capped and never less than the scheduled backoff', () => {
+    expect(decidePublishRetry('upload_limit', 1, 25 * 60 * 60)).toMatchObject({
+      action: 'later',
+      delaySeconds: 25 * 60 * 60,
+      code: 'upload_limit',
+    });
+    expect(decidePublishRetry('upload_limit', 2, 30000)).toMatchObject({
+      action: 'later',
+      delaySeconds: 19 * 60 * 60,
+    });
+    expect(decidePublishRetry('upload_limit', 3, 30000)).toMatchObject({
+      action: 'fail',
+      code: 'upload_limit',
+      exhausted: true,
+    });
+    expect(decidePublishRetry('transient', 1, 30000)).toMatchObject({
+      action: 'backoff',
+      delaySeconds: 30000,
+      code: 'transient',
+    });
   });
 
   it('does not retry an unknown rejection, and still treats a missing code as transient', () => {

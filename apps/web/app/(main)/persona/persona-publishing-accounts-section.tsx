@@ -17,7 +17,7 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
-import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useMastodonAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
@@ -117,6 +117,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const wordpress = useWordpressAccountsQuery();
   const blogger = useBloggerAccountsQuery();
   const devto = useDevtoAccountsQuery();
+  const mastodon = useMastodonAccountsQuery();
 
   const isDraft = personaId === undefined;
   const draftSelection = usePersonaStore((s) => s.publishingAccounts);
@@ -193,33 +194,12 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       ghost: ghost.data?.accounts.map((account) => account.providerAccountId),
       wordpress: wordpress.data?.accounts.map((account) => account.providerAccountId),
       blogger: blogger.data?.accounts.map((account) => account.providerAccountId),
+      mastodon: mastodon.data?.accounts.map((account) => account.providerAccountId),
       devto: devto.data?.accounts.map((account) => account.providerAccountId),
     });
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
-  }, [
-    isDraft,
-    loading,
-    loadError,
-    draftSelection,
-    setDraftSelection,
-    youtube.data,
-    instagram.data,
-    bluesky.data,
-    linkedin.data,
-    threads.data,
-    facebook.data,
-    pinterest.data,
-    threespeak.data,
-    rumble.data,
-    fanvue.data,
-    telegram.data,
-    tumblr.data,
-    ghost.data,
-    wordpress.data,
-    blogger.data,
-    devto.data,
-  ]);
+  }, [isDraft, loading, loadError, draftSelection, setDraftSelection, youtube.data, instagram.data, bluesky.data, linkedin.data, threads.data, facebook.data, pinterest.data, threespeak.data, rumble.data, fanvue.data, telegram.data, tumblr.data, ghost.data, wordpress.data, blogger.data, mastodon.data, devto.data]);
 
   const toggle = (provider: PublishingProvider, id: string) => {
     const current = draftSelection[provider];
@@ -421,6 +401,20 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           thumbnail={account.profilePictureUrl}
           selected={selection.devto.includes(account.providerAccountId)}
           onSelect={() => toggle('devto', account.providerAccountId)}
+        />
+      ),
+    })),
+    mastodon: (mastodon.data === undefined ? [] : mastodon.data.accounts).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`mastodon:${account.providerAccountId}`}
+          type="mastodon"
+          name={account.displayName ?? account.acct}
+          handle={`@${account.acct}`}
+          thumbnail={account.avatar ?? undefined}
+          selected={selection.mastodon.includes(account.providerAccountId)}
+          onSelect={() => toggle('mastodon', account.providerAccountId)}
         />
       ),
     })),

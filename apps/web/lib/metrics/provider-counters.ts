@@ -178,6 +178,9 @@ export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
   async devto() {
     return { views: null, likes: null, comments: null, saves: null };
   },
+  async mastodon() {
+    return { views: null, likes: null, comments: null, saves: null };
+  },
 };
 
 export async function fetchProviderCounters(

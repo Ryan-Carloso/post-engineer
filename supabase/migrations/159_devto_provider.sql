@@ -5,19 +5,19 @@ alter table public.social_accounts
   drop constraint if exists social_accounts_provider_check;
 alter table public.social_accounts
   add constraint social_accounts_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'devto', 'kick'));
+  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'mastodon', 'devto', 'kick'));
 
 alter table public.post_metrics
   drop constraint if exists post_metrics_provider_check;
 alter table public.post_metrics
   add constraint post_metrics_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'devto'));
+  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'mastodon', 'devto'));
 
 alter table public.post_metrics_daily
   drop constraint if exists post_metrics_daily_provider_check;
 alter table public.post_metrics_daily
   add constraint post_metrics_daily_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'devto'));
+  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'ghost', 'wordpress', 'blogger', 'mastodon', 'devto'));
 
 create or replace function public.claim_publish_slot(
   p_slot_id uuid,
@@ -119,6 +119,7 @@ begin
           'ghost_account_ids', s.ghost_account_ids,
           'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
+          'mastodon_account_ids', s.mastodon_account_ids,
           'devto_account_ids', s.devto_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)
@@ -214,6 +215,7 @@ begin
           'ghost_account_ids', s.ghost_account_ids,
           'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
+          'mastodon_account_ids', s.mastodon_account_ids,
           'devto_account_ids', s.devto_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)

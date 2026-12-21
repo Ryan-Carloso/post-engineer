@@ -1,5 +1,6 @@
+import type { PublishSlot, PublishSchedule } from '@/lib/publisher/types';
+import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-account-limits';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
-import type { PublishSchedule, PublishSlot } from '@/lib/publisher/types';
 import type { MediaFile } from '@/lib/storage/media-file';
 
 export interface VideoUploadRecord {
@@ -31,6 +32,7 @@ export interface PublisherStore {
   claimNextSlot(now: Date, leaseSeconds: number): Promise<PublishSlot | null>;
   expireInactiveReadySlots(now: Date): Promise<ExpiredSlot[]>;
   personaBoundAccounts(personaId: string): Promise<Record<string, string[]>>;
+  mastodonTextLimits?(userId: string | null, accountIds: readonly string[]): Promise<MastodonTextLimitsByAccount>;
   accountPublishLimits?(
     userId: string,
     schedule: Pick<PublishSchedule, 'providers' | 'accountIds'>,

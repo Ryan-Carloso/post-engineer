@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { PostEngineerClient } from './client.js';
-import { ACCOUNT_PROVIDERS, isOAuthConnectProvider, type DirectConnectProvider } from './contracts/providers.js';
+import { ACCOUNT_PROVIDERS, isOAuthConnectProvider, isWebOnlyConnectProvider, type DirectConnectProvider, type WebOnlyConnectProvider } from './contracts/providers.js';
 import { getErrorMessage } from './errors.js';
 
 function connectGuidance(provider: string): string {
@@ -34,10 +34,24 @@ const DIRECT_CONNECT_INSTRUCTIONS: Record<DirectConnectProvider, string> = {
   devto: `Dev.to connects with a personal API key, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Dev.to, and paste the API key generated in Dev.to Settings → Extensions there — the credential is stored encrypted and never passes through this conversation.`,
 };
 
+const WEB_ONLY_CONNECT_INSTRUCTIONS: Record<WebOnlyConnectProvider, string> = {
+  mastodon: `Mastodon connects per instance through a browser OAuth flow, and this tool never accepts an instance host or credentials. Open ${ACCOUNTS_PAGE}, choose Mastodon, enter your instance host (for example mastodon.social), and authorize Post Engineer there — the app is registered on that instance and the token is stored encrypted.`,
+};
+
 export async function handleConnectAccount(
   client: PostEngineerClient,
   args: ConnectAccountArgs
 ): Promise<{ content: { type: 'text'; text: string }[]; isError?: boolean }> {
+  if (isWebOnlyConnectProvider(args.provider)) {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `${WEB_ONLY_CONNECT_INSTRUCTIONS[args.provider]}\n\nOnce the account is connected, verify with accounts (action: list).`,
+        },
+      ],
+    };
+  }
   if (!isOAuthConnectProvider(args.provider)) {
     return {
       content: [

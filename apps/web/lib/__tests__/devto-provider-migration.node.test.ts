@@ -75,7 +75,7 @@ describe('supabase/migrations/159_devto_provider.sql', () => {
     expect(dropAt).toBeLessThan(addAt);
   });
 
-  it('keeps tumblr, ghost, wordpress, blogger and kick and adds devto to the social accounts check', () => {
+  it('keeps tumblr, ghost, wordpress, blogger, mastodon and kick and adds devto to the social accounts check', () => {
     expect(checkProviders('social_accounts_provider_check')).toEqual([
       'youtube',
       'instagram',
@@ -92,6 +92,7 @@ describe('supabase/migrations/159_devto_provider.sql', () => {
       'ghost',
       'wordpress',
       'blogger',
+      'mastodon',
       'devto',
       'kick',
     ]);
@@ -103,7 +104,7 @@ describe('supabase/migrations/159_devto_provider.sql', () => {
       const providers = checkProviders(constraint);
       expect(providers).toContain('devto');
       expect(providers).not.toContain('kick');
-      expect(providers).toHaveLength(16);
+      expect(providers).toHaveLength(17);
     },
   );
 
@@ -113,6 +114,7 @@ describe('supabase/migrations/159_devto_provider.sql', () => {
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'ghost'::text");
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'wordpress'::text");
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'blogger'::text");
+    expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'mastodon'::text");
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'devto'::text");
     expect(snapshot.tables.post_metrics?.constraints.post_metrics_provider_check).toContain("'devto'::text");
     expect(snapshot.tables.post_metrics_daily?.constraints.post_metrics_daily_provider_check).toContain("'devto'::text");

@@ -336,6 +336,7 @@
                 "ghost",
                 "wordpress",
                 "blogger",
+                "mastodon",
                 "devto"
               ]
             }
@@ -2869,6 +2870,12 @@
                               "type": "string"
                             }
                           },
+                          "mastodon_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "devto_account_ids": {
                             "type": "array",
                             "items": {
@@ -4670,6 +4677,7 @@
                         "ghost",
                         "wordpress",
                         "blogger",
+                        "mastodon",
                         "devto"
                       ]
                     },
@@ -4835,6 +4843,7 @@
                       "ghost",
                       "wordpress",
                       "blogger",
+                      "mastodon",
                       "devto"
                     ]
                   },

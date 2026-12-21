@@ -20,14 +20,26 @@ export interface OAuthPopupDiagnostics {
 export class OAuthError extends Error {
   readonly code: OAuthErrorCode;
   readonly detail?: string;
+  readonly providerCode?: string;
   readonly diagnostics?: OAuthPopupDiagnostics;
 
-  constructor(code: OAuthErrorCode, detail?: string, diagnostics?: OAuthPopupDiagnostics) {
+  constructor(
+    code: OAuthErrorCode,
+    detail?: string,
+    providerCodeOrDiagnostics?: string | OAuthPopupDiagnostics,
+    diagnostics?: OAuthPopupDiagnostics,
+  ) {
     super(code);
     this.name = 'OAuthError';
     this.code = code;
     this.detail = detail;
-    this.diagnostics = diagnostics;
+    if (typeof providerCodeOrDiagnostics === 'string') {
+      this.providerCode = providerCodeOrDiagnostics;
+      this.diagnostics = diagnostics;
+    } else {
+      this.providerCode = undefined;
+      this.diagnostics = providerCodeOrDiagnostics ?? diagnostics;
+    }
   }
 }
 
@@ -79,6 +91,7 @@ export interface OAuthPopupMessage {
   error?: string;
   code?: string;
   account?: unknown;
+  [key: string]: unknown;
 }
 
 export const OAUTH_POPUP_RESULT_STORAGE_KEY = 'post-engineer.oauth-popup-result';
@@ -113,7 +126,9 @@ interface StoredOAuthPopupResult {
   payload?: OAuthPopupMessage | null;
 }
 
-type OAuthPopupOutcome = { ok: true } | { ok: false; error?: string };
+type OAuthPopupOutcome =
+  | { ok: true; payload: OAuthPopupMessage }
+  | { ok: false; error?: string; providerCode?: string };
 
 const CLOSED_POLL_MS = 250;
 const CLOSED_GRACE_MS = 2000;
@@ -131,8 +146,8 @@ export function waitForOAuthPopup(
     flowId?: string | null;
     onSuccess?: (payload: OAuthPopupMessage) => void;
   }
-): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
+): Promise<OAuthPopupMessage> {
+  return new Promise<OAuthPopupMessage>((resolve, reject) => {
     let settled = false;
     let closedAt: number | null = null;
     const startedAt = Date.now();
@@ -167,8 +182,8 @@ export function waitForOAuthPopup(
       settled = true;
       cleanup();
       popup.close();
-      if (outcome.ok) resolve();
-      else reject(new OAuthError('oauth-failed', outcome.error, diagnostics(snapshot ?? readMirror())));
+      if (outcome.ok) resolve(outcome.payload);
+      else reject(new OAuthError('oauth-failed', outcome.error, outcome.providerCode, diagnostics(snapshot ?? readMirror())));
     }
 
     function handlePayload(message: OAuthPopupMessage | null, snapshot?: MirrorSnapshot): void {
@@ -177,10 +192,10 @@ export function waitForOAuthPopup(
         try {
           if (!settled) options.onSuccess?.(message);
         } finally {
-          settle({ ok: true }, snapshot);
+          settle({ ok: true, payload: message }, snapshot);
         }
       } else if (message.type === options.errorType) {
-        settle({ ok: false, error: message.error }, snapshot);
+        settle({ ok: false, error: message.error, providerCode: message.code }, snapshot);
       }
     }
 

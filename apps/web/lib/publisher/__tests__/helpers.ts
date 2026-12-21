@@ -6,7 +6,7 @@ import type { PublishSchedule, PublishSlot } from '@/lib/publisher/types';
 export const NOW = new Date('2026-11-27T12:00:00.000Z');
 export const USER_ID = 'user-1';
 export const SLOT_ID = 'slot-1';
-export const UPLOAD_ID = 'upload-1';
+export const UPLOAD_ID = '00000000-0000-4000-8000-0000000000a1';
 export const PERSONA_ID = 'persona-1';
 
 export function emptyAccountIds(): Record<SocialProvider, string[]> {

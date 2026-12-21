@@ -293,6 +293,65 @@ describe('failOutcome', () => {
     failOutcome(item, 'failed token=SECRET123', 'transient', NOW);
     expect(item.error).toBe('failed token=[redacted]');
   });
+
+  it('scrubs the provider detail and replaces or clears it on every failure', () => {
+    const item = outcome({ attempts: 1 });
+    failOutcome(item, 'rate limited', 'upload_limit', NOW, 'HTTP 429 Bearer abc123 token=sekrit', 120);
+    expect(item.detail).toBe('HTTP 429 Bearer [redacted] token=[redacted]');
+    expect(item.retryAfterSeconds).toBe(120);
+    failOutcome(item, 'rate limited', 'upload_limit', NOW, undefined, undefined);
+    expect(item).not.toHaveProperty('detail');
+    expect(item).not.toHaveProperty('retryAfterSeconds');
+    failOutcome(item, 'rate limited', 'upload_limit', NOW, '   ', -1);
+    expect(item).not.toHaveProperty('detail');
+    expect(item).not.toHaveProperty('retryAfterSeconds');
+  });
+
+  it('caps Retry-After at 24h on an upload limit without shortening the scheduled delay', () => {
+    const item = outcome({ attempts: 1 });
+    failOutcome(item, 'rate limited', 'upload_limit', NOW, undefined, 30 * 60 * 60);
+    expect(item.retryAt).toBe('2026-11-28T13:00:00.000Z');
+    expect(item.retryAfterSeconds).toBe(30 * 60 * 60);
+    const exhausted = outcome({ attempts: 3 });
+    failOutcome(exhausted, 'rate limited', 'upload_limit', NOW, undefined, 3600);
+    expect(exhausted).toMatchObject({ status: 'failed', code: 'upload_limit' });
+    expect(exhausted).not.toHaveProperty('retryAfterSeconds');
+  });
+
+  it('endpoint_unavailable is terminal, needs the user and has no user notice', () => {
+    const item = outcome({ attempts: 1 });
+    failOutcome(item, 'the instance returned HTML', 'endpoint_unavailable', NOW, 'HTTP 200 text/html');
+    expect(item).toMatchObject({
+      status: 'failed',
+      code: 'endpoint_unavailable',
+      requiresUser: true,
+      retryAt: null,
+    });
+    expect(item.notice).toContain('did not publish');
+    expect(item).not.toHaveProperty('nextEventAt');
+    expect(item).not.toHaveProperty('retryAfterSeconds');
+    expect(item.detail).toBe('HTTP 200 text/html');
+  });
+
+  it('an unknown publish at the wait cap drops the pending remote and Retry-After', () => {
+    const item = outcome({
+      attempts: 1,
+      inProgressWaitSeconds: 1860,
+      pendingRemote: { id: 'c1', checks: 1, firstCheckAt: NOW.toISOString() },
+      retryAfterSeconds: 60,
+    });
+    failOutcome(item, 'still publishing', 'publish_in_progress', NOW);
+    expect(item).toMatchObject({ status: 'failed', code: 'publish_unknown', requiresUser: true });
+    expect(item).not.toHaveProperty('pendingRemote');
+    expect(item).not.toHaveProperty('retryAfterSeconds');
+  });
+
+  it('publish clears the detail and Retry-After of an earlier failure', () => {
+    const item = outcome({ detail: 'old', retryAfterSeconds: 60 });
+    publishOutcome(item, { videoUrl: 'https://mastodon.example/@u/1' });
+    expect(item).not.toHaveProperty('detail');
+    expect(item).not.toHaveProperty('retryAfterSeconds');
+  });
 });
 
 describe('nextEventAt stamping for retry waits', () => {
@@ -316,7 +375,7 @@ describe('nextEventAt stamping for retry waits', () => {
     failOutcome(item, 'uploadLimitExceeded', 'upload_limit', NOW);
     const at = dispatchAtOf({
       status: 'publishing',
-      slotAt: '2026-11-28T12:00:00.000Z',
+      slotAt: '2026-11-28T13:00:00.000Z',
       publishNotBefore: item.retryAt,
       outcomes: [item],
     });

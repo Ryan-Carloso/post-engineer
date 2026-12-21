@@ -37,8 +37,7 @@ const DEFAULTS = {
   wordpress: [], blogger: [],
   devto: [],
   ghost: [],
-
-
+  mastodon: [],
 };
 
 function fakeClient(overrides: Record<string, unknown> = {}): PostEngineerClient {
@@ -214,8 +213,7 @@ describe('posts get images', () => {
       wordpressAccountIds: [], bloggerAccountIds: [],
       devtoAccountIds: [],
       ghostAccountIds: [],
-
-
+      mastodonAccountIds: [],
       timezone: 'UTC',
       publishMode: 'scheduled',
     },

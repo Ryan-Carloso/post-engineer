@@ -1,9 +1,4 @@
-import {
-  MAX_PUBLISH_ATTEMPTS,
-  MAX_RETRY_AFTER_SECONDS,
-  PUBLISH_RETRY_DELAY_SECONDS,
-  UPLOAD_LIMIT_RETRY_DELAY_SECONDS,
-} from '@/lib/publisher/constants';
+import { MAX_PUBLISH_ATTEMPTS, MAX_RETRY_AFTER_SECONDS, PUBLISH_RETRY_DELAY_SECONDS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
 
 const USER_CODES: readonly string[] = [
   'email_not_verified',
@@ -27,7 +22,9 @@ export function failureDisposition(errorCode: string | null): FailureDisposition
   const code = errorCode === null ? '' : errorCode.trim();
   if (code === 'upload_limit') return { code, requiresUser: false, retry: 'later' };
   if (code === 'content_rejected') return { code, requiresUser: true, retry: 'none' };
-  if (USER_CODES.includes(code) || code === 'publish_unknown') return { code, requiresUser: true, retry: 'none' };
+  if (USER_CODES.includes(code) || code === 'publish_unknown' || code === 'endpoint_unavailable') {
+    return { code, requiresUser: true, retry: 'none' };
+  }
   if (code === 'publish_rejected' || code === 'publish_in_progress' || code === 'retries_exhausted') {
     return { code, requiresUser: false, retry: 'none' };
   }
@@ -63,7 +60,7 @@ function retryDelay(
   if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
     return delay;
   }
-  return Math.max(delay, Math.min(Math.ceil(retryAfterSeconds), 24 * 60 * 60));
+  return Math.max(delay, Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS));
 }
 
 export function decidePublishRetry(
@@ -89,9 +86,9 @@ export function decidePublishRetry(
   return {
     action: disposition.retry === 'later' ? 'later' : 'backoff',
     delaySeconds: delay,
-    code: disposition.code,
     requiresUser: false,
     exhausted: false,
+    code: disposition.code,
   };
 }
 

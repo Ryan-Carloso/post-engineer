@@ -1,5 +1,6 @@
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
+import { mastodonHandle } from '@/lib/mastodon-text';
 import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
@@ -19,6 +20,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   ghost: 'Ghost',
   wordpress: 'WordPress',
   blogger: 'Blogger',
+  mastodon: 'Mastodon',
   devto: 'Dev.to',
 };
 
@@ -38,6 +40,7 @@ export function scheduleAccountIds(schedule: Partial<Record<ScheduleAccountIdKey
   }
   return ids;
 }
+
 
 export interface AccountOption {
   id: string;
@@ -128,6 +131,10 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
       provider: 'devto',
       label: account.username === undefined ? account.accountName ?? account.providerAccountId : formatSocialHandle(account.username),
     };
+  },
+  mastodon: (account) => {
+    if (account.provider !== 'mastodon') throw new Error(`accountOption: mastodon builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'mastodon', label: mastodonHandle(account.acct, account.instance) };
   },
 };
 

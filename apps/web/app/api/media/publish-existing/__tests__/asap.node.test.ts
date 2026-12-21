@@ -98,6 +98,7 @@ function imageCtx(): PublishExistingContext {
     wordpress: [],
     blogger: [],
     devto: [],
+    mastodon: [],
   } satisfies Record<Provider, string[]>;
   return {
     aiLabel: false,
@@ -132,6 +133,7 @@ function imageCtx(): PublishExistingContext {
     image: { buffer: Buffer.from([9]), contentType: 'image/jpeg' },
     thumbnailRow: null,
     thumbnail: null,
+    publishKey: 'held-media-key',
     logId: 'log-1',
     startTime: Date.now(),
   };
@@ -155,6 +157,51 @@ describe('publishHeldMedia', () => {
     expect(partial.publishes[0]?.results[0]).toMatchObject({ accountId: 'tg-1', success: true });
     expect(partial.message).toBe('form failed');
     expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the ledger when plan validation throws before publishing', async () => {
+    const ctx = imageCtx();
+    const chain: Record<string, unknown> = {};
+    for (const method of ['select', 'eq', 'in']) chain[method] = () => chain;
+    chain.then = (resolve: (value: unknown) => unknown) =>
+      Promise.resolve({ data: null, error: { message: 'db down' } }).then(resolve);
+    const mastodonCtx: PublishExistingContext = {
+      ...ctx,
+      supabase: { from: () => chain } as never,
+      input: { ...ctx.input, publishing: { ...ctx.input.publishing, providers: ['mastodon'] } },
+      accountIds: { ...ctx.accountIds, mastodon: ['md-1'] },
+    };
+    const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
+    const ledger = {
+      client: {
+        rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
+          rpcCalls.push({ fn, args });
+          return { data: true, error: null };
+        }),
+      },
+      partitions: new Map([
+        [
+          'mastodon',
+          {
+            scopeKey: 'direct:existing:abc',
+            provider: 'mastodon',
+            granted: [{ accountId: 'md-1', claimToken: 'tok-1' }],
+            replayed: [],
+            waiting: [],
+            unknown: [],
+            formData: new FormData(),
+          },
+        ],
+      ]),
+    } as never;
+
+    await expect(publishHeldMedia(mastodonCtx, ledger)).rejects.toThrow(
+      'Failed to load Mastodon account limits: db down',
+    );
+    expect(mockDispatchPublish).not.toHaveBeenCalled();
+    expect(rpcCalls).toHaveLength(1);
+    expect(rpcCalls[0]?.fn).toBe('record_publish_ledger');
+    expect(rpcCalls[0]?.args.p_status).toBe('failed');
   });
 
   it('releases granted ledger claims when the held-media plan validation throws', async () => {

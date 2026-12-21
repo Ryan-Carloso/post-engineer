@@ -51,3 +51,24 @@ export interface FanvueAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface MastodonAccountData {
+  provider: 'mastodon';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  instance: string;
+  acct: string;
+  displayName?: string;
+  avatar?: string;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
+export interface TumblrAccountData {
+  provider: 'tumblr'; recordId: string; providerAccountId: string;
+  accountName: string | null; blogIdentifier: string; blogName: string;
+  blogTitle?: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
+}

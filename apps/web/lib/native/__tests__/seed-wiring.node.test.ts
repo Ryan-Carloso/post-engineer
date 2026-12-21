@@ -69,6 +69,13 @@ describe('the native seed store', () => {
     expect(target?.slot.mediaStored).toBe(false);
   });
 
+  it('reports a legacy storage-path media_ref as not stored without trusting a matching upload row', async () => {
+    const { db } = harness(slotRow({ media_ref: 'review-demo/1.mp4' }), { id: 'review-demo/1.mp4', status: 'ready' });
+    const target = await createNativeSeedStore(db.client as never).readTarget(SLOT_ID);
+
+    expect(target?.slot.mediaStored).toBe(false);
+  });
+
   it('returns null for a slot that is gone', async () => {
     const { db } = harness(slotRow({ id: uuid(9) }));
 

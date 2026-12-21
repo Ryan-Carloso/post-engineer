@@ -18,7 +18,7 @@ import {
   type OAuthProvider,
   type SocialProvider,
 } from '@/lib/providers/registry';
-import { META_PROVIDERS, QUICK_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
+import { META_PROVIDERS, QUICK_CONNECT_PROVIDERS, isWebOnlyConnectProvider } from '@/lib/contracts/providers';
 import { MetaNotice } from '@/components/ui/meta-notice';
 import type { AccountSyncStatus } from '@/lib/types';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
@@ -27,6 +27,7 @@ import { useWordpressConnect } from '@/lib/use-wordpress-connect';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
 import { INPUT_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import { GhostSetupGuide, ghostConnectErrorKey } from '@/components/ghost-setup-guide';
@@ -51,6 +52,7 @@ function isMetaProvider(provider: SocialProvider): boolean {
 }
 
 function providerHintKey(provider: SocialProvider): TranslationKey {
+  if (isWebOnlyConnectProvider(provider)) return 'onboarding.step2WebOnlyHint';
   if (isMetaProvider(provider)) return 'onboarding.step2AskHint';
   return isOAuthProvider(provider) ? 'onboarding.step2OAuthHint' : 'onboarding.step2KeyHint';
 }
@@ -177,7 +179,16 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
     (account) => account.provider === provider && account.status !== 'error',
   );
   let connectView: ReactNode;
-  if (isMetaProvider(provider)) {
+  if (isWebOnlyConnectProvider(provider)) {
+    connectView = (
+      <div className="grid gap-3 rounded-xl border border-hairline bg-surface p-4 text-sm text-muted-text">
+        <p>{t('onboarding.step2WebOnlyNotice')}</p>
+        <Link href="/accounts" className="font-semibold text-ink underline underline-offset-2">
+          {t('onboarding.step2WebOnlyLink')}
+        </Link>
+      </div>
+    );
+  } else if (isMetaProvider(provider)) {
     connectView = (
       <MetaNotice message={t('onboarding.step2MetaNotice')} linkLabel={t('onboarding.step2MetaLink')} />
     );
@@ -268,15 +279,10 @@ async function credentialErrorKey(
   provider: CredentialProvider,
   chatKind: TelegramChatKind,
 ): Promise<TranslationKey> {
-  if (provider === 'telegram') {
+  if (provider === 'telegram' || provider === 'ghost') {
     const body: unknown = await response.json().catch(() => null);
     const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
-    return telegramConnectErrorKey(code, chatKind);
-  }
-  if (provider === 'ghost') {
-    const body: unknown = await response.json().catch(() => null);
-    const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
-    return ghostConnectErrorKey(code);
+    return provider === 'telegram' ? telegramConnectErrorKey(code, chatKind) : ghostConnectErrorKey(code);
   }
   const config = CREDENTIAL_CONFIG[provider];
   if (config.credentialRejectedKey) {

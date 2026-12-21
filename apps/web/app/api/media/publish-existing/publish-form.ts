@@ -15,6 +15,7 @@ export interface ExistingMediaFormFields {
   accountIds: string[];
   aiLabel: boolean;
   firstComment: string | null;
+  publishKey?: string;
 }
 
 function fileName(contentType: string): string {
@@ -50,7 +51,10 @@ function appendMedia(
     return;
   }
   formData.append(mediaFieldName(provider), file);
+  formData.append(provider === 'instagram' || provider === 'mastodon' ? 'file' : 'video', file);
 }
+
+
 
 function youtubeForm(fields: ExistingMediaFormFields, file: File | null, thumbnail: YoutubeThumbnail | null): FormData {
   if (file === null) throw new Error('media is required to publish to youtube');
@@ -115,6 +119,7 @@ function genericForm(
     }
   }
   for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS[provider], accountId);
+  if (provider === 'mastodon' && fields.publishKey !== undefined) formData.append('publishKey', fields.publishKey);
   return formData;
 }
 

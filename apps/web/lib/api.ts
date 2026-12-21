@@ -13,19 +13,7 @@ import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import type { PublishLink } from '@/lib/publish-links';
 import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
 import type { PublishProviderFailure, PublishUserNotice } from '@/lib/publish-user-notice';
-import {
-  narrowDailyMetrics,
-  narrowLiveCounts,
-  narrowPostMetrics,
-  narrowPostPrompt,
-  narrowPostScript,
-  narrowSlotFields,
-  type PostDailyMetric,
-  type PostMetricsWindow,
-  type PostPromptFacts,
-  type PostScriptFacts,
-  type SlotMedia,
-} from './slot-detail';
+import { narrowDailyMetrics, narrowLiveCounts, narrowPostMetrics, narrowPostPrompt, narrowPostScript, narrowSlotFields, type PostDailyMetric, type PostMetricsWindow, type PostPromptFacts, type PostScriptFacts, type SlotMedia } from './slot-detail';
 import { parseJsonBody, throwForBadResponse } from './api-response';
 import type { PersonaRecord } from './persona-record';
 import type { LiveCountView } from '@/lib/contracts/metrics';
@@ -356,8 +344,7 @@ export interface SlotDetailPayload {
     retryNotice?: string | null;
     dispatch?: { scheduled: boolean; nativeYouTubeAt: string | null };
   };
-  schedule: {
-    id: string;
+  schedule: Omit<ScheduleConfig, 'personaId' | 'daysOfWeek' | 'startHour' | 'endHour' | 'postsPerDay' | 'active'> & {
     personaId: string;
     providers: string[];
     youtubeAccountIds: string[]; instagramAccountIds: string[]; linkedinAccountIds: string[];
@@ -366,6 +353,7 @@ export interface SlotDetailPayload {
     rumbleAccountIds: string[]; fanvueAccountIds: string[]; telegramAccountIds: string[];
     tumblrAccountIds: string[]; ghostAccountIds: string[]; wordpressAccountIds: string[];
     bloggerAccountIds: string[];
+    mastodonAccountIds: string[];
     devtoAccountIds: string[];
     timezone: string;
     publishMode: 'scheduled' | 'asap';

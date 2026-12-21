@@ -4,18 +4,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadPlanAccountLimits } from '@/lib/publisher/plan';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
+import { loadMastodonTextLimits } from '@/lib/publisher/mastodon-account-limits';
 import { retainSlotMedia } from '@/lib/publisher/retain-slot-media';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import { redactCredentialFragments } from '@/lib/scrub';
 import { mediaKey, readMedia, removeMedia } from '@/lib/storage/media-store';
 import { headR2Object } from '@/lib/storage/r2-objects';
 import { createVideoUploadStorage, signStoredObjectReadUrl } from '@/lib/videos/upload-storage';
-import {
-  StorageNotFoundError,
-  type ExpiredSlot,
-  type PublisherStore,
-  type VideoUploadRecord,
-} from '@/lib/publisher/store-types';
+import { StorageNotFoundError, type ExpiredSlot, type PublisherStore, type VideoUploadRecord } from '@/lib/publisher/store-types';
 import { isRecord, optionalString, parseClaimedSlot } from '@/lib/publisher/types';
 
 export class PublisherStoreError extends Error {
@@ -105,6 +101,10 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
         (bound[row.provider] ??= []).push(row.provider_account_id);
       }
       return bound;
+    },
+
+    async mastodonTextLimits(userId, accountIds) {
+      return loadMastodonTextLimits(supabase, userId, accountIds);
     },
 
     async accountPublishLimits(userId, schedule) {

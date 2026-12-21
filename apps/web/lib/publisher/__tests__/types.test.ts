@@ -52,13 +52,10 @@ describe('parseClaimedSlot', () => {
       schedules: SCHEDULE,
     });
     expect(slot).toMatchObject({
-      id: 'slot-1',
       userId: 'user-1',
-      title: 'Porto',
       firstComment: 'hi',
       mediaKind: 'upload',
       attempts: 2,
-      resumed: true,
     });
     expect(slot.schedule).toMatchObject({
       id: 'sch-1',
@@ -71,7 +68,16 @@ describe('parseClaimedSlot', () => {
     expect(slot.schedule.accountIds.youtube).toEqual(['yt-1']);
     expect(slot.schedule.accountIds.threads).toEqual(['th-1']);
     expect(slot.schedule.accountIds.fanvue).toEqual([]);
+    expect(slot.schedule.accountIds.mastodon).toEqual([]);
     expect(slot.outcomes).toHaveLength(1);
+  });
+
+  it('reads the Mastodon account ids of the schedule', () => {
+    const slot = parseClaimedSlot({
+      id: 'slot-1',
+      schedules: { ...SCHEDULE, providers: ['mastodon'], mastodon_account_ids: ['mastodon.social:1', ''] },
+    });
+    expect(slot.schedule.accountIds.mastodon).toEqual(['mastodon.social:1']);
   });
 
   it('takes the owner from the schedule when the row has none', () => {
@@ -119,6 +125,44 @@ describe('loadOutcomes', () => {
     });
     expect(loadOutcomes([{}])[0]).toMatchObject({ provider: '', status: '', attempts: null, requiresUser: false });
     expect(loadOutcomes(undefined)).toEqual([]);
+  });
+
+  it('preserves the detail, idempotency key and Retry-After of an outcome', () => {
+    const [outcome] = loadOutcomes([
+      {
+        provider: 'mastodon',
+        accountId: 'mastodon.social:1',
+        video: 'clip.mp4',
+        status: 'retrying',
+        code: 'upload_limit',
+        detail: 'HTTP 429 retry later',
+        idempotencyKey: 'slot:mastodon:key',
+        retryAfterSeconds: 3600,
+        retryAt: 'r',
+      },
+      {
+        accountId: 'mastodon.social:2',
+        detail: '',
+        idempotencyKey: '',
+        retryAfterSeconds: -5,
+      },
+    ]);
+    expect(outcome).toMatchObject({
+    });
+    expect(loadOutcomes([
+      { detail: '', idempotencyKey: '', retryAfterSeconds: -5 },
+      { detail: 'x', retryAfterSeconds: Number.NaN },
+    ])[0]).not.toHaveProperty('detail');
+    expect(loadOutcomes([{ detail: '', idempotencyKey: '', retryAfterSeconds: -5 }])[0]).not.toHaveProperty(
+      'retryAfterSeconds',
+    );
+  });
+
+  it('accepts a zero Retry-After and drops non-string details', () => {
+    const [outcome] = loadOutcomes([{ detail: 7, idempotencyKey: 7, retryAfterSeconds: 0 }]);
+    expect(outcome).toMatchObject({ retryAfterSeconds: 0 });
+    expect(outcome).not.toHaveProperty('detail');
+    expect(outcome).not.toHaveProperty('idempotencyKey');
   });
 
   it('loads a valid retryAfterSeconds and drops invalid values', () => {

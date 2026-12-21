@@ -82,14 +82,7 @@ import { logger } from '@/lib/logger';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import {
-  VideoUploadError,
-  assertUploadFitsProviders,
-  claimUploadForPublish,
-  createSupabaseVideoUploadStore,
-  type VideoUploadContentType,
-  type VideoUploadRow,
-} from '@/lib/videos/signed-upload';
+import { VideoUploadError, assertUploadFitsProviders, claimUploadForPublish, createSupabaseVideoUploadStore, type VideoUploadContentType, type VideoUploadRow } from '@/lib/videos/signed-upload';
 import { dispatchPublish } from '@/lib/videos/publish-uploaded';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { putR2Object } from '@/lib/storage/r2-objects';
@@ -146,6 +139,8 @@ interface FakeConfig {
   liveUploadSlotsError?: unknown;
   ledgerClaims?: Record<string, Record<string, unknown>>;
   ledgerClaimError?: unknown;
+  socialErrorAt?: number;
+  socialError?: unknown;
   accountLimitsErrorAt?: number;
   accountLimitsError?: unknown;
 }
@@ -170,13 +165,17 @@ function scalarRead(table: string, config: FakeConfig, scheduleInsertAttempts: n
 
 function resolveSocialAccountsRead(
   config: FakeConfig,
-  state: { accountLimitsReads: number },
+  state: { socialLimitReads: number; accountLimitsReads: number },
   selectedColumns: string[] | null,
 ): { data: unknown; error: unknown } {
   if (!selectedColumns?.includes('account_metadata')) {
     return { data: config.socialRows ?? [], error: null };
   }
+  state.socialLimitReads += 1;
   state.accountLimitsReads += 1;
+  if (state.socialLimitReads === config.socialErrorAt) {
+    return { data: null, error: config.socialError ?? { message: 'social accounts read failed' } };
+  }
   if (state.accountLimitsReads === config.accountLimitsErrorAt) {
     return { data: null, error: config.accountLimitsError };
   }
@@ -192,7 +191,7 @@ function fakeSupabase(config: FakeConfig = {}) {
   const removedPaths: string[] = [];
   const uploadedPaths: string[] = [];
   let scheduleInsertAttempts = 0;
-  const socialReadState = { accountLimitsReads: 0 };
+  const socialReadState = { socialLimitReads: 0, accountLimitsReads: 0 };
   const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
   const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
     rpcCalls.push({ fn, args });
@@ -1860,12 +1859,35 @@ describe('POST /api/media/publish-existing', () => {
       vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
       mockUploadStore({ uploadRow: uploadRow() });
 
-      await expect(POST(jsonRequest(asapUploadBody()))).rejects.toThrow(
-        'Failed to load youtube account limits: limits down',
-      );
+      const response = await POST(jsonRequest(asapUploadBody()));
+      expect(response.status).toBe(500);
       const records = client.__rpcCalls.filter((call) => call.fn === 'record_publish_ledger');
       expect(records).toHaveLength(2);
       expect(records.every((call) => call.args.p_status === 'failed')).toBe(true);
+    });
+
+    it('answers 500 and releases the ledger when loading Mastodon account limits throws', async () => {
+      const client = fakeSupabase({
+        socialRows: [{ provider: 'mastodon', provider_account_id: 'mastodon.social:1', account_metadata: {} }],
+        socialErrorAt: 2,
+        socialError: { message: 'db down' },
+      });
+      vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+      mockUploadStore({ uploadRow: uploadRow() });
+
+      const response = await POST(jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Ready video',
+        description: 'Edited outside.',
+        publishing: { mode: 'asap', providers: ['mastodon'], accounts: { mastodon: ['mastodon.social:1'] } },
+        idempotencyKey: 'asap-key-1',
+      }));
+      expect(response.status).toBe(500);
+      expect((await response.json()).code).toBe('INTERNAL_ERROR');
+      const records = client.__rpcCalls.filter((call) => call.fn === 'record_publish_ledger');
+      expect(records).toHaveLength(1);
+      expect(records[0]?.args).toMatchObject({ p_status: 'failed' });
+      expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
     });
 
     it('releases a provider\'s claims as failed when its handler throws', async () => {

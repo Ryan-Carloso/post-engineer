@@ -46,6 +46,17 @@ export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: st
     return form;
   }
   appendPlanMedia(form, plan, media);
+  if (URL_INGEST_PROVIDERS.has(plan.provider) && media.storageRef !== undefined) {
+    form.append('storedMediaPath', media.storageRef.path);
+    form.append('storedMediaBucket', media.storageRef.bucket);
+    form.append('storedMediaKind', media.contentType.startsWith('video/') ? 'video' : 'image');
+  } else {
+    if (media.bytes === null) {
+      throw new Error(`media bytes are required to publish to ${plan.provider}`);
+    }
+    const fileField = plan.provider === 'instagram' || plan.provider === 'mastodon' ? 'file' : 'video';
+    form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
+  }
   if (plan.provider === 'youtube' && thumbnail !== null) {
     if (thumbnail.bytes === null) {
       throw new Error('thumbnail bytes are required to publish to youtube');

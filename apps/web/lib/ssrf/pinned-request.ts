@@ -80,11 +80,13 @@ export function requestPinned(
   addresses: readonly string[],
   options: PinnedRequestOptions,
 ): Promise<Response> {
-  const signal = options.signal;
-  if (signal?.aborted) return Promise.reject(abortError(signal));
   const parsed = new URL(url);
   const transport = parsed.protocol === 'https:' ? https : http;
   const method = options.method ?? 'GET';
+  const signal = options.signal;
+  if (signal?.aborted === true) {
+    return Promise.reject(abortError(signal));
+  }
   let bodyBytes: Buffer | null = null;
   if (options.body !== undefined) {
     bodyBytes = typeof options.body === 'string' ? Buffer.from(options.body, 'utf8') : Buffer.from(options.body);
