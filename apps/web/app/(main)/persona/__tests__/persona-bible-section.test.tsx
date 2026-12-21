@@ -148,7 +148,7 @@ describe('PersonaBibleSection', () => {
     expect(markdown().maxLength).toBe(-1);
     fireEvent.change(markdown(), { target: { value: `## Summary\n\n${'é'.repeat(40000)}\n` } });
     fireEvent.click(screen.getByTestId('persona-bible-save'));
-    expect(await screen.findByText(/markdown: at most 65536 bytes/)).toBeInTheDocument();
+    expect(await screen.findByText(/markdown: at most 16384 bytes/)).toBeInTheDocument();
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
   });
 
