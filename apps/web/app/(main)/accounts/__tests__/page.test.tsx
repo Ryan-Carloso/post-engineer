@@ -302,7 +302,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
     vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
     rerender(<AccountsPage />);
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(14);
     expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
   });
 
@@ -327,7 +327,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(14);
   });
 
 
