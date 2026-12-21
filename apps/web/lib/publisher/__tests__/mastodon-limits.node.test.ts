@@ -222,11 +222,11 @@ describe('validateMastodonMediaLimitsForAccounts', () => {
     const small: MastodonLimitsByAccount = { a1: limits({ videoSizeLimit: 1024 }) };
     expect(() =>
       validateMastodonMediaLimitsForAccounts(accounts, small, { contentType: 'video/mp4', sizeBytes: 2048 }),
-    ).toThrow(/accepts video files up to 0 MB/);
+    ).toThrow(/This Mastodon instance accepts video files up to 1024 bytes/);
     const huge: MastodonLimitsByAccount = { a1: limits({ imageSizeLimit: 100 * 1024 * 1024 }) };
     expect(() =>
       validateMastodonMediaLimitsForAccounts(accounts, huge, { contentType: 'image/png', sizeBytes: 9 * 1024 * 1024 }),
-    ).toThrow(/up to 8 MB/);
+    ).toThrow(/Post Engineer accepts image files up to 8 MB/);
   });
 });
 

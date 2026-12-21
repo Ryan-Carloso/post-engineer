@@ -296,7 +296,7 @@ describe('Mastodon required fields and stored slot validation', () => {
       upload: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 2048 },
     });
     await expect(validateStoredPublishSlot(client, mastodonSlot, mastodonRow)).rejects.toThrow(
-      /accepts video files up to 0 MB/,
+      /This Mastodon instance accepts video files up to 1024 bytes/,
     );
   });
 

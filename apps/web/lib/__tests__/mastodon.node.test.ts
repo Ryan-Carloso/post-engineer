@@ -277,9 +277,9 @@ describe('Mastodon instance inspection', () => {
         configuration: {
           statuses: { max_characters: 500, max_media_attachments: 0, characters_reserved_per_url: 23 },
           media_attachments: {
-            image_size_limit: 1024,
-            video_size_limit: 2048,
-            description_limit: 500,
+            image_size_limit: 0,
+            video_size_limit: 0,
+            description_limit: 0,
             supported_mime_types: ['image/png'],
           },
         },
@@ -287,6 +287,9 @@ describe('Mastodon instance inspection', () => {
     );
     const info = await fetchMastodonInstance('mastodon.example', deps);
     expect(info.limits.maxMediaAttachments).toBe(0);
+    expect(info.limits.imageSizeLimit).toBe(0);
+    expect(info.limits.videoSizeLimit).toBe(0);
+    expect(info.limits.descriptionLimit).toBe(0);
   });
 
   it('prefers statuses max_media_attachments and falls back to media_attachments', async () => {
@@ -637,6 +640,14 @@ describe('Mastodon account identity, metadata and media contract', () => {
     });
     expect(mastodonLimitsFromMetadata({ max_media_attachments: 0 }).maxMediaAttachments).toBe(0);
     expect(mastodonLimitsFromMetadata({ max_media_attachments: -1 }).maxMediaAttachments).toBe(4);
+    const zeroed = mastodonLimitsFromMetadata({
+      image_size_limit: 0,
+      video_size_limit: 0,
+      description_limit: 0,
+    });
+    expect(zeroed.imageSizeLimit).toBe(0);
+    expect(zeroed.videoSizeLimit).toBe(0);
+    expect(zeroed.descriptionLimit).toBe(0);
   });
 
   it('counts URLs with the instance reserved length and unicode code points', () => {
@@ -661,13 +672,15 @@ describe('Mastodon account identity, metadata and media contract', () => {
     const limits = defaultMastodonLimits();
     expect(mastodonMediaProblem('image/webp', 10, limits)).toContain('JPEG or PNG');
     expect(mastodonMediaProblem('image/png', MAX_IMAGE_UPLOAD_BYTES, limits)).toBeNull();
-    expect(mastodonMediaProblem('image/png', MAX_IMAGE_UPLOAD_BYTES + 1, limits)).toContain('MB');
+    expect(mastodonMediaProblem('image/png', MAX_IMAGE_UPLOAD_BYTES + 1, limits)).toContain(
+      'Post Engineer accepts image files up to 8 MB.',
+    );
     expect(mastodonMediaProblem('video/mp4', MAX_VIDEO_UPLOAD_BYTES, limits)).toBeNull();
     expect(mastodonMediaProblem('video/mp4', MAX_VIDEO_UPLOAD_BYTES + 1, limits)).toContain('MB');
 
     const restricted = { ...limits, imageSizeLimit: 1024, supportedMimeTypes: ['image/png', 'video/mp4'] };
     expect(mastodonMediaProblem('image/png', 1024, restricted)).toBeNull();
-    expect(mastodonMediaProblem('image/png', 1025, restricted)).toContain('0 MB');
+    expect(mastodonMediaProblem('image/png', 1025, restricted)).toContain('This Mastodon instance accepts image files up to 1024 bytes');
     expect(mastodonMediaProblem('image/jpeg', 10, restricted)).toContain('does not accept image/jpeg');
     expect(mastodonMediaProblem('video/mp4', 2048, { ...restricted, videoSizeLimit: 1024 })).toContain('video files');
   });

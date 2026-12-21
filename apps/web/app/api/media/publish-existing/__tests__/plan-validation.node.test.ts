@@ -241,7 +241,7 @@ describe('account-aware publish-existing validation', () => {
         client,
         mastodonFields({ mediaContentType: 'video/mp4', mediaSizeBytes: 2048 }),
       ),
-    ).rejects.toThrow(/accepts video files up to 0 MB/);
+    ).rejects.toThrow(/This Mastodon instance accepts video files up to 1024 bytes/);
     await expect(
       validatePublishExistingPlanWithAccounts(
         client,

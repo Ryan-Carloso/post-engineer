@@ -406,7 +406,7 @@ describe('handleMastodonUpload account and instance errors', () => {
     expect(result.results[0]).toMatchObject({
       success: false,
       errorCode: 'content_rejected',
-      error: expect.stringContaining('0 MB'),
+      error: expect.stringContaining('This Mastodon instance accepts image files up to 4 bytes'),
     });
     expect(uploadMastodonMedia).not.toHaveBeenCalled();
   });

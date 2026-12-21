@@ -45,9 +45,9 @@ function parseInstanceLimits(configuration: Record<string, unknown>): MastodonLi
         finiteNumberField(media, 'max_media_attachments'),
       defaults.maxMediaAttachments,
     ),
-    imageSizeLimit: positiveInt(finiteNumberField(media, 'image_size_limit'), defaults.imageSizeLimit),
-    videoSizeLimit: positiveInt(finiteNumberField(media, 'video_size_limit'), defaults.videoSizeLimit),
-    descriptionLimit: positiveInt(finiteNumberField(media, 'description_limit'), defaults.descriptionLimit),
+    imageSizeLimit: nonNegativeInt(finiteNumberField(media, 'image_size_limit'), defaults.imageSizeLimit),
+    videoSizeLimit: nonNegativeInt(finiteNumberField(media, 'video_size_limit'), defaults.videoSizeLimit),
+    descriptionLimit: nonNegativeInt(finiteNumberField(media, 'description_limit'), defaults.descriptionLimit),
     supportedMimeTypes: parseSupportedMimeTypes(media.supported_mime_types),
   };
 }

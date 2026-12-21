@@ -79,15 +79,15 @@ export function mastodonLimitsFromMetadata(metadata: Record<string, unknown>): M
       typeof metadata.max_media_attachments === 'number' ? metadata.max_media_attachments : null,
       defaults.maxMediaAttachments,
     ),
-    imageSizeLimit: positiveInt(
+    imageSizeLimit: nonNegativeInt(
       typeof metadata.image_size_limit === 'number' ? metadata.image_size_limit : null,
       defaults.imageSizeLimit,
     ),
-    videoSizeLimit: positiveInt(
+    videoSizeLimit: nonNegativeInt(
       typeof metadata.video_size_limit === 'number' ? metadata.video_size_limit : null,
       defaults.videoSizeLimit,
     ),
-    descriptionLimit: positiveInt(
+    descriptionLimit: nonNegativeInt(
       typeof metadata.description_limit === 'number' ? metadata.description_limit : null,
       defaults.descriptionLimit,
     ),
@@ -146,8 +146,12 @@ export function mastodonMediaProblem(
   const instanceCap = kind === 'image' ? limits.imageSizeLimit : limits.videoSizeLimit;
   const effectiveCap = Math.min(productCap, instanceCap);
   if (sizeBytes > effectiveCap) {
-    const mb = Math.floor(effectiveCap / (1024 * 1024));
-    return `This Mastodon instance accepts ${kind} files up to ${mb} MB.`;
+    const capLabel =
+      effectiveCap < 1024 * 1024
+        ? `${effectiveCap} bytes`
+        : `${Number((effectiveCap / (1024 * 1024)).toFixed(1))} MB`;
+    const owner = instanceCap < productCap ? 'This Mastodon instance' : 'Post Engineer';
+    return `${owner} accepts ${kind} files up to ${capLabel}.`;
   }
   return null;
 }
