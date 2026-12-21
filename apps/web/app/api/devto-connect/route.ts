@@ -90,33 +90,37 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   } catch (error) {
     await reportProfileFetchFailed('devto', 'connect', error, auth.userId);
-    if (error instanceof DevtoError && error.code === 'invalid_credentials') {
-      return routeErrorResponse(422, errorMessage(ERROR_CODES.DEVTO_CREDENTIAL_REJECTED), ROUTE, {
-        cause: error,
-        code: ERROR_CODES.DEVTO_CREDENTIAL_REJECTED,
-        metadata: { userId: auth.userId },
-      });
-    }
-    if (error instanceof DevtoError && error.code === 'rate_limited') {
-      return routeErrorResponse(429, errorMessage(ERROR_CODES.DEVTO_RATE_LIMITED), ROUTE, {
-        cause: error,
-        code: ERROR_CODES.DEVTO_RATE_LIMITED,
-        metadata: { userId: auth.userId },
-      });
-    }
-    if (error instanceof DevtoError && (error.code === 'transient' || error.code === 'invalid_response')) {
-      return routeErrorResponse(502, 'Could not connect the Dev.to account.', ROUTE, {
-        cause: error,
-        metadata: { userId: auth.userId },
-        logMessage: 'Dev.to connection failed.',
-      });
-    }
-    return routeErrorResponse(500, 'Could not connect the Dev.to account.', ROUTE, {
+    return devtoConnectErrorResponse(error, auth.userId);
+  }
+}
+
+function devtoConnectErrorResponse(error: unknown, userId: string): NextResponse {
+  if (error instanceof DevtoError && error.code === 'invalid_credentials') {
+    return routeErrorResponse(422, errorMessage(ERROR_CODES.DEVTO_CREDENTIAL_REJECTED), ROUTE, {
       cause: error,
-      metadata: { userId: auth.userId },
+      code: ERROR_CODES.DEVTO_CREDENTIAL_REJECTED,
+      metadata: { userId },
+    });
+  }
+  if (error instanceof DevtoError && error.code === 'rate_limited') {
+    return routeErrorResponse(429, errorMessage(ERROR_CODES.DEVTO_RATE_LIMITED), ROUTE, {
+      cause: error,
+      code: ERROR_CODES.DEVTO_RATE_LIMITED,
+      metadata: { userId },
+    });
+  }
+  if (error instanceof DevtoError && (error.code === 'transient' || error.code === 'invalid_response')) {
+    return routeErrorResponse(502, 'Could not connect the Dev.to account.', ROUTE, {
+      cause: error,
+      metadata: { userId },
       logMessage: 'Dev.to connection failed.',
     });
   }
+  return routeErrorResponse(500, 'Could not connect the Dev.to account.', ROUTE, {
+    cause: error,
+    metadata: { userId },
+    logMessage: 'Dev.to connection failed.',
+  });
 }
 
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

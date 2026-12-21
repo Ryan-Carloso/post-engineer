@@ -18,7 +18,7 @@ export interface ScheduleDetailRow {
     ghost_account_ids: string[] | null;
     wordpress_account_ids: string[] | null;
     blogger_account_ids: string[] | null;
-  devto_account_ids: string[] | null;
+    devto_account_ids: string[] | null;
     timezone: string;
     publish_mode: string | null;
 }

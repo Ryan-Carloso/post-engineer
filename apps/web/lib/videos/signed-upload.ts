@@ -19,7 +19,7 @@ import {
   type UploadContentType,
   type VideoUploadContentType,
 } from '@/lib/contracts/videos';
-import { IMAGE_PROVIDERS, PROVIDER_MEDIA_CAPABILITIES, isSocialProvider, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
+import { IMAGE_PROVIDERS, PROVIDER_MEDIA_CAPABILITIES, isSocialProvider, type ProviderMediaKind } from '@/lib/contracts/providers';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 
 export { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload-store';

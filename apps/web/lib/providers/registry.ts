@@ -423,25 +423,10 @@ const devtoDef: ProviderDef<false> = {
 };
 
 export const PROVIDER_REGISTRY = {
-  youtube: youtubeDef,
-  instagram: instagramDef,
-  bluesky: blueskyDef,
-  linkedin: linkedinDef,
-  threads: threadsDef,
-  facebook: facebookDef,
-  pinterest: pinterestDef,
-  '3speak': threespeakDef,
-  rumble: rumbleDef,
-  fanvue: fanvueDef,
-  kick: kickDef,
-  telegram: telegramDef,
-  wordpress: wordpressDef,
-  blogger: bloggerDef,
-  devto: devtoDef,
   youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef,
   threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef,
   rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef,
-  tumblr: tumblrDef, ghost: ghostDef, wordpress: wordpressDef, blogger: bloggerDef,
+  tumblr: tumblrDef, ghost: ghostDef, wordpress: wordpressDef, blogger: bloggerDef, devto: devtoDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

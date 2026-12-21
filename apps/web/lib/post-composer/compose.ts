@@ -70,7 +70,6 @@ type ComposerIssueKey =
   | 'composer.validationVideoProviders'
   | 'composer.validationTextProviders'
   | 'composer.validationMediaForTextOnly'
-  | 'composer.validationVideoProviders'
   | 'composer.validationTitle'
   | 'composer.validationTitleLong'
   | 'composer.validationDescription'
@@ -307,13 +306,6 @@ function collectMediaProviderIssues(
       field: 'accounts',
       key: 'composer.validationMediaForTextOnly',
       vars: { providers: TEXT_ONLY_PROVIDERS.join(', ') },
-    });
-  }
-  if (mediaKind === 'video' && providers.includes('devto')) {
-    issues.push({
-      field: 'accounts',
-      key: 'composer.validationVideoProviders',
-      vars: { providers: 'Dev.to' },
     });
   }
 }

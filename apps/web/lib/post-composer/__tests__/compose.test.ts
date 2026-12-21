@@ -142,7 +142,7 @@ describe('post-composer compose', () => {
         expect.objectContaining({
           field: 'accounts',
           key: 'composer.validationVideoProviders',
-          vars: { providers: expect.not.stringContaining('devto') },
+          vars: { providers: expect.stringContaining('devto') },
         }),
       );
     }
