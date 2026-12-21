@@ -123,6 +123,19 @@ export interface FanvueAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface HashnodeAccountData {
+  provider: 'hashnode';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  publicationUrl: string;
+  publicationHost: string;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export type PublicAccountItem =
   | AccountData
   | InstagramAccountData
@@ -135,7 +148,8 @@ export type PublicAccountItem =
   | RumbleAccountData
   | FanvueAccountData
   | KickAccountData
-  | TelegramAccountData;
+  | TelegramAccountData
+  | HashnodeAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -383,6 +397,39 @@ const telegramDef: ProviderDef<false> = {
   },
 };
 
+const hashnodeDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const rawUrl = asOptionalString(metadata.url);
+    const publicationUrl = rawUrl === undefined ? '' : rawUrl;
+    const rawHost = asOptionalString(metadata.host);
+    let publicationHost = rawHost === undefined ? '' : rawHost;
+    if (publicationHost === '' && rawUrl !== undefined) {
+      try {
+        publicationHost = new URL(rawUrl).hostname;
+      } catch (error) {
+        if (error instanceof TypeError) {
+          publicationHost = '';
+        } else {
+          throw error;
+        }
+      }
+    }
+    return {
+      provider: 'hashnode',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      publicationUrl,
+      publicationHost,
+      profilePictureUrl: asOptionalString(metadata.avatar) ?? asOptionalString(metadata.icon),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 export const PROVIDER_REGISTRY = {
   youtube: youtubeDef,
   instagram: instagramDef,
@@ -396,6 +443,7 @@ export const PROVIDER_REGISTRY = {
   fanvue: fanvueDef,
   kick: kickDef,
   telegram: telegramDef,
+  hashnode: hashnodeDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

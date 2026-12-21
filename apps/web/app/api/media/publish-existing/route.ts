@@ -57,6 +57,7 @@ import { verifyThumbnailUpload } from './thumbnail-media';
 import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
+import { publishExistingContextFailureAsync } from './plan-validation';
 import { publishExistingPlanOrClaimFailure } from './experiment-claim';
 
 const ROUTE = 'POST /api/media/publish-existing';
@@ -132,6 +133,49 @@ async function replayExisting(
   return replayAsapQueue(supabase, scheduleId, userId, ROUTE, copyWarning);
 }
 
+async function promptVersionError(
+  supabase: PublishExistingContext['supabase'],
+  input: PublishExistingContext['input'],
+  userId: string,
+  auth: Parameters<typeof checkPromptVersion>[1]['auth'],
+): Promise<NextResponse | null> {
+  if (input.promptVersionId === undefined) return null;
+  const version = await checkPromptVersion(supabase, {
+    versionId: input.promptVersionId,
+    userId,
+    auth,
+  });
+  if (version === 'error') {
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route: ROUTE,
+      code: ERROR_CODES.INTERNAL_ERROR,
+    });
+  }
+  if (version === 'not_found') {
+    return apiErrorResponse(404, 'Unknown promptVersionId: pass the versionId returned with a prompt you can read.', {
+      route: ROUTE,
+      code: ERROR_CODES.PROMPT_NOT_FOUND,
+      field: 'promptVersionId',
+    });
+  }
+  return null;
+}
+
+async function publishExistingContextPlanFailure(
+  supabase: PublishExistingContext['supabase'],
+  ctx: PublishExistingContext,
+  ledger: AsapLedger | null,
+): Promise<NextResponse | null> {
+  try {
+    const failure = await publishExistingContextFailureAsync(supabase, ctx);
+    if (failure !== null && ledger !== null) await releaseAsapLedger(ledger, 'publish plan validation failed');
+    return failure;
+  } catch (error) {
+    if (ledger !== null) await releaseAsapLedger(ledger, error);
+    throw error;
+  }
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const logId = logger.generateLogId();
   const startTime = Date.now();
@@ -181,26 +225,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
       extra: gateFailureExtra(gate.failure),
     });
   }
-  if (input.promptVersionId !== undefined) {
-    const version = await checkPromptVersion(supabase, {
-      versionId: input.promptVersionId,
-      userId,
-      auth,
-    });
-    if (version === 'error') {
-      return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-        route: ROUTE,
-        code: ERROR_CODES.INTERNAL_ERROR,
-      });
-    }
-    if (version === 'not_found') {
-      return apiErrorResponse(404, 'Unknown promptVersionId: pass the versionId returned with a prompt you can read.', {
-        route: ROUTE,
-        code: ERROR_CODES.PROMPT_NOT_FOUND,
-        field: 'promptVersionId',
-      });
-    }
-  }
+  const promptFailure = await promptVersionError(supabase, input, userId, auth);
+  if (promptFailure !== null) return promptFailure;
 
   if (input.scriptId !== undefined) {
     const scriptFailure = await validatePublishScript(supabase, userId, input.scriptId, personaId, ROUTE);
@@ -272,6 +298,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
+  const contextPlanFailure = await publishExistingContextPlanFailure(supabase, ctx, ledger);
+  if (contextPlanFailure !== null) return contextPlanFailure;
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }

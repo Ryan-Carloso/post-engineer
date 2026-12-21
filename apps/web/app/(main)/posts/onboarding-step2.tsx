@@ -29,6 +29,7 @@ import { INPUT_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
+import { errorCodeOf, hashnodeErrorKey, isHashnodeTokenRejection } from '@/lib/hashnode-ui';
 import { WizardFooter } from './onboarding-steps';
 import { CREDENTIAL_CONFIG, ONBOARDING_OAUTH_CONFIG, PROVIDER_DESCRIPTIONS, type CredentialProvider } from './onboarding-connect-config';
 import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
@@ -260,23 +261,27 @@ function OAuthConnectView({ provider, connected }: { provider: OAuthProvider; co
   );
 }
 
-async function credentialErrorKey(
+async function credentialFailure(
   response: Response,
   provider: CredentialProvider,
   chatKind: TelegramChatKind,
-): Promise<TranslationKey> {
+): Promise<{ key: TranslationKey; code: unknown }> {
+  const body: unknown = await response.json().catch(() => null);
+  const code = errorCodeOf(body);
   if (provider === 'telegram') {
-    const body: unknown = await response.json().catch(() => null);
-    const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
-    return telegramConnectErrorKey(code, chatKind);
+    return { key: telegramConnectErrorKey(code, chatKind), code };
+  }
+  if (provider === 'hashnode') {
+    return { key: hashnodeErrorKey(code), code };
   }
   const config = CREDENTIAL_CONFIG[provider];
   if (config.credentialRejectedKey) {
-    const body: unknown = await response.json().catch(() => null);
-    const code = (body as { code?: unknown } | null)?.code;
-    return code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED ? config.credentialRejectedKey : config.errorKey;
+    return {
+      key: code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED ? config.credentialRejectedKey : config.errorKey,
+      code,
+    };
   }
-  return config.errorKey;
+  return { key: config.errorKey, code };
 }
 
 function useCredentialConnect(provider: CredentialProvider) {
@@ -300,7 +305,9 @@ function useCredentialConnect(provider: CredentialProvider) {
 
   const connect = async (): Promise<void> => {
     if (pending) return;
-    if (!handle.trim() || !appPassword.trim()) {
+    const trimmedHandle = handle.trim();
+    const handleRequired = provider !== 'hashnode';
+    if ((handleRequired && trimmedHandle === '') || !appPassword.trim()) {
       setError(t('onboarding.step2MissingFields'));
       return;
     }
@@ -308,13 +315,16 @@ function useCredentialConnect(provider: CredentialProvider) {
     setError(null);
     try {
       const formData = new FormData();
-      formData.append(config.handleField, handle.trim());
+      if (trimmedHandle !== '') formData.append(config.handleField, trimmedHandle);
       formData.append(config.passwordField, appPassword);
       if (provider === 'telegram') formData.append('chatType', chatKind);
       const response = await fetch(config.endpoint, { method: 'POST', body: formData });
       if (!response.ok) {
-        notifyIfSessionExpired(response);
-        setError(t(await credentialErrorKey(response, provider, chatKind)));
+        const failure = await credentialFailure(response, provider, chatKind);
+        if (!(provider === 'hashnode' && isHashnodeTokenRejection(failure.code))) {
+          notifyIfSessionExpired(response);
+        }
+        setError(t(failure.key));
         setAppPassword('');
         return;
       }

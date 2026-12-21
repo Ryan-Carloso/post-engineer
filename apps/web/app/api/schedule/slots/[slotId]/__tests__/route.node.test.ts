@@ -117,11 +117,17 @@ function mockSlotsClient(options: {
     error: options.promptVersionError ?? null,
   }));
   const thumbnailTagsChain = { select: () => ({ in: async () => ({ data: [], error: null }) }) };
+  const videoUploadsChain = makeChain('video_uploads');
+  (videoUploadsChain as Record<string, unknown>).maybeSingle = vi.fn(async () => ({
+    data: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 1024 },
+    error: null,
+  }));
   const chains: Record<string, unknown> = {
     post_thumbnail_tags: thumbnailTagsChain,
     prompt_versions: promptVersionsChain,
     scheduled_posts: postsChain,
     schedules: schedulesChain,
+    video_uploads: videoUploadsChain,
   };
   const from = vi.fn((table: string) => chains[table] ?? personasChain);
   const rpc = vi.fn(async () => ({
@@ -571,7 +577,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     const updateCall = client.calls.find((c) => c.op === 'update');
     expect(updateCall).toBeDefined();
     expect(updateCall?.args?.[0]).toEqual({ title: 'Novo tema' });
-    const inCall = client.calls.find((c) => c.op === 'in');
+    const inCall = client.calls.find((c) => c.op === 'in' && c.args?.[0] === 'status');
     expect(inCall?.args?.[0]).toBe('status');
     expect(inCall?.args?.[1]).toEqual(['ready']);
     expect(syncSlotDispatch).not.toHaveBeenCalled();
@@ -998,7 +1004,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
     expect(response.status).toBe(200);
     expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({ title: 'Fixed title' });
-    expect(client.calls.find((c) => c.op === 'in')?.args?.[1]).toEqual(['failed']);
+    expect(client.calls.find((c) => c.op === 'in' && c.args?.[0] === 'status')?.args?.[1]).toEqual(['failed']);
   });
 
   it('re-queues a failed slot when its scheduled time moves', async () => {

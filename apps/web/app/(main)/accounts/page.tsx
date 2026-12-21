@@ -10,6 +10,7 @@ import {
   BlueskyAccountsSection,
   FacebookAccountsSection,
   FanvueAccountsSection,
+  HashnodeAccountsSection,
   InstagramAccountsSection,
   KickAccountsSection,
   LinkedinAccountsSection,
@@ -42,6 +43,7 @@ export default function AccountsPage(): ReactNode {
           <ThreespeakAccountsSection />
           <RumbleAccountsSection />
           <TelegramAccountsSection />
+          <HashnodeAccountsSection />
         </main>
       </DeferredLoading>
     </AccountsFrame>

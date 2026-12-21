@@ -134,6 +134,51 @@ describe('buildProviderPlan', () => {
     );
   });
 
+  it('hashnode keeps the exact title and Markdown without truncating and rejects over-limit text', () => {
+    const plan = buildProviderPlan(
+      'hashnode',
+      'x'.repeat(250),
+      scheduleFor('hashnode'),
+      'y'.repeat(1000),
+    );
+    expect(field(plan, 'title')).toHaveLength(250);
+    expect(field(plan, 'contentMarkdown')).toHaveLength(1000);
+    expect(field(plan, 'title')).toBe('x'.repeat(250));
+    expect(() =>
+      buildProviderPlan('hashnode', 'x'.repeat(251), scheduleFor('hashnode'), 'copy'),
+    ).toThrow('hashnode publish title exceeds the 250-character limit');
+    expect(() =>
+      buildProviderPlan('hashnode', 'Title', scheduleFor('hashnode'), 'z'.repeat(100001)),
+    ).toThrow('hashnode publish text exceeds the 100000-character limit');
+  });
+
+  it('hashnode requires a non-empty title', () => {
+    expect(() => buildProviderPlan('hashnode', '   ', scheduleFor('hashnode'), 'copy')).toThrow(
+      'hashnode publish requires a non-empty title',
+    );
+  });
+
+  it('hashnode accepts a JPEG/PNG cover image and rejects video media at entry', () => {
+    const schedule = scheduleFor('hashnode');
+    const image = buildProviderPlan('hashnode', 'Title', schedule, 'copy', null, {
+      media: { kind: 'image', contentType: 'image/png', sizeBytes: 1024 },
+    });
+    expect(field(image, 'title')).toBe('Title');
+    expect(() =>
+      buildProviderPlan('hashnode', 'Title', schedule, 'copy', null, {
+        media: { kind: 'video', contentType: 'video/mp4', sizeBytes: 1024 },
+      }),
+    ).toThrow('hashnode publish does not accept video media');
+  });
+
+  it('hashnode rejects a cover image over the 8 MB product limit', () => {
+    expect(() =>
+      buildProviderPlan('hashnode', 'Title', scheduleFor('hashnode'), 'copy', null, {
+        media: { kind: 'image', contentType: 'image/jpeg', sizeBytes: 8 * 1024 * 1024 + 1 },
+      }),
+    ).toThrow('hashnode publish image media exceeds the 8 MB product limit');
+  });
+
   it('rejects pinterest without a board, rumble and fanvue without a title', () => {
     expect(() => buildProviderPlan('pinterest', 'Porto', scheduleFor('pinterest', { pinterestBoardId: null }), 'copy')).toThrow(
       'pinterest publish requires a board id',

@@ -238,6 +238,7 @@ function scheduleBody(
     rumble_account_ids: [],
     fanvue_account_ids: [],
     telegram_account_ids: [],
+    hashnode_account_ids: [],
     ...overrides,
   };
 }

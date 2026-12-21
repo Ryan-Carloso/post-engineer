@@ -12,12 +12,31 @@ function hasLink(result: Record<string, unknown>): boolean {
   });
 }
 
-function failure(error: string, errorCode: string | null = null): AccountTarget {
-  return { kind: 'failed', source: { error, errorCode } };
+function failure(
+  error: string,
+  errorCode: string | null = null,
+  detail: string | null = null,
+  retryAfterSeconds?: number,
+): AccountTarget {
+  const source: Record<string, unknown> = { error, errorCode };
+  if (detail !== null && detail !== '') source.detail = detail;
+  if (retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
+    source.retryAfterSeconds = retryAfterSeconds;
+  }
+  return { kind: 'failed', source };
+}
+
+function detailOf(result: Record<string, unknown>): string | null {
+  return typeof result.detail === 'string' && result.detail !== '' ? result.detail : null;
 }
 
 function errorCodeOf(result: Record<string, unknown>): string | null {
   return typeof result.errorCode === 'string' ? result.errorCode : null;
+}
+
+function retryAfterOf(result: Record<string, unknown>): number | undefined {
+  const value = result.retryAfterSeconds;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 export function interpretResult(result: Record<string, unknown>): AccountTarget {
@@ -25,7 +44,7 @@ export function interpretResult(result: Record<string, unknown>): AccountTarget 
     return result.success === false ? { kind: 'failed', source: result } : { kind: 'published', source: result };
   }
   const message = typeof result.error === 'string' && result.error !== '' ? result.error : DEFAULT_FAILURE;
-  const parked = failure(message, errorCodeOf(result));
+  const parked = failure(message, errorCodeOf(result), detailOf(result), retryAfterOf(result));
   if (result.pendingRemote !== undefined) parked.source.pendingRemote = result.pendingRemote;
   return parked;
 }
@@ -37,9 +56,15 @@ function placeholderTarget(results: Record<string, unknown>[]): AccountTarget {
   if (succeeded !== undefined) return { kind: 'published', source: succeeded };
   const withError = results.find((item) => item.success !== true && typeof item.error === 'string' && item.error !== '');
   const withCode = results.find((item) => errorCodeOf(item) !== null);
+  const retryAfterSource =
+    withError !== undefined && retryAfterOf(withError) !== undefined
+      ? withError
+      : results.find((item) => retryAfterOf(item) !== undefined);
   return failure(
     typeof withError?.error === 'string' ? withError.error : DEFAULT_FAILURE,
     withCode === undefined ? null : errorCodeOf(withCode),
+    withError === undefined ? null : detailOf(withError),
+    retryAfterSource === undefined ? undefined : retryAfterOf(retryAfterSource),
   );
 }
 

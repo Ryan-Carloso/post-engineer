@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { loadPlanAccountLimits } from '@/lib/publisher/plan';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
 import { retainSlotMedia } from '@/lib/publisher/retain-slot-media';
@@ -52,6 +53,8 @@ function parseUpload(raw: unknown): VideoUploadRecord | null {
     storage_path: optionalString(raw.storage_path),
     declared_content_type: optionalString(raw.declared_content_type),
     detected_content_type: optionalString(raw.detected_content_type),
+    size_bytes:
+      typeof raw.size_bytes === 'number' && Number.isFinite(raw.size_bytes) ? raw.size_bytes : null,
     consumed_at: optionalString(raw.consumed_at),
   };
 }
@@ -102,6 +105,10 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
         (bound[row.provider] ??= []).push(row.provider_account_id);
       }
       return bound;
+    },
+
+    async accountPublishLimits(userId, schedule) {
+      return loadPlanAccountLimits(supabase, userId, schedule);
     },
 
     async updateSlot(slotId, fields) {

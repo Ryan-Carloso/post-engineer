@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 import {
   publishExistingContextFailure,
   publishExistingInputPlanFailure,
+  publishExistingInputPlanFailureAsync,
   publishExistingPlanFailure,
   validatePublishExistingContext,
   validatePublishExistingPlan,
   type PublishExistingPlanFields,
 } from '../plan-validation';
 import type { PublishExistingContext } from '../context';
+import type { Provider } from '../providers-validation';
 import type { PublishExistingRequest } from '../schema';
 
 function accountIds(overrides: Partial<Record<SocialProvider, string[]>> = {}): Record<SocialProvider, string[]> {
@@ -31,6 +34,8 @@ function fields(overrides: Partial<PublishExistingPlanFields> = {}): PublishExis
     youtubePrivacy: null,
     mediaKind: 'upload',
     mediaRef: 'upload-1',
+    mediaContentType: 'video/mp4',
+    mediaSizeBytes: 12,
     requireMedia: true,
     ...overrides,
   };
@@ -85,7 +90,7 @@ describe('validatePublishExistingPlan', () => {
     await expect(response?.json()).resolves.toMatchObject({ success: false, field });
   });
 
-  it('validates an input plan for upload and inline image media', () => {
+  it('validates an input plan for upload and inline image media', async () => {
     const base: PublishExistingRequest = {
       media: { kind: 'upload', uploadId: '00000000-0000-4000-8000-000000000001' },
       title: 'Porto in one minute',
@@ -101,9 +106,63 @@ describe('validatePublishExistingPlan', () => {
       idempotencyKey: undefined,
     };
     const ids = accountIds({ youtube: ['UC1'] });
-    expect(publishExistingInputPlanFailure(base, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')).toBeNull();
-    const image = { ...base, media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const };
-    expect(publishExistingInputPlanFailure(image, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')).toBeNull();
+    expect(publishExistingInputPlanFailure(base, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
+    const facts = {
+      declared_content_type: 'video/mp4',
+      detected_content_type: 'video/mp4',
+      size_bytes: 12,
+    };
+    expect(
+      await publishExistingInputPlanFailureAsync(
+        factsClient(facts),
+        base,
+        'user-1',
+        '33333333-3333-4333-8333-333333333333',
+        ids,
+        'POST /x',
+      ),
+    ).toBeNull();
+    const noFacts = { declared_content_type: null, detected_content_type: null, size_bytes: null };
+    expect(
+      (
+        await publishExistingInputPlanFailureAsync(
+          factsClient(noFacts),
+          base,
+          'user-1',
+          '33333333-3333-4333-8333-333333333333',
+          ids,
+          'POST /x',
+        )
+      )?.status,
+    ).toBe(400);
+    const otherUserFacts = await publishExistingInputPlanFailureAsync(
+      factsClient(facts, 'another-user'),
+      base,
+      'user-1',
+      '33333333-3333-4333-8333-333333333333',
+      ids,
+      'POST /x',
+    );
+    expect(otherUserFacts?.status).toBe(404);
+    await expect(otherUserFacts?.json()).resolves.toMatchObject({ code: 'VIDEO_UPLOAD_NOT_FOUND', field: 'media' });
+    const missingFacts = await publishExistingInputPlanFailureAsync(
+      factsClient(null, 'user-1', true),
+      base,
+      'user-1',
+      '33333333-3333-4333-8333-333333333333',
+      ids,
+      'POST /x',
+    );
+    expect(missingFacts?.status).toBe(404);
+    await expect(missingFacts?.json()).resolves.toMatchObject({ code: 'VIDEO_UPLOAD_NOT_FOUND', field: 'media' });
+    const image = {
+      ...base,
+      media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const,
+      publishing: { ...base.publishing, providers: ['instagram'] as Provider[] },
+    };
+    const imageIds = accountIds({ instagram: ['ig-1'] });
+    expect(publishExistingInputPlanFailure(image, 'user-1', '33333333-3333-4333-8333-333333333333', imageIds, 'POST /x')).toBeNull();
+    expect(publishExistingInputPlanFailure({ ...image, publishing: base.publishing }, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
     const blank = { ...base, description: ' ' };
     expect(publishExistingInputPlanFailure(blank, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
   });
@@ -128,14 +187,57 @@ describe('validatePublishExistingPlan', () => {
       userId: 'user-1',
       input,
       accountIds: accountIds({ youtube: ['UC1'] }),
-      uploadRow: { id: 'upload-1' },
+      uploadRow: {
+        id: 'upload-1',
+        declared_content_type: 'video/mp4',
+        detected_content_type: 'video/mp4',
+        size_bytes: 12,
+      },
       image: null,
     } as unknown as PublishExistingContext;
     expect(() => validatePublishExistingContext(ctx)).not.toThrow();
     expect(publishExistingContextFailure(ctx)).toBeNull();
-    const imageCtx = { ...ctx, uploadRow: null, image: { buffer: Buffer.from('x'), contentType: 'image/png' } } as unknown as PublishExistingContext;
+    const imageCtx = {
+      ...ctx,
+      input: { ...input, publishing: { ...input.publishing, providers: ['instagram'] } },
+      accountIds: accountIds({ instagram: ['ig-1'] }),
+      uploadRow: null,
+      image: { buffer: Buffer.from('x'), contentType: 'image/png' },
+    } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(imageCtx)).toBeNull();
     const bareCtx = { ...ctx, uploadRow: null, image: null } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(bareCtx)?.status).toBe(400);
+    const factslessCtx = { ...ctx, uploadRow: { id: 'upload-1' } } as unknown as PublishExistingContext;
+    expect(publishExistingContextFailure(factslessCtx)?.status).toBe(400);
   });
 });
+
+function factsClient(
+  facts: Record<string, unknown> | null,
+  ownerId = 'user-1',
+  requireOwnerFilter = false,
+): SupabaseClient {
+  const chain = (table: string) => {
+    const filters: Array<[string, unknown]> = [];
+    const builder: Record<string, unknown> = {};
+    builder.select = () => builder;
+    builder.eq = (column: string, value: unknown) => {
+      filters.push([column, value]);
+      return builder;
+    };
+    builder.in = async () => ({ data: [], error: null });
+    builder.maybeSingle = async () => {
+      const id = filters.find(([column]) => column === 'id')?.[1];
+      const userId = filters.find(([column]) => column === 'user_id')?.[1];
+      const matchesId = id === '00000000-0000-4000-8000-000000000001';
+      const matchesOwner = userId === undefined ? !requireOwnerFilter : userId === ownerId;
+      return {
+        data: table === 'video_uploads' && matchesId && matchesOwner ? facts : null,
+        error: null,
+      };
+    };
+    builder.then = (resolve: (value: unknown) => void) => resolve({ data: [], error: null });
+    return builder;
+  };
+  return { from: (table: string) => chain(table) } as unknown as SupabaseClient;
+}

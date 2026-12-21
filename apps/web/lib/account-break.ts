@@ -1,3 +1,5 @@
+import { HashnodeError } from './errors';
+
 export type AccountBreakClass =
   | 'token_undecryptable'
   | 'unauthorized'
@@ -31,6 +33,7 @@ export function httpStatusOf(error: unknown): number | undefined {
 }
 
 export function isUnauthorizedError(error: unknown): boolean {
+  if (error instanceof HashnodeError) return error.code === 'unauthorized';
   if (httpStatusOf(error) === 401) return true;
   if (isMetaInvalidToken(error)) return true;
   if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;
@@ -70,6 +73,9 @@ export function isServerMisconfig(error: unknown): boolean {
 }
 
 export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
+  if (error instanceof HashnodeError) {
+    return error.code === 'unauthorized' ? 'unauthorized' : null;
+  }
   const message = errorText(error);
   if (KEY_MISCONFIG.test(message)) return null;
   if (ACCOUNT_SUSPENDED.test(message)) return 'account_suspended';

@@ -123,6 +123,17 @@ const KickAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const HashnodeAccountSchema = z.object({
+  provider: z.literal('hashnode'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  publicationUrl: z.string(),
+  publicationHost: z.string(),
+  profilePictureUrl: z.string().optional(),
+  ...accountTimestamps,
+});
+
 const TelegramAccountSchema = z.object({
   provider: z.literal('telegram'),
   recordId: z.string(),
@@ -147,6 +158,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   FanvueAccountSchema,
   KickAccountSchema,
   TelegramAccountSchema,
+  HashnodeAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
@@ -182,6 +194,17 @@ export const TelegramConnectBodySchema = z.object({
   chatType: z.enum(['channel', 'group'], {
     error: () => 'chatType must be channel or group.',
   }),
+});
+
+export const HashnodePublicationsBodySchema = z.strictObject({
+  pat: nonBlank('Hashnode Personal Access Token is required.'),
+});
+
+export const HashnodeConnectBodySchema = z.strictObject({
+  pat: nonBlank('Hashnode Personal Access Token is required.'),
+  publication: nonBlank('Hashnode publication ID or host is required.').optional(),
+  publicationId: nonBlank('Hashnode publication ID is required.').optional(),
+  publicationHost: nonBlank('Hashnode publication host is required.').optional(),
 });
 
 const DisconnectAccountQuerySchema = z.strictObject({
@@ -288,6 +311,29 @@ export const TelegramConnectResponseSchema = z.object({
   title: z.string(),
 });
 
+const HashnodePublicationSummarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  url: z.string(),
+  host: z.string(),
+  avatarUrl: z.string().optional(),
+});
+export type HashnodePublicationSummary = z.infer<typeof HashnodePublicationSummarySchema>;
+
+export const HashnodePublicationsResponseSchema = z.object({
+  success: z.literal(true),
+  publications: z.array(HashnodePublicationSummarySchema),
+});
+
+export const HashnodeConnectResponseSchema = z.object({
+  success: z.literal(true),
+  accountId: z.string(),
+  publicationId: z.string(),
+  publicationTitle: z.string(),
+  publicationUrl: z.string(),
+  publicationHost: z.string(),
+});
+
 const PinterestBoardSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -311,6 +357,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   rumble: z.array(z.string()),
   fanvue: z.array(z.string()),
   telegram: z.array(z.string()),
+  hashnode: z.array(z.string()),
 });
 
 export const PersonaPublishingAccountsResponseSchema = z.object({

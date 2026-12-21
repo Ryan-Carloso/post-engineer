@@ -92,6 +92,7 @@ const SlotScheduleSchema = z.object({
   rumbleAccountIds: z.array(z.string()),
   fanvueAccountIds: z.array(z.string()),
   telegramAccountIds: z.array(z.string()),
+  hashnodeAccountIds: z.array(z.string()),
   timezone: z.string(),
   publishMode: z.enum(['scheduled', 'asap']),
 });

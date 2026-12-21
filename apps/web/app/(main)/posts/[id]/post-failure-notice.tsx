@@ -112,7 +112,7 @@ function failureHeadline(
 }
 
 export function failureCopy(
-  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes', vars?: Record<string, string | number>) => string,
+  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound', vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
 ): string {
   const provider = providerLabel(failure.provider);
@@ -126,6 +126,9 @@ export function failureCopy(
   if (failure.code === 'publish_rejected') return t('posts.failureRejected', { provider });
   if (failure.code === 'account_suspended') return t('posts.failureSuspended', { provider });
   if (failure.code === 'insufficient_scopes') return t('posts.failureScopes', { provider });
+  if (failure.code === 'provider_plan_required') return t('posts.failurePlanRequired', { provider });
+  if (failure.code === 'publication_permission_denied') return t('posts.failurePublicationPermission', { provider });
+  if (failure.code === 'publication_not_found') return t('posts.failurePublicationNotFound', { provider });
   if (failure.code === 'access_lapsed_removed') return t('posts.failureAccessLapsedRemoved', { provider });
   if (failure.code === 'access_lapsed_kept') return t('posts.failureAccessLapsedKept', { provider });
   return t('posts.failureUnknown', { provider });

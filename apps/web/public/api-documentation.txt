@@ -62,8 +62,12 @@ POST /api/media/publish-existing needs a firstComment (at most 1000
 characters) whenever publishing.providers names a network with a comment API:
 YouTube, Instagram, Bluesky, LinkedIn, Threads or Telegram. Without
 it the route answers 400 with field "firstComment". Networks that take no
-comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook) skip it, so a request that targets
-only those may omit it.
+comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook, Hashnode) skip it, so a
+request that targets only those may omit it.
+
+Images (JPEG/PNG, up to 8 MB) post to Instagram, Bluesky, LinkedIn, Threads,
+Facebook, Pinterest, Telegram and Hashnode; Hashnode needs a title and is
+cover-image only (video is rejected at entry).
 
 POST /api/videos/publish-by-id queues a completed upload for one network and
 answers at once with a slot due now. Poll GET /api/posts/{slotId} for the
@@ -164,14 +168,16 @@ SOCIAL ACCOUNTS
 ================================================================================
 
 Supported: YouTube, Instagram, LinkedIn, Threads, Facebook Pages, Bluesky,
-3Speak, Rumble, Telegram. Connect via POST /api/account/connect-url (returns
+3Speak, Rumble, Telegram, Hashnode. Connect via POST /api/account/connect-url (returns
 an https auth_url to open in a browser). The networks without OAuth are
 connected from the web app at https://post-engineer.com/accounts, where the
 credential is entered in the browser: Bluesky with an app password, 3Speak
 with a Hive posting key, Rumble with a channel ID and an access token issued
 by emailing bd@rumble.com, Telegram with a @BotFather bot token, the chat ID
 or @username, and chatType channel or group (a channel bot must be an
-administrator who can post, a group bot a member allowed to send). Then map
+administrator who can post, a group bot a member allowed to send), and Hashnode
+with a Personal Access Token and a publication (the publication needs an active
+Hashnode Pro plan; the API lists only Pro publications). Then map
 accounts to a persona with PUT /api/persona/publishing-accounts.
 
 ================================================================================

@@ -224,6 +224,19 @@ const telegram: ProfileSource = {
   },
 };
 
+const hashnode: ProfileSource = {
+  pictureKey: 'profilePictureUrl',
+  applies: () => false,
+  async fetch(_supabase, _userId, record) {
+    const avatar = record.accountMetadata.avatar;
+    return {
+      accountName: record.accountName,
+      pictureUrl: typeof avatar === 'string' && avatar !== '' ? avatar : null,
+      metadata: {},
+    };
+  },
+};
+
 export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   instagram,
   threads,
@@ -237,4 +250,5 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   fanvue,
   kick,
   telegram,
+  hashnode,
 };

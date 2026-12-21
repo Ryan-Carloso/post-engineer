@@ -161,6 +161,7 @@ describe('buildAccountCardDisplayReport', () => {
     expect(pictureUrlExpired(url)).toBe(false);
     expect(thumbnailHostAllowed('scontent.cdninstagram.com')).toBe(true);
     expect(thumbnailHostAllowed('i.pinimg.com')).toBe(true);
+    expect(thumbnailHostAllowed('cdn.hashnode.com')).toBe(true);
     expect(pictureUrlExpired('https://yt3.ggpht.com/a.jpg')).toBe(false);
     expect(pictureUrlExpired('not a url')).toBe(false);
   });

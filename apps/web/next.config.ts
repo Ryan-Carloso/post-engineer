@@ -116,6 +116,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'media.fanvue.com',
       },
+      {
+        protocol: 'https',
+        hostname: 'cdn.hashnode.com',
+      },
       ...storageRemotePatterns(),
     ],
   },
@@ -169,11 +173,11 @@ const nextConfig: NextConfig = {
           ...(dev
             ? []
             : [
-                {
-                  key: 'Strict-Transport-Security',
-                  value: 'max-age=63072000; includeSubDomains',
-                },
-              ]),
+              {
+                key: 'Strict-Transport-Security',
+                value: 'max-age=63072000; includeSubDomains',
+              },
+            ]),
         ],
       },
       {

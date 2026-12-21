@@ -84,7 +84,7 @@ describe('PostEngineerClient', () => {
       '3speak': [],
       rumble: [],
       fanvue: [],
-      telegram: [],
+      telegram: [], hashnode: [],
     };
     const mockList = {
       authenticated: true,
@@ -250,6 +250,7 @@ describe('PostEngineerClient', () => {
           rumble_account_ids: [],
           fanvue_account_ids: [],
           telegram_account_ids: [],
+          hashnode_account_ids: [],
           days_of_week: [1, 3, 5],
           start_hour: 9,
           end_hour: 17,
@@ -404,6 +405,7 @@ describe('PostEngineerClient', () => {
         rumbleAccountIds: [],
         fanvueAccountIds: [],
         telegramAccountIds: [],
+        hashnodeAccountIds: [],
         timezone: 'UTC',
         publishMode: 'scheduled',
       },

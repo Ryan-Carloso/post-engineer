@@ -64,6 +64,9 @@ export const postsCalendarStrings = {
     failureRejected: '{provider} não publicou. O motivo exato não foi reconhecido.',
     failureSuspended: 'A conta do {provider} está suspensa. A publicação volta quando a suspensão cair — reconectar não resolve.',
     failureScopes: 'A conta do {provider} precisa de mais permissões. Reconecte e aceite todas as permissões pedidas.',
+    failurePlanRequired: 'A publication do {provider} precisa de um plano Hashnode Pro ativo para publicar. Ative o Pro na publication e remarque a publicação.',
+    failurePublicationPermission: 'A conta do {provider} consegue ver esta publication, mas não tem permissão para publicar nela. Peça acesso de publicação ao dono da publication ou conecte uma publication onde você possa publicar.',
+    failurePublicationNotFound: 'Não foi possível encontrar a publication do {provider}. Reconecte a conta Hashnode e escolha uma publication Pro existente.',
     failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
     failureUnknown: '{provider} não publicou. Não foi possível confirmar o motivo.',
     failureAccessLapsedRemoved:

@@ -94,7 +94,7 @@ describe('metricsTargets', () => {
   });
 
   it('extracts a target for every provider in SOCIAL_PROVIDERS', () => {
-    const fixtures: Record<string, unknown> = { youtube: YT_ENTRY, instagram: IG_ENTRY, bluesky: BSKY_ENTRY, linkedin: LI_ENTRY, threads: { provider: 'threads', status: 'published', accountId: '42', postId: 'p1' }, facebook: { provider: 'facebook', status: 'published', accountId: '111', postId: 'v1' }, pinterest: { provider: 'pinterest', status: 'published', accountId: 'pin-acct', postId: '1234567890123456' }, '3speak': { provider: '3speak', status: 'published', accountId: 'alice', postId: 'vid-7' }, rumble: { provider: 'rumble', status: 'published', accountId: 'chan-1', postId: 'vid-1' }, fanvue: { provider: 'fanvue', status: 'published', accountId: 'fv-acct', postId: 'post-1' }, telegram: { provider: 'telegram', status: 'published', accountId: '-1001234567890', postId: '42' } };
+    const fixtures: Record<string, unknown> = { youtube: YT_ENTRY, instagram: IG_ENTRY, bluesky: BSKY_ENTRY, linkedin: LI_ENTRY, threads: { provider: 'threads', status: 'published', accountId: '42', postId: 'p1' }, facebook: { provider: 'facebook', status: 'published', accountId: '111', postId: 'v1' }, pinterest: { provider: 'pinterest', status: 'published', accountId: 'pin-acct', postId: '1234567890123456' }, '3speak': { provider: '3speak', status: 'published', accountId: 'alice', postId: 'vid-7' }, rumble: { provider: 'rumble', status: 'published', accountId: 'chan-1', postId: 'vid-1' }, fanvue: { provider: 'fanvue', status: 'published', accountId: 'fv-acct', postId: 'post-1' }, telegram: { provider: 'telegram', status: 'published', accountId: '-1001234567890', postId: '42' }, hashnode: { provider: 'hashnode', status: 'published', accountId: 'pub-1', postId: 'post-9', permalink: 'https://blog.example/post-9' } };
     for (const provider of SOCIAL_PROVIDERS) {
       const { targets } = metricsTargets([fixtures[provider]]);
       expect(targets.map((target) => target.provider), provider).toEqual([provider]);
@@ -148,6 +148,19 @@ describe('post_metrics provider check (migrations 034, 049, 050 and 052)', () =>
 
   it('071 allows exactly the eleven providers it shipped with', () => {
     expect(listedProviders('071_telegram-provider.sql').sort()).toEqual(['3speak', 'bluesky', 'facebook', 'fanvue', 'instagram', 'linkedin', 'pinterest', 'rumble', 'telegram', 'threads', 'youtube']);
+  });
+
+  it('152 allows exactly the twelve measured providers and keeps kick on social accounts', () => {
+    const sql = readFileSync(join(findRepoRoot(import.meta.url), 'supabase/migrations', '152_hashnode-provider.sql'), 'utf8');
+    const checks = sql
+      .split('\n')
+      .filter((candidate) => candidate.includes('check (provider in'))
+      .map((line) => line.split("'").filter((_, index) => index % 2 === 1).sort());
+    const measured = ['3speak', 'bluesky', 'facebook', 'fanvue', 'hashnode', 'instagram', 'linkedin', 'pinterest', 'rumble', 'telegram', 'threads', 'youtube'];
+    expect(checks).toHaveLength(3);
+    expect([...checks[0] ?? []]).toEqual([...measured, 'kick'].sort());
+    expect(checks[1]).toEqual(measured);
+    expect(checks[2]).toEqual(measured);
   });
 });
 

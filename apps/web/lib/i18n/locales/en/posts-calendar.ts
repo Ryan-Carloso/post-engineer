@@ -63,6 +63,9 @@ export const postsCalendarStrings = {
     failureRejected: '{provider} did not publish. The exact reason was not recognized.',
     failureSuspended: 'The {provider} account is suspended. Publishing resumes when the suspension is lifted — reconnecting will not fix it.',
     failureScopes: 'The {provider} account needs more permissions. Reconnect and accept every permission requested.',
+    failurePlanRequired: 'The {provider} publication needs an active Hashnode Pro plan before it can publish. Activate Pro on the publication, then schedule the post again.',
+    failurePublicationPermission: 'The {provider} account can view this publication but cannot publish in it. Ask the publication owner for publish access or connect a publication where you can publish.',
+    failurePublicationNotFound: 'The {provider} publication could not be found. Reconnect the Hashnode account and choose an existing Pro publication.',
     failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',
     failureUnknown: '{provider} did not publish. The exact reason could not be confirmed.',
     failureAccessLapsedRemoved:

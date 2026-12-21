@@ -13,6 +13,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   '3speak': 'accounts.threespeakDescription',
   rumble: 'accounts.rumbleDescription',
   telegram: 'accounts.telegramDescription',
+  hashnode: 'accounts.hashnodeDescription',
 };
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
@@ -150,5 +151,17 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     submitLabelKey: 'accounts.telegramConnect',
     securityHintKey: 'accounts.telegramSecurityHint',
     errorKey: 'accounts.telegramConnectError',
+  },
+  hashnode: {
+    endpoint: '/api/hashnode-connect',
+    handleField: 'publication',
+    passwordField: 'pat',
+    titleKey: 'accounts.hashnodeConnectTitle',
+    hintKey: 'accounts.hashnodeConnectHint',
+    handleLabelKey: 'accounts.hashnodePublicationLabel',
+    passwordLabelKey: 'accounts.hashnodeTokenLabel',
+    submitLabelKey: 'accounts.hashnodeConnect',
+    securityHintKey: 'accounts.hashnodeSecurityHint',
+    errorKey: 'accounts.hashnodeConnectError',
   },
 };

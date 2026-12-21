@@ -6,7 +6,7 @@ import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { checkExperimentClaim } from '@/lib/experiments/ab-claim';
 import { logger } from '@/lib/logger';
 import type { PublishExistingRequest } from './schema';
-import { publishExistingInputPlanFailure } from './plan-validation';
+import { publishExistingInputPlanFailureAsync } from './plan-validation';
 
 async function experimentClaimFailure(
   supabase: SupabaseClient,
@@ -30,7 +30,7 @@ export async function publishExistingPlanOrClaimFailure(
   route: string,
 ): Promise<NextResponse | null> {
   const { input, userId, personaId, accountIds } = plan;
-  const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, route);
+  const planFailure = await publishExistingInputPlanFailureAsync(supabase, input, userId, personaId, accountIds, route);
   if (planFailure !== null) return planFailure;
   return experimentClaimFailure(supabase, { userId, personaId, assignmentId: input.experimentAssignmentId, accountIds }, route);
 }

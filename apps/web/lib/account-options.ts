@@ -13,6 +13,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   fanvue: 'Fanvue',
   kick: 'Kick',
   telegram: 'Telegram',
+  hashnode: 'Hashnode',
 };
 
 export function scheduleAccountIds(schedule: {
@@ -27,6 +28,7 @@ export function scheduleAccountIds(schedule: {
   rumbleAccountIds?: string[];
   fanvueAccountIds?: string[];
   telegramAccountIds?: string[];
+  hashnodeAccountIds?: string[];
 }): string[] {
   return [
     ...(schedule.youtubeAccountIds ?? []),
@@ -40,6 +42,7 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.rumbleAccountIds ?? []),
     ...(schedule.fanvueAccountIds ?? []),
     ...(schedule.telegramAccountIds ?? []),
+    ...(Array.isArray(schedule.hashnodeAccountIds) ? schedule.hashnodeAccountIds : []),
   ];
 }
 
@@ -106,6 +109,14 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
+  },
+  hashnode: (account) => {
+    if (account.provider !== 'hashnode') throw new Error(`accountOption: hashnode builder got a ${account.provider} account`);
+    return {
+      id: account.providerAccountId,
+      provider: 'hashnode',
+      label: account.accountName ?? account.publicationHost ?? account.providerAccountId,
+    };
   },
 };
 

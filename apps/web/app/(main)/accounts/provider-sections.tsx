@@ -34,6 +34,7 @@ import { useKickOAuth } from '@/lib/oauth/kick-handler';
 import { ProviderAccountsSection, storedLabelOrigin, storedName, type AccountListQuery, type StoredNameAccount } from './provider-accounts-section';
 import { useKeyConnect } from './use-key-connect';
 import { useOAuthConnect } from './use-oauth-connect';
+export { HashnodeAccountsSection } from './hashnode-accounts-section';
 
 export function YoutubeAccountsSection(): ReactNode {
   const oauth = useYouTubeOAuth();

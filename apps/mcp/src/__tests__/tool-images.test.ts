@@ -32,7 +32,7 @@ const DEFAULTS = {
   '3speak': [],
   rumble: [],
   fanvue: [],
-  telegram: [],
+  telegram: [], hashnode: [],
 };
 
 function fakeClient(overrides: Record<string, unknown> = {}): PostEngineerClient {
@@ -204,6 +204,7 @@ describe('posts get images', () => {
       rumbleAccountIds: [],
       fanvueAccountIds: [],
       telegramAccountIds: [],
+      hashnodeAccountIds: [],
       timezone: 'UTC',
       publishMode: 'scheduled',
     },

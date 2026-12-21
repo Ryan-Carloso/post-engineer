@@ -13,7 +13,7 @@ const FULL_DEFAULTS = {
   '3speak': [],
   rumble: [],
   fanvue: [],
-  telegram: [],
+  telegram: [], hashnode: [],
 };
 
 function mockClient(payload: unknown): PostEngineerClient {

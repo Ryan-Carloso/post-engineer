@@ -589,6 +589,7 @@ describe('publishSlot', () => {
     const slot = makeSlot({
       mediaKind: 'image',
       mediaRef: ref,
+      mediaContentType: 'image/jpeg',
       schedule: makeSchedule({ providers: ['bluesky'], accountIds: { ...emptyAccountIds(), bluesky: ['bs-1'] } }),
     });
     const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'bs-1', success: true, postId: 'p' }]));

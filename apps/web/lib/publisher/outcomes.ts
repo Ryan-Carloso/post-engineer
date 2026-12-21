@@ -15,7 +15,17 @@ import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
 
 export { nextDelaySeconds };
 
-const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 'token_missing', 'disconnected'];
+const USER_CODES: readonly string[] = [
+  'email_not_verified',
+  'token_expired',
+  'token_missing',
+  'disconnected',
+  'account_suspended',
+  'insufficient_scopes',
+  'provider_plan_required',
+  'publication_permission_denied',
+  'publication_not_found',
+];
 const UPLOAD_PENDING_CODE = 'upload_pending';
 const UPLOAD_RESUME_DELAY_SECONDS = 5;
 const NATIVE_SCHEDULED_STATUS = 'scheduled';
@@ -41,6 +51,36 @@ export function userNotice(provider: string, code: string): string | null {
     return (
       `${label} did not publish because the email on this account is not verified. ` +
       `This is a problem with your account. Only you can fix it: verify the email on ${label}.`
+    );
+  }
+  if (code === 'provider_plan_required') {
+    return (
+      `${label} did not publish because the publication does not have an active Hashnode Pro plan. ` +
+      `This is a problem with your account. Only you can fix it: activate Hashnode Pro on the publication, then schedule the post again.`
+    );
+  }
+  if (code === 'publication_permission_denied') {
+    return (
+      `${label} did not publish because this account does not have permission to publish in the publication. ` +
+      `Ask the publication owner for publish access or connect a publication where you can publish.`
+    );
+  }
+  if (code === 'publication_not_found') {
+    return (
+      `${label} did not publish because the publication could not be found. ` +
+      `Reconnect the Hashnode account and choose an existing Pro publication.`
+    );
+  }
+  if (code === 'account_suspended') {
+    return (
+      `${label} did not publish because the account is suspended. ` +
+      `This is a problem with your account. Only you can fix it: check the account status with ${label}.`
+    );
+  }
+  if (code === 'insufficient_scopes') {
+    return (
+      `${label} did not publish because the account is missing permissions. ` +
+      `This is a problem with your account. Only you can fix it: reconnect ${label} and accept every permission requested.`
     );
   }
   if (USER_CODES.includes(code)) {
@@ -117,6 +157,8 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   outcome.retryAt = null;
   delete outcome.nextEventAt;
   delete outcome.pendingRemote;
+  delete outcome.detail;
+  delete outcome.retryAfterSeconds;
 }
 
 export interface InProgressWait {
@@ -147,6 +189,8 @@ function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date
   outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
   outcome.retryAt = retryAt.toISOString();
   stampRetryEvent(outcome, retryAt.toISOString());
+  delete outcome.detail;
+  delete outcome.retryAfterSeconds;
 }
 
 export function processingOutcome(outcome: AccountOutcome, remote: PendingRemote, now: Date): void {
@@ -183,16 +227,31 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     delete outcome.nextEventAt;
     delete outcome.pendingRemote;
     delete outcome.uploadState;
+    delete outcome.detail;
+    delete outcome.retryAfterSeconds;
   }
 }
 
-export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
+export function failOutcome(
+  outcome: AccountOutcome,
+  message: string,
+  errorCode: string | null,
+  now: Date,
+  retryAfterSeconds?: number,
+): void {
   delete outcome.uploadState;
+  delete outcome.detail;
+  if (typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
+    outcome.retryAfterSeconds = retryAfterSeconds;
+  } else {
+    delete outcome.retryAfterSeconds;
+  }
   outcome.error = scrubErrorText(message, 200);
   if (errorCode === 'publish_in_progress') {
     const wait = inProgressWait(outcome.inProgressWaitSeconds ?? 0);
     if (wait.exhausted) {
       delete outcome.pendingRemote;
+      delete outcome.retryAfterSeconds;
       outcome.requiresUser = true;
       outcome.status = 'failed';
       outcome.code = 'publish_unknown';
@@ -212,10 +271,11 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
     stampRetryEvent(outcome, retryAt);
     return;
   }
-  const decision = decidePublishRetry(errorCode, attemptsOf(outcome));
+  const decision = decidePublishRetry(errorCode, attemptsOf(outcome), outcome.retryAfterSeconds);
   outcome.requiresUser = decision.requiresUser;
   if (decision.action === 'fail') {
     delete outcome.pendingRemote;
+    delete outcome.retryAfterSeconds;
     outcome.status = 'failed';
     outcome.code = decision.code;
     outcome.notice = actionSentence(outcome.provider, decision.code, decision.exhausted);
@@ -242,6 +302,8 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   outcome.error = null;
   outcome.retryAt = null;
   delete outcome.nextEventAt;
+  delete outcome.detail;
+  delete outcome.retryAfterSeconds;
   for (const name of LINK_FIELDS) {
     const value = source[name];
     if (typeof value === 'string' && value !== '') outcome[name] = value;

@@ -9,8 +9,8 @@ export const helpConnectAccounts: DocPage = {
     pt: 'Ligue suas contas sociais para publicar vídeos nelas automaticamente.',
     en: 'Connect your social accounts to publish videos to them automatically.',
   },
-  updatedAt: '2026-11-26',
-  contentHash: '4698c0d04e38085784e934cb931a0b4964f1c749a1dac31bb58df45528e1fa00',
+  updatedAt: '2026-12-20',
+  contentHash: '90e604e0f4f493328ba2220cf6d43b24cbde2b6ba4ad3be2d02ffaeeddb11a32',
   blocks: [
     {
       kind: 'paragraph',
@@ -26,6 +26,13 @@ export const helpConnectAccounts: DocPage = {
       text: {
         pt: 'Ligue cada conta na aba Contas. Se um token expirar, desligue a conta e ligue de novo.',
         en: 'Connect each account on the Accounts tab. If a token expires, disconnect the account and connect it again.',
+      },
+    },
+    {
+      kind: 'paragraph',
+      text: {
+        pt: 'O Hashnode usa um Personal Access Token e exige um plano Hashnode Pro ativo na publicação escolhida. Só publicações Pro aparecem na lista de seleção.',
+        en: 'Hashnode uses a Personal Access Token and requires an active Hashnode Pro plan on the chosen publication. Only Pro publications appear in the selection list.',
       },
     },
   ],

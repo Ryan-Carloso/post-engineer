@@ -31,6 +31,14 @@ export const ERROR_CODES = {
   TELEGRAM_CHAT_KIND_MISMATCH: 'TELEGRAM_CHAT_KIND_MISMATCH',
   TELEGRAM_BOT_NOT_MEMBER: 'TELEGRAM_BOT_NOT_MEMBER',
   TELEGRAM_BOT_CANNOT_POST: 'TELEGRAM_BOT_CANNOT_POST',
+  HASHNODE_TOKEN_REJECTED: 'HASHNODE_TOKEN_REJECTED',
+  HASHNODE_PLAN_REQUIRED: 'HASHNODE_PLAN_REQUIRED',
+  HASHNODE_PUBLICATION_PERMISSION_DENIED: 'HASHNODE_PUBLICATION_PERMISSION_DENIED',
+  HASHNODE_PUBLICATION_NOT_FOUND: 'HASHNODE_PUBLICATION_NOT_FOUND',
+  HASHNODE_PUBLICATION_REQUIRED: 'HASHNODE_PUBLICATION_REQUIRED',
+  HASHNODE_NO_PUBLICATIONS: 'HASHNODE_NO_PUBLICATIONS',
+  HASHNODE_RATE_LIMITED: 'HASHNODE_RATE_LIMITED',
+  HASHNODE_CONNECT_FAILED: 'HASHNODE_CONNECT_FAILED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   IMAGE_PROVIDER_UNSUPPORTED: 'IMAGE_PROVIDER_UNSUPPORTED',
   VIDEO_UPLOAD_CONSUMED: 'VIDEO_UPLOAD_CONSUMED',
@@ -108,8 +116,22 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   TELEGRAM_BOT_NOT_MEMBER: 'The bot is not a member of that chat. Add it in Telegram first, then try again.',
   TELEGRAM_BOT_CANNOT_POST:
     'The bot cannot post there yet. Make it an administrator who can post (channel) or allow it to send messages (group), then try again.',
+  HASHNODE_TOKEN_REJECTED:
+    'Hashnode rejected the Personal Access Token. Create a new token in Hashnode settings and try again.',
+  HASHNODE_PLAN_REQUIRED:
+    'This Hashnode publication needs an active Hashnode Pro plan to publish through the API. Activate Pro on the publication and try again.',
+  HASHNODE_PUBLICATION_PERMISSION_DENIED:
+    'This Hashnode account cannot publish in the selected publication. Choose a publication where you are the owner or have publishing permission.',
+  HASHNODE_PUBLICATION_NOT_FOUND:
+    'Hashnode could not find that publication. Check the publication ID or host and try again.',
+  HASHNODE_PUBLICATION_REQUIRED:
+    'Choose one Hashnode publication. If you manage more than one, enter the publication ID or host.',
+  HASHNODE_NO_PUBLICATIONS:
+    'No Hashnode publication is available through the API. Hashnode only lists Pro publications: activate Hashnode Pro on a publication and try again.',
+  HASHNODE_RATE_LIMITED: 'Hashnode rate-limited the request. Wait a moment and try again.',
+  HASHNODE_CONNECT_FAILED: 'Could not reach Hashnode right now. Try again shortly.',
   INTERNAL_ERROR: 'Something went wrong. Please try again later.',
-  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest and Telegram.',
+  IMAGE_PROVIDER_UNSUPPORTED: 'Images can only be published to Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram and Hashnode.',
   VIDEO_UPLOAD_CONSUMED: 'This video upload was already used. Upload it again to publish.',
   IDEMPOTENCY_KEY_CONSUMED:
     'This idempotency key belongs to a schedule that was deleted. Send the request again with a new idempotency key.',

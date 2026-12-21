@@ -19,6 +19,7 @@ const DIRECT_CONNECT_INSTRUCTIONS: Record<DirectConnectProvider, string> = {
   '3speak': `3Speak connects with a Hive posting key, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose 3Speak, and paste the Hive username and posting key there — the credential is stored encrypted and never passes through this conversation.`,
   rumble: `Rumble connects with a channel ID and an upload access token, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Rumble, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
   telegram: `Telegram connects with a @BotFather bot token and a chat ID, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Telegram, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
+  hashnode: `Hashnode connects with a Personal Access Token and a publication choice, which this tool never accepts. The publication needs an active Hashnode Pro plan. Open ${ACCOUNTS_PAGE}, choose Hashnode, and paste the token there to pick a publication — the credential is stored encrypted and never passes through this conversation.`,
 };
 
 export async function handleConnectAccount(

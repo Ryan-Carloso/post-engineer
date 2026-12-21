@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, RumbleError, ValidationError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, HashnodeError, RumbleError, ValidationError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
 import { classifyProviderError } from './provider-error-class';
@@ -62,8 +62,27 @@ function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
   return providerTypedErrorCode(error);
 }
 
+const HASHNODE_ERROR_CODES: Readonly<Record<string, UploadAccountErrorCode>> = {
+  unauthorized: 'token_expired',
+  plan_required: 'provider_plan_required',
+  publication_permission: 'publication_permission_denied',
+  publication_not_found: 'publication_not_found',
+  rate_limited: 'upload_limit',
+  content_rejected: 'content_rejected',
+  publish_unknown: 'publish_unknown',
+  transient: 'transient',
+  api_error: 'publish_rejected',
+  redirect_blocked: 'publish_rejected',
+};
+
+function hashnodeErrorCode(error: HashnodeError): UploadAccountErrorCode | null {
+  const code = HASHNODE_ERROR_CODES[error.code];
+  return code === undefined ? null : code;
+}
+
 function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof ValidationError) return 'content_rejected';
+  if (error instanceof HashnodeError) return hashnodeErrorCode(error);
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
   if (isMetaInvalidToken(error)) return 'token_expired';

@@ -37,7 +37,7 @@ import type { PublishExistingRequest } from './schema';
 import { warningsField } from './warnings-field';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { validatePublishExistingContext } from './plan-validation';
+import { validatePublishExistingContextAsync } from './plan-validation';
 
 export interface AsapLedger {
   client: SupabaseClient;
@@ -202,7 +202,7 @@ export async function publishHeldMedia(
   ledger: AsapLedger | null,
   keepMediaOnFailure = false,
 ): Promise<ProviderPublish[]> {
-  validatePublishExistingContext(ctx);
+  await validatePublishExistingContextAsync(ctx.supabase, ctx);
   const { userId, input } = ctx;
   const providers: Provider[] = input.publishing.providers;
   const publishes: ProviderPublish[] = [];
