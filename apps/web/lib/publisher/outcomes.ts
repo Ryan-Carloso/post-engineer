@@ -245,10 +245,7 @@ export function failOutcome(
   outcome.code = decision.code;
   outcome.requiresUser = false;
   outcome.notice = null;
-  const honored = typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
-    ? Math.max(decision.delaySeconds, Math.ceil(retryAfterSeconds))
-    : decision.delaySeconds;
-  const retryAt = new Date(now.getTime() + honored * 1000).toISOString();
+  const retryAt = new Date(now.getTime() + decision.delaySeconds * 1000).toISOString();
   outcome.retryAt = retryAt;
   stampRetryEvent(outcome, retryAt);
 }

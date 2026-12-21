@@ -29,12 +29,12 @@ export const PublishExistingShape = {
     .string({ error: 'title is required: the post title every network shows' })
     .min(1, 'title is required')
     .max(100, 'title must be at most 100 characters')
-    .describe('The title (YouTube, Rumble, Fanvue, Pinterest and Dev.to show it; required for every post).'),
+    .describe('Title shown by YouTube/Rumble/Fanvue/Pinterest/Dev.to; required for every post.'),
   description: z
     .string({ error: 'description is required: the post text. It is also the caption; caption only overrides the caption networks' })
     .min(1, 'description is required')
     .max(5000, 'description must be at most 5000 characters')
-    .describe('The post text: the video description and the Dev.to article body, and the caption on Instagram, Bluesky, LinkedIn, Threads, Facebook and 3Speak. Required; caption only overrides the caption networks.'),
+    .describe('Post text: video description, Dev.to article body, or caption on Instagram/Bluesky/LinkedIn/Threads/Facebook/3Speak. Required; caption only overrides caption networks.'),
   caption: z
     .string()
     .min(1)
