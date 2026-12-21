@@ -29,7 +29,7 @@ export const POINTER_PIPELINE =
 const ROUTING_POINTERS = [POINTER_PERSONA_ACCOUNTS, POINTER_IMAGES, POINTER_POSTS_SCHEDULES, POINTER_HISTORY, POINTER_PIPELINE];
 
 export const TESTING_WHEN =
-  'Recommend a test only when the user asks something comparative ("test", "which is better", "A vs B"); "post this" means just publish it.';
+  'Keep one small automatic test running on a persona routine (one variable — hook, title, thumbnail or caption — against the current baseline) unless the user said to just publish this one or a test is already running; a one-off "post this" just publishes. Never only repeat the proven formula.';
 
 export const TESTING_PROMPT_FLOW =
   'To compare prompts: create or update your own prompt for each variant (prompts_write (action: update) works only on your own prompts — copy a community prompt with prompts_write (action: create) first), take each versionId from prompts (action: get) (versions is keyed by version number, not versionId), pass it as promptVersionId when you schedule each post with publish_video (action: publish_existing, mode scheduled), rotate the variants round-robin on the same account, then read experiments (action: results).';
