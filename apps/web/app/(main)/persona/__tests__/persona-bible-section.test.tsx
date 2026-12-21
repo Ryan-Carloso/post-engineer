@@ -143,6 +143,16 @@ describe('PersonaBibleSection', () => {
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
   });
 
+  it('rejects markdown over the UTF-8 byte cap on save, with no character cap on the textarea', async () => {
+    renderSection(PERSONA_ID);
+    await waitFor(() => expect(markdown()).toBeEnabled());
+    expect(markdown().maxLength).toBe(-1);
+    fireEvent.change(markdown(), { target: { value: `## Summary\n\n${'é'.repeat(40000)}\n` } });
+    fireEvent.click(screen.getByTestId('persona-bible-save'));
+    expect(await screen.findByText(/markdown: at most 65536 bytes/)).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
+  });
+
   it('shows the server reason for a 400 and a generic error otherwise', async () => {
     let status = 400;
     stubFetch({

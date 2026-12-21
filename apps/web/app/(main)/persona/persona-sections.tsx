@@ -13,7 +13,6 @@ import {
   type PersonaBibleState,
 } from '@/lib/persona-bible-api';
 import {
-  PERSONALITY_MARKDOWN_MAX_BYTES,
   parsePersonaPersonalityMarkdown,
   renderPersonaPersonalityMarkdown,
 } from '@/lib/contracts/persona-personality-markdown';
@@ -188,7 +187,6 @@ function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatu
         {t('personaBible.markdownLabel')}
         <textarea
           className={cn(INPUT_CLASS, 'min-h-80 resize-y font-mono text-xs leading-5')}
-          maxLength={PERSONALITY_MARKDOWN_MAX_BYTES}
           value={text}
           disabled={disabled}
           placeholder={t('personaBible.markdownPlaceholder')}
