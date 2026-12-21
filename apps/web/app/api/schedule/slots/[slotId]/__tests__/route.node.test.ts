@@ -1111,6 +1111,7 @@ const SCHEDULE_ROW = {
   bluesky_account_ids: ['bsky1'],
   ghost_account_ids: [],
   wordpress_account_ids: [],
+  devto_account_ids: [],
   timezone: 'Europe/Lisbon',
   publish_mode: 'scheduled',
 };

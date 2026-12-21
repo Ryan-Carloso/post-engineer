@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError, DevtoError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
 
@@ -46,6 +46,15 @@ describe('classifyUploadAccountError', () => {
       classifyUploadAccountError(new RumbleError('invalid_token', 'RUMBLE_PUBLISH_FAILED: invalid access token', 200)).errorCode,
     ).toBe('token_expired');
     expect(classifyUploadAccountError(new RumbleError('upload_failed', 'Rumble upload failed', 503)).errorCode).toBe('transient');
+  });
+
+  it('maps typed Dev.to errors to account codes', () => {
+    expect(classifyUploadAccountError(new DevtoError('invalid_credentials', 'rejected', 401)).errorCode).toBe('token_expired');
+    expect(classifyUploadAccountError(new DevtoError('content_rejected', 'rejected', 422)).errorCode).toBe('content_rejected');
+    expect(classifyUploadAccountError(new DevtoError('rate_limited', 'slow down', 429, 30)).errorCode).toBe('upload_limit');
+    expect(classifyUploadAccountError(new DevtoError('publish_unknown', 'maybe', 504)).errorCode).toBe('publish_unknown');
+    expect(classifyUploadAccountError(new DevtoError('transient', 'upstream', 503)).errorCode).toBe('transient');
+    expect(classifyUploadAccountError(new DevtoError('invalid_response', 'bad shape', 502)).errorCode).toBe('transient');
   });
 
   it('maps a removed account and auth errors to user codes', () => {

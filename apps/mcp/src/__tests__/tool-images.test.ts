@@ -34,9 +34,9 @@ const DEFAULTS = {
   fanvue: [],
   telegram: [],
   tumblr: [],
-  wordpress: [],
+  wordpress: [], blogger: [],
+  devto: [],
   ghost: [],
-  blogger: [],
   mastodon: [],
 };
 
@@ -210,9 +210,9 @@ describe('posts get images', () => {
       fanvueAccountIds: [],
       telegramAccountIds: [],
       tumblrAccountIds: [],
-      wordpressAccountIds: [],
+      wordpressAccountIds: [], bloggerAccountIds: [],
+      devtoAccountIds: [],
       ghostAccountIds: [],
-      bloggerAccountIds: [],
       mastodonAccountIds: [],
       timezone: 'UTC',
       publishMode: 'scheduled',

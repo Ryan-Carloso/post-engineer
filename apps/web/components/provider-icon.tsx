@@ -102,6 +102,11 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
     path:
       'M14.5 2H9.5A7.5 7.5 0 0 0 2 9.5v5A7.5 7.5 0 0 0 9.5 22h5a7.5 7.5 0 0 0 7.5-7.5v-5A7.5 7.5 0 0 0 14.5 2Zm1.5 6h1a1.5 1.5 0 0 1 0 3h-1a1.5 1.5 0 0 1 0-3Zm-1 4h-4V9h4v3Zm1 5h-5v-3h5v3Z',
   },
+  devto: {
+    label: 'devto',
+    className: 'text-foreground',
+    path: 'M7.4 8.6v6.8H4.5V8.6h2.9Zm-1.4 1.5v3.8h.4v-3.8h-.4Zm7.6-1.5c1.6 0 2.4 1 2.4 2.5v1.8c0 1.5-.8 2.5-2.4 2.5h-2.7V8.6h2.7Zm-.5 1.5h-.8v3.8h.8c.8 0 1.1-.4 1.1-1.2v-1.4c0-.8-.3-1.2-1.1-1.2Zm6.8-1.5v1.5h-2.6v1.2h2.2v1.4h-2.2v1.2h2.6v1.5h-4.1V8.6h4.1Z',
+  },
   mastodon: {
     label: 'mastodon',
     className: 'text-[#6364ff]',
@@ -127,6 +132,7 @@ export const PROVIDER_LABEL_KEYS = {
   ghost: 'accounts.ghostLabel',
   wordpress: 'accounts.wordpressLabel',
   blogger: 'accounts.bloggerLabel',
+  devto: 'accounts.devtoLabel',
   mastodon: 'accounts.mastodonLabel',
 } satisfies Record<AccountProvider, TranslationKey>;
 

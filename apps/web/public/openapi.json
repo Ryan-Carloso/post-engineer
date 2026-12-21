@@ -336,7 +336,8 @@
                 "ghost",
                 "wordpress",
                 "blogger",
-                "mastodon"
+                "mastodon",
+                "devto"
               ]
             }
           },
@@ -2875,6 +2876,12 @@
                               "type": "string"
                             }
                           },
+                          "devto_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "days_of_week": {
                             "type": "array",
                             "items": {
@@ -4670,7 +4677,8 @@
                         "ghost",
                         "wordpress",
                         "blogger",
-                        "mastodon"
+                        "mastodon",
+                        "devto"
                       ]
                     },
                     "slot": {
@@ -4835,7 +4843,8 @@
                       "ghost",
                       "wordpress",
                       "blogger",
-                      "mastodon"
+                      "mastodon",
+                      "devto"
                     ]
                   },
                   "accountIds": {

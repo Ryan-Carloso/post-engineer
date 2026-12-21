@@ -263,6 +263,16 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
       ensure(ctx.title.trim() !== '', 'blogger publish requires a non-empty title');
     },
   },
+  devto: {
+    fields: (ctx) => [
+      ['title', ctx.title.trim()],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('devto', ctx);
+      ensure(ctx.title.trim() !== '', 'devto publish requires a non-empty title');
+    },
+  },
   mastodon: {
     fields: (ctx) => [['caption', ctx.copy]],
     validate: (ctx) => {

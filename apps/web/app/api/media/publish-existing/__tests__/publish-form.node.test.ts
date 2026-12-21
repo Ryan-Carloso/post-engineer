@@ -178,6 +178,17 @@ describe('buildExistingMediaForm', () => {
     expect(form.get('storedMediaPath')).toBeNull();
     expect(form.get('storedMediaKind')).toBeNull();
   });
+
+  it.each([
+    ['instagram', 'file'],
+    ['mastodon', 'file'],
+    ['devto', 'image'],
+    ['bluesky', 'video'],
+  ] as const)('appends the %s media file exactly once, as %s', (provider, field) => {
+    const form = buildExistingMediaForm(provider, BASE_FIELDS, Buffer.from([1, 2]), 'image/png');
+    const mediaEntries = formEntries(form).filter(([key]) => ['file', 'image', 'video'].includes(key));
+    expect(mediaEntries).toEqual([[field, 'FILE:image.png:image/png']]);
+  });
 });
 
 describe('buildExistingMediaForm thumbnail', () => {

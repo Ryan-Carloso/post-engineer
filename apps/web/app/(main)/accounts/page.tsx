@@ -9,6 +9,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import {
   BloggerAccountsSection,
   BlueskyAccountsSection,
+  DevtoAccountsSection,
   FacebookAccountsSection,
   FanvueAccountsSection,
   InstagramAccountsSection,
@@ -51,6 +52,7 @@ export default function AccountsPage(): ReactNode {
           <GhostAccountsSection />
           <WordpressAccountsSection />
           <BloggerAccountsSection />
+          <DevtoAccountsSection />
           <MastodonAccountsSection />
         </main>
       </DeferredLoading>

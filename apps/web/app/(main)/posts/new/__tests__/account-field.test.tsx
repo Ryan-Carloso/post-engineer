@@ -95,24 +95,15 @@ describe('AccountField', () => {
     expect(screen.queryByText('E2E Channel')).not.toBeInTheDocument();
   });
 
-  it('shows the empty state with a link to the accounts page', () => {
-    renderField({ accounts: [], emptyReason: 'none' });
-    expect(screen.getByText('composer.accountsEmptyTitle')).toBeInTheDocument();
-    expect(screen.getByText('composer.accountsEmptyHint')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'composer.accountsEmptyAction' })).toHaveAttribute(
-      'href',
-      '/accounts',
-    );
-  });
-
-  it('shows the image empty state naming the image providers', () => {
-    renderField({ accounts: [], emptyReason: 'image' });
-    expect(screen.getByText('composer.accountsImageEmptyTitle')).toBeInTheDocument();
-    expect(screen.getByText('composer.accountsImageHint({"providers":"Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost, WordPress, Mastodon"})')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'composer.accountsEmptyAction' })).toHaveAttribute(
-      'href',
-      '/accounts',
-    );
+  it.each([
+    ['none', 'composer.accountsEmptyTitle', 'composer.accountsEmptyHint'],
+    ['image', 'composer.accountsImageEmptyTitle', 'composer.accountsImageHint({"providers":"Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost, WordPress, Mastodon, Dev.to"})'],
+    ['disconnected', 'composer.accountsDisconnectedEmptyTitle', 'composer.accountsDisconnectedEmptyDescription'],
+  ] as const)('shows the %s empty state with a link to the accounts page', (emptyReason, title, hint) => {
+    renderField({ accounts: [], emptyReason });
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'composer.accountsEmptyAction' })).toHaveAttribute('href', '/accounts');
   });
 
   it('shows the persona empty state without the accounts link', () => {
@@ -120,16 +111,6 @@ describe('AccountField', () => {
     expect(screen.getByText('composer.accountsBoundEmptyTitle')).toBeInTheDocument();
     expect(screen.getByText('composer.accountsBoundEmptyDescription')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'composer.accountsEmptyAction' })).not.toBeInTheDocument();
-  });
-
-  it('shows the disconnected empty state with the accounts link', () => {
-    renderField({ accounts: [], emptyReason: 'disconnected' });
-    expect(screen.getByText('composer.accountsDisconnectedEmptyTitle')).toBeInTheDocument();
-    expect(screen.getByText('composer.accountsDisconnectedEmptyDescription')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'composer.accountsEmptyAction' })).toHaveAttribute(
-      'href',
-      '/accounts',
-    );
   });
 
   it('hides accounts whose provider is not in the provider list', () => {

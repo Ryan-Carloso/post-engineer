@@ -19,6 +19,7 @@ const ACCOUNT_IDS = {
   tumblr: [], ghost: [],
   wordpress: [],
   blogger: ['blog-1'],
+  devto: [],
   mastodon: [],
 } satisfies Record<Provider, string[]>;
 

@@ -92,6 +92,7 @@ const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {
   ghost: 'providerAccountId',
   wordpress: 'providerAccountId',
   blogger: 'providerAccountId',
+  devto: 'providerAccountId',
   mastodon: 'providerAccountId',
 };
 

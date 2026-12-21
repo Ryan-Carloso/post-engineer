@@ -21,6 +21,7 @@ export const ACCOUNT_NAME_FALLBACKS = {
   ghost: null,
   wordpress: null,
   blogger: null,
+  devto: null,
   mastodon: null,
 } as const satisfies Record<AccountProvider, string | null>;
 
@@ -34,6 +35,9 @@ export const THUMBNAIL_HOST_ALLOWLIST = [
   'i.pinimg.com',
   'media.fanvue.com',
   'blogger.googleusercontent.com',
+  'dev.to',
+  'media2.dev.to',
+  'dev-to-uploads.s3.amazonaws.com',
 ] as const;
 
 export const THUMBNAIL_HOST_SUFFIXES = ['.bp.blogspot.com', '.cdninstagram.com', '.fbcdn.net', '.media.tumblr.com'] as const;

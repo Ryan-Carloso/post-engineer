@@ -15,9 +15,9 @@ const FULL_DEFAULTS = {
   fanvue: [],
   telegram: [],
   tumblr: [],
-  wordpress: [],
+  wordpress: [], blogger: [],
+  devto: [],
   ghost: [],
-  blogger: [],
   mastodon: [],
 };
 

@@ -30,6 +30,75 @@ function errorCode(body: unknown): unknown {
   return typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
 }
 
+interface ApiKeyConnectOptions {
+  endpoint: string;
+  field: string;
+  failureMessage: string;
+  rejectedMessage?: (code: unknown) => string;
+  onConnected: () => void;
+}
+
+export interface ApiKeyConnect {
+  open: boolean;
+  show: () => void;
+  dialogProps: {
+    apiKey: string;
+    error: string | null;
+    pending: boolean;
+    onApiKeyChange: (value: string) => void;
+    onSubmit: () => void;
+    onClose: () => void;
+  };
+}
+
+export function useApiKeyConnect({ endpoint, field, failureMessage, rejectedMessage, onConnected }: ApiKeyConnectOptions): ApiKeyConnect {
+  const [open, setOpen] = useState(false);
+  const [apiKey, setApiKey] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const connect = async (): Promise<void> => {
+    if (!apiKey.trim() || pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const formData = new FormData();
+      formData.append(field, apiKey.trim());
+      const response = await fetch(endpoint, { method: 'POST', body: formData });
+      if (!response.ok) {
+        notifyIfSessionExpired(response);
+        setError(rejectedMessage === undefined ? failureMessage : rejectedMessage(errorCode(await response.json().catch(() => null))));
+        setApiKey('');
+        return;
+      }
+      setOpen(false);
+      setApiKey('');
+      onConnected();
+    } catch {
+      setError(failureMessage);
+      setApiKey('');
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return {
+    open,
+    show: () => setOpen(true),
+    dialogProps: {
+      apiKey,
+      error,
+      pending,
+      onApiKeyChange: (value) => {
+        setApiKey(value);
+        if (error !== null) setError(null);
+      },
+      onSubmit: () => void connect(),
+      onClose: () => setOpen(false),
+    },
+  };
+}
+
 export function useKeyConnect({ endpoint, fields, failureMessage, rejectedMessage, onConnected }: KeyConnectOptions): KeyConnect {
   const [open, setOpen] = useState(false);
   const [handle, setHandle] = useState('');

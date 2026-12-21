@@ -18,6 +18,7 @@ export interface ScheduleDetailRow {
     ghost_account_ids: string[] | null;
     wordpress_account_ids: string[] | null;
     blogger_account_ids: string[] | null;
+    devto_account_ids: string[] | null;
     mastodon_account_ids: string[] | null;
     timezone: string;
     publish_mode: string | null;
@@ -43,6 +44,7 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
   const ghostAccountIdsOut = scheduleRow.ghost_account_ids === null ? [] : scheduleRow.ghost_account_ids;
   const wordpressAccountIdsOut = scheduleRow.wordpress_account_ids === null ? [] : scheduleRow.wordpress_account_ids;
   const bloggerAccountIdsOut = scheduleRow.blogger_account_ids === null || scheduleRow.blogger_account_ids === undefined ? [] : scheduleRow.blogger_account_ids;
+  const devtoAccountIdsOut = Array.isArray(scheduleRow.devto_account_ids) ? scheduleRow.devto_account_ids : [];
   const mastodonAccountIdsOut =
     scheduleRow.mastodon_account_ids === null || scheduleRow.mastodon_account_ids === undefined
       ? []
@@ -69,6 +71,7 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
     ghostAccountIds: ghostAccountIdsOut,
     wordpressAccountIds: wordpressAccountIdsOut,
     bloggerAccountIds: bloggerAccountIdsOut,
+    devtoAccountIds: devtoAccountIdsOut,
     mastodonAccountIds: mastodonAccountIdsOut,
     timezone: timezoneOut,
     publishMode: publishModeOut,

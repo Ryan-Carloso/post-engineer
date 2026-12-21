@@ -127,8 +127,8 @@
     "POST /api/telegram-connect": {
       "kind": "web-only"
     },
-    "POST /api/live/pairing/exchange": {
-      "kind": "pairing-code"
+    "POST /api/devto-connect": {
+      "kind": "web-only"
     },
     "GET /api/tumblr-connect/start": {
       "kind": "oauth-redirect"
@@ -142,10 +142,7 @@
     "POST /api/tumblr-connect/select": {
       "kind": "web-only"
     },
-    "POST /api/wordpress-connect": {
-      "kind": "web-only"
-    },
-    "POST /api/threespeak-connect": {
+        "POST /api/threespeak-connect": {
       "kind": "web-only"
     },
     "PUT /api/live/rumble-key": {

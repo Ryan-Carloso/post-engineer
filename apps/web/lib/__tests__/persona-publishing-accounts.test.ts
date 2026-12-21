@@ -108,6 +108,7 @@ describe('getPersonaDefaultAccounts', () => {
       tumblr: [], ghost: [],
       wordpress: [],
       blogger: [],
+      devto: [],
       mastodon: [],
     });
   });
@@ -291,6 +292,7 @@ describe('emptyPersonaDefaultAccounts', () => {
       tumblr: [], ghost: [],
       wordpress: [],
       blogger: [],
+      devto: [],
       mastodon: [],
     });
   });

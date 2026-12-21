@@ -46,6 +46,7 @@ vi.mock('@/lib/social-accounts-queries', () => ({
   useGhostAccountsQuery: vi.fn(),
   useWordpressAccountsQuery: vi.fn(),
   useBloggerAccountsQuery: vi.fn(),
+  useDevtoAccountsQuery: vi.fn(),
   useMastodonAccountsQuery: vi.fn(),
 }));
 
@@ -192,7 +193,7 @@ import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
 import { trackClientEvent } from '@/lib/client-analytics';
 import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
-import { useBloggerAccountsQuery, useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useMastodonAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useMastodonAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { useInstagramOAuth } from '@/lib/oauth/instagram-handler';
@@ -232,6 +233,7 @@ function failEveryAccountList(message: string): void {
   vi.mocked(useGhostAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useBloggerAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useDevtoAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue(failed);
 }
@@ -284,6 +286,7 @@ beforeEach(() => {
   vi.mocked(useGhostAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useBloggerAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useDevtoAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useMastodonAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useMastodonOAuth).mockReturnValue({ startOAuth: vi.fn().mockResolvedValue(true), isLoading: false, error: null });
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
@@ -327,7 +330,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
     vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
     rerender(<AccountsPage />);
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(17);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(18);
     expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
   });
 
@@ -348,7 +351,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(17);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(18);
   });
 
   it('shows YouTube accounts list when authenticated with accounts', () => {
@@ -1086,7 +1089,7 @@ describe('Rumble accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: status >= 200 && status < 300, status, json: async () => body }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-6) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1097,7 +1100,7 @@ describe('Rumble accounts section', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('accounts.rumbleLabel')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleDescription')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-6) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     expect(screen.getByTestId('rumble-password-input')).toBeTruthy();
   });
@@ -1128,7 +1131,7 @@ describe('Rumble accounts section', () => {
   it('renders the dialog copy and starts closed with empty fields', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-6) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleConnectTitle')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleConnectHint')).toBeTruthy();
@@ -1144,7 +1147,7 @@ describe('Rumble accounts section', () => {
 
   it('closes the Rumble dialog from its close button', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-6) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'accounts.closeDialog' }));
     await waitFor(() => expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument());
@@ -1152,7 +1155,7 @@ describe('Rumble accounts section', () => {
 
   it('keeps the Rumble connect button disabled until both fields are non-blank', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-6) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
     const button = await screen.findByTestId('rumble-connect-button');
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByTestId('rumble-handle-input'), { target: { value: '   ' } });
@@ -1187,7 +1190,7 @@ describe('Rumble accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true }) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-6) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: '  chan-1  ' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1208,7 +1211,7 @@ describe('Rumble accounts section', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-6) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1231,7 +1234,7 @@ describe('Rumble accounts section', () => {
   it('shows the error text when the connect request throws', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-6) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-7) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1277,6 +1280,35 @@ describe('Rumble accounts section', () => {
     await screen.findByTestId('confirm-dialog');
     fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
     await waitFor(() => expect(reportAccountDisconnectFailed).toHaveBeenCalledWith('rumble', 'rejected'));
+  });
+});
+
+describe('Dev.to accounts section', () => {
+  it('renders the section, lists a connected account by username and opens the api key dialog', async () => {
+    vi.mocked(useDevtoAccountsQuery, { partial: true }).mockReturnValue({
+      data: {
+        authenticated: true,
+        accounts: [
+          { provider: 'devto', recordId: 'd1', providerAccountId: '42', accountName: 'Alice Example', username: 'alice', name: 'Alice Example', connectedAt: 0, lastUsed: 0 },
+          { provider: 'devto', recordId: 'd2', providerAccountId: '43', accountName: null, connectedAt: 0, lastUsed: 0, status: 'error' },
+        ],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(screen.getByText('accounts.devtoLabel')).toBeTruthy();
+    expect(screen.getByText('accounts.devtoDescription')).toBeTruthy();
+    const cards = screen.getAllByTestId('account-card').filter((el) => el.getAttribute('data-provider') === 'devto');
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent('@alice');
+    expect(cards[1]).toHaveTextContent('43');
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectAnother' }).at(-1) as HTMLElement);
+    expect(await screen.findByTestId('devto-api-key-input')).toBeTruthy();
+    expect(screen.getByText('accounts.devtoConnectTitle')).toBeTruthy();
+    expect(screen.getByText('accounts.devtoApiKeyLabel')).toBeTruthy();
+    expect(screen.getByText('accounts.devtoSecurityHint')).toBeTruthy();
   });
 });
 

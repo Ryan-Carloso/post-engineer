@@ -3,6 +3,7 @@ import 'server-only';
 import type { SocialProvider } from '@/lib/contracts/providers';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
+import { handleDevtoUpload } from '@/lib/upload/devto-handler';
 import { handleInstagramUpload, handleYoutubeUpload } from '@/lib/upload/handlers';
 import { handleMastodonUpload } from '@/lib/upload/mastodon-handler';
 import { handleFacebookUpload } from '@/lib/upload/facebook-handler';
@@ -72,6 +73,8 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
     handleWordpressUpload(formData, ownerUserId, waits?.signal),
   blogger: (formData, ownerUserId, _logId, _startTime) =>
     handleBloggerUpload(formData, ownerUserId),
+  devto: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleDevtoUpload(formData, ownerUserId, waits?.signal),
   mastodon: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleMastodonUpload(formData, ownerUserId, waits?.signal),
 };

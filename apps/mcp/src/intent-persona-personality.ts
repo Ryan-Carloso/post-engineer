@@ -90,7 +90,7 @@ export function registerPersonaPersonalityTools(server: McpServer, client: PostE
     server,
     'persona_personality_write',
     actionDescription(
-      "Write who a persona is. set REPLACES the whole personality: call persona_personality (action: get) first and send complete markdown; title-only clears and takes no reason. propose: a small change cited by a clear test; only backed style list sections apply at once (hook: exampleHooks, catchphrases; title: exampleHooks, pillars), the rest waits for the owner.",
+      "Write who a persona is. set REPLACES the whole personality: call persona_personality (action: get) first, send full markdown; title-only clears, no reason. propose: a small change cited by a clear test; only backed style sections apply at once (hook: exampleHooks, catchphrases; title: exampleHooks, pillars); rest waits for the owner.",
       PERSONALITY_WRITE_SPECS,
     ),
     PERSONALITY_WRITE_SPECS,

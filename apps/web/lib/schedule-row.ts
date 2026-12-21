@@ -18,6 +18,7 @@ export interface ScheduleRow {
   ghost_account_ids: string[];
   wordpress_account_ids: string[] | null;
   blogger_account_ids: string[];
+  devto_account_ids: string[];
   mastodon_account_ids: string[];
   days_of_week: number[] | null;
   start_hour: number | null;
@@ -48,6 +49,7 @@ export interface ScheduleConfig {
   ghostAccountIds: string[];
   wordpressAccountIds: string[];
   bloggerAccountIds: string[];
+  devtoAccountIds: string[];
   mastodonAccountIds: string[];
   daysOfWeek: number[];
   startHour: number | null;
@@ -76,13 +78,14 @@ export function mapSchedule(row: ScheduleRow): ScheduleConfig {
     fanvueAccountIds: row.fanvue_account_ids,
     telegramAccountIds: row.telegram_account_ids,
     tumblrAccountIds: row.tumblr_account_ids === null || row.tumblr_account_ids === undefined ? [] : row.tumblr_account_ids,
-    
-    
-    
-    
+
+
+
+
     ghostAccountIds: row.ghost_account_ids,
     wordpressAccountIds: Array.isArray(row.wordpress_account_ids) ? row.wordpress_account_ids : [],
     bloggerAccountIds: row.blogger_account_ids === null || row.blogger_account_ids === undefined ? [] : row.blogger_account_ids,
+    devtoAccountIds: Array.isArray(row.devto_account_ids) ? row.devto_account_ids : [],
     mastodonAccountIds: row.mastodon_account_ids === null ? [] : row.mastodon_account_ids,
     daysOfWeek: row.days_of_week ?? [],
     startHour: row.start_hour ?? null,

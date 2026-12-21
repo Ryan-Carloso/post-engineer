@@ -8,8 +8,16 @@ import AccountCard from '@/components/account-card';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery } from '@/lib/api';
-import { useBloggerAccountsQuery, useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useMastodonAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import {
+  useYouTubeAccountsQuery,
+  useInstagramAccountsQuery,
+  useBlueskyAccountsQuery,
+  useLinkedinAccountsQuery,
+  useThreadsAccountsQuery,
+  useFacebookAccountsQuery,
+  useThreespeakAccountsQuery,
+} from '@/lib/api';
+import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useMastodonAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
@@ -76,6 +84,10 @@ interface CardAccount {
   card: React.ReactNode;
 }
 
+function accountsOf<T>(data: { accounts: T[] } | undefined): T[] {
+  return data === undefined ? [] : data.accounts;
+}
+
 function connectedIdsByProvider(
   ids: Partial<Record<PublishingProvider, string[] | undefined>>,
 ): Partial<Record<PublishingProvider, string[]>> {
@@ -104,6 +116,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const ghost = useGhostAccountsQuery();
   const wordpress = useWordpressAccountsQuery();
   const blogger = useBloggerAccountsQuery();
+  const devto = useDevtoAccountsQuery();
   const mastodon = useMastodonAccountsQuery();
 
   const isDraft = personaId === undefined;
@@ -182,10 +195,11 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       wordpress: wordpress.data?.accounts.map((account) => account.providerAccountId),
       blogger: blogger.data?.accounts.map((account) => account.providerAccountId),
       mastodon: mastodon.data?.accounts.map((account) => account.providerAccountId),
+      devto: devto.data?.accounts.map((account) => account.providerAccountId),
     });
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
-  }, [isDraft, loading, loadError, draftSelection, setDraftSelection, youtube.data, instagram.data, bluesky.data, linkedin.data, threads.data, facebook.data, pinterest.data, threespeak.data, rumble.data, fanvue.data, telegram.data, tumblr.data, ghost.data, wordpress.data, blogger.data, mastodon.data]);
+  }, [isDraft, loading, loadError, draftSelection, setDraftSelection, youtube.data, instagram.data, bluesky.data, linkedin.data, threads.data, facebook.data, pinterest.data, threespeak.data, rumble.data, fanvue.data, telegram.data, tumblr.data, ghost.data, wordpress.data, blogger.data, mastodon.data, devto.data]);
 
   const toggle = (provider: PublishingProvider, id: string) => {
     const current = draftSelection[provider];
@@ -200,21 +214,10 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     : !loading && loadError === null && totalBoundAccounts(selection) === 0;
 
   const connectedByProvider: Record<PublishingProvider, CardAccount[]> = {
-    youtube: (youtube.data?.accounts ?? []).map((account) => ({
-      id: account.channelId,
-      card: (
-        <AccountCard
-          key={`youtube:${account.channelId}`}
-          type="youtube"
-          name={account.channelName}
-          email={account.email}
-          thumbnail={account.thumbnail}
-          selected={selection.youtube.includes(account.channelId)}
-          onSelect={() => toggle('youtube', account.channelId)}
-        />
-      ),
+    youtube: accountsOf(youtube.data).map((account) => ({
+      id: account.channelId, card: ( <AccountCard key={`youtube:${account.channelId}`} type="youtube" name={account.channelName} email={account.email} thumbnail={account.thumbnail} selected={selection.youtube.includes(account.channelId)} onSelect={() => toggle('youtube', account.channelId)} /> ),
     })),
-    instagram: (instagram.data?.accounts ?? []).map((account) => ({
+    instagram: accountsOf(instagram.data).map((account) => ({
       id: account.igUserId,
       card: (
         <AccountCard
@@ -228,34 +231,13 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    bluesky: (bluesky.data?.accounts ?? []).map((account) => ({
-      id: account.did,
-      card: (
-        <AccountCard
-          key={`bluesky:${account.did}`}
-          type="bluesky"
-          name={account.handle}
-          handle={`@${account.handle}`}
-          selected={selection.bluesky.includes(account.did)}
-          onSelect={() => toggle('bluesky', account.did)}
-        />
-      ),
+    bluesky: accountsOf(bluesky.data).map((account) => ({
+      id: account.did, card: ( <AccountCard key={`bluesky:${account.did}`} type="bluesky" name={account.handle} handle={`@${account.handle}`} selected={selection.bluesky.includes(account.did)} onSelect={() => toggle('bluesky', account.did)} /> ),
     })),
-    linkedin: (linkedin.data?.accounts ?? []).map((account) => ({
-      id: account.providerAccountId,
-      card: (
-        <AccountCard
-          key={`linkedin:${account.providerAccountId}`}
-          type="linkedin"
-          name={account.accountName ?? account.providerAccountId}
-          storedDisplayName={account.accountMetadata?.name ?? undefined}
-          labelOrigin={account.accountName ? 'stored' : 'provider_id'}
-          selected={selection.linkedin.includes(account.providerAccountId)}
-          onSelect={() => toggle('linkedin', account.providerAccountId)}
-        />
-      ),
+    linkedin: accountsOf(linkedin.data).map((account) => ({
+      id: account.providerAccountId, card: ( <AccountCard key={`linkedin:${account.providerAccountId}`} type="linkedin" name={account.accountName ?? account.providerAccountId} storedDisplayName={account.accountMetadata?.name ?? undefined} labelOrigin={account.accountName ? 'stored' : 'provider_id'} selected={selection.linkedin.includes(account.providerAccountId)} onSelect={() => toggle('linkedin', account.providerAccountId)} /> ),
     })),
-    threads: (threads.data?.accounts ?? []).map((account) => ({
+    threads: accountsOf(threads.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -269,7 +251,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    facebook: (facebook.data?.accounts ?? []).map((account) => ({
+    facebook: accountsOf(facebook.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -283,7 +265,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    pinterest: (pinterest.data?.accounts ?? []).map((account) => ({
+    pinterest: accountsOf(pinterest.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -297,7 +279,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    '3speak': (threespeak.data?.accounts ?? []).map((account) => ({
+    '3speak': accountsOf(threespeak.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -310,7 +292,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    rumble: (rumble.data?.accounts ?? []).map((account) => ({
+    rumble: accountsOf(rumble.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -323,7 +305,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    fanvue: (fanvue.data?.accounts ?? []).map((account) => ({
+    fanvue: accountsOf(fanvue.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -337,7 +319,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    telegram: (telegram.data?.accounts ?? []).map((account) => ({
+    telegram: accountsOf(telegram.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -404,6 +386,21 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           thumbnail={account.profilePictureUrl}
           selected={selection.blogger.includes(account.providerAccountId)}
           onSelect={() => toggle('blogger', account.providerAccountId)}
+        />
+      ),
+    })),
+    devto: accountsOf(devto.data).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`devto:${account.providerAccountId}`}
+          type="devto"
+          name={account.username !== undefined ? `@${account.username}` : account.accountName ?? account.providerAccountId}
+          storedDisplayName={account.name ?? account.accountName ?? undefined}
+          labelOrigin={account.username !== undefined || (account.accountName !== null && account.accountName !== '') ? 'stored' : 'provider_id'}
+          thumbnail={account.profilePictureUrl}
+          selected={selection.devto.includes(account.providerAccountId)}
+          onSelect={() => toggle('devto', account.providerAccountId)}
         />
       ),
     })),

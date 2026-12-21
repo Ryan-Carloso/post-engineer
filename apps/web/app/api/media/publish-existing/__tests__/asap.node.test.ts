@@ -93,10 +93,11 @@ function imageCtx(): PublishExistingContext {
     fanvue: [],
     telegram: ['tg-1'],
     tumblr: [],
-    
+
     ghost: [],
     wordpress: [],
     blogger: [],
+    devto: [],
     mastodon: [],
   } satisfies Record<Provider, string[]>;
   return {

@@ -1,6 +1,19 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
-import { MAX_VIDEO_UPLOAD_BYTES, VideoUploadError, claimUploadForPublish, completeVideoUpload, expireVideoUpload, mintVideoUpload, parseMintBody, sweepExpiredVideoUploads, type VideoUploadRow, type VideoUploadStorage, type VideoUploadStore } from '../signed-upload';
+import {
+  MAX_VIDEO_UPLOAD_BYTES,
+  VideoUploadError,
+  assertUploadFitsProviders,
+  claimUploadForPublish,
+  completeVideoUpload,
+  expireVideoUpload,
+  mintVideoUpload,
+  parseMintBody,
+  sweepExpiredVideoUploads,
+  type VideoUploadRow,
+  type VideoUploadStorage,
+  type VideoUploadStore,
+} from '../signed-upload';
 
 const NOW = new Date('2026-11-12T00:00:00.000Z');
 const USER = 'user-uuid-1';
@@ -472,7 +485,7 @@ describe('image uploads', () => {
     await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram', 'rumble'])).rejects.toMatchObject({
       status: 400,
       code: 'IMAGE_PROVIDER_UNSUPPORTED',
-      message: 'This upload is an image: rumble publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon.',
+      message: 'This upload is an image: rumble publishes video only. Images go to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram, tumblr, ghost, wordpress, mastodon, devto.',
     });
     expect(store.rows.get('upload-1')?.status).toBe('ready');
     expect(storage.removed).toEqual([]);
@@ -483,6 +496,32 @@ describe('image uploads', () => {
     const claimed = await claimUploadForPublish(store, makeStorage(JPEG), USER, 'upload-1', NOW, ['bluesky', 'pinterest', 'instagram', 'ghost']);
     expect(claimed.contentType).toBe('image/jpeg');
     expect(store.rows.get('upload-1')?.status).toBe('consumed');
+  });
+
+  it('keeps non-social providers out of the video guard but rejects them for images', () => {
+    const videoRow = row({ status: 'ready', declared_content_type: 'video/mp4', detected_content_type: 'video/mp4' });
+    expect(() => assertUploadFitsProviders(videoRow, ['kick', 'unknown-provider'])).not.toThrow();
+
+    const imageRow = row({ status: 'ready', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' });
+    expect(() => assertUploadFitsProviders(imageRow, ['kick'])).toThrowError(
+      expect.objectContaining({ status: 400, code: 'IMAGE_PROVIDER_UNSUPPORTED' }),
+    );
+  });
+
+  it('claims an image upload for Dev.to and rejects a video upload for Dev.to', async () => {
+    const imageStore = makeStore([row({ status: 'ready', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })]);
+    const claimed = await claimUploadForPublish(imageStore, makeStorage(JPEG), USER, 'upload-1', NOW, ['devto']);
+    expect(claimed.contentType).toBe('image/jpeg');
+    expect(imageStore.rows.get('upload-1')?.status).toBe('consumed');
+
+    const videoStore = makeStore([row({ status: 'ready', declared_content_type: 'video/mp4', detected_content_type: 'video/mp4' })]);
+    const storage = makeStorage(MP4);
+    await expect(claimUploadForPublish(videoStore, storage, USER, 'upload-1', NOW, ['devto'])).rejects.toMatchObject({
+      status: 400,
+      code: 'VIDEO_PROVIDER_UNSUPPORTED',
+      message: 'This upload is a video: devto accepts images only. Upload a JPEG or PNG image instead.',
+    });
+    expect(videoStore.rows.get('upload-1')?.status).toBe('ready');
   });
 
   it('refuses to claim a video upload for Ghost and leaves it ready', async () => {
