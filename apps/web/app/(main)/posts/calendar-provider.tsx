@@ -18,7 +18,7 @@ const NAV_ARROW_CLASS =
 
 const DRAG_THRESHOLD_PX = 4;
 
-const CALENDAR_HEIGHT_CLASS = 'h-150 md:h-[max(32rem,calc(100dvh-21rem))]';
+const CALENDAR_HEIGHT_CLASS = 'h-128 sm:h-150 md:h-[max(32rem,calc(100dvh-21rem))]';
 
 export interface PostsCalendarProps {
   events: DetailedCalendarEvent[];

@@ -401,4 +401,41 @@ describe('PostsCalendar', () => {
     fireEvent.click(cell);
     expect(onSelectDay).not.toHaveBeenCalled();
   });
+
+  it('sizes the month shorter on phones so every week fits one screen', () => {
+    renderCalendar();
+    const el = document.querySelector('[data-posts-calendar-month]') as HTMLElement;
+    const classes = el.className.split(/\s+/);
+    expect(classes).toContain('h-128');
+    expect(classes).toContain('sm:h-150');
+    expect(classes).toContain('md:h-[max(32rem,calc(100dvh-21rem))]');
+  });
+
+  it('lays week rows out as equal fractions of the grid, never measured pixels', () => {
+    renderCalendar({ date: new Date(2026, 11, 1) });
+    const weeks = document.querySelectorAll('[data-month-week]');
+    expect(weeks).toHaveLength(5);
+    const rows = weeks[0].parentElement as HTMLElement;
+    expect(rows.style.gridTemplateRows).toBe('repeat(5, minmax(0, 1fr))');
+    expect(rows.className.split(/\s+/)).toContain('h-full');
+  });
+
+  it('shows abbreviated weekday names on phones and full names from sm up', () => {
+    renderCalendar({ locale: 'pt', date: new Date(2026, 11, 1) });
+    const short = screen.getByText('dom');
+    expect(short.className.split(/\s+/)).toContain('sm:hidden');
+    const full = screen.getByText('domingo');
+    expect(full.className.split(/\s+/)).toContain('hidden');
+    expect(full.className.split(/\s+/)).toContain('sm:inline');
+    expect(screen.getByText('seg')).toBeInTheDocument();
+    expect(screen.getByText('sab')).toBeInTheDocument();
+  });
+
+  it('keeps the chip title off phone columns so the time stays readable', () => {
+    renderCalendar({ events: [calendarEvent()] });
+    const title = screen.getByText('Morning post');
+    expect(title.className.split(/\s+/)).toContain('hidden');
+    expect(title.className.split(/\s+/)).toContain('sm:inline');
+    expect(screen.getByText('10 AM')).toBeInTheDocument();
+  });
 });
