@@ -146,9 +146,15 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
     );
   }
   if (code === 'provider_unavailable') {
+    if (provider === 'wordpress') {
+      return (
+        `${label} could not be reached at the configured site URL or its API is blocked. ` +
+        'Only you can fix it: check the site URL and that the REST API is enabled and not blocked, then retry the post.'
+      );
+    }
     return (
-      `${label} could not be reached at the configured site URL or its API is blocked. ` +
-      'Only you can fix it: check the site URL and that the REST API is enabled and not blocked, then retry the post.'
+      `${label} could not be reached. ` +
+      'Only you can fix it: check the account connection with the provider, then retry the post.'
     );
   }
   return `${label} did not publish.`;

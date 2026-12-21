@@ -346,7 +346,7 @@ function httpFailureOptions(
   const detail = rawDetail.trim() === '' ? undefined : truncateDetail(rawDetail);
   const providerCode = html || body.code === undefined ? undefined : body.code.slice(0, 80);
   const retryAfter = retryAfterSeconds(response);
-  const ambiguous = context === 'post' && (response.status === 408 || response.status >= 500);
+  const ambiguous = (context === 'post' || context === 'media') && (response.status === 408 || response.status >= 500);
   return {
     detail,
     options: {
@@ -381,7 +381,7 @@ function serverFailure(
       return new WordpressError(
         'media_rejected',
         'The site rejected the media upload because of its size or type. Use a smaller image (up to 8 MB) or video (up to 200 MB), or increase the site upload limit.',
-        options,
+        { ...options, ambiguous: false },
       );
     }
   }

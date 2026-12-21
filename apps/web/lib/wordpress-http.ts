@@ -133,7 +133,7 @@ async function sendWordpressRequest(
   deps: ResolvedDeps,
   context: WordpressErrorContext,
 ): Promise<Response> {
-  const ambiguous = context === 'post' && method === 'POST';
+  const ambiguous = method === 'POST' && (context === 'post' || context === 'media');
   try {
     return await deps.request(parsed.toString(), addresses, {
       method,
@@ -268,7 +268,7 @@ export async function pinnedWordpressFetch(
       throw new WordpressError(
         isTimeoutError(error) ? 'timeout' : 'network_error',
         'The WordPress site did not return a complete response.',
-        { ambiguous: context === 'post' && currentMethod === 'POST', cause: error },
+        { ambiguous: currentMethod === 'POST' && (context === 'post' || context === 'media'), cause: error },
       );
     }
     return { response, bodyText: bodyBuffer.toString('utf8'), finalUrl: parsed.toString() };
@@ -279,7 +279,7 @@ export async function pinnedWordpressFetch(
 export async function expectJsonObject(result: FetchResult, context: WordpressErrorContext): Promise<Record<string, unknown>> {
   const { response, bodyText } = result;
   if (!response.ok) throw mapHttpFailure(response, bodyText, context);
-  const ambiguous = context === 'post';
+  const ambiguous = context === 'post' || context === 'media';
   if (isHtmlResponse(response, bodyText)) {
     throw new WordpressError(
       'rest_disabled',

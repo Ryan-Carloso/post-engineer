@@ -79,7 +79,9 @@ export function publishMediaChoice(
 ): PublishMediaChoice | null {
   if (mediaKind === 'image') return { kind: 'image', contentType: contentType ?? 'image/jpeg' };
   if (mediaKind === 'upload' && typeof contentType === 'string' && contentType !== '') {
-    return { kind: mediaKindForContentType(contentType), contentType };
+    const kind = mediaKindForContentType(contentType);
+    if (kind === null) throw new PublishPlanError(`unsupported media type: ${contentType}`);
+    return { kind, contentType };
   }
   return null;
 }

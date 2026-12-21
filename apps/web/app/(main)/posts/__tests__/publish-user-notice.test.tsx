@@ -58,4 +58,28 @@ describe('PublishAccountNotices', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('fallback notice')).not.toBeInTheDocument();
   });
+
+  it('shows generic unreachable guidance for a non-WordPress provider', () => {
+    render(
+      <I18nProvider>
+        <PublishAccountNotices
+          userNotices={[
+            {
+              provider: 'youtube',
+              accountId: 'UC1',
+              code: 'provider_unavailable',
+              requiresUser: true,
+              notice: 'fallback notice',
+            },
+          ]}
+        />
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByText(
+        'YouTube could not be reached. Check the account connection with the provider, then retry the post.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/REST API/)).not.toBeInTheDocument();
+  });
 });

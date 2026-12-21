@@ -188,6 +188,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     await reportProfileFetchFailed('wordpress', 'connect', error, auth.userId);
     return routeErrorResponse(500, errorMessage(ERROR_CODES.WORDPRESS_CONNECT_FAILED), ROUTE, {
       cause: error,
+      code: ERROR_CODES.WORDPRESS_CONNECT_FAILED,
       metadata: { userId: auth.userId },
       logMessage: 'WordPress connection failed.',
     });

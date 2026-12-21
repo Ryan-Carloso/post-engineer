@@ -4,6 +4,8 @@ import {
   UPLOAD_LIMIT_RETRY_DELAY_SECONDS,
 } from '@/lib/publisher/constants';
 
+const MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
+
 const USER_CODES: readonly string[] = [
   'email_not_verified',
   'token_expired',
@@ -65,10 +67,11 @@ export function decidePublishRetry(
     const code = disposition.retry === 'later' ? 'upload_limit' : 'retries_exhausted';
     return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };
   }
-  const delaySeconds =
-    retryAfterSeconds !== null && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > delay
-      ? Math.ceil(retryAfterSeconds)
-      : delay;
+  const retryAfter =
+    retryAfterSeconds !== null && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+      ? Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS)
+      : null;
+  const delaySeconds = retryAfter !== null && retryAfter > delay ? retryAfter : delay;
   return {
     action: disposition.retry === 'later' ? 'later' : 'backoff',
     delaySeconds,

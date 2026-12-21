@@ -707,7 +707,7 @@ describe('uploadWordpressMedia', () => {
       statusCode: 500,
       providerCode: 'rest_upload_failed',
       detail: 'Internal server error',
-      ambiguous: false,
+      ambiguous: true,
     });
 
     const { deps: rateLimited } = mockDeps(async () =>
@@ -732,6 +732,39 @@ describe('uploadWordpressMedia', () => {
     const { deps: forbidden } = mockDeps(async () => json({ code: 'rest_forbidden', message: 'No upload' }, 403));
     await expect(uploadWordpressMedia({ ...base, deps: forbidden })).rejects.toMatchObject({
       code: 'permission_denied',
+      ambiguous: false,
+    });
+  });
+
+  it('marks media upload timeouts and network errors as ambiguous so a retry cannot duplicate the attachment', async () => {
+    const base = {
+      restRoot: root,
+      username: 'a',
+      applicationPassword: 'b',
+      bytes: new Uint8Array([1]),
+      contentType: 'video/mp4',
+      kind: 'video' as const,
+    };
+    const { deps: timeoutDeps } = mockDeps(async () => {
+      throw new Error('timeout');
+    });
+    await expect(uploadWordpressMedia({ ...base, deps: timeoutDeps })).rejects.toMatchObject({
+      code: 'timeout',
+      ambiguous: true,
+    });
+
+    const { deps: networkDeps } = mockDeps(async () => {
+      throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+    });
+    await expect(uploadWordpressMedia({ ...base, deps: networkDeps })).rejects.toMatchObject({
+      code: 'network_error',
+      ambiguous: true,
+    });
+
+    const { deps: malformedDeps } = mockDeps(async () => new Response('not json', { status: 200 }));
+    await expect(uploadWordpressMedia({ ...base, deps: malformedDeps })).rejects.toMatchObject({
+      code: 'invalid_response',
+      ambiguous: true,
     });
   });
 });

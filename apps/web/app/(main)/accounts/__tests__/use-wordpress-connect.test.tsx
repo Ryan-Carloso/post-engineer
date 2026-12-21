@@ -207,6 +207,22 @@ describe('useWordpressConnect', () => {
     expect(hook.result.current.dialogProps.applicationPassword).toBe('');
   });
 
+  it('never carries a typed password into a reopened dialog for another site', () => {
+    const { hook } = setup();
+    fill(hook, { siteUrl: 'https://a.example.com', username: 'alice', applicationPassword: 'site-a-secret' });
+    act(() => hook.result.current.dialogProps.onClose());
+    expect(hook.result.current.dialogProps.applicationPassword).toBe('');
+    act(() => hook.result.current.show({ siteUrl: 'https://b.example.com', username: 'bob' }));
+    expect(hook.result.current.dialogProps.siteUrl).toBe('https://b.example.com');
+    expect(hook.result.current.dialogProps.username).toBe('bob');
+    expect(hook.result.current.dialogProps.applicationPassword).toBe('');
+    fill(hook, { siteUrl: 'https://b.example.com', username: 'bob', applicationPassword: 'site-b-secret' });
+    act(() => hook.result.current.show());
+    expect(hook.result.current.dialogProps.siteUrl).toBe('');
+    expect(hook.result.current.dialogProps.username).toBe('');
+    expect(hook.result.current.dialogProps.applicationPassword).toBe('');
+  });
+
   it('opens prefilled with a site and username and closes on demand', () => {
     const { hook } = setup();
     act(() => hook.result.current.show({ siteUrl: 'https://example.com', username: 'alice' }));

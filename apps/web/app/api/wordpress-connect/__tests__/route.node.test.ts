@@ -250,6 +250,19 @@ describe('POST /api/wordpress-connect', () => {
     expect(reportProfileFetchFailed).toHaveBeenCalledWith('wordpress', 'connect', expect.any(Error), USER_ID);
   });
 
+  it('answers a coded 500 when saving the account throws', async () => {
+    mockSupabase();
+    vi.mocked(encryptTokens).mockImplementationOnce(() => {
+      throw new Error('encryption unavailable');
+    });
+    const response = await POST(formRequest(VALID));
+    expect(response.status).toBe(500);
+    const body = await response.json();
+    expect(body.code).toBe('WORDPRESS_CONNECT_FAILED');
+    expect(JSON.stringify(body)).not.toContain('abcdefghijkl');
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('wordpress', 'connect', expect.any(Error), USER_ID);
+  });
+
   it('answers 500 when the account row cannot be saved', async () => {
     mockSupabase({ upsertError: { message: 'db down' } });
     const response = await POST(formRequest(VALID));

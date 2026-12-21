@@ -41,6 +41,15 @@ describe('decidePublishRetry', () => {
     });
   });
 
+  it('clamps a provider Retry-After to one day and ignores a negative one', () => {
+    expect(decidePublishRetry('transient', 1, 365 * 24 * 60 * 60)).toMatchObject({
+      action: 'backoff',
+      delaySeconds: 24 * 60 * 60,
+    });
+    expect(decidePublishRetry('transient', 1, 3600)).toMatchObject({ delaySeconds: 3600 });
+    expect(decidePublishRetry('transient', 1, -5)).toMatchObject({ delaySeconds: 30 });
+  });
+
   it('does not retry auth failures or permanent content rejections', () => {
     for (const code of [
       'token_expired',

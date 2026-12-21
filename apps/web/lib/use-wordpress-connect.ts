@@ -185,8 +185,9 @@ export function useWordpressConnect(onConnected?: () => void): WordpressConnect 
   };
 
   const show = (prefill?: { siteUrl?: string; username?: string }): void => {
-    if (prefill?.siteUrl !== undefined) setSiteUrl(prefill.siteUrl);
-    if (prefill?.username !== undefined) setUsername(prefill.username);
+    setSiteUrl(prefill?.siteUrl ?? '');
+    setUsername(prefill?.username ?? '');
+    setApplicationPassword('');
     setError(null);
     setOpen(true);
   };
@@ -204,7 +205,10 @@ export function useWordpressConnect(onConnected?: () => void): WordpressConnect 
       onUsernameChange: edit(setUsername),
       onPasswordChange: edit(setApplicationPassword),
       onSubmit: () => void connect(),
-      onClose: () => setOpen(false),
+      onClose: () => {
+        setOpen(false);
+        setApplicationPassword('');
+      },
     },
   };
 }

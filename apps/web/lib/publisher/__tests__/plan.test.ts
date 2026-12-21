@@ -31,9 +31,17 @@ describe('publishMediaChoice', () => {
 
   it('derives the upload kind from its content type and ignores uploads without one', () => {
     expect(publishMediaChoice('upload', 'video/mp4')).toEqual({ kind: 'video', contentType: 'video/mp4' });
-    expect(publishMediaChoice('upload', 'application/pdf')).toEqual({ kind: null, contentType: 'application/pdf' });
+    expect(publishMediaChoice('upload', 'image/png')).toEqual({ kind: 'image', contentType: 'image/png' });
     expect(publishMediaChoice('upload', null)).toBeNull();
     expect(publishMediaChoice(null, null)).toBeNull();
+  });
+
+  it('rejects an upload whose content type is neither image nor video', () => {
+    expect(() => publishMediaChoice('upload', 'application/pdf')).toThrow(PublishPlanError);
+    expect(() => publishMediaChoice('upload', 'application/pdf')).toThrow('unsupported media type: application/pdf');
+    expect(() => publishMediaChoice('upload', 'application/octet-stream')).toThrow(
+      'unsupported media type: application/octet-stream',
+    );
   });
 });
 

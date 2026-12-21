@@ -144,6 +144,18 @@ describe('noticesFromOutcomes', () => {
     }
   });
 
+  it('presents a non-WordPress provider_unavailable failure without site URL guidance', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'provider_unavailable', requiresUser: false, notice: '' },
+    ]);
+    expect(userNotices[0]).toMatchObject({ provider: 'youtube', code: 'provider_unavailable', requiresUser: true });
+    expect(providerFailures[0]?.notice).toBe(
+      'YouTube could not be reached. Only you can fix it: check the account connection with the provider, then retry the post.',
+    );
+    expect(providerFailures[0]?.notice).not.toContain('site URL');
+    expect(providerFailures[0]?.notice).not.toContain('REST API');
+  });
+
   it('keeps remote WordPress detail out of the notice and scrubs it for display', () => {
     const { userNotices, providerFailures } = noticesFromOutcomes([
       {
