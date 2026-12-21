@@ -16,6 +16,7 @@ const ACCOUNT_IDS = {
   rumble: [],
   fanvue: [],
   telegram: [],
+  wordpress: [],
   blogger: ['blog-1'],
 } satisfies Record<Provider, string[]>;
 

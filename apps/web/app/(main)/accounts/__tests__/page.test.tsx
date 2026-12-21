@@ -303,7 +303,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
     vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
     rerender(<AccountsPage />);
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(14);
     expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
   });
 
@@ -322,16 +322,10 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     );
   });
 
-
-
-
-
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(14);
   });
-
-
 
   it('shows YouTube accounts list when authenticated with accounts', () => {
     vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({
@@ -456,8 +450,6 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(screen.queryByText('accounts.memberBadge')).toBeNull();
     expect(screen.queryByText('accounts.pageBadge')).toBeNull();
   });
-
-
 
   it('disconnects a YouTube account after confirmation', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: true });
@@ -1437,8 +1429,6 @@ describe('error state wiring — broken cards offer reconnect, healthy cards kee
     fireEvent.click(within(el).getAllByTestId('account-card-select')[0]);
     expect(mockStoreState.toggleSelectedAccount).toHaveBeenCalledWith('youtube', 'ch-broken');
   });
-
-
 
   interface CredentialSection {
     type: string;
