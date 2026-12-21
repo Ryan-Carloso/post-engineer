@@ -19,13 +19,7 @@ import {
   type UploadContentType,
   type VideoUploadContentType,
 } from '@/lib/contracts/videos';
-import {
-  IMAGE_PROVIDERS,
-  isImageProvider,
-  isSocialProvider,
-  mediaKindForContentType,
-  providerSupportsMedia,
-} from '@/lib/contracts/providers';
+import { IMAGE_PROVIDERS, isImageProvider, providerRejectsVideo } from '@/lib/contracts/providers';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 
 export { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload-store';
@@ -438,16 +432,12 @@ export function assertUploadFitsProviders(row: VideoUploadRow, providers: readon
       'IMAGE_PROVIDER_UNSUPPORTED',
     );
   }
-  const mediaKind = mediaKindForContentType(contentType);
-  if (mediaKind === null) return;
-  const unsupported = providers.filter(
-    (provider) => isSocialProvider(provider) && !providerSupportsMedia(provider, mediaKind, contentType),
-  );
-  if (unsupported.length === 0) return;
+  const imageOnly = providers.filter((provider) => providerRejectsVideo(provider));
+  if (imageOnly.length === 0) return;
   throw new VideoUploadError(
-    `This upload is a ${mediaKind}: ${unsupported.join(', ')} cannot publish ${mediaKind} media.`,
+    `This upload is a video: ${imageOnly.join(', ')} accept${imageOnly.length === 1 ? 's' : ''} images only. Upload a JPEG or PNG image instead.`,
     400,
-    'MEDIA_PROVIDER_UNSUPPORTED',
+    'VIDEO_PROVIDER_UNSUPPORTED',
   );
 }
 

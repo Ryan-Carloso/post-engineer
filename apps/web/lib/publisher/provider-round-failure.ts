@@ -29,7 +29,8 @@ export function notePublishRejection(
   publishResult: PublishContentRejected,
   now: Date,
 ): void {
-  const { detail, retryAfterSeconds } = publishFailureMeta(publishResult.cause);
+  const { detail, retryAfterSeconds: causeRetryAfterSeconds } = publishFailureMeta(publishResult.cause);
+  const retryAfterSeconds = publishResult.retryAfterSeconds ?? causeRetryAfterSeconds;
   for (const outcome of started) {
     failOutcome(outcome, publishResult.error, publishResult.errorCode, now, detail, retryAfterSeconds);
   }

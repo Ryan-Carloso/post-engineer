@@ -56,11 +56,13 @@ function placeholderTarget(results: Record<string, unknown>[]): AccountTarget {
   if (succeeded !== undefined) return { kind: 'published', source: succeeded };
   const withError = results.find((item) => item.success !== true && typeof item.error === 'string' && item.error !== '');
   const withCode = results.find((item) => errorCodeOf(item) !== null);
+  const withRetry = results.find((item) => retryAfterOf(item) !== undefined);
   return failure(
     typeof withError?.error === 'string' ? withError.error : DEFAULT_FAILURE,
     withCode === undefined ? null : errorCodeOf(withCode),
     withError === undefined ? undefined : detailOf(withError),
-    withError === undefined ? undefined : retryAfterOf(withError),
+    (withError === undefined ? undefined : retryAfterOf(withError)) ??
+      (withRetry === undefined ? undefined : retryAfterOf(withRetry)),
   );
 }
 

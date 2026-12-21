@@ -21,6 +21,18 @@ describe('classifyAccountBreak', () => {
     expect(classifyAccountBreak({ name: 'RumbleError', code: 'invalid_token' })).toBe('unauthorized');
   });
 
+  it('classifies Ghost failures by their typed code', () => {
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'unauthorized' })).toBe('unauthorized');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'invalid_key' })).toBe('unauthorized');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'forbidden' })).toBe('insufficient_scopes');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'not_found' })).toBe('invalid_site_url');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'invalid_url' })).toBe('invalid_site_url');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'url_not_allowed' })).toBe('invalid_site_url');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'invalid_response' })).toBe('invalid_site_url');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'rate_limited' })).toBeNull();
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'timeout' })).toBeNull();
+  });
+
   it('treats Bluesky email_not_verified as its own class', () => {
     expect(classifyAccountBreak({ name: 'BlueskyError', code: 'email_not_verified' })).toBe('email_not_verified');
   });

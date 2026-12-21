@@ -106,6 +106,27 @@ describe('notifyAccountBreak', () => {
     expect(harness.sent[0]?.html).not.toContain('authentication tag');
   });
 
+  it('uses the invalid site URL copy for a Ghost Admin API path break and never includes provider text', async () => {
+    const harness = db();
+    const error = Object.assign(
+      new Error('Ghost Admin API returned HTML token=sekrit-value at https://blog.example.com/ghost'),
+      { name: 'GhostError', code: 'invalid_response' },
+    );
+    await notifyAccountBreak(
+      { userId: USER_ID, provider: 'ghost', accountId: 'https://blog.example.com/ghost', socialAccountId: 'rec-g', error },
+      harness.deps,
+    );
+    expect(harness.calls.resend).toBe(1);
+    expect(harness.sent[0]?.subject).toBe('Reconnect your Ghost account');
+    expect(harness.sent[0]?.html).toContain(
+      'The saved Ghost Admin API URL or API path does not point to a Ghost Admin API.',
+    );
+    expect(harness.sent[0]?.html).toContain('Reconnect the account with the correct HTTPS Ghost Admin API URL (including /ghost).');
+    expect(harness.sent[0]?.html).not.toContain('returned HTML');
+    expect(harness.sent[0]?.html).not.toContain('sekrit-value');
+    expect(harness.sent[0]?.html).not.toContain('blog.example.com');
+  });
+
   it('releases the claim when Resend rejects the email', async () => {
     const harness = db({ failResend: true });
     await notifyAccountBreak(
@@ -271,6 +292,27 @@ describe('notifyConnectFailed', () => {
       harness.deps,
     );
     expect(harness.calls.resend).toBe(0);
+  });
+
+  it('emails the invalid site URL copy when a Ghost connect fails on the wrong URL or API path', async () => {
+    const harness = db();
+    await notifyConnectFailed(
+      {
+        userId: USER_ID,
+        provider: 'ghost',
+        error: Object.assign(new Error('Ghost Admin API returned HTML at https://blog.example.com/ghost'), {
+          name: 'GhostError',
+          code: 'invalid_response',
+        }),
+      },
+      harness.deps,
+    );
+    expect(harness.calls.resend).toBe(1);
+    expect(harness.sent[0]?.subject).toBe('We could not connect your Ghost account');
+    expect(harness.sent[0]?.html).toContain(
+      'The saved Ghost Admin API URL or API path does not point to a Ghost Admin API.',
+    );
+    expect(harness.sent[0]?.html).not.toContain('returned HTML');
   });
 
   it('emails a generic connect failure the classifier does not know', async () => {

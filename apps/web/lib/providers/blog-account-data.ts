@@ -1,0 +1,53 @@
+import type { AccountSyncStatus } from '@/lib/types';
+
+export interface GhostAccountData {
+  provider: 'ghost';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  siteTitle?: string;
+  siteUrl?: string;
+  icon?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
+export interface WordpressAccountData {
+  provider: 'wordpress';
+  recordId: string;
+  providerAccountId: string;
+  siteUrl: string;
+  home: string;
+  siteName: string | null;
+  username: string;
+  avatar?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
+export interface BloggerAccountData {
+  provider: 'blogger';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  blogUrl: string;
+  customDomain?: string | null;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
+export interface FanvueAccountData {
+  provider: 'fanvue';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+

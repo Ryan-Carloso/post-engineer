@@ -88,6 +88,7 @@ const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {
   rumble: 'providerAccountId',
   fanvue: 'providerAccountId',
   telegram: 'providerAccountId',
+  ghost: 'providerAccountId',
   wordpress: 'providerAccountId',
   blogger: 'providerAccountId',
 };

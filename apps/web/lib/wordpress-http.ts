@@ -1,4 +1,5 @@
 import { WordpressError } from '@/lib/errors';
+import { PinnedResponseTooLargeError } from '@/lib/ssrf/pinned-request';
 import { resolvePublicHost } from '@/lib/ssrf/resolve-public-host';
 import {
   WORDPRESS_FRONT_MAX_BYTES,
@@ -144,6 +145,15 @@ async function sendWordpressRequest(
       ...(deps.signal === undefined ? {} : { signal: deps.signal }),
     });
   } catch (error) {
+    if (error instanceof PinnedResponseTooLargeError) {
+      throw new WordpressError(
+        'invalid_response',
+        context === 'post'
+          ? 'WordPress returned a response that was too large to read. The post may still have been created; check WordPress before retrying.'
+          : 'WordPress returned a response that was too large to read.',
+        { ambiguous, cause: error },
+      );
+    }
     if (isTimeoutError(error)) {
       throw new WordpressError(
         'timeout',

@@ -63,7 +63,11 @@ function accountRecord(provider: SocialProvider, accountIds: string[]): Record<S
   return Object.fromEntries(SOCIAL_PROVIDERS.map((name) => [name, name === provider ? accountIds : []])) as Record<SocialProvider, string[]>;
 }
 
-function validateDirectPlan(userId: string, input: PublishUploadedInput, text: { title: string | null; description: string }): void {
+function validateDirectPlan(
+  userId: string,
+  input: PublishUploadedInput,
+  text: { title: string | null; description: string },
+): void {
   try {
     validatePublishExistingPlan({
       userId,

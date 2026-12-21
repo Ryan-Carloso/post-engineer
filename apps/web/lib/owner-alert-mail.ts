@@ -27,6 +27,8 @@ const BREAK_COPY: Record<AccountAlertKind, string> = {
     'The provider says this account is suspended. Only the provider can lift a suspension, so reconnecting will keep failing until it does.',
   insufficient_scopes:
     'The login did not grant every permission Post Engineer needs. Connect again and accept every permission the provider asks for.',
+  invalid_site_url:
+    'The saved Ghost Admin API URL or API path does not point to a Ghost Admin API.',
   connect_failed: 'The account could not be connected.',
 };
 
@@ -36,6 +38,7 @@ const FIX_COPY: Record<AccountAlertKind, string> = {
   email_not_verified: 'Verify the email with the provider, then disconnect and reconnect the account here.',
   account_suspended: 'Check the account status with the provider, then connect it again once the suspension is lifted.',
   insufficient_scopes: 'Connect the account again and accept every permission.',
+  invalid_site_url: 'Reconnect the account with the correct HTTPS Ghost Admin API URL (including /ghost).',
   connect_failed: 'Try connecting the account again.',
 };
 
