@@ -176,6 +176,7 @@ describe('syncAccountProfile', () => {
     sources.instagram = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => true), fetch: vi.fn() };
     sources.rumble = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
     sources.bluesky = { pictureKey: 'avatar', applies: vi.fn(() => true), fetch: vi.fn() };
+    sources['3speak'] = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => true), fetch: vi.fn() };
     vi.mocked(updateSocialAccountMetadata).mockReset();
     vi.mocked(updateSocialAccountMetadata).mockResolvedValue(undefined);
     vi.mocked(getSocialAccountTokens).mockReset();
@@ -689,6 +690,26 @@ describe('syncAccountProfile', () => {
     expect(getSocialAccountTokens).toHaveBeenCalledTimes(1);
     expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
     expect(reportProfileFetchFailed).not.toHaveBeenCalled();
+  });
+
+  it('flags a stale 3Speak row whose token is undecryptable even though the public fetch succeeds', async () => {
+    sources['3speak'].fetch.mockResolvedValue({ accountName: 'alice', pictureUrl: null, metadata: {} });
+    const failure = new Error('Invalid authentication tag length: 2');
+    vi.mocked(getSocialAccountTokens).mockRejectedValueOnce(failure);
+    const rec = record({ provider: '3speak', providerAccountId: 'alice' }, { profileSyncedAt: STALE });
+    await expect(
+      syncAccountProfile(supabase, 'u1', rec, { now: () => NOW }),
+    ).rejects.toBe(failure);
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('3speak', 'sync', failure);
+    expect(updateSocialAccountMetadata).toHaveBeenCalledTimes(1);
+    expect(updateSocialAccountMetadata).toHaveBeenCalledWith(
+      supabase,
+      'u1',
+      '3speak',
+      'alice',
+      { ...rec.accountMetadata, profileSyncFailedAt: NOW.toISOString(), profileSyncFailedReason: 'token_undecryptable' },
+    );
+    expect(reportProfileFetched).not.toHaveBeenCalled();
   });
 
   it('probes the stored token after a successful Bluesky fetch', async () => {

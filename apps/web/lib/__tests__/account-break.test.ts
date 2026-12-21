@@ -53,6 +53,16 @@ describe('classifyAccountBreak', () => {
     expect(classifyAccountBreak(error)).toBeNull();
   });
 
+  it('does not treat a Tumblr HTML or WAF rejection as a credential break', () => {
+    const html = new TumblrError('api_error', 'Tumblr returned an HTML page', 403);
+    expect(isUnauthorizedError(html)).toBe(false);
+    expect(classifyAccountBreak(html)).toBeNull();
+    const redirect = new TumblrError('redirect_blocked', 'Tumblr redirected the request', 401);
+    expect(isUnauthorizedError(redirect)).toBe(false);
+    const rejected = new TumblrError('api_error', 'Tumblr rejected the API request.', 401);
+    expect(isUnauthorizedError(rejected)).toBe(true);
+  });
+
   it('treats a suspended account and missing scopes as their own classes', () => {
     const suspended = new Error(
       'The YouTube account of the authenticated user is suspended. In case the authenticated user is acting on behalf of another Google account, then this error refers to the latter.',

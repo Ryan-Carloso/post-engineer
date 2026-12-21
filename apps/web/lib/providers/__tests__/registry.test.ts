@@ -274,6 +274,13 @@ describe('toPublicAccount / toPublicAccountSafe', () => {
     expect(toPublicAccountSafe(broken({ blogName: 'alpha' }))).toBeNull();
   });
 
+  it('safe variant drops a blogger row with incomplete blog metadata instead of throwing', () => {
+    const broken = (accountMetadata: Record<string, unknown>) =>
+      makeRecord({ provider: 'blogger', providerAccountId: 'blog-1', accountMetadata });
+    expect(toPublicAccountSafe(broken({}))).toBeNull();
+    expect(toPublicAccountSafe(broken({ blogUrl: '' }))).toBeNull();
+  });
+
   it('defaults the status to ok when the caller passes none', () => {
     expect(toPublicAccount(makeRecord()).status).toBe('ok');
     expect(toPublicAccountSafe(makeRecord())?.status).toBe('ok');

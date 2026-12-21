@@ -3,9 +3,7 @@ const PATH = `/personas/${PERSONA_ID}/identidade`;
 const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [],
-  wordpress: [], blogger: [], mastodon: [],
-  tumblr: [],
-  
+  wordpress: [], blogger: [], tumblr: [], mastodon: [],
 };
 
 interface Memory {

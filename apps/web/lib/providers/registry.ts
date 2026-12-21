@@ -302,7 +302,7 @@ const bloggerDef: ProviderDef<true> = {
     const metadata = record.accountMetadata;
     const blogUrl = asOptionalString(metadata.blogUrl);
     if (blogUrl === undefined || blogUrl === '') {
-      throw new Error('Blogger account is missing verified blog metadata. Reconnect the blog.');
+      throw new UnmappableAccountError('Blogger account is missing verified blog metadata. Reconnect the blog.');
     }
     const customDomain = asOptionalString(metadata.customDomain);
     return {

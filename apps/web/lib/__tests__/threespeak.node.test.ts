@@ -3,6 +3,7 @@ import { PrivateKey } from '@hiveio/dhive';
 import {
   createThreespeakUploadToken,
   extractHashtags,
+  fetchThreespeakProfile,
   linkThreespeakHivePost,
   loginToThreespeak,
   parseMp4DurationSeconds,
@@ -749,5 +750,91 @@ describe('publishThreespeakUploadedVideo', () => {
 describe('threespeakWatchUrl', () => {
   it('builds the watch URL from owner and permlink', () => {
     expect(threespeakWatchUrl('alice', 'my-video')).toBe('https://3speak.tv/watch?v=alice/my-video');
+  });
+});
+
+describe('fetchThreespeakProfile', () => {
+  it('reads the display name and profile image from posting_json_metadata', async () => {
+    const fetchFn = mockFetch([
+      () => jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        result: [{
+          name: 'checkthefillings',
+          posting_json_metadata: JSON.stringify({
+            profile: {
+              name: "Check The Fill'ins",
+              profile_image: 'https://images.3speak.tv/images/avatar.webp',
+            },
+          }),
+        }],
+      }),
+    ]);
+    await expect(fetchThreespeakProfile('CheckTheFillings', fetchFn)).resolves.toEqual({
+      displayName: "Check The Fill'ins",
+      pictureUrl: 'https://images.3speak.tv/images/avatar.webp',
+    });
+  });
+
+  it('falls back to legacy json_metadata and rejects unsafe image URLs', async () => {
+    const fetchFn = mockFetch([
+      () => jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        result: [{
+          name: 'alice',
+          posting_json_metadata: 'not json',
+          json_metadata: JSON.stringify({
+            profile: { name: '  Alice  ', profile_image: 'javascript:alert(1)' },
+          }),
+        }],
+      }),
+    ]);
+    await expect(fetchThreespeakProfile('alice', fetchFn)).resolves.toEqual({
+      displayName: 'Alice',
+      pictureUrl: null,
+    });
+  });
+
+  it('returns nulls when the account has no metadata or is missing', async () => {
+    const fetchFn = mockFetch([
+      () => jsonResponse({ jsonrpc: '2.0', id: 1, result: [{ name: 'alice', posting_json_metadata: '' }] }),
+    ]);
+    await expect(fetchThreespeakProfile('alice', fetchFn)).resolves.toEqual({
+      displayName: null,
+      pictureUrl: null,
+    });
+    const emptyFetch = mockFetch([
+      () => jsonResponse({ jsonrpc: '2.0', id: 1, result: [] }),
+    ]);
+    await expect(fetchThreespeakProfile('alice', emptyFetch)).resolves.toEqual({
+      displayName: null,
+      pictureUrl: null,
+    });
+  });
+
+  it('falls back to the next Hive RPC node on HTTP failure', async () => {
+    const fetchFn = mockFetch([
+      () => jsonResponse({ error: 'busy' }, 503),
+      () => jsonResponse({
+        jsonrpc: '2.0',
+        id: 1,
+        result: [{ posting_json_metadata: JSON.stringify({ profile: { profile_image: 'https://images.3speak.tv/a.webp' } }) }],
+      }),
+    ]);
+    await expect(fetchThreespeakProfile('alice', fetchFn)).resolves.toEqual({
+      displayName: null,
+      pictureUrl: 'https://images.3speak.tv/a.webp',
+    });
+  });
+
+  it('throws login_failed when every Hive RPC node fails', async () => {
+    const fetchFn = (async () => {
+      throw new TypeError('fetch failed');
+    }) as typeof fetch;
+    await expect(fetchThreespeakProfile('alice', fetchFn)).rejects.toMatchObject({
+      name: 'ThreespeakError',
+      code: 'login_failed',
+    });
   });
 });
