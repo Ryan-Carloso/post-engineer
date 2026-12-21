@@ -70,7 +70,7 @@ export function mapSchedule(row: ScheduleRow): ScheduleConfig {
     fanvueAccountIds: row.fanvue_account_ids ?? [],
     telegramAccountIds: row.telegram_account_ids ?? [],
     wordpressAccountIds: Array.isArray(row.wordpress_account_ids) ? row.wordpress_account_ids : [],
-    devtoAccountIds: row.devto_account_ids,
+    devtoAccountIds: Array.isArray(row.devto_account_ids) ? row.devto_account_ids : [],
     daysOfWeek: row.days_of_week ?? [],
     startHour: row.start_hour ?? null,
     endHour: row.end_hour ?? null,

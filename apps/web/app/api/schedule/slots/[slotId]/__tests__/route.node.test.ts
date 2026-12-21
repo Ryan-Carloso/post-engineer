@@ -1104,6 +1104,7 @@ const SCHEDULE_ROW = {
   linkedin_account_ids: [],
   bluesky_account_ids: ['bsky1'],
   wordpress_account_ids: [],
+  devto_account_ids: [],
   timezone: 'Europe/Lisbon',
   publish_mode: 'scheduled',
 };
