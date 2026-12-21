@@ -37,7 +37,7 @@ function activityDeps(userId: string): ActivityHookDeps {
     store: createActivityHookStore(supabase),
     seedNative: (slotIds) => seedNativeSlots(slotIds),
     syncSlots: (slotIds) => syncSlotsDispatchWith(slots, slotIds),
-    syncToken: (accountId, expiresAt) => syncTokenAlarmWith(alarms, accountId, expiresAt),
+    syncToken: (accountId, expiresAt, provider) => syncTokenAlarmWith(alarms, accountId, expiresAt, provider),
     syncMetrics: (userId) => syncMetricsAlarm(userId),
     clock,
     logger,

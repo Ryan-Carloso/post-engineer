@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { ValidationError } from '@/lib/errors';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
 import { isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
@@ -138,13 +139,14 @@ function applyPublishResultFields(result: ContentUploadAccountResult, item: Reco
   if (typeof item.permalink === 'string') result.permalink = item.permalink;
   if (typeof item.error === 'string') result.error = item.error;
   if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
-  if (typeof item.detail === 'string') result.detail = item.detail;
-  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds)) {
+  if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
     result.retryAfterSeconds = item.retryAfterSeconds;
   }
   const warnings = narrowFirstCommentWarnings(item.warnings);
   if (warnings.length > 0) result.warnings = warnings;
 }
+
 
 function normalizePublishResponse(
   provider: SocialProvider,

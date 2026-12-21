@@ -211,6 +211,18 @@ export function PostComposer() {
     setDraft((current) => ({ ...current, mediaKind: null, pinterestBoardId: '' }));
   }, [resetSubmission]);
 
+  const onSelectTextMode = useCallback(() => {
+    setMedia(null);
+    setFileError(null);
+    resetSubmission();
+    setDraft((current) => ({ ...current, mediaKind: 'text', accounts: pruneAccounts(current.accounts, 'text') }));
+  }, [resetSubmission]);
+
+  const onClearTextMode = useCallback(() => {
+    resetSubmission();
+    setDraft((current) => ({ ...current, mediaKind: null }));
+  }, [resetSubmission]);
+
   const onToggleAccount = useCallback(
     (provider: SocialProvider, id: string) => {
       clearFeedback();
@@ -280,18 +292,27 @@ export function PostComposer() {
       setFailure(null);
       return;
     }
-    if (media === null) return;
+    const textOnly = submission.plan.mediaKind === 'text';
+    if (!textOnly && media === null) return;
     clearFeedback();
     const idempotencyKey = idempotencyKeyRef.current ?? crypto.randomUUID();
     idempotencyKeyRef.current = idempotencyKey;
     try {
-      let uploaded = uploadRef.current;
-      if (uploaded === null) {
-        setStatus({ kind: 'uploading', percent: 0 });
-        uploaded = await uploadMediaFile(media.file, media.contentType, (percent) =>
-          setStatus({ kind: 'uploading', percent }),
-        );
-        uploadRef.current = uploaded;
+      let uploaded: UploadedMedia | { kind: 'text' };
+      if (textOnly) {
+        uploaded = { kind: 'text' };
+      } else if (media === null) {
+        return;
+      } else {
+        let fileUpload = uploadRef.current;
+        if (fileUpload === null) {
+          setStatus({ kind: 'uploading', percent: 0 });
+          fileUpload = await uploadMediaFile(media.file, media.contentType, (percent) =>
+            setStatus({ kind: 'uploading', percent }),
+          );
+          uploadRef.current = fileUpload;
+        }
+        uploaded = fileUpload;
       }
       setStatus({ kind: 'publishing' });
       const result = await publishExisting(submission.plan, uploaded, idempotencyKey);
@@ -374,11 +395,14 @@ export function PostComposer() {
           <div className="flex min-w-0 flex-col gap-5">
             <MediaField
               media={media}
+              textMode={draft.mediaKind === 'text'}
               issue={issueFor('media')}
               error={fileError}
               disabled={busy}
               onSelect={onSelectFile}
               onRemove={onRemoveFile}
+              onSelectText={onSelectTextMode}
+              onClearText={onClearTextMode}
             />
             <AccountField
               accounts={visibleAccounts}

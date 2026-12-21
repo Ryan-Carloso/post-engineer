@@ -59,6 +59,7 @@ const mockQueries = vi.hoisted(() => ({
   fanvue: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   telegram: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   wordpress: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
+  blogger: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -83,6 +84,7 @@ vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: () => mockQueries.rumble,
   useTelegramAccountsQuery: () => mockQueries.telegram,
   useWordpressAccountsQuery: () => mockQueries.wordpress,
+  useBloggerAccountsQuery: () => mockQueries.blogger,
 }));
 
 vi.mock('@/lib/account-card-telemetry', () => ({

@@ -4,6 +4,7 @@ import { publishExisting } from '../request';
 import type { SubmissionPlan } from '../compose';
 
 const PLAN: SubmissionPlan = {
+  mediaKind: 'video',
   mode: 'asap',
   providers: ['youtube'],
   accounts: { youtube: ['ch-1'] },

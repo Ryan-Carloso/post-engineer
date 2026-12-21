@@ -150,7 +150,7 @@ export async function upsertSocialAccount(
   }
 
   const record = rowToRecord(asPublicRow(data));
-  if (hasRefreshableToken(record.provider)) await syncTokenAlarm(record.id, record.tokenExpiresAt);
+  if (hasRefreshableToken(record.provider)) await syncTokenAlarm(record.id, record.tokenExpiresAt, record.provider);
   return record;
 }
 

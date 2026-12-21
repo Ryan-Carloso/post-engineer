@@ -9,12 +9,12 @@ export const mcpGuide: DocPage = {
     en: 'Connect Claude and other agents to Post Engineer with the MCP server, locally or remotely.',
   },
   updatedAt: '2026-12-21',
-  contentHash: '00f6fe08fa2d6d13d2cca4f14aa8df55b29459db23055828a4836c9e7ae561a4',
+  contentHash: 'a2f8c01bfeccb7218a0bcc93b8e5e81c71334145af80646be1f4666b30197131',
   blocks: [
     {
       kind: 'paragraph',
       text: {
-        en: 'The MCP server lets an agent create personas, publish videos and images made elsewhere and schedule posts through Post Engineer. It speaks the Model Context Protocol over stdio locally or over HTTPS remotely.',
+        en: 'The MCP server lets an agent create personas, publish videos and images made elsewhere, or text for Blogger, and schedule posts through Post Engineer. It speaks the Model Context Protocol over stdio locally or over HTTPS remotely.',
       },
     },
     { kind: 'heading', level: 2, text: { en: 'Local setup' } },
@@ -49,7 +49,7 @@ export const mcpGuide: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        en: 'Call `publish_video` with the finished file you made elsewhere: publish it now or schedule it, and it goes out to the persona\'s accounts at the chosen time.',
+        en: 'Call `publish_video` with the finished file you made elsewhere, or with `mediaKind: text` for the text-only Blogger network: publish it now or schedule it, and it goes out to the persona\'s accounts at the chosen time.',
       },
     },
   ],

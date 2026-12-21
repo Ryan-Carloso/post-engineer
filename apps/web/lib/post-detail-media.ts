@@ -130,6 +130,15 @@ function prepareSlotMedia(
   previewStatuses: ReadonlySet<string>,
 ): PreparedSlotMedia {
   const { slotId, row } = item;
+  if (row.media_kind === 'text') {
+    return {
+      slotId,
+      row,
+      media: { kind: 'text', url: null, contentType: null },
+      uploadId: null,
+      imageRef: null,
+    };
+  }
   const storageKind: SlotMediaKind | null =
     row.media_kind === 'upload' || row.media_kind === 'image' ? row.media_kind : null;
   if (storageKind === null || typeof row.media_ref !== 'string' || row.media_ref.length === 0) {

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { MAX_UPLOAD_VIDEO_BYTES, MAX_UPLOAD_VIDEO_MB } from './limits.js';
-import { PublishAccountIdsSchema, PublishPersonaIdSchema, PublishVideoDirectShape, requireFirstCommentForProvider } from './publish-direct-shape.js';
+import {
+  PublishAccountIdsSchema,
+  PublishPersonaIdSchema,
+  PublishVideoDirectShape,
+  requireFirstCommentForProvider,
+  requireProviderPublishFields,
+} from './publish-direct-shape.js';
 import { MAX_IMAGE_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES } from './contracts/videos.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,4 +65,8 @@ const PublishUploadedVideoFields = {
   firstComment: PublishUploadedVideoShape.firstComment,
 };
 
-export const PublishUploadedVideoSchema = z.object(PublishUploadedVideoFields).strict().superRefine(requireFirstCommentForProvider);
+export const PublishUploadedVideoSchema = z
+  .object(PublishUploadedVideoFields)
+  .strict()
+  .superRefine(requireFirstCommentForProvider)
+  .superRefine(requireProviderPublishFields);

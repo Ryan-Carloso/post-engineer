@@ -66,6 +66,7 @@ class FakeXhr {
 }
 
 const PLAN: SubmissionPlan = {
+  mediaKind: 'video',
   mode: 'asap',
   providers: ['youtube'],
   accounts: { youtube: ['ch-1'] },
@@ -110,6 +111,30 @@ describe('buildPublishBody', () => {
       tags: ['vlog'],
       privacyStatus: 'public',
     });
+  });
+
+  it('sends media kind text with no upload id for text-only Blogger', () => {
+    const body = buildPublishBody(
+      {
+        ...PLAN,
+        mediaKind: 'text',
+        providers: ['blogger'],
+        accounts: { blogger: ['blog-1'] },
+        tags: undefined,
+        privacyStatus: undefined,
+      },
+      { kind: 'text' },
+      'key-1',
+    );
+    expect(body).toEqual({
+      media: { kind: 'text' },
+      title: 'A day in Lisbon',
+      description: 'A short vlog.',
+      publishing: { mode: 'asap', providers: ['blogger'], accounts: { blogger: ['blog-1'] } },
+      personaId: 'persona-1',
+      idempotencyKey: 'key-1',
+    });
+    expect(body.media).not.toHaveProperty('uploadId');
   });
 
   it('omits the optional fields when they are absent', () => {
@@ -242,6 +267,61 @@ describe('publishExisting', () => {
       replayed: false,
       scheduleId: 'schedule-1',
       slots: [{ id: 'slot-1', slotAt: '2026-12-02T20:00:00Z', title: 'T', status: 'ready' }],
+    });
+  });
+
+  it('posts an exact { kind: text } media body for Blogger without an upload', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        success: true,
+        mode: 'asap',
+        replayed: false,
+        publishes: [
+          {
+            provider: 'blogger',
+            success: true,
+            results: [
+              {
+                accountId: 'blog-1',
+                success: true,
+                postId: 'post-42',
+                permalink: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+                videoUrl: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const plan: SubmissionPlan = {
+      ...PLAN,
+      mediaKind: 'text',
+      providers: ['blogger'],
+      accounts: { blogger: ['blog-1'] },
+      tags: undefined,
+      privacyStatus: undefined,
+    };
+
+    const result = await publishExisting(plan, { kind: 'text' }, 'key-1');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ media: { kind: 'text' } });
+    expect(JSON.parse(String(init.body)).media).toEqual({ kind: 'text' });
+    expect(result).toMatchObject({
+      mode: 'asap',
+      success: true,
+      publishes: [
+        {
+          provider: 'blogger',
+          results: [
+            expect.objectContaining({
+              accountId: 'blog-1',
+              permalink: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+            }),
+          ],
+        },
+      ],
     });
   });
 
