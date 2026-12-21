@@ -36,6 +36,7 @@ import {
 import { defaultMastodonLimits } from '@/lib/mastodon-text';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { hashOAuthState } from '@/lib/oauth-connect';
+import { logger } from '@/lib/logger';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { decryptJson } from '@/lib/token-crypto';
@@ -154,6 +155,18 @@ describe('POST /api/mastodon-connect/start', () => {
     expect(await response.json()).toMatchObject({ code: ERROR_CODES.MASTODON_HOST_BLOCKED });
     expect(inspectMastodonInstance).not.toHaveBeenCalled();
     expect(reportProfileFetchFailed).not.toHaveBeenCalled();
+  });
+
+  it('never records the raw instance string when it carries credentials', async () => {
+    const response = await POST(startRequest({ instance: 'https://alice:s3cret-pw@mastodon.example' }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: ERROR_CODES.MASTODON_HOST_BLOCKED });
+    const logged = JSON.stringify([
+      vi.mocked(logger.error).mock.calls,
+      vi.mocked(logger.warn).mock.calls,
+      vi.mocked(logger.info).mock.calls,
+    ]);
+    expect(logged).not.toContain('s3cret-pw');
   });
 
   it('stores encrypted app credentials in oauth state and returns the authorize URL', async () => {

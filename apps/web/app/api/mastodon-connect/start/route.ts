@@ -125,7 +125,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       const mapped = connectErrorCode(error);
       return connectFailureResponse(mapped, error, errorMessage(mapped.code), {
         userId,
-        instance: body.instance.slice(0, 120),
+        instance: '<invalid>',
         logId,
       });
     }
