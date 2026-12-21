@@ -331,6 +331,16 @@ describe('PROFILE_SOURCES', () => {
     ).rejects.toThrow('valid blog name');
   });
 
+  it('hashnode never resyncs: connect-time publication metadata stands and fetch preserves it', async () => {
+    const metadata = { host: 'blog.example.com', title: 'Blog', avatar: 'https://cdn.example.com/a.png' };
+    const stored = record('hashnode', 'pub-1', metadata);
+    expect(PROFILE_SOURCES.hashnode.applies(stored)).toBe(false);
+    expect(PROFILE_SOURCES.hashnode.pictureKey).toBe('avatar');
+    const fetched = await PROFILE_SOURCES.hashnode.fetch(supabase, 'u1', stored);
+    expect(fetched.pictureUrl).toBe('https://cdn.example.com/a.png');
+    expect(fetched.metadata).toEqual(metadata);
+  });
+
   it('rumble never resyncs: there is no profile API, so the stored channel id stands', async () => {
     expect(PROFILE_SOURCES.rumble.applies(record('rumble', 'chan-1'))).toBe(false);
     await expect(PROFILE_SOURCES.rumble.fetch(supabase, 'u1', record('rumble', 'chan-1'))).rejects.toThrow(
