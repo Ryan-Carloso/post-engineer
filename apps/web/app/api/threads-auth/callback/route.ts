@@ -5,6 +5,7 @@ import { readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { isMetaAppReviewPending, metaAppReviewPendingMessage } from '@/lib/account-break';
 
 async function getHandler(request: NextRequest) {
   const callbackAuth = await readSocialCallback(request, 'threads', 'Threads authorization was not completed.');
@@ -53,8 +54,15 @@ async function getHandler(request: NextRequest) {
       },
     });
   } catch (connectError) {
-    logger.error('[threads-auth/callback] connect failed', connectError);
     await reportProfileFetchFailed('threads', 'connect', connectError, callbackAuth.userId);
+    if (isMetaAppReviewPending(connectError)) {
+      logger.warn('[threads-auth/callback] connect unavailable: Meta app review pending', {
+        provider: 'threads',
+        reason: 'meta_app_review_pending',
+      });
+      return oauthPopupResponse('threads-oauth-error', { error: metaAppReviewPendingMessage('Threads') });
+    }
+    logger.error('[threads-auth/callback] connect failed', connectError);
     return oauthPopupResponse('threads-oauth-error', { error: 'Failed to connect the Threads account.' });
   }
 }

@@ -92,9 +92,24 @@ function errorText(error: unknown): string {
   return '';
 }
 
+const META_APP_REVIEW_PENDING = /submit for app review|list of [\w ]*testers/i;
+
+const META_ERROR_NAMES = new Set(['ThreadsError', 'FacebookError', 'InstagramApiError']);
+
+export function isMetaAppReviewPending(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const name = (error as Record<string, unknown>).name;
+  return typeof name === 'string' && META_ERROR_NAMES.has(name) && META_APP_REVIEW_PENDING.test(errorText(error));
+}
+
+export function metaAppReviewPendingMessage(providerLabel: string): string {
+  return `${providerLabel} connect is unavailable right now: our Meta app is still pending review, so retrying will not help yet. Nothing for you to do.`;
+}
+
 export function isServerMisconfig(error: unknown): boolean {
   if (error instanceof TumblrError && error.code === 'invalid_client') return true;
   if (error instanceof BloggerError && (error.code === 'invalid_client' || error.code === 'token_error')) return true;
+  if (isMetaAppReviewPending(error)) return true;
   return KEY_MISCONFIG.test(errorText(error));
 }
 

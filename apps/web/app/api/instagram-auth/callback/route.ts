@@ -12,6 +12,29 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { INSTAGRAM_USERNAME_FALLBACK } from '@/lib/providers/registry';
+import { isMetaAppReviewPending, metaAppReviewPendingMessage } from '@/lib/account-break';
+
+async function connectFailurePopup(
+  err: Error,
+  userId: string,
+  logId: string,
+  stateRef: string,
+  stage: string,
+  label: string,
+): Promise<Response> {
+  await reportProfileFetchFailed('instagram', 'connect', err, userId);
+  if (isMetaAppReviewPending(err)) {
+    logger.warn('[instagram-callback] connect unavailable: Meta app review pending', {
+      logId,
+      stateRef,
+      provider: 'instagram',
+      reason: 'meta_app_review_pending',
+    });
+    return oauthPopupResponse('instagram-oauth-error', { error: metaAppReviewPendingMessage('Instagram') });
+  }
+  logger.error(`[instagram-callback] ${stage}`, err, { logId, stateRef });
+  return oauthPopupResponse('instagram-oauth-error', { error: `${label}: ${err.message}` });
+}
 
 async function getHandler(request: NextRequest) {
   const logId = logger.generateLogId();
@@ -125,12 +148,7 @@ async function getHandler(request: NextRequest) {
     token = await instagram.exchangeCodeForLongLivedToken(code, request.signal);
   } catch (tokenErr) {
     const err = tokenErr instanceof Error ? tokenErr : new Error(String(tokenErr));
-    logger.error('[instagram-callback] token exchange failed', err, { logId, stateRef });
-    await reportProfileFetchFailed('instagram', 'connect', err, userId);
-    const msg = err.message;
-    return oauthPopupResponse('instagram-oauth-error', {
-      error: `Failed to obtain Instagram token: ${msg}`,
-    });
+    return connectFailurePopup(err, userId, logId, stateRef, 'token exchange failed', 'Failed to obtain Instagram token');
   }
 
   let profile: Awaited<ReturnType<typeof instagram.getProfile>>;
@@ -148,12 +166,7 @@ async function getHandler(request: NextRequest) {
     });
   } catch (profileErr) {
     const err = profileErr instanceof Error ? profileErr : new Error(String(profileErr));
-    logger.error('[instagram-callback] profile fetch failed', err, { logId, stateRef });
-    await reportProfileFetchFailed('instagram', 'connect', err, userId);
-    const msg = err.message;
-    return oauthPopupResponse('instagram-oauth-error', {
-      error: `Failed to fetch Instagram profile: ${msg}`,
-    });
+    return connectFailurePopup(err, userId, logId, stateRef, 'profile fetch failed', 'Failed to fetch Instagram profile');
   }
 
   const tokenExpiresAt = new Date(Date.now() + token.expiresIn * 1000);
