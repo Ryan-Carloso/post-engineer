@@ -127,6 +127,33 @@ describe('validatePublishExistingPlan', () => {
     expect(publishExistingInputPlanFailure(blank, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
   });
 
+  it('names the upload content type when the provider cannot publish that media', async () => {
+    const response = publishExistingInputPlanFailure(
+      contextInput(),
+      'user-1',
+      '33333333-3333-4333-8333-333333333333',
+      accountIds({ youtube: ['UC1'] }),
+      'POST /x',
+      'image/png',
+    );
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      field: 'publishing.providers',
+      error: 'youtube cannot publish image media (image/png): choose a different media or provider',
+    });
+    expect(
+      publishExistingInputPlanFailure(
+        contextInput(),
+        'user-1',
+        '33333333-3333-4333-8333-333333333333',
+        accountIds({ youtube: ['UC1'] }),
+        'POST /x',
+        'video/mp4',
+      ),
+    ).toBeNull();
+  });
+
   it('names the inline image content type when the provider cannot publish images', async () => {
     const image: PublishExistingRequest = {
       ...contextInput(),

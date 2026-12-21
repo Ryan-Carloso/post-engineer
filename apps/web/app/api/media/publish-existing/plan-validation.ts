@@ -72,6 +72,7 @@ export function publishExistingInputPlanFailure(
   personaId: string | null,
   accountIds: Record<Provider, string[]>,
   route: string,
+  uploadContentType: string | null = null,
 ): NextResponse | null {
   return publishExistingPlanFailure(
     {
@@ -86,7 +87,7 @@ export function publishExistingInputPlanFailure(
       youtubePrivacy: input.privacyStatus ?? null,
       mediaKind: input.media.kind,
       mediaRef: input.media.kind === 'upload' ? input.media.uploadId : 'inline-image',
-      mediaContentType: input.media.kind === 'image' ? input.media.contentType : null,
+      mediaContentType: input.media.kind === 'image' ? input.media.contentType : uploadContentType,
       requireMedia: true,
     },
     route,

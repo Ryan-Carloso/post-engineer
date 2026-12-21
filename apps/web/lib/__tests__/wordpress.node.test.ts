@@ -307,6 +307,35 @@ describe('SSRF-safe requests and redirects', () => {
     expect(Buffer.from(calls[1].options.body as Uint8Array).equals(Buffer.from(calls[0].options.body as Uint8Array))).toBe(true);
   });
 
+  it('cancels redirect response bodies instead of leaking the pinned connection', async () => {
+    const cancelled: string[] = [];
+    const redirectWithBody = (location: string): Response => {
+      const body = new ReadableStream<Uint8Array>({
+        cancel: () => {
+          cancelled.push(location);
+        },
+      });
+      return new Response(body, { status: 302, headers: { location } });
+    };
+    const { deps } = mockDeps(async (call) => {
+      if (call.url === 'https://example.com/wp-json/wp/v2/users/me?context=edit') {
+        return redirectWithBody('/wp-json/wp/v2/users/me?context=edit&redirected=1');
+      }
+      return json({ id: 7, slug: 'alice', name: 'Alice' });
+    });
+    await expect(checkWordpressCredential(root, credentials, deps)).resolves.toMatchObject({ id: '7' });
+    expect(cancelled).toEqual(['/wp-json/wp/v2/users/me?context=edit&redirected=1']);
+
+    const { deps: rejectedDeps } = mockDeps(async () => redirectWithBody('https://evil.example/wp-json/'));
+    await expect(checkWordpressCredential(root, credentials, rejectedDeps)).rejects.toMatchObject({
+      code: 'cross_origin_redirect',
+    });
+    expect(cancelled).toEqual([
+      '/wp-json/wp/v2/users/me?context=edit&redirected=1',
+      'https://evil.example/wp-json/',
+    ]);
+  });
+
   it('stops after the redirect cap and rejects empty redirects', async () => {
     const { deps, calls } = mockDeps(async () => new Response(null, { status: 302, headers: { location: '/loop' } }));
     await expect(checkWordpressCredential(root, credentials, deps)).rejects.toMatchObject({

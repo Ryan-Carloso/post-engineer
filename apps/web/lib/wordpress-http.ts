@@ -255,7 +255,14 @@ export async function pinnedWordpressFetch(
       context,
     );
     if (isRedirectStatus(response.status)) {
-      const redirect = redirectStateAfter(response, parsed, hop, currentMethod, currentBody, origin);
+      let redirect: ReturnType<typeof redirectStateAfter>;
+      try {
+        redirect = redirectStateAfter(response, parsed, hop, currentMethod, currentBody, origin);
+      } catch (error) {
+        await response.body?.cancel();
+        throw error;
+      }
+      await response.body?.cancel();
       currentUrl = redirect.url;
       currentMethod = redirect.method;
       currentBody = redirect.body;
