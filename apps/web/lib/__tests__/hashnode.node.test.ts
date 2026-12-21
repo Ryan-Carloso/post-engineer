@@ -586,6 +586,33 @@ describe('resolveHashnodePublication', () => {
     expect(error.status).toBe(403);
   });
 
+  it('maps a missing or malformed members connection to api_error, not publication_permission', async () => {
+    const teamPayload = publicationPayload({
+      author: { id: 'owner-9', username: 'owner', name: 'Owner', profilePicture: null },
+      isTeam: true,
+    });
+    const missing = fetchMockReturning(
+      jsonResponse(teamPayload),
+      jsonResponse({ data: { publication: { id: PUBLICATION_ID } } }),
+    );
+    const missingError = await hashnodeFailure(
+      resolveHashnodePublication(PAT, PUBLICATION_ID, { fetchImpl: missing as never }),
+    );
+    expect(missingError.code).toBe('api_error');
+    expect(missingError.status).toBe(502);
+    expect(missingError.detail).toBe('Hashnode returned a publication without a members connection.');
+    const malformed = fetchMockReturning(
+      jsonResponse(teamPayload),
+      jsonResponse({ data: { publication: { id: PUBLICATION_ID, members: null } } }),
+    );
+    const malformedError = await hashnodeFailure(
+      resolveHashnodePublication(PAT, PUBLICATION_ID, { fetchImpl: malformed as never }),
+    );
+    expect(malformedError.code).toBe('api_error');
+    expect(malformedError.status).toBe(502);
+    expect(malformedError.detail).toBe('Hashnode returned a publication without a members connection.');
+  });
+
   it('fails loudly on broken or endless member pagination instead of denying permission', async () => {
     const teamPayload = publicationPayload({
       author: { id: 'owner-9', username: 'owner', name: 'Owner', profilePicture: null },
@@ -791,6 +818,28 @@ describe('Hashnode GraphQL and HTTP error mapping', () => {
     expect(error.message).toMatch(/Hashnode Pro/);
     expect(error.message).not.toMatch(/reconnect/i);
     expect(error.detail).toContain('active Pro plan');
+  });
+
+  it('maps UNAUTHENTICATED with a Pro-plan message to plan_required, not unauthorized', async () => {
+    const byExtensionCode = await publishFailure(
+      jsonResponse({
+        errors: [{
+          message: 'Publication does not have an active Pro plan',
+          extensions: { code: 'UNAUTHENTICATED' },
+        }],
+      }),
+    );
+    expect(byExtensionCode.code).toBe('plan_required');
+    expect(byExtensionCode.message).toMatch(/Hashnode Pro/);
+    expect(byExtensionCode.message).not.toMatch(/reconnect/i);
+    const byMessagePrefix = await publishFailure(
+      jsonResponse({
+        errors: [{ message: 'UNAUTHENTICATED: Publication does not have an active Pro plan' }],
+      }),
+    );
+    expect(byMessagePrefix.code).toBe('plan_required');
+    expect(byMessagePrefix.message).toMatch(/Hashnode Pro/);
+    expect(byMessagePrefix.message).not.toMatch(/reconnect/i);
   });
 
   it('maps role FORBIDDEN without a Pro message to publication_permission', async () => {

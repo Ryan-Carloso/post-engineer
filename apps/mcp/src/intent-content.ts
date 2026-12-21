@@ -27,10 +27,10 @@ function publishDescription(remote: boolean): string {
     `${nowOrScheduled} answer at once with a postId due now: nothing is live yet: poll posts (action: get, postId) until published/failed. ` +
     'publish_upload only takes an upload just completed with create_upload; publish_existing takes existing uploads or text and is the only action that schedules or reaches several networks at once. ' +
     `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'} or text (mediaKind text, Blogger), with optional thumbnailUploadId (JPEG/PNG upload) as YouTube custom thumbnail, to every network of its accounts at once (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost and Hashnode images only, Blogger text only, YouTube and the other networks take video), mode asap (now) or scheduled (once, at publishAt; accepts promptVersionId for experiments). ` +
-    'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue, Ghost, WordPress, Blogger and Hashnode title and description (Ghost and Hashnode: one image/post; Blogger: never mixed with media networks); other networks a caption (publish_existing uses description). ' +
+    'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue, Ghost, WordPress, Blogger and Hashnode title and description (Ghost and Hashnode: one image/post; Blogger: text only, never mixed with media networks); other networks a caption (publish_existing uses description). ' +
     'Publishing needs active access: the first 30 accounts are admitted at signup; without an access window (seats taken, revoked or ended) it fails BETA_ACCESS_REQUIRED naming the Discord invite. ' +
     'publish_existing warns NEAR_DUPLICATE_COPY (naming the similar post) when title/description nearly copies a recent post; it still publishes. ' +
-    'publish_existing returns the idempotencyKey used: retry a timed-out call with it to replay the original result. ' +
+    'publish_existing returns the idempotencyKey used: retry with it to replay the original result. ' +
     `${nowOrScheduled} take no key, so a timed-out call is not safe to retry blindly: check posts (action: list) first. ` +
     'errorCode publish_unknown must NOT be retried: it may be live.'
   );

@@ -219,9 +219,9 @@ function classifyIssues(
   const bodyHasPro = /active Pro plan|Hashnode Pro plan|does not have an active Pro plan/i.test(combinedText);
   const hasCode = (code: string): boolean => issues.some((issue) => issue.code === code);
   if (
-    hasCode('UNAUTHENTICATED') ||
     bodyHasPro === false &&
-      (combinedText.match(/UNAUTHENTICATED|not authenticated|invalid personal access token|invalid token/i) !== null)
+    (hasCode('UNAUTHENTICATED') ||
+      combinedText.match(/UNAUTHENTICATED|not authenticated|invalid personal access token|invalid token/i) !== null)
   ) {
     return hashNodeError('unauthorized', status, options);
   }

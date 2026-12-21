@@ -284,7 +284,9 @@ async function publicationMemberIds(
     );
     const publication = recordOf(data.publication);
     const members = publication === null ? null : recordOf(publication.members);
-    if (members === null) return memberIds;
+    if (members === null) {
+      throw hashNodeError('api_error', 502, { detail: 'Hashnode returned a publication without a members connection.' });
+    }
     collectMemberIds(members, memberIds);
     const cursor = connectionCursorOf(members);
     if (!cursor.hasNextPage) return memberIds;

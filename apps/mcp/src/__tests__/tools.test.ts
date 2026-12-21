@@ -481,6 +481,21 @@ describe('MCP Tool Handlers', () => {
     },
   );
 
+  it('handleConnectAccount requires both the Hashnode token and a Pro publication choice', async () => {
+    vi.mocked(mockClient.getOAuthConnectUrl).mockClear();
+    const response = await handleConnectAccount(mockClient, { provider: 'hashnode' });
+
+    expect(response.isError).toBeUndefined();
+    const text = textOf(response);
+    expect(text).toContain('https://post-engineer.com/accounts');
+    expect(text).toContain('Personal Access Token and a publication choice are both required');
+    expect(text).toContain('active Hashnode Pro');
+    expect(text).toContain('paste the token there, then pick a publication');
+    expect(text).toContain('without a publication the account is not connected and cannot publish');
+    expect(text).toMatch(/never passes through this conversation/);
+    expect(mockClient.getOAuthConnectUrl).not.toHaveBeenCalled();
+  });
+
   it('ConnectAccountSchema keeps only the provider and drops any credential a client sends', async () => {
     const { ConnectAccountSchema } = await import('../tools.js');
     const parsed = ConnectAccountSchema.parse({

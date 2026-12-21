@@ -57,6 +57,7 @@ function useCredentialConnect(provider: CredentialProvider) {
   const [chatKind, setChatKind] = useState<TelegramChatKind>('channel');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const handleRequired = provider !== 'hashnode';
 
   const editHandle = (value: string): void => {
     setHandle(value);
@@ -70,7 +71,6 @@ function useCredentialConnect(provider: CredentialProvider) {
   const connect = async (): Promise<void> => {
     if (pending) return;
     const trimmedHandle = handle.trim();
-    const handleRequired = provider !== 'hashnode';
     if ((handleRequired && trimmedHandle === '') || !appPassword.trim()) {
       setError(t('onboarding.step2MissingFields'));
       return;
@@ -85,7 +85,9 @@ function useCredentialConnect(provider: CredentialProvider) {
       const response = await fetch(config.endpoint, { method: 'POST', body: formData });
       if (!response.ok) {
         const failure = await credentialFailure(response, provider, chatKind);
-        if (!(provider === 'hashnode' && isHashnodeTokenRejection(failure.code))) {
+        const hashnodeTokenRejected =
+          provider === 'hashnode' && response.status === 401 && isHashnodeTokenRejection(failure.code);
+        if (!hashnodeTokenRejected) {
           notifyIfSessionExpired(response);
         }
         setError(t(failure.key));
@@ -106,6 +108,7 @@ function useCredentialConnect(provider: CredentialProvider) {
   return {
     config,
     handle,
+    handleRequired,
     appPassword,
     pending,
     error,
@@ -119,8 +122,19 @@ function useCredentialConnect(provider: CredentialProvider) {
 
 export function CredentialConnectView({ provider, connected }: { provider: CredentialProvider; connected: boolean }) {
   const { t } = useI18n();
-  const { config, handle, appPassword, pending, error, setHandle, setAppPassword, connect, chatKind, setChatKind } =
-    useCredentialConnect(provider);
+  const {
+    config,
+    handle,
+    handleRequired,
+    appPassword,
+    pending,
+    error,
+    setHandle,
+    setAppPassword,
+    connect,
+    chatKind,
+    setChatKind,
+  } = useCredentialConnect(provider);
   return (
     <form
       className="grid gap-4"
@@ -141,7 +155,7 @@ export function CredentialConnectView({ provider, connected }: { provider: Crede
           value={handle}
           onChange={(event) => setHandle(event.target.value)}
           autoComplete="off"
-          required
+          required={handleRequired}
           className={cn(INPUT_CLASS, 'min-h-12 text-base')}
         />
       </FieldLabel>
