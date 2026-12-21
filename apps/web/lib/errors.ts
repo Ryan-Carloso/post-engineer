@@ -127,16 +127,8 @@ export class TelegramError extends Error {
 }
 
 export type HashnodeErrorCode =
-  | 'unauthorized'
-  | 'plan_required'
-  | 'publication_permission'
-  | 'publication_not_found'
-  | 'rate_limited'
-  | 'content_rejected'
-  | 'publish_unknown'
-  | 'transient'
-  | 'api_error'
-  | 'redirect_blocked';
+  'unauthorized' | 'plan_required' | 'publication_permission' | 'publication_not_found' | 'rate_limited' |
+  'content_rejected' | 'publish_unknown' | 'transient' | 'api_error' | 'redirect_blocked';
 
 export class HashnodeError extends Error {
   readonly code: HashnodeErrorCode;

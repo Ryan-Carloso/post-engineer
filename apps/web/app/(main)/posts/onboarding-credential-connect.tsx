@@ -32,6 +32,7 @@ async function credentialFailure(
     telegram: (errorCode) => telegramConnectErrorKey(errorCode, chatKind),
     ghost: ghostConnectErrorKey,
     wordpress: null,
+    devto: null,
     hashnode: hashnodeErrorKey,
   };
   const credentialErrorKey = credentialErrorKeys[provider];

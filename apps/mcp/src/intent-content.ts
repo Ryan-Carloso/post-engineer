@@ -28,7 +28,7 @@ function publishDescription(remote: boolean): string {
     'publish_upload only takes a just-completed create_upload upload; publish_existing takes existing uploads or text and alone schedules or reaches several networks at once. ' +
     `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'} or text (mediaKind text, Blogger), with optional thumbnailUploadId (JPEG/PNG upload) as YouTube custom thumbnail, to all its accounts' networks at once (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost, Dev.to and Hashnode images only, Blogger text only, YouTube and the other networks take video), mode asap (now) or scheduled (once, at publishAt; accepts promptVersionId for experiments). ` +
     'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue, Ghost, WordPress, Blogger, Dev.to and Hashnode title and description (Ghost, Dev.to and Hashnode: one image/post; Blogger: text only, never mixed with media networks); other networks a caption (publish_existing uses description). ' +
-    'Publishing needs active access (first 30 accounts admitted at signup); without an access window (seats taken, revoked or ended) it fails BETA_ACCESS_REQUIRED naming the Discord invite. ' +
+    'Publishing needs active access: the first 30 accounts are admitted at signup; without an access window it fails BETA_ACCESS_REQUIRED naming the Discord invite. ' +
     'publish_existing warns NEAR_DUPLICATE_COPY (naming the similar post) on a near-copy title/description; it still publishes. ' +
     'publish_existing returns the idempotencyKey used: retry with it to replay the original result. ' +
     `${nowOrScheduled} take no key, so a timed-out call is not safe to retry blindly: check posts (action: list) first. ` +

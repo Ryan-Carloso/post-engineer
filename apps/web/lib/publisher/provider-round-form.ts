@@ -19,7 +19,7 @@ export function accountIdsFor(provider: string, slot: PublishSlot): string[] {
   return ids.length > 0 ? ids : [''];
 }
 
-const MEDIA_FIELD_NAMES: Record<string, string> = { youtube: 'video', instagram: 'file', bluesky: 'video', linkedin: 'video', threads: 'video', facebook: 'video', pinterest: 'video', '3speak': 'video', rumble: 'video', fanvue: 'video', telegram: 'video', tumblr: 'video', ghost: 'video', wordpress: 'video', blogger: 'video', mastodon: 'file', devto: 'image' };
+const MEDIA_FIELD_NAMES: Record<string, string> = { youtube: 'video', instagram: 'file', bluesky: 'video', linkedin: 'video', threads: 'video', facebook: 'video', pinterest: 'video', '3speak': 'video', rumble: 'video', fanvue: 'video', telegram: 'video', tumblr: 'video', ghost: 'video', wordpress: 'video', blogger: 'video', mastodon: 'file', devto: 'image', hashnode: 'image' };
 
 function mediaFieldName(provider: string): string {
   return MEDIA_FIELD_NAMES[provider] ?? 'video';
