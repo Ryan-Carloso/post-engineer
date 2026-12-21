@@ -809,6 +809,8 @@ describe('Hashnode GraphQL and HTTP error mapping', () => {
     [500, 'publish_unknown'],
     [502, 'publish_unknown'],
     [503, 'publish_unknown'],
+    [409, 'publish_unknown'],
+    [422, 'publish_unknown'],
   ] as const)('maps publish HTTP %i with an unmatched GraphQL issue to %s', async (status, code) => {
     const error = await publishFailure(
       jsonResponse({ errors: [{ message: status === 401 ? 'Unauthorized' : 'Something went wrong' }] }, status),
@@ -859,6 +861,8 @@ describe('Hashnode GraphQL and HTTP error mapping', () => {
     [500, 'publish_unknown'],
     [502, 'publish_unknown'],
     [503, 'publish_unknown'],
+    [409, 'publish_unknown'],
+    [422, 'publish_unknown'],
   ] as const)('maps publish HTTP %i to %s', async (status, code) => {
     const error = await publishFailure(new Response('upstream error', { status }));
     expect(error.code).toBe(code);
@@ -869,6 +873,13 @@ describe('Hashnode GraphQL and HTTP error mapping', () => {
     const fetchMock = fetchMockReturning(new Response('upstream error', { status }));
     const error = await hashnodeFailure(validateHashnodePat(PAT, { fetchImpl: fetchMock as never }));
     expect(error.code).toBe('transient');
+    expect(error.status).toBe(status);
+  });
+
+  it.each([409, 422] as const)('keeps read HTTP %i as api_error', async (status) => {
+    const fetchMock = fetchMockReturning(new Response('upstream error', { status }));
+    const error = await hashnodeFailure(validateHashnodePat(PAT, { fetchImpl: fetchMock as never }));
+    expect(error.code).toBe('api_error');
     expect(error.status).toBe(status);
   });
 

@@ -286,7 +286,7 @@ function classifyHttpFailure(
     return hashNodeError(operation === 'publish' ? 'publish_unknown' : 'transient', status, options);
   }
   if (status === 400) return hashNodeError('content_rejected', status, options);
-  return hashNodeError('api_error', status, options);
+  return hashNodeError(operation === 'publish' ? 'publish_unknown' : 'api_error', status, options);
 }
 
 export function isRedirectResponse(response: Response): boolean {
