@@ -213,6 +213,13 @@ describe('resolveExistingMedia', () => {
     expect(store.getVideoUpload).not.toHaveBeenCalled();
   });
 
+  it('fails permanently without querying when media_ref is a legacy storage path', async () => {
+    const store = makeStore();
+    expect(await resolveExistingMedia(store, fail, makeSlot({ mediaRef: 'review-demo/1.mp4' }), NOW, false)).toBeNull();
+    expect(fail).toHaveBeenCalledWith('scheduled video upload not found');
+    expect(store.getVideoUpload).not.toHaveBeenCalled();
+  });
+
   it('fails permanently for a missing row and for a row of another user', async () => {
     expect(await resolveExistingMedia(makeStore({ getVideoUpload: vi.fn(async () => null) }), fail, makeSlot(), NOW, false)).toBeNull();
     expect(fail).toHaveBeenLastCalledWith('scheduled video upload not found');

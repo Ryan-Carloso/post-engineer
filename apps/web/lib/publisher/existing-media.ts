@@ -8,6 +8,7 @@ import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/upload-types';
 import type { MediaFile } from '@/lib/storage/media-file';
 import { ownerScopedStoredRef } from '@/lib/upload/stored-media-path';
 import { VideoUploadError, checkStoredUpload, readUploadFacts } from '@/lib/videos/signed-upload';
+import { isUuid } from '@/lib/schedule-slot-id';
 
 const UPLOAD_EXTENSIONS: Record<string, string> = {
   'video/mp4': 'mp4',
@@ -170,6 +171,10 @@ async function resolveUpload(
   const mediaRef = slot.mediaRef;
   if (mediaRef === null) {
     await failPermanently('scheduled video upload id is missing');
+    return null;
+  }
+  if (!isUuid(mediaRef)) {
+    await failPermanently('scheduled video upload not found');
     return null;
   }
   const row = await store.getVideoUpload(mediaRef);

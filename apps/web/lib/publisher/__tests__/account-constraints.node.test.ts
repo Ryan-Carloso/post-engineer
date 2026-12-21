@@ -209,47 +209,55 @@ describe('loadUploadMediaConstraintFacts', () => {
     const detected = mockClient({
       upload: { detected_content_type: 'image/png', declared_content_type: 'image/jpeg', size_bytes: 2048 },
     });
-    await expect(loadUploadMediaConstraintFacts(detected.client, 'user-1', 'upload-1')).resolves.toEqual({
+    await expect(loadUploadMediaConstraintFacts(detected.client, 'user-1', '00000000-0000-4000-8000-0000000000a1')).resolves.toEqual({
       kind: 'image',
       contentType: 'image/png',
       sizeBytes: 2048,
     });
     expect(detected.uploadFilters).toEqual([
-      { column: 'id', value: 'upload-1' },
+      { column: 'id', value: '00000000-0000-4000-8000-0000000000a1' },
       { column: 'user_id', value: 'user-1' },
     ]);
 
     const declared = mockClient({
       upload: { detected_content_type: null, declared_content_type: 'video/quicktime', size_bytes: 4096 },
     });
-    await expect(loadUploadMediaConstraintFacts(declared.client, 'user-1', 'upload-2')).resolves.toEqual({
+    await expect(loadUploadMediaConstraintFacts(declared.client, 'user-1', '00000000-0000-4000-8000-0000000000a2')).resolves.toEqual({
       kind: 'video',
       contentType: 'video/quicktime',
       sizeBytes: 4096,
     });
   });
 
+  it('returns null without querying when the media ref is a legacy storage path', async () => {
+    const legacy = mockClient({
+      upload: { detected_content_type: 'video/mp4', declared_content_type: null, size_bytes: 2048 },
+    });
+    await expect(loadUploadMediaConstraintFacts(legacy.client, 'user-1', 'review-demo/1.mp4')).resolves.toBeNull();
+    expect(legacy.uploadFilters).toEqual([]);
+  });
+
   it('returns null for a missing row and for missing or unsupported content types', async () => {
-    await expect(loadUploadMediaConstraintFacts(mockClient({ upload: null }).client, 'user-1', 'u1')).resolves.toBeNull();
+    await expect(loadUploadMediaConstraintFacts(mockClient({ upload: null }).client, 'user-1', '00000000-0000-4000-8000-0000000000a1')).resolves.toBeNull();
     for (const upload of [
       { detected_content_type: null, declared_content_type: null, size_bytes: 1 },
       { detected_content_type: '', declared_content_type: '', size_bytes: 1 },
       { detected_content_type: 'application/pdf', declared_content_type: null, size_bytes: 1 },
     ]) {
-      await expect(loadUploadMediaConstraintFacts(mockClient({ upload }).client, 'user-1', 'u2')).resolves.toBeNull();
+      await expect(loadUploadMediaConstraintFacts(mockClient({ upload }).client, 'user-1', '00000000-0000-4000-8000-0000000000a2')).resolves.toBeNull();
     }
   });
 
   it('uses zero when the stored size is missing and throws on a query error', async () => {
     const noSize = mockClient({ upload: { detected_content_type: 'image/jpeg', size_bytes: null } });
-    await expect(loadUploadMediaConstraintFacts(noSize.client, 'user-1', 'u1')).resolves.toEqual({
+    await expect(loadUploadMediaConstraintFacts(noSize.client, 'user-1', '00000000-0000-4000-8000-0000000000a1')).resolves.toEqual({
       kind: 'image',
       contentType: 'image/jpeg',
       sizeBytes: 0,
     });
 
     const failed = mockClient({ uploadError: new Error('query failed') });
-    await expect(loadUploadMediaConstraintFacts(failed.client, 'user-1', 'u1')).rejects.toThrow(
+    await expect(loadUploadMediaConstraintFacts(failed.client, 'user-1', '00000000-0000-4000-8000-0000000000a1')).rejects.toThrow(
       'Failed to load upload media facts: query failed',
     );
   });

@@ -81,6 +81,29 @@ describe('syncSlotMediaExpiryWith', () => {
     expect(h.wakeup.set).not.toHaveBeenCalled();
   });
 
+  it('never queries video_uploads with a legacy storage-path media_ref, but still arms the slot alarm', async () => {
+    const h = alarmHarness({
+      scheduled_posts: { [SLOT]: { media_kind: 'upload', media_ref: 'review-demo/1.mp4', media_expires_at: EXPIRES, thumbnail_upload_id: null } },
+    });
+    expect(await syncSlotMediaExpiryWith(h.deps, SLOT, null)).toBe('scheduled');
+    expect(h.from).not.toHaveBeenCalledWith('video_uploads');
+    expect(h.wakeup.set).toHaveBeenCalledTimes(1);
+    expect(h.wakeup.set).toHaveBeenCalledWith(`media:slot_image:${SLOT}`, new Date(EXPIRES), Date.parse(EXPIRES));
+    expect(h.warn).toHaveBeenCalledWith('[dispatch] media expiry alarm skipped: id is not a UUID', {
+      kind: 'video_upload',
+      id: 'review-demo/1.mp4',
+    });
+  });
+
+  it('sets no alarm for a non-UUID media id, so no unparseable wakeup key is created', async () => {
+    const h = alarmHarness({});
+    expect(await syncMediaExpiryWith(h.deps, 'video_upload', 'review-demo/1.mp4', EXPIRES)).toBe('none');
+    expect(await syncUploadExpiryWith(h.deps, 'review-demo/1.mp4', null)).toBe('none');
+    expect(h.from).not.toHaveBeenCalled();
+    expect(h.wakeup.set).not.toHaveBeenCalled();
+    expect(h.warn).toHaveBeenCalledTimes(2);
+  });
+
   it('logs and answers failed when the slot cannot be read', async () => {
     const h = alarmHarness({}, { readError: 'db down' });
     expect(await syncSlotMediaExpiryWith(h.deps, SLOT, null)).toBe('failed');
