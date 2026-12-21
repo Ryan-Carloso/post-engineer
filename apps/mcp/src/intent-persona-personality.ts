@@ -82,7 +82,7 @@ export function registerPersonaPersonalityTools(server: McpServer, client: PostE
     server,
     'persona_personality_write',
     actionDescription(
-      "Write who a persona is. set REPLACES the whole personality: call persona_personality (action: get) first and send complete markdown; title-only clears and takes no reason. Direct set cannot change core sections (summary, backstory, audience, values, avoid): use propose. propose sends the full proposed markdown cited by a clear finished test; only backed style list items apply at once, the rest waits for the owner.",
+      "Write who a persona is. set REPLACES the whole personality: call persona_personality (action: get) first, send full markdown; title-only clears, no reason. Direct set cannot change core sections (summary, backstory, audience, values, avoid): use propose. propose sends the full proposed markdown cited by a clear finished test; only backed style list items apply at once, rest waits for the owner.",
       PERSONALITY_WRITE_SPECS,
     ),
     PERSONALITY_WRITE_SPECS,

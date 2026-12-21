@@ -17,7 +17,9 @@ vi.mock('@/lib/upload/tumblr-handler', () => ({ handleTumblrUpload: vi.fn() }));
 vi.mock('@/lib/upload/ghost-handler', () => ({ handleGhostUpload: vi.fn() }));
 vi.mock('@/lib/upload/wordpress-handler', () => ({ handleWordpressUpload: vi.fn() }));
 vi.mock('@/lib/upload/blogger-handler', () => ({ handleBloggerUpload: vi.fn() }));
+vi.mock('@/lib/upload/devto-handler', () => ({ handleDevtoUpload: vi.fn() }));
 vi.mock('@/lib/upload/mastodon-handler', () => ({ handleMastodonUpload: vi.fn() }));
+vi.mock('@/lib/upload/hashnode-handler', () => ({ handleHashnodeUpload: vi.fn() }));
 
 import { ValidationError } from '@/lib/errors';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
@@ -32,7 +34,9 @@ import { handleTumblrUpload } from '@/lib/upload/tumblr-handler';
 import { handleGhostUpload } from '@/lib/upload/ghost-handler';
 import { handleWordpressUpload } from '@/lib/upload/wordpress-handler';
 import { handleBloggerUpload } from '@/lib/upload/blogger-handler';
+import { handleDevtoUpload } from '@/lib/upload/devto-handler';
 import { handleMastodonUpload } from '@/lib/upload/mastodon-handler';
+import { handleHashnodeUpload } from '@/lib/upload/hashnode-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
@@ -58,7 +62,9 @@ const HANDLER_BY_PROVIDER = {
   ghost: handleGhostUpload,
   wordpress: handleWordpressUpload,
   blogger: handleBloggerUpload,
+  devto: handleDevtoUpload,
   mastodon: handleMastodonUpload,
+  hashnode: handleHashnodeUpload,
 } as const satisfies Record<SocialProvider, unknown>;
 
 beforeEach(() => {
@@ -346,6 +352,31 @@ describe('dispatchPublish', () => {
       expect(result.success).toBe(true);
       expect(vi.mocked(HANDLER_BY_PROVIDER[provider])).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('preserves Dev.to errorCode and retryAfterSeconds and drops values of the wrong type', async () => {
+    vi.mocked(handleDevtoUpload).mockResolvedValueOnce({
+      success: false,
+      logId: 'devto-log',
+      results: [
+        { accountId: '42', success: false, error: 'Dev.to rate limit reached.', errorCode: 'upload_limit', retryAfterSeconds: 30 },
+        { accountId: '43', success: false, error: 'bad shape', errorCode: 7, retryAfterSeconds: '30' },
+        { accountId: '44', success: false, error: 'ambiguous', errorCode: 'publish_unknown', retryAfterSeconds: Number.NaN },
+      ],
+    } as never);
+
+    const result = await dispatchPublish('devto', form(), USER, 'log-caller', 10);
+
+    expect(result).toEqual({
+      success: false,
+      provider: 'devto',
+      logId: 'devto-log',
+      results: [
+        { accountId: '42', success: false, error: 'Dev.to rate limit reached.', errorCode: 'upload_limit', retryAfterSeconds: 30 },
+        { accountId: '43', success: false, error: 'bad shape' },
+        { accountId: '44', success: false, error: 'ambiguous', errorCode: 'publish_unknown' },
+      ],
+    });
   });
 
   it('keeps the first comment warning codes of the handler answer and drops unknown ones', async () => {

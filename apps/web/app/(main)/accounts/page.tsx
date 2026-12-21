@@ -9,8 +9,10 @@ import { useI18n } from '@/lib/i18n/provider';
 import {
   BloggerAccountsSection,
   BlueskyAccountsSection,
+  DevtoAccountsSection,
   FacebookAccountsSection,
   FanvueAccountsSection,
+  HashnodeAccountsSection,
   InstagramAccountsSection,
   KickAccountsSection,
   LinkedinAccountsSection,
@@ -52,6 +54,8 @@ export default function AccountsPage(): ReactNode {
           <WordpressAccountsSection />
           <BloggerAccountsSection />
           <MastodonAccountsSection />
+          <DevtoAccountsSection />
+          <HashnodeAccountsSection />
         </main>
       </DeferredLoading>
     </AccountsFrame>

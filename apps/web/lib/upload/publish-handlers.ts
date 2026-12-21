@@ -3,6 +3,7 @@ import 'server-only';
 import type { SocialProvider } from '@/lib/contracts/providers';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
+import { handleDevtoUpload } from '@/lib/upload/devto-handler';
 import { handleInstagramUpload, handleYoutubeUpload } from '@/lib/upload/handlers';
 import { handleMastodonUpload } from '@/lib/upload/mastodon-handler';
 import { handleFacebookUpload } from '@/lib/upload/facebook-handler';
@@ -17,6 +18,7 @@ import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
 import { handleTumblrUpload } from '@/lib/upload/tumblr-handler';
 import { handleWordpressUpload } from '@/lib/upload/wordpress-handler';
+import { handleHashnodeUpload } from '@/lib/upload/hashnode-handler';
 import type { PublishCall } from '@/lib/upload/remote-work';
 import type { PendingUpload, UploadHop } from '@/lib/upload/resumable/hop';
 
@@ -70,8 +72,12 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
     handleGhostUpload(formData, ownerUserId, waits?.signal),
   wordpress: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleWordpressUpload(formData, ownerUserId, waits?.signal),
+  hashnode: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleHashnodeUpload(formData, ownerUserId, _logId, _startTime, waits?.signal),
   blogger: (formData, ownerUserId, _logId, _startTime) =>
     handleBloggerUpload(formData, ownerUserId),
+  devto: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleDevtoUpload(formData, ownerUserId, waits?.signal),
   mastodon: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleMastodonUpload(formData, ownerUserId, waits?.signal),
 };

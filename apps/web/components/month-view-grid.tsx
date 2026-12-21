@@ -114,11 +114,11 @@ export function MonthViewGrid({
       ref={containerRef}
       className={cn("relative h-full overflow-clip", className)}
     >
-      <div>
+      <div className="h-full">
         <div
-          className="grid"
+          className="grid h-full"
           style={{
-            gridTemplateRows: `repeat(${weekRows.length}, ${cellHeight || 0}px)`,
+            gridTemplateRows: `repeat(${weekRows.length}, minmax(0, 1fr))`,
           }}
         >
           {weekRows.map((weekRow) => {

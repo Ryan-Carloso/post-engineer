@@ -92,6 +92,13 @@ function fakeSupabase(events: string[]) {
     builder.order = vi.fn(() => builder);
     builder.limit = vi.fn(() => builder);
     builder.maybeSingle = vi.fn(async () => ({ data: maybeSingleData(table), error: null }));
+    builder.maybeSingle = vi.fn(async () => ({
+      data:
+        table === 'video_uploads'
+          ? { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 3 }
+          : maybeSingleData(table),
+      error: null,
+    }));
     const rows: Record<string, unknown[]> = {
       personas: [{ id: PERSONA_ID, user_id: USER_ID }],
       persona_default_accounts: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],

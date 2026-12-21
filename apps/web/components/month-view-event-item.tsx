@@ -207,7 +207,7 @@ export function MonthViewEvent({
     bar: (
       <span
         className={cn(
-          "relative text-xs font-semibold leading-tight truncate",
+          "relative hidden text-xs font-semibold leading-tight truncate sm:inline",
           roundedLeft ? "pl-2" : "pl-1.5",
           roundedRight ? "pr-1" : "pr-0",
           isSelected
@@ -222,7 +222,7 @@ export function MonthViewEvent({
       </span>
     ),
     item: (
-      <span className="truncate pl-1.5 pr-1 text-xs leading-tight">
+      <span className="truncate pl-1 pr-0.5 text-[11px] leading-tight sm:pl-1.5 sm:pr-1 sm:text-xs">
         <span
           className={cn(
             "font-semibold",
@@ -234,7 +234,7 @@ export function MonthViewEvent({
         </span>{" "}
         <span
           className={cn(
-            "font-bold",
+            "hidden font-bold sm:inline",
             itemText.title,
             isDeclined && DECLINED_EVENT_TEXT_CLASS,
           )}

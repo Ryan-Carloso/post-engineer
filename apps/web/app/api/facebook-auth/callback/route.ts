@@ -5,6 +5,7 @@ import { readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { isMetaAppReviewPending, metaAppReviewPendingMessage } from '@/lib/account-break';
 
 async function getHandler(request: NextRequest) {
   const callbackAuth = await readSocialCallback(request, 'facebook', 'Facebook authorization was not completed.');
@@ -64,6 +65,13 @@ async function getHandler(request: NextRequest) {
     });
   } catch (connectError) {
     await reportProfileFetchFailed('facebook', 'connect', connectError, callbackAuth.userId);
+    if (isMetaAppReviewPending(connectError)) {
+      logger.warn('[facebook-auth/callback] connect unavailable: Meta app review pending', {
+        provider: 'facebook',
+        reason: 'meta_app_review_pending',
+      });
+      return oauthPopupResponse('facebook-oauth-error', { error: metaAppReviewPendingMessage('Facebook') });
+    }
     logger.error('[facebook-auth/callback] connect failed', connectError);
     return oauthPopupResponse('facebook-oauth-error', { error: 'Failed to connect the Facebook Page.' });
   }

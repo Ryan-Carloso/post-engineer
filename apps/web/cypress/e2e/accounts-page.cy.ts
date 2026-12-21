@@ -18,7 +18,7 @@ describe('Accounts — UI', () => {
     cy.wait('@getAccounts');
 
     cy.contains('h1', 'Redes conectadas').should('be.visible');
-    cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 17);
+    cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 19);
   });
 
   it('conecta um site WordPress pelo diálogo de Application Password', () => {

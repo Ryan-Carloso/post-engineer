@@ -227,7 +227,20 @@ describe('validatePublishExistingPlan', () => {
   });
 
   it('validates a context plan from upload, image, and missing media', () => {
-    const input = contextInput();
+    const input: PublishExistingRequest = {
+      media: { kind: 'upload', uploadId: '00000000-0000-4000-8000-000000000001' },
+      title: 'Porto in one minute',
+      description: 'A short guide to Porto',
+      personaId: '33333333-3333-4333-8333-333333333333',
+      publishing: { mode: 'asap', providers: ['youtube'], accounts: undefined, schedule: undefined, pinterestBoardId: null },
+      tags: ['porto'],
+      privacyStatus: 'public',
+      caption: undefined,
+      firstComment: null,
+      promptVersionId: undefined,
+      thumbnailUploadId: undefined,
+      idempotencyKey: undefined,
+    };
     const ctx = {
       route: 'POST /x',
       userId: 'user-1',
@@ -256,7 +269,6 @@ describe('validatePublishExistingPlan', () => {
     const factslessCtx = { ...ctx, uploadRow: { id: 'upload-1' } } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(factslessCtx)?.status).toBe(400);
   });
-
   it('falls back to the declared media content type when the detected type is empty', async () => {
     const ctx = {
       route: 'POST /x',

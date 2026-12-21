@@ -117,33 +117,37 @@ function providerUnavailableKey(
   return provider === 'wordpress' ? 'posts.failureProviderUnavailable' : 'posts.failureProviderUnavailableGeneric';
 }
 
-const FAILURE_COPY_KEYS: Partial<Record<PublishProviderFailure['code'], 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureEndpointUnavailable' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept'>> = {
+type FailureCopyKey = 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound' | 'posts.failureEndpointUnavailable';
+
+const SIMPLE_FAILURE_KEYS: Readonly<Record<string, FailureCopyKey>> = {
+  published_late: 'posts.publishedLate',
   content_rejected: 'posts.failureContentRejected',
   publish_rejected: 'posts.failureRejected',
   account_suspended: 'posts.failureSuspended',
   insufficient_scopes: 'posts.failureScopes',
   invalid_site_url: 'posts.failureSiteUrl',
   permission_denied: 'posts.failurePermissionDenied',
+  provider_plan_required: 'posts.failurePlanRequired',
+  publication_permission_denied: 'posts.failurePublicationPermission',
+  publication_not_found: 'posts.failurePublicationNotFound',
   endpoint_unavailable: 'posts.failureEndpointUnavailable',
   access_lapsed_removed: 'posts.failureAccessLapsedRemoved',
   access_lapsed_kept: 'posts.failureAccessLapsedKept',
 };
 
 export function failureCopy(
-  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureEndpointUnavailable' | 'posts.failureRetryAt', vars?: Record<string, string | number>) => string,
+  t: (key: FailureCopyKey, vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
 ): string {
   const provider = providerLabel(failure.provider);
   const retryLine = failure.nextRetryAt === undefined ? '' : ` ${t('posts.failureRetryAt', { retryAt: failure.nextRetryAt })}`;
-  if (failure.code === 'published_late') return t('posts.publishedLate', { provider });
   if (failure.code === 'upload_limit') {
     const finished = failure.status !== 'retrying';
     return `${t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider })}${retryLine}`;
   }
   if (failure.code === 'retries_exhausted') return `${t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS })}${retryLine}`;
   if (failure.code === 'provider_unavailable') return t(providerUnavailableKey(failure.provider), { provider });
-  const simpleKey = FAILURE_COPY_KEYS[failure.code];
-  return t(simpleKey ?? 'posts.failureUnknown', { provider });
+  return t(SIMPLE_FAILURE_KEYS[failure.code] ?? 'posts.failureUnknown', { provider });
 }
 
 export function visibleFailures(

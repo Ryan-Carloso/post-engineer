@@ -21,16 +21,16 @@ const PUBLISH_SPECS = {
 function publishDescription(remote: boolean): string {
   const nowOrScheduled = remote ? 'publish_upload' : 'from_file and publish_upload';
   return (
-    `Publish media you made. Every publish action takes persona (name or id). accounts (names or ids from accounts (action: list)) is required for local-file/direct uploads, optional on publish_existing (falls back to the persona's bound accounts); accounts must be bound to the persona. A firstComment is required on networks that post one (${FIRST_COMMENT_PROVIDERS.join(', ')}). ` +
-    (remote ? '' : 'from_file: a local video (.mp4/.mov) uploads straight to storage, queued to publish now. ') +
-    `create_upload → complete_upload → publish_upload: a signed video or JPEG/PNG upload (PUT to storage; expires in 15 min), queued to publish now; publishing consumes it. ` +
+    `Publish media. Every action takes persona; accounts (names/ids from accounts (action: list)) is required for local-file/direct uploads, optional on publish_existing (defaults to the persona's bound accounts); accounts must be bound to the persona. A firstComment is required on networks that post one (${FIRST_COMMENT_PROVIDERS.join(', ')}). ` +
+    (remote ? '' : 'from_file: a local .mp4/.mov video uploads to storage, queued to publish now. ') +
+    `create_upload → complete_upload → publish_upload: a signed video or JPEG/PNG upload (PUT to storage; expires in 15 min), queued to publish now, consumed on publish. ` +
     `${nowOrScheduled} answer at once with a postId due now: nothing is live yet: poll posts (action: get, postId) until published/failed. ` +
-    'publish_upload is only for an upload just completed with create_upload; publish_existing is for pre-existing uploads or text, and only it schedules or reaches several networks at once. ' +
-    `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'} or text (mediaKind text, Blogger), with optional thumbnailUploadId (JPEG/PNG upload) as YouTube custom thumbnail, to every network of its accounts at once (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost images only, Blogger text only, YouTube and the other networks take video), mode asap (now) or scheduled (once, at publishAt; accepts promptVersionId for experiments). ` +
-    'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue, WordPress, Blogger and Ghost title and description (Ghost: one image/post; Blogger: never mixed with media networks); other networks a caption (publish_existing uses description). ' +
-    'Publishing needs an active account: the first 30 accounts are admitted at signup; with no active access window (seats taken, revoked or ended) it fails with BETA_ACCESS_REQUIRED naming the Discord invite. ' +
-    'publish_existing compares title/description with the persona\'s recent posts: a near copy still publishes, with a NEAR_DUPLICATE_COPY warning naming the similar post. ' +
-    'publish_existing answers carry the idempotencyKey used: retry a timed-out call with it and the original result replays. ' +
+    'publish_upload only takes a just-completed create_upload upload; publish_existing takes existing uploads or text and alone schedules or reaches several networks at once. ' +
+    `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'} or text (mediaKind text, Blogger), with optional thumbnailUploadId (JPEG/PNG upload) as YouTube custom thumbnail, to all its accounts' networks at once (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost, Dev.to and Hashnode images only, Blogger text only, YouTube and the other networks take video), mode asap (now) or scheduled (once, at publishAt; accepts promptVersionId for experiments). ` +
+    'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue, Ghost, WordPress, Blogger, Dev.to and Hashnode title and description (Ghost, Dev.to and Hashnode: one image/post; Blogger: text only, never mixed with media networks); other networks a caption (publish_existing uses description). ' +
+    'Publishing needs active access: the first 30 accounts are admitted at signup; without an access window it fails BETA_ACCESS_REQUIRED naming the Discord invite. ' +
+    'publish_existing warns NEAR_DUPLICATE_COPY (naming the similar post) on a near-copy title/description; it still publishes. ' +
+    'publish_existing returns the idempotencyKey used: retry with it to replay the original result. ' +
     `${nowOrScheduled} take no key, so a timed-out call is not safe to retry blindly: check posts (action: list) first. ` +
     'errorCode publish_unknown must NOT be retried: it may be live.'
   );

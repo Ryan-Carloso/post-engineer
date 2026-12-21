@@ -127,6 +127,9 @@
     "POST /api/telegram-connect": {
       "kind": "web-only"
     },
+    "POST /api/devto-connect": {
+      "kind": "web-only"
+    },
     "GET /api/tumblr-connect/start": {
       "kind": "oauth-redirect"
     },
@@ -150,6 +153,12 @@
     },
     "POST /api/persona/identity-card/rollback": {
       "kind": "bearer-rejected"
+    },
+    "POST /api/hashnode-connect": {
+      "kind": "web-only"
+    },
+    "POST /api/hashnode-connect/publications": {
+      "kind": "web-only"
     }
   }
 }

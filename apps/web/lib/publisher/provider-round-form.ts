@@ -19,6 +19,25 @@ export function accountIdsFor(provider: string, slot: PublishSlot): string[] {
   return ids.length > 0 ? ids : [''];
 }
 
+const MEDIA_FIELD_NAMES: Record<string, string> = { youtube: 'video', instagram: 'file', bluesky: 'video', linkedin: 'video', threads: 'video', facebook: 'video', pinterest: 'video', '3speak': 'video', rumble: 'video', fanvue: 'video', telegram: 'video', tumblr: 'video', ghost: 'video', wordpress: 'video', blogger: 'video', mastodon: 'file', devto: 'image', hashnode: 'image' };
+
+function mediaFieldName(provider: string): string {
+  return MEDIA_FIELD_NAMES[provider] ?? 'video';
+}
+
+function appendPlanMedia(form: FormData, plan: ProviderPlan, media: SlotMedia): void {
+  if (URL_INGEST_PROVIDERS.has(plan.provider) && media.storageRef !== undefined) {
+    form.append('storedMediaPath', media.storageRef.path);
+    form.append('storedMediaBucket', media.storageRef.bucket);
+    form.append('storedMediaKind', media.contentType.startsWith('video/') ? 'video' : 'image');
+    return;
+  }
+  if (media.bytes === null) {
+    throw new Error(`media bytes are required to publish to ${plan.provider}`);
+  }
+  form.append(mediaFieldName(plan.provider), new File([media.bytes], media.name, { type: media.contentType }));
+}
+
 export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null, thumbnail: SlotMedia | null): FormData {
   const form = new FormData();
   for (const [name, value] of plan.fields) form.append(name, value);
@@ -26,17 +45,7 @@ export function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: st
   if (isTextOnlyProvider(plan.provider)) {
     return form;
   }
-  if (URL_INGEST_PROVIDERS.has(plan.provider) && media.storageRef !== undefined) {
-    form.append('storedMediaPath', media.storageRef.path);
-    form.append('storedMediaBucket', media.storageRef.bucket);
-    form.append('storedMediaKind', media.contentType.startsWith('video/') ? 'video' : 'image');
-  } else {
-    if (media.bytes === null) {
-      throw new Error(`media bytes are required to publish to ${plan.provider}`);
-    }
-    const fileField = plan.provider === 'instagram' || plan.provider === 'mastodon' ? 'file' : 'video';
-    form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
-  }
+  appendPlanMedia(form, plan, media);
   if (plan.provider === 'youtube' && thumbnail !== null) {
     if (thumbnail.bytes === null) {
       throw new Error('thumbnail bytes are required to publish to youtube');

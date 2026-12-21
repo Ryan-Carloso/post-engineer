@@ -1,4 +1,4 @@
-import { BloggerError, TumblrError } from '@/lib/errors';
+import { BloggerError, HashnodeError, TumblrError } from '@/lib/errors';
 
 export type AccountBreakClass =
   | 'token_undecryptable'
@@ -33,6 +33,15 @@ export function httpStatusOf(error: unknown): number | undefined {
   );
 }
 
+const NAMED_UNAUTHORIZED_CODES: ReadonlyArray<readonly [string, string]> = [
+  ['BlueskyError', 'invalid_credentials'],
+  ['ThreespeakError', 'invalid_credentials'],
+  ['RumbleError', 'invalid_token'],
+  ['WordpressError', 'invalid_credential'],
+  ['MastodonError', 'unauthorized'],
+  ['DevtoError', 'invalid_credentials'],
+];
+const BLOGGER_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token']);
 const TUMBLR_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token', 'revoked']);
 
 function ghostCode(error: unknown): string | null {
@@ -43,6 +52,7 @@ function ghostCode(error: unknown): string | null {
 }
 
 export function isUnauthorizedError(error: unknown): boolean {
+  if (error instanceof HashnodeError) return error.code === 'unauthorized';
   if (error instanceof TumblrError) {
     if (error.code === 'invalid_client') return false;
     return TUMBLR_CREDENTIAL_CODES.has(error.code) || (error.status === 401 && error.code !== 'redirect_blocked');
@@ -51,12 +61,8 @@ export function isUnauthorizedError(error: unknown): boolean {
   if (ghost !== null) return ghost === 'unauthorized' || ghost === 'invalid_key';
   if (httpStatusOf(error) === 401) return true;
   if (isMetaInvalidToken(error)) return true;
-  if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;
-  if (isNamedCode(error, 'ThreespeakError', 'invalid_credentials')) return true;
-  if (isNamedCode(error, 'RumbleError', 'invalid_token')) return true;
-  if (isNamedCode(error, 'WordpressError', 'invalid_credential')) return true;
-  if (error instanceof BloggerError && (error.code === 'unauthorized' || error.code === 'invalid_grant' || error.code === 'invalid_token')) return true;
-  if (isNamedCode(error, 'MastodonError', 'unauthorized')) return true;
+  if (NAMED_UNAUTHORIZED_CODES.some(([name, code]) => isNamedCode(error, name, code))) return true;
+  if (error instanceof BloggerError && BLOGGER_CREDENTIAL_CODES.has(error.code)) return true;
   return error instanceof Error && /^unauthorized$/i.test(error.message.trim());
 }
 
@@ -86,9 +92,24 @@ function errorText(error: unknown): string {
   return '';
 }
 
+const META_APP_REVIEW_PENDING = /submit for app review|list of [\w ]*testers/i;
+
+const META_ERROR_NAMES = new Set(['ThreadsError', 'FacebookError', 'InstagramApiError']);
+
+export function isMetaAppReviewPending(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const name = (error as Record<string, unknown>).name;
+  return typeof name === 'string' && META_ERROR_NAMES.has(name) && META_APP_REVIEW_PENDING.test(errorText(error));
+}
+
+export function metaAppReviewPendingMessage(providerLabel: string): string {
+  return `${providerLabel} connect is unavailable right now: our Meta app is still pending review, so retrying will not help yet. Nothing for you to do.`;
+}
+
 export function isServerMisconfig(error: unknown): boolean {
   if (error instanceof TumblrError && error.code === 'invalid_client') return true;
   if (error instanceof BloggerError && (error.code === 'invalid_client' || error.code === 'token_error')) return true;
+  if (isMetaAppReviewPending(error)) return true;
   return KEY_MISCONFIG.test(errorText(error));
 }
 
@@ -125,25 +146,40 @@ function bloggerAccountBreak(code: BloggerError['code']): AccountBreakClass | nu
   return undefined;
 }
 
-export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
-  const message = errorText(error);
-  if (isServerMisconfig(error)) return null;
-  if (KEY_MISCONFIG.test(message)) return null;
-  const ghost = ghostCode(error);
+function ghostAccountBreak(ghost: string | null): AccountBreakClass | undefined {
   if (ghost === 'unauthorized' || ghost === 'invalid_key') return 'unauthorized';
   if (ghost === 'forbidden') return 'insufficient_scopes';
   if (ghost === 'not_found' || ghost === 'invalid_url' || ghost === 'url_not_allowed' || ghost === 'invalid_response') {
     return 'invalid_site_url';
   }
-  if (error instanceof BloggerError) {
-    const mapped = bloggerAccountBreak(error.code);
-    if (mapped !== undefined) return mapped;
+  return undefined;
+}
+
+function bloggerBreakOf(error: unknown): AccountBreakClass | null | undefined {
+  if (!(error instanceof BloggerError)) return undefined;
+  return bloggerAccountBreak(error.code);
+}
+
+function isTokenUndecryptable(error: unknown, message: string): boolean {
+  const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
+  return name === 'TokenDecryptError' || UNDECRYPTABLE.test(message);
+}
+
+export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
+  if (error instanceof HashnodeError) {
+    return error.code === 'unauthorized' ? 'unauthorized' : null;
   }
+  if (isServerMisconfig(error)) return null;
+  const message = errorText(error);
+  if (KEY_MISCONFIG.test(message)) return null;
+  const ghost = ghostAccountBreak(ghostCode(error));
+  if (ghost !== undefined) return ghost;
+  const blogger = bloggerBreakOf(error);
+  if (blogger !== undefined) return blogger;
   if (ACCOUNT_SUSPENDED.test(message)) return 'account_suspended';
   if (INSUFFICIENT_SCOPES.test(message)) return 'insufficient_scopes';
   if (isNamedCode(error, 'BlueskyError', 'email_not_verified')) return 'email_not_verified';
   if (isUnauthorizedError(error)) return 'unauthorized';
-  const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
-  if (name === 'TokenDecryptError' || UNDECRYPTABLE.test(message)) return 'token_undecryptable';
+  if (isTokenUndecryptable(error, message)) return 'token_undecryptable';
   return null;
 }

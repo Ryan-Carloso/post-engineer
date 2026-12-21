@@ -1,90 +1,44 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { logger } from '@/lib/logger';
-import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import Link from 'next/link';
 import AccountCard from '@/components/account-card';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery } from '@/lib/api';
-import { useBloggerAccountsQuery, useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useMastodonAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import {
+  useYouTubeAccountsQuery,
+  useInstagramAccountsQuery,
+  useBlueskyAccountsQuery,
+  useLinkedinAccountsQuery,
+  useThreadsAccountsQuery,
+  useFacebookAccountsQuery,
+  useThreespeakAccountsQuery,
+} from '@/lib/api';
+import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { Card } from '@/components/ui/card';
-import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
-import { PROVIDER_LABELS } from '@/lib/account-options';
-import { emptyPersonaDefaultAccounts, totalBoundAccounts, samePublishingAccounts, prunePublishingAccounts } from '@/lib/persona-publishing-accounts';
+import { totalBoundAccounts, samePublishingAccounts, prunePublishingAccounts } from '@/lib/persona-publishing-accounts';
+import {
+  PROVIDERS,
+  UUID_SHAPE,
+  connectedIdsByProvider,
+  fetchBinding,
+  type PublishingProvider,
+} from './persona-publishing-accounts-binding';
 import { usePersonaStore } from '@/lib/store';
-
-type PublishingProvider = SocialProvider;
-type PublishingBinding = Record<PublishingProvider, string[]>;
-
-const PROVIDERS: readonly { provider: PublishingProvider; label: string }[] = SOCIAL_PROVIDERS.map((provider) => ({
-  provider,
-  label: PROVIDER_LABELS[provider],
-}));
-
-const EMPTY_BINDING: PublishingBinding = emptyPersonaDefaultAccounts();
-
-interface BindingResponse {
-  success: boolean;
-  defaults?: unknown;
-  error?: string;
-}
-
-function normalizeBinding(raw: unknown): PublishingBinding {
-  const out: PublishingBinding = { ...EMPTY_BINDING };
-  if (raw !== null && typeof raw === 'object') {
-    const record = raw as Record<string, unknown>;
-    for (const { provider } of PROVIDERS) {
-      const value = record[provider];
-      if (Array.isArray(value)) {
-        out[provider] = value.filter((id): id is string => typeof id === 'string');
-      }
-    }
-  }
-  return out;
-}
-
-function describeFailure(fallback: string, body: BindingResponse): string {
-  return typeof body.error === 'string' && body.error !== '' ? body.error : fallback;
-}
-
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-async function fetchBinding(personaId: string, loadError: string): Promise<PublishingBinding> {
-  if (!UUID_SHAPE.test(personaId)) {
-    logger.warn('[persona-publishing-accounts] non-uuid personaId; skipping binding fetch', {
-      personaId,
-    });
-    return emptyPersonaDefaultAccounts();
-  }
-  const res = await fetch(`/api/persona/publishing-accounts?personaId=${encodeURIComponent(personaId)}`);
-  if (!res.ok) notifyIfSessionExpired(res);
-  const body = (await res.json()) as BindingResponse;
-  if (!res.ok || body.success !== true) throw new Error(describeFailure(loadError, body));
-  return normalizeBinding(body.defaults);
-}
 
 interface CardAccount {
   id: string;
   card: React.ReactNode;
 }
 
-function connectedIdsByProvider(
-  ids: Partial<Record<PublishingProvider, string[] | undefined>>,
-): Partial<Record<PublishingProvider, string[]>> {
-  const connected: Partial<Record<PublishingProvider, string[]>> = {};
-  for (const provider of SOCIAL_PROVIDERS) {
-    const providerIds = ids[provider];
-    if (providerIds !== undefined) connected[provider] = providerIds;
-  }
-  return connected;
+function accountsOrEmpty<T>(data: { accounts: T[] } | null | undefined): T[] {
+  return data === undefined || data === null ? [] : data.accounts;
 }
 
 export function PersonaPublishingAccountsSection({ personaId }: { personaId?: string }) {
@@ -105,6 +59,8 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const wordpress = useWordpressAccountsQuery();
   const blogger = useBloggerAccountsQuery();
   const mastodon = useMastodonAccountsQuery();
+  const devto = useDevtoAccountsQuery();
+  const hashnode = useHashnodeAccountsQuery();
 
   const isDraft = personaId === undefined;
   const draftSelection = usePersonaStore((s) => s.publishingAccounts);
@@ -182,10 +138,36 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       wordpress: wordpress.data?.accounts.map((account) => account.providerAccountId),
       blogger: blogger.data?.accounts.map((account) => account.providerAccountId),
       mastodon: mastodon.data?.accounts.map((account) => account.providerAccountId),
+      devto: devto.data?.accounts.map((account) => account.providerAccountId),
+      hashnode: hashnode.data?.accounts.map((account) => account.providerAccountId),
     });
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
-  }, [isDraft, loading, loadError, draftSelection, setDraftSelection, youtube.data, instagram.data, bluesky.data, linkedin.data, threads.data, facebook.data, pinterest.data, threespeak.data, rumble.data, fanvue.data, telegram.data, tumblr.data, ghost.data, wordpress.data, blogger.data, mastodon.data]);
+  }, [
+    isDraft,
+    loading,
+    loadError,
+    draftSelection,
+    setDraftSelection,
+    youtube.data,
+    instagram.data,
+    bluesky.data,
+    linkedin.data,
+    threads.data,
+    facebook.data,
+    pinterest.data,
+    threespeak.data,
+    rumble.data,
+    fanvue.data,
+    telegram.data,
+    tumblr.data,
+    ghost.data,
+    wordpress.data,
+    blogger.data,
+    mastodon.data,
+    devto.data,
+    hashnode.data,
+  ]);
 
   const toggle = (provider: PublishingProvider, id: string) => {
     const current = draftSelection[provider];
@@ -200,7 +182,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     : !loading && loadError === null && totalBoundAccounts(selection) === 0;
 
   const connectedByProvider: Record<PublishingProvider, CardAccount[]> = {
-    youtube: (youtube.data?.accounts ?? []).map((account) => ({
+    youtube: accountsOrEmpty(youtube.data).map((account) => ({
       id: account.channelId,
       card: (
         <AccountCard
@@ -214,7 +196,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    instagram: (instagram.data?.accounts ?? []).map((account) => ({
+    instagram: accountsOrEmpty(instagram.data).map((account) => ({
       id: account.igUserId,
       card: (
         <AccountCard
@@ -228,7 +210,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    bluesky: (bluesky.data?.accounts ?? []).map((account) => ({
+    bluesky: accountsOrEmpty(bluesky.data).map((account) => ({
       id: account.did,
       card: (
         <AccountCard
@@ -241,7 +223,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    linkedin: (linkedin.data?.accounts ?? []).map((account) => ({
+    linkedin: accountsOrEmpty(linkedin.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -255,7 +237,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    threads: (threads.data?.accounts ?? []).map((account) => ({
+    threads: accountsOrEmpty(threads.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -269,7 +251,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    facebook: (facebook.data?.accounts ?? []).map((account) => ({
+    facebook: accountsOrEmpty(facebook.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -283,7 +265,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    pinterest: (pinterest.data?.accounts ?? []).map((account) => ({
+    pinterest: accountsOrEmpty(pinterest.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -297,7 +279,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    '3speak': (threespeak.data?.accounts ?? []).map((account) => ({
+    '3speak': accountsOrEmpty(threespeak.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -310,7 +292,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    rumble: (rumble.data?.accounts ?? []).map((account) => ({
+    rumble: accountsOrEmpty(rumble.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -323,7 +305,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    fanvue: (fanvue.data?.accounts ?? []).map((account) => ({
+    fanvue: accountsOrEmpty(fanvue.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -337,7 +319,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    telegram: (telegram.data?.accounts ?? []).map((account) => ({
+    telegram: accountsOrEmpty(telegram.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -350,7 +332,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    tumblr: (tumblr.data === undefined || tumblr.data === null ? [] : tumblr.data.accounts).map((account) => ({
+    tumblr: accountsOrEmpty(tumblr.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -365,7 +347,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    ghost: (ghost.data === undefined || ghost.data === null ? [] : ghost.data.accounts).map((account) => ({
+    ghost: accountsOrEmpty(ghost.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -379,7 +361,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    wordpress: (wordpress.data === undefined ? [] : wordpress.data.accounts).map((account) => ({
+    wordpress: accountsOrEmpty(wordpress.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -393,7 +375,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    blogger: (blogger.data === undefined ? [] : blogger.data.accounts).map((account) => ({
+    blogger: accountsOrEmpty(blogger.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -407,7 +389,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
         />
       ),
     })),
-    mastodon: (mastodon.data === undefined ? [] : mastodon.data.accounts).map((account) => ({
+    mastodon: accountsOrEmpty(mastodon.data).map((account) => ({
       id: account.providerAccountId,
       card: (
         <AccountCard
@@ -418,6 +400,35 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           thumbnail={account.avatar ?? undefined}
           selected={selection.mastodon.includes(account.providerAccountId)}
           onSelect={() => toggle('mastodon', account.providerAccountId)}
+        />
+      ),
+    })),
+    devto: accountsOrEmpty(devto.data).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`devto:${account.providerAccountId}`}
+          type="devto"
+          name={account.username !== undefined ? `@${account.username}` : account.accountName ?? account.providerAccountId}
+          storedDisplayName={account.name ?? account.accountName ?? undefined}
+          labelOrigin={account.username !== undefined || (account.accountName !== null && account.accountName !== '') ? 'stored' : 'provider_id'}
+          thumbnail={account.profilePictureUrl}
+          selected={selection.devto.includes(account.providerAccountId)}
+          onSelect={() => toggle('devto', account.providerAccountId)}
+        />
+      ),
+    })),
+    hashnode: accountsOrEmpty(hashnode.data).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`hashnode:${account.providerAccountId}`}
+          type="hashnode"
+          name={account.accountName ?? account.publicationHost ?? account.providerAccountId}
+          labelOrigin={account.accountName ? 'stored' : 'provider_id'}
+          thumbnail={account.profilePictureUrl}
+          selected={selection.hashnode.includes(account.providerAccountId)}
+          onSelect={() => toggle('hashnode', account.providerAccountId)}
         />
       ),
     })),

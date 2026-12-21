@@ -1,11 +1,7 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { ACCOUNT_PROVIDERS, OAUTH_CONNECT_PROVIDERS } from './providers.js';
-
-const ACCOUNT_SYNC_STATUSES = ['ok', 'error'] as const;
-
-const accountStatus = z.enum(ACCOUNT_SYNC_STATUSES).optional();
-const accountTimestamps = { connectedAt: z.number(), lastUsed: z.number(), status: accountStatus };
+import { accountTimestamps, BloggerAccountSchema, DevtoAccountSchema, GhostAccountSchema, HashnodeAccountSchema, MastodonAccountSchema, TumblrAccountSchema, WordpressAccountSchema } from './accounts-blog.js';
 
 const YoutubeAccountSchema = z.object({
   provider: z.literal('youtube'),
@@ -123,29 +119,6 @@ const KickAccountSchema = z.object({
   ...accountTimestamps,
 });
 
-const TumblrAccountSchema = z.object({
-  provider: z.literal('tumblr'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  blogIdentifier: z.string(),
-  blogName: z.string(),
-  blogTitle: z.string().nullable().optional(),
-  profilePictureUrl: z.string().optional(),
-  ...accountTimestamps,
-});
-
-const BloggerAccountSchema = z.object({
-  provider: z.literal('blogger'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  blogUrl: z.string(),
-  customDomain: z.string().nullable().optional(),
-  profilePictureUrl: z.string().optional(),
-  ...accountTimestamps,
-});
-
 const TelegramAccountSchema = z.object({
   provider: z.literal('telegram'),
   recordId: z.string(),
@@ -154,42 +127,6 @@ const TelegramAccountSchema = z.object({
   chatType: z.enum(['channel', 'group', 'supergroup']).optional(),
   username: z.string().optional(),
   botUsername: z.string().optional(),
-  ...accountTimestamps,
-});
-
-const GhostAccountSchema = z.object({
-  provider: z.literal('ghost'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  siteTitle: z.string().optional(),
-  siteUrl: z.string().optional(),
-  icon: z.string().optional(),
-  ...accountTimestamps,
-});
-
-const WordpressAccountSchema = z.object({
-  provider: z.literal('wordpress'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  siteUrl: z.string(),
-  home: z.string(),
-  siteName: z.string().nullable(),
-  username: z.string(),
-  avatar: z.string().optional(),
-  ...accountTimestamps,
-});
-
-const MastodonAccountSchema = z.object({
-  provider: z.literal('mastodon'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  instance: z.string(),
-  acct: z.string(),
-  displayName: z.string().nullable().optional(),
-  avatar: z.string().nullable().optional(),
-  profilePictureUrl: z.string().optional(),
   ...accountTimestamps,
 });
 
@@ -211,6 +148,8 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   WordpressAccountSchema,
   BloggerAccountSchema,
   MastodonAccountSchema,
+  DevtoAccountSchema,
+  HashnodeAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
@@ -257,6 +196,21 @@ export const WordpressConnectBodySchema = z.object({
   siteUrl: nonBlank('WordPress site URL is required.'),
   username: nonBlank('WordPress username is required.'),
   applicationPassword: nonBlank('WordPress application password is required.'),
+});
+
+export const HashnodePublicationsBodySchema = z.strictObject({
+  pat: nonBlank('Hashnode Personal Access Token is required.'),
+});
+
+export const HashnodeConnectBodySchema = z.strictObject({
+  pat: nonBlank('Hashnode Personal Access Token is required.'),
+  publication: nonBlank('Hashnode publication ID or host is required.').optional(),
+  publicationId: nonBlank('Hashnode publication ID is required.').optional(),
+  publicationHost: nonBlank('Hashnode publication host is required.').optional(),
+});
+
+export const DevtoConnectBodySchema = z.object({
+  apiKey: nonBlank('Dev.to API key is required.'),
 });
 
 export const MastodonStartConnectBodySchema = z.strictObject({
@@ -390,6 +344,36 @@ export const WordpressConnectResponseSchema = z.object({
   avatar: z.string().optional(),
 });
 
+const HashnodePublicationSummarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  url: z.string(),
+  host: z.string(),
+  avatarUrl: z.string().optional(),
+});
+export type HashnodePublicationSummary = z.infer<typeof HashnodePublicationSummarySchema>;
+
+export const HashnodePublicationsResponseSchema = z.object({
+  success: z.literal(true),
+  publications: z.array(HashnodePublicationSummarySchema),
+});
+
+export const HashnodeConnectResponseSchema = z.object({
+  success: z.literal(true),
+  accountId: z.string(),
+  publicationId: z.string(),
+  publicationTitle: z.string(),
+  publicationUrl: z.string(),
+  publicationHost: z.string(),
+});
+
+export const DevtoConnectResponseSchema = z.object({
+  success: z.literal(true),
+  accountId: z.string(),
+  providerAccountId: z.string(),
+  username: z.string(),
+});
+
 const PinterestBoardSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -418,6 +402,8 @@ export const PersonaPublishingAccountsSchema = z.object({
   wordpress: z.array(z.string()),
   blogger: z.array(z.string()),
   mastodon: z.array(z.string()),
+  devto: z.array(z.string()),
+  hashnode: z.array(z.string()),
 });
 
 export const PersonaPublishingAccountsResponseSchema = z.object({

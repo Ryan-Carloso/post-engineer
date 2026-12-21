@@ -1,11 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
-vi.mock('@/lib/supabase/server', () => ({
-  createSupabaseServerClient: vi.fn(() => {
-    throw new Error('the /recipes layout must not create a supabase server client');
-  }),
+const serverSignedIn = vi.fn();
+
+vi.mock('@/lib/server-signed-in', () => ({
+  serverSignedIn: (scope: string) => serverSignedIn(scope),
 }));
 
 vi.mock('@/lib/self-hosted', () => ({
@@ -13,26 +13,45 @@ vi.mock('@/lib/self-hosted', () => ({
 }));
 
 vi.mock('@/components/session-gate', () => ({
-  SessionGate: ({ selfHosted, children }: { selfHosted: boolean; children: React.ReactNode }) => (
-    <div data-testid="session-gate" data-self-hosted={String(selfHosted)}>
+  SessionGate: ({
+    selfHosted,
+    initialSignedIn,
+    children,
+  }: {
+    selfHosted: boolean;
+    initialSignedIn?: boolean;
+    children: React.ReactNode;
+  }) => (
+    <div
+      data-testid="session-gate"
+      data-self-hosted={String(selfHosted)}
+      data-initial-signed-in={String(initialSignedIn)}
+    >
       {children}
     </div>
   ),
 }));
 
 import RecipesLayout from '../layout';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 describe('/recipes layout', () => {
-  it('renders the client session gate with the self-hosted flag', () => {
-    render(<RecipesLayout><p>content</p></RecipesLayout>);
+  beforeEach(() => {
+    serverSignedIn.mockReset();
+  });
+
+  it('passes a server-verified session to the gate so the first paint is the app shell', async () => {
+    serverSignedIn.mockResolvedValue(true);
+    render(await RecipesLayout({ children: <p>content</p> }));
     const gate = screen.getByTestId('session-gate');
+    expect(serverSignedIn).toHaveBeenCalledWith('[recipes]');
     expect(gate).toHaveAttribute('data-self-hosted', 'true');
+    expect(gate).toHaveAttribute('data-initial-signed-in', 'true');
     expect(gate).toContainElement(screen.getByText('content'));
   });
 
-  it('never creates a supabase server client', () => {
-    render(<RecipesLayout><p>content</p></RecipesLayout>);
-    expect(vi.mocked(createSupabaseServerClient)).not.toHaveBeenCalled();
+  it('passes a signed-out server verdict to the gate so the first paint is the public frame', async () => {
+    serverSignedIn.mockResolvedValue(false);
+    render(await RecipesLayout({ children: <p>content</p> }));
+    expect(screen.getByTestId('session-gate')).toHaveAttribute('data-initial-signed-in', 'false');
   });
 });

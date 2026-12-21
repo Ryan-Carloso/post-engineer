@@ -22,6 +22,7 @@ import { normalizeTumblrBlogName } from './tumblr-blog-name';
 import { fetchGhostSite, parseGhostAdminKey } from './ghost';
 import { GhostError } from './errors';
 import { fetchBloggerBlogInfo } from './blogger';
+import { getDevtoUser } from './devto';
 import {
   fetchMastodonInstance,
   mastodonAccountMetadata,
@@ -328,6 +329,23 @@ const wordpress: ProfileSource = {
   },
 };
 
+const devto: ProfileSource = {
+  pictureKey: 'profile_image',
+  applies: always,
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const profile = await getDevtoUser(await accessToken(supabase, userId, record, preloadedAccessToken));
+    return {
+      accountName: profile.name,
+      pictureUrl: profile.profileImage === '' ? null : profile.profileImage,
+      metadata: {
+        username: profile.username,
+        name: profile.name,
+        profile_image: profile.profileImage,
+      },
+    };
+  },
+};
+
 const mastodon: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: always,
@@ -350,22 +368,37 @@ const mastodon: ProfileSource = {
   },
 };
 
+const hashnode: ProfileSource = {
+  pictureKey: 'profilePictureUrl',
+  applies: () => false,
+  async fetch(_supabase, _userId, record) {
+    const avatar = record.accountMetadata.avatar;
+    return {
+      accountName: record.accountName,
+      pictureUrl: typeof avatar === 'string' && avatar !== '' ? avatar : null,
+      metadata: {},
+    };
+  },
+};
+
 export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
-  instagram,
-  threads,
   youtube,
+  instagram,
   bluesky,
   linkedin,
+  threads,
   facebook,
   pinterest,
   '3speak': threespeak,
   rumble,
   fanvue,
-  kick,
   telegram,
   tumblr,
   ghost,
   wordpress,
   blogger,
+  devto,
   mastodon,
+  hashnode,
+  kick,
 };

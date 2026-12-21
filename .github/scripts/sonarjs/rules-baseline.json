@@ -83,9 +83,6 @@
   "apps/web/app/(main)/posts/[id]/script-section.tsx": {
     "sonarjs/no-nested-conditional": 1
   },
-  "apps/web/app/(main)/posts/new/__tests__/account-field.test.tsx": {
-    "sonarjs/parameterized-tests": 1
-  },
   "apps/web/app/(main)/posts/new/account-field.tsx": {
     "sonarjs/no-nested-conditional": 2
   },

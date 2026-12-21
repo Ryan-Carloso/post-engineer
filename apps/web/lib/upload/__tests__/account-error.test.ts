@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, GhostError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError, DevtoError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
-import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
+import { accountFailure, classifyUploadAccountError, providerAccountFailure } from '@/lib/upload/account-error';
 
 function httpError(message: string, status: number): Error {
   return Object.assign(new Error(message), { response: { status } });
@@ -46,6 +46,15 @@ describe('classifyUploadAccountError', () => {
       classifyUploadAccountError(new RumbleError('invalid_token', 'RUMBLE_PUBLISH_FAILED: invalid access token', 200)).errorCode,
     ).toBe('token_expired');
     expect(classifyUploadAccountError(new RumbleError('upload_failed', 'Rumble upload failed', 503)).errorCode).toBe('transient');
+  });
+
+  it('maps typed Dev.to errors to account codes', () => {
+    expect(classifyUploadAccountError(new DevtoError('invalid_credentials', 'rejected', 401)).errorCode).toBe('token_expired');
+    expect(classifyUploadAccountError(new DevtoError('content_rejected', 'rejected', 422)).errorCode).toBe('content_rejected');
+    expect(classifyUploadAccountError(new DevtoError('rate_limited', 'slow down', 429, 30)).errorCode).toBe('upload_limit');
+    expect(classifyUploadAccountError(new DevtoError('publish_unknown', 'maybe', 504)).errorCode).toBe('publish_unknown');
+    expect(classifyUploadAccountError(new DevtoError('transient', 'upstream', 503)).errorCode).toBe('transient');
+    expect(classifyUploadAccountError(new DevtoError('invalid_response', 'bad shape', 502)).errorCode).toBe('transient');
   });
 
   it('maps a removed account and auth errors to user codes', () => {
@@ -191,5 +200,40 @@ describe('classifyUploadAccountError', () => {
     });
     expect(accountFailure('', 'Caption is required', 'publish_rejected').errorCode).toBe('content_rejected');
     expect(accountFailure('', 'bad media', 'publish_rejected').errorCode).toBe('publish_rejected');
+  });
+
+  it('carries the provider error detail and Retry-After exactly as thrown', () => {
+    expect(
+      providerAccountFailure(
+        'blog-1',
+        new TumblrError('rate_limited', 'Tumblr rate limit reached', 429, { retryAfterSeconds: 0, detail: ' slow down ' }),
+        TumblrError,
+      ),
+    ).toEqual({
+      accountId: 'blog-1',
+      success: false,
+      error: 'Tumblr rate limit reached',
+      errorCode: 'upload_limit',
+      detail: ' slow down ',
+      retryAfterSeconds: 0,
+    });
+    expect(
+      providerAccountFailure('blog-1', new TumblrError('content_rejected', 'bad media', 422, { detail: '' }), TumblrError),
+    ).toEqual({
+      accountId: 'blog-1',
+      success: false,
+      error: 'bad media',
+      errorCode: 'content_rejected',
+    });
+  });
+
+  it('drops detail and Retry-After from errors that are not the provider error', () => {
+    const foreign = Object.assign(new Error('fetch failed'), { detail: 'upstream body', retryAfterSeconds: 30 });
+    expect(providerAccountFailure('blog-1', foreign, TumblrError)).toEqual({
+      accountId: 'blog-1',
+      success: false,
+      error: 'fetch failed',
+      errorCode: 'transient',
+    });
   });
 });

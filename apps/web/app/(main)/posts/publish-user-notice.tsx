@@ -26,7 +26,22 @@ export function PublishAccountNotices({
 }
 
 function noticeText(
-  t: (key: 'posts.userNoticeEmail' | 'posts.userNoticeSiteUrl' | 'posts.userNoticeReconnect' | 'posts.userNoticeUnknown' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric', vars: { provider: string }) => string,
+  t: (
+    key:
+      | 'posts.userNoticeEmail'
+      | 'posts.userNoticeSiteUrl'
+      | 'posts.userNoticeReconnect'
+      | 'posts.userNoticeUnknown'
+      | 'posts.failureSuspended'
+      | 'posts.failureScopes'
+      | 'posts.failurePermissionDenied'
+      | 'posts.failureProviderUnavailable'
+      | 'posts.failureProviderUnavailableGeneric'
+      | 'posts.failurePlanRequired'
+      | 'posts.failurePublicationPermission'
+      | 'posts.failurePublicationNotFound',
+    vars: { provider: string },
+  ) => string,
   notice: PublishUserNotice,
 ): string {
   const provider = providerLabel(notice.provider);
@@ -38,6 +53,9 @@ function noticeText(
       ? t('posts.failureProviderUnavailable', { provider })
       : t('posts.failureProviderUnavailableGeneric', { provider });
   }
+  if (notice.code === 'provider_plan_required') return t('posts.failurePlanRequired', { provider });
+  if (notice.code === 'publication_permission_denied') return t('posts.failurePublicationPermission', { provider });
+  if (notice.code === 'publication_not_found') return t('posts.failurePublicationNotFound', { provider });
   if (notice.code === 'email_not_verified') return t('posts.userNoticeEmail', { provider });
   if (notice.code === 'invalid_site_url') return t('posts.userNoticeSiteUrl', { provider });
   if (notice.code === 'token_expired' || notice.code === 'token_missing' || notice.code === 'disconnected') {

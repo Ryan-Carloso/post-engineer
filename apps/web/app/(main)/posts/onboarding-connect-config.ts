@@ -1,3 +1,4 @@
+import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import type { WebOnlyConnectProvider } from '@/lib/contracts/providers';
 import type { OAuthProvider, SocialProvider } from '@/lib/providers/registry';
@@ -10,15 +11,17 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   threads: 'accounts.threadsDescription',
   facebook: 'accounts.facebookDescription',
   pinterest: 'accounts.pinterestDescription',
-  fanvue: 'accounts.fanvueDescription',
   '3speak': 'accounts.threespeakDescription',
   rumble: 'accounts.rumbleDescription',
+  fanvue: 'accounts.fanvueDescription',
   telegram: 'accounts.telegramDescription',
   tumblr: 'accounts.tumblrDescription',
   ghost: 'accounts.ghostDescription',
   wordpress: 'accounts.wordpressDescription',
   blogger: 'accounts.bloggerDescription',
   mastodon: 'accounts.mastodonDescription',
+  devto: 'accounts.devtoDescription',
+  hashnode: 'accounts.hashnodeDescription',
 };
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
@@ -111,16 +114,17 @@ export type CredentialProvider = Exclude<SocialProvider, OAuthProvider | WebOnly
 
 interface CredentialConnectConfig {
   endpoint: string;
-  handleField: string;
+  handleField?: string;
   passwordField: string;
   titleKey: TranslationKey;
   hintKey: TranslationKey;
-  handleLabelKey: TranslationKey;
+  handleLabelKey?: TranslationKey;
   passwordLabelKey: TranslationKey;
   submitLabelKey: TranslationKey;
   securityHintKey: TranslationKey;
   errorKey: TranslationKey;
   credentialRejectedKey?: TranslationKey;
+  credentialRejectedCode?: string;
 }
 
 export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConfig> = {
@@ -148,6 +152,7 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     securityHintKey: 'accounts.threespeakSecurityHint',
     errorKey: 'accounts.threespeakConnectError',
     credentialRejectedKey: 'accounts.threespeakCredentialRejected',
+    credentialRejectedCode: ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED,
   },
   rumble: {
     endpoint: '/api/rumble-connect',
@@ -196,5 +201,29 @@ export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConf
     submitLabelKey: 'accounts.wordpressConnect',
     securityHintKey: 'accounts.wordpressSecurityHint',
     errorKey: 'accounts.wordpressConnectError',
+  },
+  devto: {
+    endpoint: '/api/devto-connect',
+    passwordField: 'apiKey',
+    titleKey: 'accounts.devtoConnectTitle',
+    hintKey: 'accounts.devtoConnectHint',
+    passwordLabelKey: 'accounts.devtoApiKeyLabel',
+    submitLabelKey: 'accounts.devtoConnect',
+    securityHintKey: 'accounts.devtoSecurityHint',
+    errorKey: 'accounts.devtoConnectError',
+    credentialRejectedKey: 'accounts.devtoCredentialRejected',
+    credentialRejectedCode: ERROR_CODES.DEVTO_CREDENTIAL_REJECTED,
+  },
+  hashnode: {
+    endpoint: '/api/hashnode-connect',
+    handleField: 'publication',
+    passwordField: 'pat',
+    titleKey: 'accounts.hashnodeConnectTitle',
+    hintKey: 'accounts.hashnodeConnectHint',
+    handleLabelKey: 'accounts.hashnodePublicationLabel',
+    passwordLabelKey: 'accounts.hashnodeTokenLabel',
+    submitLabelKey: 'accounts.hashnodeConnect',
+    securityHintKey: 'accounts.hashnodeSecurityHint',
+    errorKey: 'accounts.hashnodeConnectError',
   },
 };

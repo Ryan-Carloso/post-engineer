@@ -1,4 +1,4 @@
-import { AuthError, GhostError, InstagramApiError, ValidationError, WordpressError } from '@/lib/errors';
+import { AuthError, GhostError, InstagramApiError, ValidationError, WordpressError, DevtoError } from '@/lib/errors';
 import { wordpressErrorStatus } from '@/lib/wordpress';
 import { TRANSIENT_HTTP_STATUSES } from '@/lib/upload/account-error';
 import type { UploadAccountErrorCode } from '@/lib/upload/account-error-codes';
@@ -8,6 +8,7 @@ export function uploadErrorStatus(error: unknown): number {
   if (error instanceof InstagramApiError) return error.statusCode || 500;
   if (error instanceof GhostError) return error.statusCode || 500;
   if (error instanceof WordpressError) return wordpressErrorStatus(error);
+  if (error instanceof DevtoError) return error.statusCode || 500;
   if (error instanceof AuthError) return 401;
   return 500;
 }

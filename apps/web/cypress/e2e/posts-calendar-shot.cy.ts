@@ -1,3 +1,5 @@
+import { freezeWindowDate, screenshotFrozenNowMs } from '../capture-mode';
+
 describe('posts calendar shots', () => {
   beforeEach(() => {
     cy.loginE2EUser();
@@ -112,6 +114,52 @@ describe('posts calendar shots', () => {
     cy.get('[data-posts-calendar-month]').should('exist');
     cy.get('section[aria-live="polite"]').should('exist');
     cy.screenshot('posts-calendar-mobile', { capture: 'viewport' });
+  });
+
+  it('shows every week of the month inside the calendar on a phone', () => {
+    const slotAt = new Date(2026, 11, 1, 12, 0, 0, 0);
+    const slot = {
+      id: 'slot-mobile-week',
+      schedule_id: 'schedule-e2e-1',
+      slot_at: slotAt.toISOString(),
+      status: 'published',
+      title: 'Mobile week post',
+    };
+    cy.intercept('GET', '/api/schedule/status*', {
+      success: true,
+      upcoming: [slot],
+      recent: [],
+      slots: [slot],
+      hasAnyPost: true,
+    }).as('statusWithSlot');
+    cy.viewport(390, 844);
+    cy.visit('/posts', {
+      timeout: 120000,
+      onBeforeLoad(win) {
+        freezeWindowDate(win, screenshotFrozenNowMs);
+        win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
+      },
+    });
+    cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
+    cy.get('[data-month-week]').should('have.length', 5);
+    cy.get('[data-posts-calendar-month]').then(($month) => {
+      const month = $month[0].getBoundingClientRect();
+      expect(month.height, 'phone calendar height').to.be.lessThan(844);
+      $month.find('[data-month-week]').each((_, week) => {
+        const rect = week.getBoundingClientRect();
+        expect(rect.top, 'week top inside calendar').to.be.at.least(month.top - 1);
+        expect(rect.bottom, 'week bottom inside calendar').to.be.at.most(month.bottom + 1);
+        expect(rect.height, 'week height').to.be.greaterThan(40);
+      });
+      const labels = $month
+        .find('div.relative.border-b > div span')
+        .filter(':visible')
+        .map((_, el) => el.textContent)
+        .get();
+      expect(labels).to.deep.eq(['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab']);
+    });
+    cy.get('[data-event-id="slot-mobile-week"]').scrollIntoView().should('be.visible').and('contain', '12:00');
+    cy.screenshot('posts-calendar-mobile-weeks', { capture: 'viewport' });
   });
 });
 

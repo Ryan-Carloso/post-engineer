@@ -56,7 +56,9 @@ const POST_URL_FROM_ID: Record<SocialProvider, ((postId: string) => string | nul
   tumblr: null,
   ghost: null,
   wordpress: null,
+  hashnode: null,
   blogger: null,
+  devto: null,
   mastodon: null,
 };
 

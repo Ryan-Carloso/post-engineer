@@ -89,6 +89,12 @@ function fakeSupabase(slotRows: Array<Record<string, unknown>>, slotError: unkno
           : { ai_label: false },
       error: null,
     }));
+    builder.maybeSingle = vi.fn(async () => {
+      if (table === 'video_uploads') {
+        return { data: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 3 }, error: null };
+      }
+      return { data: { ai_label: false }, error: null };
+    });
     const rows: Record<string, unknown[]> = {
       personas: [{ id: PERSONA_ID, user_id: USER_ID }],
       persona_default_accounts: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],

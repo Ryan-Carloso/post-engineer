@@ -165,6 +165,42 @@ describe('validateRequiredPublishFields', () => {
     ).toThrow(message);
   });
 
+  it('accepts a Hashnode JPEG/PNG cover image upload and rejects Hashnode video or a missing title', () => {
+    const schedule = makeSchedule({
+      providers: ['hashnode'],
+      accountIds: { ...emptyAccountIds(), hashnode: ['pub-1'] },
+    });
+    const base = {
+      schedule,
+      title: 'Hello Hashnode',
+      description: 'Body text',
+      boundAccounts: { hashnode: ['pub-1'] },
+      mediaKind: 'image',
+      mediaRef: 'image-ref',
+      mediaContentType: 'image/png',
+      mediaSizeBytes: 1024,
+      requireMedia: true,
+    };
+    expect(() => validateRequiredPublishFields(base)).not.toThrow();
+    expect(() => validateRequiredPublishFields({ ...base, title: '   ' })).toThrow(
+      'hashnode publish requires a non-empty title',
+    );
+    expect(() =>
+      validateRequiredPublishFields({
+        ...base,
+        mediaKind: 'upload',
+        mediaContentType: 'video/mp4',
+      }),
+    ).toThrow('hashnode cannot publish video media');
+    expect(() =>
+      validateRequiredPublishFields({
+        ...base,
+        mediaKind: 'image',
+        mediaContentType: 'video/mp4',
+      }),
+    ).toThrow('hashnode publish media content type does not match its media kind');
+  });
+
   it('accepts a complete plan with media', () => {
     expect(() =>
       validateRequiredPublishFields({
@@ -337,6 +373,7 @@ describe('validateStoredPublishSlot', () => {
     ).rejects.toThrow(/storage path is invalid/);
     expect(headStorageObject).not.toHaveBeenCalled();
   });
+
 });
 
 describe('Mastodon required fields and stored slot validation', () => {

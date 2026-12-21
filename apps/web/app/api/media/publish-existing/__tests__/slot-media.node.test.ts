@@ -19,7 +19,9 @@ const ACCOUNT_IDS = {
   tumblr: [], ghost: [],
   wordpress: [],
   blogger: ['blog-1'],
+  devto: [],
   mastodon: [],
+  hashnode: [],
 } satisfies Record<Provider, string[]>;
 
 function textCtx(): PublishExistingContext {

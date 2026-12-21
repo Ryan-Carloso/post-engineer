@@ -126,6 +126,31 @@ export class TelegramError extends Error {
   }
 }
 
+export type HashnodeErrorCode =
+  'unauthorized' | 'plan_required' | 'publication_permission' | 'publication_not_found' | 'rate_limited' |
+  'content_rejected' | 'publish_unknown' | 'transient' | 'api_error' | 'redirect_blocked';
+
+export class HashnodeError extends Error {
+  readonly code: HashnodeErrorCode;
+  readonly status: number;
+  readonly retryAfterSeconds?: number;
+  readonly detail?: string;
+
+  constructor(
+    code: HashnodeErrorCode,
+    message: string,
+    status = 502,
+    options: { retryAfterSeconds?: number; detail?: string } = {},
+  ) {
+    super(message);
+    this.name = 'HashnodeError';
+    this.code = code;
+    this.status = status;
+    if (options.retryAfterSeconds !== undefined) this.retryAfterSeconds = options.retryAfterSeconds;
+    if (options.detail !== undefined && options.detail !== '') this.detail = options.detail;
+  }
+}
+
 export class RumbleError extends Error {
   readonly code: 'invalid_token' | 'upload_failed' | 'unknown';
 
@@ -240,6 +265,29 @@ export class BloggerError extends Error {
     this.statusCode = statusCode;
     this.retryAfterSeconds = options?.retryAfterSeconds;
     this.detail = options?.detail;
+  }
+}
+
+export type DevtoErrorCode =
+  | 'invalid_credentials'
+  | 'content_rejected'
+  | 'rate_limited'
+  | 'transient'
+  | 'publish_unknown'
+  | 'invalid_response';
+
+export class DevtoError extends Error {
+  readonly code: DevtoErrorCode;
+
+  constructor(
+    code: DevtoErrorCode,
+    message: string,
+    public statusCode: number,
+    public retryAfterSeconds?: number,
+  ) {
+    super(message);
+    this.name = 'DevtoError';
+    this.code = code;
   }
 }
 

@@ -3,7 +3,8 @@
 import { useState, type ReactNode } from 'react';
 import AccountCard from '@/components/account-card';
 import { ProviderIcon } from '@/components/provider-icon';
-import { KeyConnectDialog, WordpressConnectDialog, MastodonConnectDialog } from '@/components/ui/social-accounts-section';
+import { ApiKeyConnectDialog, KeyConnectDialog, WordpressConnectDialog } from '@/components/ui/social-accounts-section';
+import { MastodonConnectDialog } from '@/components/ui/mastodon-connect-dialog';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import { GhostSetupGuide, ghostConnectErrorKey } from '@/components/ghost-setup-guide';
 import {
@@ -20,7 +21,7 @@ import type { AccountProvider, DirectConnectProvider, OAuthConnectProvider } fro
 import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
-import { useBloggerAccountsQuery, useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useDevtoAccountsQuery, useGhostAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useKickAccountsQuery } from '@/lib/kick-accounts';
@@ -37,10 +38,11 @@ import { useTumblrOAuth } from '@/lib/oauth/tumblr-handler';
 import { useBloggerOAuth } from '@/lib/oauth/blogger-handler';
 import { useMastodonOAuth } from '@/lib/oauth/mastodon-handler';
 import { ProviderAccountsSection, storedLabelOrigin, storedName, type AccountListQuery, type StoredNameAccount } from './provider-accounts-section';
-import { useKeyConnect } from './use-key-connect';
+import { useApiKeyConnect, useKeyConnect } from './use-key-connect';
 import { useWordpressConnect } from '@/lib/use-wordpress-connect';
 import { useOAuthConnect } from './use-oauth-connect';
 import { mastodonHandle } from '@/lib/mastodon-text';
+export { HashnodeAccountsSection } from './hashnode-accounts-section';
 
 export function YoutubeAccountsSection(): ReactNode {
   const oauth = useYouTubeOAuth();
@@ -312,6 +314,58 @@ export function MastodonAccountsSection(): ReactNode {
           onInstanceChange={setInstance}
           onSubmit={submit}
           onClose={close}
+        />
+      ) : null}
+    />
+  );
+}
+
+export function DevtoAccountsSection(): ReactNode {
+  const { t } = useI18n();
+  const query = useDevtoAccountsQuery();
+  const keys = useApiKeyConnect({
+    endpoint: '/api/devto-connect',
+    field: 'apiKey',
+    failureMessage: t('accounts.devtoConnectError'),
+    rejectedMessage: (code) => code === ERROR_CODES.DEVTO_CREDENTIAL_REJECTED
+      ? t('accounts.devtoCredentialRejected')
+      : t('accounts.devtoConnectError'),
+    onConnected: () => void query.refetch(),
+  });
+  return (
+    <ProviderAccountsSection
+      provider="devto"
+      icon={<ProviderIcon provider="devto" />}
+      labelKey="accounts.devtoLabel"
+      descriptionKey="accounts.devtoDescription"
+      query={query}
+      renderAccount={(account, onDisconnect) => {
+        const label = account.username !== undefined ? `@${account.username}` : storedName(account);
+        return (
+          <AccountCard
+            key={account.recordId}
+            type="devto"
+            name={label}
+            storedDisplayName={account.name ?? account.accountName ?? undefined}
+            thumbnail={account.profilePictureUrl}
+            error={account.status === 'error'}
+            onReconnect={keys.show}
+            showDisconnect
+            onDisconnect={() => onDisconnect(account.providerAccountId, label)}
+          />
+        );
+      }}
+      onConnect={() => keys.show()}
+      dialog={keys.open ? (
+        <ApiKeyConnectDialog
+          idPrefix="devto"
+          title={t('accounts.devtoConnectTitle')}
+          hint={t('accounts.devtoConnectHint')}
+          apiKeyLabel={t('accounts.devtoApiKeyLabel')}
+          submitLabel={t('accounts.devtoConnect')}
+          securityHint={t('accounts.devtoSecurityHint')}
+          closeLabel={t('accounts.closeDialog')}
+          {...keys.dialogProps}
         />
       ) : null}
     />

@@ -1,3 +1,4 @@
+import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
 import { mastodonHandle } from '@/lib/mastodon-text';
 import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
@@ -5,61 +6,40 @@ import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   youtube: 'YouTube',
   instagram: 'Instagram',
-  linkedin: 'LinkedIn',
   bluesky: 'Bluesky',
+  linkedin: 'LinkedIn',
   threads: 'Threads',
   facebook: 'Facebook',
   pinterest: 'Pinterest',
   '3speak': '3Speak',
   rumble: 'Rumble',
   fanvue: 'Fanvue',
-  kick: 'Kick',
   telegram: 'Telegram',
   tumblr: 'Tumblr',
   ghost: 'Ghost',
   wordpress: 'WordPress',
   blogger: 'Blogger',
   mastodon: 'Mastodon',
+  devto: 'Dev.to',
+  hashnode: 'Hashnode',
+  kick: 'Kick',
 };
 
-export function scheduleAccountIds(schedule: {
-  youtubeAccountIds?: string[];
-  instagramAccountIds?: string[];
-  linkedinAccountIds?: string[];
-  blueskyAccountIds?: string[];
-  threadsAccountIds?: string[];
-  facebookAccountIds?: string[];
-  pinterestAccountIds?: string[];
-  threespeakAccountIds?: string[];
-  rumbleAccountIds?: string[];
-  fanvueAccountIds?: string[];
-  telegramAccountIds?: string[];
-  tumblrAccountIds?: string[] | null;
-  ghostAccountIds?: string[];
-  wordpressAccountIds?: string[] | null;
-  bloggerAccountIds?: string[];
-  mastodonAccountIds?: string[];
-}): string[] {
-  return [
-    ...(schedule.youtubeAccountIds ?? []),
-    ...(schedule.instagramAccountIds ?? []),
-    ...(schedule.linkedinAccountIds ?? []),
-    ...(schedule.blueskyAccountIds ?? []),
-    ...(schedule.threadsAccountIds ?? []),
-    ...(schedule.facebookAccountIds ?? []),
-    ...(schedule.pinterestAccountIds ?? []),
-    ...(schedule.threespeakAccountIds ?? []),
-    ...(schedule.rumbleAccountIds ?? []),
-    ...(schedule.fanvueAccountIds ?? []),
-    ...(schedule.telegramAccountIds ?? []),
-    ...(schedule.tumblrAccountIds === undefined || schedule.tumblrAccountIds === null ? [] : schedule.tumblrAccountIds),
-    ...(schedule.ghostAccountIds === undefined ? [] : schedule.ghostAccountIds),
-    ...(schedule.wordpressAccountIds === undefined || schedule.wordpressAccountIds === null
-      ? []
-      : schedule.wordpressAccountIds),
-    ...(schedule.bloggerAccountIds === undefined ? [] : schedule.bloggerAccountIds),
-    ...(schedule.mastodonAccountIds === undefined ? [] : schedule.mastodonAccountIds),
-  ];
+const SCHEDULE_ACCOUNT_ID_KEYS = Object.values(SCHEDULE_ACCOUNT_COLUMNS).map((column) =>
+  column.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()),
+) as ScheduleAccountIdKey[];
+type CamelCase<S extends string> = S extends `${infer Head}_${infer Tail}`
+  ? `${Head}${Capitalize<CamelCase<Tail>>}`
+  : S;
+type ScheduleAccountIdKey = CamelCase<(typeof SCHEDULE_ACCOUNT_COLUMNS)[keyof typeof SCHEDULE_ACCOUNT_COLUMNS]>;
+
+export function scheduleAccountIds(schedule: Partial<Record<ScheduleAccountIdKey, string[] | null>>): string[] {
+  const ids: string[] = [];
+  for (const key of SCHEDULE_ACCOUNT_ID_KEYS) {
+    const value = schedule[key];
+    if (value !== undefined && value !== null) ids.push(...value);
+  }
+  return ids;
 }
 
 export interface AccountOption {
@@ -118,10 +98,6 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
     if (account.provider !== 'fanvue') throw new Error(`accountOption: fanvue builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'fanvue', label: account.accountName ?? account.providerAccountId };
   },
-  kick: (account) => {
-    if (account.provider !== 'kick') throw new Error(`accountOption: kick builder got a ${account.provider} account`);
-    return { id: account.providerAccountId, provider: 'kick', label: account.accountName ?? account.providerAccountId };
-  },
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
@@ -147,6 +123,26 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   mastodon: (account) => {
     if (account.provider !== 'mastodon') throw new Error(`accountOption: mastodon builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'mastodon', label: mastodonHandle(account.acct, account.instance) };
+  },
+  devto: (account) => {
+    if (account.provider !== 'devto') throw new Error(`accountOption: devto builder got a ${account.provider} account`);
+    return {
+      id: account.providerAccountId,
+      provider: 'devto',
+      label: account.username === undefined ? account.accountName ?? account.providerAccountId : formatSocialHandle(account.username),
+    };
+  },
+  hashnode: (account) => {
+    if (account.provider !== 'hashnode') throw new Error(`accountOption: hashnode builder got a ${account.provider} account`);
+    return {
+      id: account.providerAccountId,
+      provider: 'hashnode',
+      label: account.accountName ?? account.publicationHost ?? account.providerAccountId,
+    };
+  },
+  kick: (account) => {
+    if (account.provider !== 'kick') throw new Error(`accountOption: kick builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'kick', label: account.accountName ?? account.providerAccountId };
   },
 };
 

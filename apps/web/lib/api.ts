@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { postDetailPollInterval, scheduleStatusPollInterval } from '@/lib/polling';
 import { useUploadStore } from '@/lib/store';
-import { mapSchedule, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
+import { mapSchedule, type ScheduleAccountSelection, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
 import { fetchScheduleStatus, type ScheduledSlot } from '@/lib/schedule-status';
 import type { CreatePersonaResult } from '@/lib/types';
 import { isSocialProvider, type AccountProvider } from '@/lib/contracts/providers';
@@ -13,7 +13,19 @@ import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import type { PublishLink } from '@/lib/publish-links';
 import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
 import type { PublishProviderFailure, PublishUserNotice } from '@/lib/publish-user-notice';
-import { narrowDailyMetrics, narrowLiveCounts, narrowPostMetrics, narrowPostPrompt, narrowPostScript, narrowSlotFields, type PostDailyMetric, type PostMetricsWindow, type PostPromptFacts, type PostScriptFacts, type SlotMedia } from './slot-detail';
+import {
+  narrowDailyMetrics,
+  narrowLiveCounts,
+  narrowPostMetrics,
+  narrowPostPrompt,
+  narrowPostScript,
+  narrowSlotFields,
+  type PostDailyMetric,
+  type PostMetricsWindow,
+  type PostPromptFacts,
+  type PostScriptFacts,
+  type SlotMedia,
+} from './slot-detail';
 import { parseJsonBody, throwForBadResponse } from './api-response';
 import type { PersonaRecord } from './persona-record';
 import type { LiveCountView } from '@/lib/contracts/metrics';
@@ -344,8 +356,11 @@ export interface SlotDetailPayload {
     retryNotice?: string | null;
     dispatch?: { scheduled: boolean; nativeYouTubeAt: string | null };
   };
-  schedule: Omit<ScheduleConfig, 'personaId' | 'daysOfWeek' | 'startHour' | 'endHour' | 'postsPerDay' | 'active'> & {
+  schedule: ScheduleAccountSelection & {
+    id: string;
     personaId: string;
+    timezone: string;
+    publishMode: 'scheduled' | 'asap';
   };
   persona: { id: string; name: string } | null;
   prompt: PostPromptFacts | null;

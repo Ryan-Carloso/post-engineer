@@ -2,11 +2,11 @@ import { logger } from '@/lib/logger';
 import { BINDING_RETRY_DELAY_SECONDS, MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
+import type { PublisherStore } from '@/lib/publisher/store-types';
+import type { PublishSlot } from '@/lib/publisher/types';
 import { PublishPlanError, publishMediaChoice, validatePublishPlan } from '@/lib/publisher/plan';
 import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { planMediaFromFields, uploadMediaFactsFromRow, type UploadMediaFacts } from '@/lib/publisher/required-fields';
-import type { PublisherStore } from '@/lib/publisher/store-types';
-import type { PublishSlot } from '@/lib/publisher/types';
 import { isUuid } from '@/lib/schedule-slot-id';
 
 interface PlanDeps {

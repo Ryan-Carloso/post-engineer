@@ -7,6 +7,9 @@ import {
   touchPublishLedger,
 } from '@/lib/upload/publish-ledger-heartbeat';
 import { renewalLeaseSeconds } from '@/lib/upload/publish-ledger-renewal';
+import { logger } from '@/lib/logger';
+
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 function mockSupabase(rpc: ReturnType<typeof vi.fn>) {
   return { rpc } as never;
@@ -38,6 +41,26 @@ describe('touchPublishLedger', () => {
       p_token: 'token-1',
       p_lease_seconds: PUBLISH_LEDGER_LEASE_SECONDS,
     });
+  });
+
+  it('names the lost claim with the ledger state that replaced it', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: false, error: null });
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { status: 'failed', lease_until: null, updated_at: '2026-12-21T15:02:10.000Z', error_code: 'transient' },
+      error: null,
+    });
+    const eq = vi.fn().mockReturnValue({ maybeSingle });
+    const select = vi.fn().mockReturnValue({ eq });
+    const from = vi.fn().mockReturnValue({ select });
+    await expect(touchPublishLedger({ rpc, from } as never, input)).resolves.toBe(false);
+    expect(from).toHaveBeenCalledWith('publish_ledger');
+    const [message, cause, metadata] = vi.mocked(logger.error).mock.calls.at(-1) as [string, Error, Record<string, unknown>];
+    expect(message).toContain('touch lost');
+    expect(cause).toBeInstanceOf(Error);
+    expect(cause.name).toBe('PublishLedgerClaimLostError');
+    expect(cause.message).toContain('already recorded as failed');
+    expect(cause.message).not.toContain('Unknown error');
+    expect(metadata).toMatchObject({ ledgerStatus: 'failed', ledgerErrorCode: 'transient' });
   });
 
   it('returns false instead of throwing when the touch is lost', async () => {

@@ -4,7 +4,7 @@ import { useUploadStore } from '@/lib/store';
 describe('useUploadStore', () => {
   beforeEach(() => {
     useUploadStore.setState({
-      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [] },
+      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] },
       mode: 'youtube',
       file: null,
       title: '',
@@ -60,10 +60,10 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], ghost: [], wordpress: [],
-        blogger: [], mastodon: [],
-        tumblr: [],
-        
+        fanvue: [],
+        telegram: [], tumblr: [], ghost: [],
+        wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
+
       });
     });
 
@@ -82,10 +82,10 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], ghost: [], wordpress: [],
-        blogger: [], mastodon: [],
-        tumblr: [],
-        
+        fanvue: [],
+        telegram: [], tumblr: [], ghost: [],
+        wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
+
       });
     });
 
@@ -103,10 +103,10 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], ghost: [], wordpress: [],
-        blogger: [], mastodon: [],
-        tumblr: [],
-        
+        fanvue: [],
+        telegram: [], tumblr: [], ghost: [],
+        wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
+
       });
     });
   });
@@ -142,10 +142,10 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], ghost: [], wordpress: [],
-        blogger: [], mastodon: [],
-        tumblr: [],
-        
+        fanvue: [],
+        telegram: [], tumblr: [], ghost: [],
+        wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
+
       });
     });
 
@@ -165,10 +165,10 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], ghost: [], wordpress: [],
-        blogger: [], mastodon: [],
-        tumblr: [],
-        
+        fanvue: [],
+        telegram: [], tumblr: [], ghost: [],
+        wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
+
       });
     });
   });
@@ -273,10 +273,10 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], ghost: [], wordpress: [],
-        blogger: [], mastodon: [],
-        tumblr: [],
-        
+        fanvue: [],
+        telegram: [], tumblr: [], ghost: [],
+        wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
+
       });
     });
 
@@ -295,10 +295,10 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], ghost: [], wordpress: [],
-        blogger: [], mastodon: [],
-        tumblr: [],
-        
+        fanvue: [],
+        telegram: [], tumblr: [], ghost: [],
+        wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
+
       });
     });
 
@@ -317,10 +317,10 @@ describe('useUploadStore', () => {
         pinterest: [],
         '3speak': [],
         rumble: [],
-        fanvue: [], telegram: [], ghost: [], wordpress: [],
-        blogger: [], mastodon: [],
-        tumblr: [],
-        
+        fanvue: [],
+        telegram: [], tumblr: [], ghost: [],
+        wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
+
       });
     });
   });

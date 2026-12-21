@@ -93,6 +93,8 @@ const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {
   wordpress: 'providerAccountId',
   blogger: 'providerAccountId',
   mastodon: 'providerAccountId',
+  devto: 'providerAccountId',
+  hashnode: 'providerAccountId',
 };
 
 function accountOf(entry: unknown): { provider: string; id: string; aliases: string[]; names: string[]; label: string } | null {

@@ -34,13 +34,9 @@ describe('presentSlotDetail', () => {
         rumbleAccountIds: [],
         fanvueAccountIds: [],
         telegramAccountIds: [],
-        ghostAccountIds: [],
-
-        wordpressAccountIds: [],
-
-        bloggerAccountIds: [],
-
-        mastodonAccountIds: [],
+        tumblrAccountIds: [], ghostAccountIds: [],
+        wordpressAccountIds: [], bloggerAccountIds: [],
+        mastodonAccountIds: [], hashnodeAccountIds: [],
         timezone: 'UTC',
         publishMode: 'scheduled' as const,
       },
@@ -87,6 +83,9 @@ describe('presentSlotDetail retry warning', () => {
         rumbleAccountIds: [],
         fanvueAccountIds: [],
         telegramAccountIds: [],
+        tumblrAccountIds: [], ghostAccountIds: [],
+        wordpressAccountIds: [], bloggerAccountIds: [],
+        mastodonAccountIds: [], hashnodeAccountIds: [],
         timezone: 'UTC',
         publishMode: 'asap' as const,
       },

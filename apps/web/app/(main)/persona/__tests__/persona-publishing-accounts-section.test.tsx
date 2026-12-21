@@ -61,7 +61,10 @@ const mockQueries = vi.hoisted(() => ({
   tumblr: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   ghost: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   wordpress: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
-  blogger: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },mastodon: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
+  blogger: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
+  mastodon: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
+  devto: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
+  hashnode: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -89,7 +92,9 @@ vi.mock('@/lib/social-accounts-queries', () => ({
   useGhostAccountsQuery: () => mockQueries.ghost,
   useWordpressAccountsQuery: () => mockQueries.wordpress,
   useBloggerAccountsQuery: () => mockQueries.blogger,
+  useDevtoAccountsQuery: () => mockQueries.devto,
   useMastodonAccountsQuery: () => mockQueries.mastodon,
+  useHashnodeAccountsQuery: () => mockQueries.hashnode,
 }));
 
 vi.mock('@/lib/account-card-telemetry', () => ({
@@ -166,7 +171,10 @@ function setConnectedAccounts() {
   mockQueries.fanvue = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.ghost = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.wordpress = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
+  mockQueries.blogger = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
+  mockQueries.devto = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.mastodon = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
+  mockQueries.hashnode = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
   mockQueries.tumblr = { data: { authenticated: true, accounts: [] }, isLoading: false, error: null };
 }
 

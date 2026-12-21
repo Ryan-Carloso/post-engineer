@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyAccountBreak, isServerMisconfig, isUnauthorizedError } from '@/lib/account-break';
+import { classifyAccountBreak, isMetaAppReviewPending, isServerMisconfig, isUnauthorizedError } from '@/lib/account-break';
 import { TumblrError } from '@/lib/errors';
 
 describe('classifyAccountBreak', () => {
@@ -72,6 +72,19 @@ describe('classifyAccountBreak', () => {
     const scopes = new Error('Request had insufficient authentication scopes.') as Error & { code: number };
     scopes.code = 403;
     expect(classifyAccountBreak(scopes)).toBe('insufficient_scopes');
+  });
+
+  it('treats a Meta app-review or testers rejection as our misconfiguration, never a broken account', () => {
+    const message =
+      'THREADS_TOKEN_FAILED: This action requires the threads_basic permission. You must submit for app review, or your user must be in the list of Threads testers.';
+    for (const name of ['ThreadsError', 'FacebookError', 'InstagramApiError']) {
+      const error = Object.assign(new Error(message), { name });
+      expect(isMetaAppReviewPending(error)).toBe(true);
+      expect(isServerMisconfig(error)).toBe(true);
+      expect(classifyAccountBreak(error)).toBeNull();
+    }
+    expect(isMetaAppReviewPending(Object.assign(new Error(message), { name: 'PinterestError' }))).toBe(false);
+    expect(isMetaAppReviewPending(Object.assign(new Error('THREADS_TOKEN_FAILED: status 400'), { name: 'ThreadsError' }))).toBe(false);
   });
 
   it('ignores 403, 500, and ordinary failures', () => {
