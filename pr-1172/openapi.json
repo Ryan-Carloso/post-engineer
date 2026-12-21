@@ -8476,7 +8476,7 @@
             }
           }
         ],
-        "description": "Reads the bible of one persona. It is never part of the persona list."
+        "description": "Reads the personality of one persona as the stored bible object. It is never part of the persona list."
       },
       "put": {
         "operationId": "put_persona_personality_write_set",
