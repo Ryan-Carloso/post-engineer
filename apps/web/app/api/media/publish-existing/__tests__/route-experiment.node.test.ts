@@ -82,6 +82,13 @@ function fakeSupabase(slotRows: Array<Record<string, unknown>>, slotError: unkno
   const query = (table: string) => {
     const builder: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'in', 'order', 'limit']) builder[method] = vi.fn(() => builder);
+    builder.maybeSingle = vi.fn(async () => ({
+      data:
+        table === 'video_uploads'
+          ? { detected_content_type: 'video/mp4', declared_content_type: 'video/mp4', size_bytes: 1024 }
+          : { ai_label: false },
+      error: null,
+    }));
     builder.maybeSingle = vi.fn(async () => {
       if (table === 'video_uploads') {
         return { data: { declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 3 }, error: null };

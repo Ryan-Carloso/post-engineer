@@ -17,6 +17,7 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
+import { useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { useHashnodeAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
@@ -97,6 +98,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const rumble = useRumbleAccountsQuery();
   const fanvue = useFanvueAccountsQuery();
   const telegram = useTelegramAccountsQuery();
+  const wordpress = useWordpressAccountsQuery();
   const hashnode = useHashnodeAccountsQuery();
 
   const isDraft = personaId === undefined;
@@ -170,6 +172,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     if (rumble.data !== undefined) connected.rumble = rumble.data.accounts.map((account) => account.providerAccountId);
     if (fanvue.data !== undefined) connected.fanvue = fanvue.data.accounts.map((account) => account.providerAccountId);
     if (telegram.data !== undefined) connected.telegram = telegram.data.accounts.map((account) => account.providerAccountId);
+    if (wordpress.data !== undefined) connected.wordpress = wordpress.data.accounts.map((account) => account.providerAccountId);
     if (hashnode.data !== undefined) connected.hashnode = hashnode.data.accounts.map((account) => account.providerAccountId);
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
@@ -190,6 +193,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     rumble.data,
     fanvue.data,
     telegram.data,
+    wordpress.data,
     hashnode.data,
   ]);
 
@@ -353,6 +357,20 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           labelOrigin={account.accountName ? 'stored' : 'provider_id'}
           selected={selection.telegram.includes(account.providerAccountId)}
           onSelect={() => toggle('telegram', account.providerAccountId)}
+        />
+      ),
+    })),
+    wordpress: (wordpress.data === undefined ? [] : wordpress.data.accounts).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`wordpress:${account.providerAccountId}`}
+          type="wordpress"
+          name={account.siteName ?? account.siteUrl}
+          email={`${account.username} · ${account.siteUrl}`}
+          thumbnail={account.avatar}
+          selected={selection.wordpress.includes(account.providerAccountId)}
+          onSelect={() => toggle('wordpress', account.providerAccountId)}
         />
       ),
     })),

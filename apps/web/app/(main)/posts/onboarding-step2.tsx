@@ -24,6 +24,7 @@ import { MetaNotice } from '@/components/ui/meta-notice';
 import type { AccountSyncStatus } from '@/lib/types';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
+import { useWordpressConnect } from '@/lib/use-wordpress-connect';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
 import { INPUT_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -183,6 +184,8 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
     );
   } else if (isOAuthProvider(provider)) {
     connectView = <OAuthConnectView provider={provider} connected={connected} />;
+  } else if (provider === 'wordpress') {
+    connectView = <WordpressCredentialConnectView connected={connected} />;
   } else {
     connectView = <CredentialConnectView provider={provider} connected={connected} />;
   }
@@ -411,6 +414,81 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
         </p>
       ) : null}
       <p className="text-xs leading-4 text-faint">{t(config.securityHintKey)}</p>
+    </form>
+  );
+}
+
+function WordpressCredentialConnectView({ connected }: { connected: boolean }) {
+  const { t } = useI18n();
+  const connect = useWordpressConnect();
+  const { siteUrl, username, applicationPassword, error, pending, onSiteUrlChange, onUsernameChange, onPasswordChange, onSubmit } =
+    connect.dialogProps;
+  return (
+    <form
+      className="grid gap-4"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <p className="text-sm leading-5 text-muted-text">{t('accounts.wordpressConnectHint')}</p>
+      <FieldLabel>
+        {t('accounts.wordpressSiteUrlLabel')}
+        <input
+          data-testid="wordpress-site-url-input"
+          type="text"
+          inputMode="url"
+          value={siteUrl}
+          onChange={(event) => onSiteUrlChange(event.target.value)}
+          autoComplete="off"
+          required
+          className={cn(INPUT_CLASS, 'min-h-12 text-base')}
+        />
+      </FieldLabel>
+      <FieldLabel>
+        {t('accounts.wordpressUsernameLabel')}
+        <input
+          data-testid="wordpress-username-input"
+          type="text"
+          value={username}
+          onChange={(event) => onUsernameChange(event.target.value)}
+          autoComplete="off"
+          required
+          className={cn(INPUT_CLASS, 'min-h-12 text-base')}
+        />
+      </FieldLabel>
+      <FieldLabel>
+        {t('accounts.wordpressApplicationPasswordLabel')}
+        <input
+          data-testid="wordpress-password-input"
+          type="password"
+          value={applicationPassword}
+          onChange={(event) => onPasswordChange(event.target.value)}
+          autoComplete="off"
+          required
+          className={cn(INPUT_CLASS, 'min-h-12 text-base')}
+        />
+      </FieldLabel>
+      <Button
+        type="submit"
+        size="lg"
+        data-testid="wordpress-connect-button"
+        disabled={pending}
+        className="h-12 w-full text-base"
+      >
+        {t('accounts.wordpressConnect')}
+      </Button>
+      {error ? (
+        <InlineFieldError className="mt-0" data-testid="wordpress-connect-error" message={error} />
+      ) : null}
+      {connected ? (
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-success">
+          <Check className="size-4" aria-hidden />
+          {t('onboarding.connected')}
+        </p>
+      ) : null}
+      <p className="text-xs leading-4 text-faint">{t('accounts.wordpressSecurityHint')}</p>
     </form>
   );
 }

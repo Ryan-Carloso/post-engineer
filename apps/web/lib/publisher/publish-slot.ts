@@ -27,6 +27,7 @@ import { isSeededOutcome } from '@/lib/native/seed';
 import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
+import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { bindingReadFailed, uploadFactsReadFailed, type PlanCheck } from '@/lib/publisher/publish-slot-plan';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { planMediaFromFields, uploadMediaFactsFromRow, type UploadMediaFacts } from '@/lib/publisher/required-fields';

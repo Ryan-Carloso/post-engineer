@@ -32,6 +32,8 @@ const DEFAULTS = {
   '3speak': [],
   rumble: [],
   fanvue: [],
+  telegram: [],
+  wordpress: [],
   telegram: [], hashnode: [],
 };
 
@@ -204,6 +206,7 @@ describe('posts get images', () => {
       rumbleAccountIds: [],
       fanvueAccountIds: [],
       telegramAccountIds: [],
+      wordpressAccountIds: [],
       hashnodeAccountIds: [],
       timezone: 'UTC',
       publishMode: 'scheduled',

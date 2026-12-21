@@ -167,6 +167,53 @@ describe('validatePublishExistingPlan', () => {
     expect(publishExistingInputPlanFailure(blank, 'user-1', '33333333-3333-4333-8333-333333333333', ids, 'POST /x')?.status).toBe(400);
   });
 
+  it('names the upload content type when the provider cannot publish that media', async () => {
+    const response = publishExistingInputPlanFailure(
+      contextInput(),
+      'user-1',
+      '33333333-3333-4333-8333-333333333333',
+      accountIds({ youtube: ['UC1'] }),
+      'POST /x',
+      'image/png',
+    );
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      field: 'publishing.providers',
+      error: 'youtube cannot publish image media (image/png): choose a different media or provider',
+    });
+    expect(
+      publishExistingInputPlanFailure(
+        contextInput(),
+        'user-1',
+        '33333333-3333-4333-8333-333333333333',
+        accountIds({ youtube: ['UC1'] }),
+        'POST /x',
+        'video/mp4',
+      ),
+    ).toBeNull();
+  });
+
+  it('names the inline image content type when the provider cannot publish images', async () => {
+    const image: PublishExistingRequest = {
+      ...contextInput(),
+      media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' },
+    };
+    const response = publishExistingInputPlanFailure(
+      image,
+      'user-1',
+      '33333333-3333-4333-8333-333333333333',
+      accountIds({ youtube: ['UC1'] }),
+      'POST /x',
+    );
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      field: 'publishing.providers',
+      error: 'youtube cannot publish image media (image/png): choose a different media or provider',
+    });
+  });
+
   it('validates a context plan from upload, image, and missing media', () => {
     const input: PublishExistingRequest = {
       media: { kind: 'upload', uploadId: '00000000-0000-4000-8000-000000000001' },
@@ -209,6 +256,23 @@ describe('validatePublishExistingPlan', () => {
     expect(publishExistingContextFailure(bareCtx)?.status).toBe(400);
     const factslessCtx = { ...ctx, uploadRow: { id: 'upload-1' } } as unknown as PublishExistingContext;
     expect(publishExistingContextFailure(factslessCtx)?.status).toBe(400);
+  });
+  it('falls back to the declared media content type when the detected type is empty', async () => {
+    const ctx = {
+      route: 'POST /x',
+      userId: 'user-1',
+      input: contextInput(),
+      accountIds: accountIds({ youtube: ['UC1'] }),
+      uploadRow: { id: 'upload-1', detected_content_type: '', declared_content_type: 'image/png' },
+      image: null,
+    } as unknown as PublishExistingContext;
+    const response = publishExistingContextFailure(ctx);
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({
+      success: false,
+      field: 'publishing.providers',
+      error: 'youtube cannot publish image media (image/png): choose a different media or provider',
+    });
   });
 });
 

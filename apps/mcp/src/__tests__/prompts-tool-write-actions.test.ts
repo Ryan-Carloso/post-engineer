@@ -432,6 +432,8 @@ describe('prompts write actions', () => {
             '3speak': [],
             rumble: [],
             fanvue: [],
+            telegram: [],
+            wordpress: [],
             telegram: [], hashnode: [],
           },
         },

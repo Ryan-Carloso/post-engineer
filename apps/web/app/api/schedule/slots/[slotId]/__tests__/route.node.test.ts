@@ -1109,6 +1109,7 @@ const SCHEDULE_ROW = {
   instagram_account_ids: ['ig1'],
   linkedin_account_ids: [],
   bluesky_account_ids: ['bsky1'],
+  wordpress_account_ids: [],
   timezone: 'Europe/Lisbon',
   publish_mode: 'scheduled',
 };
@@ -1616,7 +1617,7 @@ describe('slot id normalization', () => {
       client.calls
         .filter((c) => c.table === 'scheduled_posts' && c.op === 'select')
         .map((c) => c.args),
-    ).toEqual([['id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at']]);
+    ).toEqual([['id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at']]);
     expect(
       client.calls
         .filter((c) => c.table === 'scheduled_posts' && c.op === 'eq')

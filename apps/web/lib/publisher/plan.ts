@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { PUBLISH_ACCOUNT_FIELDS, SOCIAL_PROVIDERS, isSocialProvider, providerAcceptsMediaKind, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
+import { PUBLISH_ACCOUNT_FIELDS, SOCIAL_PROVIDERS, isSocialProvider, mediaKindForContentType, providerAcceptsMediaKind, type MediaKind, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES, isImageUploadContentType } from '@/lib/contracts/videos';
 import { accountLimitKey, accountPublishLimitsOf, loadAccountPublishLimits, type AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { truncateBlueskyCaption } from '@/lib/bluesky';
@@ -55,6 +55,24 @@ export interface PublishPlanMedia {
   kind: ProviderMediaKind | null;
   contentType?: string | null;
   sizeBytes?: number | null;
+}
+
+export interface PublishMediaChoice {
+  kind: MediaKind | null;
+  contentType?: string | null;
+}
+
+export function publishMediaChoice(
+  mediaKind: string | null | undefined,
+  contentType: string | null | undefined,
+): PublishMediaChoice | null {
+  if (mediaKind === 'image') return { kind: 'image', contentType: contentType ?? 'image/jpeg' };
+  if (mediaKind === 'upload' && typeof contentType === 'string' && contentType !== '') {
+    const kind = mediaKindForContentType(contentType);
+    if (kind === null) throw new PublishPlanError(`unsupported media type: ${contentType}`);
+    return { kind, contentType };
+  }
+  return null;
 }
 
 interface PlanContext {
@@ -122,7 +140,10 @@ function validateProviderMedia(provider: SocialProvider, ctx: PlanContext): void
   if (media === null) return;
   const kind = validateMediaContentType(provider, media);
   if (!providerAcceptsMediaKind(provider, kind)) {
-    throw new PublishPlanError(`${provider} publish does not accept ${kind} media`);
+    const contentTypeNote = media.contentType ? ` (${media.contentType})` : '';
+    throw new PublishPlanError(
+      `${provider} cannot publish ${kind} media${contentTypeNote}: choose a different media or provider`,
+    );
   }
   if (media.sizeBytes === undefined || media.sizeBytes === null) return;
   if (!Number.isFinite(media.sizeBytes) || media.sizeBytes <= 0) {
@@ -221,6 +242,16 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     },
   },
   telegram: accountsSpec('telegram', (ctx) => [['caption', truncateChars(ctx.copy, TELEGRAM_CAPTION_MAX_LENGTH)]]),
+  wordpress: {
+    fields: (ctx) => [
+      ['title', ctx.title],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('wordpress', ctx);
+      ensure(ctx.title.trim() !== '', 'wordpress publish requires a non-empty title');
+    },
+  },
   hashnode: {
     fields: (ctx) => [
       ['title', ctx.title],

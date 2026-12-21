@@ -33,6 +33,9 @@ function noticeText(
       | 'posts.userNoticeUnknown'
       | 'posts.failureSuspended'
       | 'posts.failureScopes'
+      | 'posts.failurePermissionDenied'
+      | 'posts.failureProviderUnavailable'
+      | 'posts.failureProviderUnavailableGeneric'
       | 'posts.failurePlanRequired'
       | 'posts.failurePublicationPermission'
       | 'posts.failurePublicationNotFound',
@@ -43,6 +46,12 @@ function noticeText(
   const provider = providerLabel(notice.provider);
   if (notice.code === 'account_suspended') return t('posts.failureSuspended', { provider });
   if (notice.code === 'insufficient_scopes') return t('posts.failureScopes', { provider });
+  if (notice.code === 'permission_denied') return t('posts.failurePermissionDenied', { provider });
+  if (notice.code === 'provider_unavailable') {
+    return notice.provider === 'wordpress'
+      ? t('posts.failureProviderUnavailable', { provider })
+      : t('posts.failureProviderUnavailableGeneric', { provider });
+  }
   if (notice.code === 'provider_plan_required') return t('posts.failurePlanRequired', { provider });
   if (notice.code === 'publication_permission_denied') return t('posts.failurePublicationPermission', { provider });
   if (notice.code === 'publication_not_found') return t('posts.failurePublicationNotFound', { provider });

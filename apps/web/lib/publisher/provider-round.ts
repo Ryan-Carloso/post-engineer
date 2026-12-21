@@ -2,6 +2,7 @@ import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
+import { notePublishRejection } from '@/lib/publisher/provider-round-failure';
 import {
   ledgerIntentsOf,
   rememberLedgerClaims,
@@ -31,10 +32,12 @@ import {
   upsertOutcome,
 } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
-import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
-import type { ProviderMediaKind } from '@/lib/contracts/providers';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
+import { errorMessageOf } from '@/lib/publisher/scrub-error';
+import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
+import type { ProviderMediaKind } from '@/lib/contracts/providers';
 import { diagnosticOf, errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
@@ -136,12 +139,18 @@ function finishOutcome(
   }
   const source = target === undefined ? {} : target.source;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
+  const detail = typeof source.detail === 'string' ? source.detail : null;
+  const retryAfterSeconds =
+    typeof source.retryAfterSeconds === 'number' && Number.isFinite(source.retryAfterSeconds)
+      ? source.retryAfterSeconds
+      : null;
   failOutcome(
     outcome,
     message,
     typeof source.errorCode === 'string' ? source.errorCode : null,
     context.now,
-    typeof source.retryAfterSeconds === 'number' ? source.retryAfterSeconds : undefined,
+    detail,
+    retryAfterSeconds,
   );
   if (typeof source.detail === 'string' && source.detail !== '') {
     outcome.detail = scrubErrorText(source.detail, 500);
@@ -453,15 +462,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   }
 
   if (!publishResult.ok) {
-    for (const outcome of started) failOutcome(outcome, publishResult.error, publishResult.errorCode, clock());
-    round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode });
-    round.noteError(publishResult.error);
-    logger.warn('[publisher] provider publish rejected', {
-      slotId: slot.id,
-      provider,
-      status: publishResult.status,
-      reason: diagnosticOf(publishResult.cause),
-    });
+    notePublishRejection(round, provider, started, publishResult, clock());
   } else {
     settleResponse(
       started,

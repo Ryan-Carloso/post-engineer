@@ -3,6 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isTitleProvider } from '@/lib/contracts/providers';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
+import { PublishPlanError } from '@/lib/publisher/plan';
+import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 import { PublishPlanError, loadPlanAccountLimits } from '@/lib/publisher/plan';
 import { validatePublishExistingPlan } from '@/app/api/media/publish-existing/plan-validation';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
@@ -194,6 +196,20 @@ export async function queueDirectPublish(
   const text = directSlotText(input);
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);
+  if (input.provider === 'wordpress') {
+    try {
+      await assertWordpressAccountConstraints(
+        deps.supabase,
+        userId,
+        'wordpress',
+        input.accountIds,
+        mediaConstraintFactsFromUpload(row),
+      );
+    } catch (error) {
+      if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
+      throw error;
+    }
+  }
   await validateDirectPlan(deps, userId, input, text, row);
   const slotAt = now.toISOString();
   const extended = await deps.store.updateUpload(row.id, 'ready', {

@@ -65,7 +65,10 @@ const COPY_WARNING = {
   similarPost: { id: 'slot-old', title: 'Porto walk', similarity: 0.82 },
 };
 
-function maybeSingleData(): unknown {
+function maybeSingleData(table: string): unknown {
+  if (table === 'video_uploads') {
+    return { detected_content_type: 'video/mp4', declared_content_type: 'video/mp4', size_bytes: 1024 };
+  }
   return { ai_label: false };
 }
 
@@ -88,6 +91,7 @@ function fakeSupabase(events: string[]) {
     builder.in = vi.fn(() => builder);
     builder.order = vi.fn(() => builder);
     builder.limit = vi.fn(() => builder);
+    builder.maybeSingle = vi.fn(async () => ({ data: maybeSingleData(table), error: null }));
     builder.maybeSingle = vi.fn(async () => ({
       data:
         table === 'video_uploads'

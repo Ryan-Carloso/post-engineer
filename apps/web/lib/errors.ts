@@ -321,3 +321,51 @@ export function surfaceAppErrorMessage(error: unknown, fallback: string): string
   }
   return fallback;
 }
+
+export type WordpressErrorCode =
+  | 'invalid_url'
+  | 'insecure_url'
+  | 'unsafe_host'
+  | 'cross_origin_redirect'
+  | 'invalid_rest_link'
+  | 'port_blocked'
+  | 'invalid_credential'
+  | 'permission_denied'
+  | 'rest_disabled'
+  | 'content_rejected'
+  | 'media_rejected'
+  | 'rate_limited'
+  | 'server_error'
+  | 'network_error'
+  | 'timeout'
+  | 'invalid_response'
+  | 'redirect_not_followed';
+
+export interface WordpressErrorOptions {
+  statusCode?: number;
+  retryAfterSeconds?: number;
+  providerCode?: string;
+  detail?: string;
+  ambiguous?: boolean;
+  cause?: unknown;
+}
+
+export class WordpressError extends Error {
+  readonly code: WordpressErrorCode;
+  readonly statusCode: number;
+  readonly retryAfterSeconds?: number;
+  readonly providerCode?: string;
+  readonly detail?: string;
+  readonly ambiguous: boolean;
+
+  constructor(code: WordpressErrorCode, message: string, options: WordpressErrorOptions = {}) {
+    super(message, options.cause === undefined ? undefined : { cause: options.cause });
+    this.name = 'WordpressError';
+    this.code = code;
+    this.statusCode = options.statusCode ?? 0;
+    if (options.retryAfterSeconds !== undefined) this.retryAfterSeconds = options.retryAfterSeconds;
+    if (options.providerCode !== undefined) this.providerCode = options.providerCode;
+    if (options.detail !== undefined) this.detail = options.detail;
+    this.ambiguous = options.ambiguous === true;
+  }
+}

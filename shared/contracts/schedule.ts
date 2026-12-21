@@ -26,6 +26,7 @@ export const ScheduleRowSchema = z.object({
   rumble_account_ids: z.array(z.string()),
   fanvue_account_ids: z.array(z.string()),
   telegram_account_ids: z.array(z.string()),
+  wordpress_account_ids: z.array(z.string()),
   hashnode_account_ids: z.array(z.string()),
   days_of_week: z.array(z.number()).nullable(),
   start_hour: z.number().nullable(),
@@ -174,6 +175,8 @@ const StatusSlotSchema = z.object({
   media: SlotMediaSchema.nullable().optional(),
   userNotices: z.array(PublishUserNoticeSchema).optional(),
   providerFailures: z.array(PublishProviderFailureSchema).optional(),
+  nextRetryAt: z.string().optional(),
+  retryNotice: z.string().optional(),
 });
 
 export const ListPostsResponseSchema = z.object({

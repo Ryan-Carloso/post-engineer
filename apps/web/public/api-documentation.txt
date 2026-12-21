@@ -168,13 +168,17 @@ SOCIAL ACCOUNTS
 ================================================================================
 
 Supported: YouTube, Instagram, LinkedIn, Threads, Facebook Pages, Bluesky,
-3Speak, Rumble, Telegram, Hashnode. Connect via POST /api/account/connect-url (returns
+3Speak, Rumble, Telegram, WordPress, Hashnode. Connect via POST /api/account/connect-url (returns
 an https auth_url to open in a browser). The networks without OAuth are
 connected from the web app at https://post-engineer.com/accounts, where the
 credential is entered in the browser: Bluesky with an app password, 3Speak
 with a Hive posting key, Rumble with a channel ID and an access token issued
 by emailing bd@rumble.com, Telegram with a @BotFather bot token, the chat ID
 or @username, and chatType channel or group (a channel bot must be an
+administrator who can post, a group bot a member allowed to send), and
+WordPress with its HTTPS site URL, a username and an Application Password
+generated under Users -> Profile -> Application Passwords (the site must
+expose the REST API). Then map
 administrator who can post, a group bot a member allowed to send), and Hashnode
 with a Personal Access Token and a publication (the publication needs an active
 Hashnode Pro plan; the API lists only Pro publications). Then map

@@ -124,6 +124,14 @@ export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalo
     rateLimitCodes: [],
     contentCodes: [],
   },
+  wordpress: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
   hashnode: {
     uploadLimit: [],
     auth: [],

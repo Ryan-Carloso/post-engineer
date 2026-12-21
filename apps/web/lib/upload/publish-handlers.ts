@@ -12,6 +12,7 @@ import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
+import { handleWordpressUpload } from '@/lib/upload/wordpress-handler';
 import { handleHashnodeUpload } from '@/lib/upload/hashnode-handler';
 import type { PublishCall } from '@/lib/upload/remote-work';
 import type { PendingUpload, UploadHop } from '@/lib/upload/resumable/hop';
@@ -60,6 +61,8 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
     handleFanvueUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   telegram: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleTelegramUpload(formData, ownerUserId, waits?.signal),
+  wordpress: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleWordpressUpload(formData, ownerUserId, waits?.signal),
   hashnode: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleHashnodeUpload(formData, ownerUserId, _logId, _startTime, waits?.signal),
 };

@@ -13,6 +13,8 @@ const FULL_DEFAULTS = {
   '3speak': [],
   rumble: [],
   fanvue: [],
+  telegram: [],
+  wordpress: [],
   telegram: [], hashnode: [],
 };
 

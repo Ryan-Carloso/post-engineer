@@ -10,6 +10,7 @@ export const SOCIAL_PROVIDERS = [
   'rumble',
   'fanvue',
   'telegram',
+  'wordpress',
   'hashnode',
 ] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
@@ -26,6 +27,7 @@ export const ACCOUNT_PROVIDERS = [
   'rumble',
   'fanvue',
   'telegram',
+  'wordpress',
   'hashnode',
   'kick',
 ] as const;
@@ -55,7 +57,7 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
   return typeof value === 'string' && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'hashnode'] as const satisfies readonly SocialProvider[];
+export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'wordpress', 'hashnode'] as const satisfies readonly SocialProvider[];
 export type DirectConnectProvider = (typeof DIRECT_CONNECT_PROVIDERS)[number];
 
 export type OAuthConnectProvider = Exclude<AccountProvider, DirectConnectProvider>;
@@ -76,7 +78,6 @@ interface ProviderMediaCapability {
   video: boolean;
   maxItems: number;
 }
-
 const PROVIDER_MEDIA_CAPABILITIES = {
   youtube: { image: false, video: true, maxItems: 1 },
   instagram: { image: true, video: true, maxItems: 1 },
@@ -89,15 +90,13 @@ const PROVIDER_MEDIA_CAPABILITIES = {
   rumble: { image: false, video: true, maxItems: 1 },
   fanvue: { image: false, video: true, maxItems: 1 },
   telegram: { image: true, video: true, maxItems: 1 },
+  wordpress: { image: true, video: true, maxItems: 1 },
   hashnode: { image: true, video: false, maxItems: 1 },
 } as const satisfies Record<SocialProvider, ProviderMediaCapability>;
-
 type ImageProvider = {
   [Provider in SocialProvider]: (typeof PROVIDER_MEDIA_CAPABILITIES)[Provider]['image'] extends true ? Provider : never;
 }[SocialProvider];
-
 export const IMAGE_PROVIDERS = SOCIAL_PROVIDERS.filter((provider): provider is ImageProvider => PROVIDER_MEDIA_CAPABILITIES[provider].image);
-
 export function providerAcceptsMediaKind(provider: SocialProvider, kind: ProviderMediaKind): boolean {
   return PROVIDER_MEDIA_CAPABILITIES[provider][kind];
 }
@@ -106,7 +105,7 @@ export function isImageProvider(value: unknown): value is ImageProvider {
   return typeof value === 'string' && (IMAGE_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'hashnode'] as const satisfies readonly SocialProvider[];
+export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'wordpress', 'hashnode'] as const satisfies readonly SocialProvider[];
 type TitleProvider = (typeof TITLE_PROVIDERS)[number];
 
 export function isTitleProvider(value: unknown): value is TitleProvider {
@@ -150,6 +149,7 @@ export const PUBLISH_ACCOUNT_FIELDS: Record<SocialProvider, string> = {
   rumble: 'rumbleAccountIds',
   fanvue: 'fanvueAccountIds',
   telegram: 'telegramAccountIds',
+  wordpress: 'wordpressAccountIds',
   hashnode: 'hashnodeAccountIds',
 };
 
@@ -165,5 +165,30 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   rumble: 'rumble_account_ids',
   fanvue: 'fanvue_account_ids',
   telegram: 'telegram_account_ids',
+  wordpress: 'wordpress_account_ids',
   hashnode: 'hashnode_account_ids',
 } as const satisfies Record<SocialProvider, string>;
+
+export const MEDIA_KINDS = ['image', 'video'] as const;
+export type MediaKind = (typeof MEDIA_KINDS)[number];
+
+export function isMediaKind(value: unknown): value is MediaKind {
+  return typeof value === 'string' && (MEDIA_KINDS as readonly string[]).includes(value);
+}
+
+export function mediaKindForContentType(contentType: string): MediaKind | null {
+  if (contentType.startsWith('image/')) return 'image';
+  if (contentType.startsWith('video/')) return 'video';
+  return null;
+}
+
+export function providerSupportsMedia(
+  provider: SocialProvider,
+  mediaKind: MediaKind,
+  contentType?: string | null,
+): boolean {
+  const capability = PROVIDER_MEDIA_CAPABILITIES[provider];
+  if (!capability[mediaKind]) return false;
+  if (contentType == null || contentType === '') return true;
+  return mediaKindForContentType(contentType) === mediaKind;
+}

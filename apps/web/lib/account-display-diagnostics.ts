@@ -17,6 +17,7 @@ export const ACCOUNT_NAME_FALLBACKS = {
   fanvue: null,
   kick: null,
   telegram: null,
+  wordpress: null,
   hashnode: null,
 } as const satisfies Record<AccountProvider, string | null>;
 

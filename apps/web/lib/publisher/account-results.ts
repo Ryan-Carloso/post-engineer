@@ -36,7 +36,7 @@ function errorCodeOf(result: Record<string, unknown>): string | null {
 
 function retryAfterOf(result: Record<string, unknown>): number | undefined {
   const value = result.retryAfterSeconds;
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.ceil(value) : undefined;
 }
 
 export function interpretResult(result: Record<string, unknown>): AccountTarget {
