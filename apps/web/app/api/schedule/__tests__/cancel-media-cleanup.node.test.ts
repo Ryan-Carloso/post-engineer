@@ -62,8 +62,8 @@ function slot(overrides: Partial<ScheduleCancelSlot>): ScheduleCancelSlot {
 }
 
 const UPLOADS = [
-  { id: 'upload-id-1', user_id: USER, storage_path: `${USER}/direct-uploads/a.mp4` },
-  { id: 'thumb-id-1', user_id: USER, storage_path: `${USER}/direct-uploads/t.jpg` },
+  { id: '00000000-0000-4000-8000-0000000000a1', user_id: USER, storage_path: `${USER}/direct-uploads/a.mp4` },
+  { id: '00000000-0000-4000-8000-0000000000a2', user_id: USER, storage_path: `${USER}/direct-uploads/t.jpg` },
 ];
 
 function fakeServiceClient(
@@ -109,7 +109,7 @@ describe('removeCancelledMedia', () => {
       client,
       [
         slot({ id: 's1', mediaKind: 'image', mediaRef: `scheduled-media/${USER}/a.jpg` }),
-        slot({ id: 's2', mediaKind: 'upload', mediaRef: 'upload-id-1', thumbnailUploadId: 'thumb-id-1' }),
+        slot({ id: 's2', mediaKind: 'upload', mediaRef: '00000000-0000-4000-8000-0000000000a1', thumbnailUploadId: '00000000-0000-4000-8000-0000000000a2' }),
         slot({ id: 's3' }),
       ],
       USER,
@@ -204,7 +204,7 @@ describe('removeCancelledMedia', () => {
 
     await removeCancelledMedia(
       client,
-      [slot({ id: 's1', mediaKind: 'upload', mediaRef: 'upload-id-1', thumbnailUploadId: 'thumb-id-1' })],
+      [slot({ id: 's1', mediaKind: 'upload', mediaRef: '00000000-0000-4000-8000-0000000000a1', thumbnailUploadId: '00000000-0000-4000-8000-0000000000a2' })],
       USER,
     );
 
@@ -213,8 +213,8 @@ describe('removeCancelledMedia', () => {
       id: 's1',
       status: 'cancelled',
       media_kind: 'upload',
-      media_ref: 'upload-id-1',
-      thumbnail_upload_id: 'thumb-id-1',
+      media_ref: '00000000-0000-4000-8000-0000000000a1',
+      thumbnail_upload_id: '00000000-0000-4000-8000-0000000000a2',
     });
     expect(typeof requeued[0]?.patch.media_expires_at).toBe('string');
     expect(syncSlotMediaExpiry).toHaveBeenCalledWith('s1');

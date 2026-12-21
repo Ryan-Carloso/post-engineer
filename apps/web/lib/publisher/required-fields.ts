@@ -206,11 +206,13 @@ export async function loadUploadMediaFacts(
   mediaRef: string | null,
   userId: string,
 ): Promise<UploadMediaFacts | null> {
-  if (mediaRef === null || !isUuid(mediaRef.trim())) return null;
+  if (mediaRef === null) return null;
+  const uploadId = mediaRef.trim();
+  if (!isUuid(uploadId)) return null;
   const { data, error } = await supabase
     .from('video_uploads')
     .select('declared_content_type, detected_content_type, size_bytes')
-    .eq('id', mediaRef)
+    .eq('id', uploadId)
     .eq('user_id', userId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load upload media facts: ${error.message}`);
