@@ -1193,8 +1193,8 @@ export interface Database {
         rumble_account_ids: string[];
         fanvue_account_ids: string[];
         telegram_account_ids: string[];
-        tumblr_account_ids: string[];
         wordpress_account_ids: string[];
+        tumblr_account_ids: string[];
         };
         Insert: {
         id?: string;
@@ -1224,8 +1224,8 @@ export interface Database {
         rumble_account_ids?: string[];
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
-        tumblr_account_ids?: string[];
         wordpress_account_ids?: string[];
+        tumblr_account_ids?: string[];
         };
         Update: {
         id?: string;
@@ -1255,8 +1255,8 @@ export interface Database {
         rumble_account_ids?: string[];
         fanvue_account_ids?: string[];
         telegram_account_ids?: string[];
-        tumblr_account_ids?: string[];
         wordpress_account_ids?: string[];
+        tumblr_account_ids?: string[];
         };
         Relationships: [];
       };
