@@ -59,7 +59,7 @@ export function personaBibleOperationSchemas({ success, object, str }) {
   };
   return {
     'GET /api/persona/bible': {
-      description: 'Reads the bible of one persona. It is never part of the persona list.',
+      description: 'Reads the personality of one persona as the stored bible object. It is never part of the persona list.',
       query: [{ name: 'personaId', required: true }],
       response: success({ bible, bibleUpdatedAt }),
       extraResponses: { 403: 'A persona-scoped API key that does not include this persona.' },

@@ -37,7 +37,7 @@ exports[`buildMcpInstallSnippet > is the exact MCP client config JSON per locale
 exports[`buildSetupRecipe > builds the step binding with exact tools, queue, kind and snippet 1`] = `
 "Step recipe generate — Generator
 Persona: Luna (personaId: 11111111-1111-1111-1111-111111111111)
-Context first: call \`personas (action: get)\` and \`persona_bible (action: get)\` with personaId 11111111-1111-1111-1111-111111111111.
+Context first: call \`personas (action: get)\` and \`persona_personality (action: get)\` with personaId 11111111-1111-1111-1111-111111111111.
 Pipeline: default · step: generate
 Routine: queue — work when items are ready
 Instructions: Take the idea, produce the media using the media tool from your client, save it to the agreed destination, and submit links with text.
@@ -64,10 +64,10 @@ MCP configuration:
 exports[`buildSetupRecipe > snapshot: PT step recipe is fully localized 1`] = `
 "Receita do passo edit — Editor
 Persona: Luna (personaId: 11111111-1111-1111-1111-111111111111)
-Contexto primeiro: chame \`personas (action: get)\` e \`persona_bible (action: get)\` com personaId 11111111-1111-1111-1111-111111111111.
+Contexto primeiro: chame \`personas (action: get)\` e \`persona_personality (action: get)\` com personaId 11111111-1111-1111-1111-111111111111.
 Pipeline: default · passo: edit
 Rotina: fila — trabalhe quando houver itens prontos
-Instruções: Revise a mídia gerada contra o roteiro e a bíblia da persona, aplique legendas quando solicitado e envie o corte final.
+Instruções: Revise a mídia gerada contra o roteiro e a personalidade da persona, aplique legendas quando solicitado e envie o corte final.
 Ferramentas deste passo: \`pipeline_posts (action: queue)\` para ver a fila no nó edit; \`pipeline_posts_write (action: claim)\` para pegar o próximo item e \`pipeline_posts_write (action: submit)\` com o claimToken para avançar. Itens chegam ao nó inicial via \`pipeline_posts_write (action: enqueue)\`, executado pelo dono ou pelo passo anterior.
 Prompts de trabalho: liste com \`prompts (action: list)\` e kind video, e também kind general e prompts da comunidade (sempre listados) — escolha o prompt do seu tipo e os general.
 
@@ -91,8 +91,8 @@ Configuração MCP:
 exports[`buildSetupRecipe > standalone binding asks for the schedule and the client scheduler 1`] = `
 "Setup recipe — Ideator
 Persona: Luna (personaId: 11111111-1111-1111-1111-111111111111)
-Context first: call \`personas (action: get)\` and \`persona_bible (action: get)\` with personaId 11111111-1111-1111-1111-111111111111.
-Your job as Ideator: Read the persona bible, send one complete idea per item with text and any reference links, then submit.
+Context first: call \`personas (action: get)\` and \`persona_personality (action: get)\` with personaId 11111111-1111-1111-1111-111111111111.
+Your job as Ideator: Read the persona personality, send one complete idea per item with text and any reference links, then submit.
 Ask the user for the schedule: daily at HH:MM or wake when items are queued. Create the recurring task in your client's own scheduler (Claude Code \`/schedule\` or cron \`claude -p\`) — there is no schedule field here.
 Work prompts: list with \`prompts (action: list)\` and kind script, and also kind general and community prompts (always listed) — pick your kind and the general ones.
 

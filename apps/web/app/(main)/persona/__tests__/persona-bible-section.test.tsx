@@ -5,7 +5,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { enDictionary } from '@/lib/i18n';
-import { PERSONA_BIBLE_TEXT_MAX_LENGTH } from '@/lib/contracts/persona-bible';
 import { PersonaBibleSection } from '../persona-sections';
 
 vi.mock('@/lib/i18n/provider', () => ({
@@ -56,9 +55,12 @@ function renderSection(personaId: string | null): void {
   render(<PersonaBibleSection personaId={personaId} />, { wrapper });
 }
 
-function field(name: string): HTMLTextAreaElement {
-  return screen.getByTestId(`persona-bible-${name}`) as HTMLTextAreaElement;
+function markdown(): HTMLTextAreaElement {
+  return screen.getByTestId('persona-bible-markdown') as HTMLTextAreaElement;
 }
+
+const STORED_MARKDOWN =
+  '# Personality\n\n## Summary\n\nAna explains money without jargon.\n\n## Tone\n\nWarm and direct.\n\n## Catchphrases\n\n- idle money is sad money\n- pay yourself first\n';
 
 beforeEach(() => {
   stubFetch({});
@@ -76,29 +78,30 @@ describe('PersonaBibleSection', () => {
     expect(calls).toEqual([]);
   });
 
-  it('loads the stored bible into the fields, one list item per line', async () => {
+  it('loads the stored bible as rendered markdown', async () => {
     stubFetch({ get: () => Response.json({ success: true, bible: STORED, bibleUpdatedAt: '2026-12-01T10:00:00.000Z' }) });
     renderSection(PERSONA_ID);
     expect(screen.getByText(enDictionary.personaBible.loading)).toBeInTheDocument();
-    await waitFor(() => expect(field('summary')).toHaveValue(STORED.summary));
-    expect(field('tone')).toHaveValue(STORED.tone);
-    expect(field('catchphrases')).toHaveValue('idle money is sad money\npay yourself first');
-    expect(field('avoid')).toHaveValue('');
-    expect(field('notes')).toHaveAttribute('maxLength', String(PERSONA_BIBLE_TEXT_MAX_LENGTH));
+    await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
+    expect(markdown()).not.toHaveAttribute('maxLength');
     expect(screen.getByText(/^Last saved /)).toBeInTheDocument();
     expect(calls[0]).toEqual({ method: 'GET', url: `/api/persona/bible?personaId=${PERSONA_ID}`, body: undefined });
   });
 
-  it('saves the edited bible, drops blank lines and shows the saved state', async () => {
+  it('saves the edited markdown and shows the saved state', async () => {
     stubFetch({
       get: () => Response.json({ success: true, bible: STORED, bibleUpdatedAt: null }),
       put: (body) => Response.json({ success: true, bible: (body as { bible: unknown }).bible, bibleUpdatedAt: '2026-12-02T10:00:00.000Z', version: 2 }),
     });
     renderSection(PERSONA_ID);
-    await waitFor(() => expect(field('summary')).toHaveValue(STORED.summary));
+    await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
 
-    fireEvent.change(field('avoid'), { target: { value: 'crypto tips\n\n  promises of returns  ' } });
-    fireEvent.change(field('tone'), { target: { value: '' } });
+    fireEvent.change(markdown(), {
+      target: {
+        value:
+          '# Personality\n\n## Summary\n\nAna explains money without jargon.\n\n## Catchphrases\n\n- idle money is sad money\n- pay yourself first\n\n## Avoid\n\n- crypto tips\n- promises of returns\n',
+      },
+    });
     fireEvent.click(screen.getByTestId('persona-bible-save'));
 
     await waitFor(() => expect(screen.getByTestId('persona-bible-saved')).toHaveTextContent(enDictionary.personaBible.saved));
@@ -115,14 +118,16 @@ describe('PersonaBibleSection', () => {
         },
       },
     });
-    expect(field('avoid')).toHaveValue('crypto tips\npromises of returns');
+    expect(markdown()).toHaveValue(
+      '# Personality\n\n## Summary\n\nAna explains money without jargon.\n\n## Catchphrases\n\n- idle money is sad money\n- pay yourself first\n\n## Avoid\n\n- crypto tips\n- promises of returns\n',
+    );
   });
 
   it('sends null when every field is empty', async () => {
     stubFetch({ get: () => Response.json({ success: true, bible: { version: 1, tone: 'x' }, bibleUpdatedAt: null }) });
     renderSection(PERSONA_ID);
-    await waitFor(() => expect(field('tone')).toHaveValue('x'));
-    fireEvent.change(field('tone'), { target: { value: '   ' } });
+    await waitFor(() => expect(markdown()).toHaveValue('# Personality\n\n## Tone\n\nx\n'));
+    fireEvent.change(markdown(), { target: { value: '   ' } });
     fireEvent.click(screen.getByTestId('persona-bible-save'));
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ personaId: PERSONA_ID, bible: null });
@@ -130,10 +135,20 @@ describe('PersonaBibleSection', () => {
 
   it('blocks an invalid bible before it sends anything', async () => {
     renderSection(PERSONA_ID);
-    await waitFor(() => expect(field('avoid')).toBeEnabled());
-    fireEvent.change(field('avoid'), { target: { value: 'x'.repeat(201) } });
+    await waitFor(() => expect(markdown()).toBeEnabled());
+    fireEvent.change(markdown(), { target: { value: `## Avoid\n\n- ${'x'.repeat(201)}\n` } });
     fireEvent.click(screen.getByTestId('persona-bible-save'));
-    expect(await screen.findByText(/^The personality is not valid: bible\.avoid\.0:/)).toBeInTheDocument();
+    expect(await screen.findByText(/^The personality is not valid: personality\.avoid\.0:/)).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
+  });
+
+  it('rejects markdown over the UTF-8 byte cap on save, with no character cap on the textarea', async () => {
+    renderSection(PERSONA_ID);
+    await waitFor(() => expect(markdown()).toBeEnabled());
+    expect(markdown().maxLength).toBe(-1);
+    fireEvent.change(markdown(), { target: { value: `## Summary\n\n${'é'.repeat(40000)}\n` } });
+    fireEvent.click(screen.getByTestId('persona-bible-save'));
+    expect(await screen.findByText(/markdown: at most 65536 bytes/)).toBeInTheDocument();
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
   });
 
@@ -143,15 +158,15 @@ describe('PersonaBibleSection', () => {
       put: () => Response.json({ success: false, error: 'bible.tone: too long' }, { status }),
     });
     renderSection(PERSONA_ID);
-    await waitFor(() => expect(field('tone')).toBeEnabled());
-    fireEvent.change(field('tone'), { target: { value: 'calm' } });
+    await waitFor(() => expect(markdown()).toBeEnabled());
+    fireEvent.change(markdown(), { target: { value: '## Tone\n\ncalm\n' } });
     fireEvent.click(screen.getByTestId('persona-bible-save'));
     expect(await screen.findByText('The personality is not valid: bible.tone: too long')).toBeInTheDocument();
 
     status = 500;
     fireEvent.click(screen.getByTestId('persona-bible-save'));
     expect(await screen.findByText(enDictionary.personaBible.errSave)).toBeInTheDocument();
-    fireEvent.change(field('tone'), { target: { value: 'calmer' } });
+    fireEvent.change(markdown(), { target: { value: '## Tone\n\ncalmer\n' } });
     expect(screen.queryByText(enDictionary.personaBible.errSave)).not.toBeInTheDocument();
   });
 
@@ -164,6 +179,6 @@ describe('PersonaBibleSection', () => {
     expect(await screen.findByText(enDictionary.personaBible.loadError)).toBeInTheDocument();
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: enDictionary.persona.tryAgain }));
-    await waitFor(() => expect(field('summary')).toHaveValue(STORED.summary));
+    await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
   });
 });
