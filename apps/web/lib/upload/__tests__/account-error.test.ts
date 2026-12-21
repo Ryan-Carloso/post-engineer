@@ -39,6 +39,18 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new ThreespeakError('upload_failed', '3Speak upload failed', { status: 503 })).errorCode).toBe('transient');
   });
 
+  it('carries 3Speak Hive detail into the account failure', () => {
+    expect(
+      accountFailure('alice', new ThreespeakError('publish_failed', 'Hive request failed.', { detail: 'node exploded' })),
+    ).toEqual({
+      accountId: 'alice',
+      success: false,
+      error: 'Hive request failed.',
+      errorCode: 'transient',
+      detail: 'node exploded',
+    });
+  });
+
   it('maps local validation to content_rejected and a dead Rumble token to token_expired', () => {
     expect(classifyUploadAccountError(new ValidationError('No video file was sent')).errorCode).toBe('content_rejected');
     expect(classifyUploadAccountError(new ValidationError('FILE_TOO_LARGE')).errorCode).toBe('content_rejected');

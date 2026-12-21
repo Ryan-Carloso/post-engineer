@@ -12,6 +12,7 @@ import {
   THREESPEAK_REQUEST_TIMEOUT_MS,
 } from '@/lib/threespeak-embed';
 import { withCallSignal } from '@/lib/call-signal';
+import { scrubErrorText } from '@/lib/scrub-error-text';
 
 const THREESPEAK_WATCH_ORIGIN = 'https://3speak.tv';
 const THREESPEAK_COMMUNITY_ID = 'hive-181335';
@@ -293,12 +294,20 @@ function hiveExpiration(time: string): string {
   return new Date(base + TRANSACTION_EXPIRATION_MS).toISOString().slice(0, -5);
 }
 
+function hiveFailureDetail(error: HiveRpcError): string {
+  return scrubErrorText(error.message);
+}
+
 function broadcastFailure(error: HiveRpcError): ThreespeakError {
   if (HIVE_AUTHORITY_ERROR.test(error.message)) {
-    return new ThreespeakError('invalid_credentials', 'Hive rejected the posting key.', { cause: error });
+    return new ThreespeakError('invalid_credentials', 'Hive rejected the posting key.', {
+      cause: error,
+      detail: hiveFailureDetail(error),
+    });
   }
   return new ThreespeakError('publish_failed', 'Hive broadcast failed.', {
     cause: error,
+    detail: hiveFailureDetail(error),
     ...(error.status === undefined ? {} : { status: error.status }),
   });
 }
@@ -390,8 +399,13 @@ export async function publishThreespeakUploadedVideo(
 function hiveRequestFailure(error: HiveRpcError): ThreespeakError {
   return new ThreespeakError('publish_failed', 'Hive request failed.', {
     cause: error,
+    detail: hiveFailureDetail(error),
     ...(error.status === undefined ? {} : { status: error.status }),
   });
+}
+
+function hivePostMissing(error: HiveRpcError, username: string, permlink: string): boolean {
+  return error.rpc && error.message.includes(`Post ${username}/${permlink} does not exist`);
 }
 
 async function hivePostExists(
@@ -404,6 +418,7 @@ async function hivePostExists(
   try {
     content = await hiveRpc<unknown>('condenser_api.get_content', [username, permlink], fetchFn, signal);
   } catch (error) {
+    if (error instanceof HiveRpcError && hivePostMissing(error, username, permlink)) return false;
     if (error instanceof HiveRpcError) throw hiveRequestFailure(error);
     throw error;
   }
