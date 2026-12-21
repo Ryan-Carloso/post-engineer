@@ -253,13 +253,14 @@ function classifyIssues(
   ) {
     return hashNodeError('content_rejected', status, options);
   }
+  const payloadErrorCode = operation === 'publish' ? 'publish_unknown' : 'api_error';
   if (hasCode('REDIRECT') || body === undefined) {
-    return hashNodeError('api_error', status, options);
+    return hashNodeError(payloadErrorCode, status, options);
   }
   if (status < 200 || status >= 300) {
     return classifyHttpFailure(status, rawBody, pat, retryAfterSeconds, operation);
   }
-  return hashNodeError('api_error', status, options);
+  return hashNodeError(payloadErrorCode, status, options);
 }
 
 function classifyHttpFailure(
@@ -371,7 +372,7 @@ function requireGraphqlData(
     throw hashNodeError(graphqlPayloadErrorCode(options), status, { detail });
   }
   if (isRecord(body.errors) || (Array.isArray(body.errors) && body.errors.length > 0)) {
-    throw hashNodeError('api_error', status, { detail });
+    throw hashNodeError(graphqlPayloadErrorCode(options), status, { detail });
   }
   const data = recordOf(body.data);
   if (data === null) {

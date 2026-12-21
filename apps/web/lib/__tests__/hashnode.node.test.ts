@@ -781,14 +781,23 @@ describe('Hashnode GraphQL and HTTP error mapping', () => {
     expect(error.code).toBe('content_rejected');
   });
 
-  it('maps unknown GraphQL errors to api_error with scrubbed detail', async () => {
+  it('maps an unmatched GraphQL error on HTTP 200 publish to publish_unknown with scrubbed detail', async () => {
     const error = await publishFailure(
       jsonResponse({ errors: [{ message: `Weird failure Authorization: ${PAT}` }], data: { publishPost: null } }),
     );
-    expect(error.code).toBe('api_error');
+    expect(error.code).toBe('publish_unknown');
+    expect(error.status).toBe(200);
     expect(error.detail).not.toContain(PAT);
     expect(error.detail).toContain('[redacted]');
     expect(error.message).not.toContain(PAT);
+  });
+
+  it('maps a malformed errors object on publish to publish_unknown', async () => {
+    const error = await publishFailure(
+      jsonResponse({ errors: { message: 'Weird failure' }, data: { publishPost: null } }),
+    );
+    expect(error.code).toBe('publish_unknown');
+    expect(error.status).toBe(200);
   });
 
   it.each([
