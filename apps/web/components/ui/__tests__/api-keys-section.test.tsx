@@ -48,8 +48,9 @@ function keyItem(id: string, name: string, overrides: Record<string, unknown> = 
 }
 
 function mockKeys(keys: unknown[], options: { isLoading?: boolean; isError?: boolean } = {}): void {
+  const settled = options.isLoading !== true && options.isError !== true;
   vi.mocked(useApiKeysQuery).mockReturnValue({
-    data: keys,
+    data: settled ? keys : undefined,
     isLoading: options.isLoading ?? false,
     isError: options.isError ?? false,
   } as never);
@@ -387,6 +388,20 @@ describe('ApiKeysSection permissions dialog', () => {
       mockKeys([], { isError: true });
       rerender(<ApiKeysSection />);
       expect(screen.getByText('apiKeys.loadError')).toBeInTheDocument();
+    });
+
+    it('never shows a false zero count while loading or after an error', () => {
+      mockKeys([], { isLoading: true });
+      const { rerender } = render(<ApiKeysSection />);
+      expect(screen.getByTestId('manage-keys')).toHaveTextContent('(…)');
+      expect(screen.getByTestId('manage-keys')).not.toHaveTextContent('(0)');
+      mockKeys([], { isError: true });
+      rerender(<ApiKeysSection />);
+      expect(screen.getByTestId('manage-keys')).not.toHaveTextContent('(…)');
+      expect(screen.getByTestId('manage-keys')).not.toHaveTextContent('(0)');
+      mockKeys([]);
+      rerender(<ApiKeysSection />);
+      expect(screen.getByTestId('manage-keys')).toHaveTextContent('(0)');
     });
 
     it('styles an active key green and a revoked key red, in the table and the mobile cards', () => {
