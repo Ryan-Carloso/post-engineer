@@ -69,8 +69,6 @@ export const PersonaBibleSchema = z.strictObject({
 });
 
 export type PersonaBible = z.infer<typeof PersonaBibleSchema>;
-export type PersonaBibleTextField = (typeof PERSONA_BIBLE_TEXT_FIELDS)[number];
-export type PersonaBibleListField = (typeof PERSONA_BIBLE_LIST_FIELDS)[number];
 
 type ParsedBibleInput = { ok: true; value: PersonaBible } | { ok: false; error: string };
 

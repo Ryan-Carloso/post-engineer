@@ -8277,8 +8277,8 @@
     },
     "/api/persona/bible": {
       "get": {
-        "operationId": "get_persona_bible_get",
-        "summary": "persona bible get",
+        "operationId": "get_persona_personality_get",
+        "summary": "persona personality get",
         "tags": [
           "persona"
         ],
@@ -8470,8 +8470,8 @@
         "description": "Reads the bible of one persona. It is never part of the persona list."
       },
       "put": {
-        "operationId": "put_persona_bible_write_set",
-        "summary": "persona bible write set",
+        "operationId": "put_persona_personality_write_set",
+        "summary": "persona personality write set",
         "tags": [
           "persona"
         ],
@@ -8818,12 +8818,11 @@
                         "name"
                       ]
                     },
-                    "bible": {
-                      "type": "object",
-                      "nullable": true,
-                      "description": "The persona bible (see GET /api/persona/bible), or null."
+                    "personalityMarkdown": {
+                      "type": "string",
+                      "description": "The rendered personality markdown (see GET /api/persona/bible); \"# Personality\" alone when none is saved."
                     },
-                    "bibleUpdatedAt": {
+                    "personalityUpdatedAt": {
                       "type": "string",
                       "nullable": true
                     },
@@ -9094,7 +9093,7 @@
             }
           }
         ],
-        "description": "Everything an agent reads before it writes for a persona: its name, bible, the 30 newest memories (pinned first) and the 10 most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift."
+        "description": "Everything an agent reads before it writes for a persona: its name, personality markdown, the 30 newest memories (pinned first) and the 10 most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift."
       }
     },
     "/api/persona/memory": {
@@ -13625,8 +13624,8 @@
     },
     "/api/persona/bible/versions": {
       "get": {
-        "operationId": "get_persona_bible_history",
-        "summary": "persona bible history",
+        "operationId": "get_persona_personality_history",
+        "summary": "persona personality history",
         "tags": [
           "persona"
         ],
@@ -13885,8 +13884,8 @@
     },
     "/api/persona/bible/proposals": {
       "post": {
-        "operationId": "post_persona_bible_write_propose",
-        "summary": "persona bible write propose",
+        "operationId": "post_persona_personality_write_propose",
+        "summary": "persona personality write propose",
         "tags": [
           "persona"
         ],

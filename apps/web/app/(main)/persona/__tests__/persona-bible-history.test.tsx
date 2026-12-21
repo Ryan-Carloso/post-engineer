@@ -82,8 +82,12 @@ function renderSection(): void {
 
 const THREE = [version(3, 'agent', 'hooks with numbers won'), version(2, 'owner', null), version(1, 'owner', 'initial')];
 
-function tone(): HTMLTextAreaElement {
-  return screen.getByTestId('persona-bible-tone') as HTMLTextAreaElement;
+function markdownEditor(): HTMLTextAreaElement {
+  return screen.getByTestId('persona-bible-markdown') as HTMLTextAreaElement;
+}
+
+function toneMarkdown(tone: string): string {
+  return `# Personality\n\n## Tone\n\n${tone}\n`;
 }
 
 afterEach(() => {
@@ -106,6 +110,14 @@ describe('PersonaBibleHistory', () => {
     expect(screen.getByTestId('persona-bible-version-2')).toHaveTextContent(copy.historyNoReason);
     expect(screen.getByTestId('persona-bible-version-1')).toHaveTextContent('initial');
     expect(screen.getByTestId('persona-bible-rollback-2')).toHaveTextContent(copy.rollback);
+    const diff3 = screen.getByTestId('persona-bible-version-diff-3');
+    expect(diff3).toHaveTextContent(copy.tone);
+    expect(diff3).toHaveTextContent(`${copy.historyBefore} tone 2`);
+    expect(diff3).toHaveTextContent(`${copy.historyAfter} tone 3`);
+    const diff2 = screen.getByTestId('persona-bible-version-diff-2');
+    expect(diff2).toHaveTextContent(`${copy.historyBefore} tone 1`);
+    expect(diff2).toHaveTextContent(`${copy.historyAfter} tone 2`);
+    expect(screen.queryByTestId('persona-bible-version-diff-1')).not.toBeInTheDocument();
     expect(calls).toContainEqual({ method: 'GET', url: `/api/persona/bible/versions?personaId=${PERSONA_ID}`, body: undefined });
   });
 
@@ -173,11 +185,11 @@ describe('PersonaBibleHistory', () => {
       }),
     });
     renderSection();
-    await waitFor(() => expect(tone()).toHaveValue('tone 3'));
+    await waitFor(() => expect(markdownEditor()).toHaveValue(toneMarkdown('tone 3')));
     fireEvent.click(await screen.findByTestId('persona-bible-rollback-2'));
     fireEvent.click(screen.getByTestId('persona-bible-rollback-confirm-2'));
 
-    await waitFor(() => expect(tone()).toHaveValue('tone 2'));
+    await waitFor(() => expect(markdownEditor()).toHaveValue(toneMarkdown('tone 2')));
     expect(calls.find((call) => call.method === 'POST')).toEqual({
       method: 'POST',
       url: '/api/persona/bible/rollback',
@@ -189,7 +201,7 @@ describe('PersonaBibleHistory', () => {
     resolvers[0](Response.json({ success: true, bible: bible('tone 2'), bibleUpdatedAt: '2026-12-04T10:00:00.000Z', version: 4, restoredFrom: 2 }));
     expect(await screen.findByTestId('persona-bible-rollback-done')).toHaveTextContent('Done: v2 is back, saved as v4.');
     expect(await screen.findByTestId('persona-bible-version-4')).toHaveTextContent('Restored v2');
-    expect(tone()).toHaveValue('tone 2');
+    expect(markdownEditor()).toHaveValue(toneMarkdown('tone 2'));
   });
 
   it('keeps Save disabled while a restore is running', async () => {
@@ -204,7 +216,7 @@ describe('PersonaBibleHistory', () => {
     fireEvent.click(await screen.findByTestId('persona-bible-rollback-2'));
     fireEvent.click(screen.getByTestId('persona-bible-rollback-confirm-2'));
     await waitFor(() => expect(screen.getByTestId('persona-bible-save')).toBeDisabled());
-    expect(tone()).toBeDisabled();
+    expect(markdownEditor()).toBeDisabled();
     resolvers[0](Response.json({ success: true, bible: bible('tone 2'), bibleUpdatedAt: '2026-12-04T10:00:00.000Z', version: 4, restoredFrom: 2 }));
     await waitFor(() => expect(screen.getByTestId('persona-bible-save')).toBeEnabled());
   });
@@ -227,21 +239,21 @@ describe('PersonaBibleHistory', () => {
     await waitFor(() => expect(screen.getByTestId('persona-bible-rollback-1')).toBeEnabled());
   });
 
-  it('blocks restoring while the form has unsaved edits and explains why', async () => {
+  it('blocks restoring while the editor has unsaved edits and explains why', async () => {
     stubFetch({ versions: () => Response.json({ success: true, versions: THREE, nextBefore: null }) });
     renderSection();
-    await waitFor(() => expect(tone()).toHaveValue('tone 3'));
+    await waitFor(() => expect(markdownEditor()).toHaveValue(toneMarkdown('tone 3')));
     expect(await screen.findByTestId('persona-bible-rollback-2')).toBeEnabled();
     expect(screen.queryByTestId('persona-bible-history-dirty')).not.toBeInTheDocument();
 
-    fireEvent.change(tone(), { target: { value: 'tone 3 and a bit' } });
+    fireEvent.change(markdownEditor(), { target: { value: toneMarkdown('tone 3 and a bit') } });
     expect(screen.getByTestId('persona-bible-history-dirty')).toHaveTextContent(copy.historyDirtyHint);
     expect(screen.getByTestId('persona-bible-rollback-2')).toBeDisabled();
     expect(screen.getByTestId('persona-bible-rollback-1')).toBeDisabled();
     fireEvent.click(screen.getByTestId('persona-bible-rollback-2'));
     expect(screen.queryByTestId('persona-bible-rollback-confirm-2')).not.toBeInTheDocument();
 
-    fireEvent.change(tone(), { target: { value: 'tone 3' } });
+    fireEvent.change(markdownEditor(), { target: { value: toneMarkdown('tone 3') } });
     expect(screen.queryByTestId('persona-bible-history-dirty')).not.toBeInTheDocument();
     expect(screen.getByTestId('persona-bible-rollback-2')).toBeEnabled();
     expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
@@ -251,7 +263,7 @@ describe('PersonaBibleHistory', () => {
     stubFetch({ versions: () => Response.json({ success: true, versions: [version(3, 'owner', null)], nextBefore: null }) });
     renderSection();
     await screen.findByTestId('persona-bible-version-3');
-    fireEvent.change(tone(), { target: { value: 'edited' } });
+    fireEvent.change(markdownEditor(), { target: { value: toneMarkdown('edited') } });
     expect(screen.queryByTestId('persona-bible-history-dirty')).not.toBeInTheDocument();
   });
 
@@ -261,11 +273,11 @@ describe('PersonaBibleHistory', () => {
       rollback: () => Response.json({ success: false, code: 'PERSONA_BIBLE_VERSION_NOT_FOUND' }, { status: 404 }),
     });
     renderSection();
-    await waitFor(() => expect(tone()).toHaveValue('tone 3'));
+    await waitFor(() => expect(markdownEditor()).toHaveValue(toneMarkdown('tone 3')));
     fireEvent.click(await screen.findByTestId('persona-bible-rollback-2'));
     fireEvent.click(screen.getByTestId('persona-bible-rollback-confirm-2'));
     expect(await screen.findByText(copy.rollbackError)).toBeInTheDocument();
-    expect(tone()).toHaveValue('tone 3');
+    expect(markdownEditor()).toHaveValue(toneMarkdown('tone 3'));
     await waitFor(() => expect(calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/persona/bible?'))).toHaveLength(2));
   });
 
@@ -282,11 +294,11 @@ describe('PersonaBibleHistory', () => {
       },
     });
     renderSection();
-    await waitFor(() => expect(tone()).toHaveValue('tone 3'));
+    await waitFor(() => expect(markdownEditor()).toHaveValue(toneMarkdown('tone 3')));
     fireEvent.click(await screen.findByTestId('persona-bible-rollback-2'));
     fireEvent.click(screen.getByTestId('persona-bible-rollback-confirm-2'));
     expect(await screen.findByText(copy.rollbackError)).toBeInTheDocument();
-    await waitFor(() => expect(tone()).toHaveValue('tone 2'));
+    await waitFor(() => expect(markdownEditor()).toHaveValue(toneMarkdown('tone 2')));
   });
 
   it('says when the history cannot be loaded', async () => {

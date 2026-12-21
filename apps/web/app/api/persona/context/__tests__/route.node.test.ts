@@ -148,13 +148,14 @@ beforeEach(() => {
 });
 
 describe('GET /api/persona/context', () => {
-  it('returns the bible, memories and recent posts with metrics summed per target', async () => {
+  it('returns the personality markdown, memories and recent posts with metrics summed per target', async () => {
     const { calls } = setup();
     const res = await GET(request());
     expect(res.status).toBe(200);
     const body = PersonaContextResponseSchema.parse(await res.json());
     expect(body.persona).toEqual({ id: PERSONA_ID, name: 'Ana' });
-    expect(body.bible).toEqual(BIBLE);
+    expect(body.personalityMarkdown).toBe('# Personality\n\n## Tone\n\nWarm and direct.\n');
+    expect(body.personalityUpdatedAt).toBe('2026-12-01T09:00:00.000Z');
     expect(body.memories.map((memory) => memory.id)).toEqual([MEMORY.id]);
     expect(body.recentPosts).toEqual([
       {

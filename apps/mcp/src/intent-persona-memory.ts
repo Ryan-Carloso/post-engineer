@@ -56,7 +56,7 @@ const MEMORY_WRITE_SPECS = {
 };
 
 const MEMORY_GUIDE =
-  `The voice itself (tone, values, what to avoid) belongs in persona_bible, not here. ` +
+  `The voice itself (tone, values, what to avoid) belongs in persona_personality_write, not here. ` +
   `A persona keeps at most ${PERSONA_MEMORY_MAX_PER_PERSONA} memories: delete or merge stale ones with persona_memory_write (action: delete or update).`;
 
 export function registerPersonaMemoryTools(server: McpServer, client: PostEngineerClient): void {
@@ -64,7 +64,7 @@ export function registerPersonaMemoryTools(server: McpServer, client: PostEngine
     server,
     'persona_memory',
     actionDescription(
-      `Shared memory of a persona, read-only: the same memories for every agent and for the person in the web app. Call context first, before you write a script, caption or prompt for the persona: it returns the persona bible, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with views, likes, comments, thumbnail tags, caption and lift, so you do not repeat a topic and you follow what worked. list: the memories, optionally of one kind. To add a memory, use persona_memory_write; check list first so you do not add a duplicate. ${MEMORY_GUIDE}`,
+      `Shared memory of a persona, read-only: the same memories for every agent and for the person in the web app. Call context first, before you write a script, caption or prompt for the persona: it returns personalityMarkdown, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with views, likes, comments, thumbnail tags, caption and lift, so you do not repeat a topic and you follow what worked. list: the memories, optionally of one kind. To add a memory, use persona_memory_write; check list first so you do not add a duplicate. ${MEMORY_GUIDE}`,
       MEMORY_READ_SPECS,
     ),
     MEMORY_READ_SPECS,
