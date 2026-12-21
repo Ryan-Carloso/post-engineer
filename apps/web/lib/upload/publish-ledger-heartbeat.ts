@@ -3,6 +3,7 @@ import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { logger } from '@/lib/logger';
 import {
   PUBLISH_LEDGER_LEASE_SECONDS,
+  logPublishLedgerClaimLost,
   publishLedgerKey,
   type PublishLedgerPartition,
 } from '@/lib/upload/publish-ledger';
@@ -33,9 +34,11 @@ export async function touchPublishLedger(
     return false;
   }
   if (data !== true) {
-    logger.error('[publish-ledger] touch lost: claim no longer held', null, {
-      key: publishLedgerKey(input.scopeKey, input.provider, input.accountId),
-    });
+    await logPublishLedgerClaimLost(
+      supabase,
+      'touch',
+      publishLedgerKey(input.scopeKey, input.provider, input.accountId),
+    );
     return false;
   }
   return true;
