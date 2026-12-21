@@ -6,6 +6,7 @@ import { tokenRefreshWindowMs } from '@/lib/social-token-refresh';
 export const GONE_ACCOUNT_CANCEL_VERSION = Number.MAX_SAFE_INTEGER;
 
 const FAILURE_MESSAGE = '[dispatch] token refresh alarm not changed; the next publish or refresh sets it again';
+const EXPIRED_RETRY_BACKOFF_MS = 60_000;
 export function hasRefreshableToken(provider: string): boolean {
   return TOKEN_REFRESH_PROVIDERS.some((refreshed) => refreshed === provider);
 }
@@ -13,7 +14,9 @@ export function hasRefreshableToken(provider: string): boolean {
 export function tokenAlarmAt(expiresAt: Date, now: Date, after: Date | null, provider: string): Date | null {
   if (Number.isNaN(expiresAt.getTime())) return null;
   const floor = after === null ? now.getTime() : Math.max(now.getTime(), after.getTime() + 1);
-  if (expiresAt.getTime() <= now.getTime()) return new Date(floor);
+  if (expiresAt.getTime() <= now.getTime()) {
+    return new Date(after === null ? floor : Math.max(floor, now.getTime() + EXPIRED_RETRY_BACKOFF_MS));
+  }
   return new Date(Math.max(expiresAt.getTime() - tokenRefreshWindowMs(provider), floor));
 }
 

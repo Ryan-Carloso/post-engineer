@@ -29,7 +29,7 @@ describe('tokenAlarmAt', () => {
     expect(tokenAlarmAt(NOW, NOW, null, 'instagram')).toEqual(NOW);
     expect(tokenAlarmAt(new Date(NOW.getTime() - DAY), NOW, null, 'instagram')).toEqual(NOW);
     expect(tokenAlarmAt(new Date(NOW.getTime() - DAY), NOW, NOW, 'instagram')).toEqual(
-      new Date(NOW.getTime() + 1),
+      new Date(NOW.getTime() + 60_000),
     );
   });
 
