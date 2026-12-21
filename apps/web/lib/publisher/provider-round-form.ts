@@ -19,10 +19,10 @@ export function accountIdsFor(provider: string, slot: PublishSlot): string[] {
   return ids.length > 0 ? ids : [''];
 }
 
+const MEDIA_FIELD_NAMES: Partial<Record<string, string>> = { instagram: 'file', mastodon: 'file', devto: 'image' };
+
 function mediaFieldName(provider: string): string {
-  if (provider === 'instagram' || provider === 'mastodon') return 'file';
-  if (provider === 'devto') return 'image';
-  return 'video';
+  return MEDIA_FIELD_NAMES[provider] ?? 'video';
 }
 
 function appendPlanMedia(form: FormData, plan: ProviderPlan, media: SlotMedia): void {

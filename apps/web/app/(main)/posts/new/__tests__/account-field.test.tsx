@@ -109,7 +109,6 @@ describe('AccountField', () => {
     renderField({ accounts: [], emptyReason: 'image' });
     expect(screen.getByText('composer.accountsImageEmptyTitle')).toBeInTheDocument();
     expect(screen.getByText('composer.accountsImageHint({"providers":"Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost, WordPress, Mastodon, Dev.to"})')).toBeInTheDocument();
-    expect(screen.getByText('composer.accountsImageHint({"providers":"Instagram, Bluesky, LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost, WordPress, Mastodon"})')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'composer.accountsEmptyAction' })).toHaveAttribute(
       'href',
       '/accounts',
