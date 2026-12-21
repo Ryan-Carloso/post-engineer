@@ -170,6 +170,35 @@ describe('resolvePublishLinks', () => {
     expect(resolvePublishLinks([{ provider: 'bluesky', postId: 'at://did/app.bsky.feed.post/' }])).toEqual([]);
   });
 
+  it('uses the Blogger permalink as-is and never derives a URL from a Blogger post id', () => {
+    expect(
+      resolvePublishLinks([
+        {
+          provider: 'blogger',
+          accountId: '101',
+          postId: 'post-42',
+          permalink: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+          videoUrl: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+        },
+      ]),
+    ).toEqual([
+      {
+        provider: 'blogger',
+        url: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+        accountId: '101',
+      },
+    ]);
+    expect(
+      resolvePublishLinks([
+        { provider: 'blogger', accountId: '101', permalink: 'https://porto.blogspot.com/2026/12/p.html' },
+      ]),
+    ).toEqual([{ provider: 'blogger', url: 'https://porto.blogspot.com/2026/12/p.html', accountId: '101' }]);
+    expect(resolvePublishLinks([{ provider: 'blogger', accountId: '101', postId: '42' }])).toEqual([]);
+    expect(
+      resolvePublishLinks([{ provider: 'blogger', permalink: 'http://porto.blogspot.com/p.html' }]),
+    ).toEqual([]);
+  });
+
   it('lists every published provider, one entry each', () => {
     expect(
       resolvePublishLinks([

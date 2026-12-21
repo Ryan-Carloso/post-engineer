@@ -89,7 +89,7 @@ describe('runDispatchBackfill', () => {
       [`media:slot_image:${uuid(2)}`, at(3 * DAY), NOW.getTime() + 3 * DAY],
       [`media:slot_image:${uuid(4)}`, at(-DAY), NOW.getTime() - DAY],
       [`token:${uuid(21)}`, at(20 * DAY), NOW.getTime() + 20 * DAY],
-      [`token:${uuid(22)}`, NOW.toISOString(), NOW.getTime()],
+      [`token:${uuid(22)}`, at(0), NOW.getTime()],
       [`metrics:${uuid(101)}`, at(3 * DAY), 11],
     ]);
     expect(h.cancel.mock.calls).toEqual([[`metrics:${uuid(103)}`, 12]]);

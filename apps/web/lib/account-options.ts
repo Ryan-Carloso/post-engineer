@@ -16,6 +16,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   telegram: 'Telegram',
   tumblr: 'Tumblr',
   wordpress: 'WordPress',
+  blogger: 'Blogger',
 };
 
 export function scheduleAccountIds(schedule: {
@@ -32,6 +33,7 @@ export function scheduleAccountIds(schedule: {
   telegramAccountIds?: string[];
   tumblrAccountIds?: string[] | null;
   wordpressAccountIds?: string[] | null;
+  bloggerAccountIds?: string[];
 }): string[] {
   return [
     ...(schedule.youtubeAccountIds ?? []),
@@ -49,6 +51,7 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.wordpressAccountIds === undefined || schedule.wordpressAccountIds === null
       ? []
       : schedule.wordpressAccountIds),
+    ...(schedule.bloggerAccountIds === undefined ? [] : schedule.bloggerAccountIds),
   ];
 }
 
@@ -125,6 +128,10 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
     if (account.provider !== 'wordpress') throw new Error(`accountOption: wordpress builder got a ${account.provider} account`);
     const site = account.siteName ?? account.siteUrl;
     return { id: account.providerAccountId, provider: 'wordpress', label: `${site} (${account.username})` };
+  },
+  blogger: (account) => {
+    if (account.provider !== 'blogger') throw new Error(`accountOption: blogger builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'blogger', label: account.accountName ?? account.providerAccountId };
   },
 };
 

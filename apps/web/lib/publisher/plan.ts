@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { PUBLISH_ACCOUNT_FIELDS, SOCIAL_PROVIDERS, isSocialProvider, mediaKindForContentType, providerAcceptsMediaKind, type MediaKind, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
+import { PUBLISH_ACCOUNT_FIELDS, SOCIAL_PROVIDERS, isSocialProvider, isTextOnlyProvider, mediaKindForContentType, providerAcceptsMediaKind, providerSupportsMedia, type MediaKind, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES, isImageUploadContentType } from '@/lib/contracts/videos';
 import { accountLimitKey, accountPublishLimitsOf, loadAccountPublishLimits, type AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { truncateBlueskyCaption } from '@/lib/bluesky';
@@ -78,7 +78,7 @@ export interface PublishPlanOptions extends YoutubeChoice {
 }
 
 export interface PublishMediaChoice {
-  kind: MediaKind | null;
+  kind: MediaKind | 'text' | null;
   contentType?: string | null;
 }
 
@@ -86,6 +86,7 @@ export function publishMediaChoice(
   mediaKind: string | null | undefined,
   contentType: string | null | undefined,
 ): PublishMediaChoice | null {
+  if (mediaKind === 'text') return { kind: 'text', contentType: null };
   if (mediaKind === 'image') return { kind: 'image', contentType: contentType ?? 'image/jpeg' };
   if (mediaKind === 'upload' && typeof contentType === 'string' && contentType !== '') {
     const kind = mediaKindForContentType(contentType);
@@ -138,6 +139,10 @@ function validateMediaContentType(provider: string, media: PublishPlanMedia): Pr
 function validateProviderMedia(provider: SocialProvider, ctx: PlanContext): void {
   const media = ctx.media;
   if (media === null) return;
+  if (media.kind === 'text') {
+    ensure(isTextOnlyProvider(provider), `${provider} cannot publish text media: choose a different media or provider`);
+    return;
+  }
   const kind = validateMediaContentType(provider, media);
   if (!providerAcceptsMediaKind(provider, kind)) {
     const contentTypeNote = media.contentType ? ` (${media.contentType})` : '';
@@ -161,7 +166,7 @@ function providerTextOf(fields: readonly PlanField[]): string {
 }
 
 function validateAccountLimits(provider: SocialProvider, ctx: PlanContext, fields: readonly PlanField[]): void {
-  const mediaKind = ctx.media === null ? null : validateMediaContentType(provider, ctx.media);
+  const mediaKind = ctx.media === null || ctx.media.kind === 'text' ? null : validateMediaContentType(provider, ctx.media);
   const text = providerTextOf(fields);
   for (const accountId of new Set(ctx.accountIds)) {
     const limits = ctx.accountLimits[accountLimitKey(provider, accountId)] ?? accountPublishLimitsOf(null);
@@ -255,6 +260,16 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     validate: (ctx) => {
       validateAccounts('wordpress', ctx);
       ensure(ctx.title.trim() !== '', 'wordpress publish requires a non-empty title');
+    },
+  },
+  blogger: {
+    fields: (ctx) => [
+      ['title', ctx.title.trim()],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('blogger', ctx);
+      ensure(ctx.title.trim() !== '', 'blogger publish requires a non-empty title');
     },
   },
 };

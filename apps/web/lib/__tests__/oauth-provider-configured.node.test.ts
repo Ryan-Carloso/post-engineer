@@ -15,6 +15,7 @@ const PREFIX: Record<OAuthConnectProvider, string> = {
   fanvue: 'FANVUE',
   kick: 'KICK',
   tumblr: 'TUMBLR',
+  blogger: 'BLOGGER',
 };
 
 afterEach(() => {
@@ -52,5 +53,6 @@ describe('oauthProviderConfigured', () => {
     expect(flags.fanvue).toBe(false);
     expect(flags.kick).toBe(true);
     expect(flags.tumblr).toBe(true);
+    expect(flags.blogger).toBe(true);
   });
 });

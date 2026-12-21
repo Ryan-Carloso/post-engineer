@@ -11,7 +11,7 @@ function fakeSupabase(tables: Record<string, Result>, rpcs: Record<string, Resul
   const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
   const from = vi.fn((table: string) => {
     const chain: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'in', 'gt', 'not', 'lte', 'order', 'limit']) {
+    for (const method of ['select', 'eq', 'in', 'gt', 'lte', 'not', 'order', 'limit']) {
       chain[method] = (...args: unknown[]) => {
         calls.push({ table, method, args });
         return chain;
@@ -73,7 +73,7 @@ describe('createActivityHookStore', () => {
           { id: 'acct-1', provider: 'instagram', token_expires_at: '2030-02-01T00:00:00.000Z' },
           { id: 'acct-2', provider: 'tumblr', token_expires_at: null },
           { id: 'acct-3', provider: 'tumblr', token_expires_at: '2030-01-05T00:00:00.000Z' },
-          { id: 'acct-4', provider: 'tumblr', token_expires_at: '2029-12-20T00:00:00.000Z' },
+          { id: 'acct-4', provider: 'blogger', token_expires_at: '2029-12-20T00:00:00.000Z' },
         ],
         error: null,
       },
@@ -81,11 +81,11 @@ describe('createActivityHookStore', () => {
     expect(await createActivityHookStore(fake.client).tokenAccounts(USER, NOW)).toEqual([
       { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'instagram' },
       { id: 'acct-3', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'tumblr' },
-      { id: 'acct-4', expiresAt: '2029-12-20T00:00:00.000Z', provider: 'tumblr' },
+      { id: 'acct-4', expiresAt: '2029-12-20T00:00:00.000Z', provider: 'blogger' },
     ]);
     expect(fake.called('social_accounts', 'eq')).toEqual([['user_id', USER], ['needs_reconnect', false]]);
-    expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['instagram', 'threads', 'tumblr']]]);
-    expect(fake.called('social_accounts', 'gt')).toEqual([['token_expires_at', '2029-12-22T10:00:00.000Z']]);
+    expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['instagram', 'threads', 'tumblr', 'blogger']]]);
+    expect(fake.called('social_accounts', 'not')).toEqual([['token_expires_at', 'is', null]]);
     expect(fake.called('social_accounts', 'limit')).toEqual([[ACTIVITY_MAX_ACCOUNTS]]);
   });
 

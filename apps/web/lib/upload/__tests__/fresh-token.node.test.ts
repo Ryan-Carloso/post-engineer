@@ -25,7 +25,7 @@ function stored(token: string, expiresInMs: number | null) {
 beforeEach(() => vi.clearAllMocks());
 
 describe('expiresWithinRefreshWindow', () => {
-  it('is true for an expired or soon-expiring token and false for one outside the 10-day window', () => {
+  it('is true for a token inside the window or already expired', () => {
     const now = Date.parse('2030-01-01T00:00:00.000Z');
     expect(expiresWithinRefreshWindow(new Date(now + 2 * DAY).toISOString(), now)).toBe(true);
     expect(expiresWithinRefreshWindow(new Date(now + 30 * DAY).toISOString(), now)).toBe(false);

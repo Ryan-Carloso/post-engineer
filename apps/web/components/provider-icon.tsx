@@ -90,6 +90,12 @@ const PROVIDER_GLYPHS: Record<AccountProvider, ProviderGlyph> = {
     path:
       'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-3.9 14.8-2.7-8.1c.4 0 .9-.1 1.1-.1.4-.1.4-.6 0-.6-1.1.1-1.8.1-1.8.1s-.6 0-1-.1c1.7-2.5 4.4-4.2 7.5-4.2 2 0 3.8.7 5.2 1.8h-.3c-.7 0-1.2.6-1.2 1.3 0 .6.3 1.2.7 1.8.3.5.6 1.2.6 2.1 0 .7-.3 1.4-.6 2.4l-.8 2.6-1.3-3.9c-.2-.6-.4-1.1-.4-1.5 0-.6.3-1.2.7-1.3h.4l-1.8-.1s-.9 0-1.4-.1c-.4-.1-.4-.6 0-.6.4 0 .8.1.8.1l1.1.1 1.7-5 .4 1.2-2.5 6.8-1-3c-.2-.6-.4-1.1-.4-1.5 0-.6.3-1.2.7-1.3h.4L9 8.8c-.7 0-1.4 0-1.4 0-.2 0-.4-.3-.4-.6 0-.6.4-1.3 1-1.3h.3c.7 0 1.5-.2 1.5-.2l2.1-.1s-.2.1-.7.3c-.2 0-.3.2-.4.4l-1.5 4.2-1 3-1.5-4.5c-.2-.6-.4-1.1-.4-1.5 0-.6.3-1.2.7-1.3h.4L4.9 8.7h.1c.3 0 .6.1.8.5l2.3 6.3 2.1-6.1c.1-.4.2-.7.2-1 0-.3-.2-.6-.6-.6h-.2L12 4.2c3.9 0 7.2 2.7 7.9 6.3h-.4c-.7 0-1.2.6-1.2 1.3 0 .1 0 .2.1.4l-.1.2-2.9 8.1c1.9-1.2 3.2-3.2 3.7-5.6 0 0 .4-1.7.4-3.3 0-1.2-.3-2.3-.7-3.3.2 0 .4-.1.5-.1L19.9 12Z',
   },
+  blogger: {
+    label: 'blogger',
+    className: 'text-[#ff5722]',
+    path:
+      'M14.5 2H9.5A7.5 7.5 0 0 0 2 9.5v5A7.5 7.5 0 0 0 9.5 22h5a7.5 7.5 0 0 0 7.5-7.5v-5A7.5 7.5 0 0 0 14.5 2Zm1.5 6h1a1.5 1.5 0 0 1 0 3h-1a1.5 1.5 0 0 1 0-3Zm-1 4h-4V9h4v3Zm1 5h-5v-3h5v3Z',
+  },
 } satisfies Record<AccountProvider, ProviderGlyph>;
 
 export const PROVIDER_LABEL_KEYS = {
@@ -107,6 +113,7 @@ export const PROVIDER_LABEL_KEYS = {
   telegram: 'accounts.telegramLabel',
   tumblr: 'accounts.tumblrLabel',
   wordpress: 'accounts.wordpressLabel',
+  blogger: 'accounts.bloggerLabel',
 } satisfies Record<AccountProvider, TranslationKey>;
 
 export function ProviderIcon({ provider }: { provider: AccountProvider }) {

@@ -156,9 +156,7 @@ describe('next.config redirects', () => {
 
 describe('next.config images', () => {
   it('allows every host the providers serve account avatars from', () => {
-    const hosts = (nextConfig.images?.remotePatterns ?? []).map((pattern) =>
-      pattern instanceof URL ? pattern.hostname : pattern.hostname,
-    );
+    const hosts = (nextConfig.images?.remotePatterns ?? []).map((pattern) => pattern.hostname);
     expect(hosts).not.toContain('127.0.0.1');
     for (const host of [
       'yt3.ggpht.com',
@@ -169,6 +167,8 @@ describe('next.config images', () => {
       'cdn.bsky.app',
       'media.licdn.com',
       '**.media.tumblr.com',
+      'blogger.googleusercontent.com',
+      '**.bp.blogspot.com',
     ]) {
       expect(hosts).toContain(host);
     }

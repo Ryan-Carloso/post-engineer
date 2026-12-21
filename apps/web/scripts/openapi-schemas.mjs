@@ -231,8 +231,12 @@ export const operationSchemas = {
               { kind: { type: 'string', enum: ['upload'] }, uploadId: { type: 'string', format: 'uuid' } },
               ['kind', 'uploadId'],
             ),
+            object(
+              { kind: { type: 'string', enum: ['text'] } },
+              ['kind'],
+            ),
           ],
-          description: 'A completed signed upload (video, or a JPEG/PNG image up to 8 MB). Inline base64 images (kind image) are refused with 400.',
+          description: 'kind upload: a completed signed upload (video, or a JPEG/PNG image up to 8 MB). kind text: no media uploaded, for text-only networks such as Blogger (title and description publish as the post); accepted only when every selected network is text-only. Inline base64 images (kind image) are refused with 400.',
         },
         title: str,
         description: str,
@@ -263,7 +267,7 @@ export const operationSchemas = {
           type: 'string',
           minLength: 1,
           maxLength: 1000,
-          description: 'Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field "firstComment" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
+          description: 'Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field "firstComment" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook, Blogger) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
         },
         thumbnailUploadId: {
           type: 'string',
@@ -290,7 +294,7 @@ export const operationSchemas = {
         type: 'array',
         items: object({ id: str, slot_at: { type: 'string', format: 'date-time' }, title: str, status: str }),
       },
-      mediaKind: { type: 'string', enum: ['upload', 'image'] },
+      mediaKind: { type: 'string', enum: ['upload', 'image', 'text'] },
       publishes: {
         type: 'array',
         items: object({ provider: str, success: { type: 'boolean' }, results: { type: 'array', items: anyObject } }),

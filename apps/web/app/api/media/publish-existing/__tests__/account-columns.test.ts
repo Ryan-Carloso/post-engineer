@@ -43,6 +43,7 @@ describe('account-columns', () => {
       telegram_account_ids: [],
       tumblr_account_ids: [],
       wordpress_account_ids: [],
+      blogger_account_ids: [],
     });
   });
 

@@ -10,6 +10,7 @@ export { TOKEN_REFRESH_PROVIDERS, type TokenRefreshProvider };
 
 export const TOKEN_REFRESH_WINDOW_MS = 10 * 24 * 60 * 60 * 1000;
 export const TUMBLR_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
+export const BLOGGER_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
 
 const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   youtube: TOKEN_REFRESH_WINDOW_MS,
@@ -25,6 +26,7 @@ const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   telegram: TOKEN_REFRESH_WINDOW_MS,
   tumblr: TUMBLR_TOKEN_REFRESH_WINDOW_MS,
   wordpress: TOKEN_REFRESH_WINDOW_MS,
+  blogger: BLOGGER_TOKEN_REFRESH_WINDOW_MS,
 };
 
 export function tokenRefreshWindowMs(provider: string | null | undefined): number {
@@ -61,7 +63,7 @@ export type SaveRefreshedResult = 'saved' | 'row_changed';
 export interface TokenRefreshStore {
   listExpiring(
     providers: readonly TokenRefreshProvider[],
-    floor: Date,
+    after: Date | null,
     before: Date,
     limit: number,
     onlyId?: string,
@@ -355,7 +357,7 @@ export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promi
     const before = new Date(now.getTime() + tokenRefreshWindowMs(provider));
     const rows = await deps.store.listExpiring(
       [provider],
-      new Date(now.getTime() - TOKEN_REFRESH_WINDOW_MS),
+      null,
       before,
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
@@ -387,7 +389,7 @@ export async function refreshTokenIfNeededWith(
   const now = deps.now();
   const [candidate] = await deps.store.listExpiring(
     TOKEN_REFRESH_PROVIDERS,
-    new Date(now.getTime() - TOKEN_REFRESH_WINDOW_MS),
+    null,
     new Date(now.getTime() + MAX_REFRESH_WINDOW_MS),
     1,
     accountId,

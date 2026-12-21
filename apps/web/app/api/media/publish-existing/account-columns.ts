@@ -11,6 +11,7 @@ export function scheduleAccountColumns(
   accountIds: Partial<Record<Provider, string[] | null>>,
 ): ScheduleAccountColumns {
   const wordpressAccountIds = accountIds.wordpress;
+  const bloggerAccountIds = accountIds.blogger;
   return {
     youtube_account_ids: accountIds.youtube ?? [],
     instagram_account_ids: accountIds.instagram ?? [],
@@ -26,5 +27,7 @@ export function scheduleAccountColumns(
     tumblr_account_ids: accountIds.tumblr === undefined || accountIds.tumblr === null ? [] : accountIds.tumblr,
     wordpress_account_ids:
       wordpressAccountIds === undefined || wordpressAccountIds === null ? [] : wordpressAccountIds,
+    blogger_account_ids:
+      bloggerAccountIds === undefined || bloggerAccountIds === null ? [] : bloggerAccountIds,
   };
 }

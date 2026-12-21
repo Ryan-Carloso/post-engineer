@@ -252,6 +252,12 @@
                     "notNull": true
                 },
                 {
+                    "name": "blogger_account_ids",
+                    "type": "text[]",
+                    "default": "'{}'::text[]",
+                    "notNull": true
+                },
+                {
                     "name": "tumblr_account_ids",
                     "type": "text[]",
                     "default": "'{}'::text[]",
@@ -650,6 +656,7 @@
                 "post_metrics_pkey": "PRIMARY KEY (id)",
                 "post_metrics_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
                 "post_metrics_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'wordpress'::text])))",
+                "post_metrics_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'wordpress'::text, 'blogger'::text])))",
                 "post_metrics_metrics_window_check": "CHECK ((metrics_window = ANY (ARRAY['24h'::text, '3d'::text, '7d'::text, '28d'::text])))",
                 "post_metrics_analytics_status_check": "CHECK ((analytics_status = ANY (ARRAY['ok'::text, 'scope_missing'::text, 'not_owned'::text, 'no_data'::text])))",
                 "post_metrics_post_id_provider_external_id_metrics_window_key": "UNIQUE (post_id, provider, external_id, metrics_window)"
@@ -1690,8 +1697,8 @@
                 "scheduled_posts_pkey": "PRIMARY KEY (id)",
                 "scheduled_posts_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'generating'::text, 'ready'::text, 'publishing'::text, 'published'::text, 'failed'::text, 'expired'::text, 'cancelled'::text])))",
                 "scheduled_posts_script_id_fkey": "FOREIGN KEY (script_id) REFERENCES video_scripts(id) ON DELETE SET NULL",
-                "scheduled_posts_media_ref_check": "CHECK (((media_kind IS NULL) OR (media_ref IS NOT NULL)))",
-                "scheduled_posts_media_kind_check": "CHECK (((media_kind IS NULL) OR (media_kind = ANY (ARRAY['upload'::text, 'image'::text]))))",
+                "scheduled_posts_media_ref_check": "CHECK (((media_kind IS NULL) OR (media_ref IS NOT NULL) OR (media_kind = 'text'::text)))",
+                "scheduled_posts_media_kind_check": "CHECK (((media_kind IS NULL) OR (media_kind = ANY (ARRAY['upload'::text, 'image'::text, 'text'::text]))))",
                 "scheduled_posts_script_length_check": "CHECK (((script IS NULL) OR ((char_length(script) >= 1) AND (char_length(script) <= 20000))))",
                 "scheduled_posts_youtube_privacy_check": "CHECK (((youtube_privacy IS NULL) OR (youtube_privacy = ANY (ARRAY['public'::text, 'private'::text, 'unlisted'::text]))))",
                 "scheduled_posts_prompt_version_id_fkey": "FOREIGN KEY (prompt_version_id) REFERENCES prompt_versions(id) ON DELETE SET NULL",
@@ -1795,6 +1802,7 @@
             "constraints": {
                 "social_accounts_pkey": "PRIMARY KEY (id)",
                 "social_accounts_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'wordpress'::text, 'kick'::text])))",
+                "social_accounts_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'wordpress'::text, 'blogger'::text, 'kick'::text])))",
                 "social_accounts_user_provider_account_key": "UNIQUE (user_id, provider, provider_account_id)"
             }
         },
@@ -2321,6 +2329,7 @@
                 "post_metrics_daily_pkey": "PRIMARY KEY (id)",
                 "post_metrics_daily_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
                 "post_metrics_daily_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'wordpress'::text])))",
+                "post_metrics_daily_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'wordpress'::text, 'blogger'::text])))",
                 "post_metrics_daily_post_id_provider_external_id_snapshot_da_key": "UNIQUE (post_id, provider, external_id, snapshot_date)"
             }
         },

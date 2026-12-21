@@ -261,6 +261,7 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   delete outcome.pendingRemote;
   delete outcome.uploadState;
   outcome.status = 'published';
+  delete outcome.retryAfterSeconds;
   outcome.code = null;
   outcome.requiresUser = false;
   outcome.notice = null;

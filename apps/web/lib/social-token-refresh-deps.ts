@@ -10,7 +10,9 @@ import { refreshAccountTokenNowWith, refreshTokenIfNeededWith, type TokenRefresh
 import { createTokenRefreshStore } from '@/lib/social-token-refresh-store';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { refreshThreadsToken } from '@/lib/threads';
+import { refreshBloggerTokenFromPayload } from '@/lib/blogger';
 import { refreshTumblrTokenFromPayload } from '@/lib/tumblr';
+import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
 
 export function createTokenRefreshDeps(now: () => Date = () => new Date()): TokenRefreshDeps {
   return {
@@ -26,11 +28,13 @@ export function createTokenRefreshDeps(now: () => Date = () => new Date()): Toke
         const token = await refreshThreadsToken(accessToken);
         return { accessToken: token.access_token, expiresInSeconds: token.expires_in };
       },
+      blogger: async (tokens) => refreshBloggerTokenFromPayload(tokens),
       tumblr: async (tokens) => refreshTumblrTokenFromPayload(tokens),
     },
     isUnauthorized: isUnauthorizedError,
     reportBroken: async (candidate, error) => {
       try {
+        await markAccountNeedsReconnect(candidate.userId, candidate.provider, candidate.providerAccountId);
         await notifyAccountBreak({
           userId: candidate.userId,
           provider: candidate.provider,

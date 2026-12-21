@@ -86,6 +86,7 @@ const EMPTY_BINDING = {
   telegram: [],
   tumblr: [],
   wordpress: [],
+  blogger: [],
 };
 
 function mockSupabase(

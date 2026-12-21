@@ -124,5 +124,11 @@
     "method": "GET",
     "kind": "oauth-callback",
     "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
+  },
+  {
+    "file": "apps/web/app/api/blogger-connect/callback/route.ts",
+    "method": "GET",
+    "kind": "oauth-callback",
+    "reason": "Provider redirect with a single-use code and a signed state cookie; the start route is rate limited."
   }
 ]

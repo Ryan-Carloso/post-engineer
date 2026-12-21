@@ -15,6 +15,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   telegram: 'accounts.telegramDescription',
   tumblr: 'accounts.tumblrDescription',
   wordpress: 'accounts.wordpressDescription',
+  blogger: 'accounts.bloggerDescription',
 };
 
 export const ONBOARDING_OAUTH_CONFIG: Record<
@@ -83,6 +84,14 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     popupTitle: 'Tumblr OAuth',
     successType: 'tumblr-oauth-success',
     errorType: 'tumblr-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+  blogger: {
+    provider: 'blogger',
+    startUrl: '/api/blogger-connect/start',
+    popupTitle: 'Blogger OAuth',
+    successType: 'blogger-oauth-success',
+    errorType: 'blogger-oauth-error',
     queryKey: ['social-accounts'],
   },
   fanvue: {

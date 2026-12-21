@@ -7,7 +7,7 @@ import { REQUIRED_COLUMNS } from '@/lib/schema-expectations.gen';
 
 const repoRoot = findRepoRoot(import.meta.url);
 const sql = readFileSync(
-  join(repoRoot, 'supabase', 'migrations', '156_tumblr-provider.sql'),
+  join(repoRoot, 'supabase', 'migrations', '158_tumblr-provider.sql'),
   'utf8',
 );
 const readme = readFileSync(join(repoRoot, 'supabase', 'README.md'), 'utf8');
@@ -33,7 +33,7 @@ function functionBody(name: string): string {
   return flat.slice(start);
 }
 
-describe('156_tumblr-provider.sql', () => {
+describe('158_tumblr-provider.sql', () => {
   it('adds the tumblr account collection and pending OAuth columns', () => {
     expect(flat).toContain('add column if not exists tumblr_account_ids text[] not null default \'{}\'');
     expect(flat).toContain('add column if not exists pending_tokens text');
@@ -45,6 +45,7 @@ describe('156_tumblr-provider.sql', () => {
     expect(flat).toContain("'tumblr'::text");
     expect(flat).toContain("'kick'::text");
     expect(flat).toContain("'wordpress'::text");
+    expect(flat).toContain("'blogger'::text");
     expect(flat).toContain('post_metrics_provider_check');
     expect(flat).toContain('post_metrics_daily_provider_check');
     const tumblrCheckCount = (flat.match(/'tumblr'::text/g) ?? []).length;
@@ -63,6 +64,12 @@ describe('156_tumblr-provider.sql', () => {
     );
     expect(functionBody('claim_next_publish_slot')).toContain(
       "'wordpress_account_ids', s.wordpress_account_ids",
+    );
+    expect(functionBody('claim_publish_slot')).toContain(
+      "'blogger_account_ids', s.blogger_account_ids",
+    );
+    expect(functionBody('claim_next_publish_slot')).toContain(
+      "'blogger_account_ids', s.blogger_account_ids",
     );
   });
 
@@ -88,7 +95,7 @@ describe('156_tumblr-provider.sql', () => {
   });
 
   it('is listed in supabase/README.md', () => {
-    expect(readme).toContain('156_tumblr-provider.sql');
+    expect(readme).toContain('158_tumblr-provider.sql');
   });
 });
 

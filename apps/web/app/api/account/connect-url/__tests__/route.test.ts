@@ -8,7 +8,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 vi.mock('@/lib/oauth-connect', () => ({
-  isOAuthConnectProvider: (v: unknown) => ['youtube', 'instagram', 'linkedin', 'kick', 'tumblr'].includes(v as string),
+  isOAuthConnectProvider: (v: unknown) => ['youtube', 'instagram', 'linkedin', 'kick', 'tumblr', 'blogger'].includes(v as string),
   buildOAuthConnectUrl: vi.fn(),
   storeOAuthState: vi.fn(),
   oauthStateRef: (s: string) => `ref-${s.slice(0, 8)}`,
@@ -120,6 +120,33 @@ describe('POST /api/account/connect-url', () => {
     );
     const storedPayload = vi.mocked(storeOAuthState).mock.calls.at(-1)?.[1];
     expect(storedPayload).not.toHaveProperty('codeVerifier');
+  });
+
+  it('resolves the blogger redirect from the blogger env pair', async () => {
+    mockAuth(true);
+    process.env.BLOGGER_REDIRECT_URI = 'https://post-engineer.com/api/blogger-connect/callback';
+    vi.mocked(buildOAuthConnectUrl).mockResolvedValue({
+      ok: true,
+      authUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=blogger-1',
+      state: 'blogger-1',
+      nonce: 'nonce-blogger',
+      codeVerifier: 'verifier-blogger',
+    } as never);
+    const res = await POST(makeRequest({ provider: 'blogger' }));
+    expect(res.status).toBe(200);
+    expect(resolveOAuthRedirectUri).toHaveBeenCalledWith(
+      expect.anything(),
+      'BLOGGER_REDIRECT_URI_LOCAL',
+      'BLOGGER_REDIRECT_URI',
+    );
+    expect(buildOAuthConnectUrl).toHaveBeenCalledWith(
+      'blogger',
+      'https://post-engineer.com/api/blogger-connect/callback',
+    );
+    expect(storeOAuthState).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ provider: 'blogger', codeVerifier: 'verifier-blogger' }),
+    );
   });
 
   it('returns 401 + code without authentication', async () => {

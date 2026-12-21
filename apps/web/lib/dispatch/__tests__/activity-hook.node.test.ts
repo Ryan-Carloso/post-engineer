@@ -108,18 +108,22 @@ describe('runActivityHookWith', () => {
     expect(h.deps.seedNative).not.toHaveBeenCalled();
   });
 
-  it('sets every Instagram and Threads token alarm again from its stored expiry', async () => {
+  it('sets every refreshable token alarm again from its stored expiry and skips other providers', async () => {
     const h = harness({
       tokenAccounts: vi.fn(async () => [
         { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'instagram' },
         { id: 'acct-2', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'tumblr' },
+        { id: 'acct-3', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'blogger' },
+        { id: 'acct-4', expiresAt: '2030-01-06T00:00:00.000Z', provider: 'youtube' },
       ]),
     });
     const report = await runActivityHookWith(h.deps, USER);
     expect(h.store.tokenAccounts).toHaveBeenCalledWith(USER, NOW);
     expect(h.deps.syncToken).toHaveBeenCalledWith('acct-1', '2030-02-01T00:00:00.000Z', 'instagram');
     expect(h.deps.syncToken).toHaveBeenCalledWith('acct-2', '2030-01-05T00:00:00.000Z', 'tumblr');
-    expect(report.tokens).toBe(2);
+    expect(h.deps.syncToken).toHaveBeenCalledWith('acct-3', '2030-01-05T00:00:00.000Z', 'blogger');
+    expect(h.deps.syncToken).not.toHaveBeenCalledWith('acct-4', expect.anything(), expect.anything());
+    expect(report.tokens).toBe(3);
   });
 
   it('skips a token account whose provider has no refresh window', async () => {

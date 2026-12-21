@@ -162,6 +162,7 @@ function normalizedResultOf(
   return result;
 }
 
+
 function normalizePublishResponse(
   provider: SocialProvider,
   response: unknown,

@@ -18,6 +18,7 @@ export interface AccountOutcome {
   detail?: string | null;
   retryAfterSeconds?: number;
   retryAt: string | null;
+  retryAfterSeconds?: number;
   inProgressWaitSeconds?: number;
   dayRetryUsed?: boolean;
   videoUrl?: string;

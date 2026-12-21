@@ -9,7 +9,7 @@ import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { accountFailure } from '@/lib/upload/account-error';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
-import { PUBLISH_ACCOUNT_FIELDS } from '@/lib/contracts/providers';
+import { PUBLISH_ACCOUNT_FIELDS, isTextOnlyProvider } from '@/lib/contracts/providers';
 import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import {
   createPublishLedgerClient,
@@ -147,7 +147,7 @@ export function asapReplayResponse(
 
 async function publishToProvider(
   provider: Provider,
-  media: { content: Blob | Buffer; contentType: string },
+  media: { content: Blob | Buffer; contentType: string } | null,
   ctx: PublishExistingContext,
   ledger: AsapLedger | null,
   storedRef?: { bucket: 'videos' | 'uploads'; path: string },
@@ -159,7 +159,14 @@ async function publishToProvider(
   }
   const stopHeartbeat = ledger !== null && partition !== null ? startLedgerHeartbeat(ledger.client, partition) : null;
   try {
-    const form = buildExistingMediaForm(provider, fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel), media.content, media.contentType, ctx.thumbnail, storedRef ?? null);
+    const form = buildExistingMediaForm(
+      provider,
+      fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel),
+      media === null ? null : media.content,
+      media === null ? 'text/plain' : media.contentType,
+      ctx.thumbnail,
+      storedRef ?? null,
+    );
     let response;
     try {
       response = await dispatchPublish(provider, form, ctx.userId, ctx.logId, ctx.startTime);
@@ -206,61 +213,73 @@ async function validateHeldMediaPlan(ctx: PublishExistingContext, ledger: AsapLe
   }
 }
 
+async function publishHeldUpload(
+  ctx: PublishExistingContext,
+  ledger: AsapLedger | null,
+  keepMediaOnFailure: boolean,
+  providers: Provider[],
+): Promise<ProviderPublish[]> {
+  const { userId } = ctx;
+  const uploadRow = ctx.uploadRow;
+  if (uploadRow === null) throw new Error('publishHeldUpload requires a verified upload row');
+  const publishes: ProviderPublish[] = [];
+  const store = createSupabaseVideoUploadStore();
+  const storage = createVideoUploadStorage();
+  let claimed;
+  try {
+    claimed = await claimUploadForPublish(store, storage, userId, uploadRow.id, new Date(), providers);
+  } catch (error) {
+    if (ledger !== null) await releaseAsapLedger(ledger, error);
+    throw error;
+  }
+  let completed = false;
+  try {
+    for (const provider of providers) {
+      publishes.push(
+        await publishToProvider(
+          provider,
+          { content: claimed.media, contentType: claimed.contentType },
+          ctx,
+          ledger,
+          ownerScopedStoredRef('videos', claimed.row.storage_path, userId),
+        ),
+      );
+    }
+    completed = true;
+  } catch (error) {
+    throw new PartialPublishError(publishes, error);
+  } finally {
+    const keep = keepMediaOnFailure && !(completed && allAccountsPublished(publishStatuses(publishes)));
+    if (!keep) {
+      const { error: removeError } = await storage.remove([claimed.row.storage_path]);
+      if (removeError) {
+        logger.error('[publish-existing] claimed upload cleanup failed', removeError, { uploadId: uploadRow.id, userId });
+      }
+      if (ctx.thumbnailRow !== null) await discardThumbnailUpload(ctx.thumbnailRow, userId);
+    }
+    await claimed.release();
+  }
+  return publishes;
+}
+
 export async function publishHeldMedia(
   ctx: PublishExistingContext,
   ledger: AsapLedger | null,
   keepMediaOnFailure = false,
 ): Promise<ProviderPublish[]> {
   await validateHeldMediaPlan(ctx, ledger);
-  const { userId, input } = ctx;
-  const providers: Provider[] = input.publishing.providers;
+  const providers: Provider[] = ctx.input.publishing.providers;
+  if (ctx.uploadRow !== null) {
+    return publishHeldUpload(ctx, ledger, keepMediaOnFailure, providers);
+  }
   const publishes: ProviderPublish[] = [];
 
-  if (ctx.uploadRow !== null) {
-    const store = createSupabaseVideoUploadStore();
-    const storage = createVideoUploadStorage();
-    let claimed;
-    try {
-      claimed = await claimUploadForPublish(store, storage, userId, ctx.uploadRow.id, new Date(), providers);
-    } catch (error) {
-      if (ledger !== null) await releaseAsapLedger(ledger, error);
-      throw error;
-    }
-    let completed = false;
-    try {
-      for (const provider of providers) {
-        publishes.push(
-          await publishToProvider(
-            provider,
-            { content: claimed.media, contentType: claimed.contentType },
-            ctx,
-            ledger,
-            ownerScopedStoredRef('videos', claimed.row.storage_path, userId),
-          ),
-        );
-      }
-      completed = true;
-    } catch (error) {
-      throw new PartialPublishError(publishes, error);
-    } finally {
-      const keep = keepMediaOnFailure && !(completed && allAccountsPublished(publishStatuses(publishes)));
-      if (!keep) {
-        const { error: removeError } = await storage.remove([claimed.row.storage_path]);
-        if (removeError) {
-          logger.error('[publish-existing] claimed upload cleanup failed', removeError, { uploadId: ctx.uploadRow.id, userId });
-        }
-        if (ctx.thumbnailRow !== null) await discardThumbnailUpload(ctx.thumbnailRow, userId);
-      }
-      await claimed.release();
-    }
-    return publishes;
-  }
-
-  let media: { content: Buffer; contentType: string };
+  const textMedia = ctx.input.media.kind === 'text';
+  let media: { content: Buffer; contentType: string } | null = null;
   try {
     if (ctx.image !== null) {
       media = { content: ctx.image.buffer, contentType: ctx.image.contentType };
-    } else {
+    } else if (!textMedia) {
       throw new Error('publish-existing reached the ASAP branch without verified media');
     }
   } catch (error) {
@@ -269,7 +288,8 @@ export async function publishHeldMedia(
   }
   try {
     for (const provider of providers) {
-      publishes.push(await publishToProvider(provider, media, ctx, ledger));
+      const targetMedia = isTextOnlyProvider(provider) ? null : media;
+      publishes.push(await publishToProvider(provider, targetMedia, ctx, ledger));
     }
   } catch (error) {
     throw new PartialPublishError(publishes, error);

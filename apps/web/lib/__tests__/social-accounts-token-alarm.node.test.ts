@@ -66,6 +66,24 @@ describe('token refresh alarm on connect and disconnect', () => {
     expect(h.syncTokenAlarm).toHaveBeenNthCalledWith(3, 'row-1', '2030-03-01T00:00:00.000Z', 'tumblr');
   });
 
+  it('arms the alarm when a Blogger account is connected with its refresh window', async () => {
+    h.serviceFrom.mockReturnValueOnce(upsertChain('blogger'));
+    await upsertSocialAccount({} as never, {
+      userId: 'u1',
+      provider: 'blogger',
+      providerAccountId: 'blog-1',
+      tokens: { access_token: 'tok', refresh_token: 'refresh', expiry_date: 1893456000000 },
+      tokenExpiresAt: new Date('2030-03-01T00:00:00.000Z'),
+    });
+    expect(h.syncTokenAlarm).toHaveBeenCalledWith('row-1', '2030-03-01T00:00:00.000Z', 'blogger');
+  });
+
+  it('cancels the alarm when a Blogger account is disconnected', async () => {
+    h.serviceFrom.mockImplementation(() => ownedChain());
+    await deleteSocialAccount({ from: () => ownedChain() } as never, 'u1', 'blogger', 'blog-1');
+    expect(h.cancelTokenAlarm).toHaveBeenCalledWith('row-1');
+  });
+
   it('arms nothing for a provider whose token is not refreshed', async () => {
     h.serviceFrom.mockReturnValueOnce(upsertChain('youtube'));
     await upsertSocialAccount({} as never, {

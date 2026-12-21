@@ -71,7 +71,9 @@ export async function handleConnectAccount(
             `${result.auth_url}\n\n` +
             (args.provider === 'tumblr'
               ? `After you authorize, choose which Tumblr blog to connect on the blog-selection screen; each connected account is one blog. Verify with accounts (action: list).`
-              : `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`),
+              : args.provider === 'blogger'
+                ? `After you authorize Google, pick the blog to connect in the popup that opens — Post Engineer never guesses a blog from your Google account. Once the blog is saved, verify with accounts (action: list).`
+                : `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`),
         },
       ],
     };

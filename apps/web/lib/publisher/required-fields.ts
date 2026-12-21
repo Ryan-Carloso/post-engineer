@@ -1,5 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
+import {
+  SCHEDULE_ACCOUNT_COLUMNS,
+  SOCIAL_PROVIDERS,
+  isSocialProvider,
+  isTextOnlyProvider,
+  providerRequiresMedia,
+  type ProviderMediaKind,
+  type SocialProvider,
+} from '@/lib/contracts/providers';
 import { isImageUploadContentType } from '@/lib/contracts/videos';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import {
@@ -39,6 +47,33 @@ export interface StoredPublishSlot {
   youtube_privacy: string | null;
 }
 
+function mediaIssue(
+  providers: readonly string[],
+  mediaKind: string | null | undefined,
+  mediaRef: string | null | undefined,
+): string | null {
+  const known = providers.filter((provider) => isSocialProvider(provider));
+  const textOnly = known.filter((provider) => isTextOnlyProvider(provider));
+  const mediaProviders = known.filter((provider) => providerRequiresMedia(provider));
+  if (textOnly.length > 0 && mediaProviders.length > 0) {
+    return `cannot mix text-only providers (${textOnly.join(', ')}) with media providers (${mediaProviders.join(', ')}) in one slot`;
+  }
+  if (textOnly.length > 0) {
+    if (mediaKind === 'text') return null;
+    if (mediaKind === 'upload' || mediaKind === 'image') {
+      return `${textOnly.join(', ')} publish text only: remove the media upload`;
+    }
+    return `text media is required to publish to ${textOnly.join(', ')}`;
+  }
+  if (mediaKind === 'text') {
+    return `${known.join(', ')} require a video or image upload: text-only posts are not accepted`;
+  }
+  if ((mediaKind !== 'upload' && mediaKind !== 'image') || !mediaRef) {
+    return 'media is required: attach a video or image upload before publishing';
+  }
+  return null;
+}
+
 function stringList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === 'string' && item !== '');
@@ -68,6 +103,7 @@ function kindFromContentType(contentType: string | null | undefined): ProviderMe
 }
 
 export function planMediaFromFields(fields: Pick<RequiredPublishFields, 'mediaKind' | 'mediaRef' | 'mediaContentType' | 'mediaSizeBytes'>): PublishPlanMedia | null {
+  if (fields.mediaKind === 'text') return { kind: 'text', contentType: null, sizeBytes: null };
   if (fields.mediaKind === 'image') {
     return {
       kind: 'image',
@@ -91,11 +127,16 @@ function isUploadMediaKind(kind: string | null | undefined): boolean {
 }
 
 export function validateRequiredPublishFields(fields: RequiredPublishFields): void {
+  const issue = mediaIssue(fields.schedule.providers, fields.mediaKind, fields.mediaRef);
   if (
-    fields.requireMedia === true &&
-    ((fields.mediaKind !== 'upload' && fields.mediaKind !== 'image') || !fields.mediaRef)
+    issue !== null &&
+    (fields.mediaKind === 'text' ||
+      fields.schedule.providers.some((provider) => isSocialProvider(provider) && isTextOnlyProvider(provider)))
   ) {
-    throw new PublishPlanError('media is required: attach a video or image upload before publishing');
+    throw new PublishPlanError(issue);
+  }
+  if (fields.requireMedia === true && issue !== null && fields.mediaKind !== 'text') {
+    throw new PublishPlanError(issue);
   }
   validatePublishPlan(fields.schedule, fields.title ?? '', fields.description ?? '', fields.boundAccounts, {
     tags: fields.youtubeTags ?? null,

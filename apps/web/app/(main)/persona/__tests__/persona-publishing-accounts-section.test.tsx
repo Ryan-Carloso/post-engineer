@@ -60,6 +60,7 @@ const mockQueries = vi.hoisted(() => ({
   telegram: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   tumblr: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
   wordpress: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
+  blogger: { data: { authenticated: true, accounts: [] as unknown[] }, isLoading: false, error: null as null },
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -85,6 +86,7 @@ vi.mock('@/lib/social-accounts-queries', () => ({
   useTelegramAccountsQuery: () => mockQueries.telegram,
   useTumblrAccountsQuery: () => mockQueries.tumblr,
   useWordpressAccountsQuery: () => mockQueries.wordpress,
+  useBloggerAccountsQuery: () => mockQueries.blogger,
 }));
 
 vi.mock('@/lib/account-card-telemetry', () => ({

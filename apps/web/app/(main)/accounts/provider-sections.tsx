@@ -19,6 +19,7 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery, useBloggerAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useKickAccountsQuery } from '@/lib/kick-accounts';
@@ -32,6 +33,7 @@ import { usePinterestOAuth } from '@/lib/oauth/pinterest-handler';
 import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
 import { useKickOAuth } from '@/lib/oauth/kick-handler';
 import { useTumblrOAuth } from '@/lib/oauth/tumblr-handler';
+import { useBloggerOAuth } from '@/lib/oauth/blogger-handler';
 import { ProviderAccountsSection, storedLabelOrigin, storedName, type AccountListQuery, type StoredNameAccount } from './provider-accounts-section';
 import { useKeyConnect } from './use-key-connect';
 import { useWordpressConnect } from '@/lib/use-wordpress-connect';
@@ -143,6 +145,10 @@ export function KickAccountsSection(): ReactNode {
 
 export function TumblrAccountsSection(): ReactNode {
   return <StoredOAuthAccountsSection provider="tumblr" query={useTumblrAccountsQuery()} oauth={useTumblrOAuth()} />;
+}
+
+export function BloggerAccountsSection(): ReactNode {
+  return <StoredOAuthAccountsSection provider="blogger" query={useBloggerAccountsQuery()} oauth={useBloggerOAuth()} />;
 }
 
 type KeyConnectPrefix = Exclude<DirectConnectProvider, '3speak'> | 'threespeak';

@@ -14,145 +14,86 @@ export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
 const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
 export interface BlueskyAccountData {
-  provider: 'bluesky';
-  recordId: string;
-  did: string;
-  handle: string;
-  displayName?: string;
-  avatar?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'bluesky'; recordId: string; did: string;
+  handle: string; displayName?: string; avatar?: string;
+  connectedAt: number; lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface LinkedinAccountData {
-  provider: 'linkedin';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  accountMetadata?: { kind?: 'member' | 'organization'; name?: string | null };
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'linkedin'; recordId: string; providerAccountId: string;
+  accountName: string | null; accountMetadata?: { kind?: 'member' | 'organization'; name?: string | null }; profilePictureUrl?: string;
+  connectedAt: number; lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface ThreadsAccountData {
-  provider: 'threads';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'threads'; recordId: string; providerAccountId: string;
+  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface FacebookAccountData {
-  provider: 'facebook';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  category?: string;
-  followersCount?: number;
-  connectedAt: number;
-  lastUsed: number;
+  provider: 'facebook'; recordId: string; providerAccountId: string;
+  accountName: string | null; profilePictureUrl?: string; category?: string;
+  followersCount?: number; connectedAt: number; lastUsed: number;
   status?: AccountSyncStatus;
 }
 
 export interface PinterestAccountData {
-  provider: 'pinterest';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'pinterest'; recordId: string; providerAccountId: string;
+  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface ThreespeakAccountData {
-  provider: '3speak';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  connectedAt: number;
-  lastUsed: number;
+  provider: '3speak'; recordId: string; providerAccountId: string;
+  accountName: string | null; connectedAt: number; lastUsed: number;
   status?: AccountSyncStatus;
 }
 
 export interface RumbleAccountData {
-  provider: 'rumble';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  connectedAt: number;
-  lastUsed: number;
+  provider: 'rumble'; recordId: string; providerAccountId: string;
+  accountName: string | null; connectedAt: number; lastUsed: number;
   status?: AccountSyncStatus;
 }
 
 export interface KickAccountData {
-  provider: 'kick';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'kick'; recordId: string; providerAccountId: string;
+  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface TelegramAccountData {
-  provider: 'telegram';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  chatType?: 'channel' | 'group' | 'supergroup';
-  username?: string;
-  botUsername?: string;
-  connectedAt: number;
-  lastUsed: number;
+  provider: 'telegram'; recordId: string; providerAccountId: string;
+  accountName: string | null; chatType?: 'channel' | 'group' | 'supergroup'; username?: string;
+  botUsername?: string; connectedAt: number; lastUsed: number;
   status?: AccountSyncStatus;
 }
 
 export interface WordpressAccountData {
-  provider: 'wordpress';
-  recordId: string;
-  providerAccountId: string;
-  siteUrl: string;
-  home: string;
-  siteName: string | null;
-  username: string;
-  avatar?: string;
-  connectedAt: number;
-  lastUsed: number;
+  provider: 'wordpress'; recordId: string; providerAccountId: string;
+  siteUrl: string; home: string; siteName: string | null;
+  username: string; avatar?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
+}
+
+export interface BloggerAccountData {
+  provider: 'blogger'; recordId: string; providerAccountId: string;
+  accountName: string | null; blogUrl: string; customDomain?: string | null;
+  profilePictureUrl?: string; connectedAt: number; lastUsed: number;
   status?: AccountSyncStatus;
 }
 
 export interface FanvueAccountData {
-  provider: 'fanvue';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'fanvue'; recordId: string; providerAccountId: string;
+  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface TumblrAccountData {
-  provider: 'tumblr';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  blogIdentifier: string;
-  blogName: string;
-  blogTitle?: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'tumblr'; recordId: string; providerAccountId: string;
+  accountName: string | null; blogIdentifier: string; blogName: string;
+  blogTitle?: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
 }
 
 export type PublicAccountItem =
@@ -169,7 +110,8 @@ export type PublicAccountItem =
   | KickAccountData
   | TelegramAccountData
   | TumblrAccountData
-  | WordpressAccountData;
+  | WordpressAccountData
+  | BloggerAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -419,6 +361,29 @@ const tumblrDef: ProviderDef<true> = {
   },
 };
 
+const bloggerDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const blogUrl = asOptionalString(metadata.blogUrl);
+    if (blogUrl === undefined || blogUrl === '') {
+      throw new Error('Blogger account is missing verified blog metadata. Reconnect the blog.');
+    }
+    const customDomain = asOptionalString(metadata.customDomain);
+    return {
+      provider: 'blogger',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      blogUrl,
+      customDomain: customDomain === undefined ? null : customDomain,
+      profilePictureUrl: asOptionalString(metadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const telegramDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -465,7 +430,7 @@ export const PROVIDER_REGISTRY = {
   youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef,
   threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef,
   rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef,
-  tumblr: tumblrDef, wordpress: wordpressDef,
+  tumblr: tumblrDef, wordpress: wordpressDef, blogger: bloggerDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

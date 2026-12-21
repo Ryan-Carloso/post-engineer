@@ -73,6 +73,10 @@ vi.mock('../tumblr', () => ({
 }));
 vi.mock('../owner-alert-mail', () => ({ notifyAccountBreak: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../dispatch/token-alarm', () => ({ syncTokenAlarm: vi.fn().mockResolvedValue('scheduled') }));
+vi.mock('../blogger', () => ({
+  refreshBloggerTokenFromPayload: vi.fn().mockResolvedValue({ accessToken: 'bg-new', expiresInSeconds: 300 }),
+}));
+vi.mock('../account-needs-reconnect', () => ({ markAccountNeedsReconnect: vi.fn().mockResolvedValue(undefined) }));
 
 import { flushPostHog } from '../posthog-server';
 import { refreshExpiringSocialTokens } from '../social-token-refresh';
@@ -391,6 +395,7 @@ describe('social-token-refresh tick', () => {
     await expect(refreshDeps.refreshers.instagram({ access_token: 'ig-old' })).resolves.toEqual({ accessToken: 'ig-new', expiresInSeconds: 100 });
     await expect(refreshDeps.refreshers.threads({ access_token: 'th-old' })).resolves.toEqual({ accessToken: 'th-new', expiresInSeconds: 200 });
     await expect(refreshDeps.refreshers.tumblr({ access_token: 'tu-old', refresh_token: 'tu-refresh-1' })).resolves.toEqual({ accessToken: 'tu-new', refreshToken: 'tu-refresh-2', expiresInSeconds: 2520 });
+    await expect(refreshDeps.refreshers.blogger({ access_token: 'bg-old', refresh_token: 'bg-refresh' })).resolves.toEqual({ accessToken: 'bg-new', expiresInSeconds: 300 });
     expect(refreshThreadsToken).toHaveBeenCalledWith('th-old');
     expect(refreshTumblrTokenFromPayload).toHaveBeenCalledWith({ access_token: 'tu-old', refresh_token: 'tu-refresh-1' });
   });
@@ -413,7 +418,7 @@ describe('social-token-refresh tick', () => {
       tokens: { access_token: 'x' }, updatedAt: 't',
     };
 
-    refreshDeps.reportBroken(candidate, error);
+    await refreshDeps.reportBroken(candidate, error);
 
     expect(notifyAccountBreak).toHaveBeenCalledWith({
       userId: 'u1', provider: 'instagram', accountId: 'ig-1', socialAccountId: 'row-1', error,
