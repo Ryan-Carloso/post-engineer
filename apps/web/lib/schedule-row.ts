@@ -14,6 +14,7 @@ export interface ScheduleRow {
   rumble_account_ids: string[];
   fanvue_account_ids: string[];
   telegram_account_ids: string[];
+  wordpress_account_ids: string[] | null;
   devto_account_ids: string[];
   days_of_week: number[] | null;
   start_hour: number | null;
@@ -40,6 +41,7 @@ export interface ScheduleConfig {
   rumbleAccountIds: string[];
   fanvueAccountIds: string[];
   telegramAccountIds: string[];
+  wordpressAccountIds: string[];
   devtoAccountIds: string[];
   daysOfWeek: number[];
   startHour: number | null;
@@ -67,6 +69,7 @@ export function mapSchedule(row: ScheduleRow): ScheduleConfig {
     rumbleAccountIds: row.rumble_account_ids ?? [],
     fanvueAccountIds: row.fanvue_account_ids ?? [],
     telegramAccountIds: row.telegram_account_ids ?? [],
+    wordpressAccountIds: Array.isArray(row.wordpress_account_ids) ? row.wordpress_account_ids : [],
     devtoAccountIds: row.devto_account_ids,
     daysOfWeek: row.days_of_week ?? [],
     startHour: row.start_hour ?? null,

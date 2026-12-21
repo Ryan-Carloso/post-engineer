@@ -225,6 +225,14 @@ const telegram: ProfileSource = {
   },
 };
 
+const wordpress: ProfileSource = {
+  pictureKey: 'avatar',
+  applies: () => false,
+  async fetch(_supabase, _userId, record) {
+    return { accountName: record.accountName, pictureUrl: null, metadata: {} };
+  },
+};
+
 const devto: ProfileSource = {
   pictureKey: 'profile_image',
   applies: always,
@@ -255,5 +263,6 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   fanvue,
   kick,
   telegram,
+  wordpress,
   devto,
 };

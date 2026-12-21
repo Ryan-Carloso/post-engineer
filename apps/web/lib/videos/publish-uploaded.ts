@@ -130,7 +130,7 @@ export interface PublishUploadedResult {
   logId: string;
 }
 
-function copyPublishResultFields(result: ContentUploadAccountResult, item: Record<string, unknown>): void {
+function applyPublishResultFields(result: ContentUploadAccountResult, item: Record<string, unknown>): void {
   if (typeof item.videoId === 'string') result.videoId = item.videoId;
   if (typeof item.videoUrl === 'string') result.videoUrl = item.videoUrl;
   if (typeof item.postId === 'string') result.postId = item.postId;
@@ -138,9 +138,12 @@ function copyPublishResultFields(result: ContentUploadAccountResult, item: Recor
   if (typeof item.permalink === 'string') result.permalink = item.permalink;
   if (typeof item.error === 'string') result.error = item.error;
   if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
+  if (typeof item.detail === 'string') result.detail = item.detail;
   if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds)) {
     result.retryAfterSeconds = item.retryAfterSeconds;
   }
+  const warnings = narrowFirstCommentWarnings(item.warnings);
+  if (warnings.length > 0) result.warnings = warnings;
 }
 
 function normalizePublishResponse(
@@ -157,9 +160,7 @@ function normalizePublishResponse(
       throw new Error(`The ${provider} publish handler returned a malformed account result.`);
     }
     const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
-    copyPublishResultFields(result, item);
-    const warnings = narrowFirstCommentWarnings(item.warnings);
-    if (warnings.length > 0) result.warnings = warnings;
+    applyPublishResultFields(result, item);
     results.push(result);
   }
   return {

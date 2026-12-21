@@ -330,6 +330,7 @@
                 "rumble",
                 "fanvue",
                 "telegram",
+                "wordpress",
                 "devto"
               ]
             }
@@ -2824,6 +2825,12 @@
                               "type": "string"
                             }
                           },
+                          "wordpress_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "devto_account_ids": {
                             "type": "array",
                             "items": {
@@ -4621,6 +4628,7 @@
                         "rumble",
                         "fanvue",
                         "telegram",
+                        "wordpress",
                         "devto"
                       ]
                     },
@@ -4782,6 +4790,7 @@
                       "rumble",
                       "fanvue",
                       "telegram",
+                      "wordpress",
                       "devto"
                     ]
                   },

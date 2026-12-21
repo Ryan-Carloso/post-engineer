@@ -129,6 +129,52 @@ describe('noticesFromOutcomes', () => {
     expect(providerFailures[0]?.notice).toContain('accept every permission requested');
   });
 
+  it('presents WordPress permission and unavailable failures with their own sentences and forces requiresUser', () => {
+    for (const [code, ...phrases] of [
+      ['permission_denied', 'does not have permission', 'check the account role and permissions'],
+      ['provider_unavailable', 'configured site URL', 'REST API is enabled'],
+    ] as const) {
+      const { userNotices, providerFailures } = noticesFromOutcomes([
+        { provider: 'wordpress', accountId: 'site:1', status: 'failed', code, requiresUser: false, notice: '' },
+      ]);
+      expect(userNotices[0]).toMatchObject({ provider: 'wordpress', code, requiresUser: true });
+      expect(userNotices[0]?.notice).toBe(providerFailures[0]?.notice);
+      expect(providerFailures[0]).toMatchObject({ code, requiresUser: true });
+      for (const phrase of phrases) expect(providerFailures[0]?.notice).toContain(phrase);
+    }
+  });
+
+  it('presents a non-WordPress provider_unavailable failure without site URL guidance', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'provider_unavailable', requiresUser: false, notice: '' },
+    ]);
+    expect(userNotices[0]).toMatchObject({ provider: 'youtube', code: 'provider_unavailable', requiresUser: true });
+    expect(providerFailures[0]?.notice).toBe(
+      'YouTube could not be reached. Only you can fix it: check the account connection with the provider, then retry the post.',
+    );
+    expect(providerFailures[0]?.notice).not.toContain('site URL');
+    expect(providerFailures[0]?.notice).not.toContain('REST API');
+  });
+
+  it('keeps remote WordPress detail out of the notice and scrubs it for display', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      {
+        provider: 'wordpress',
+        accountId: 'site:1',
+        status: 'failed',
+        code: 'content_rejected',
+        requiresUser: true,
+        notice: '',
+        error: 'WordPress rejected the post content.',
+        detail: 'rest_invalid_param token=secret123',
+      },
+    ]);
+    expect(userNotices).toEqual([]);
+    expect(providerFailures[0]?.notice).not.toContain('rest_invalid_param');
+    expect(providerFailures[0]?.detail).toContain('rest_invalid_param');
+    expect(providerFailures[0]?.detail).not.toContain('secret123');
+  });
+
   it('surfaces a retrying upload limit while the slot is still publishing', () => {
     const presented = presentPublishRow({
       id: 'slot-1',
@@ -289,5 +335,108 @@ describe('upload session URIs in publish results', () => {
     expect(text).not.toContain('SECRET2');
     expect(text).not.toContain('publish_outcomes');
     expect(presented.error).toBe('upload to [upload-url] timed out');
+  });
+});
+
+describe('scheduled retry warning', () => {
+  const now = new Date('2026-12-20T21:45:00.000Z');
+
+  it('warns when a day retry parks the slot for 24 hours', () => {
+    const retryAt = '2026-12-21T21:32:30.000Z';
+    const presented = presentPublishRow(
+      {
+        id: 's-day',
+        status: 'publishing',
+        publish_not_before: retryAt,
+        publish_outcomes: [
+          {
+            provider: '3speak',
+            accountId: 'checkthefillings',
+            status: 'retrying',
+            code: 'transient',
+            attempts: 2,
+            dayRetryUsed: true,
+            retryAt,
+            notice: null,
+          },
+        ],
+      },
+      now,
+    );
+    expect(presented.nextRetryAt).toBe(retryAt);
+    expect(presented.retryNotice).toContain(retryAt);
+    expect(presented.retryNotice).toContain('24 hours');
+    const failures = presented.providerFailures as Array<Record<string, unknown>>;
+    expect(failures).toHaveLength(1);
+    expect(failures[0].status).toBe('retrying');
+    expect(failures[0].nextRetryAt).toBe(retryAt);
+    expect(String(failures[0].notice)).toContain(retryAt);
+  });
+
+  it('warns when an upload-limit retry is scheduled 6 hours out', () => {
+    const retryAt = '2026-12-21T03:45:00.000Z';
+    const presented = presentPublishRow(
+      {
+        id: 's-limit',
+        status: 'publishing',
+        publish_outcomes: [
+          {
+            provider: 'youtube',
+            accountId: 'y1',
+            status: 'retrying',
+            code: 'upload_limit',
+            attempts: 1,
+            retryAt,
+          },
+        ],
+      },
+      now,
+    );
+    expect(presented.nextRetryAt).toBe(retryAt);
+    expect(presented.retryNotice).toContain('6 hours');
+    const failures = presented.providerFailures as Array<Record<string, unknown>>;
+    expect(failures[0].nextRetryAt).toBe(retryAt);
+    expect(String(failures[0].notice)).toContain(retryAt);
+  });
+
+  it('adds no retry warning to published or terminally failed slots', () => {
+    const published = presentPublishRow(
+      {
+        id: 's-ok',
+        status: 'published',
+        publish_outcomes: [{ provider: 'youtube', accountId: 'y1', status: 'published', code: null, retryAt: null }],
+      },
+      now,
+    );
+    expect(published.nextRetryAt).toBeUndefined();
+    expect(published.retryNotice).toBeUndefined();
+    const failed = presentPublishRow(
+      {
+        id: 's-failed',
+        status: 'failed',
+        publish_outcomes: [
+          { provider: 'youtube', accountId: 'y1', status: 'failed', code: 'retries_exhausted', retryAt: null },
+        ],
+      },
+      now,
+    );
+    expect(failed.nextRetryAt).toBeUndefined();
+    expect(failed.retryNotice).toBeUndefined();
+  });
+
+  it('exposes a near retry time without the far-out warning', () => {
+    const retryAt = '2026-12-20T21:47:00.000Z';
+    const presented = presentPublishRow(
+      {
+        id: 's-near',
+        status: 'publishing',
+        publish_outcomes: [
+          { provider: 'youtube', accountId: 'y1', status: 'retrying', code: 'transient', attempts: 1, retryAt },
+        ],
+      },
+      now,
+    );
+    expect(presented.nextRetryAt).toBe(retryAt);
+    expect(presented.retryNotice).toBeUndefined();
   });
 });

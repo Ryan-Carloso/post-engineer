@@ -134,6 +134,18 @@ const TelegramAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const WordpressAccountSchema = z.object({
+  provider: z.literal('wordpress'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  siteUrl: z.string(),
+  home: z.string(),
+  siteName: z.string().nullable(),
+  username: z.string(),
+  avatar: z.string().optional(),
+  ...accountTimestamps,
+});
+
 const DevtoAccountSchema = z.object({
   provider: z.literal('devto'),
   recordId: z.string(),
@@ -158,6 +170,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   FanvueAccountSchema,
   KickAccountSchema,
   TelegramAccountSchema,
+  WordpressAccountSchema,
   DevtoAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
@@ -194,6 +207,12 @@ export const TelegramConnectBodySchema = z.object({
   chatType: z.enum(['channel', 'group'], {
     error: () => 'chatType must be channel or group.',
   }),
+});
+
+export const WordpressConnectBodySchema = z.object({
+  siteUrl: nonBlank('WordPress site URL is required.'),
+  username: nonBlank('WordPress username is required.'),
+  applicationPassword: nonBlank('WordPress application password is required.'),
 });
 
 export const DevtoConnectBodySchema = z.object({
@@ -304,6 +323,17 @@ export const TelegramConnectResponseSchema = z.object({
   title: z.string(),
 });
 
+export const WordpressConnectResponseSchema = z.object({
+  success: z.literal(true),
+  accountId: z.string(),
+  providerAccountId: z.string(),
+  siteUrl: z.string(),
+  home: z.string(),
+  siteName: z.string().nullable(),
+  username: z.string(),
+  avatar: z.string().optional(),
+});
+
 export const DevtoConnectResponseSchema = z.object({
   success: z.literal(true),
   accountId: z.string(),
@@ -334,6 +364,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   rumble: z.array(z.string()),
   fanvue: z.array(z.string()),
   telegram: z.array(z.string()),
+  wordpress: z.array(z.string()),
   devto: z.array(z.string()),
 });
 

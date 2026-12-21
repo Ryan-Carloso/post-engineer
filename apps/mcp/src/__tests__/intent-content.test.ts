@@ -31,7 +31,7 @@ async function publishVideoDescription(transport: 'stdio' | 'http'): Promise<str
 describe('publish_video description', () => {
   it.each(['stdio', 'http'] as const)('lists the image networks and leaves YouTube out of them (%s)', async (transport) => {
     const description = await publishVideoDescription(transport);
-    expect(description).toContain('images: instagram/bluesky/linkedin/threads/facebook/pinterest/telegram/devto only; Dev.to publishes image articles from title and description, never video; YouTube and the other networks take video');
+    expect(description).toContain('images: instagram/bluesky/linkedin/threads/facebook/pinterest/telegram/wordpress/devto only; Dev.to publishes image articles from title and description, never video; every other network takes video');
     expect(description).not.toContain('Short');
   });
 });

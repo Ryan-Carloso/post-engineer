@@ -2,7 +2,8 @@ import {
   COMMENT_PROVIDERS,
   IMAGE_PROVIDERS,
   SOCIAL_PROVIDERS,
-  providerAcceptsMediaKind,
+  providerSupportsMedia,
+  type MediaKind,
   type SocialProvider,
 } from '@/lib/contracts/providers';
 import {
@@ -140,7 +141,7 @@ export function mediaMaxBytes(contentType: MediaContentType): number {
 
 export function providersForMedia(kind: ComposerMediaKind | null): readonly SocialProvider[] {
   if (kind === null) return SOCIAL_PROVIDERS;
-  return SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMediaKind(provider, kind));
+  return SOCIAL_PROVIDERS.filter((provider) => providerSupportsMedia(provider, kind as MediaKind));
 }
 
 export function selectedProviders(
@@ -299,7 +300,7 @@ export function buildSubmission(
   }
   if (
     draft.mediaKind === 'image' &&
-    providers.some((provider) => !providerAcceptsMediaKind(provider, 'image'))
+    providers.some((provider) => !providerSupportsMedia(provider, 'image'))
   ) {
     issues.push({
       field: 'accounts',
@@ -309,13 +310,13 @@ export function buildSubmission(
   }
   if (
     draft.mediaKind === 'video' &&
-    providers.some((provider) => !providerAcceptsMediaKind(provider, 'video'))
+    providers.some((provider) => !providerSupportsMedia(provider, 'video'))
   ) {
     issues.push({
       field: 'accounts',
       key: 'composer.validationVideoProviders',
       vars: {
-        providers: SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMediaKind(provider, 'video')).join(', '),
+        providers: SOCIAL_PROVIDERS.filter((provider) => providerSupportsMedia(provider, 'video')).join(', '),
       },
     });
   }

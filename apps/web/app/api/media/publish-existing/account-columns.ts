@@ -7,13 +7,13 @@ export type ScheduleAccountColumns = {
   [P in Provider as (typeof PROVIDER_ACCOUNT_COLUMNS)[P]]: string[];
 };
 
-function idsFor(accountIds: Partial<Record<Provider, string[]>>, provider: Provider): string[] {
+function idsFor(accountIds: Partial<Record<Provider, string[] | null>>, provider: Provider): string[] {
   const ids = accountIds[provider];
-  return ids === undefined ? [] : ids;
+  return ids === undefined || ids === null ? [] : ids;
 }
 
 export function scheduleAccountColumns(
-  accountIds: Partial<Record<Provider, string[]>>,
+  accountIds: Partial<Record<Provider, string[] | null>>,
 ): ScheduleAccountColumns {
   return {
     youtube_account_ids: idsFor(accountIds, 'youtube'),
@@ -27,6 +27,7 @@ export function scheduleAccountColumns(
     rumble_account_ids: idsFor(accountIds, 'rumble'),
     fanvue_account_ids: idsFor(accountIds, 'fanvue'),
     telegram_account_ids: idsFor(accountIds, 'telegram'),
+    wordpress_account_ids: idsFor(accountIds, 'wordpress'),
     devto_account_ids: idsFor(accountIds, 'devto'),
   };
 }

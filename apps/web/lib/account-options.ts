@@ -1,4 +1,3 @@
-import { PUBLISH_ACCOUNT_FIELDS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
 
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
@@ -14,17 +13,32 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   fanvue: 'Fanvue',
   kick: 'Kick',
   telegram: 'Telegram',
+  wordpress: 'WordPress',
   devto: 'Dev.to',
 };
 
-const SCHEDULE_ACCOUNT_ID_KEYS = SOCIAL_PROVIDERS.map((provider) => PUBLISH_ACCOUNT_FIELDS[provider]);
+const SCHEDULE_ACCOUNT_ID_KEYS = [
+  'youtubeAccountIds',
+  'instagramAccountIds',
+  'blueskyAccountIds',
+  'linkedinAccountIds',
+  'threadsAccountIds',
+  'facebookAccountIds',
+  'pinterestAccountIds',
+  'threespeakAccountIds',
+  'rumbleAccountIds',
+  'fanvueAccountIds',
+  'telegramAccountIds',
+  'wordpressAccountIds',
+  'devtoAccountIds',
+] as const;
 type ScheduleAccountIdKey = (typeof SCHEDULE_ACCOUNT_ID_KEYS)[number];
 
-export function scheduleAccountIds(schedule: Partial<Record<ScheduleAccountIdKey, string[]>>): string[] {
+export function scheduleAccountIds(schedule: Partial<Record<ScheduleAccountIdKey, string[] | null>>): string[] {
   const ids: string[] = [];
   for (const key of SCHEDULE_ACCOUNT_ID_KEYS) {
     const value = schedule[key];
-    if (value !== undefined) ids.push(...value);
+    if (value !== undefined && value !== null) ids.push(...value);
   }
   return ids;
 }
@@ -92,6 +106,11 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
+  },
+  wordpress: (account) => {
+    if (account.provider !== 'wordpress') throw new Error(`accountOption: wordpress builder got a ${account.provider} account`);
+    const site = account.siteName ?? account.siteUrl;
+    return { id: account.providerAccountId, provider: 'wordpress', label: `${site} (${account.username})` };
   },
   devto: (account) => {
     if (account.provider !== 'devto') throw new Error(`accountOption: devto builder got a ${account.provider} account`);

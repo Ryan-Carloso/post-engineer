@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 
 const root = findRepoRoot(import.meta.url);
-const sql = readFileSync(join(root, 'supabase', 'migrations', '153_devto_provider.sql'), 'utf8');
-const baseSql = readFileSync(join(root, 'supabase', 'migrations', '144_monthly-post-limit-at-claim.sql'), 'utf8');
+const sql = readFileSync(join(root, 'supabase', 'migrations', '159_devto_provider.sql'), 'utf8');
+const baseSql = readFileSync(join(root, 'supabase', 'migrations', '153_wordpress-provider.sql'), 'utf8');
 const readme = readFileSync(join(root, 'supabase', 'README.md'), 'utf8');
 
 interface SnapshotColumn {
@@ -52,7 +52,7 @@ function bodyWithoutDevto(body: string): string {
     .join('\n');
 }
 
-describe('supabase/migrations/153_devto_provider.sql', () => {
+describe('supabase/migrations/159_devto_provider.sql', () => {
   it('adds schedules.devto_account_ids idempotently with an empty default', () => {
     expect(sql).toContain("add column if not exists devto_account_ids text[] not null default '{}'");
     const column = snapshot.tables.schedules?.columns.find((c) => c.name === 'devto_account_ids');
@@ -75,7 +75,7 @@ describe('supabase/migrations/153_devto_provider.sql', () => {
     expect(dropAt).toBeLessThan(addAt);
   });
 
-  it('keeps kick and adds devto to the social accounts check', () => {
+  it('keeps wordpress and kick and adds devto to the social accounts check', () => {
     expect(checkProviders('social_accounts_provider_check')).toEqual([
       'youtube',
       'instagram',
@@ -88,6 +88,7 @@ describe('supabase/migrations/153_devto_provider.sql', () => {
       'rumble',
       'fanvue',
       'telegram',
+      'wordpress',
       'kick',
       'devto',
     ]);
@@ -99,19 +100,20 @@ describe('supabase/migrations/153_devto_provider.sql', () => {
       const providers = checkProviders(constraint);
       expect(providers).toContain('devto');
       expect(providers).not.toContain('kick');
-      expect(providers).toHaveLength(12);
+      expect(providers).toHaveLength(13);
     },
   );
 
   it('is reflected in the schema snapshot with kick preserved', () => {
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'kick'::text");
+    expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'wordpress'::text");
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'devto'::text");
     expect(snapshot.tables.post_metrics?.constraints.post_metrics_provider_check).toContain("'devto'::text");
     expect(snapshot.tables.post_metrics_daily?.constraints.post_metrics_daily_provider_check).toContain("'devto'::text");
   });
 
   it.each(['claim_publish_slot', 'claim_next_publish_slot'])(
-    'recreates %s from migration 144 with only the devto column added',
+    'recreates %s from migration 153 with only the devto column added',
     (name) => {
       const current = functionBody(sql, name);
       const previous = functionBody(baseSql, name);
@@ -135,6 +137,6 @@ describe('supabase/migrations/153_devto_provider.sql', () => {
   });
 
   it('is listed in supabase/README.md', () => {
-    expect(readme).toContain('`migrations/153_devto_provider.sql`');
+    expect(readme).toContain('`migrations/159_devto_provider.sql`');
   });
 });

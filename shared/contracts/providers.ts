@@ -10,6 +10,7 @@ export const SOCIAL_PROVIDERS = [
   'rumble',
   'fanvue',
   'telegram',
+  'wordpress',
   'devto',
 ] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
@@ -26,6 +27,7 @@ export const ACCOUNT_PROVIDERS = [
   'rumble',
   'fanvue',
   'telegram',
+  'wordpress',
   'devto',
   'kick',
 ] as const;
@@ -55,7 +57,7 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
   return typeof value === 'string' && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'devto'] as const satisfies readonly SocialProvider[];
+export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'wordpress', 'devto'] as const satisfies readonly SocialProvider[];
 export type DirectConnectProvider = (typeof DIRECT_CONNECT_PROVIDERS)[number];
 
 export type OAuthConnectProvider = Exclude<AccountProvider, DirectConnectProvider>;
@@ -72,9 +74,9 @@ export function isOAuthConnectProvider(value: unknown): value is OAuthConnectPro
 export type ProviderMediaKind = 'image' | 'video';
 
 interface ProviderMediaCapability {
-  image: boolean;
-  video: boolean;
-  maxItems: number;
+  readonly image: boolean;
+  readonly video: boolean;
+  readonly maxItems: number;
 }
 
 export const PROVIDER_MEDIA_CAPABILITIES = {
@@ -89,6 +91,7 @@ export const PROVIDER_MEDIA_CAPABILITIES = {
   rumble: { image: false, video: true, maxItems: 1 },
   fanvue: { image: false, video: true, maxItems: 1 },
   telegram: { image: true, video: true, maxItems: 1 },
+  wordpress: { image: true, video: true, maxItems: 1 },
   devto: { image: true, video: false, maxItems: 1 },
 } as const satisfies Record<SocialProvider, ProviderMediaCapability>;
 
@@ -108,7 +111,7 @@ export function isImageProvider(value: unknown): value is ImageProvider {
   return typeof value === 'string' && (IMAGE_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'devto'] as const satisfies readonly SocialProvider[];
+export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'wordpress', 'devto'] as const satisfies readonly SocialProvider[];
 type TitleProvider = (typeof TITLE_PROVIDERS)[number];
 
 export function isTitleProvider(value: unknown): value is TitleProvider {
@@ -152,6 +155,7 @@ export const PUBLISH_ACCOUNT_FIELDS = {
   rumble: 'rumbleAccountIds',
   fanvue: 'fanvueAccountIds',
   telegram: 'telegramAccountIds',
+  wordpress: 'wordpressAccountIds',
   devto: 'devtoAccountIds',
 } as const satisfies Record<SocialProvider, string>;
 
@@ -167,5 +171,31 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   rumble: 'rumble_account_ids',
   fanvue: 'fanvue_account_ids',
   telegram: 'telegram_account_ids',
+  wordpress: 'wordpress_account_ids',
   devto: 'devto_account_ids',
 } as const satisfies Record<SocialProvider, string>;
+
+export const MEDIA_KINDS = ['image', 'video'] as const;
+export type MediaKind = (typeof MEDIA_KINDS)[number];
+
+
+export function isMediaKind(value: unknown): value is MediaKind {
+  return typeof value === 'string' && (MEDIA_KINDS as readonly string[]).includes(value);
+}
+
+export function mediaKindForContentType(contentType: string): MediaKind | null {
+  if (contentType.startsWith('image/')) return 'image';
+  if (contentType.startsWith('video/')) return 'video';
+  return null;
+}
+
+export function providerSupportsMedia(
+  provider: SocialProvider,
+  mediaKind: MediaKind,
+  contentType?: string | null,
+): boolean {
+  const capability = PROVIDER_MEDIA_CAPABILITIES[provider];
+  if (!capability[mediaKind]) return false;
+  if (contentType == null || contentType === '') return true;
+  return mediaKindForContentType(contentType) === mediaKind;
+}

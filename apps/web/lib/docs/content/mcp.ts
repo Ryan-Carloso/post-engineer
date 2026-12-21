@@ -9,7 +9,7 @@ export const mcpGuide: DocPage = {
     en: 'Connect Claude and other agents to Post Engineer with the MCP server, locally or remotely.',
   },
   updatedAt: '2026-12-20',
-  contentHash: 'f31b27843715cd72e31b8d8e5aa15042e7db5cbd8c49ade32809a63229eb19db',
+  contentHash: '4891163ddedf2ae3d5c238e6482b0dee630f0ecdb2835ea916d71d0526d3b2ba',
   blocks: [
     {
       kind: 'paragraph',

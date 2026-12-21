@@ -220,6 +220,7 @@ describe('post-composer compose', () => {
       'facebook',
       'pinterest',
       'telegram',
+      'wordpress',
       'devto',
     ]);
     expect(providersForMedia('video')).toContain('youtube');

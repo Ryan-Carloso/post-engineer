@@ -352,6 +352,8 @@ export interface SlotDetailPayload {
     customThumbnailUrl: string | null;
     thumbnailTags: PostThumbnailTags | null;
     retry: 'available' | 'media_expired' | null;
+    nextRetryAt?: string | null;
+    retryNotice?: string | null;
     dispatch?: { scheduled: boolean; nativeYouTubeAt: string | null };
   };
   schedule: {
@@ -370,6 +372,7 @@ export interface SlotDetailPayload {
     rumbleAccountIds: string[];
     fanvueAccountIds: string[];
     telegramAccountIds: string[];
+    wordpressAccountIds: string[];
     devtoAccountIds: string[];
     timezone: string;
     publishMode: 'scheduled' | 'asap';

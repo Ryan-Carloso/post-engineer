@@ -21,9 +21,9 @@ import {
 } from '@/lib/contracts/videos';
 import {
   IMAGE_PROVIDERS,
-  PROVIDER_MEDIA_CAPABILITIES,
   isSocialProvider,
-  type ProviderMediaKind,
+  mediaKindForContentType,
+  providerSupportsMedia,
 } from '@/lib/contracts/providers';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 
@@ -425,24 +425,19 @@ export interface ClaimedVideoUpload {
   release(): Promise<void>;
 }
 
-function uploadMediaKindOf(contentType: string | null): ProviderMediaKind | null {
-  if (contentType === null || !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) return null;
-  return isImageUploadContentType(contentType) ? 'image' : 'video';
-}
-
 export function assertUploadFitsProviders(row: VideoUploadRow, providers: readonly string[]): void {
   const contentType = row.detected_content_type ?? row.declared_content_type;
-  if (contentType !== null && !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+  if (contentType !== null && contentType !== '' && !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
     throw new VideoUploadError(UPLOAD_CONTENT_TYPE_MESSAGE, 400, 'VIDEO_UPLOAD_INVALID_CONTENT_TYPE');
   }
-  const kind = uploadMediaKindOf(contentType);
-  if (kind === null) return;
-  const unsupported = providers.filter((provider) => {
-    if (!isSocialProvider(provider)) return true;
-    return !PROVIDER_MEDIA_CAPABILITIES[provider][kind];
-  });
+  if (contentType === null || contentType === '') return;
+  const mediaKind = mediaKindForContentType(contentType);
+  if (mediaKind === null) return;
+  const unsupported = providers.filter(
+    (provider) => !isSocialProvider(provider) || !providerSupportsMedia(provider, mediaKind, contentType),
+  );
   if (unsupported.length === 0) return;
-  if (kind === 'image') {
+  if (mediaKind === 'image') {
     throw new VideoUploadError(
       `This upload is an image: ${unsupported.join(', ')} publish${unsupported.length === 1 ? 'es' : ''} video only. Images go to ${IMAGE_PROVIDERS.join(', ')}.`,
       400,

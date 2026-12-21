@@ -26,7 +26,7 @@ const firstQueryError = (results: { error: unknown }[]): unknown => results.find
 const publishingField = (rows: unknown[] | null): { hasPublishing?: true } => (rows !== null && rows.length > 0 ? { hasPublishing: true } : {});
 const scrubbedError = (error: unknown): unknown => scrubTextLeaves(error);
 const RESULT_SELECT =
-  `id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, ${MEDIA_SELECT}`;
+  `id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, publish_not_before, ${MEDIA_SELECT}`;
 
 function withPostUrl<T extends { id?: unknown }>(slots: T[]): (T & { postUrl: string | null })[] {
   return slots.map((slot) => ({
