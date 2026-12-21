@@ -258,7 +258,7 @@ async function writeSyncedProfile(
   fetched: FetchedProfile,
 ): Promise<SocialAccountRecord> {
   try {
-    if (record.provider === 'bluesky') {
+    if (record.provider === 'bluesky' || record.provider === '3speak') {
       await probeStoredCredential(supabase, userId, record, {
         signal: options.signal,
         encryptedTokens: options.tokensById?.get(record.id),

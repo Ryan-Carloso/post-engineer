@@ -11,7 +11,7 @@ import { isFilled, readConnectFields } from '@/lib/connect-fields';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { logger } from '@/lib/logger';
 
-async function readThreespeakProfileMetadata(username: string): Promise<Record<string, unknown>> {
+async function readThreespeakProfileMetadata(username: string): Promise<Record<string, unknown> | null> {
   try {
     const profile = await fetchThreespeakProfile(username);
     reportProfileFetched('3speak', 'connect', { accountName: profile.displayName, pictureUrl: profile.pictureUrl });
@@ -25,8 +25,27 @@ async function readThreespeakProfileMetadata(username: string): Promise<Record<s
       error: error instanceof Error ? error.message : String(error),
     });
     await reportProfileFetchFailed('3speak', 'connect', error);
-    return {};
+    return null;
   }
+}
+
+async function resolveAccountMetadata(
+  supabase: ReturnType<typeof createSupabaseServiceClient>,
+  userId: string,
+  username: string,
+): Promise<Record<string, unknown>> {
+  const profileMetadata = await readThreespeakProfileMetadata(username);
+  if (profileMetadata !== null) return profileMetadata;
+  const { data: existing, error } = await supabase
+    .from('social_accounts')
+    .select('account_metadata')
+    .eq('user_id', userId)
+    .eq('provider', '3speak')
+    .eq('provider_account_id', username)
+    .maybeSingle();
+  if (error) throw error;
+  if (existing === null) return {};
+  return existing.account_metadata as Record<string, unknown>;
 }
 
 async function readCredentials(request: Request): Promise<
@@ -60,7 +79,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   try {
     const { username: normalizedUsername } = await loginToThreespeak(username, postingKey);
-    const accountMetadata = await readThreespeakProfileMetadata(normalizedUsername);
+    const accountMetadata = await resolveAccountMetadata(supabase, auth.userId, normalizedUsername);
 
     const encrypted = encryptTokens({
       access_token: postingKey,

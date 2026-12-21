@@ -46,7 +46,7 @@ import { ThreespeakConnectResponseSchema } from '@/lib/contracts/accounts';
 
 const USER_ID = 'user-uuid-1';
 
-function mockSupabase(overrides: { user?: { id: string } | null; upsertError?: unknown; isApiKey?: boolean; isOAuth?: boolean } = {}) {
+function mockSupabase(overrides: { user?: { id: string } | null; upsertError?: unknown; isApiKey?: boolean; isOAuth?: boolean; existingMetadata?: Record<string, unknown> | null } = {}) {
   const upserted: Array<Record<string, unknown>> = [];
   const upsertOptions: Array<unknown> = [];
   const client = {
@@ -58,7 +58,15 @@ function mockSupabase(overrides: { user?: { id: string } | null; upsertError?: u
     },
     from: vi.fn((table: string) => {
       if (table === 'social_accounts') {
+        const selectChain = {
+          eq: vi.fn(() => selectChain),
+          maybeSingle: vi.fn(async () => ({
+            data: overrides.existingMetadata === undefined || overrides.existingMetadata === null ? null : { account_metadata: overrides.existingMetadata },
+            error: null,
+          })),
+        };
         return {
+          select: vi.fn(() => selectChain),
           upsert: vi.fn((values: Record<string, unknown>, options?: unknown) => {
             upserted.push(values);
             upsertOptions.push(options);
@@ -245,6 +253,17 @@ describe('POST /api/threespeak-connect', () => {
     expect(res.status).toBe(200);
     expect(upserted[0]).toMatchObject({ provider: '3speak', account_metadata: {} });
     expect(reportProfileFetchFailed).toHaveBeenCalledWith('3speak', 'connect', profileError);
+  });
+
+  it('keeps stored profile metadata on reconnect when the Hive profile read fails', async () => {
+    const existingMetadata = { name: 'Alice Old', profilePictureUrl: 'https://images.3speak.tv/old.webp', other: 1 };
+    const { upserted } = mockSupabase({ existingMetadata });
+    vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
+    vi.mocked(fetchThreespeakProfile).mockRejectedValueOnce(new Error('Hive profile lookup failed.'));
+
+    const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
+    expect(res.status).toBe(200);
+    expect(upserted[0]).toMatchObject({ provider: '3speak', account_metadata: existingMetadata });
   });
 
   it('refreshes the existing row when the account reconnects', async () => {
