@@ -88,19 +88,6 @@ function accountsOf<T>(data: { accounts: T[] } | undefined): T[] {
   return data === undefined ? [] : data.accounts;
 }
 
-function hasMustSelectError(
-  isDraft: boolean,
-  submitResult: { success: boolean; error?: string } | null,
-  mustSelectMessage: string,
-  loading: boolean,
-  loadError: string | null,
-  selection: Record<PublishingProvider, string[]>,
-): boolean {
-  return isDraft
-    ? submitResult !== null && !submitResult.success && submitResult.error === mustSelectMessage
-    : !loading && loadError === null && totalBoundAccounts(selection) === 0;
-}
-
 function connectedIdsByProvider(
   ids: Partial<Record<PublishingProvider, string[] | undefined>>,
 ): Partial<Record<PublishingProvider, string[]>> {
@@ -242,22 +229,13 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     });
   };
 
-  const mustSelectError = hasMustSelectError(isDraft, submitResult, t('publishing.mustSelectAccount'), loading, loadError, selection);
+  const mustSelectError = isDraft
+    ? submitResult !== null && !submitResult.success && submitResult.error === t('publishing.mustSelectAccount')
+    : !loading && loadError === null && totalBoundAccounts(selection) === 0;
 
   const connectedByProvider: Record<PublishingProvider, CardAccount[]> = {
     youtube: accountsOf(youtube.data).map((account) => ({
-      id: account.channelId,
-      card: (
-        <AccountCard
-          key={`youtube:${account.channelId}`}
-          type="youtube"
-          name={account.channelName}
-          email={account.email}
-          thumbnail={account.thumbnail}
-          selected={selection.youtube.includes(account.channelId)}
-          onSelect={() => toggle('youtube', account.channelId)}
-        />
-      ),
+      id: account.channelId, card: ( <AccountCard key={`youtube:${account.channelId}`} type="youtube" name={account.channelName} email={account.email} thumbnail={account.thumbnail} selected={selection.youtube.includes(account.channelId)} onSelect={() => toggle('youtube', account.channelId)} /> ),
     })),
     instagram: accountsOf(instagram.data).map((account) => ({
       id: account.igUserId,
@@ -274,31 +252,10 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       ),
     })),
     bluesky: accountsOf(bluesky.data).map((account) => ({
-      id: account.did,
-      card: (
-        <AccountCard
-          key={`bluesky:${account.did}`}
-          type="bluesky"
-          name={account.handle}
-          handle={`@${account.handle}`}
-          selected={selection.bluesky.includes(account.did)}
-          onSelect={() => toggle('bluesky', account.did)}
-        />
-      ),
+      id: account.did, card: ( <AccountCard key={`bluesky:${account.did}`} type="bluesky" name={account.handle} handle={`@${account.handle}`} selected={selection.bluesky.includes(account.did)} onSelect={() => toggle('bluesky', account.did)} /> ),
     })),
     linkedin: accountsOf(linkedin.data).map((account) => ({
-      id: account.providerAccountId,
-      card: (
-        <AccountCard
-          key={`linkedin:${account.providerAccountId}`}
-          type="linkedin"
-          name={account.accountName ?? account.providerAccountId}
-          storedDisplayName={account.accountMetadata?.name ?? undefined}
-          labelOrigin={account.accountName ? 'stored' : 'provider_id'}
-          selected={selection.linkedin.includes(account.providerAccountId)}
-          onSelect={() => toggle('linkedin', account.providerAccountId)}
-        />
-      ),
+      id: account.providerAccountId, card: ( <AccountCard key={`linkedin:${account.providerAccountId}`} type="linkedin" name={account.accountName ?? account.providerAccountId} storedDisplayName={account.accountMetadata?.name ?? undefined} labelOrigin={account.accountName ? 'stored' : 'provider_id'} selected={selection.linkedin.includes(account.providerAccountId)} onSelect={() => toggle('linkedin', account.providerAccountId)} /> ),
     })),
     threads: accountsOf(threads.data).map((account) => ({
       id: account.providerAccountId,
