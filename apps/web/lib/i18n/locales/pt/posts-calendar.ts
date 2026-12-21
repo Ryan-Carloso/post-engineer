@@ -67,6 +67,7 @@ export const postsCalendarStrings = {
     failureSiteUrl:
       'A conta do {provider} está com a URL do site ou o caminho da API errado. Reconecte com a URL correta da Admin API.',
     failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
+    failureRetryAt: 'Nova tentativa automática marcada para {retryAt}. Não precisa fazer nada; não fique esperando por ela agora.',
     failureUnknown: '{provider} não publicou. Não foi possível confirmar o motivo.',
     failureAccessLapsedRemoved:
       'O {provider} não publicou porque o acesso desta conta acabou. O item agendado foi removido do {provider}: restaure o acesso e remarque a publicação.',
