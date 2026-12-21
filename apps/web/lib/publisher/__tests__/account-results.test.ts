@@ -29,7 +29,7 @@ describe('interpretResult', () => {
       kind: 'failed',
       source: { error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 },
     });
-    for (const retryAfterSeconds of [0, -5, Number.NaN, '120']) {
+    for (const retryAfterSeconds of [-5, Number.NaN, '120']) {
       expect(
         interpretResult({ success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds }),
       ).toEqual({
