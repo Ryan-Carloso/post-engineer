@@ -204,36 +204,36 @@ describe('list optimistic updates', () => {
     ).toBe(false);
   });
 
-  it('bible save patches immediately and restores on failure', async () => {
+  it('personality save patches immediately and restores on failure', async () => {
     const pending = deferred<Response>();
     vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
     const client = newClient();
-    client.setQueryData(['persona-bible', 'p1'], { bible: { voice: 'old' }, bibleUpdatedAt: 't0' });
-    const { useSavePersonaBibleMutation } = await import('@/lib/persona-bible-api');
-    const { result } = renderHook(() => useSavePersonaBibleMutation('p1'), { wrapper: wrapper(client) });
+    client.setQueryData(['persona-personality', 'p1'], { markdown: 'old', updatedAt: 't0', version: 1 });
+    const { useSavePersonaPersonalityMutation } = await import('@/lib/persona-personality-api');
+    const { result } = renderHook(() => useSavePersonaPersonalityMutation('p1'), { wrapper: wrapper(client) });
 
-    result.current.mutate(null);
+    result.current.mutate('new');
     await waitFor(() =>
-      expect(client.getQueryData<{ bible: unknown }>(['persona-bible', 'p1'])?.bible).toBeNull(),
+      expect(client.getQueryData<{ markdown: string }>(['persona-personality', 'p1'])?.markdown).toBe('new'),
     );
 
     pending.resolve(jsonResponse({ success: false, error: 'nope' }, false, 500));
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(client.getQueryData<{ bible: { voice: string } }>(['persona-bible', 'p1'])?.bible).toEqual({ voice: 'old' });
+    expect(client.getQueryData<{ markdown: string }>(['persona-personality', 'p1'])?.markdown).toBe('old');
   });
 
-  it('bible save works when nothing was loaded yet', async () => {
+  it('personality save works when nothing was loaded yet', async () => {
     const pending = deferred<Response>();
     vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
     const client = newClient();
-    const { useSavePersonaBibleMutation } = await import('@/lib/persona-bible-api');
-    const { result } = renderHook(() => useSavePersonaBibleMutation('p1'), { wrapper: wrapper(client) });
+    const { useSavePersonaPersonalityMutation } = await import('@/lib/persona-personality-api');
+    const { result } = renderHook(() => useSavePersonaPersonalityMutation('p1'), { wrapper: wrapper(client) });
 
-    result.current.mutate(null);
+    result.current.mutate('new');
     await waitFor(() => expect(result.current.isPending).toBe(true));
-    expect(client.getQueryData(['persona-bible', 'p1'])).toBeUndefined();
+    expect(client.getQueryData(['persona-personality', 'p1'])).toBeUndefined();
 
-    pending.resolve(jsonResponse({ success: true, bible: null, bibleUpdatedAt: 't1', version: null }));
+    pending.resolve(jsonResponse({ success: true, personalityMarkdown: 'new', personalityUpdatedAt: 't1', version: 2 }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 

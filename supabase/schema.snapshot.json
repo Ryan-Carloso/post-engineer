@@ -54,13 +54,13 @@
                     "notNull": true
                 },
                 {
-                    "name": "bible",
-                    "type": "jsonb",
+                    "name": "personality_version",
+                    "type": "integer",
                     "default": null,
                     "notNull": false
                 },
                 {
-                    "name": "bible_updated_at",
+                    "name": "personality_updated_at",
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
@@ -75,8 +75,8 @@
             },
             "constraints": {
                 "personas_pkey": "PRIMARY KEY (id)",
-                "personas_bible_object_check": "CHECK (((bible IS NULL) OR (jsonb_typeof(bible) = 'object'::text)))",
                 "personas_visual_identity_check": "CHECK (((photo_path IS NULL) OR (avatar_url IS NULL))) NOT VALID",
+                "personas_personality_version_check": "CHECK (((personality_version IS NULL) OR (personality_version > 0)))",
                 "personas_identity_card_object_check": "CHECK (((identity_card IS NULL) OR (jsonb_typeof(identity_card) = 'object'::text)))"
             }
         },
@@ -2651,89 +2651,6 @@
                 "experiment_assignments_experiment_id_fkey": "FOREIGN KEY (experiment_id) REFERENCES experiments(id) ON DELETE CASCADE"
             }
         },
-        "persona_bible_versions": {
-            "rls": true,
-            "columns": [
-                {
-                    "name": "id",
-                    "type": "uuid",
-                    "default": "gen_random_uuid()",
-                    "notNull": true
-                },
-                {
-                    "name": "persona_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "user_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "version",
-                    "type": "integer",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "bible",
-                    "type": "jsonb",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "author",
-                    "type": "text",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "reason",
-                    "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "evidence_post_ids",
-                    "type": "uuid[]",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "restored_from",
-                    "type": "integer",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "created_at",
-                    "type": "timestamp with time zone",
-                    "default": "now()",
-                    "notNull": true
-                }
-            ],
-            "policies": {
-                "persona_bible_versions_select_own": {
-                    "cmd": "r",
-                    "qual": "(auth.uid() = user_id)",
-                    "withCheck": null
-                }
-            },
-            "constraints": {
-                "persona_bible_versions_pkey": "PRIMARY KEY (id)",
-                "persona_bible_versions_author_check": "CHECK ((author = ANY (ARRAY['owner'::text, 'agent'::text])))",
-                "persona_bible_versions_reason_check": "CHECK (((reason IS NULL) OR ((char_length(reason) >= 1) AND (char_length(reason) <= 200))))",
-                "persona_bible_versions_version_check": "CHECK ((version > 0))",
-                "persona_bible_versions_evidence_check": "CHECK (((evidence_post_ids IS NULL) OR (((cardinality(evidence_post_ids) >= 1) AND (cardinality(evidence_post_ids) <= 20)) AND (array_position(evidence_post_ids, NULL::uuid) IS NULL))))",
-                "persona_bible_versions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
-                "persona_bible_versions_bible_object_check": "CHECK ((jsonb_typeof(bible) = 'object'::text))",
-                "persona_bible_versions_persona_version_key": "UNIQUE (persona_id, version)",
-                "persona_bible_versions_restored_from_check": "CHECK (((restored_from IS NULL) OR ((restored_from > 0) AND (restored_from < version))))"
-            }
-        },
         "persona_pipeline_items": {
             "rls": true,
             "columns": [
@@ -2840,105 +2757,6 @@
                 "persona_pipeline_items_parent_item_id_fkey": "FOREIGN KEY (parent_item_id, persona_id, user_id) REFERENCES persona_pipeline_items(id, persona_id, user_id) ON DELETE SET NULL (parent_item_id)"
             }
         },
-        "persona_bible_proposals": {
-            "rls": true,
-            "columns": [
-                {
-                    "name": "id",
-                    "type": "uuid",
-                    "default": "gen_random_uuid()",
-                    "notNull": true
-                },
-                {
-                    "name": "user_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "persona_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "experiment_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "changes",
-                    "type": "jsonb",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "layer",
-                    "type": "text",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "status",
-                    "type": "text",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "reason",
-                    "type": "text",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "decided_by",
-                    "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "applied_version",
-                    "type": "integer",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "created_at",
-                    "type": "timestamp with time zone",
-                    "default": "now()",
-                    "notNull": true
-                },
-                {
-                    "name": "decided_at",
-                    "type": "timestamp with time zone",
-                    "default": null,
-                    "notNull": false
-                }
-            ],
-            "policies": {
-                "persona_bible_proposals_select_own": {
-                    "cmd": "r",
-                    "qual": "(auth.uid() = user_id)",
-                    "withCheck": null
-                }
-            },
-            "constraints": {
-                "persona_bible_proposals_pkey": "PRIMARY KEY (id)",
-                "persona_bible_proposals_auto_check": "CHECK (((decided_by IS DISTINCT FROM 'auto'::text) OR (layer = 'style'::text)))",
-                "persona_bible_proposals_layer_check": "CHECK ((layer = ANY (ARRAY['core'::text, 'style'::text])))",
-                "persona_bible_proposals_reason_check": "CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200)))",
-                "persona_bible_proposals_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'applied'::text, 'rejected'::text])))",
-                "persona_bible_proposals_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
-                "persona_bible_proposals_changes_check": "CHECK (((jsonb_typeof(changes) = 'object'::text) AND (changes <> '{}'::jsonb) AND (NOT (changes ? 'version'::text))))",
-                "persona_bible_proposals_decision_check": "CHECK ((((status = 'pending'::text) AND (decided_by IS NULL) AND (decided_at IS NULL) AND (applied_version IS NULL)) OR ((status = 'applied'::text) AND (decided_by IS NOT NULL) AND (decided_at IS NOT NULL) AND (applied_version IS NOT NULL) AND (applied_version > 0)) OR ((status = 'rejected'::text) AND (decided_by = 'owner'::text) AND (decided_at IS NOT NULL) AND (applied_version IS NULL))))",
-                "persona_bible_proposals_experiment_key": "UNIQUE (experiment_id)",
-                "persona_bible_proposals_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
-                "persona_bible_proposals_decided_by_check": "CHECK (((decided_by IS NULL) OR (decided_by = ANY (ARRAY['owner'::text, 'auto'::text]))))",
-                "persona_bible_proposals_experiment_id_fkey": "FOREIGN KEY (experiment_id) REFERENCES experiments(id) ON DELETE CASCADE",
-                "persona_bible_proposals_layer_matches_changes_check": "CHECK ((layer =\nCASE\n    WHEN (changes ?| ARRAY['summary'::text, 'backstory'::text, 'audience'::text, 'values'::text, 'avoid'::text]) THEN 'core'::text\n    ELSE 'style'::text\nEND))"
-            }
-        },
         "mcp_oauth_refresh_tokens": {
             "rls": true,
             "columns": [
@@ -3037,6 +2855,46 @@
                 "persona_default_accounts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
             }
         },
+        "persona_personality_import": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "bible",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "bible_updated_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_personality_import_pkey": "PRIMARY KEY (persona_id)"
+            }
+        },
         "post_metrics_daily_attempts": {
             "rls": true,
             "columns": [
@@ -3099,6 +2957,320 @@
             "constraints": {
                 "social_token_refresh_leases_pkey": "PRIMARY KEY (account_id)",
                 "social_token_refresh_leases_account_id_fkey": "FOREIGN KEY (account_id) REFERENCES social_accounts(id) ON DELETE CASCADE"
+            }
+        },
+        "persona_personality_versions": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "author",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "reason",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "evidence_post_ids",
+                    "type": "uuid[]",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "restored_from",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "write_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_personality_versions_pkey": "PRIMARY KEY (id)",
+                "persona_personality_versions_author_check": "CHECK ((author = ANY (ARRAY['owner'::text, 'agent'::text, 'migration'::text])))",
+                "persona_personality_versions_reason_check": "CHECK (((reason IS NULL) OR ((char_length(reason) >= 1) AND (char_length(reason) <= 200))))",
+                "persona_personality_versions_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "persona_personality_versions_version_check": "CHECK ((version > 0))",
+                "persona_personality_versions_evidence_check": "CHECK (((evidence_post_ids IS NULL) OR (((cardinality(evidence_post_ids) >= 1) AND (cardinality(evidence_post_ids) <= 20)) AND (array_position(evidence_post_ids, NULL::uuid) IS NULL))))",
+                "persona_personality_versions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "persona_personality_versions_persona_write_key": "UNIQUE (persona_id, write_id)",
+                "persona_personality_versions_persona_version_key": "UNIQUE (persona_id, version)",
+                "persona_personality_versions_restored_from_check": "CHECK (((restored_from IS NULL) OR ((restored_from > 0) AND (restored_from < version))))"
+            }
+        },
+        "persona_personality_proposals": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "experiment_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "changes",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "layer",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "status",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "reason",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "proposed_markdown",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "base_version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "decided_by",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "applied_version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "decided_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_personality_proposals_pkey": "PRIMARY KEY (id)",
+                "persona_personality_proposals_auto_check": "CHECK (((decided_by IS DISTINCT FROM 'auto'::text) OR (layer = 'style'::text)))",
+                "persona_personality_proposals_layer_check": "CHECK ((layer = ANY (ARRAY['core'::text, 'style'::text])))",
+                "persona_personality_proposals_reason_check": "CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 200)))",
+                "persona_personality_proposals_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'applied'::text, 'rejected'::text])))",
+                "persona_personality_proposals_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "persona_personality_proposals_changes_check": "CHECK (((jsonb_typeof(changes) = 'object'::text) AND (changes <> '{}'::jsonb) AND (NOT (changes ? 'version'::text))))",
+                "persona_personality_proposals_decision_check": "CHECK ((((status = 'pending'::text) AND (decided_by IS NULL) AND (decided_at IS NULL) AND (applied_version IS NULL)) OR ((status = 'applied'::text) AND (decided_by IS NOT NULL) AND (decided_at IS NOT NULL) AND (applied_version IS NOT NULL) AND (applied_version > 0)) OR ((status = 'rejected'::text) AND (decided_by = 'owner'::text) AND (decided_at IS NOT NULL) AND (applied_version IS NULL))))",
+                "persona_personality_proposals_experiment_key": "UNIQUE (experiment_id)",
+                "persona_personality_proposals_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "persona_personality_proposals_decided_by_check": "CHECK (((decided_by IS NULL) OR (decided_by = ANY (ARRAY['owner'::text, 'auto'::text]))))",
+                "persona_personality_proposals_base_version_check": "CHECK (((base_version IS NULL) OR (base_version > 0)))",
+                "persona_personality_proposals_experiment_id_fkey": "FOREIGN KEY (experiment_id) REFERENCES experiments(id) ON DELETE CASCADE"
+            }
+        },
+        "persona_identity_card_versions": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "card",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "author",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "restored_from",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_identity_card_versions_pkey": "PRIMARY KEY (id)",
+                "persona_identity_card_versions_card_check": "CHECK (((card IS NULL) OR (jsonb_typeof(card) = 'object'::text)))",
+                "persona_identity_card_versions_author_check": "CHECK ((author = ANY (ARRAY['owner'::text, 'agent'::text, 'migration'::text])))",
+                "persona_identity_card_versions_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "persona_identity_card_versions_version_check": "CHECK ((version > 0))",
+                "persona_identity_card_versions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "persona_identity_card_versions_persona_version_key": "UNIQUE (persona_id, version)",
+                "persona_identity_card_versions_restored_from_check": "CHECK (((restored_from IS NULL) OR ((restored_from > 0) AND (restored_from < version))))"
+            }
+        },
+        "persona_personality_import_versions": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "bible",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "author",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "reason",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "evidence_post_ids",
+                    "type": "uuid[]",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "restored_from",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_personality_import_versions_pkey": "PRIMARY KEY (persona_id, version)"
             }
         }
     }

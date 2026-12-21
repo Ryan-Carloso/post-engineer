@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { PersonaBible } from '@/lib/contracts/persona-bible';
+import type { PersonaPersonality } from '@/lib/contracts/persona-personality';
 import {
   PERSONALITY_MARKDOWN_MAX_BYTES,
   PERSONA_PERSONALITY_FIELD_ORDER,
-  diffPersonaBibleFields,
+  diffPersonaPersonalityFields,
   parsePersonaPersonalityMarkdown,
   renderPersonaPersonalityMarkdown,
 } from '@/lib/contracts/persona-personality-markdown';
 
-const FULL_BIBLE: PersonaBible = {
+const FULL_BIBLE: PersonaPersonality = {
   version: 1,
   summary: 'Ana teaches money without jargon',
   backstory: 'Former bank clerk who quit in 2020',
@@ -32,7 +32,7 @@ describe('renderPersonaPersonalityMarkdown', () => {
   });
 
   it('renders sections in field order with one blank line between blocks and one trailing newline', () => {
-    const bible: PersonaBible = { version: 1, tone: 'calm', summary: 'hi', values: ['a', 'b'] };
+    const bible: PersonaPersonality = { version: 1, tone: 'calm', summary: 'hi', values: ['a', 'b'] };
     expect(renderPersonaPersonalityMarkdown(bible)).toBe(
       '# Personality\n\n## Summary\n\nhi\n\n## Tone\n\ncalm\n\n## Values\n\n- a\n- b\n',
     );
@@ -73,7 +73,7 @@ describe('parsePersonaPersonalityMarkdown', () => {
   });
 
   it('round-trips a text value with an interior blank line', () => {
-    const bible: PersonaBible = { version: 1, summary: 'first paragraph\n\nsecond paragraph' };
+    const bible: PersonaPersonality = { version: 1, summary: 'first paragraph\n\nsecond paragraph' };
     expect(parsePersonaPersonalityMarkdown(renderPersonaPersonalityMarkdown(bible))).toEqual({
       ok: true,
       value: bible,
@@ -89,7 +89,7 @@ describe('parsePersonaPersonalityMarkdown', () => {
   });
 
   it('round-trips heading-like lines inside a text field', () => {
-    const bible: PersonaBible = {
+    const bible: PersonaPersonality = {
       version: 1,
       summary: 'intro\n## Tone\nmore\n### sneak\n# Personality\n\\## Tone\nend',
       tone: 'calm',
@@ -204,11 +204,11 @@ describe('parsePersonaPersonalityMarkdown', () => {
   });
 
   it('rejects markdown over the byte cap', () => {
-    expect(PERSONALITY_MARKDOWN_MAX_BYTES).toBe(16384);
+    expect(PERSONALITY_MARKDOWN_MAX_BYTES).toBe(65536);
     const oversized = `# Personality\n\n## Summary\n\n${'a'.repeat(PERSONALITY_MARKDOWN_MAX_BYTES)}`;
     expect(parsePersonaPersonalityMarkdown(oversized)).toEqual({
       ok: false,
-      error: 'markdown: at most 16384 bytes',
+      error: 'markdown: at most 65536 bytes',
     });
   });
 
@@ -216,7 +216,7 @@ describe('parsePersonaPersonalityMarkdown', () => {
     const oversized = `## Summary\n\n${'é'.repeat(PERSONALITY_MARKDOWN_MAX_BYTES / 2 + 1)}`;
     expect(parsePersonaPersonalityMarkdown(oversized)).toEqual({
       ok: false,
-      error: 'markdown: at most 16384 bytes',
+      error: 'markdown: at most 65536 bytes',
     });
   });
 
@@ -228,36 +228,36 @@ describe('parsePersonaPersonalityMarkdown', () => {
   });
 });
 
-describe('diffPersonaBibleFields', () => {
+describe('diffPersonaPersonalityFields', () => {
   it('returns no diffs between null and an empty bible', () => {
-    expect(diffPersonaBibleFields(null, { version: 1 })).toEqual([]);
-    expect(diffPersonaBibleFields({ version: 1 }, null)).toEqual([]);
-    expect(diffPersonaBibleFields(null, null)).toEqual([]);
+    expect(diffPersonaPersonalityFields(null, { version: 1 })).toEqual([]);
+    expect(diffPersonaPersonalityFields({ version: 1 }, null)).toEqual([]);
+    expect(diffPersonaPersonalityFields(null, null)).toEqual([]);
   });
 
   it('returns only changed fields in field order', () => {
-    const before: PersonaBible = { version: 1, summary: 'old', tone: 'calm', notes: 'keep' };
-    const after: PersonaBible = { version: 1, summary: 'new', tone: 'calm', notes: 'changed' };
-    expect(diffPersonaBibleFields(before, after)).toEqual([
+    const before: PersonaPersonality = { version: 1, summary: 'old', tone: 'calm', notes: 'keep' };
+    const after: PersonaPersonality = { version: 1, summary: 'new', tone: 'calm', notes: 'changed' };
+    expect(diffPersonaPersonalityFields(before, after)).toEqual([
       { field: 'summary', before: 'old', after: 'new' },
       { field: 'notes', before: 'keep', after: 'changed' },
     ]);
   });
 
   it('treats list order as significant', () => {
-    const before: PersonaBible = { version: 1, values: ['a', 'b'] };
-    const after: PersonaBible = { version: 1, values: ['b', 'a'] };
-    expect(diffPersonaBibleFields(before, after)).toEqual([
+    const before: PersonaPersonality = { version: 1, values: ['a', 'b'] };
+    const after: PersonaPersonality = { version: 1, values: ['b', 'a'] };
+    expect(diffPersonaPersonalityFields(before, after)).toEqual([
       { field: 'values', before: ['a', 'b'], after: ['b', 'a'] },
     ]);
-    expect(diffPersonaBibleFields(before, { version: 1, values: ['a', 'b'] })).toEqual([]);
+    expect(diffPersonaPersonalityFields(before, { version: 1, values: ['a', 'b'] })).toEqual([]);
   });
 
   it('uses null for the absent side of an added or removed field', () => {
-    expect(diffPersonaBibleFields(null, { version: 1, tone: 'calm' })).toEqual([
+    expect(diffPersonaPersonalityFields(null, { version: 1, tone: 'calm' })).toEqual([
       { field: 'tone', before: null, after: 'calm' },
     ]);
-    expect(diffPersonaBibleFields({ version: 1, values: ['a'] }, null)).toEqual([
+    expect(diffPersonaPersonalityFields({ version: 1, values: ['a'] }, null)).toEqual([
       { field: 'values', before: ['a'], after: null },
     ]);
   });

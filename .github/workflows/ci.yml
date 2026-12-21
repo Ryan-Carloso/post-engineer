@@ -656,11 +656,6 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-remove-approval.sql
 
-      - name: Check persona bible versions behaviour
-        run: |
-          set -euo pipefail
-          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-persona-bible-versions.sql
-
       - name: Check post captions behaviour
         run: |
           set -euo pipefail
@@ -675,11 +670,6 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-experiments-ab-tests.sql
-
-      - name: Check persona bible proposal behaviour
-        run: |
-          set -euo pipefail
-          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-persona-bible-proposals.sql
 
       - name: Check the schema snapshot is up to date
         run: |

@@ -103,8 +103,12 @@ function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?
     const builder: Record<string, unknown> = {
       select: vi.fn(() => builder),
       delete: vi.fn(() => builder),
+      insert: vi.fn(() => builder),
       in: vi.fn(() => builder),
       eq: vi.fn(() => builder),
+      order: vi.fn(() => builder),
+      limit: vi.fn(() => builder),
+      maybeSingle: vi.fn(async () => ({ data: null, error: null })),
       then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
     };
     return builder;

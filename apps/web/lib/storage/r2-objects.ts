@@ -13,6 +13,21 @@ class R2RequestError extends Error {
   }
 }
 
+export class R2PreconditionFailedError extends Error {
+  constructor(
+    readonly operation: string,
+    readonly status: number,
+  ) {
+    super(`R2 ${operation} failed: HTTP ${status}`);
+    this.name = 'R2PreconditionFailedError';
+  }
+}
+
+export interface R2TextObject {
+  text: string;
+  etag: string | null;
+}
+
 async function send(
   method: 'GET' | 'HEAD' | 'DELETE',
   key: string,
@@ -60,6 +75,58 @@ export async function getR2Object(key: string): Promise<Response | null> {
     throw new R2RequestError('download', response.status);
   }
   return response;
+}
+
+
+export async function getR2ObjectText(key: string): Promise<R2TextObject | null> {
+  const response = await getR2Object(key);
+  if (response === null) return null;
+  const etag = response.headers.get('etag');
+  const text = await response.text();
+  return { text, etag };
+}
+
+async function putR2ObjectWithCondition(
+  key: string,
+  body: Uint8Array,
+  contentType: string,
+  condition: { ifMatch?: string; ifNoneMatch?: string },
+): Promise<{ etag: string | null }> {
+  const { client, bucketUrl } = r2Config();
+  const headers: Record<string, string> = {
+    'Content-Type': contentType,
+    'Content-Length': String(body.byteLength),
+  };
+  if (condition.ifMatch !== undefined) headers['If-Match'] = condition.ifMatch;
+  if (condition.ifNoneMatch !== undefined) headers['If-None-Match'] = condition.ifNoneMatch;
+  const request = await client.sign(r2ObjectUrl(bucketUrl, key), {
+    method: 'PUT',
+    body: new Uint8Array(body),
+    headers,
+  });
+  const response = await fetch(request, { signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) });
+  if (response.status === 412) {
+    await response.body?.cancel();
+    throw new R2PreconditionFailedError('conditional upload', response.status);
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new R2RequestError('upload', response.status);
+  }
+  return { etag: response.headers.get('etag') };
+}
+
+export async function putR2ObjectIfAbsent(key: string, body: Uint8Array, contentType: string): Promise<{ etag: string | null }> {
+  return putR2ObjectWithCondition(key, body, contentType, { ifNoneMatch: '*' });
+}
+
+export async function putR2ObjectIfMatch(
+  key: string,
+  body: Uint8Array,
+  contentType: string,
+  etag: string | null,
+): Promise<{ etag: string | null }> {
+  return putR2ObjectWithCondition(key, body, contentType, etag === null ? { ifNoneMatch: '*' } : { ifMatch: etag });
 }
 
 export async function putR2Object(key: string, body: Uint8Array, contentType: string): Promise<void> {

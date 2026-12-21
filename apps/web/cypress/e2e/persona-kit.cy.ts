@@ -24,7 +24,7 @@ function mockKit(): void {
   });
   cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } } });
   cy.intercept('GET', '/api/persona/identity-card*', { statusCode: 200, body: { success: true, identityCard: null } });
-  cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: { version: 1, summary: 'Coach de corrida' }, bibleUpdatedAt: '2026-12-01T10:00:00.000Z' } });
+  cy.intercept('GET', '/api/persona/personality*', { statusCode: 200, body: { success: true, personalityMarkdown: '# Personality\n\n## Summary\n\nCoach de corrida\n', personalityUpdatedAt: '2026-12-01T10:00:00.000Z', version: 1 } });
   cy.intercept('GET', '/api/persona/memory*', { statusCode: 200, body: { success: true, memories: [], total: 0 } });
   cy.intercept('GET', '/api/persona/pipeline*', { statusCode: 404, body: { success: false } });
   cy.intercept('GET', '/api/prompts*', { statusCode: 200, body: { success: true, prompts: [] } });
@@ -61,7 +61,7 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
       });
       card('personalidade').click();
-      cy.get('[data-testid="persona-bible-markdown"]').should('have.value', '# Personality\n\n## Summary\n\nCoach de corrida\n');
+      cy.get('[data-testid="persona-personality-markdown"]').should('have.value', '# Personality\n\n## Summary\n\nCoach de corrida\n');
       cy.get('[data-testid="persona-kit"] header a').click();
       cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
       card('prompts').click();

@@ -1023,7 +1023,7 @@
       "args": {
         "action": "set",
         "persona": "11111111-1111-4111-8111-111111111111",
-        "markdown": "# Personality\n\n## Summary\n\nAna, 29, ex-bancária que ensina finanças sem jargão.\n\n## Catchphrases\n\n- dinheiro parado é dinheiro triste\n",
+        "markdown": "# Personality\n\n## Summary\n\nAna, 29, ex-banc\u00e1ria que ensina finan\u00e7as sem jarg\u00e3o.\n\n## Catchphrases\n\n- dinheiro parado \u00e9 dinheiro triste\n",
         "reason": "Owner asked for a warmer tone"
       }
     }
@@ -1034,9 +1034,7 @@
         "action": "propose",
         "persona": "11111111-1111-4111-8111-111111111111",
         "experimentId": "33333333-3333-4333-8333-333333333333",
-        "changes": {
-          "tone": "Curious, opens with a question"
-        }
+        "markdown": "# Personality\n\n## Tone\n\nCurious, opens with a question\n"
       }
     }
   ],
@@ -1064,7 +1062,7 @@
         "action": "add",
         "persona": "11111111-1111-4111-8111-111111111111",
         "kind": "learning",
-        "content": "Hooks com número no início tiveram o dobro de views.",
+        "content": "Hooks com n\u00famero no in\u00edcio tiveram o dobro de views.",
         "source": "claude-code",
         "pinned": true
       }

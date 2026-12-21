@@ -56,7 +56,7 @@ function mockEditPage(state: MemoryState): void {
   });
   cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } } });
   cy.intercept('GET', '/api/persona/identity-card*', { statusCode: 200, body: { success: true, identityCard: null } });
-  cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: null, bibleUpdatedAt: null } });
+  cy.intercept('GET', '/api/persona/personality*', { statusCode: 200, body: { success: true, personalityMarkdown: '# Personality\n', personalityUpdatedAt: null, version: null } });
   cy.intercept('GET', '/api/persona/memory*', (request) => {
     request.reply({ statusCode: 200, body: { success: true, memories: sorted(state.memories), total: state.memories.length } });
   }).as('listMemories');

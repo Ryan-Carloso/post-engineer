@@ -41,7 +41,7 @@ import { postComposerStrings as postComposerStringsEn } from './locales/en/post-
 import { onboardingStrings as onboardingStringsEn } from './locales/en/onboarding';
 import { userPromptsStrings as userPromptsStringsEn } from './locales/en/user-prompts';
 import { personaIdentityCardStrings as personaIdentityCardStringsEn } from './locales/en/persona-identity-card';
-import { personaBibleStrings as personaBibleStringsEn } from './locales/en/persona-bible';
+import { personaPersonalityStrings as personaPersonalityStringsEn } from './locales/en/persona-personality';
 import { personaMemoryStrings as personaMemoryStringsEn } from './locales/en/persona-memory';
 import { personaPipelineStrings as personaPipelineStringsEn } from './locales/en/persona-pipeline';
 import { personaKitStrings as personaKitStringsEn } from './locales/en/persona-kit';
@@ -91,7 +91,7 @@ import { postComposerStrings as postComposerStringsPt } from './locales/pt/post-
 import { onboardingStrings as onboardingStringsPt } from './locales/pt/onboarding';
 import { userPromptsStrings as userPromptsStringsPt } from './locales/pt/user-prompts';
 import { personaIdentityCardStrings as personaIdentityCardStringsPt } from './locales/pt/persona-identity-card';
-import { personaBibleStrings as personaBibleStringsPt } from './locales/pt/persona-bible';
+import { personaPersonalityStrings as personaPersonalityStringsPt } from './locales/pt/persona-personality';
 import { personaMemoryStrings as personaMemoryStringsPt } from './locales/pt/persona-memory';
 import { personaPipelineStrings as personaPipelineStringsPt } from './locales/pt/persona-pipeline';
 import { personaKitStrings as personaKitStringsPt } from './locales/pt/persona-kit';
@@ -126,7 +126,7 @@ export const ptDictionary = {
   onboarding: onboardingStringsPt.onboarding,
   userPrompts: userPromptsStringsPt.userPrompts,
   identityCard: personaIdentityCardStringsPt.identityCard,
-  personaBible: personaBibleStringsPt.personaBible,
+  personaPersonality: personaPersonalityStringsPt.personaPersonality,
   personaMemory: personaMemoryStringsPt.personaMemory,
   personaPipeline: personaPipelineStringsPt.personaPipeline,
   personaKit: personaKitStringsPt.personaKit,
@@ -161,7 +161,7 @@ export const enDictionary = {
   onboarding: onboardingStringsEn.onboarding,
   userPrompts: userPromptsStringsEn.userPrompts,
   identityCard: personaIdentityCardStringsEn.identityCard,
-  personaBible: personaBibleStringsEn.personaBible,
+  personaPersonality: personaPersonalityStringsEn.personaPersonality,
   personaMemory: personaMemoryStringsEn.personaMemory,
   personaPipeline: personaPipelineStringsEn.personaPipeline,
   personaKit: personaKitStringsEn.personaKit,

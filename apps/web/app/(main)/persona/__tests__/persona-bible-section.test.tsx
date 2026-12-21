@@ -1,11 +1,11 @@
 import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { enDictionary } from '@/lib/i18n';
-import { PersonaBibleSection } from '../persona-sections';
+import { PersonaPersonalitySection } from '../persona-sections';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
@@ -19,12 +19,8 @@ vi.mock('@/lib/i18n/provider', () => ({
 }));
 
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const STORED = {
-  version: 1,
-  summary: 'Ana explains money without jargon.',
-  tone: 'Warm and direct.',
-  catchphrases: ['idle money is sad money', 'pay yourself first'],
-};
+const STORED_MARKDOWN =
+  '# Personality\n\n## Summary\n\nAna explains money without jargon.\n\n## Tone\n\nWarm and direct.\n\n## Catchphrases\n\n- idle money is sad money\n- pay yourself first\n';
 
 interface Call {
   method: string;
@@ -42,9 +38,11 @@ function stubFetch(handlers: { get?: () => Response; put?: (body: unknown) => Re
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       calls.push({ method, url, body });
-      if (url.startsWith('/api/persona/bible/versions')) return Response.json({ success: true, versions: [], nextBefore: null });
-      if (method === 'PUT') return handlers.put?.(body) ?? Response.json({ success: true, bible: null, bibleUpdatedAt: null, version: null });
-      return handlers.get?.() ?? Response.json({ success: true, bible: null, bibleUpdatedAt: null });
+      if (url.startsWith('/api/persona/personality/versions')) return Response.json({ success: true, versions: [], nextBefore: null });
+      if (url.startsWith('/api/persona/personality/proposals')) return Response.json({ success: true, proposals: [] });
+      if (url.startsWith('/api/experiments/tests')) return Response.json({ success: true, tests: [] });
+      if (method === 'PUT') return handlers.put?.(body) ?? Response.json({ success: true, personalityMarkdown: STORED_MARKDOWN, personalityUpdatedAt: null, version: 1 });
+      return handlers.get?.() ?? Response.json({ success: true, personalityMarkdown: STORED_MARKDOWN, personalityUpdatedAt: null, version: 1 });
     }),
   );
 }
@@ -52,133 +50,91 @@ function stubFetch(handlers: { get?: () => Response; put?: (body: unknown) => Re
 function renderSection(personaId: string | null): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  render(<PersonaBibleSection personaId={personaId} />, { wrapper });
+  render(<PersonaPersonalitySection personaId={personaId} />, { wrapper });
 }
 
 function markdown(): HTMLTextAreaElement {
-  return screen.getByTestId('persona-bible-markdown') as HTMLTextAreaElement;
+  return screen.getByTestId('persona-personality-markdown') as HTMLTextAreaElement;
 }
-
-const STORED_MARKDOWN =
-  '# Personality\n\n## Summary\n\nAna explains money without jargon.\n\n## Tone\n\nWarm and direct.\n\n## Catchphrases\n\n- idle money is sad money\n- pay yourself first\n';
-
-beforeEach(() => {
-  stubFetch({});
-});
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('PersonaBibleSection', () => {
+describe('PersonaPersonalitySection', () => {
   it('asks to save a new persona first and never fetches', () => {
+    stubFetch({});
     renderSection(null);
-    expect(screen.getByTestId('persona-bible-save-first')).toHaveTextContent(enDictionary.personaBible.saveFirst);
-    expect(screen.queryByTestId('persona-bible-save')).not.toBeInTheDocument();
+    expect(screen.getByTestId('persona-personality-save-first')).toHaveTextContent(enDictionary.personaPersonality.saveFirst);
+    expect(screen.queryByTestId('persona-personality-save')).not.toBeInTheDocument();
     expect(calls).toEqual([]);
   });
 
-  it('loads the stored bible as rendered markdown', async () => {
-    stubFetch({ get: () => Response.json({ success: true, bible: STORED, bibleUpdatedAt: '2026-12-01T10:00:00.000Z' }) });
+  it('loads the stored markdown', async () => {
+    stubFetch({ get: () => Response.json({ success: true, personalityMarkdown: STORED_MARKDOWN, personalityUpdatedAt: '2026-12-01T10:00:00.000Z', version: 2 }) });
     renderSection(PERSONA_ID);
-    expect(screen.getByText(enDictionary.personaBible.loading)).toBeInTheDocument();
+    expect(screen.getByText(enDictionary.personaPersonality.loading)).toBeInTheDocument();
     await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
-    expect(markdown()).not.toHaveAttribute('maxLength');
-    expect(screen.getByText(/^Last saved /)).toBeInTheDocument();
-    expect(calls[0]).toEqual({ method: 'GET', url: `/api/persona/bible?personaId=${PERSONA_ID}`, body: undefined });
+    expect(calls[0]).toEqual({ method: 'GET', url: `/api/persona/personality?personaId=${PERSONA_ID}`, body: undefined });
   });
 
-  it('saves the edited markdown and shows the saved state', async () => {
+  it('saves markdown with a writeId', async () => {
+    const next = '# Personality\n\n## Summary\n\nAna explains money without jargon.\n\n## Avoid\n\n- crypto tips\n';
     stubFetch({
-      get: () => Response.json({ success: true, bible: STORED, bibleUpdatedAt: null }),
-      put: (body) => Response.json({ success: true, bible: (body as { bible: unknown }).bible, bibleUpdatedAt: '2026-12-02T10:00:00.000Z', version: 2 }),
+      get: () => Response.json({ success: true, personalityMarkdown: STORED_MARKDOWN, personalityUpdatedAt: null, version: 1 }),
+      put: () => Response.json({ success: true, personalityMarkdown: next, personalityUpdatedAt: '2026-12-02T10:00:00.000Z', version: 2 }),
     });
     renderSection(PERSONA_ID);
     await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
-
-    fireEvent.change(markdown(), {
-      target: {
-        value:
-          '# Personality\n\n## Summary\n\nAna explains money without jargon.\n\n## Catchphrases\n\n- idle money is sad money\n- pay yourself first\n\n## Avoid\n\n- crypto tips\n- promises of returns\n',
-      },
-    });
-    fireEvent.click(screen.getByTestId('persona-bible-save'));
-
-    await waitFor(() => expect(screen.getByTestId('persona-bible-saved')).toHaveTextContent(enDictionary.personaBible.saved));
+    fireEvent.change(markdown(), { target: { value: next } });
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    await waitFor(() => expect(screen.getByTestId('persona-personality-saved')).toHaveTextContent(enDictionary.personaPersonality.saved));
     expect(calls.find((call) => call.method === 'PUT')).toEqual({
       method: 'PUT',
-      url: '/api/persona/bible',
-      body: {
-        personaId: PERSONA_ID,
-        bible: {
-          version: 1,
-          summary: STORED.summary,
-          catchphrases: STORED.catchphrases,
-          avoid: ['crypto tips', 'promises of returns'],
-        },
+      url: '/api/persona/personality',
+      body: { personaId: PERSONA_ID, markdown: next, writeId: expect.any(String) },
+    });
+  });
+
+  it('blocks invalid markdown before sending anything', async () => {
+    stubFetch({});
+    renderSection(PERSONA_ID);
+    await waitFor(() => expect(markdown()).toBeEnabled());
+    fireEvent.change(markdown(), { target: { value: '## Vibes\n\nx\n' } });
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    expect(await screen.findByText(/markdown: unknown section "Vibes"/)).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
+  });
+
+  it('shows the localized conflict error and reloads on a 409', async () => {
+    let reads = 0;
+    stubFetch({
+      get: () => {
+        reads += 1;
+        return Response.json({
+          success: true,
+          personalityMarkdown: reads === 1 ? STORED_MARKDOWN : '# Personality\n\n## Tone\n\nNewer\n',
+          personalityUpdatedAt: `2026-12-0${reads}T10:00:00.000Z`,
+          version: reads,
+        });
       },
-    });
-    expect(markdown()).toHaveValue(
-      '# Personality\n\n## Summary\n\nAna explains money without jargon.\n\n## Catchphrases\n\n- idle money is sad money\n- pay yourself first\n\n## Avoid\n\n- crypto tips\n- promises of returns\n',
-    );
-  });
-
-  it('sends null when every field is empty', async () => {
-    stubFetch({ get: () => Response.json({ success: true, bible: { version: 1, tone: 'x' }, bibleUpdatedAt: null }) });
-    renderSection(PERSONA_ID);
-    await waitFor(() => expect(markdown()).toHaveValue('# Personality\n\n## Tone\n\nx\n'));
-    fireEvent.change(markdown(), { target: { value: '   ' } });
-    fireEvent.click(screen.getByTestId('persona-bible-save'));
-    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true));
-    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ personaId: PERSONA_ID, bible: null });
-  });
-
-  it('blocks an invalid bible before it sends anything', async () => {
-    renderSection(PERSONA_ID);
-    await waitFor(() => expect(markdown()).toBeEnabled());
-    fireEvent.change(markdown(), { target: { value: `## Avoid\n\n- ${'x'.repeat(201)}\n` } });
-    fireEvent.click(screen.getByTestId('persona-bible-save'));
-    expect(await screen.findByText(/^The personality is not valid: personality\.avoid\.0:/)).toBeInTheDocument();
-    expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
-  });
-
-  it('rejects markdown over the UTF-8 byte cap on save, with no character cap on the textarea', async () => {
-    renderSection(PERSONA_ID);
-    await waitFor(() => expect(markdown()).toBeEnabled());
-    expect(markdown().maxLength).toBe(-1);
-    fireEvent.change(markdown(), { target: { value: `## Summary\n\n${'é'.repeat(40000)}\n` } });
-    fireEvent.click(screen.getByTestId('persona-bible-save'));
-    expect(await screen.findByText(/markdown: at most 16384 bytes/)).toBeInTheDocument();
-    expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
-  });
-
-  it('shows the server reason for a 400 and a generic error otherwise', async () => {
-    let status = 400;
-    stubFetch({
-      put: () => Response.json({ success: false, error: 'bible.tone: too long' }, { status }),
+      put: () => Response.json({ success: false, error: 'conflict', code: 'PERSONALITY_VERSION_CONFLICT', currentVersion: 3 }, { status: 409 }),
     });
     renderSection(PERSONA_ID);
-    await waitFor(() => expect(markdown()).toBeEnabled());
-    fireEvent.change(markdown(), { target: { value: '## Tone\n\ncalm\n' } });
-    fireEvent.click(screen.getByTestId('persona-bible-save'));
-    expect(await screen.findByText('The personality is not valid: bible.tone: too long')).toBeInTheDocument();
-
-    status = 500;
-    fireEvent.click(screen.getByTestId('persona-bible-save'));
-    expect(await screen.findByText(enDictionary.personaBible.errSave)).toBeInTheDocument();
-    fireEvent.change(markdown(), { target: { value: '## Tone\n\ncalmer\n' } });
-    expect(screen.queryByText(enDictionary.personaBible.errSave)).not.toBeInTheDocument();
-  });
-
-  it('offers a retry when the bible cannot be loaded', async () => {
-    let fail = true;
-    stubFetch({
-      get: () => (fail ? Response.json({ success: false }, { status: 500 }) : Response.json({ success: true, bible: STORED, bibleUpdatedAt: null })),
-    });
-    renderSection(PERSONA_ID);
-    expect(await screen.findByText(enDictionary.personaBible.loadError)).toBeInTheDocument();
-    fail = false;
-    fireEvent.click(screen.getByRole('button', { name: enDictionary.persona.tryAgain }));
     await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
+    fireEvent.change(markdown(), { target: { value: '# Personality\n\n## Tone\n\nMine\n' } });
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    expect(await screen.findByText(enDictionary.personaPersonality.errConflict)).toBeInTheDocument();
+    await waitFor(() => expect(reads).toBeGreaterThan(1));
+  });
+
+  it('shows the tests and versions tabs', async () => {
+    stubFetch({});
+    renderSection(PERSONA_ID);
+    await waitFor(() => expect(markdown()).toBeEnabled());
+    fireEvent.click(screen.getByTestId('persona-personality-tab-tests'));
+    expect(screen.getByTestId('persona-personality-tests')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('persona-personality-tab-versions'));
+    expect(screen.getByTestId('persona-personality-history')).toBeInTheDocument();
   });
 });

@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PERSONA_BIBLE_FIELD_LAYERS,
-  PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE,
-  PERSONA_BIBLE_LIST_FIELDS,
-  PERSONA_BIBLE_TEXT_FIELDS,
-  ListPersonaBibleProposalsResponseSchema,
-  PersonaBibleChangesSchema,
-  PersonaBibleProposalResponseSchema,
-  ProposePersonaBibleBodySchema,
-  proposePersonaBibleChange,
-  applyBibleChanges,
-  bibleChangesLayer,
-  changedBibleFields,
+  PERSONA_PERSONALITY_FIELD_LAYERS,
+  PERSONA_PERSONALITY_FIELDS_BY_TEST_VARIABLE,
+  PERSONA_PERSONALITY_LIST_FIELDS,
+  PERSONA_PERSONALITY_TEXT_FIELDS,
+  ListPersonaPersonalityProposalsResponseSchema,
+  PersonaPersonalityChangesSchema,
+  PersonaPersonalityProposalResponseSchema,
+  ProposePersonaPersonalityBodySchema,
+  proposePersonaPersonalityChange,
+  applyPersonalityChanges,
+  personalityChangesLayer,
+  changedPersonalityFields,
   proposalAutoApplies,
   proposalBoundsError,
-  type PersonaBible,
-} from '@/lib/contracts/persona-bible';
+  type PersonaPersonality,
+} from '@/lib/contracts/persona-personality';
 
-const BIBLE: PersonaBible = {
+const BIBLE: PersonaPersonality = {
   version: 1,
   summary: 'Ana teaches money without jargon',
   tone: 'calm',
@@ -27,23 +27,23 @@ const BIBLE: PersonaBible = {
 
 describe('bible layers', () => {
   it('gives every bible field exactly one layer, identity fields in core', () => {
-    expect(Object.keys(PERSONA_BIBLE_FIELD_LAYERS).sort()).toEqual([...PERSONA_BIBLE_TEXT_FIELDS, ...PERSONA_BIBLE_LIST_FIELDS].sort());
-    for (const field of ['summary', 'backstory', 'audience', 'values', 'avoid'] as const) expect(PERSONA_BIBLE_FIELD_LAYERS[field]).toBe('core');
-    for (const field of ['tone', 'notes', 'catchphrases', 'pillars', 'exampleHooks'] as const) expect(PERSONA_BIBLE_FIELD_LAYERS[field]).toBe('style');
+    expect(Object.keys(PERSONA_PERSONALITY_FIELD_LAYERS).sort()).toEqual([...PERSONA_PERSONALITY_TEXT_FIELDS, ...PERSONA_PERSONALITY_LIST_FIELDS].sort());
+    for (const field of ['summary', 'backstory', 'audience', 'values', 'avoid'] as const) expect(PERSONA_PERSONALITY_FIELD_LAYERS[field]).toBe('core');
+    for (const field of ['tone', 'notes', 'catchphrases', 'pillars', 'exampleHooks'] as const) expect(PERSONA_PERSONALITY_FIELD_LAYERS[field]).toBe('style');
   });
 
   it('derives core when any changed field is core, style otherwise', () => {
-    expect(bibleChangesLayer({ tone: 'warm' })).toBe('style');
-    expect(bibleChangesLayer({ tone: 'warm', avoid: ['politics'] })).toBe('core');
-    expect(changedBibleFields({ pillars: null, tone: 'warm' })).toEqual(['tone', 'pillars']);
+    expect(personalityChangesLayer({ tone: 'warm' })).toBe('style');
+    expect(personalityChangesLayer({ tone: 'warm', avoid: ['politics'] })).toBe('core');
+    expect(changedPersonalityFields({ pillars: null, tone: 'warm' })).toEqual(['tone', 'pillars']);
   });
 });
 
 describe('proposalAutoApplies', () => {
   it('maps each test variable to the style list fields it may back', () => {
-    expect(PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE).toEqual({ hook: ['exampleHooks', 'catchphrases'], title: ['exampleHooks', 'pillars'], thumbnail: [] });
-    for (const fields of Object.values(PERSONA_BIBLE_FIELDS_BY_TEST_VARIABLE)) {
-      for (const field of fields) expect(PERSONA_BIBLE_FIELD_LAYERS[field]).toBe('style');
+    expect(PERSONA_PERSONALITY_FIELDS_BY_TEST_VARIABLE).toEqual({ hook: ['exampleHooks', 'catchphrases'], title: ['exampleHooks', 'pillars'], thumbnail: [] });
+    for (const fields of Object.values(PERSONA_PERSONALITY_FIELDS_BY_TEST_VARIABLE)) {
+      for (const field of fields) expect(PERSONA_PERSONALITY_FIELD_LAYERS[field]).toBe('style');
     }
   });
 
@@ -59,32 +59,32 @@ describe('proposalAutoApplies', () => {
   });
 });
 
-describe('PersonaBibleChangesSchema', () => {
+describe('PersonaPersonalityChangesSchema', () => {
   it('takes one or two known fields with bible values or null', () => {
-    expect(PersonaBibleChangesSchema.safeParse({ tone: 'warm' }).success).toBe(true);
-    expect(PersonaBibleChangesSchema.safeParse({ tone: null, notes: 'x' }).success).toBe(true);
+    expect(PersonaPersonalityChangesSchema.safeParse({ tone: 'warm' }).success).toBe(true);
+    expect(PersonaPersonalityChangesSchema.safeParse({ tone: null, notes: 'x' }).success).toBe(true);
   });
 
   it('refuses no field, three fields, the version, an unknown field and a bad value', () => {
-    expect(PersonaBibleChangesSchema.safeParse({}).success).toBe(false);
-    expect(PersonaBibleChangesSchema.safeParse({ tone: 'a', notes: 'b', pillars: ['c'] }).success).toBe(false);
-    expect(PersonaBibleChangesSchema.safeParse({ version: 1 }).success).toBe(false);
-    expect(PersonaBibleChangesSchema.safeParse({ mood: 'x' }).success).toBe(false);
-    expect(PersonaBibleChangesSchema.safeParse({ catchphrases: [] }).success).toBe(false);
-    expect(PersonaBibleChangesSchema.safeParse({ tone: 'line\u0000' }).success).toBe(false);
+    expect(PersonaPersonalityChangesSchema.safeParse({}).success).toBe(false);
+    expect(PersonaPersonalityChangesSchema.safeParse({ tone: 'a', notes: 'b', pillars: ['c'] }).success).toBe(false);
+    expect(PersonaPersonalityChangesSchema.safeParse({ version: 1 }).success).toBe(false);
+    expect(PersonaPersonalityChangesSchema.safeParse({ mood: 'x' }).success).toBe(false);
+    expect(PersonaPersonalityChangesSchema.safeParse({ catchphrases: [] }).success).toBe(false);
+    expect(PersonaPersonalityChangesSchema.safeParse({ tone: 'line\u0000' }).success).toBe(false);
   });
 
   it('needs a UUID test id in the propose body', () => {
-    expect(ProposePersonaBibleBodySchema.safeParse({ personaId: 'p', experimentId: 'x', changes: { tone: 'warm' } }).success).toBe(false);
+    expect(ProposePersonaPersonalityBodySchema.safeParse({ personaId: 'p', experimentId: 'x', markdown: '# Personality\n' }).success).toBe(false);
     expect(
-      ProposePersonaBibleBodySchema.safeParse({ personaId: 'p', experimentId: '33333333-3333-4333-8333-333333333333', changes: { tone: 'warm' } }).success,
+      ProposePersonaPersonalityBodySchema.safeParse({ personaId: 'p', experimentId: '33333333-3333-4333-8333-333333333333', markdown: '# Personality\n' }).success,
     ).toBe(true);
   });
 });
 
-describe('applyBibleChanges', () => {
+describe('applyPersonalityChanges', () => {
   it('replaces the named fields, removes the nulled ones and keeps the rest', () => {
-    expect(applyBibleChanges(BIBLE, { tone: 'warm', pillars: null })).toEqual({
+    expect(applyPersonalityChanges(BIBLE, { tone: 'warm', pillars: null })).toEqual({
       version: 1,
       summary: 'Ana teaches money without jargon',
       tone: 'warm',
@@ -93,7 +93,7 @@ describe('applyBibleChanges', () => {
   });
 
   it('starts a new bible when the persona has none', () => {
-    expect(applyBibleChanges(null, { tone: 'warm' })).toEqual({ version: 1, tone: 'warm' });
+    expect(applyPersonalityChanges(null, { tone: 'warm' })).toEqual({ version: 1, tone: 'warm' });
   });
 });
 
@@ -112,18 +112,18 @@ describe('proposalBoundsError', () => {
   it('adds at most one catchphrase and keeps a short catchphrase list', () => {
     expect(proposalBoundsError(BIBLE, { catchphrases: ['bora', 'sem drama', 'partiu'] })).toBeNull();
     expect(proposalBoundsError(BIBLE, { catchphrases: ['bora', 'sem drama', 'partiu', 'fechou'] })).toContain('at most 1 catchphrase');
-    const crowded: PersonaBible = { ...BIBLE, catchphrases: ['a', 'b', 'c', 'd', 'e', 'f'] };
+    const crowded: PersonaPersonality = { ...BIBLE, catchphrases: ['a', 'b', 'c', 'd', 'e', 'f'] };
     expect(proposalBoundsError(crowded, { catchphrases: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] })).toContain('keeps at most 6 catchphrases');
     expect(proposalBoundsError(crowded, { catchphrases: ['a', 'b', 'c', 'd', 'e'] })).toBeNull();
   });
 
   it('refuses a proposal that nulls the last bible field', () => {
-    expect(proposalBoundsError({ version: 1, tone: 'calm' }, { tone: null })).toContain('cannot clear the whole bible');
-    expect(proposalBoundsError(null, { tone: null })).toContain('cannot clear the whole bible');
+    expect(proposalBoundsError({ version: 1, tone: 'calm' }, { tone: null })).toContain('cannot clear the whole personality');
+    expect(proposalBoundsError(null, { tone: null })).toContain('cannot clear the whole personality');
   });
 
-  it('returns a message instead of throwing when the merged bible would be invalid', () => {
-    expect(proposalBoundsError(BIBLE, { pillars: [] })).toContain('merged bible would be invalid');
+  it('returns a message instead of throwing when the merged personality would be invalid', () => {
+    expect(proposalBoundsError(BIBLE, { pillars: [] })).toContain('merged personality would be invalid');
   });
 
   it('compares items without case', () => {
@@ -160,9 +160,9 @@ const PROPOSAL = {
 
 describe('proposal response schemas', () => {
   it('parses one proposal and a list of proposals', () => {
-    expect(PersonaBibleProposalResponseSchema.parse({ success: true, proposal: PROPOSAL }).proposal).toEqual(PROPOSAL);
-    expect(ListPersonaBibleProposalsResponseSchema.parse({ success: true, proposals: [PROPOSAL] }).proposals).toEqual([PROPOSAL]);
-    expect(ListPersonaBibleProposalsResponseSchema.parse({ success: true, proposals: [] }).proposals).toEqual([]);
+    expect(PersonaPersonalityProposalResponseSchema.parse({ success: true, proposal: PROPOSAL }).proposal).toEqual(PROPOSAL);
+    expect(ListPersonaPersonalityProposalsResponseSchema.parse({ success: true, proposals: [PROPOSAL] }).proposals).toEqual([PROPOSAL]);
+    expect(ListPersonaPersonalityProposalsResponseSchema.parse({ success: true, proposals: [] }).proposals).toEqual([]);
   });
 
   it('refuses a proposal with an unknown layer, status, decider, field or test label', () => {
@@ -175,16 +175,16 @@ describe('proposal response schemas', () => {
       { ...PROPOSAL, appliedVersion: 0 },
     ];
     for (const proposal of broken) {
-      expect(PersonaBibleProposalResponseSchema.safeParse({ success: true, proposal }).success).toBe(false);
+      expect(PersonaPersonalityProposalResponseSchema.safeParse({ success: true, proposal }).success).toBe(false);
     }
-    expect(PersonaBibleProposalResponseSchema.safeParse({ success: false, proposal: PROPOSAL }).success).toBe(false);
+    expect(PersonaPersonalityProposalResponseSchema.safeParse({ success: false, proposal: PROPOSAL }).success).toBe(false);
   });
 
   it('pins the propose endpoint to its route, body and response', () => {
-    expect(proposePersonaBibleChange.method).toBe('POST');
-    expect(proposePersonaBibleChange.path).toBe('/api/persona/bible/proposals');
-    expect(proposePersonaBibleChange.body).toBe(ProposePersonaBibleBodySchema);
-    expect(proposePersonaBibleChange.response).toBe(PersonaBibleProposalResponseSchema);
+    expect(proposePersonaPersonalityChange.method).toBe('POST');
+    expect(proposePersonaPersonalityChange.path).toBe('/api/persona/personality/proposals');
+    expect(proposePersonaPersonalityChange.body).toBe(ProposePersonaPersonalityBodySchema);
+    expect(proposePersonaPersonalityChange.response).toBe(PersonaPersonalityProposalResponseSchema);
   });
 });
 
@@ -196,12 +196,12 @@ describe('proposal bounds and merging edges', () => {
   });
 
   it('lets a catchphrase removal keep a long list and a text removal pass', () => {
-    const crowded: PersonaBible = { ...BIBLE, catchphrases: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] };
+    const crowded: PersonaPersonality = { ...BIBLE, catchphrases: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] };
     expect(proposalBoundsError(crowded, { catchphrases: ['a', 'b', 'c', 'd', 'e', 'f'] })).toBeNull();
     expect(proposalBoundsError(BIBLE, { tone: null })).toBeNull();
   });
 
   it('throws when the merged bible no longer validates', () => {
-    expect(() => applyBibleChanges(BIBLE, { pillars: [] })).toThrow('merged bible failed validation');
+    expect(() => applyPersonalityChanges(BIBLE, { pillars: [] })).toThrow('merged personality failed validation');
   });
 });

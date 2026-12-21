@@ -50,7 +50,7 @@ function mockPersona(options: { failSave: boolean }): void {
   });
   cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: EMPTY_ACCOUNTS } });
   cy.intercept('GET', '/api/persona/identity-card*', { statusCode: 200, body: { success: true, identityCard: null } });
-  cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: null, bibleUpdatedAt: null } });
+  cy.intercept('GET', '/api/persona/personality*', { statusCode: 200, body: { success: true, personalityMarkdown: '# Personality\n', personalityUpdatedAt: null, version: null } });
   cy.intercept('GET', '/api/persona/pipeline*', {
     statusCode: 200,
     body: {

@@ -78,7 +78,7 @@ export function personaMemoryOperationSchemas({ success, object, str }) {
   );
   const personalityMarkdown = {
     type: 'string',
-    description: 'The rendered personality markdown (see GET /api/persona/bible); "# Personality" alone when none is saved.',
+    description: 'The rendered personality markdown (see GET /api/persona/personality); "# Personality" alone when none is saved.',
   };
   return {
     'GET /api/persona/context': {

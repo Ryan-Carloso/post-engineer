@@ -61,7 +61,7 @@
     "GET /api/linkedin-auth/start": {
       "kind": "oauth-redirect"
     },
-    "GET /api/persona/bible/proposals": {
+    "GET /api/persona/personality/proposals": {
       "kind": "bearer-rejected"
     },
     "GET /api/pinterest-auth/callback": {
@@ -112,13 +112,13 @@
     "POST /api/wordpress-connect": {
       "kind": "web-only"
     },
-    "POST /api/persona/bible/proposals/[id]/approve": {
+    "POST /api/persona/personality/proposals/[id]/approve": {
       "kind": "bearer-rejected"
     },
-    "POST /api/persona/bible/proposals/[id]/reject": {
+    "POST /api/persona/personality/proposals/[id]/reject": {
       "kind": "bearer-rejected"
     },
-    "POST /api/persona/bible/rollback": {
+    "POST /api/persona/personality/rollback": {
       "kind": "bearer-rejected"
     },
     "POST /api/rumble-connect": {
@@ -126,9 +126,6 @@
     },
     "POST /api/telegram-connect": {
       "kind": "web-only"
-    },
-    "POST /api/live/pairing/exchange": {
-      "kind": "pairing-code"
     },
     "GET /api/tumblr-connect/start": {
       "kind": "oauth-redirect"
@@ -142,13 +139,16 @@
     "POST /api/tumblr-connect/select": {
       "kind": "web-only"
     },
-    "POST /api/wordpress-connect": {
-      "kind": "web-only"
-    },
     "POST /api/threespeak-connect": {
       "kind": "web-only"
     },
     "PUT /api/live/rumble-key": {
+      "kind": "bearer-rejected"
+    },
+    "GET /api/persona/identity-card/versions": {
+      "kind": "bearer-rejected"
+    },
+    "POST /api/persona/identity-card/rollback": {
       "kind": "bearer-rejected"
     }
   }

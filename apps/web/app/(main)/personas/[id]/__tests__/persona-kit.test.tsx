@@ -32,7 +32,7 @@ vi.mock('../../../persona/persona-form-sync', () => ({ PersonaFormSync: () => nu
 vi.mock('@/components/ui/route-loading', () => ({ RouteLoading: () => <p>loading</p> }));
 vi.mock('../../../persona/persona-sections', () => ({
   PersonaIdentityCardSection: () => <section data-testid="identity-section" />,
-  PersonaBibleSection: () => <section data-testid="bible-section" />,
+  PersonaPersonalitySection: () => <section data-testid="bible-section" />,
   PersonaMemorySection: () => <section data-testid="memory-section" />,
 }));
 vi.mock('../../../persona/persona-preferences-section', () => ({ PersonaPreferencesSection: () => null }));

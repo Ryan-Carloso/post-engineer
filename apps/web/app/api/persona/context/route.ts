@@ -6,9 +6,9 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { PERSONA_CONTEXT_MEMORY_LIMIT, PERSONA_CONTEXT_POST_LIMIT } from '@/lib/contracts/persona-memory';
-import { checkPersonaScope, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
-import { renderPersonaPersonalityMarkdown } from '@/lib/contracts/persona-personality-markdown';
-import { loadPersonaBible } from '@/lib/persona-bible-store';
+import { checkPersonaScope, personaNotFound, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
+import { loadPersonaPersonality } from '@/lib/persona-personality-store';
+import { personalityStoreFailure } from '@/lib/persona-personality-route';
 import { listMemories } from '@/lib/persona-memory-store';
 import { recentPersonaPosts } from '@/lib/persona-context-posts';
 
@@ -25,23 +25,27 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (personaId instanceof NextResponse) return personaId;
 
   const supabase = createSupabaseServiceClient();
-  const persona = await loadPersonaBible(supabase, auth.userId, personaId, ROUTE);
-  if (persona instanceof NextResponse) return persona;
-  const [memories, recentPosts] = await Promise.all([
-    listMemories(supabase, auth.userId, personaId, { limit: PERSONA_CONTEXT_MEMORY_LIMIT }),
-    recentPersonaPosts(supabase, auth.userId, personaId, PERSONA_CONTEXT_POST_LIMIT, new Date()),
-  ]);
-  if (memories === null || recentPosts === null) {
-    return apiErrorResponse(500, 'Failed to load the persona context.', { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
+  try {
+    const persona = await loadPersonaPersonality(supabase, auth.userId, personaId);
+    if (persona === null) return personaNotFound(ROUTE);
+    const [memories, recentPosts] = await Promise.all([
+      listMemories(supabase, auth.userId, personaId, { limit: PERSONA_CONTEXT_MEMORY_LIMIT }),
+      recentPersonaPosts(supabase, auth.userId, personaId, PERSONA_CONTEXT_POST_LIMIT, new Date()),
+    ]);
+    if (memories === null || recentPosts === null) {
+      return apiErrorResponse(500, 'Failed to load the persona context.', { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
+    }
+    return NextResponse.json({
+      success: true,
+      persona: { id: personaId, name: persona.name },
+      personalityMarkdown: persona.markdown,
+      personalityUpdatedAt: persona.updatedAt,
+      memories: memories.memories,
+      recentPosts,
+    });
+  } catch (error) {
+    return personalityStoreFailure(ROUTE, error);
   }
-  return NextResponse.json({
-    success: true,
-    persona: { id: personaId, name: persona.name },
-    personalityMarkdown: renderPersonaPersonalityMarkdown(persona.bible),
-    personalityUpdatedAt: persona.bibleUpdatedAt,
-    memories: memories.memories,
-    recentPosts,
-  });
 }
 
 export const GET = withApiErrorReporting(ROUTE, getHandler, { getUserId: resolveReportingUserId });

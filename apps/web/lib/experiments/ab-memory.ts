@@ -3,6 +3,8 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ExperimentArm, ExperimentResult, ExperimentTest } from '@/lib/contracts/experiment-tests';
 import { PERSONA_MEMORY_MAX_PER_PERSONA } from '@/lib/contracts/persona-memory';
+import { writePersonalityTestSummary } from '@/lib/persona-personality-store';
+import { renderPersonaTestSummary, testSummaryMonth } from '@/lib/experiments/test-summary';
 
 export interface TestMemoryLogger {
   error(message: string, error: unknown, metadata?: Record<string, unknown>): unknown;
@@ -74,6 +76,16 @@ export async function rememberTestResult(
 ): Promise<TestMemoryOutcome> {
   const metadata = { userId, personaId: test.personaId, experimentId: test.id };
   try {
+    await writePersonalityTestSummary(
+      userId,
+      test.personaId,
+      testSummaryMonth(test),
+      test.variable,
+      test.id,
+      renderPersonaTestSummary(test, result),
+    ).catch((error: unknown) => {
+      logger.warn('[experiments] writing the test summary to R2 failed', { ...metadata, error: error instanceof Error ? error.message : String(error) });
+    });
     const skipped = await recordedOrFull(supabase, userId, test);
     if (skipped === 'memory_full') {
       logger.warn('[experiments] persona memory is full; the test result was not recorded', metadata);

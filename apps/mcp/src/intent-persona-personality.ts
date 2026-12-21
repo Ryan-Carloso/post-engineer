@@ -4,48 +4,40 @@ import { actionDescription, movedTo, registerActionTool } from './action-tool.js
 import type { PostEngineerClient } from './client.js';
 import { getPersonaPersonality, listPersonaPersonalityVersions, proposePersonaPersonalityChange, setPersonaPersonality } from './client-persona-personality.js';
 import {
-  PERSONA_BIBLE_PROPOSAL_MAX_FIELDS,
-  PERSONA_BIBLE_REASON_MAX_LENGTH,
-  PERSONA_BIBLE_VERSIONS_MAX_LIMIT,
-  PersonaBibleChangesSchema,
-  PersonaBibleReasonSchema,
-} from './contracts/persona-bible.js';
+  PERSONA_PERSONALITY_REASON_MAX_LENGTH,
+  PERSONA_PERSONALITY_VERSIONS_MAX_LIMIT,
+  PersonaPersonalityReasonSchema,
+} from './contracts/persona-personality.js';
 import { PERSONALITY_MARKDOWN_MAX_BYTES } from './contracts/persona-personality-markdown.js';
 import { personaRefShape, withPersona } from './refs.js';
 import { READ_ONLY_LOCAL, DESTRUCTIVE_LOCAL, titled } from './tool-annotations.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
-const BibleChangesField = z
-  .unknown()
-  .pipe(PersonaBibleChangesSchema)
-  .meta({
-    type: 'object',
-    description: `1-${PERSONA_BIBLE_PROPOSAL_MAX_FIELDS} personality fields set to a new value or null.`,
-  });
+const MarkdownField = z
+  .string()
+  .refine((value) => new TextEncoder().encode(value).length <= PERSONALITY_MARKDOWN_MAX_BYTES, {
+    message: `at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes`,
+  })
+  .describe(
+    `Personality markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality", ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); lists use "- item" bullets. Title-only clears.`,
+  );
 
 const PERSONALITY_READ_SPECS = {
   get: personaRefShape({}),
   history: personaRefShape({
-    limit: z.number().int().min(1).max(PERSONA_BIBLE_VERSIONS_MAX_LIMIT).optional().describe('Page size.'),
+    limit: z.number().int().min(1).max(PERSONA_PERSONALITY_VERSIONS_MAX_LIMIT).optional().describe('Page size.'),
     before: z.number().int().min(2).optional().describe('Previous nextBefore.'),
   }),
 };
 
 const PERSONALITY_WRITE_SPECS = {
   set: personaRefShape({
-    markdown: z
-      .string()
-      .refine((value) => new TextEncoder().encode(value).length <= PERSONALITY_MARKDOWN_MAX_BYTES, {
-        message: `at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes`,
-      })
-      .describe(
-        `Personality markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality", ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); lists use "- item" bullets. Title-only clears.`,
-      ),
-    reason: PersonaBibleReasonSchema.optional().describe(`Why (history), max ${PERSONA_BIBLE_REASON_MAX_LENGTH} chars.`),
+    markdown: MarkdownField,
+    reason: PersonaPersonalityReasonSchema.optional().describe(`Why (history), max ${PERSONA_PERSONALITY_REASON_MAX_LENGTH} chars.`),
   }),
   propose: personaRefShape({
     experimentId: z.string().uuid().describe('A clear finished test of this persona.'),
-    changes: BibleChangesField,
+    markdown: MarkdownField,
   }),
 };
 
@@ -63,9 +55,9 @@ async function handleSetPersonality(client: PostEngineerClient, args: { personaI
   );
 }
 
-async function handleProposePersonality(client: PostEngineerClient, args: { personaId: string; experimentId: string; changes: unknown }): Promise<McpToolResponse> {
+async function handleProposePersonality(client: PostEngineerClient, args: { personaId: string; experimentId: string; markdown: string }): Promise<McpToolResponse> {
   return handleLibraryCall('persona_personality_write', 'propose', async () =>
-    proposePersonaPersonalityChange(client, { personaId: args.personaId, experimentId: args.experimentId, changes: PersonaBibleChangesSchema.parse(args.changes) }),
+    proposePersonaPersonalityChange(client, { personaId: args.personaId, experimentId: args.experimentId, markdown: args.markdown }),
   );
 }
 
@@ -90,7 +82,7 @@ export function registerPersonaPersonalityTools(server: McpServer, client: PostE
     server,
     'persona_personality_write',
     actionDescription(
-      "Write who a persona is. set REPLACES the whole personality: call persona_personality (action: get) first and send complete markdown; title-only clears and takes no reason. propose: a small change cited by a clear test; only backed style list sections apply at once (hook: exampleHooks, catchphrases; title: exampleHooks, pillars), the rest waits for the owner.",
+      "Write who a persona is. set REPLACES the whole personality: call persona_personality (action: get) first and send complete markdown; title-only clears and takes no reason. Direct set cannot change core sections (summary, backstory, audience, values, avoid): use propose. propose sends the full proposed markdown cited by a clear finished test; only backed style list items apply at once, the rest waits for the owner.",
       PERSONALITY_WRITE_SPECS,
     ),
     PERSONALITY_WRITE_SPECS,

@@ -30,6 +30,7 @@ import { scopedPersonaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { recordIdentityCardVersion } from '@/lib/persona-identity-card-history';
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -142,6 +143,14 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   }
 
+  if (body.values.identityCard !== null) {
+    await recordIdentityCardVersion(createSupabaseServiceClient(), {
+      userId: user.id,
+      personaId: persona.id,
+      card: body.values.identityCard,
+      author: auth.isApiKey === true || auth.isOAuth === true ? 'agent' : 'owner',
+    });
+  }
   const response = NextResponse.json({ success: true, personaId: persona.id });
   await attachCreationTotal(response, supabase, 'personas', 'personas_total', user.id);
   return response;
@@ -223,13 +232,22 @@ async function patchHandler(request: Request): Promise<NextResponse> {
     return personaValidationError('Nothing to update.', 'PATCH /api/persona', { field: 'body' });
   }
 
-  const { error: updateError } = await createSupabaseServiceClient()
+  const service = createSupabaseServiceClient();
+  const { error: updateError } = await service
     .from('personas')
     .update(updates)
     .eq('id', personaId)
     .eq('user_id', user.id);
   if (updateError) {
     return rejectPersonaUpdate(supabase, updateError, persona, replacementPhotoPath, personaId);
+  }
+  if (patch.identityCard.status !== 'absent') {
+    await recordIdentityCardVersion(service, {
+      userId: user.id,
+      personaId,
+      card: patch.identityCard.status === 'set' ? patch.identityCard.card : null,
+      author: auth.isApiKey === true || auth.isOAuth === true ? 'agent' : 'owner',
+    });
   }
 
   if (stalePaths.length > 0) {

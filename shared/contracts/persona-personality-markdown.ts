@@ -1,16 +1,16 @@
 import {
-  parsePersonaBibleValue,
-  type PersonaBible,
-  type PersonaBibleField,
-} from './persona-bible.js';
+  parsePersonaPersonalityValue,
+  type PersonaPersonality,
+  type PersonaPersonalityField,
+} from './persona-personality.js';
 import {
-  PERSONA_BIBLE_LIST_FIELDS,
-  PERSONA_BIBLE_MAX_BYTES,
-  PERSONA_BIBLE_TEXT_FIELDS,
-  PERSONA_BIBLE_VERSION,
-} from './persona-bible-limits.js';
+  PERSONALITY_MARKDOWN_MAX_BYTES,
+  PERSONA_PERSONALITY_LIST_FIELDS,
+  PERSONA_PERSONALITY_TEXT_FIELDS,
+  PERSONA_PERSONALITY_VERSION,
+} from './persona-personality-limits.js';
 
-export const PERSONALITY_MARKDOWN_MAX_BYTES = PERSONA_BIBLE_MAX_BYTES;
+export { PERSONALITY_MARKDOWN_MAX_BYTES } from './persona-personality-limits.js';
 
 export const PERSONA_PERSONALITY_FIELD_ORDER = [
   'summary',
@@ -23,10 +23,10 @@ export const PERSONA_PERSONALITY_FIELD_ORDER = [
   'pillars',
   'exampleHooks',
   'notes',
-] as const satisfies ReadonlyArray<PersonaBibleField>;
+] as const satisfies ReadonlyArray<PersonaPersonalityField>;
 
-export type PersonaBibleFieldDiff = {
-  field: PersonaBibleField;
+export type PersonaPersonalityFieldDiff = {
+  field: PersonaPersonalityField;
   before: string | string[] | null;
   after: string | string[] | null;
 };
@@ -46,12 +46,12 @@ const FIELD_LABELS: Record<(typeof PERSONA_PERSONALITY_FIELD_ORDER)[number], str
   notes: 'Notes',
 };
 
-const LABEL_TO_FIELD = new Map<string, PersonaBibleField>(
+const LABEL_TO_FIELD = new Map<string, PersonaPersonalityField>(
   PERSONA_PERSONALITY_FIELD_ORDER.map((field) => [FIELD_LABELS[field], field]),
 );
 
-const TEXT_FIELDS: ReadonlySet<PersonaBibleField> = new Set(PERSONA_BIBLE_TEXT_FIELDS);
-const LIST_FIELDS: ReadonlySet<PersonaBibleField> = new Set(PERSONA_BIBLE_LIST_FIELDS);
+const TEXT_FIELDS: ReadonlySet<PersonaPersonalityField> = new Set(PERSONA_PERSONALITY_TEXT_FIELDS);
+const LIST_FIELDS: ReadonlySet<PersonaPersonalityField> = new Set(PERSONA_PERSONALITY_LIST_FIELDS);
 
 const HEADING_LIKE = /^#{1,6}\s/;
 const ESCAPABLE_HEADING = /^\\*#{1,6}\s/;
@@ -67,7 +67,7 @@ function unescapeTextLine(line: string): string {
   return line.startsWith('\\') && ESCAPABLE_HEADING.test(line.slice(1)) ? line.slice(1) : line;
 }
 
-export function renderPersonaPersonalityMarkdown(bible: PersonaBible | null): string {
+export function renderPersonaPersonalityMarkdown(bible: PersonaPersonality | null): string {
   const blocks: string[] = [PERSONALITY_TITLE];
   if (bible !== null) {
     for (const field of PERSONA_PERSONALITY_FIELD_ORDER) {
@@ -87,7 +87,7 @@ export function renderPersonaPersonalityMarkdown(bible: PersonaBible | null): st
 }
 
 type ParsedPersonalityMarkdown =
-  | { ok: true; value: PersonaBible | null }
+  | { ok: true; value: PersonaPersonality | null }
   | { ok: false; error: string };
 
 function markdownError(error: string): ParsedPersonalityMarkdown {
@@ -111,8 +111,8 @@ export function parsePersonaPersonalityMarkdown(markdown: string): ParsedPersona
     return markdownError(`markdown: unexpected heading "${lines[firstContentIndex]}"`);
   }
 
-  const sections = new Map<PersonaBibleField, string[]>();
-  let currentField: PersonaBibleField | null = null;
+  const sections = new Map<PersonaPersonalityField, string[]>();
+  let currentField: PersonaPersonalityField | null = null;
 
   for (let index = startIndex; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
@@ -143,7 +143,7 @@ export function parsePersonaPersonalityMarkdown(markdown: string): ParsedPersona
     sections.get(currentField)?.push(line);
   }
 
-  const bible: Record<string, unknown> = { version: PERSONA_BIBLE_VERSION };
+  const bible: Record<string, unknown> = { version: PERSONA_PERSONALITY_VERSION };
   for (const field of PERSONA_PERSONALITY_FIELD_ORDER) {
     const sectionLines = sections.get(field);
     if (sectionLines === undefined) continue;
@@ -171,7 +171,7 @@ export function parsePersonaPersonalityMarkdown(markdown: string): ParsedPersona
 
   if (Object.keys(bible).length === 1) return { ok: true, value: null };
 
-  const parsed = parsePersonaBibleValue(bible, 'personality');
+  const parsed = parsePersonaPersonalityValue(bible, 'personality');
   if (!parsed.ok) return markdownError(parsed.error);
   return { ok: true, value: parsed.value };
 }
@@ -185,11 +185,11 @@ function fieldValuesEqual(
   return before.length === after.length && before.every((item, index) => item === after[index]);
 }
 
-export function diffPersonaBibleFields(
-  before: PersonaBible | null,
-  after: PersonaBible | null,
-): PersonaBibleFieldDiff[] {
-  const diffs: PersonaBibleFieldDiff[] = [];
+export function diffPersonaPersonalityFields(
+  before: PersonaPersonality | null,
+  after: PersonaPersonality | null,
+): PersonaPersonalityFieldDiff[] {
+  const diffs: PersonaPersonalityFieldDiff[] = [];
   for (const field of PERSONA_PERSONALITY_FIELD_ORDER) {
     const beforeValue = before === null ? undefined : before[field];
     const afterValue = after === null ? undefined : after[field];

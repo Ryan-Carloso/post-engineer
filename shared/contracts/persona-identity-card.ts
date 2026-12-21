@@ -328,3 +328,34 @@ export const renderPersonaIdentityPrompt = defineEndpoint({
   body: RenderIdentityPromptBodySchema,
   response: RenderIdentityPromptResponseSchema,
 });
+
+const PersonaIdentityCardVersionSchema = z.object({
+  version: z.number().int().positive(),
+  card: IdentityCardSchema.nullable(),
+  author: z.enum(['owner', 'agent', 'migration']),
+  restoredFrom: z.number().int().positive().nullable(),
+  createdAt: z.string(),
+});
+
+export type PersonaIdentityCardVersion = z.infer<typeof PersonaIdentityCardVersionSchema>;
+
+export const ListPersonaIdentityCardVersionsQuerySchema = z.strictObject({
+  personaId: z.string().uuid(),
+});
+
+export const ListPersonaIdentityCardVersionsResponseSchema = z.object({
+  success: z.literal(true),
+  versions: z.array(PersonaIdentityCardVersionSchema),
+});
+
+export const RollbackPersonaIdentityCardBodySchema = z.strictObject({
+  personaId: z.string().uuid(),
+  version: z.number().int().positive(),
+});
+
+export const RollbackPersonaIdentityCardResponseSchema = z.object({
+  success: z.literal(true),
+  identityCard: IdentityCardSchema.nullable(),
+  version: z.number().int().positive(),
+  restoredFrom: z.number().int().positive(),
+});

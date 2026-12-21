@@ -8337,508 +8337,6 @@
         "description": "Takes the oldest ready script (optionally of one persona) and moves it to in_production. Two callers never get the same script. script is null when none is waiting."
       }
     },
-    "/api/persona/bible": {
-      "get": {
-        "operationId": "get_persona_personality_get",
-        "summary": "persona personality get",
-        "tags": [
-          "persona"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "bible": {
-                      "type": "object",
-                      "properties": {
-                        "version": {
-                          "type": "integer",
-                          "enum": [
-                            1
-                          ]
-                        },
-                        "summary": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "backstory": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "audience": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "tone": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "notes": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "values": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        },
-                        "catchphrases": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        },
-                        "avoid": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        },
-                        "pillars": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        },
-                        "exampleHooks": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        }
-                      },
-                      "required": [
-                        "version"
-                      ],
-                      "additionalProperties": false,
-                      "nullable": true,
-                      "description": "Who the persona is: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines). At most 16384 bytes. null when nobody wrote one yet."
-                    },
-                    "bibleUpdatedAt": {
-                      "type": "string",
-                      "nullable": true,
-                      "description": "When the bible was last saved (ISO 8601), or null."
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "personaId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "description": "Reads the personality of one persona as the stored bible object. It is never part of the persona list."
-      },
-      "put": {
-        "operationId": "put_persona_personality_write_set",
-        "summary": "persona personality write set",
-        "tags": [
-          "persona"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "bible": {
-                      "type": "object",
-                      "properties": {
-                        "version": {
-                          "type": "integer",
-                          "enum": [
-                            1
-                          ]
-                        },
-                        "summary": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "backstory": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "audience": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "tone": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "notes": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        },
-                        "values": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        },
-                        "catchphrases": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        },
-                        "avoid": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        },
-                        "pillars": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        },
-                        "exampleHooks": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          }
-                        }
-                      },
-                      "required": [
-                        "version"
-                      ],
-                      "additionalProperties": false,
-                      "nullable": true,
-                      "description": "Who the persona is: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines). At most 16384 bytes. null when nobody wrote one yet."
-                    },
-                    "bibleUpdatedAt": {
-                      "type": "string",
-                      "nullable": true,
-                      "description": "When the bible was last saved (ISO 8601), or null."
-                    },
-                    "version": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "nullable": true,
-                      "description": "The version now holding this bible, or null when the bible was cleared. An identical save with no reason keeps the newest version instead of creating one."
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "personaId": {
-                    "type": "string"
-                  },
-                  "bible": {
-                    "type": "object",
-                    "properties": {
-                      "version": {
-                        "type": "integer",
-                        "enum": [
-                          1
-                        ]
-                      },
-                      "summary": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000
-                      },
-                      "backstory": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000
-                      },
-                      "audience": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000
-                      },
-                      "tone": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000
-                      },
-                      "notes": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000
-                      },
-                      "values": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        }
-                      },
-                      "catchphrases": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        }
-                      },
-                      "avoid": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        }
-                      },
-                      "pillars": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        }
-                      },
-                      "exampleHooks": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        }
-                      }
-                    },
-                    "required": [
-                      "version"
-                    ],
-                    "additionalProperties": false,
-                    "nullable": true,
-                    "description": "Who the persona is: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines). At most 16384 bytes. null when nobody wrote one yet."
-                  },
-                  "reason": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "description": "Optional single line saying why the bible changed, kept with the version. Not allowed when clearing."
-                  }
-                },
-                "required": [
-                  "personaId",
-                  "bible"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "description": "Replaces the whole bible of one persona and keeps the old one: a changed save becomes a new numbered version, authored by agent for an API key or OAuth app and by owner for the web session; an identical save with no reason keeps the newest version. Send null, or a bible with only version, to clear it; a clear keeps the history and writes no version."
-      }
-    },
     "/api/persona/context": {
       "get": {
         "operationId": "get_persona_memory_context",
@@ -8882,7 +8380,7 @@
                     },
                     "personalityMarkdown": {
                       "type": "string",
-                      "description": "The rendered personality markdown (see GET /api/persona/bible); \"# Personality\" alone when none is saved."
+                      "description": "The rendered personality markdown (see GET /api/persona/personality); \"# Personality\" alone when none is saved."
                     },
                     "personalityUpdatedAt": {
                       "type": "string",
@@ -13684,7 +13182,264 @@
         "description": "Stops a queued or running test; the next queued test of that persona and account starts. A browser session stops it as the owner, an API key or OAuth caller as the agent."
       }
     },
-    "/api/persona/bible/versions": {
+    "/api/persona/personality": {
+      "get": {
+        "operationId": "get_persona_personality_get",
+        "summary": "persona personality get",
+        "tags": [
+          "persona"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "personalityMarkdown": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The full personality markdown, at most 65536 UTF-8 bytes."
+                    },
+                    "personalityUpdatedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A persona-scoped API key that does not include this persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "personaId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Reads the personality markdown of one persona and its current version. It is never part of the persona list."
+      },
+      "put": {
+        "operationId": "put_persona_personality_write_set",
+        "summary": "persona personality write set",
+        "tags": [
+          "persona"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "personalityMarkdown": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The full personality markdown, at most 65536 UTF-8 bytes."
+                    },
+                    "personalityUpdatedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A persona-scoped API key that does not include this persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The personality changed since the version was read, or a direct machine set changed a core section.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "personaId": {
+                    "type": "string"
+                  },
+                  "markdown": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The full personality markdown, at most 65536 UTF-8 bytes."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Optional single line saying why the personality changed, kept with the version. Not allowed when clearing."
+                  },
+                  "writeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "personaId",
+                  "markdown",
+                  "writeId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Replaces the who-persona-is markdown of one persona and keeps the previous version: every changed save becomes a new numbered immutable R2 version, authored by agent for an API key or OAuth app and by owner for the web session. An identical save with no reason keeps the current version. writeId makes retries idempotent. A direct API-key/OAuth set that changes a core section is refused naming propose."
+      }
+    },
+    "/api/persona/personality/versions": {
       "get": {
         "operationId": "get_persona_personality_history",
         "summary": "persona personality history",
@@ -13723,7 +13478,8 @@
                             "type": "string",
                             "enum": [
                               "owner",
-                              "agent"
+                              "agent",
+                              "migration"
                             ]
                           },
                           "reason": {
@@ -13745,97 +13501,10 @@
                           "createdAt": {
                             "type": "string"
                           },
-                          "bible": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "integer",
-                                "enum": [
-                                  1
-                                ]
-                              },
-                              "summary": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000
-                              },
-                              "backstory": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000
-                              },
-                              "audience": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000
-                              },
-                              "tone": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000
-                              },
-                              "notes": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 2000
-                              },
-                              "values": {
-                                "type": "array",
-                                "minItems": 1,
-                                "maxItems": 20,
-                                "items": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 200
-                                }
-                              },
-                              "catchphrases": {
-                                "type": "array",
-                                "minItems": 1,
-                                "maxItems": 20,
-                                "items": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 200
-                                }
-                              },
-                              "avoid": {
-                                "type": "array",
-                                "minItems": 1,
-                                "maxItems": 20,
-                                "items": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 200
-                                }
-                              },
-                              "pillars": {
-                                "type": "array",
-                                "minItems": 1,
-                                "maxItems": 20,
-                                "items": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 200
-                                }
-                              },
-                              "exampleHooks": {
-                                "type": "array",
-                                "minItems": 1,
-                                "maxItems": 20,
-                                "items": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 200
-                                }
-                              }
-                            },
-                            "required": [
-                              "version"
-                            ],
-                            "additionalProperties": false,
-                            "nullable": false,
-                            "description": "The bible saved at this version: summary, backstory, audience, tone, notes (free text) and values, catchphrases, avoid, pillars, exampleHooks (lists of single lines)."
+                          "markdown": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The full personality markdown, at most 65536 UTF-8 bytes."
                           }
                         },
                         "required": [
@@ -13845,7 +13514,7 @@
                           "evidencePostIds",
                           "restoredFrom",
                           "createdAt",
-                          "bible"
+                          "markdown"
                         ]
                       }
                     },
@@ -13941,10 +13610,10 @@
             }
           }
         ],
-        "description": "Lists the saved versions of one persona bible, newest first, with who wrote each, the reason and the evidence posts."
+        "description": "Lists the saved versions of one persona personality, newest first, each with its markdown, author, reason and evidence posts."
       }
     },
-    "/api/persona/bible/proposals": {
+    "/api/persona/personality/proposals": {
       "post": {
         "operationId": "post_persona_personality_write_propose",
         "summary": "persona personality write propose",
@@ -14153,7 +13822,7 @@
             }
           },
           "409": {
-            "description": "The test already backs a proposal (PERSONA_BIBLE_PROPOSAL_TEST_USED).",
+            "description": "The test already backs a proposal (PERSONA_PERSONALITY_PROPOSAL_TEST_USED).",
             "content": {
               "application/json": {
                 "schema": {
@@ -14187,111 +13856,23 @@
                     "type": "string",
                     "format": "uuid"
                   },
-                  "changes": {
-                    "type": "object",
-                    "minProperties": 1,
-                    "maxProperties": 2,
-                    "properties": {
-                      "summary": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000,
-                        "nullable": true
-                      },
-                      "backstory": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000,
-                        "nullable": true
-                      },
-                      "audience": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000,
-                        "nullable": true
-                      },
-                      "tone": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000,
-                        "nullable": true
-                      },
-                      "notes": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 2000,
-                        "nullable": true
-                      },
-                      "values": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "nullable": true
-                      },
-                      "catchphrases": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "nullable": true
-                      },
-                      "avoid": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "nullable": true
-                      },
-                      "pillars": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "nullable": true
-                      },
-                      "exampleHooks": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "nullable": true
-                      }
-                    },
-                    "additionalProperties": false
+                  "markdown": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The full personality markdown, at most 65536 UTF-8 bytes."
                   }
                 },
                 "required": [
                   "personaId",
                   "experimentId",
-                  "changes"
+                  "markdown"
                 ],
                 "additionalProperties": false
               }
             }
           }
         },
-        "description": "Proposes a change to the persona bible backed by a finished test of the persona labelled clear; one test backs one proposal. changes names 1 to 2 bible fields with a new value or null; a list adds or removes at most 3 items, at most 1 new catchphrase keeping at most 6. Core fields (summary, backstory, audience, values, avoid) wait for the owner; a change that only sets list items its test variable backs (hook: exampleHooks, catchphrases; title: exampleHooks, pillars; thumbnail: none) is saved at once as a new version authored by agent, and any other change waits for the owner."
+        "description": "Proposes a change to the persona personality backed by a finished test of the persona labelled clear; one test backs one proposal. markdown is the complete proposed personality.md; a section changes at most 2 fields, a list section may add or remove at most 3 items, at most 1 new catchphrase while keeping at most 6. Core fields (summary, backstory, audience, values, avoid) wait for the owner; a change that only sets list items its test variable backs (hook: exampleHooks, catchphrases; title: exampleHooks, pillars; thumbnail: none) is saved at once as a new version authored by agent, and any other change waits for the owner."
       }
     }
   }

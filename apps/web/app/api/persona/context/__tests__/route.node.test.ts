@@ -15,6 +15,14 @@ const posthogMock = vi.hoisted(() => ({
   captureExceptionAs: vi.fn(),
 }));
 vi.mock('@/lib/posthog-server', () => ({ getPostHogServer: vi.fn(() => posthogMock) }));
+vi.mock('@/lib/persona-personality-store', () => {
+  class PersonalityStoreError extends Error {
+    constructor(readonly code: string, message: string, readonly currentVersion: number | null = null) {
+      super(message);
+    }
+  }
+  return { loadPersonaPersonality: vi.fn(), PersonalityStoreError };
+});
 
 import { GET } from '../route';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -32,6 +40,8 @@ import {
 } from '@/lib/contracts/persona-memory';
 import { fakeSupabase, opArgs, type FakeCall, type FakeResult } from '../../__tests__/fake-supabase';
 import { logger } from '@/lib/logger';
+import { loadPersonaPersonality } from '@/lib/persona-personality-store';
+import { PersonalityStoreError } from '@/lib/persona-personality-store';
 
 const USER_ID = 'user-uuid-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
@@ -115,6 +125,21 @@ function setup(tables: Tables = {}) {
   };
   const { client, calls } = fakeSupabase((call: FakeCall) => ({ ...defaults, ...tables })[tableOf(call)]);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+  const persona = tables.personas;
+  if (persona?.error !== undefined) {
+    vi.mocked(loadPersonaPersonality).mockRejectedValue(new PersonalityStoreError('storage', 'timeout'));
+  } else if (persona?.data === null) {
+    vi.mocked(loadPersonaPersonality).mockResolvedValue(null);
+  } else if (persona !== undefined && typeof persona.data === 'object' && persona.data !== null && (persona.data as { bible?: { version?: number } }).bible?.version === 9) {
+    vi.mocked(loadPersonaPersonality).mockRejectedValue(new PersonalityStoreError('storage', 'invalid stored personality'));
+  } else {
+    vi.mocked(loadPersonaPersonality).mockResolvedValue({
+      name: 'Ana',
+      markdown: '# Personality\n\n## Tone\n\nWarm and direct.\n',
+      version: 1,
+      updatedAt: '2026-12-01T09:00:00.000Z',
+    });
+  }
   vi.mocked(requireSupabaseSession).mockResolvedValue({
     auth: { userId: USER_ID, accessToken: 'token' },
     error: null,

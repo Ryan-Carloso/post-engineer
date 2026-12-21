@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { enDictionary } from '@/lib/i18n';
-import { PersonaBibleProposals } from '../persona-bible-proposals';
+import { PersonaPersonalityProposals } from '../persona-personality-proposals';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
@@ -21,7 +21,7 @@ vi.mock('@/lib/i18n/provider', () => ({
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 const TEST_ID = '33333333-3333-4333-8333-333333333333';
 const PROPOSAL_ID = '44444444-4444-4444-8444-444444444444';
-const copy = enDictionary.personaBible;
+const copy = enDictionary.personaPersonality;
 const PROPOSAL = {
   id: PROPOSAL_ID,
   personaId: PERSONA_ID,
@@ -55,7 +55,7 @@ function stubFetch(handlers: Handlers): void {
         posted.push(url);
         return (await handlers.decide?.(url)) ?? Response.json({ success: false }, { status: 500 });
       }
-      if (url.startsWith('/api/persona/bible/proposals')) return handlers.proposals?.() ?? Response.json({ success: true, proposals: [PROPOSAL] });
+      if (url.startsWith('/api/persona/personality/proposals')) return handlers.proposals?.() ?? Response.json({ success: true, proposals: [PROPOSAL] });
       return Response.json({ success: false }, { status: 500 });
     }),
   );
@@ -64,18 +64,18 @@ function stubFetch(handlers: Handlers): void {
 function renderProposals(draftDirty = false): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  render(<PersonaBibleProposals personaId={PERSONA_ID} draftDirty={draftDirty} />, { wrapper });
+  render(<PersonaPersonalityProposals personaId={PERSONA_ID} draftDirty={draftDirty} />, { wrapper });
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('PersonaBibleProposals', () => {
+describe('PersonaPersonalityProposals', () => {
   it('shows each pending proposal with its layer, test result and diff per field', async () => {
     stubFetch({});
     renderProposals();
-    const item = await screen.findByTestId(`persona-bible-proposal-${PROPOSAL_ID}`);
+    const item = await screen.findByTestId(`persona-personality-proposal-${PROPOSAL_ID}`);
     expect(within(item).getByText(copy.proposalLayerCore)).toBeInTheDocument();
     expect(within(item).getByText('Test: Questions keep viewers')).toBeInTheDocument();
     expect(within(item).getByText(/Result clear · winner Question · 10 pairs · A 10 \/ B 10 posts · difference 6.5/)).toBeInTheDocument();
@@ -89,36 +89,36 @@ describe('PersonaBibleProposals', () => {
     let release: ((response: Response) => void) | undefined;
     stubFetch({ decide: () => new Promise<Response>((resolve) => { release = resolve; }) });
     renderProposals();
-    fireEvent.click(await screen.findByTestId(`persona-bible-proposal-${PROPOSAL_ID}-approve`));
+    fireEvent.click(await screen.findByTestId(`persona-personality-proposal-${PROPOSAL_ID}-approve`));
     expect(screen.getByText(copy.proposalConfirmApprove)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId(`persona-bible-proposal-${PROPOSAL_ID}-confirm`));
-    await waitFor(() => expect(screen.queryByTestId(`persona-bible-proposal-${PROPOSAL_ID}`)).not.toBeInTheDocument());
-    expect(posted).toEqual([`/api/persona/bible/proposals/${PROPOSAL_ID}/approve`]);
+    fireEvent.click(screen.getByTestId(`persona-personality-proposal-${PROPOSAL_ID}-confirm`));
+    await waitFor(() => expect(screen.queryByTestId(`persona-personality-proposal-${PROPOSAL_ID}`)).not.toBeInTheDocument());
+    expect(posted).toEqual([`/api/persona/personality/proposals/${PROPOSAL_ID}/approve`]);
     release?.(Response.json({ success: true, proposal: { ...PROPOSAL, status: 'applied', decidedBy: 'owner', appliedVersion: 4, decidedAt: '2026-12-12T00:00:00Z' } }));
   });
 
   it('puts the proposal back and says so when the rejection fails', async () => {
     stubFetch({ decide: () => Response.json({ success: false }, { status: 500 }) });
     renderProposals();
-    fireEvent.click(await screen.findByTestId(`persona-bible-proposal-${PROPOSAL_ID}-reject`));
+    fireEvent.click(await screen.findByTestId(`persona-personality-proposal-${PROPOSAL_ID}-reject`));
     expect(screen.getByText(copy.proposalConfirmReject)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId(`persona-bible-proposal-${PROPOSAL_ID}-confirm`));
+    fireEvent.click(screen.getByTestId(`persona-personality-proposal-${PROPOSAL_ID}-confirm`));
     expect(await screen.findByText(copy.decisionError)).toBeInTheDocument();
-    expect(await screen.findByTestId(`persona-bible-proposal-${PROPOSAL_ID}`)).toBeInTheDocument();
-    expect(posted).toEqual([`/api/persona/bible/proposals/${PROPOSAL_ID}/reject`]);
+    expect(await screen.findByTestId(`persona-personality-proposal-${PROPOSAL_ID}`)).toBeInTheDocument();
+    expect(posted).toEqual([`/api/persona/personality/proposals/${PROPOSAL_ID}/reject`]);
   });
 
   it('keeps the decision buttons disabled while the personality has unsaved edits', async () => {
     stubFetch({});
     renderProposals(true);
-    expect(await screen.findByTestId(`persona-bible-proposal-${PROPOSAL_ID}-approve`)).toBeDisabled();
-    expect(screen.getByTestId('persona-bible-proposals-dirty')).toBeInTheDocument();
+    expect(await screen.findByTestId(`persona-personality-proposal-${PROPOSAL_ID}-approve`)).toBeDisabled();
+    expect(screen.getByTestId('persona-personality-proposals-dirty')).toBeInTheDocument();
   });
 
   it('says when no proposal waits', async () => {
     stubFetch({ proposals: () => Response.json({ success: true, proposals: [] }) });
     renderProposals();
-    expect(await screen.findByTestId('persona-bible-proposals-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('persona-personality-proposals-empty')).toBeInTheDocument();
   });
 
   it('reports a list that fails to load', async () => {

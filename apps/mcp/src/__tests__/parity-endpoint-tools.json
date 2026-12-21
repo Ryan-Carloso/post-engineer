@@ -295,18 +295,6 @@
       "action": "next"
     }
   ],
-  "GET /api/persona/bible": [
-    {
-      "tool": "persona_personality",
-      "action": "get"
-    }
-  ],
-  "PUT /api/persona/bible": [
-    {
-      "tool": "persona_personality_write",
-      "action": "set"
-    }
-  ],
   "GET /api/persona/context": [
     {
       "tool": "persona_memory",
@@ -449,13 +437,25 @@
       "action": "stop"
     }
   ],
-  "GET /api/persona/bible/versions": [
+  "GET /api/persona/personality": [
+    {
+      "tool": "persona_personality",
+      "action": "get"
+    }
+  ],
+  "PUT /api/persona/personality": [
+    {
+      "tool": "persona_personality_write",
+      "action": "set"
+    }
+  ],
+  "GET /api/persona/personality/versions": [
     {
       "tool": "persona_personality",
       "action": "history"
     }
   ],
-  "POST /api/persona/bible/proposals": [
+  "POST /api/persona/personality/proposals": [
     {
       "tool": "persona_personality_write",
       "action": "propose"

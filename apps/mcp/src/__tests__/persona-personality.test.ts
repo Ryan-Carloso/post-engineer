@@ -8,12 +8,6 @@ import { getPersonaPersonality, setPersonaPersonality } from '../client-persona-
 
 const MARIA = '11111111-1111-4111-8111-111111111111';
 const BASE = 'https://api.example.test';
-const BIBLE = {
-  version: 1,
-  summary: 'Maria teaches personal finance without jargon.',
-  tone: 'Warm, direct.',
-  catchphrases: ['idle money is sad money'],
-} as const;
 const MARKDOWN = '# Personality\n\n## Summary\n\nMaria teaches personal finance without jargon.\n\n## Tone\n\nWarm, direct.\n\n## Catchphrases\n\n- idle money is sad money\n';
 
 interface Seen {
@@ -43,7 +37,7 @@ function setup(routes: Record<string, unknown>, kind: 'stdio' | 'http' = 'stdio'
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
       try {
-        const result = await client.callTool({ name: args.action === 'set' || args.action === 'propose' ? 'persona_personality_write' : 'persona_personality', arguments: args });
+        const result = await client.callTool({ name: args.action === 'set' ? 'persona_personality_write' : 'persona_personality', arguments: args });
         const content = result.content as Array<{ type: string; text?: string }>;
         return { isError: result.isError === true, text: content.map((part) => part.text ?? '').join('\n') };
       } finally {
@@ -59,63 +53,52 @@ afterEach(() => {
 
 describe('persona personality client', () => {
   it('reads the personality of one persona as markdown', async () => {
-    const { api, seen } = setup({ 'GET /api/persona/bible': { success: true, bible: BIBLE, bibleUpdatedAt: '2026-12-01T00:00:00Z' } });
+    const { api, seen } = setup({ 'GET /api/persona/personality': { success: true, personalityMarkdown: MARKDOWN, personalityUpdatedAt: '2026-12-01T00:00:00Z', version: 2 } });
     await expect(getPersonaPersonality(api, MARIA)).resolves.toEqual({
       success: true,
       personalityMarkdown: MARKDOWN,
       personalityUpdatedAt: '2026-12-01T00:00:00Z',
     });
-    expect(seen).toEqual([{ method: 'GET', path: `/api/persona/bible?personaId=${MARIA}`, body: undefined }]);
+    expect(seen).toEqual([{ method: 'GET', path: `/api/persona/personality?personaId=${MARIA}`, body: undefined }]);
   });
 
-  it('renders a null personality as the title alone', async () => {
-    const { api } = setup({ 'GET /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null } });
-    await expect(getPersonaPersonality(api, MARIA)).resolves.toEqual({
-      success: true,
-      personalityMarkdown: '# Personality\n',
-      personalityUpdatedAt: null,
-    });
-  });
-
-  it('parses markdown and replaces the personality with a PUT carrying personaId and bible', async () => {
-    const { api, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: BIBLE, bibleUpdatedAt: '2026-12-01T00:00:00Z', version: 2 } });
+  it('parses markdown and PUTs it with a writeId', async () => {
+    const { api, seen } = setup({ 'PUT /api/persona/personality': { success: true, personalityMarkdown: MARKDOWN, personalityUpdatedAt: '2026-12-01T00:00:00Z', version: 2 } });
     await expect(setPersonaPersonality(api, MARIA, MARKDOWN)).resolves.toEqual({
       success: true,
       personalityMarkdown: MARKDOWN,
       personalityUpdatedAt: '2026-12-01T00:00:00Z',
       version: 2,
     });
-    expect(seen).toEqual([{ method: 'PUT', path: '/api/persona/bible', body: { personaId: MARIA, bible: BIBLE } }]);
+    expect(seen[0]?.method).toBe('PUT');
+    expect(seen[0]?.path).toBe('/api/persona/personality');
+    expect(seen[0]?.body).toMatchObject({ personaId: MARIA, markdown: MARKDOWN });
+    expect((seen[0]?.body as { writeId: string }).writeId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('refuses a malformed server answer', async () => {
-    const { api } = setup({ 'GET /api/persona/bible': { success: true, bible: { version: 7 }, bibleUpdatedAt: null } });
+    const { api } = setup({ 'GET /api/persona/personality': { success: true, personalityMarkdown: 7, personalityUpdatedAt: null, version: 1 } });
     await expect(getPersonaPersonality(api, MARIA)).rejects.toBeInstanceOf(MalformedContractResponseError);
   });
 });
 
 describe('persona_personality tool', () => {
   it.each(['stdio', 'http'] as const)('get returns the stored personality as markdown (%s)', async (kind) => {
-    const { call, seen } = setup({ 'GET /api/persona/bible': { success: true, bible: BIBLE, bibleUpdatedAt: null } }, kind);
+    const { call, seen } = setup({ 'GET /api/persona/personality': { success: true, personalityMarkdown: MARKDOWN, personalityUpdatedAt: null, version: 1 } }, kind);
     const result = await call({ action: 'get', persona: MARIA });
     expect(result.isError).toBe(false);
     expect(result.text).toContain('idle money is sad money');
     expect(result.text).toContain('personalityMarkdown');
-    expect(seen.at(-1)).toMatchObject({ method: 'GET', path: `/api/persona/bible?personaId=${MARIA}` });
+    expect(seen.at(-1)).toMatchObject({ method: 'GET', path: `/api/persona/personality?personaId=${MARIA}` });
   });
 
-  it('set sends the parsed bible and returns markdown and version', async () => {
-    const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: BIBLE, bibleUpdatedAt: '2026-12-01T00:00:00Z', version: 1 } });
+  it('set sends the markdown and returns markdown and version', async () => {
+    const { call, seen } = setup({ 'PUT /api/persona/personality': { success: true, personalityMarkdown: MARKDOWN, personalityUpdatedAt: '2026-12-01T00:00:00Z', version: 1 } });
     const result = await call({ action: 'set', persona: MARIA, markdown: MARKDOWN });
     expect(result.isError).toBe(false);
     expect(result.text).toContain('"version":1');
-    expect(seen.at(-1)).toEqual({ method: 'PUT', path: '/api/persona/bible', body: { personaId: MARIA, bible: BIBLE } });
-  });
-
-  it('set with title-only markdown clears the personality', async () => {
-    const { call, seen } = setup({ 'PUT /api/persona/bible': { success: true, bible: null, bibleUpdatedAt: null, version: null } });
-    expect((await call({ action: 'set', persona: MARIA, markdown: '# Personality\n' })).isError).toBe(false);
-    expect(seen.at(-1)?.body).toEqual({ personaId: MARIA, bible: null });
+    expect(seen.at(-1)).toMatchObject({ method: 'PUT', path: '/api/persona/personality' });
+    expect(seen.at(-1)?.body).toMatchObject({ personaId: MARIA, markdown: MARKDOWN });
   });
 
   it.each([
@@ -127,7 +110,7 @@ describe('persona_personality tool', () => {
     const result = await call({ action: 'set', persona: MARIA, markdown });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('markdown:');
-    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/bible'))).toEqual([]);
+    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/personality'))).toEqual([]);
   });
 
   it('set with title-only markdown and a reason fails before any request', async () => {
@@ -135,25 +118,24 @@ describe('persona_personality tool', () => {
     const result = await call({ action: 'set', persona: MARIA, markdown: '# Personality\n', reason: 'cleanup' });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('a cleared personality takes no reason');
-    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/bible'))).toEqual([]);
+    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/personality'))).toEqual([]);
   });
 
-  it('set rejects markdown over the UTF-8 byte cap at the tool schema, before any request', async () => {
+  it('set rejects markdown over the UTF-8 byte cap before any request', async () => {
     const { call, seen } = setup({});
     const markdown = `## Summary\n\n${'é'.repeat(40000)}\n`;
     const result = await call({ action: 'set', persona: MARIA, markdown });
     expect(result.isError).toBe(true);
-    expect(result.text).toContain('Input validation error');
-    expect(result.text).toContain('at most 16384 bytes at markdown');
-    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/bible'))).toEqual([]);
+    expect(result.text).toContain('at most 65536 bytes');
+    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/personality'))).toEqual([]);
   });
 
   it('set rejects the old bible field before any request', async () => {
     const { call, seen } = setup({});
-    const result = await call({ action: 'set', persona: MARIA, bible: BIBLE });
+    const result = await call({ action: 'set', persona: MARIA, bible: { version: 1 } });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('"bible" is not a field of');
-    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/bible'))).toEqual([]);
+    expect(seen.filter((entry) => entry.path.startsWith('/api/persona/personality'))).toEqual([]);
   });
 
   it('tells agents to read before they replace', async () => {

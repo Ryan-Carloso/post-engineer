@@ -19,7 +19,7 @@ export function fakeSupabase(resolve: FakeResolver) {
       return { data: result.data ?? null, error: result.error ?? null, count: result.count ?? null };
     };
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'in', 'not', 'order', 'limit']) {
+    for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'in', 'not', 'order', 'limit', 'lt', 'lte', 'gt', 'gte', 'is']) {
       builder[method] = (...args: unknown[]) => {
         call.ops.push({ method, args });
         return builder;

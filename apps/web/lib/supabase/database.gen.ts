@@ -354,90 +354,6 @@ export interface Database {
         };
         Relationships: [];
       };
-      persona_bible_proposals: {
-        Row: {
-        id: string;
-        user_id: string;
-        persona_id: string;
-        experiment_id: string;
-        changes: Json;
-        layer: 'core' | 'style';
-        status: 'pending' | 'applied' | 'rejected';
-        reason: string;
-        decided_by: 'owner' | 'auto' | null;
-        applied_version: number | null;
-        created_at: string;
-        decided_at: string | null;
-        };
-        Insert: {
-        id?: string;
-        user_id: string;
-        persona_id: string;
-        experiment_id: string;
-        changes: Json;
-        layer: 'core' | 'style';
-        status: 'pending' | 'applied' | 'rejected';
-        reason: string;
-        decided_by?: 'owner' | 'auto' | null;
-        applied_version?: number | null;
-        created_at?: string;
-        decided_at?: string | null;
-        };
-        Update: {
-        id?: string;
-        user_id?: string;
-        persona_id?: string;
-        experiment_id?: string;
-        changes?: Json;
-        layer?: 'core' | 'style';
-        status?: 'pending' | 'applied' | 'rejected';
-        reason?: string;
-        decided_by?: 'owner' | 'auto' | null;
-        applied_version?: number | null;
-        created_at?: string;
-        decided_at?: string | null;
-        };
-        Relationships: [];
-      };
-      persona_bible_versions: {
-        Row: {
-        id: string;
-        persona_id: string;
-        user_id: string;
-        version: number;
-        bible: Json;
-        author: 'owner' | 'agent';
-        reason: string | null;
-        evidence_post_ids: string[] | null;
-        restored_from: number | null;
-        created_at: string;
-        };
-        Insert: {
-        id?: string;
-        persona_id: string;
-        user_id: string;
-        version: number;
-        bible: Json;
-        author: 'owner' | 'agent';
-        reason?: string | null;
-        evidence_post_ids?: string[] | null;
-        restored_from?: number | null;
-        created_at?: string;
-        };
-        Update: {
-        id?: string;
-        persona_id?: string;
-        user_id?: string;
-        version?: number;
-        bible?: Json;
-        author?: 'owner' | 'agent';
-        reason?: string | null;
-        evidence_post_ids?: string[] | null;
-        restored_from?: number | null;
-        created_at?: string;
-        };
-        Relationships: [];
-      };
       persona_default_accounts: {
         Row: {
         persona_id: string;
@@ -455,6 +371,39 @@ export interface Database {
         persona_id?: string;
         provider?: string;
         provider_account_id?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      persona_identity_card_versions: {
+        Row: {
+        id: string;
+        persona_id: string;
+        user_id: string;
+        version: number;
+        card: Json | null;
+        author: 'owner' | 'agent' | 'migration';
+        restored_from: number | null;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        persona_id: string;
+        user_id: string;
+        version: number;
+        card?: Json | null;
+        author: 'owner' | 'agent' | 'migration';
+        restored_from?: number | null;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        persona_id?: string;
+        user_id?: string;
+        version?: number;
+        card?: Json | null;
+        author?: 'owner' | 'agent' | 'migration';
+        restored_from?: number | null;
         created_at?: string;
         };
         Relationships: [];
@@ -492,6 +441,156 @@ export interface Database {
         pinned?: boolean;
         created_at?: string;
         updated_at?: string;
+        };
+        Relationships: [];
+      };
+      persona_personality_import: {
+        Row: {
+        persona_id: string;
+        user_id: string;
+        bible: Json | null;
+        bible_updated_at: string | null;
+        created_at: string;
+        };
+        Insert: {
+        persona_id: string;
+        user_id: string;
+        bible?: Json | null;
+        bible_updated_at?: string | null;
+        created_at?: string;
+        };
+        Update: {
+        persona_id?: string;
+        user_id?: string;
+        bible?: Json | null;
+        bible_updated_at?: string | null;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      persona_personality_import_versions: {
+        Row: {
+        persona_id: string;
+        user_id: string;
+        version: number;
+        bible: Json;
+        author: string;
+        reason: string | null;
+        evidence_post_ids: string[] | null;
+        restored_from: number | null;
+        created_at: string;
+        };
+        Insert: {
+        persona_id: string;
+        user_id: string;
+        version: number;
+        bible: Json;
+        author: string;
+        reason?: string | null;
+        evidence_post_ids?: string[] | null;
+        restored_from?: number | null;
+        created_at: string;
+        };
+        Update: {
+        persona_id?: string;
+        user_id?: string;
+        version?: number;
+        bible?: Json;
+        author?: string;
+        reason?: string | null;
+        evidence_post_ids?: string[] | null;
+        restored_from?: number | null;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      persona_personality_proposals: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string;
+        experiment_id: string;
+        changes: Json;
+        layer: 'core' | 'style';
+        status: 'pending' | 'applied' | 'rejected';
+        reason: string;
+        proposed_markdown: string;
+        base_version: number | null;
+        decided_by: 'owner' | 'auto' | null;
+        applied_version: number | null;
+        created_at: string;
+        decided_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id: string;
+        experiment_id: string;
+        changes: Json;
+        layer: 'core' | 'style';
+        status: 'pending' | 'applied' | 'rejected';
+        reason: string;
+        proposed_markdown: string;
+        base_version?: number | null;
+        decided_by?: 'owner' | 'auto' | null;
+        applied_version?: number | null;
+        created_at?: string;
+        decided_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string;
+        experiment_id?: string;
+        changes?: Json;
+        layer?: 'core' | 'style';
+        status?: 'pending' | 'applied' | 'rejected';
+        reason?: string;
+        proposed_markdown?: string;
+        base_version?: number | null;
+        decided_by?: 'owner' | 'auto' | null;
+        applied_version?: number | null;
+        created_at?: string;
+        decided_at?: string | null;
+        };
+        Relationships: [];
+      };
+      persona_personality_versions: {
+        Row: {
+        id: string;
+        persona_id: string;
+        user_id: string;
+        version: number;
+        author: 'owner' | 'agent' | 'migration';
+        reason: string | null;
+        evidence_post_ids: string[] | null;
+        restored_from: number | null;
+        write_id: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        persona_id: string;
+        user_id: string;
+        version: number;
+        author: 'owner' | 'agent' | 'migration';
+        reason?: string | null;
+        evidence_post_ids?: string[] | null;
+        restored_from?: number | null;
+        write_id: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        persona_id?: string;
+        user_id?: string;
+        version?: number;
+        author?: 'owner' | 'agent' | 'migration';
+        reason?: string | null;
+        evidence_post_ids?: string[] | null;
+        restored_from?: number | null;
+        write_id?: string;
+        created_at?: string;
         };
         Relationships: [];
       };
@@ -613,8 +712,8 @@ export interface Database {
         created_at: string;
         identity_card: Json | null;
         ai_label: boolean;
-        bible: Json | null;
-        bible_updated_at: string | null;
+        personality_version: number | null;
+        personality_updated_at: string | null;
         };
         Insert: {
         id?: string;
@@ -625,8 +724,8 @@ export interface Database {
         created_at?: string;
         identity_card?: Json | null;
         ai_label?: boolean;
-        bible?: Json | null;
-        bible_updated_at?: string | null;
+        personality_version?: number | null;
+        personality_updated_at?: string | null;
         };
         Update: {
         id?: string;
@@ -637,8 +736,8 @@ export interface Database {
         created_at?: string;
         identity_card?: Json | null;
         ai_label?: boolean;
-        bible?: Json | null;
-        bible_updated_at?: string | null;
+        personality_version?: number | null;
+        personality_updated_at?: string | null;
         };
         Relationships: [];
       };

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
-import { hasControlCharacter } from './persona-bible.js';
+import { hasControlCharacter } from './persona-personality.js';
 import { ThumbnailTagsSchema } from './thumbnail-tags.js';
 import {
   PERSONA_MEMORY_CONTENT_MAX_LENGTH,

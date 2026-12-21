@@ -28,6 +28,8 @@ vi.mock('@/lib/persona-identity-card-api', () => ({
     mocks.personaIds.push(personaId);
     return mocks.query;
   }),
+  usePersonaIdentityCardVersionsQuery: vi.fn(() => ({ isPending: false, isError: false, data: [] })),
+  useRollbackPersonaIdentityCardMutation: vi.fn(() => ({ isPending: false, mutate: vi.fn() })),
 }));
 
 vi.mock('@/lib/i18n/provider', () => ({

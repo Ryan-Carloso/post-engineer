@@ -83,7 +83,9 @@ export const ERROR_CODES = {
   SCRIPT_SOURCE_UNVERIFIED: 'SCRIPT_SOURCE_UNVERIFIED',
   PERSONA_MEMORY_NOT_FOUND: 'PERSONA_MEMORY_NOT_FOUND',
   PERSONA_MEMORY_LIMIT_REACHED: 'PERSONA_MEMORY_LIMIT_REACHED',
-  PERSONA_BIBLE_VERSION_NOT_FOUND: 'PERSONA_BIBLE_VERSION_NOT_FOUND',
+  PERSONA_PERSONALITY_VERSION_NOT_FOUND: 'PERSONA_PERSONALITY_VERSION_NOT_FOUND',
+  PERSONALITY_VERSION_CONFLICT: 'PERSONALITY_VERSION_CONFLICT',
+  PERSONA_PERSONALITY_CORE_REQUIRES_PROPOSE: 'PERSONA_PERSONALITY_CORE_REQUIRES_PROPOSE',
   PIPELINE_ITEM_NOT_FOUND: 'PIPELINE_ITEM_NOT_FOUND',
   PIPELINE_ITEM_CONFLICT: 'PIPELINE_ITEM_CONFLICT',
   PIPELINE_NOT_FOUND: 'PIPELINE_NOT_FOUND',
@@ -101,10 +103,10 @@ export const ERROR_CODES = {
   EXPERIMENT_QUEUE_FULL: 'EXPERIMENT_QUEUE_FULL',
   EXPERIMENT_ASSIGNMENT_NOT_FOUND: 'EXPERIMENT_ASSIGNMENT_NOT_FOUND',
   EXPERIMENT_ASSIGNMENT_USED: 'EXPERIMENT_ASSIGNMENT_USED',
-  PERSONA_BIBLE_PROPOSAL_NOT_FOUND: 'PERSONA_BIBLE_PROPOSAL_NOT_FOUND',
-  PERSONA_BIBLE_PROPOSAL_DECIDED: 'PERSONA_BIBLE_PROPOSAL_DECIDED',
-  PERSONA_BIBLE_PROPOSAL_TEST_USED: 'PERSONA_BIBLE_PROPOSAL_TEST_USED',
-  PERSONA_BIBLE_CHANGED: 'PERSONA_BIBLE_CHANGED',
+  PERSONA_PERSONALITY_PROPOSAL_NOT_FOUND: 'PERSONA_PERSONALITY_PROPOSAL_NOT_FOUND',
+  PERSONA_PERSONALITY_PROPOSAL_DECIDED: 'PERSONA_PERSONALITY_PROPOSAL_DECIDED',
+  PERSONA_PERSONALITY_PROPOSAL_TEST_USED: 'PERSONA_PERSONALITY_PROPOSAL_TEST_USED',
+  PERSONA_PERSONALITY_CHANGED: 'PERSONA_PERSONALITY_CHANGED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -206,7 +208,9 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   SCRIPT_SOURCE_UNVERIFIED: 'A source could not be checked: its page must be public, answer 200 and contain the excerpt word for word.',
   PERSONA_MEMORY_NOT_FOUND: 'Unknown persona memory.',
   PERSONA_MEMORY_LIMIT_REACHED: 'This persona already has {limit} memories. Delete or merge old ones before you add more.',
-  PERSONA_BIBLE_VERSION_NOT_FOUND: 'This persona has no bible version with that number.',
+  PERSONA_PERSONALITY_VERSION_NOT_FOUND: 'This persona has no personality version with that number.',
+  PERSONALITY_VERSION_CONFLICT: 'The personality changed since you read it. Reload it and try again.',
+  PERSONA_PERSONALITY_CORE_REQUIRES_PROPOSE: 'Core personality changes must be proposed with persona_personality_write (action: propose).',
   PIPELINE_ITEM_NOT_FOUND: 'Unknown pipeline item.',
   PIPELINE_ITEM_CONFLICT: 'The pipeline item is no longer claimed.',
   PIPELINE_NOT_FOUND: 'Unknown pipeline.',
@@ -224,10 +228,10 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   EXPERIMENT_QUEUE_FULL: 'The test queue of this persona and account is full: wait for a test to end or stop a queued one.',
   EXPERIMENT_ASSIGNMENT_NOT_FOUND: 'Unknown experimentAssignmentId: pass the assignmentId that experiments_write (action: next_variant) returned.',
   EXPERIMENT_ASSIGNMENT_USED: 'This assignment already carries another post: ask experiments_write (action: next_variant) for a new one.',
-  PERSONA_BIBLE_PROPOSAL_NOT_FOUND: 'Unknown persona bible proposal.',
-  PERSONA_BIBLE_PROPOSAL_DECIDED: 'This proposal was already applied or rejected.',
-  PERSONA_BIBLE_PROPOSAL_TEST_USED: 'This test already backs a bible proposal: one test backs one proposal.',
-  PERSONA_BIBLE_CHANGED: 'The persona bible changed meanwhile: reload it and try again.',
+  PERSONA_PERSONALITY_PROPOSAL_NOT_FOUND: 'Unknown persona personality proposal.',
+  PERSONA_PERSONALITY_PROPOSAL_DECIDED: 'This proposal was already applied or rejected.',
+  PERSONA_PERSONALITY_PROPOSAL_TEST_USED: 'This test already backs a personality proposal: one test backs one proposal.',
+  PERSONA_PERSONALITY_CHANGED: 'The persona personality changed meanwhile: reload it and try again.',
 };
 
 export function errorMessage(code: ErrorCode): string {
