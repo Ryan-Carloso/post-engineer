@@ -59,7 +59,6 @@ function fakeClient(publishReply: () => Promise<unknown>, bound: Record<string, 
   const request = vi.fn(async (path: string, _init?: unknown): Promise<unknown> => {
     if (path.startsWith('/api/persona/publishing-accounts')) {
       const defaults = { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], ...bound };
-      const defaults = { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], ...bound };
       return { success: true, defaults };
     }
     if (path === '/api/media/publish-existing') return publishReply();

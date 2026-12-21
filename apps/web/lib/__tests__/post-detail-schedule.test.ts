@@ -23,6 +23,7 @@ function scheduleRow(overrides: Partial<ScheduleDetailRow> = {}): ScheduleDetail
     ghost_account_ids: [],
     wordpress_account_ids: [],
     blogger_account_ids: [],
+    mastodon_account_ids: [],
     devto_account_ids: ['devto-1'],
     timezone: 'UTC',
     publish_mode: 'scheduled',

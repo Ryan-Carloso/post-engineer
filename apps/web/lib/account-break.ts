@@ -33,6 +33,15 @@ export function httpStatusOf(error: unknown): number | undefined {
   );
 }
 
+const NAMED_UNAUTHORIZED_CODES: ReadonlyArray<readonly [string, string]> = [
+  ['BlueskyError', 'invalid_credentials'],
+  ['ThreespeakError', 'invalid_credentials'],
+  ['RumbleError', 'invalid_token'],
+  ['WordpressError', 'invalid_credential'],
+  ['DevtoError', 'invalid_credentials'],
+  ['MastodonError', 'unauthorized'],
+];
+const BLOGGER_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token']);
 const TUMBLR_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token', 'revoked']);
 
 function ghostCode(error: unknown): string | null {
@@ -51,13 +60,8 @@ export function isUnauthorizedError(error: unknown): boolean {
   if (ghost !== null) return ghost === 'unauthorized' || ghost === 'invalid_key';
   if (httpStatusOf(error) === 401) return true;
   if (isMetaInvalidToken(error)) return true;
-  if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;
-  if (isNamedCode(error, 'ThreespeakError', 'invalid_credentials')) return true;
-  if (isNamedCode(error, 'RumbleError', 'invalid_token')) return true;
-  if (isNamedCode(error, 'WordpressError', 'invalid_credential')) return true;
-  if (error instanceof BloggerError && (error.code === 'unauthorized' || error.code === 'invalid_grant' || error.code === 'invalid_token')) return true;
-  if (isNamedCode(error, 'DevtoError', 'invalid_credentials')) return true;
-  if (isNamedCode(error, 'MastodonError', 'unauthorized')) return true;
+  if (NAMED_UNAUTHORIZED_CODES.some(([name, code]) => isNamedCode(error, name, code))) return true;
+  if (error instanceof BloggerError && BLOGGER_CREDENTIAL_CODES.has(error.code)) return true;
   return error instanceof Error && /^unauthorized$/i.test(error.message.trim());
 }
 

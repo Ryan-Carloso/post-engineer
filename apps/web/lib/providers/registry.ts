@@ -368,6 +368,8 @@ const devtoDef: ProviderDef<false> = {
       username: asOptionalString(metadata.username),
       name: asOptionalString(metadata.name) ?? record.accountName ?? undefined,
       profilePictureUrl: profileImage === undefined || profileImage === '' ? undefined : profileImage,
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
     };
   },
 };

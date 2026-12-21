@@ -21,7 +21,7 @@ const PUBLISH_SPECS = {
 function publishDescription(remote: boolean): string {
   const nowOrScheduled = remote ? 'publish_upload' : 'from_file and publish_upload';
   return (
-    `Publish your media. Each action takes persona (name/id). accounts (names or ids from accounts (action: list)) is required for local-file/direct uploads, optional on publish_existing (falls back to the persona's bound accounts); accounts must be bound to the persona. A firstComment is required on networks that post one (${FIRST_COMMENT_PROVIDERS.join(', ')}). ` +
+    `Publish media. Each action takes persona (name/id). accounts (names or ids from accounts (action: list)) is required for local-file/direct uploads, optional on publish_existing (falls back to the persona's bound accounts); accounts must be bound to the persona. A firstComment is required on networks that post one (${FIRST_COMMENT_PROVIDERS.join(', ')}). ` +
     (remote ? '' : 'from_file: a local video (.mp4/.mov) uploads straight to storage, queued to publish now. ') +
     `create_upload → complete_upload → publish_upload: a signed video or JPEG/PNG upload (PUT to storage; expires in 15 min), queued to publish now; publishing consumes it. ` +
     `${nowOrScheduled} answer at once with a postId due now: nothing is live yet: poll posts (action: get, postId) until published/failed. ` +

@@ -223,8 +223,8 @@ describe('post-composer compose', () => {
       'tumblr',
       'ghost',
       'wordpress',
-      'devto',
       'mastodon',
+      'devto',
     ]);
     expect(providersForMedia('video')).toContain('youtube');
     expect(providersForMedia('text')).toEqual(['blogger']);

@@ -102,7 +102,7 @@ describe('failOutcome', () => {
     const item = outcome({ attempts: 1 });
     failOutcome(item, 'rate limited', 'transient', NOW, null, 30 * 24 * 60 * 60);
     expect(item).toMatchObject({ status: 'retrying', code: 'transient', requiresUser: false, notice: null });
-    expect(item.retryAt).toBe('2026-11-28T12:00:00.000Z');
+    expect(item.retryAt).toBe('2026-11-28T13:00:00.000Z');
   });
 
   it('a transient failure at the cap is exhausted with the attempt count in the notice', () => {

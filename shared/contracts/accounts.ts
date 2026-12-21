@@ -180,50 +180,10 @@ const WordpressAccountSchema = z.object({
   ...accountTimestamps,
 });
 
-const DevtoAccountSchema = z.object({
-  provider: z.literal('devto'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  username: z.string().optional(),
-  name: z.string().nullable().optional(),
-  profilePictureUrl: z.string().optional(),
-  ...accountTimestamps,
-});
+const DevtoAccountSchema = z.object({ provider: z.literal('devto'), recordId: z.string(), providerAccountId: z.string(), accountName: z.string().nullable(), username: z.string().optional(), name: z.string().nullable().optional(), profilePictureUrl: z.string().optional(), ...accountTimestamps });
+const MastodonAccountSchema = z.object({ provider: z.literal('mastodon'), recordId: z.string(), providerAccountId: z.string(), accountName: z.string().nullable(), instance: z.string(), acct: z.string(), displayName: z.string().nullable().optional(), avatar: z.string().nullable().optional(), profilePictureUrl: z.string().optional(), ...accountTimestamps });
 
-const MastodonAccountSchema = z.object({
-  provider: z.literal('mastodon'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  instance: z.string(),
-  acct: z.string(),
-  displayName: z.string().nullable().optional(),
-  avatar: z.string().nullable().optional(),
-  profilePictureUrl: z.string().optional(),
-  ...accountTimestamps,
-});
-
-export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
-  YoutubeAccountSchema,
-  InstagramAccountSchema,
-  BlueskyAccountSchema,
-  LinkedinAccountSchema,
-  ThreadsAccountSchema,
-  FacebookAccountSchema,
-  PinterestAccountSchema,
-  ThreespeakAccountSchema,
-  RumbleAccountSchema,
-  FanvueAccountSchema,
-  KickAccountSchema,
-  TelegramAccountSchema,
-  TumblrAccountSchema,
-  GhostAccountSchema,
-  WordpressAccountSchema,
-  BloggerAccountSchema,
-  DevtoAccountSchema,
-  MastodonAccountSchema,
-]);
+export const PublicAccountItemSchema = z.discriminatedUnion('provider', [YoutubeAccountSchema, InstagramAccountSchema, BlueskyAccountSchema, LinkedinAccountSchema, ThreadsAccountSchema, FacebookAccountSchema, PinterestAccountSchema, ThreespeakAccountSchema, RumbleAccountSchema, FanvueAccountSchema, KickAccountSchema, TelegramAccountSchema, TumblrAccountSchema, GhostAccountSchema, WordpressAccountSchema, BloggerAccountSchema, MastodonAccountSchema, DevtoAccountSchema]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
 function nonBlank(message: string) {
