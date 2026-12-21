@@ -123,7 +123,7 @@ function recordOptions(options: RecordAttemptOptions): {
   };
 }
 
-export class PublishLedgerClaimLostError extends Error {
+class PublishLedgerClaimLostError extends Error {
   constructor(operation: string, reason: string) {
     super(`[publish-ledger] ${operation} lost: claim no longer held (${reason})`);
     this.name = 'PublishLedgerClaimLostError';
