@@ -46,13 +46,18 @@ function imageMedia(): MediaSelection {
 function renderField(overrides: Partial<Parameters<typeof MediaField>[0]> = {}) {
   const onSelect = vi.fn();
   const onRemove = vi.fn();
+  const onSelectText = vi.fn();
+  const onClearText = vi.fn();
   const props: Parameters<typeof MediaField>[0] = {
     media: null,
+    textMode: false,
     issue: null,
     error: null,
     disabled: false,
     onSelect,
     onRemove,
+    onSelectText,
+    onClearText,
     ...overrides,
   };
   const utils = render(

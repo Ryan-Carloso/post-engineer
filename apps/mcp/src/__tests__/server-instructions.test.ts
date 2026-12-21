@@ -148,10 +148,11 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(SERVER_INSTRUCTIONS).toContain(TESTING_SAMPLE_RULES);
   });
 
-  it('recommends a test only for comparative requests', () => {
+  it('keeps one small automatic test running on a persona routine', () => {
     expect(SERVER_INSTRUCTIONS).toContain(TESTING_WHEN);
-    expect(TESTING_WHEN).toContain('"which is better"');
-    expect(TESTING_WHEN).toContain('just publish it');
+    expect(TESTING_WHEN).toContain('one small automatic test');
+    expect(TESTING_WHEN).toContain('just publish this one');
+    expect(TESTING_WHEN).toContain('Never only repeat the proven formula');
   });
 
   it('points other comparisons at post_metrics', () => {

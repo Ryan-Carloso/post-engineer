@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { MAX_UPLOAD_VIDEO_MB } from './limits.js';
 import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
-import { FIRST_COMMENT_PROVIDERS, SOCIAL_PROVIDERS, isTitleProvider, postsFirstComment } from './contracts/providers.js';
+import { FIRST_COMMENT_PROVIDERS, SOCIAL_PROVIDERS, isTextOnlyProvider, isTitleProvider, postsFirstComment } from './contracts/providers.js';
 import { PERSONA_REF } from './refs.js';
 
-const FIRST_COMMENT_DESCRIPTION = `Required on comment networks: a comment the publisher posts on the new post right after it goes live, up to ${FIRST_COMMENT_MAX_LENGTH} characters. Posted on ${FIRST_COMMENT_PROVIDERS.join(', ')}; the other networks skip it. A failed comment never fails the post: the account result carries a warnings code (FIRST_COMMENT_FAILED, FIRST_COMMENT_RECONNECT_REQUIRED when the account was connected before the comment permission existed and must be reconnected, FIRST_COMMENT_UNSUPPORTED_CHAT for a Telegram channel, where a bot cannot comment; groups get a reply, FIRST_COMMENT_TOO_LONG over the network limit). It cannot be pinned.`;
+const FIRST_COMMENT_DESCRIPTION = `Required on comment networks: a comment posted on the new post right after it goes live, up to ${FIRST_COMMENT_MAX_LENGTH} characters. Posted on ${FIRST_COMMENT_PROVIDERS.join(', ')}; the other networks skip it. A failed comment never fails the post: the result carries a warnings code (FIRST_COMMENT_FAILED, FIRST_COMMENT_RECONNECT_REQUIRED when the account was connected before the comment permission existed and must be reconnected, FIRST_COMMENT_UNSUPPORTED_CHAT for a Telegram channel, where a bot cannot comment; groups get a reply, FIRST_COMMENT_TOO_LONG over the network limit). It cannot be pinned.`;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,7 +19,7 @@ export const PublishAccountIdsSchema = z
 const ACCOUNTS = z
   .array(z.string().min(1))
   .min(1, 'Provide at least one account')
-  .describe('Target accounts, each a name or id from accounts (action: list). from_file and publish_upload publish on provider only, so every account here must be on it. publish_existing reaches every network of the accounts, so one call there can span networks.');
+  .describe('Target accounts, each a name or id from accounts (action: list). from_file and publish_upload publish on provider only, so every account must be on it; publish_existing reaches every account network, so one call can span networks.');
 
 export const PublishVideoDirectShape = {
   persona: PERSONA_REF.describe('The persona this post goes out under, by name or id. Target accounts must be bound to this persona.'),
@@ -36,11 +36,11 @@ export const PublishVideoDirectShape = {
   title: z
     .string()
     .optional()
-    .describe('YouTube/Rumble/Fanvue/WordPress: required title. Pinterest: pin title (optional).'),
+    .describe('YouTube/Rumble/Fanvue/WordPress/Blogger: required title. Pinterest: optional pin title.'),
   description: z
     .string()
     .optional()
-    .describe('YouTube/Rumble/Fanvue/WordPress: required description (WordPress escapes HTML). Pinterest: pin description (optional; caption if omitted).'),
+    .describe('YouTube/Rumble/Fanvue/WordPress/Blogger: required description (WordPress escapes HTML; Blogger: HTML body). Pinterest: optional pin description (caption if omitted).'),
   tags: z
     .array(z.string())
     .optional()
@@ -92,7 +92,7 @@ export function requireFirstCommentForProvider(
   }
 }
 
-function requireProviderPublishFields(
+export function requireProviderPublishFields(
   value: {
     provider: string;
     title?: string;
@@ -108,6 +108,13 @@ function requireProviderPublishFields(
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is required for ${value.provider}.` });
     }
   };
+  if (isTextOnlyProvider(value.provider)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['provider'],
+      message: `${value.provider} publishes text only: use publish_video (action: publish_existing) with mediaKind text, title and description.`,
+    });
+  }
   if (isTitleProvider(value.provider)) {
     blank('title', value.title);
     blank('description', value.description);

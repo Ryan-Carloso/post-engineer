@@ -5,7 +5,14 @@ import type { PublishExistingInput, PublishExistingResult, PublishExistingWarnin
 import { publishExisting } from './client-publish-existing.js';
 import { readLocalImage } from './local-image.js';
 import { apiErrorBody, ApiError, getErrorMessage } from './errors.js';
-import { IMAGE_PROVIDERS, isImageProvider, postsFirstComment, type SocialProvider as Provider } from './contracts/providers.js';
+import {
+  IMAGE_PROVIDERS,
+  TEXT_ONLY_PROVIDERS,
+  isImageProvider,
+  isTextOnlyProvider,
+  postsFirstComment,
+  type SocialProvider as Provider,
+} from './contracts/providers.js';
 import { boundAccounts } from './bound-accounts.js';
 import { PublishExistingSchema, type PublishExistingArgs } from './publish-existing-shape.js';
 import { createRefResolvers } from './refs.js';
@@ -78,6 +85,7 @@ async function resolveTargets(
 }
 
 async function resolveMedia(client: PostEngineerClient, args: PublishExistingArgs): Promise<Resolved<PublishExistingInput['media']>> {
+  if (args.mediaKind === 'text') return { kind: 'ok', value: { kind: 'text' } };
   if (args.mediaKind === 'upload' && args.uploadId !== undefined) return { kind: 'ok', value: { kind: 'upload', uploadId: args.uploadId } };
   if (args.imagePath !== undefined) {
     let image: { buffer: Buffer; mimeType: string };
@@ -169,6 +177,31 @@ function publishedSummary(result: Extract<PublishExistingResult, { publishes: un
   );
 }
 
+function providerRulesFailure(providers: Provider[], input: PublishExistingArgs): string | null {
+  const commenters = providers.filter((provider) => postsFirstComment(provider));
+  if ((input.firstComment === undefined || input.firstComment.trim() === '') && commenters.length > 0) {
+    return `firstComment is required for ${commenters.join(', ')}: those networks post a first comment. Send firstComment with the publish call.`;
+  }
+  const textOnly = providers.filter((provider) => isTextOnlyProvider(provider));
+  if (input.mediaKind === 'text' && textOnly.length !== providers.length) {
+    const notText = providers.filter((provider) => !isTextOnlyProvider(provider));
+    return `mediaKind text goes to ${TEXT_ONLY_PROVIDERS.join(', ')} only; drop the ${notText.join(', ')} account(s).`;
+  }
+  if (input.mediaKind === 'text' && (input.title.trim() === '' || input.description.trim() === '')) {
+    return `${textOnly.join(', ')} publish text only: title and description are the post and must not be blank.`;
+  }
+  if (input.mediaKind !== 'text' && textOnly.length > 0) {
+    return textOnly.length === providers.length
+      ? `${textOnly.join(', ')} publish text only: use mediaKind text (no uploadId or imagePath).`
+      : `cannot mix text-only providers (${textOnly.join(', ')}) with media providers in one call.`;
+  }
+  const videoOnly = providers.filter((provider) => !isImageProvider(provider));
+  if (input.mediaKind === 'image' && videoOnly.length > 0) {
+    return `images go to ${IMAGE_PROVIDERS.join(', ')} only; drop the ${videoOnly.join(', ')} account(s).`;
+  }
+  return null;
+}
+
 export async function handlePublishExisting(client: PostEngineerClient, args: PublishExistingArgs): Promise<McpToolResponse> {
   const parsed = PublishExistingSchema.safeParse(args);
   if (!parsed.success) {
@@ -182,18 +215,8 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
     const targets = await resolveTargets(client, input);
     if (targets.kind === 'response') return targets.response;
     const providers = [...targets.value.accounts.keys()];
-    if (
-      (input.firstComment === undefined || input.firstComment.trim() === '') &&
-      providers.some((provider) => postsFirstComment(provider))
-    ) {
-      return failure(
-        `firstComment is required for ${providers.join(', ')}: those networks post a first comment. Send firstComment with the publish call.`,
-      );
-    }
-    const videoOnly = providers.filter((provider) => !isImageProvider(provider));
-    if (input.mediaKind === 'image' && videoOnly.length > 0) {
-      return failure(`images go to ${IMAGE_PROVIDERS.join(', ')} only; drop the ${videoOnly.join(', ')} account(s).`);
-    }
+    const rulesFailure = providerRulesFailure(providers, input);
+    if (rulesFailure !== null) return failure(rulesFailure);
     const media = await resolveMedia(client, input);
     if (media.kind === 'response') return media.response;
     const result = await publishExisting(client, {

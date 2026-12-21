@@ -110,3 +110,13 @@ describe('first comment in the direct publish fields', () => {
     expect(requireDirectPublishFields({ ...base, provider: 'pinterest' }).firstComment).toBe('');
   });
 });
+
+
+describe('text-only providers in direct publish fields', () => {
+  it('rejects Blogger for a direct file or uploaded video and points at publish_existing', () => {
+    const base = { provider: 'blogger' as const, personaId: PERSONA_ID, accountIds: ['blog-1'], title: 'T', description: 'D' };
+    expect(() => requireDirectPublishFields({ ...base, videoPath: 'clip.mp4' })).toThrow(
+      'blogger publishes text only: use publish_video (action: publish_existing) with mediaKind text, title and description.',
+    );
+  });
+});

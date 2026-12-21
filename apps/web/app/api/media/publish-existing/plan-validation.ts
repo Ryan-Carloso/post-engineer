@@ -66,6 +66,12 @@ export function publishExistingPlanFailure(
   }
 }
 
+function publishMediaRef(media: PublishExistingRequest['media']): string | null {
+  if (media.kind === 'upload') return media.uploadId;
+  if (media.kind === 'text') return null;
+  return 'inline-image';
+}
+
 export function publishExistingInputPlanFailure(
   input: PublishExistingRequest,
   userId: string,
@@ -86,7 +92,7 @@ export function publishExistingInputPlanFailure(
       youtubeTags: input.tags ?? null,
       youtubePrivacy: input.privacyStatus ?? null,
       mediaKind: input.media.kind,
-      mediaRef: input.media.kind === 'upload' ? input.media.uploadId : 'inline-image',
+      mediaRef: publishMediaRef(input.media),
       mediaContentType: input.media.kind === 'image' ? input.media.contentType : uploadContentType,
       requireMedia: true,
     },
@@ -98,7 +104,9 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
   let mediaKind: string | null = null;
   let mediaRef: string | null = null;
   let mediaContentType: string | null = null;
-  if (ctx.uploadRow !== null) {
+  if (ctx.input.media.kind === 'text') {
+    mediaKind = 'text';
+  } else if (ctx.uploadRow !== null) {
     mediaKind = 'upload';
     mediaRef = ctx.uploadRow.id;
     mediaContentType =

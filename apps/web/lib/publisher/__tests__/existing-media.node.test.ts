@@ -7,7 +7,7 @@ import { logger } from '@/lib/logger';
 import { imageCleanup, resolveExistingMedia } from '@/lib/publisher/existing-media';
 import { StorageNotFoundError } from '@/lib/publisher/store-types';
 import { VideoUploadError } from '@/lib/videos/signed-upload';
-import { NOW, SLOT_ID, UPLOAD_ID, USER_ID, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
+import { NOW, SLOT_ID, UPLOAD_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
 
 const MP4_HEADER = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
 
@@ -491,5 +491,28 @@ describe('resolveExistingMedia', () => {
 
   it('returns nothing for a slot without a media kind', async () => {
     expect(await resolveExistingMedia(makeStore(), fail, makeSlot({ mediaKind: null }), NOW, false)).toBeNull();
+  });
+});
+
+
+describe('resolveExistingMedia text', () => {
+  const fail = vi.fn(async () => undefined);
+
+  it('resolves a synthetic text media without touching storage or the upload store', async () => {
+    const store = makeStore();
+    const slot = makeSlot({
+      mediaKind: 'text',
+      mediaRef: null,
+      schedule: makeSchedule({ providers: ['blogger'], accountIds: { ...emptyAccountIds(), blogger: ['blog-1'] } }),
+    });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    expect(resolved).toEqual({
+      media: { name: 'post.txt', bytes: null, contentType: 'text/plain' },
+      cleanup: null,
+    });
+    expect(store.openVideoUpload).not.toHaveBeenCalled();
+    expect(store.downloadStorageObject).not.toHaveBeenCalled();
+    expect(store.claimVideoUpload).not.toHaveBeenCalled();
+    expect(fail).not.toHaveBeenCalled();
   });
 });

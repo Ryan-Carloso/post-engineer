@@ -54,6 +54,7 @@ const POST_URL_FROM_ID: Record<SocialProvider, ((postId: string) => string | nul
   fanvue: null,
   telegram: null,
   wordpress: null,
+  blogger: null,
 };
 
 function directPublishUrl(provider: PublishProvider, record: Record<string, unknown>): string | null {

@@ -157,7 +157,7 @@ export function verifyExclusion(key: string, exclusion: Exclusion, ctx: VerifyCo
       break;
     }
     case 'oauth-redirect':
-      need(/-(?:auth|oauth)\/(?:start|callback)$/.test(key), 'oauth-redirect only applies to a */start or */callback route');
+      need(/-(?:auth|oauth|connect)\/(?:start|callback)$/.test(key), 'oauth-redirect only applies to a */start or */callback route');
       need(h.calls.has('oauthPopupResponse') || h.calls.has('setOAuthNonceCookie'), 'oauth-redirect handler must use oauthPopupResponse or setOAuthNonceCookie');
       need(noBearer(route, h) && h.sessionCallsWithArgs === 0, 'oauth-redirect handler must not handle bearer credentials');
       need(importedBearerRisk(route, h, ctx).length === 0, `oauth-redirect handler must not reach imported bearer handling (found ${importedBearerRisk(route, h, ctx).join(', ')})`);

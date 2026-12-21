@@ -6,12 +6,6 @@ import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import {
-  PERSONA_BIBLE_ITEM_MAX_LENGTH,
-  PERSONA_BIBLE_LIST_MAX_ITEMS,
-  PERSONA_BIBLE_TEXT_MAX_LENGTH,
-  parsePersonaBibleValue,
-} from '@/lib/contracts/persona-bible';
-import {
   PersonaBibleSaveError,
   usePersonaBibleQuery,
   usePersonaBibleWriting,
@@ -19,12 +13,9 @@ import {
   type PersonaBibleState,
 } from '@/lib/persona-bible-api';
 import {
-  PERSONA_BIBLE_FIELD_ORDER,
-  bibleToDraft,
-  draftToBible,
-  isListField,
-  type PersonaBibleDraft,
-} from '@/lib/persona-bible-form';
+  parsePersonaPersonalityMarkdown,
+  renderPersonaPersonalityMarkdown,
+} from '@/lib/contracts/persona-personality-markdown';
 import {
   PERSONA_MEMORY_CONTENT_MAX_LENGTH,
   PERSONA_MEMORY_KINDS,
@@ -114,14 +105,6 @@ function saveFirstNotice(personaId: string | null, saveFirst: string, saveFirstT
 
 type BibleStatus = { kind: 'idle' } | { kind: 'saved' } | { kind: 'error'; message: string };
 
-const BIBLE_PLACEHOLDERS: Partial<Record<keyof PersonaBibleDraft, TranslationKey>> = {
-  summary: 'personaBible.summaryPlaceholder',
-  backstory: 'personaBible.backstoryPlaceholder',
-  audience: 'personaBible.audiencePlaceholder',
-  tone: 'personaBible.tonePlaceholder',
-  notes: 'personaBible.notesPlaceholder',
-};
-
 export function PersonaBibleSection({ personaId }: { personaId: string | null }) {
   const { t } = useI18n();
   const query = usePersonaBibleQuery(personaId);
@@ -143,7 +126,7 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
       retrying={query.isFetching}
     >
       {personaId !== null && query.isSuccess ? (
-        <PersonaBibleForm
+        <PersonaBibleMarkdownEditor
           key={query.dataUpdatedAt}
           stored={query.data}
           mutation={mutation}
@@ -160,7 +143,7 @@ export function PersonaBibleSection({ personaId }: { personaId: string | null })
   );
 }
 
-interface PersonaBibleFormProps {
+interface PersonaBibleMarkdownEditorProps {
   stored: PersonaBibleState;
   mutation: ReturnType<typeof useSavePersonaBibleMutation>;
   writing: boolean;
@@ -169,12 +152,12 @@ interface PersonaBibleFormProps {
   onDirtyChange: (dirty: boolean) => void;
 }
 
-function PersonaBibleForm({ stored, mutation, writing, status, onStatus, onDirtyChange }: PersonaBibleFormProps) {
+function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange }: PersonaBibleMarkdownEditorProps) {
   const { t, locale } = useI18n();
-  const [initial] = useState<PersonaBibleDraft>(() => bibleToDraft(stored.bible));
-  const [draft, setDraft] = useState<PersonaBibleDraft>(initial);
+  const [initial] = useState<string>(() => renderPersonaPersonalityMarkdown(stored.bible));
+  const [text, setText] = useState<string>(initial);
   const disabled = writing;
-  const dirty = PERSONA_BIBLE_FIELD_ORDER.some((field) => draft[field] !== initial[field]);
+  const dirty = text !== initial;
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -183,16 +166,13 @@ function PersonaBibleForm({ stored, mutation, writing, status, onStatus, onDirty
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   const handleSave = () => {
-    const bible = draftToBible(draft);
-    if (bible !== null) {
-      const checked = parsePersonaBibleValue(bible);
-      if (!checked.ok) {
-        onStatus({ kind: 'error', message: t('personaBible.errInvalid', { detail: checked.error }) });
-        return;
-      }
+    const parsed = parsePersonaPersonalityMarkdown(text);
+    if (!parsed.ok) {
+      onStatus({ kind: 'error', message: t('personaBible.errInvalid', { detail: parsed.error }) });
+      return;
     }
     onStatus({ kind: 'idle' });
-    mutation.mutate(bible, {
+    mutation.mutate(parsed.value, {
       onSuccess: () => onStatus({ kind: 'saved' }),
       onError: (error) => {
         const detail = error instanceof PersonaBibleSaveError && error.status === 400 ? error.detail : null;
@@ -203,31 +183,21 @@ function PersonaBibleForm({ stored, mutation, writing, status, onStatus, onDirty
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {PERSONA_BIBLE_FIELD_ORDER.map((field) => {
-          const list = isListField(field);
-          const placeholder = BIBLE_PLACEHOLDERS[field];
-          return (
-            <FieldLabel key={field} className={cn(!list && 'sm:col-span-2')}>
-              {t(`personaBible.${field}` as TranslationKey)}
-              <textarea
-                className={cn(INPUT_CLASS, 'min-h-24 resize-y text-sm leading-5')}
-                maxLength={list ? PERSONA_BIBLE_LIST_MAX_ITEMS * (PERSONA_BIBLE_ITEM_MAX_LENGTH + 1) : PERSONA_BIBLE_TEXT_MAX_LENGTH}
-                value={draft[field]}
-                disabled={disabled}
-                placeholder={placeholder === undefined ? undefined : t(placeholder)}
-                data-testid={`persona-bible-${field}`}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setDraft((current) => ({ ...current, [field]: value }));
-                  if (status.kind !== 'idle') onStatus({ kind: 'idle' });
-                }}
-              />
-              {list ? <span className="mt-1 block text-xs font-normal text-muted-text">{t('personaBible.listHint')}</span> : null}
-            </FieldLabel>
-          );
-        })}
-      </div>
+      <FieldLabel>
+        {t('personaBible.markdownLabel')}
+        <textarea
+          className={cn(INPUT_CLASS, 'min-h-80 resize-y font-mono text-xs leading-5')}
+          value={text}
+          disabled={disabled}
+          placeholder={t('personaBible.markdownPlaceholder')}
+          data-testid="persona-bible-markdown"
+          onChange={(event) => {
+            setText(event.target.value);
+            if (status.kind !== 'idle') onStatus({ kind: 'idle' });
+          }}
+        />
+        <span className="mt-1 block text-xs font-normal text-muted-text">{t('personaBible.markdownHint')}</span>
+      </FieldLabel>
       <div className="flex flex-wrap items-center gap-3">
         <SectionAction
           pending={mutation.isPending}

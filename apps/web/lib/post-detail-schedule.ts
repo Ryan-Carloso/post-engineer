@@ -15,6 +15,7 @@ export interface ScheduleDetailRow {
     fanvue_account_ids: string[] | null;
     telegram_account_ids: string[] | null;
     wordpress_account_ids: string[] | null;
+    blogger_account_ids: string[] | null;
     timezone: string;
     publish_mode: string | null;
 }
@@ -36,6 +37,7 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
   const fanvueAccountIdsOut = scheduleRow.fanvue_account_ids ?? [];
   const telegramAccountIdsOut = scheduleRow.telegram_account_ids ?? [];
   const wordpressAccountIdsOut = scheduleRow.wordpress_account_ids === null ? [] : scheduleRow.wordpress_account_ids;
+  const bloggerAccountIdsOut = scheduleRow.blogger_account_ids === null || scheduleRow.blogger_account_ids === undefined ? [] : scheduleRow.blogger_account_ids;
   const timezoneOut = scheduleRow.timezone;
   const publishModeOut: 'asap' | 'scheduled' = scheduleRow.publish_mode === 'asap' ? 'asap' : 'scheduled';
   return {
@@ -55,6 +57,7 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
     fanvueAccountIds: fanvueAccountIdsOut,
     telegramAccountIds: telegramAccountIdsOut,
     wordpressAccountIds: wordpressAccountIdsOut,
+    bloggerAccountIds: bloggerAccountIdsOut,
     timezone: timezoneOut,
     publishMode: publishModeOut,
   };

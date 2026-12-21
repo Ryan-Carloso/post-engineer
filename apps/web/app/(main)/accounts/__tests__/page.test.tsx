@@ -43,6 +43,7 @@ vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: vi.fn(),
   useTelegramAccountsQuery: vi.fn(),
   useWordpressAccountsQuery: vi.fn(),
+  useBloggerAccountsQuery: vi.fn(),
 }));
 
 vi.mock('@/lib/session-expiry', async (importOriginal) => {
@@ -97,6 +98,13 @@ vi.mock('@/lib/pinterest-accounts', () => ({
 }));
 vi.mock('@/lib/oauth/fanvue-handler', () => ({
   useFanvueOAuth: vi.fn(),
+}));
+vi.mock('@/lib/oauth/blogger-handler', () => ({
+  useBloggerOAuth: vi.fn(() => ({
+    startOAuth: vi.fn().mockResolvedValue(undefined),
+    isLoading: false,
+    error: null,
+  })),
 }));
 vi.mock('@/lib/fanvue-accounts', () => ({
   useFanvueAccountsQuery: vi.fn(),
@@ -171,7 +179,7 @@ import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
 import { trackClientEvent } from '@/lib/client-analytics';
 import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
-import { useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { useInstagramOAuth } from '@/lib/oauth/instagram-handler';
@@ -206,6 +214,7 @@ function failEveryAccountList(message: string): void {
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useBloggerAccountsQuery, { partial: true }).mockReturnValue(failed);
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue(failed);
 }
 
@@ -253,6 +262,7 @@ beforeEach(() => {
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useWordpressAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useBloggerAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useLinkedInOAuth).mockReturnValue({
     startOAuth: vi.fn().mockResolvedValue(undefined),
@@ -293,7 +303,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
     vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
     rerender(<AccountsPage />);
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(14);
     expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
   });
 
@@ -312,16 +322,10 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     );
   });
 
-
-
-
-
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(13);
+    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(14);
   });
-
-
 
   it('shows YouTube accounts list when authenticated with accounts', () => {
     vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({
@@ -446,8 +450,6 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(screen.queryByText('accounts.memberBadge')).toBeNull();
     expect(screen.queryByText('accounts.pageBadge')).toBeNull();
   });
-
-
 
   it('disconnects a YouTube account after confirmation', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: true });
@@ -1060,7 +1062,7 @@ describe('Rumble accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: status >= 200 && status < 300, status, json: async () => body }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-4) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1071,7 +1073,7 @@ describe('Rumble accounts section', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('accounts.rumbleLabel')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleDescription')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-4) as HTMLElement);
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     expect(screen.getByTestId('rumble-password-input')).toBeTruthy();
   });
@@ -1102,7 +1104,7 @@ describe('Rumble accounts section', () => {
   it('renders the dialog copy and starts closed with empty fields', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-4) as HTMLElement);
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleConnectTitle')).toBeTruthy();
     expect(screen.getByText('accounts.rumbleConnectHint')).toBeTruthy();
@@ -1118,7 +1120,7 @@ describe('Rumble accounts section', () => {
 
   it('closes the Rumble dialog from its close button', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-4) as HTMLElement);
     expect(await screen.findByTestId('rumble-handle-input')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'accounts.closeDialog' }));
     await waitFor(() => expect(screen.queryByTestId('rumble-handle-input')).not.toBeInTheDocument());
@@ -1126,7 +1128,7 @@ describe('Rumble accounts section', () => {
 
   it('keeps the Rumble connect button disabled until both fields are non-blank', async () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-4) as HTMLElement);
     const button = await screen.findByTestId('rumble-connect-button');
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByTestId('rumble-handle-input'), { target: { value: '   ' } });
@@ -1161,7 +1163,7 @@ describe('Rumble accounts section', () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true }) }));
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-4) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: '  chan-1  ' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1182,7 +1184,7 @@ describe('Rumble accounts section', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-4) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1205,7 +1207,7 @@ describe('Rumble accounts section', () => {
   it('shows the error text when the connect request throws', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-3) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' }).at(-4) as HTMLElement);
     fireEvent.change(await screen.findByTestId('rumble-handle-input'), { target: { value: 'chan-1' } });
     fireEvent.change(screen.getByTestId('rumble-password-input'), { target: { value: 'a'.repeat(40) } });
     fireEvent.click(screen.getByTestId('rumble-connect-button'));
@@ -1427,8 +1429,6 @@ describe('error state wiring — broken cards offer reconnect, healthy cards kee
     fireEvent.click(within(el).getAllByTestId('account-card-select')[0]);
     expect(mockStoreState.toggleSelectedAccount).toHaveBeenCalledWith('youtube', 'ch-broken');
   });
-
-
 
   interface CredentialSection {
     type: string;

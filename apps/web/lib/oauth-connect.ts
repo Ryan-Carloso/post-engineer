@@ -229,6 +229,18 @@ const OAUTH_CONNECT_URL_BUILDERS: Record<OAuthConnectProvider, OAuthConnectUrlBu
     const { authUrl, codeVerifier } = buildKickAuthUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce, codeVerifier };
   },
+  blogger: async (redirectUri) => {
+    if (!process.env.BLOGGER_CLIENT_ID || !process.env.BLOGGER_CLIENT_SECRET) {
+      return {
+        ok: false,
+        error: 'Blogger credentials are not configured (BLOGGER_CLIENT_ID / BLOGGER_CLIENT_SECRET).',
+      };
+    }
+    const { buildBloggerAuthorizationUrl } = await import('./blogger');
+    const { state, nonce } = createOAuthState({ provider: 'blogger', redirectUri });
+    const authUrl = buildBloggerAuthorizationUrl(state, redirectUri);
+    return { ok: true, authUrl, state, nonce };
+  },
   fanvue: async (redirectUri) => {
     if (!process.env.FANVUE_CLIENT_ID || !process.env.FANVUE_CLIENT_SECRET) {
       return {

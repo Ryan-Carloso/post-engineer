@@ -72,6 +72,7 @@ const FULL_SCHEDULE_ROW: ResponseOf<typeof listSchedulesContract>['schedules'][n
   fanvue_account_ids: [],
   telegram_account_ids: [],
   wordpress_account_ids: [],
+  blogger_account_ids: [],
   days_of_week: [1, 3, 5],
   start_hour: 9,
   end_hour: 17,
@@ -133,6 +134,7 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     fanvueAccountIds: [],
     telegramAccountIds: [],
     wordpressAccountIds: [],
+    bloggerAccountIds: [],
     timezone: 'Europe/Lisbon',
     publishMode: 'scheduled',
   },
@@ -236,7 +238,7 @@ describe('MCP Tool Handlers', () => {
   it('handleGetPersonaPublishingAccounts returns the persona defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [] },
+      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], blogger: [] },
     });
 
     const response = await handleGetPersonaPublishingAccounts(mockClient, { personaId: 'p-1' });
@@ -252,7 +254,7 @@ describe('MCP Tool Handlers', () => {
   it('handleSetPersonaPublishingAccounts replaces the defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], blogger: [] },
     });
 
     const response = await handleSetPersonaPublishingAccounts(mockClient, {
@@ -404,6 +406,23 @@ describe('MCP Tool Handlers', () => {
     expect(mockClient.getOAuthConnectUrl).toHaveBeenCalledWith('fanvue');
     expect(response.isError).toBeUndefined();
     expect(textOf(response)).toContain('https://www.fanvue.com/oauth/authorize?state=abc');
+  });
+
+  it('handleConnectAccount explains the explicit Blogger blog picker', async () => {
+    vi.mocked(mockClient.getOAuthConnectUrl).mockResolvedValue({
+      success: true,
+      auth_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=abc',
+    });
+
+    const response = await handleConnectAccount(mockClient, { provider: 'blogger' });
+
+    expect(mockClient.getOAuthConnectUrl).toHaveBeenCalledWith('blogger');
+    expect(response.isError).toBeUndefined();
+    const text = textOf(response);
+    expect(text).toContain('https://accounts.google.com/o/oauth2/v2/auth?state=abc');
+    expect(text).toContain('pick the blog to connect in the popup');
+    expect(text).toContain('never guesses a blog');
+    expect(text).not.toContain('connected automatically');
   });
 
   it('ConnectAccountSchema accepts fanvue as an OAuth provider', async () => {

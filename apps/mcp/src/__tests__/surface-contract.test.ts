@@ -131,7 +131,7 @@ describe('the registered surface', () => {
         ['scripts', 'release', 'scripts_write'],
         ['pipeline_posts', 'claim', 'pipeline_posts_write'],
         ['persona_memory', 'add', 'persona_memory_write'],
-        ['persona_bible', 'set', 'persona_bible_write'],
+        ['persona_personality', 'set', 'persona_personality_write'],
         ['tool_config', 'save', 'tool_config_write'],
       ] as const) {
         const answer = await call(name, { action });
