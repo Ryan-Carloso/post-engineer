@@ -51,3 +51,18 @@ export interface FanvueAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface MastodonAccountData {
+  provider: 'mastodon';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  instance: string;
+  acct: string;
+  displayName?: string;
+  avatar?: string;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+

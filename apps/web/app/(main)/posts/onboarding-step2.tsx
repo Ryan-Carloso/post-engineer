@@ -280,15 +280,10 @@ async function credentialErrorKey(
   provider: CredentialProvider,
   chatKind: TelegramChatKind,
 ): Promise<TranslationKey> {
-  if (provider === 'telegram') {
+  if (provider === 'telegram' || provider === 'ghost') {
     const body: unknown = await response.json().catch(() => null);
     const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
-    return telegramConnectErrorKey(code, chatKind);
-  }
-  if (provider === 'ghost') {
-    const body: unknown = await response.json().catch(() => null);
-    const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
-    return ghostConnectErrorKey(code);
+    return provider === 'telegram' ? telegramConnectErrorKey(code, chatKind) : ghostConnectErrorKey(code);
   }
   const config = CREDENTIAL_CONFIG[provider];
   if (config.credentialRejectedKey) {

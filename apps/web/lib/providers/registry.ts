@@ -1,8 +1,30 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
-import type { BloggerAccountData, FanvueAccountData, GhostAccountData, WordpressAccountData } from './blog-account-data';
+import type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, WordpressAccountData } from './blog-account-data';
+import type {
+  BlueskyAccountData,
+  FacebookAccountData,
+  KickAccountData,
+  LinkedinAccountData,
+  PinterestAccountData,
+  RumbleAccountData,
+  TelegramAccountData,
+  ThreespeakAccountData,
+  ThreadsAccountData,
+} from './social-account-data';
 
-export type { BloggerAccountData, FanvueAccountData, GhostAccountData, WordpressAccountData } from './blog-account-data';
+export type { BloggerAccountData, FanvueAccountData, GhostAccountData, MastodonAccountData, WordpressAccountData } from './blog-account-data';
+export type {
+  BlueskyAccountData,
+  FacebookAccountData,
+  KickAccountData,
+  LinkedinAccountData,
+  PinterestAccountData,
+  RumbleAccountData,
+  TelegramAccountData,
+  ThreespeakAccountData,
+  ThreadsAccountData,
+} from './social-account-data';
 
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
 
@@ -12,162 +34,6 @@ export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
 export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
 export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
 const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
-
-export interface BlueskyAccountData {
-  provider: 'bluesky';
-  recordId: string;
-  did: string;
-  handle: string;
-  displayName?: string;
-  avatar?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface LinkedinAccountData {
-  provider: 'linkedin';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  accountMetadata?: { kind?: 'member' | 'organization'; name?: string | null };
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface ThreadsAccountData {
-  provider: 'threads';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface FacebookAccountData {
-  provider: 'facebook';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  category?: string;
-  followersCount?: number;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface PinterestAccountData {
-  provider: 'pinterest';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface ThreespeakAccountData {
-  provider: '3speak';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface RumbleAccountData {
-  provider: 'rumble';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface KickAccountData {
-  provider: 'kick';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface TelegramAccountData {
-  provider: 'telegram';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  chatType?: 'channel' | 'group' | 'supergroup';
-  username?: string;
-  botUsername?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface WordpressAccountData {
-  provider: 'wordpress';
-  recordId: string;
-  providerAccountId: string;
-  siteUrl: string;
-  home: string;
-  siteName: string | null;
-  username: string;
-  avatar?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface BloggerAccountData {
-  provider: 'blogger';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  blogUrl: string;
-  customDomain?: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface MastodonAccountData {
-  provider: 'mastodon';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  instance: string;
-  acct: string;
-  displayName?: string;
-  avatar?: string;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
-
-export interface FanvueAccountData {
-  provider: 'fanvue';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
-}
 
 export type PublicAccountItem =
   | AccountData

@@ -169,20 +169,6 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
 
   useEffect(() => {
     if (isDraft || loading || loadError !== null) return;
-    const connected: Partial<Record<PublishingProvider, string[]>> = {};
-    if (youtube.data !== undefined) connected.youtube = youtube.data.accounts.map((account) => account.channelId);
-    if (instagram.data !== undefined) connected.instagram = instagram.data.accounts.map((account) => account.igUserId);
-    if (bluesky.data !== undefined) connected.bluesky = bluesky.data.accounts.map((account) => account.did);
-    if (linkedin.data !== undefined) connected.linkedin = linkedin.data.accounts.map((account) => account.providerAccountId);
-    if (threads.data !== undefined) connected.threads = threads.data.accounts.map((account) => account.providerAccountId);
-    if (facebook.data !== undefined) connected.facebook = facebook.data.accounts.map((account) => account.providerAccountId);
-    if (pinterest.data !== undefined) connected.pinterest = pinterest.data.accounts.map((account) => account.providerAccountId);
-    if (threespeak.data !== undefined) connected['3speak'] = threespeak.data.accounts.map((account) => account.providerAccountId);
-    if (rumble.data !== undefined) connected.rumble = rumble.data.accounts.map((account) => account.providerAccountId);
-    if (fanvue.data !== undefined) connected.fanvue = fanvue.data.accounts.map((account) => account.providerAccountId);
-    if (telegram.data !== undefined) connected.telegram = telegram.data.accounts.map((account) => account.providerAccountId);
-    if (wordpress.data !== undefined) connected.wordpress = wordpress.data.accounts.map((account) => account.providerAccountId);
-    if (blogger.data !== undefined, mastodon.data !== undefined) connected.blogger = blogger.data.accounts.map((account) => account.providerAccountId);
     const connected = connectedIds([
       ['youtube', youtube.data?.accounts.map((account) => account.channelId)],
       ['instagram', instagram.data?.accounts.map((account) => account.igUserId)],
@@ -198,6 +184,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       ['ghost', ghost.data?.accounts.map((account) => account.providerAccountId)],
       ['wordpress', wordpress.data?.accounts.map((account) => account.providerAccountId)],
       ['blogger', blogger.data?.accounts.map((account) => account.providerAccountId)],
+      ['mastodon', mastodon.data?.accounts.map((account) => account.providerAccountId)],
     ]);
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
