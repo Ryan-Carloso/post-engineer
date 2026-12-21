@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isSocialProvider, mediaKindForContentType, type MediaKind } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { wordpressMediaIssue } from '@/lib/wordpress';
+import { isUuid } from '@/lib/schedule-slot-id';
 
 export interface MediaConstraintFacts {
   kind: MediaKind;
@@ -85,6 +86,7 @@ export async function loadUploadMediaConstraintFacts(
   userId: string,
   uploadId: string,
 ): Promise<MediaConstraintFacts | null> {
+  if (!isUuid(uploadId)) return null;
   const { data, error } = await supabase
     .from('video_uploads')
     .select('detected_content_type, declared_content_type, size_bytes')

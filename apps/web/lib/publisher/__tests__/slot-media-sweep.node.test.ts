@@ -39,6 +39,8 @@ const CLEARED = {
 };
 
 const USER = 'user-1';
+const UPLOAD_ID = '00000000-0000-4000-8000-0000000000a1';
+const THUMBNAIL_ID = '00000000-0000-4000-8000-0000000000a2';
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const UPLOAD_PATH = `${USER}/direct-uploads/up-1.mp4`;
 const THUMBNAIL_PATH = `${USER}/direct-uploads/th-1.jpg`;
@@ -57,7 +59,7 @@ function row(id: string, ref = `scheduled-media/${USER}/${id}.jpg`, status = 'pu
 }
 
 function uploadRow(id: string, thumbnailUploadId: string | null = null, status = 'published'): Row {
-  return { id, user_id: USER, status, media_kind: 'upload', media_ref: 'up-1', thumbnail_upload_id: thumbnailUploadId };
+  return { id, user_id: USER, status, media_kind: 'upload', media_ref: UPLOAD_ID, thumbnail_upload_id: thumbnailUploadId };
 }
 
 interface UploadRecord {
@@ -76,8 +78,8 @@ interface Options {
 function fakeClient(rows: Row[], options: Options = {}) {
   const calls: Array<[string, unknown[]]> = [];
   const uploads = options.uploads ?? [
-    { id: 'up-1', user_id: USER, storage_path: UPLOAD_PATH },
-    { id: 'th-1', user_id: USER, storage_path: THUMBNAIL_PATH },
+    { id: UPLOAD_ID, user_id: USER, storage_path: UPLOAD_PATH },
+    { id: THUMBNAIL_ID, user_id: USER, storage_path: THUMBNAIL_PATH },
   ];
   const listedStatuses = () => {
     const statusFilter = calls.find(([method, args]) => method === 'in' && args[0] === 'status');
@@ -181,7 +183,7 @@ describe('sweepExpiredSlotMedia', () => {
   });
 
   it('removes the stored video and the thumbnail of a finished post', async () => {
-    const { client, updates } = fakeClient([uploadRow('s1', 'th-1')]);
+    const { client, updates } = fakeClient([uploadRow('s1', THUMBNAIL_ID)]);
 
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
 
@@ -189,9 +191,24 @@ describe('sweepExpiredSlotMedia', () => {
     expect(updates).toEqual([CLEARED]);
   });
 
+  it('closes the window without querying video_uploads when media_ref is a legacy storage path', async () => {
+    const legacy = { ...uploadRow('s1'), media_ref: 'review-demo/1.mp4' };
+    const { client, calls, updates } = fakeClient([legacy]);
+
+    expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
+    expect(calls.some(([method, args]) => method === 'upload.eq' && args[1] === 'review-demo/1.mp4')).toBe(false);
+    expect(uploadStorageCalls).toEqual([]);
+    expect(updates).toEqual([CLEARED]);
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[scheduler/slot-media-sweep] upload ref is not an upload id; nothing to remove',
+      { uploadId: 'review-demo/1.mp4' },
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
   it('leaves an upload owned by somebody else untouched but still closes the window', async () => {
     const { client, updates } = fakeClient([uploadRow('s1')], {
-      uploads: [{ id: 'up-1', user_id: 'someone-else', storage_path: UPLOAD_PATH }],
+      uploads: [{ id: UPLOAD_ID, user_id: 'someone-else', storage_path: UPLOAD_PATH }],
     });
 
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
@@ -225,7 +242,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[scheduler/slot-media-sweep] upload lookup failed',
       { message: 'db down' },
-      { uploadId: 'up-1' },
+      { uploadId: UPLOAD_ID },
     );
   });
 
@@ -253,14 +270,14 @@ describe('sweepExpiredSlotMedia', () => {
 
   it('keeps the post for the next tick when a stored upload cannot be removed', async () => {
     uploadStorageRemove.mockResolvedValue({ error: { message: 'bucket busy' } });
-    const { client, updates } = fakeClient([uploadRow('s1', 'th-1')]);
+    const { client, updates } = fakeClient([uploadRow('s1', THUMBNAIL_ID)]);
 
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(0);
     expect(updates).toEqual([]);
     expect(logger.error).toHaveBeenCalledWith(
       '[scheduler/slot-media-sweep] stored upload could not be removed',
       { message: 'bucket busy' },
-      { uploadId: 'up-1' },
+      { uploadId: UPLOAD_ID },
     );
   });
 
@@ -268,7 +285,7 @@ describe('sweepExpiredSlotMedia', () => {
     uploadStorageRemove.mockImplementation(async (paths: string[]) =>
       paths[0] === THUMBNAIL_PATH ? { error: { message: 'bucket busy' } } : { error: null },
     );
-    const { client, updates } = fakeClient([uploadRow('s1', 'th-1')]);
+    const { client, updates } = fakeClient([uploadRow('s1', THUMBNAIL_ID)]);
 
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(0);
     expect(uploadStorageCalls).toEqual([[UPLOAD_PATH], [THUMBNAIL_PATH]]);
@@ -276,7 +293,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(logger.error).toHaveBeenCalledWith(
       '[scheduler/slot-media-sweep] stored upload could not be removed',
       { message: 'bucket busy' },
-      { uploadId: 'th-1' },
+      { uploadId: THUMBNAIL_ID },
     );
   });
 
@@ -319,7 +336,7 @@ describe('expireSlotMedia', () => {
   });
 
   it('reads that one post under the same conditions as the sweep, then purges it the same way', async () => {
-    const { client, calls, updates } = fakeClient([uploadRow('s1', 'th-1')]);
+    const { client, calls, updates } = fakeClient([uploadRow('s1', THUMBNAIL_ID)]);
 
     expect(await expireSlotMedia(client as never, 's1', NOW)).toBe('removed');
 

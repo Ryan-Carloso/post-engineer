@@ -1,5 +1,6 @@
 import { guardAlarm, withWakeupAlarms, type AlarmDeps, type AlarmSyncResult, type AlarmTime } from '@/lib/dispatch/alarm-sync';
 import { mediaWakeupKey, type MediaWakeupKind } from '@/lib/dispatch/keys';
+import { isUuid } from '@/lib/schedule-slot-id';
 
 const ALARMED_UPLOAD_STATUSES = new Set(['pending', 'ready']);
 const FAILURE_MESSAGE = '[dispatch] media expiry alarm not set; the media is removed once it is set again';
@@ -17,6 +18,7 @@ async function setMediaAlarm(
   expiresAt: AlarmTime,
   after: Date | null,
 ): Promise<AlarmSyncResult> {
+  if (!isUuid(id)) return 'none';
   const at = expiryDate(expiresAt);
   if (at === null || (after !== null && at.getTime() <= after.getTime())) return 'none';
   await deps.wakeup.set(mediaWakeupKey(kind, id), at, at.getTime());
@@ -24,6 +26,7 @@ async function setMediaAlarm(
 }
 
 async function readUploadAlarm(deps: AlarmDeps, uploadId: string, after: Date | null): Promise<AlarmSyncResult> {
+  if (!isUuid(uploadId)) return 'none';
   const { data, error } = await deps.supabase
     .from('video_uploads')
     .select('status, expires_at')

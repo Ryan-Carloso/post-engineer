@@ -3,6 +3,7 @@ import { logger } from '@/lib/logger';
 import { imageCleanup } from '@/lib/publisher/existing-media';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { removeMedia } from '@/lib/storage/media-store';
+import { isUuid } from '@/lib/schedule-slot-id';
 
 const SLOT_MEDIA_SWEEP_LIMIT = 50;
 
@@ -30,6 +31,10 @@ async function removeWithRetry(supabase: SupabaseClient, path: string): Promise<
 }
 
 async function removeUploadObject(supabase: SupabaseClient, uploadId: string, userId: string | null): Promise<boolean> {
+  if (!isUuid(uploadId)) {
+    logger.warn('[scheduler/slot-media-sweep] upload ref is not an upload id; nothing to remove', { uploadId });
+    return true;
+  }
   const { data, error } = await supabase
     .from('video_uploads')
     .select('storage_path, user_id')

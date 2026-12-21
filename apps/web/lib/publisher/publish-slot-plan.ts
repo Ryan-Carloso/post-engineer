@@ -82,7 +82,7 @@ function uploadFactsReadFailed(
 async function loadSlotUploadFacts(deps: PlanDeps, slot: PublishSlot): Promise<UploadMediaFacts | null> {
   if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') return null;
   if (slot.mediaRef === null || slot.mediaRef.trim() === '') return null;
-  if (slot.mediaKind === 'image' && !isUuid(slot.mediaRef.trim())) return null;
+  if (!isUuid(slot.mediaRef.trim())) return null;
   const upload = await deps.store.getVideoUpload(slot.mediaRef);
   return upload === null ? null : uploadMediaFactsFromRow(upload);
 }
