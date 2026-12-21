@@ -70,6 +70,7 @@ export async function setPersonaPersonality(
   const parsedMarkdown = parsePersonaPersonalityMarkdown(markdown);
   if (!parsedMarkdown.ok) throw new Error(parsedMarkdown.error);
   const bible = parsedMarkdown.value;
+  if (bible === null && reason !== undefined) throw new Error('a cleared personality takes no reason');
   const raw = await client.request(
     '/api/persona/bible',
     { method: 'PUT', headers: client.getHeaders(), body: JSON.stringify(reason === undefined ? { personaId, bible } : { personaId, bible, reason }) },
