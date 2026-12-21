@@ -50,7 +50,7 @@ PUBLISHING
 ================================================================================
 
 Post Engineer does not generate media. Make the video or image with your own
-tool, then publish it:
+tool, or write the text for a text-only network, then publish it:
 
 1. POST /api/videos/upload-url                     create a staged upload
 2. PUT the file to the returned signed URL
@@ -58,12 +58,19 @@ tool, then publish it:
 4. POST /api/media/publish-existing                publish now (mode "asap")
    or schedule once at publishAt (mode "scheduled", 3h to 30d ahead)
 
+For a text-only network such as Blogger, skip the upload (steps 1-3) and
+send media {"kind":"text"} to POST /api/media/publish-existing. Text media is
+accepted only when every selected network is text-only (Blogger); title is
+required and description becomes the escaped post body (paragraphs and line
+breaks converted to HTML). Posting an uploaded video or image to a text-only
+network is rejected with 400.
+
 POST /api/media/publish-existing needs a firstComment (at most 1000
 characters) whenever publishing.providers names a network with a comment API:
 YouTube, Instagram, Bluesky, LinkedIn, Threads or Telegram. Without
 it the route answers 400 with field "firstComment". Networks that take no
-comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook) skip it, so a request that targets
-only those may omit it.
+comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook, Blogger) skip it, so a request that
+targets only those may omit it.
 
 POST /api/videos/publish-by-id queues a completed upload for one network and
 answers at once with a slot due now. Poll GET /api/posts/{slotId} for the
@@ -89,7 +96,7 @@ GET    /api/persona/bible                                     read a persona's b
 PUT    /api/persona/bible                                     replace a persona's bible (null clears it; each save is a version)
 GET    /api/persona/bible/versions                            list a persona's saved bible versions, newest first (?personaId=, limit, before)
 POST   /api/persona/bible/proposals                           propose a bible change backed by a clear test (only backed style list items apply at once)
-GET    /api/persona/context                                   read a persona's context pack (bible, memories, recent posts with metrics, thumbnail tags, spoken words and views lift)
+GET    /api/persona/context                                   read a persona's context pack (personality markdown, memories, recent posts with metrics, thumbnail tags, spoken words and views lift)
 GET    /api/persona/memory                                    list a persona's shared memories (pinned first)
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
 PATCH  /api/persona/memory/{id}                               change a memory (kind, content, pinned)
@@ -164,15 +171,22 @@ SOCIAL ACCOUNTS
 ================================================================================
 
 Supported: YouTube, Instagram, LinkedIn, Threads, Facebook Pages, Bluesky,
-3Speak, Rumble, Telegram. Connect via POST /api/account/connect-url (returns
-an https auth_url to open in a browser). The networks without OAuth are
-connected from the web app at https://post-engineer.com/accounts, where the
-credential is entered in the browser: Bluesky with an app password, 3Speak
-with a Hive posting key, Rumble with a channel ID and an access token issued
-by emailing bd@rumble.com, Telegram with a @BotFather bot token, the chat ID
-or @username, and chatType channel or group (a channel bot must be an
-administrator who can post, a group bot a member allowed to send). Then map
-accounts to a persona with PUT /api/persona/publishing-accounts.
+3Speak, Rumble, Fanvue, Pinterest, Telegram, WordPress and Blogger. Connect via
+POST /api/account/connect-url (returns an https auth_url to open in a
+browser). Blogger connects with Google OAuth and one connected account is
+one blog: the callback lists the account's blogs and the user picks which
+blog to connect in the web app popup before the account appears. The networks
+without OAuth are connected from the web app at
+https://post-engineer.com/accounts, where the credential is entered in the
+browser: Bluesky with an app password, 3Speak with a Hive posting key, Rumble
+with a channel ID and an access token issued by emailing bd@rumble.com,
+Telegram with a @BotFather bot token, the chat ID or @username, and chatType
+channel or group (a channel bot must be an administrator who can post, a
+group bot a member allowed to send), and
+WordPress with its HTTPS site URL, a username and an Application Password
+generated under Users -> Profile -> Application Passwords (the site must
+expose the REST API). Then map accounts to a persona with
+PUT /api/persona/publishing-accounts.
 
 ================================================================================
 MARKETPLACES (RapidAPI, MCP Registry)
