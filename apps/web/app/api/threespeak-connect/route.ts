@@ -35,7 +35,6 @@ async function resolveAccountMetadata(
   username: string,
 ): Promise<Record<string, unknown>> {
   const profileMetadata = await readThreespeakProfileMetadata(username);
-  if (profileMetadata !== null) return profileMetadata;
   const { data: existing, error } = await supabase
     .from('social_accounts')
     .select('account_metadata')
@@ -44,8 +43,9 @@ async function resolveAccountMetadata(
     .eq('provider_account_id', username)
     .maybeSingle();
   if (error) throw error;
-  if (existing === null) return {};
-  return existing.account_metadata as Record<string, unknown>;
+  const stored: Record<string, unknown> = existing === null ? {} : existing.account_metadata as Record<string, unknown>;
+  if (profileMetadata === null) return stored;
+  return { ...stored, ...profileMetadata };
 }
 
 async function readCredentials(request: Request): Promise<

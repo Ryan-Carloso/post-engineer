@@ -251,7 +251,8 @@ describe('POST /api/threespeak-connect', () => {
 
     const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
     expect(res.status).toBe(200);
-    expect(upserted[0]).toMatchObject({ provider: '3speak', account_metadata: {} });
+    expect(upserted[0]).toMatchObject({ provider: '3speak' });
+    expect(upserted[0]?.account_metadata).toEqual({});
     expect(reportProfileFetchFailed).toHaveBeenCalledWith('3speak', 'connect', profileError);
   });
 
@@ -264,6 +265,17 @@ describe('POST /api/threespeak-connect', () => {
     const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
     expect(res.status).toBe(200);
     expect(upserted[0]).toMatchObject({ provider: '3speak', account_metadata: existingMetadata });
+  });
+
+  it('keeps stored name and picture on reconnect when Hive returns no profile fields', async () => {
+    const existingMetadata = { name: 'Alice Old', profilePictureUrl: 'https://images.3speak.tv/old.webp', other: 1 };
+    const { upserted } = mockSupabase({ existingMetadata });
+    vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
+    vi.mocked(fetchThreespeakProfile).mockResolvedValueOnce({ displayName: null, pictureUrl: null });
+
+    const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
+    expect(res.status).toBe(200);
+    expect(upserted[0]?.account_metadata).toEqual({ ...existingMetadata, profileSyncedAt: expect.any(String) });
   });
 
   it('refreshes the existing row when the account reconnects', async () => {
