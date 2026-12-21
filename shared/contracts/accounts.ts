@@ -1,11 +1,7 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { ACCOUNT_PROVIDERS, OAUTH_CONNECT_PROVIDERS } from './providers.js';
-
-const ACCOUNT_SYNC_STATUSES = ['ok', 'error'] as const;
-
-const accountStatus = z.enum(ACCOUNT_SYNC_STATUSES).optional();
-const accountTimestamps = { connectedAt: z.number(), lastUsed: z.number(), status: accountStatus };
+import { accountTimestamps, BloggerAccountSchema, GhostAccountSchema, HashnodeAccountSchema, WordpressAccountSchema } from './accounts-blog.js';
 
 const YoutubeAccountSchema = z.object({
   provider: z.literal('youtube'),
@@ -123,28 +119,6 @@ const KickAccountSchema = z.object({
   ...accountTimestamps,
 });
 
-const BloggerAccountSchema = z.object({
-  provider: z.literal('blogger'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  blogUrl: z.string(),
-  customDomain: z.string().nullable().optional(),
-  profilePictureUrl: z.string().optional(),
-  ...accountTimestamps,
-});
-
-const HashnodeAccountSchema = z.object({
-  provider: z.literal('hashnode'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  publicationUrl: z.string(),
-  publicationHost: z.string(),
-  profilePictureUrl: z.string().optional(),
-  ...accountTimestamps,
-});
-
 const TelegramAccountSchema = z.object({
   provider: z.literal('telegram'),
   recordId: z.string(),
@@ -153,29 +127,6 @@ const TelegramAccountSchema = z.object({
   chatType: z.enum(['channel', 'group', 'supergroup']).optional(),
   username: z.string().optional(),
   botUsername: z.string().optional(),
-  ...accountTimestamps,
-});
-
-const GhostAccountSchema = z.object({
-  provider: z.literal('ghost'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  siteTitle: z.string().optional(),
-  siteUrl: z.string().optional(),
-  icon: z.string().optional(),
-  ...accountTimestamps,
-});
-
-const WordpressAccountSchema = z.object({
-  provider: z.literal('wordpress'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  siteUrl: z.string(),
-  home: z.string(),
-  siteName: z.string().nullable(),
-  username: z.string(),
-  avatar: z.string().optional(),
   ...accountTimestamps,
 });
 

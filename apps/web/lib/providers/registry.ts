@@ -1,9 +1,5 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
-import type { AccountSyncStatus } from '@/lib/types';
-import type { GhostAccountData } from './blog-account-data';
-
-export type { GhostAccountData } from './blog-account-data';
-
+import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
@@ -13,14 +9,12 @@ export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
 export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
 const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
-export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, HashnodeAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
-import type { PublicAccountItem as RegistryPublicAccountItem } from '@/lib/providers/registry-account-data';
+export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, PublicAccountItem, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
+import type { PublicAccountItem } from '@/lib/providers/registry-account-data';
 
-export type PublicAccountItem = RegistryPublicAccountItem | GhostAccountData;
-
-interface ProviderDef<OAuth extends boolean = boolean> {
+interface ProviderDef<OAuth extends boolean = boolean, Item extends PublicAccountItem = PublicAccountItem> {
   supportsOAuthCallback: OAuth;
-  toPublicAccount(record: SocialAccountRecord): PublicAccountItem;
+  toPublicAccount(record: SocialAccountRecord): Item;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -58,7 +52,7 @@ function lastUsedTimestamp(record: SocialAccountRecord): number {
     : createdAtTimestamp(record);
 }
 
-const youtubeDef: ProviderDef<true> = {
+const youtubeDef: ProviderDef<true, AccountData> = {
   supportsOAuthCallback: true,
   toPublicAccount(record) {
     const metadata = record.accountMetadata;
@@ -78,7 +72,7 @@ const youtubeDef: ProviderDef<true> = {
   },
 };
 
-const instagramDef: ProviderDef<true> = {
+const instagramDef: ProviderDef<true, InstagramAccountData> = {
   supportsOAuthCallback: true,
   toPublicAccount(record) {
     const metadata = record.accountMetadata;

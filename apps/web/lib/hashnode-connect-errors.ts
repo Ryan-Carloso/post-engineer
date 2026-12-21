@@ -3,12 +3,12 @@ import { routeErrorResponse } from '@/lib/api-error';
 import { HashnodeError } from '@/lib/errors';
 import { ERROR_CODES, errorMessage, type ErrorCode } from '@/lib/error-codes';
 
-export interface HashnodeConnectFailure {
+interface HashnodeConnectFailure {
   status: number;
   code: ErrorCode;
 }
 
-export function hashnodeConnectFailure(error: unknown): HashnodeConnectFailure {
+function hashnodeConnectFailure(error: unknown): HashnodeConnectFailure {
   if (error instanceof HashnodeError) {
     switch (error.code) {
       case 'unauthorized':

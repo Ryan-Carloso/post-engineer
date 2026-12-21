@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { postDetailPollInterval, scheduleStatusPollInterval } from '@/lib/polling';
 import { useUploadStore } from '@/lib/store';
-import { mapSchedule, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
+import { mapSchedule, type ScheduleAccountSelection, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
 import { fetchScheduleStatus, type ScheduledSlot } from '@/lib/schedule-status';
 import type { CreatePersonaResult } from '@/lib/types';
 import { isSocialProvider, type AccountProvider } from '@/lib/contracts/providers';
@@ -356,26 +356,9 @@ export interface SlotDetailPayload {
     retryNotice?: string | null;
     dispatch?: { scheduled: boolean; nativeYouTubeAt: string | null };
   };
-  schedule: {
+  schedule: ScheduleAccountSelection & {
     id: string;
     personaId: string;
-    providers: string[];
-    youtubeAccountIds: string[];
-    instagramAccountIds: string[];
-    linkedinAccountIds: string[];
-    blueskyAccountIds: string[];
-    threadsAccountIds: string[];
-    facebookAccountIds: string[];
-    pinterestAccountIds: string[];
-    pinterestBoardId: string | null;
-    threespeakAccountIds: string[];
-    rumbleAccountIds: string[];
-    fanvueAccountIds: string[];
-    telegramAccountIds: string[];
-    ghostAccountIds: string[];
-    wordpressAccountIds: string[];
-    hashnodeAccountIds: string[];
-    bloggerAccountIds: string[];
     timezone: string;
     publishMode: 'scheduled' | 'asap';
   };

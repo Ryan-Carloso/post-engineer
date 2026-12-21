@@ -27,9 +27,7 @@ export interface ScheduleRow {
   publish_mode: string | null;
 }
 
-export interface ScheduleConfig {
-  id: string;
-  personaId: string | null;
+export interface ScheduleAccountSelection {
   providers: string[];
   youtubeAccountIds: string[];
   instagramAccountIds: string[];
@@ -47,6 +45,11 @@ export interface ScheduleConfig {
   wordpressAccountIds: string[];
   hashnodeAccountIds: string[];
   bloggerAccountIds: string[];
+}
+
+export interface ScheduleConfig extends ScheduleAccountSelection {
+  id: string;
+  personaId: string | null;
   daysOfWeek: number[];
   startHour: number | null;
   endHour: number | null;

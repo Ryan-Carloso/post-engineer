@@ -103,6 +103,19 @@ export interface TelegramAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface GhostAccountData {
+  provider: 'ghost';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  siteTitle?: string;
+  siteUrl?: string;
+  icon?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface WordpressAccountData {
   provider: 'wordpress';
   recordId: string;
@@ -154,6 +167,6 @@ export interface HashnodeAccountData {
   status?: AccountSyncStatus;
 }
 
-export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | RumbleAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | WordpressAccountData
+export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | RumbleAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | GhostAccountData | WordpressAccountData
   | BloggerAccountData | HashnodeAccountData;
 

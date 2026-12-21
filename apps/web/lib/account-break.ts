@@ -118,27 +118,39 @@ function bloggerAccountBreak(code: BloggerError['code']): AccountBreakClass | nu
   return undefined;
 }
 
+function ghostAccountBreak(ghost: string | null): AccountBreakClass | undefined {
+  if (ghost === 'unauthorized' || ghost === 'invalid_key') return 'unauthorized';
+  if (ghost === 'forbidden') return 'insufficient_scopes';
+  if (ghost === 'not_found' || ghost === 'invalid_url' || ghost === 'url_not_allowed' || ghost === 'invalid_response') {
+    return 'invalid_site_url';
+  }
+  return undefined;
+}
+
+function bloggerBreakOf(error: unknown): AccountBreakClass | null | undefined {
+  if (!(error instanceof BloggerError)) return undefined;
+  return bloggerAccountBreak(error.code);
+}
+
+function isTokenUndecryptable(error: unknown, message: string): boolean {
+  const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
+  return name === 'TokenDecryptError' || UNDECRYPTABLE.test(message);
+}
+
 export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
   if (error instanceof HashnodeError) {
     return error.code === 'unauthorized' ? 'unauthorized' : null;
   }
   const message = errorText(error);
   if (KEY_MISCONFIG.test(message)) return null;
-  const ghost = ghostCode(error);
-  if (ghost === 'unauthorized' || ghost === 'invalid_key') return 'unauthorized';
-  if (ghost === 'forbidden') return 'insufficient_scopes';
-  if (ghost === 'not_found' || ghost === 'invalid_url' || ghost === 'url_not_allowed' || ghost === 'invalid_response') {
-    return 'invalid_site_url';
-  }
-  if (error instanceof BloggerError) {
-    const mapped = bloggerAccountBreak(error.code);
-    if (mapped !== undefined) return mapped;
-  }
+  const ghost = ghostAccountBreak(ghostCode(error));
+  if (ghost !== undefined) return ghost;
+  const blogger = bloggerBreakOf(error);
+  if (blogger !== undefined) return blogger;
   if (ACCOUNT_SUSPENDED.test(message)) return 'account_suspended';
   if (INSUFFICIENT_SCOPES.test(message)) return 'insufficient_scopes';
   if (isNamedCode(error, 'BlueskyError', 'email_not_verified')) return 'email_not_verified';
   if (isUnauthorizedError(error)) return 'unauthorized';
-  const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
-  if (name === 'TokenDecryptError' || UNDECRYPTABLE.test(message)) return 'token_undecryptable';
+  if (isTokenUndecryptable(error, message)) return 'token_undecryptable';
   return null;
 }
