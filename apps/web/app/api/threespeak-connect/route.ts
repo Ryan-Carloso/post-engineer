@@ -45,7 +45,10 @@ async function resolveAccountMetadata(
   if (error) throw error;
   const stored: Record<string, unknown> = existing === null ? {} : existing.account_metadata as Record<string, unknown>;
   if (profileMetadata === null) return stored;
-  return { ...stored, ...profileMetadata };
+  const merged: Record<string, unknown> = { ...stored, ...profileMetadata };
+  delete merged.profileSyncFailedAt;
+  delete merged.profileSyncFailedReason;
+  return merged;
 }
 
 async function readCredentials(request: Request): Promise<

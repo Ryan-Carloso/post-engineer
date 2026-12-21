@@ -278,6 +278,24 @@ describe('POST /api/threespeak-connect', () => {
     expect(upserted[0]?.account_metadata).toEqual({ ...existingMetadata, profileSyncedAt: expect.any(String) });
   });
 
+  it('clears stale profile-sync failure markers on a successful reconnect', async () => {
+    const existingMetadata = {
+      name: 'Alice Old',
+      profileSyncFailedAt: '2026-12-21T10:00:00.000Z',
+      profileSyncFailedReason: 'token_undecryptable',
+    };
+    const { upserted } = mockSupabase({ existingMetadata });
+    vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
+
+    const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
+    expect(res.status).toBe(200);
+    expect(upserted[0]?.account_metadata).toEqual({
+      name: "Check The Fill'ins",
+      profilePictureUrl: 'https://images.3speak.tv/images/avatar.webp',
+      profileSyncedAt: expect.any(String),
+    });
+  });
+
   it('refreshes the existing row when the account reconnects', async () => {
     const { upserted, upsertOptions } = mockSupabase();
     vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
