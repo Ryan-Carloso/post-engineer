@@ -4,6 +4,7 @@ import { PublishPlanError, publishMediaChoice, validatePublishPlan } from '@/lib
 import { assertWordpressAccountConstraints, loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
 import { createPublisherStore } from '@/lib/publisher/store';
 import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
+import { storedPathBelongs } from '@/lib/upload/stored-media-path';
 
 export interface RequiredPublishFields {
   schedule: PublishSchedule;
@@ -108,7 +109,7 @@ async function assertStoredWordpressConstraints(
     throw new PublishPlanError('media: WordPress image content type is missing');
   }
   const ref = typeof slot.media_ref === 'string' ? slot.media_ref : '';
-  if (schedule.userId === null || ref === '' || !ref.startsWith(`scheduled-media/${schedule.userId}/`)) {
+  if (schedule.userId === null || ref === '' || !storedPathBelongs('uploads', ref, schedule.userId)) {
     throw new PublishPlanError('media: WordPress image storage path is invalid');
   }
   const store = createPublisherStore(supabase);

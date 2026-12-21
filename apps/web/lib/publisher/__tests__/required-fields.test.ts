@@ -208,6 +208,16 @@ describe('validateStoredPublishSlot', () => {
       validateStoredPublishSlot(client, { ...wordpressSlot, media_ref: 'scheduled-media/other/photo.jpg' }, wordpressScheduleRow),
     ).rejects.toThrow(/storage path is invalid/);
     await expect(
+      validateStoredPublishSlot(
+        client,
+        { ...wordpressSlot, media_ref: 'scheduled-media/user-1/../other/photo.jpg' },
+        wordpressScheduleRow,
+      ),
+    ).rejects.toThrow(/storage path is invalid/);
+    await expect(
+      validateStoredPublishSlot(client, { ...wordpressSlot, media_ref: 'scheduled-media/user-1//photo.jpg' }, wordpressScheduleRow),
+    ).rejects.toThrow(/storage path is invalid/);
+    await expect(
       validateStoredPublishSlot(client, wordpressSlot, { ...wordpressScheduleRow, user_id: null }),
     ).rejects.toThrow(/storage path is invalid/);
     expect(headStorageObject).not.toHaveBeenCalled();
