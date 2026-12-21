@@ -2,6 +2,7 @@ export { ThreespeakError } from '@/lib/threespeak-error';
 export { createThreespeakUploadToken, linkThreespeakHivePost } from '@/lib/threespeak-embed';
 export {
   extractHashtags,
+  fetchThreespeakProfile,
   loginToThreespeak,
   publishThreespeakUploadedVideo,
   threespeakWatchUrl,
