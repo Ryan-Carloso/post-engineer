@@ -328,8 +328,9 @@ describe('handleDevtoUpload', () => {
     [422, 'content_rejected'],
     [400, 'content_rejected'],
     [429, 'upload_limit'],
-    [500, 'transient'],
-    [503, 'transient'],
+    [408, 'publish_unknown'],
+    [500, 'publish_unknown'],
+    [503, 'publish_unknown'],
   ] as const)('maps article HTTP %i to %s without leaking provider text', async (status, errorCode) => {
     recordFetch((url) => {
       if (url === 'https://dev.to/api/images') return jsonResponse({ url: 'https://media2.dev.to/a.png' }, 201);

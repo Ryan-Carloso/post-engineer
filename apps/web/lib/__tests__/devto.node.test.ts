@@ -425,8 +425,10 @@ describe('Dev.to client', () => {
       [422, 'content_rejected'],
       [400, 'content_rejected'],
       [429, 'rate_limited'],
-      [500, 'transient'],
-      [503, 'transient'],
+      [408, 'publish_unknown'],
+      [500, 'publish_unknown'],
+      [503, 'publish_unknown'],
+      [504, 'publish_unknown'],
     ])('maps article HTTP %i to %s', async (status, code) => {
       vi.mocked(outboundFetch).mockResolvedValueOnce(jsonResponse({ error: 'raw upstream text' }, status));
       const error = await createDevtoArticle({ apiKey: API_KEY, title: 'T', description: 'Body' }).then(

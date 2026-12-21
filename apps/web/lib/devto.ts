@@ -136,7 +136,7 @@ function statusErrorCode(status: number, kind: DevtoRequestKind): DevtoError['co
   if (status === 401 || status === 403) return 'invalid_credentials';
   if (status === 429) return 'rate_limited';
   if (status === 422 || status === 400) return kind === 'profile' ? 'invalid_credentials' : 'content_rejected';
-  if (status === 408 || status >= 500) return 'transient';
+  if (status === 408 || status >= 500) return kind === 'article' ? 'publish_unknown' : 'transient';
   if (status >= 400 && status < 500) return kind === 'profile' ? 'invalid_credentials' : 'content_rejected';
   return 'transient';
 }
@@ -145,7 +145,11 @@ function statusMessage(status: number, kind: DevtoRequestKind): string {
   if (status === 401 || status === 403) return `Dev.to rejected the API key (${status}).`;
   if (status === 429) return `Dev.to rate limit reached (${status}).`;
   if (kind === 'upload') return `Dev.to image upload failed (${status}).`;
-  if (kind === 'article') return `Dev.to rejected the article (${status}).`;
+  if (kind === 'article') {
+    return status === 408 || status >= 500
+      ? `Dev.to did not confirm the article (${status}); it may have been created.`
+      : `Dev.to rejected the article (${status}).`;
+  }
   return `Dev.to profile request failed (${status}).`;
 }
 
