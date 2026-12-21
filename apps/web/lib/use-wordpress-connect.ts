@@ -185,8 +185,8 @@ export function useWordpressConnect(onConnected?: () => void): WordpressConnect 
   };
 
   const show = (prefill?: { siteUrl?: string; username?: string }): void => {
-    setSiteUrl(prefill?.siteUrl ?? '');
-    setUsername(prefill?.username ?? '');
+    setSiteUrl(prefill?.siteUrl === undefined ? '' : prefill.siteUrl);
+    setUsername(prefill?.username === undefined ? '' : prefill.username);
     setApplicationPassword('');
     setError(null);
     setOpen(true);
