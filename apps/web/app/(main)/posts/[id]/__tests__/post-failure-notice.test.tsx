@@ -131,6 +131,42 @@ describe('PostFailureNotice', () => {
     expect(screen.getByText('posts.cardDetails')).toBeInTheDocument();
   });
 
+  it('localizes WordPress permission and API failures in the provider failure list', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error="publish failed"
+        retry="media_expired"
+        providerFailures={[
+          {
+            provider: 'wordpress',
+            accountId: 'site:1',
+            code: 'permission_denied',
+            status: 'failed',
+            requiresUser: true,
+            notice: 'raw permission notice',
+            detail: 'rest_cannot_create token=secret',
+          },
+          {
+            provider: 'wordpress',
+            accountId: 'site:2',
+            code: 'provider_unavailable',
+            status: 'failed',
+            requiresUser: true,
+            notice: 'raw url notice',
+          },
+        ]}
+      />,
+    );
+
+    const failures = screen.getAllByTestId('provider-failure');
+    expect(failures[0]).toHaveTextContent('posts.failurePermissionDenied:{"provider":"WordPress"}');
+    expect(failures[1]).toHaveTextContent('posts.failureProviderUnavailable:{"provider":"WordPress"}');
+    const details = document.querySelector('[data-post-failure] details');
+    expect(details).toHaveTextContent('rest_cannot_create token=secret');
+  });
+
   it('still tells the user a post failed when it has no error text, without an empty disclosure', () => {
     render(<PostFailureNotice slotId="slot-1" status="failed" error="" retry="available" />);
 
@@ -266,6 +302,32 @@ describe('PostFailureNotice', () => {
     expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureUploadLimit:{"provider":"YouTube"}');
     expect(screen.queryByText(/failureUploadLimitDone/)).toBeNull();
     expect(document.querySelector('[data-post-failure]')).toBeNull();
+  });
+
+  it('shows the scheduled retry time and a retry-now button on a parked publishing slot', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="publishing"
+        error={null}
+        retry="available"
+        providerFailures={[
+          {
+            provider: '3speak',
+            accountId: 'checkthefillings',
+            code: 'retries_exhausted',
+            status: 'retrying',
+            requiresUser: false,
+            notice: 'raw english',
+            nextRetryAt: '2026-12-21T21:32:30.000Z',
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureRetryAt');
+    fireEvent.click(screen.getByTestId('detail-retry-now'));
+    expect(retryState.mutate).toHaveBeenCalledWith('slot-1');
   });
 
   it('uses the finished upload-limit copy when that account exhausted retries while the slot still publishes', () => {

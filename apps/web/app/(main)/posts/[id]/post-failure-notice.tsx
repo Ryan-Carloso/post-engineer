@@ -111,21 +111,30 @@ function failureHeadline(
   return 'posts.retryPartial';
 }
 
+function providerUnavailableKey(
+  provider: string,
+): 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' {
+  return provider === 'wordpress' ? 'posts.failureProviderUnavailable' : 'posts.failureProviderUnavailableGeneric';
+}
+
 export function failureCopy(
-  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes', vars?: Record<string, string | number>) => string,
+  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt', vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
 ): string {
   const provider = providerLabel(failure.provider);
+  const retryLine = failure.nextRetryAt === undefined ? '' : ` ${t('posts.failureRetryAt', { retryAt: failure.nextRetryAt })}`;
   if (failure.code === 'published_late') return t('posts.publishedLate', { provider });
   if (failure.code === 'upload_limit') {
     const finished = failure.status !== 'retrying';
-    return t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider });
+    return `${t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider })}${retryLine}`;
   }
   if (failure.code === 'content_rejected') return t('posts.failureContentRejected', { provider });
-  if (failure.code === 'retries_exhausted') return t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS });
+  if (failure.code === 'retries_exhausted') return `${t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS })}${retryLine}`;
   if (failure.code === 'publish_rejected') return t('posts.failureRejected', { provider });
   if (failure.code === 'account_suspended') return t('posts.failureSuspended', { provider });
   if (failure.code === 'insufficient_scopes') return t('posts.failureScopes', { provider });
+  if (failure.code === 'permission_denied') return t('posts.failurePermissionDenied', { provider });
+  if (failure.code === 'provider_unavailable') return t(providerUnavailableKey(failure.provider), { provider });
   if (failure.code === 'access_lapsed_removed') return t('posts.failureAccessLapsedRemoved', { provider });
   if (failure.code === 'access_lapsed_kept') return t('posts.failureAccessLapsedKept', { provider });
   return t('posts.failureUnknown', { provider });
@@ -220,6 +229,22 @@ export function PostFailureNotice({
           message={failureCopy(t, failure)}
         />
       ))}
+      {status === 'publishing' && retry === 'available' && (
+        <Button
+          type="button"
+          size="sm"
+          className="mt-3"
+          data-testid="detail-retry-now"
+          onClick={() => retryMutation.mutate(slotId)}
+          disabled={retryMutation.isPending}
+        >
+          <RotateCcw className="size-4" aria-hidden />
+          {t('posts.retryButton')}
+        </Button>
+      )}
+      {status === 'publishing' && retry === 'available' && retryMutation.isError && (
+        <InlineFieldError message={t('posts.retryError')} />
+      )}
       {detailLines.length > 0 && !failed && !expired && !partial && (
         <details className="mt-2">
           <summary className="cursor-pointer text-xs font-semibold text-destructive underline-offset-4 hover:underline">

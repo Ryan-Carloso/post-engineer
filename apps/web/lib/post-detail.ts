@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { commentWarningsFromOutcomes, type FirstCommentOutcomeWarning } from './first-comment/outcome-warnings';
 import { resolvePublishLinks, type PublishLink } from './publish-links';
 import { buildScheduleDetail, type ScheduleDetailRow } from './post-detail-schedule';
-import { noticesFromOutcomes, type PublishProviderFailure, type PublishUserNotice } from './publish-user-notice';
+import { noticesFromOutcomes, retryScheduleFromOutcomes, type PublishProviderFailure, type PublishUserNotice } from './publish-user-notice';
 import { isPersonaAllowed, isScopedApiKey, type PersonaScopeContext } from './api-keys';
 import { logger } from './logger';
 import { postUrlFor } from './post-url';
@@ -49,6 +49,8 @@ export interface SlotPostDetail {
     customThumbnailUrl: string | null;
     thumbnailTags: PostThumbnailTags | null;
     retry: SlotRetryState;
+    nextRetryAt: string | null;
+    retryNotice: string | null;
     dispatch?: { scheduled: boolean };
   };
   schedule: ReturnType<typeof buildScheduleDetail>;
@@ -134,6 +136,10 @@ async function readThumbnailTags(supabase: SupabaseClient, slotId: string): Prom
   }
 }
 
+function retryScheduleForRow(row: { status: string; publish_outcomes: unknown; publish_not_before: string | null }, now: Date) {
+  return retryScheduleFromOutcomes(row.publish_outcomes, now, row.status === 'publishing' ? row.publish_not_before : undefined);
+}
+
 export async function getSlotPost(
   supabase: SupabaseClient,
   slotId: string,
@@ -142,7 +148,7 @@ export async function getSlotPost(
 ): Promise<SlotPostDetail | null> {
   const { data: slot, error: slotError } = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at')
+    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at')
     .eq('id', slotId)
     .eq('user_id', userId)
     .single();
@@ -160,6 +166,7 @@ export async function getSlotPost(
     error: string | null;
     published_at: string | null;
     publish_outcomes: unknown;
+    publish_not_before: string | null;
     prompt_version_id: string | null;
     media_kind: string | null;
     media_ref: string | null;
@@ -174,7 +181,7 @@ export async function getSlotPost(
 
   const { data: schedule, error: scheduleError } = await supabase
     .from('schedules')
-    .select('id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, timezone, publish_mode')
+    .select('id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, wordpress_account_ids, timezone, publish_mode')
     .eq('id', row.schedule_id)
     .eq('user_id', userId)
     .maybeSingle();
@@ -210,7 +217,9 @@ export async function getSlotPost(
     readNativeAccounts(supabase, userId, row.publish_outcomes),
     readThumbnailTags(supabase, row.id),
   ]);
-  const publishNotices = noticesFromOutcomes(row.publish_outcomes);
+  const now = new Date();
+  const publishNotices = noticesFromOutcomes(row.publish_outcomes, now);
+  const retrySchedule = retryScheduleForRow(row, now);
 
   return {
     slot: {
@@ -231,7 +240,9 @@ export async function getSlotPost(
       providerFailures: publishNotices.providerFailures,
       firstComment: row.first_comment ?? null,
       commentWarnings: commentWarningsFromOutcomes(row.publish_outcomes),
-      retry: slotRetryState(row.status, row.publish_outcomes, row.media_expires_at, new Date()),
+      retry: slotRetryState(row.status, row.publish_outcomes, row.media_expires_at, now, row.publish_not_before),
+      nextRetryAt: retrySchedule.nextRetryAt,
+      retryNotice: retrySchedule.retryNotice,
       dispatch: slotDispatchState({
         status: row.status,
         dispatchSetAt: row.dispatch_set_at,
