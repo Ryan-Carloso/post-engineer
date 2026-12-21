@@ -129,6 +129,13 @@ describe('handleWordpressUpload', () => {
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), 'user-1', 'wordpress', 'acc-1');
   });
 
+  it('still reports success when the last-used bookkeeping fails after the post is created', async () => {
+    vi.mocked(touchSocialAccount).mockRejectedValueOnce(new Error('db down'));
+    const response = await handleWordpressUpload(formData(), 'user-1');
+    expect(response.success).toBe(true);
+    expect(response.results[0]).toMatchObject({ success: true, postId: '55' });
+  });
+
   it('publishes a PNG image through the same image path', async () => {
     await handleWordpressUpload(
       formData({ file: new File([new Uint8Array(PNG)], 'cover.png', { type: 'image/png' }) }),

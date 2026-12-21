@@ -45,6 +45,13 @@ describe('account-columns', () => {
     });
   });
 
+  it('writes an empty list for null WordPress account ids', () => {
+    expect(scheduleAccountColumns({ wordpress: null }).wordpress_account_ids).toEqual([]);
+    expect(scheduleAccountColumns({ wordpress: ['https://example.com:1'] }).wordpress_account_ids).toEqual([
+      'https://example.com:1',
+    ]);
+  });
+
   it('writes each provider to its own column', () => {
     for (const provider of SOCIAL_PROVIDERS) {
       const columns: Record<string, string[]> = scheduleAccountColumns({ [provider]: ['id'] });

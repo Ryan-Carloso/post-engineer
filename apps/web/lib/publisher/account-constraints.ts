@@ -49,11 +49,11 @@ export async function assertWordpressAccountConstraints(
   media: MediaConstraintFacts | null,
 ): Promise<void> {
   if (provider !== 'wordpress') return;
+  const ids = [...new Set(accountIds.map((id) => id.trim()).filter((id) => id !== ''))];
+  if (ids.length === 0) return;
   if (media === null) {
     throw new PublishPlanError(UNKNOWN_MEDIA_TYPE_ERROR);
   }
-  const ids = [...new Set(accountIds.map((id) => id.trim()).filter((id) => id !== ''))];
-  if (ids.length === 0) return;
   const ownerUserId = userId.trim();
   if (ownerUserId === '') {
     throw new PublishPlanError('media: WordPress account limits require an owner user id');

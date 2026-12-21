@@ -493,6 +493,12 @@ describe('credential and site checks', () => {
     expect(calls[0].url).toBe('https://example.com/blog/wp-json/');
   });
 
+  it('drops a non-HTTPS home URL from the REST index', async () => {
+    const { deps } = mockDeps(async () => json({ name: 'Blog', home: 'http://example.com/', url: 'http://example.com' }));
+    const info = await fetchWordpressSiteInfo(root, { username: 'a', password: 'b' }, deps);
+    expect(info.home).toBe('https://example.com/blog');
+  });
+
   it('tests a complete connection end to end using discovery, site info and users/me', async () => {
     const { deps, calls } = mockDeps(async (call) => {
       if (call.url === 'https://example.com/blog/') {

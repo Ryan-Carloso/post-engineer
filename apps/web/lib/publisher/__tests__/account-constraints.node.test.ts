@@ -73,6 +73,7 @@ describe('assertWordpressAccountConstraints', () => {
     await assertWordpressAccountConstraints(client, 'user-1', 'youtube', ['acc-1'], null);
     await assertWordpressAccountConstraints(client, 'user-1', 'wordpress', [], IMAGE);
     await assertWordpressAccountConstraints(client, '', 'wordpress', ['  '], IMAGE);
+    await assertWordpressAccountConstraints(client, 'user-1', 'wordpress', [], null);
     await expect(
       assertWordpressAccountConstraints(client, 'user-1', 'wordpress', ['acc-1'], null),
     ).rejects.toThrow('media: WordPress account limits require a known media type');

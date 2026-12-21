@@ -237,7 +237,11 @@ async function publishWordpressAccount(input: WordpressPublishInput): Promise<Wo
     throw withUploadedMediaNote(error, uploaded.id);
   }
 
-  await touchSocialAccount(supabase, ownerUserId, 'wordpress', accountId);
+  try {
+    await touchSocialAccount(supabase, ownerUserId, 'wordpress', accountId);
+  } catch {
+    void 0;
+  }
   return {
     accountId,
     success: true,

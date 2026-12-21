@@ -354,7 +354,7 @@ function httpsUrlOrNull(value: unknown): string | null {
   if (typeof value !== 'string' || value.trim() === '') return null;
   try {
     const parsed = new URL(value);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? stripTrailingSlashes(parsed.toString()) : null;
+    return parsed.protocol === 'https:' ? stripTrailingSlashes(parsed.toString()) : null;
   } catch {
     return null;
   }
