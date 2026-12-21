@@ -148,7 +148,7 @@ GET    /api/persona/bible                                     read a persona's b
 PUT    /api/persona/bible                                     replace a persona's bible (null clears it; each save is a version)
 GET    /api/persona/bible/versions                            list a persona's saved bible versions, newest first (?personaId=, limit, before)
 POST   /api/persona/bible/proposals                           propose a bible change backed by a clear test (only backed style list items apply at once)
-GET    /api/persona/context                                   read a persona's context pack (bible, memories, recent posts with metrics, thumbnail tags, spoken words and views lift)
+GET    /api/persona/context                                   read a persona's context pack (personality markdown, memories, recent posts with metrics, thumbnail tags, spoken words and views lift)
 GET    /api/persona/memory                                    list a persona's shared memories (pinned first)
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
 PATCH  /api/persona/memory/{id}                               change a memory (kind, content, pinned)
@@ -260,9 +260,9 @@ The same API key works everywhere.
 - `personas` — Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node and the matched template. Actions: `list`, `get`, `get_pipeline`.
 - `personas_write` — Create, update and delete personas (avatar, language, niche) and save a pipeline graph. Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `create`, `update`, `delete`, `set_pipeline`.
 - `persona_media` — A persona's identity card and the image prompts rendered from it, for your own image tool. Actions: `get_card`, `render_prompt`.
-- `persona_bible` — Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`, `history`.
-- `persona_bible_write` — Write the persona bible, or propose a change backed by a clear test: the reference every writer reads before writing for the persona. Actions: `set`, `propose`.
-- `persona_memory` — Shared memory of a persona: context (bible, newest memories, recent posts with metrics) before you write, and the memories themselves. Actions: `context`, `list`.
+- `persona_personality` — Who a persona is, as markdown sections (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`, `history`.
+- `persona_personality_write` — Write the persona personality markdown, or propose a change backed by a clear test: the reference every writer reads before writing for the persona. Actions: `set`, `propose`.
+- `persona_memory` — Shared memory of a persona: context (personality markdown, newest memories, recent posts with metrics) before you write, and the memories themselves. Actions: `context`, `list`.
 - `persona_memory_write` — Add what you learned or the user decided to a persona's shared memory, change it, or delete it. Actions: `add`, `update`, `delete`.
 - `accounts` — List social accounts, read which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id. Actions: `list`, `get_persona_publishing`, `list_boards`.
 - `accounts_write` — Connect and disconnect social accounts and set which accounts a persona publishes to. Actions: `connect`, `disconnect`, `set_persona_publishing`.

@@ -21,7 +21,7 @@ const READ_ONLY_TOOLS = [
   'experiments',
   'persona_media',
   'personas',
-  'persona_bible',
+  'persona_personality',
   'persona_memory',
   'accounts',
   'tool_config',
@@ -34,7 +34,7 @@ const READ_ONLY_TOOLS = [
 
 const DESTRUCTIVE_TOOLS = [
   'personas_write',
-  'persona_bible_write',
+  'persona_personality_write',
   'persona_memory_write',
   'accounts_write',
   'schedules_write',
