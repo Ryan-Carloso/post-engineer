@@ -53,6 +53,8 @@ const POST_URL_FROM_ID: Record<SocialProvider, ((postId: string) => string | nul
   rumble: null,
   fanvue: null,
   telegram: null,
+  tumblr: null,
+  ghost: null,
   wordpress: null,
   blogger: null,
   devto: null,

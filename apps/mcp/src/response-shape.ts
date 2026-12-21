@@ -50,6 +50,8 @@ const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])
   ['rumble', 'rumbleAccountIds'],
   ['fanvue', 'fanvueAccountIds'],
   ['telegram', 'telegramAccountIds'],
+  ['tumblr', 'tumblrAccountIds'],
+  ['ghost', 'ghostAccountIds'],
   ['wordpress', 'wordpressAccountIds'],
   ['blogger', 'bloggerAccountIds'],
 ];

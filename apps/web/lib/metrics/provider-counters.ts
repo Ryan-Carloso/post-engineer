@@ -163,6 +163,12 @@ export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
   async telegram() {
     return { views: null, likes: null, comments: null, saves: null };
   },
+  async tumblr() {
+    return { views: null, likes: null, comments: null, saves: null };
+  },
+  async ghost() {
+    return { views: null, likes: null, comments: null, saves: null };
+  },
   async wordpress() {
     return { views: null, likes: null, comments: null, saves: null };
   },

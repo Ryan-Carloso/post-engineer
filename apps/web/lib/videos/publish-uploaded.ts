@@ -7,6 +7,7 @@ import { isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { narrowFirstCommentWarnings } from '@/lib/first-comment/form-field';
 import { PUBLISH_HANDLERS } from '@/lib/upload/publish-handlers';
+import { parsePendingRemote } from '@/lib/upload/remote-work';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 
 export interface PublishUploadedInput {
@@ -131,22 +132,38 @@ export interface PublishUploadedResult {
   logId: string;
 }
 
-function applyPublishResultFields(result: ContentUploadAccountResult, item: Record<string, unknown>): void {
-  if (typeof item.videoId === 'string') result.videoId = item.videoId;
-  if (typeof item.videoUrl === 'string') result.videoUrl = item.videoUrl;
-  if (typeof item.postId === 'string') result.postId = item.postId;
-  if (typeof item.mediaId === 'string') result.mediaId = item.mediaId;
-  if (typeof item.permalink === 'string') result.permalink = item.permalink;
-  if (typeof item.error === 'string') result.error = item.error;
-  if (typeof item.errorCode === 'string') result.errorCode = item.errorCode;
-  if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
-  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
-    result.retryAfterSeconds = item.retryAfterSeconds;
+const PUBLISH_RESULT_STRING_FIELDS = [
+  'videoId',
+  'videoUrl',
+  'postId',
+  'mediaId',
+  'permalink',
+  'error',
+  'errorCode',
+] as const;
+
+function attachResultStrings(item: Record<string, unknown>, result: ContentUploadAccountResult): void {
+  for (const field of PUBLISH_RESULT_STRING_FIELDS) {
+    const value = item[field];
+    if (typeof value === 'string') result[field] = value;
   }
-  const warnings = narrowFirstCommentWarnings(item.warnings);
-  if (warnings.length > 0) result.warnings = warnings;
 }
 
+function normalizedResultOf(
+  item: Record<string, unknown> & { accountId: string; success: boolean },
+): ContentUploadAccountResult {
+  const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
+  attachResultStrings(item, result);
+  if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
+  if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds > 0) {
+    result.retryAfterSeconds = item.retryAfterSeconds;
+  }
+  const pendingRemote = parsePendingRemote(item.pendingRemote);
+  if (pendingRemote !== null) result.pendingRemote = pendingRemote;
+  const warnings = narrowFirstCommentWarnings(item.warnings);
+  if (warnings.length > 0) result.warnings = warnings;
+  return result;
+}
 
 function normalizePublishResponse(
   provider: SocialProvider,
@@ -161,9 +178,7 @@ function normalizePublishResponse(
     if (!isRecord(item) || typeof item.accountId !== 'string' || typeof item.success !== 'boolean') {
       throw new Error(`The ${provider} publish handler returned a malformed account result.`);
     }
-    const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
-    applyPublishResultFields(result, item);
-    results.push(result);
+    results.push(normalizedResultOf({ ...item, accountId: item.accountId, success: item.success }));
   }
   return {
     success: response.success === true,

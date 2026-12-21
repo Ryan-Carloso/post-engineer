@@ -1,0 +1,172 @@
+import { logger } from '@/lib/logger';
+import { BINDING_RETRY_DELAY_SECONDS, MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
+import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
+import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
+import { planMediaFromFields, uploadMediaFactsFromRow, type UploadMediaFacts } from '@/lib/publisher/required-fields';
+import type { PublisherStore } from '@/lib/publisher/store-types';
+import type { PublishSlot } from '@/lib/publisher/types';
+import { isUuid } from '@/lib/schedule-slot-id';
+
+interface PlanDeps {
+  store: PublisherStore;
+}
+
+interface PlanFailure {
+  failure: string;
+  attempts?: number;
+}
+
+export type PlanCheck =
+  | { status: 'ok'; accountLimits: Record<string, AccountPublishLimits> }
+  | { status: 'deferred' }
+  | ({ status: 'failed' } & PlanFailure);
+
+interface ReadFailureCopy {
+  logMessage: string;
+  failureDescription: string;
+}
+
+async function deferOnReadFailure(
+  deps: PlanDeps,
+  slot: PublishSlot,
+  error: unknown,
+  now: Date,
+  copy: ReadFailureCopy,
+): Promise<PlanCheck> {
+  const reason = scrubErrorText(errorMessageOf(error), 200);
+  const attempts = slot.attempts + 1;
+  if (attempts > MAX_PUBLISH_ATTEMPTS) {
+    return {
+      status: 'failed',
+      failure: `${copy.failureDescription} could not be read after ${MAX_PUBLISH_ATTEMPTS} retries: ${reason}`,
+      attempts,
+    };
+  }
+  logger.warn(`[publisher] ${copy.logMessage}, leaving the slot for the next tick`, {
+    slotId: slot.id,
+    attempts,
+    reason,
+  });
+  await deps.store.updateSlot(slot.id, {
+    publish_not_before: new Date(now.getTime() + BINDING_RETRY_DELAY_SECONDS * 1000).toISOString(),
+    publish_attempts: attempts,
+  });
+  return { status: 'deferred' };
+}
+
+function bindingReadFailed(
+  deps: PlanDeps,
+  slot: PublishSlot,
+  error: unknown,
+  now: Date,
+): Promise<PlanCheck> {
+  return deferOnReadFailure(deps, slot, error, now, {
+    logMessage: 'binding read failed',
+    failureDescription: "the persona's bound accounts",
+  });
+}
+
+function uploadFactsReadFailed(
+  deps: PlanDeps,
+  slot: PublishSlot,
+  error: unknown,
+  now: Date,
+): Promise<PlanCheck> {
+  return deferOnReadFailure(deps, slot, error, now, {
+    logMessage: 'upload media facts read failed',
+    failureDescription: 'the upload media facts',
+  });
+}
+
+async function loadSlotUploadFacts(deps: PlanDeps, slot: PublishSlot): Promise<UploadMediaFacts | null> {
+  if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') return null;
+  if (slot.mediaRef === null || slot.mediaRef.trim() === '') return null;
+  if (slot.mediaKind === 'image' && !isUuid(slot.mediaRef.trim())) return null;
+  const upload = await deps.store.getVideoUpload(slot.mediaRef);
+  return upload === null ? null : uploadMediaFactsFromRow(upload);
+}
+
+async function validateMediaPlan(
+  deps: PlanDeps,
+  slot: PublishSlot,
+  title: string,
+  description: string,
+  bound: Record<string, string[]> | null,
+  planOptions: {
+    tags: string[] | undefined;
+    privacy: string | undefined;
+    accountLimits: Record<string, AccountPublishLimits>;
+  },
+  now: Date,
+): Promise<PlanCheck | null> {
+  let uploadFacts: UploadMediaFacts | null = null;
+  try {
+    uploadFacts = await loadSlotUploadFacts(deps, slot);
+  } catch (error) {
+    return uploadFactsReadFailed(deps, slot, error, now);
+  }
+  const media = planMediaFromFields({
+    mediaKind: slot.mediaKind,
+    mediaRef: slot.mediaRef,
+    mediaContentType: uploadFacts?.contentType ?? slot.mediaContentType,
+    mediaSizeBytes: uploadFacts?.sizeBytes ?? null,
+  });
+  if (media === null) return null;
+  try {
+    validatePublishPlan(slot.schedule, title, description, bound, { ...planOptions, media });
+    return null;
+  } catch (error) {
+    if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
+    throw error;
+  }
+}
+
+export async function validateBoundPlan(
+  deps: PlanDeps,
+  slot: PublishSlot,
+  title: string,
+  description: string,
+  now: Date,
+): Promise<PlanCheck> {
+  const personaId = slot.schedule.personaId;
+  let bound: Record<string, string[]> | null = null;
+  let accountLimits: Record<string, AccountPublishLimits> = {};
+  try {
+    if (personaId !== null) bound = await deps.store.personaBoundAccounts(personaId);
+  } catch (error) {
+    return bindingReadFailed(deps, slot, error, now);
+  }
+  if (deps.store.accountPublishLimits !== undefined && slot.userId !== null) {
+    try {
+      accountLimits = await deps.store.accountPublishLimits(slot.userId, slot.schedule);
+    } catch (error) {
+      logger.warn('[publisher] account limits read failed, using defaults', {
+        slotId: slot.id,
+        reason: scrubErrorText(errorMessageOf(error), 200),
+      });
+    }
+  }
+  const planOptions = {
+    tags: slot.youtubeTags,
+    privacy: slot.youtubePrivacy,
+    accountLimits,
+  };
+  try {
+    validatePublishPlan(slot.schedule, title, description, bound, planOptions);
+  } catch (error) {
+    if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
+    throw error;
+  }
+  const mediaCheck = await validateMediaPlan(
+    deps,
+    slot,
+    title,
+    description,
+    bound,
+    planOptions,
+    now,
+  );
+  if (mediaCheck !== null) return mediaCheck;
+  return { status: 'ok', accountLimits };
+}

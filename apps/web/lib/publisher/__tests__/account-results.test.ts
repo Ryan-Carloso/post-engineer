@@ -21,6 +21,27 @@ describe('interpretResult', () => {
       source: { error: 'upload API reported account failure', errorCode: null },
     });
   });
+
+  it('carries a positive Retry-After on the failed source and ignores unusable values', () => {
+    expect(
+      interpretResult({ success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 }),
+    ).toEqual({
+      kind: 'failed',
+      source: { error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 },
+    });
+    for (const retryAfterSeconds of [-1, Number.NaN, Number.POSITIVE_INFINITY, '120']) {
+      const target = interpretResult({ success: false, error: 'x', errorCode: 'upload_limit', retryAfterSeconds });
+      expect(target.source).not.toHaveProperty('retryAfterSeconds');
+    }
+    for (const retryAfterSeconds of [-5, Number.NaN, '120']) {
+      expect(
+        interpretResult({ success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds }),
+      ).toEqual({
+        kind: 'failed',
+        source: { error: 'slow down', errorCode: 'upload_limit' },
+      });
+    }
+  });
 });
 
 describe('targetsFromResults', () => {
@@ -94,5 +115,14 @@ describe('targetsFromResults', () => {
         { accountId: 'b', success: false, error: 'second' },
       ]).get(''),
     ).toEqual({ kind: 'failed', source: { error: 'first', errorCode: 'token_expired' } });
+  });
+
+  it('carries the provider retry-after onto the placeholder failure', () => {
+    expect(
+      targetsFromResults([''], [
+        { accountId: 'a', success: false, error: 'limited', errorCode: 'upload_limit', retryAfterSeconds: 45 },
+        { accountId: 'b', success: false, error: 'other' },
+      ]).get('')?.source,
+    ).toEqual({ error: 'limited', errorCode: 'upload_limit', retryAfterSeconds: 45 });
   });
 });

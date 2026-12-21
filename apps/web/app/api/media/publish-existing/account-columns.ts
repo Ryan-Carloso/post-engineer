@@ -27,6 +27,8 @@ export function scheduleAccountColumns(
     rumble_account_ids: idsFor(accountIds, 'rumble'),
     fanvue_account_ids: idsFor(accountIds, 'fanvue'),
     telegram_account_ids: idsFor(accountIds, 'telegram'),
+    tumblr_account_ids: idsFor(accountIds, 'tumblr'),
+    ghost_account_ids: idsFor(accountIds, 'ghost'),
     wordpress_account_ids: idsFor(accountIds, 'wordpress'),
     blogger_account_ids: idsFor(accountIds, 'blogger'),
     devto_account_ids: idsFor(accountIds, 'devto'),

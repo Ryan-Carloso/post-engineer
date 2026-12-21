@@ -66,21 +66,25 @@ describe('createActivityHookStore', () => {
     await expect(createActivityHookStore(empty.client).rearmSlots(USER, NOW)).rejects.toThrow('no list');
   });
 
-  it('lists the user\'s refreshable Instagram, Threads and Blogger tokens, bounded', async () => {
+  it('lists the user\'s refreshable tokens with an expiry, expired included, bounded', async () => {
     const fake = fakeSupabase({
       social_accounts: {
         data: [
           { id: 'acct-1', provider: 'instagram', token_expires_at: '2030-02-01T00:00:00.000Z' },
-          { id: 'acct-2', provider: 'instagram', token_expires_at: null },
+          { id: 'acct-2', provider: 'tumblr', token_expires_at: null },
+          { id: 'acct-3', provider: 'tumblr', token_expires_at: '2030-01-05T00:00:00.000Z' },
+          { id: 'acct-4', provider: 'blogger', token_expires_at: '2029-12-20T00:00:00.000Z' },
         ],
         error: null,
       },
     });
     expect(await createActivityHookStore(fake.client).tokenAccounts(USER, NOW)).toEqual([
       { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'instagram' },
+      { id: 'acct-3', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'tumblr' },
+      { id: 'acct-4', expiresAt: '2029-12-20T00:00:00.000Z', provider: 'blogger' },
     ]);
     expect(fake.called('social_accounts', 'eq')).toEqual([['user_id', USER], ['needs_reconnect', false]]);
-    expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['instagram', 'threads', 'blogger']]]);
+    expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['instagram', 'threads', 'tumblr', 'blogger']]]);
     expect(fake.called('social_accounts', 'not')).toEqual([['token_expires_at', 'is', null]]);
     expect(fake.called('social_accounts', 'limit')).toEqual([[ACTIVITY_MAX_ACCOUNTS]]);
   });

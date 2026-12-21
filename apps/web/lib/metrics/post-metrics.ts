@@ -138,6 +138,8 @@ const TARGET_EXTRACTORS: Record<MeasuredProvider, (record: Record<string, unknow
   rumble: (record) => readString(record, 'postId'),
   fanvue: (record) => readString(record, 'postId'),
   telegram: (record) => readString(record, 'postId'),
+  tumblr: (record) => readString(record, 'postId'),
+  ghost: (record) => readString(record, 'postId'),
   wordpress: (record) => readString(record, 'postId'),
   blogger: (record) => readString(record, 'postId'),
   devto: (record) => readString(record, 'postId'),

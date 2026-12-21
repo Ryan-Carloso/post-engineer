@@ -34,6 +34,7 @@ const SCHEDULE = {
   rumbleAccountIds: [],
   fanvueAccountIds: [],
   telegramAccountIds: [],
+  tumblrAccountIds: [], ghostAccountIds: [],
   wordpressAccountIds: [],
   bloggerAccountIds: [], devtoAccountIds: [],
   timezone: 'Europe/Lisbon',

@@ -1,7 +1,6 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DevtoError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import type { SocialProvider } from '@/lib/providers/registry';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
@@ -51,24 +50,19 @@ export type PublishContentResult = PublishContentCompleted | PublishContentRejec
 
 function rejection(cause: unknown): PublishContentRejected {
   const status = uploadErrorStatus(cause);
-  const classified = classifyUploadAccountError(cause).errorCode;
+  const classified = classifyUploadAccountError(cause);
   const fallback = uploadRejectionCode(status);
   const errorCode =
-    classified === 'upload_limit' ||
-    classified === 'content_rejected' ||
-    classified === 'publish_unknown' ||
-    isUserAccountErrorCode(classified)
-      ? classified
+    classified.errorCode === 'upload_limit' || classified.errorCode === 'content_rejected' || classified.errorCode === 'publish_unknown' || isUserAccountErrorCode(classified.errorCode)
+      ? classified.errorCode
       : fallback;
   return {
     ok: false,
     status,
     errorCode,
     error: cause instanceof Error ? cause.message : 'Unknown upload error',
-    ...(cause instanceof DevtoError && cause.retryAfterSeconds !== undefined
-      ? { retryAfterSeconds: cause.retryAfterSeconds }
-      : {}),
     cause,
+    ...(classified.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: classified.retryAfterSeconds }),
   };
 }
 

@@ -139,6 +139,12 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
       'Reconnect the account and accept every permission requested.'
     );
   }
+  if (code === 'invalid_site_url') {
+    return (
+      `${label} did not publish because its saved site URL or API path does not point to the provider's API. ` +
+      `Reconnect ${label} with the correct Admin API URL.`
+    );
+  }
   if (code === 'permission_denied') {
     return (
       `${label} refused this post because the connected user does not have permission to publish or upload media. ` +
@@ -169,7 +175,7 @@ function failureNotice(provider: string, code: string, stored: string, exhausted
 function presentedRequiresUser(code: string, stored: unknown): boolean {
   if (code === 'publish_unknown') return true;
   if (code === 'content_rejected') return true;
-  if (code === 'account_suspended' || code === 'insufficient_scopes') return true;
+  if (code === 'account_suspended' || code === 'insufficient_scopes' || code === 'invalid_site_url') return true;
   if (code === 'permission_denied' || code === 'provider_unavailable') return true;
   if (code === 'access_lapsed_removed' || code === 'access_lapsed_kept') return true;
   return stored === true && isUserActionCode(code);
@@ -221,8 +227,8 @@ function presentedFailure(row: Record<string, unknown>, now: Date): PresentedFai
   const requiresUser = presentedRequiresUser(code, row.requiresUser);
   const userNotice =
     requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
-  const rawDetail = textOf(row.detail);
-  const detail = scrubSecretValues(rawDetail !== '' ? rawDetail : textOf(row.error));
+  const rawDetail = textOf(row.detail) !== '' ? textOf(row.detail) : textOf(row.error);
+  const detail = scrubSecretValues(rawDetail);
   const status = retryingUploadLimit || retryingDayRetry ? 'retrying' : 'failed';
   const failure: PublishProviderFailure = { provider, accountId, code, status, requiresUser, notice };
   if (detail !== '') failure.detail = detail;

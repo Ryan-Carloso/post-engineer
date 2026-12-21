@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/contracts/upload-types';
 import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/videos';
 import { WordpressError } from '@/lib/errors';
-import { RESPONSE_OVERFLOW_HEADER, type PinnedRequestOptions } from '@/lib/ssrf/pinned-request';
+import { PinnedResponseTooLargeError, RESPONSE_OVERFLOW_HEADER, type PinnedRequestOptions } from '@/lib/ssrf/pinned-request';
 import {
   checkWordpressCredential,
   createWordpressPost,
@@ -949,6 +949,15 @@ describe('createWordpressPost', () => {
       code: 'invalid_response',
       statusCode: 413,
       ambiguous: true,
+    });
+
+    const { deps: typedOverflow } = mockDeps(async () => {
+      throw new PinnedResponseTooLargeError(1_000_000);
+    });
+    await expect(createWordpressPost({ ...rootArgs(root), title: 'T', content: 'C', deps: typedOverflow })).rejects.toMatchObject({
+      code: 'invalid_response',
+      ambiguous: true,
+      message: 'WordPress returned a response that was too large to read. The post may still have been created; check WordPress before retrying.',
     });
 
     const { deps: real413 } = mockDeps(async () => json({ code: 'rest_too_large' }, 413));

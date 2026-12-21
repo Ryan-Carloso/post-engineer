@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { SocialTokenPayload } from '@/lib/social-accounts';
 import {
   TOKEN_REFRESH_PROVIDERS,
@@ -8,13 +9,8 @@ import {
 export { TOKEN_REFRESH_PROVIDERS, type TokenRefreshProvider };
 
 export const TOKEN_REFRESH_WINDOW_MS = 10 * 24 * 60 * 60 * 1000;
+export const TUMBLR_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
 export const BLOGGER_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
-
-const TOKEN_REFRESH_WINDOWS_MS: Record<TokenRefreshProvider, number> = {
-  instagram: TOKEN_REFRESH_WINDOW_MS,
-  threads: TOKEN_REFRESH_WINDOW_MS,
-  blogger: BLOGGER_TOKEN_REFRESH_WINDOW_MS,
-};
 
 const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   youtube: TOKEN_REFRESH_WINDOW_MS,
@@ -28,9 +24,11 @@ const DEFAULT_REFRESH_WINDOW_BY_PROVIDER: Record<SocialProvider, number> = {
   rumble: TOKEN_REFRESH_WINDOW_MS,
   fanvue: TOKEN_REFRESH_WINDOW_MS,
   telegram: TOKEN_REFRESH_WINDOW_MS,
+  tumblr: TUMBLR_TOKEN_REFRESH_WINDOW_MS,
   wordpress: TOKEN_REFRESH_WINDOW_MS,
   blogger: BLOGGER_TOKEN_REFRESH_WINDOW_MS,
   devto: TOKEN_REFRESH_WINDOW_MS,
+  ghost: TOKEN_REFRESH_WINDOW_MS,
 };
 
 export function tokenRefreshWindowMs(provider: string | null | undefined): number {
@@ -39,6 +37,10 @@ export function tokenRefreshWindowMs(provider: string | null | undefined): numbe
 }
 
 export const TOKEN_REFRESH_BATCH_LIMIT = 50;
+const TOKEN_REFRESH_LEASE_MS = 60_000;
+const TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS = 16;
+const TOKEN_REFRESH_LEASE_POLL_MS = 100;
+const TOKEN_REFRESH_LEASE_MAX_POLL_MS = 2_000;
 
 export const TOKEN_REFRESH_FAILED_EVENT = 'social_token_refresh_failed';
 
@@ -74,9 +76,11 @@ export interface TokenRefreshStore {
     expiresAt: Date,
   ): Promise<SaveRefreshedResult>;
   getCandidate?(accountId: string): Promise<TokenRefreshCandidate | null>;
+  acquireLease?(accountId: string, ownerId: string, now: Date, leaseMs: number): Promise<boolean>;
+  releaseLease?(accountId: string, ownerId: string): Promise<void>;
 }
 
-type TokenRefresher = (tokens: SocialTokenPayload) => Promise<RefreshedToken>;
+export type TokenRefresher = (tokens: SocialTokenPayload) => Promise<RefreshedToken>;
 
 interface TokenRefreshLogger {
   info(message: string, metadata?: Record<string, unknown>): void;
@@ -93,6 +97,7 @@ export interface TokenRefreshDeps {
   track: (event: string, properties: Record<string, unknown>) => void;
   logger: TokenRefreshLogger;
   now: () => Date;
+  wait?: (ms: number) => Promise<void>;
 }
 
 export interface TokenRefreshReport {
@@ -129,14 +134,47 @@ function isCandidateDue(candidate: TokenRefreshCandidate, now: Date): boolean {
   return expires <= now.getTime() + windowMs;
 }
 
-async function refreshCandidate(deps: TokenRefreshDeps, candidate: TokenRefreshCandidate): Promise<TokenRefreshResult> {
+function defaultWait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function tokenPart(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value);
+}
+
+function tokenSnapshot(tokens: SocialTokenPayload): string {
+  return `${tokenPart(tokens.access_token)}\u0000${tokenPart(tokens.refresh_token)}`;
+}
+
+function candidateChanged(before: TokenRefreshCandidate, current: TokenRefreshCandidate): boolean {
+  return (
+    before.updatedAt !== current.updatedAt ||
+    before.tokenExpiresAt !== current.tokenExpiresAt ||
+    tokenSnapshot(before.tokens) !== tokenSnapshot(current.tokens)
+  );
+}
+
+interface RefreshOutcome {
+  result: TokenRefreshResult;
+  broken?: { candidate: TokenRefreshCandidate; error: unknown };
+}
+
+function outcome(result: TokenRefreshResult): RefreshOutcome {
+  return { result };
+}
+
+async function refreshCandidateOnce(
+  deps: TokenRefreshDeps,
+  candidate: TokenRefreshCandidate,
+): Promise<RefreshOutcome> {
   const accessToken = candidate.tokens.access_token;
   if (typeof accessToken !== 'string' || accessToken === '') {
     deps.logger.error('[token-refresh] stored token has no access_token', null, {
       provider: candidate.provider,
       accountId: candidate.providerAccountId,
     });
-    return 'skipped';
+    return outcome('skipped');
   }
   try {
     const refreshed = validateRefreshed(
@@ -156,10 +194,10 @@ async function refreshCandidate(deps: TokenRefreshDeps, candidate: TokenRefreshC
         provider: candidate.provider,
         accountId: candidate.providerAccountId,
       });
-      return 'row_changed';
+      return outcome('row_changed');
     }
     await deps.rearm(candidate.id, expiresAt, candidate.provider);
-    return 'refreshed';
+    return outcome('refreshed');
   } catch (error) {
     const unauthorized = deps.isUnauthorized(error);
     deps.logger.error('[token-refresh] refresh failed', error, {
@@ -173,10 +211,129 @@ async function refreshCandidate(deps: TokenRefreshDeps, candidate: TokenRefreshC
       user_id: candidate.userId,
       unauthorized,
     });
-    if (!unauthorized) return 'failed';
-    await deps.reportBroken(candidate, error);
-    return 'unauthorized';
+    if (!unauthorized) return outcome('failed');
+    return { result: 'unauthorized', broken: { candidate, error } };
   }
+}
+
+function alreadyRefreshed(deps: TokenRefreshDeps, candidate: TokenRefreshCandidate): TokenRefreshResult {
+  deps.logger.info('[token-refresh] another run already refreshed the account', {
+    provider: candidate.provider,
+    accountId: candidate.providerAccountId,
+  });
+  return 'skipped';
+}
+
+async function releaseLeaseQuietly(
+  deps: TokenRefreshDeps,
+  initial: TokenRefreshCandidate,
+  ownerId: string,
+): Promise<void> {
+  try {
+    await deps.store.releaseLease?.(initial.id, ownerId);
+  } catch (releaseError) {
+    deps.logger.error('[token-refresh] lease release failed', releaseError, {
+      provider: initial.provider,
+      accountId: initial.providerAccountId,
+    });
+  }
+}
+
+async function refreshHeldCandidate(
+  deps: TokenRefreshDeps,
+  initial: TokenRefreshCandidate,
+  candidate: TokenRefreshCandidate,
+  ownerId: string,
+): Promise<RefreshOutcome> {
+  try {
+    const fresh = deps.store.getCandidate === undefined
+      ? candidate
+      : await deps.store.getCandidate(initial.id);
+    if (fresh === null) return outcome('skipped');
+    if (candidateChanged(initial, fresh) && !isCandidateDue(fresh, deps.now())) {
+      return outcome(alreadyRefreshed(deps, fresh));
+    }
+    return await refreshCandidateOnce(deps, fresh);
+  } finally {
+    await releaseLeaseQuietly(deps, initial, ownerId);
+  }
+}
+
+interface LeaseMiss {
+  stop: TokenRefreshResult | null;
+  candidate: TokenRefreshCandidate;
+}
+
+async function leaseMissOutcome(
+  deps: TokenRefreshDeps,
+  initial: TokenRefreshCandidate,
+  candidate: TokenRefreshCandidate,
+  wait: (ms: number) => Promise<void>,
+  lastAttempt: boolean,
+  attempt: number,
+): Promise<LeaseMiss> {
+  const refreshedByOther = deps.store.getCandidate === undefined
+    ? null
+    : await deps.store.getCandidate(initial.id);
+  if (refreshedByOther === null && deps.store.getCandidate !== undefined) {
+    return { stop: 'skipped', candidate };
+  }
+  if (refreshedByOther !== null && candidateChanged(initial, refreshedByOther) && !isCandidateDue(refreshedByOther, deps.now())) {
+    return { stop: alreadyRefreshed(deps, refreshedByOther), candidate };
+  }
+  let nextCandidate = candidate;
+  if (refreshedByOther !== null) nextCandidate = refreshedByOther;
+  if (!lastAttempt) await wait(leasePollDelay(attempt));
+  return { stop: null, candidate: nextCandidate };
+}
+
+async function resolveOutcome(deps: TokenRefreshDeps, pending: RefreshOutcome): Promise<TokenRefreshResult> {
+  if (pending.broken !== undefined) {
+    await deps.reportBroken(pending.broken.candidate, pending.broken.error);
+  }
+  return pending.result;
+}
+
+function leasePollDelay(attempt: number): number {
+  return Math.min(TOKEN_REFRESH_LEASE_POLL_MS * 2 ** attempt, TOKEN_REFRESH_LEASE_MAX_POLL_MS);
+}
+
+async function refreshCandidate(
+  deps: TokenRefreshDeps,
+  initial: TokenRefreshCandidate,
+): Promise<TokenRefreshResult> {
+  if (deps.store.acquireLease === undefined) {
+    return resolveOutcome(deps, await refreshCandidateOnce(deps, initial));
+  }
+  const ownerId = randomUUID();
+  const wait = deps.wait ?? defaultWait;
+  let candidate = initial;
+  for (let attempt = 0; attempt < TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS; attempt += 1) {
+    const acquired = await deps.store.acquireLease(
+      initial.id,
+      ownerId,
+      deps.now(),
+      TOKEN_REFRESH_LEASE_MS,
+    );
+    if (acquired) {
+      return resolveOutcome(deps, await refreshHeldCandidate(deps, initial, candidate, ownerId));
+    }
+    const miss = await leaseMissOutcome(
+      deps,
+      initial,
+      candidate,
+      wait,
+      attempt + 1 >= TOKEN_REFRESH_LEASE_WAIT_ATTEMPTS,
+      attempt,
+    );
+    if (miss.stop !== null) return miss.stop;
+    candidate = miss.candidate;
+  }
+  deps.logger.info('[token-refresh] account is being refreshed by another run', {
+    provider: initial.provider,
+    accountId: initial.providerAccountId,
+  });
+  return 'skipped';
 }
 
 function tally(report: TokenRefreshReport, result: TokenRefreshResult): void {
@@ -225,7 +382,7 @@ export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promi
   return report;
 }
 
-const MAX_REFRESH_WINDOW_MS = Math.max(...Object.values(TOKEN_REFRESH_WINDOWS_MS));
+const MAX_REFRESH_WINDOW_MS = Math.max(...Object.values(DEFAULT_REFRESH_WINDOW_BY_PROVIDER));
 
 export async function refreshTokenIfNeededWith(
   deps: TokenRefreshDeps,
@@ -248,7 +405,9 @@ export async function refreshAccountTokenNowWith(
   deps: TokenRefreshDeps,
   accountId: string,
 ): Promise<TokenRefreshResult> {
-  const candidate = await deps.store.getCandidate?.(accountId) ?? null;
+  const candidate = deps.store.getCandidate === undefined
+    ? null
+    : await deps.store.getCandidate(accountId);
   if (candidate === null) return 'skipped';
   return refreshCandidate(deps, candidate);
 }

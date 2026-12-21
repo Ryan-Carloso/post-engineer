@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { classifyAccountBreak } from '@/lib/account-break';
+import { classifyAccountBreak, isServerMisconfig, isUnauthorizedError } from '@/lib/account-break';
+import { TumblrError } from '@/lib/errors';
 
 describe('classifyAccountBreak', () => {
   it('treats a short GCM tag as an undecryptable token', () => {
@@ -21,6 +22,18 @@ describe('classifyAccountBreak', () => {
     expect(classifyAccountBreak({ name: 'RumbleError', code: 'invalid_token' })).toBe('unauthorized');
   });
 
+  it('classifies Ghost failures by their typed code', () => {
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'unauthorized' })).toBe('unauthorized');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'invalid_key' })).toBe('unauthorized');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'forbidden' })).toBe('insufficient_scopes');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'not_found' })).toBe('invalid_site_url');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'invalid_url' })).toBe('invalid_site_url');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'url_not_allowed' })).toBe('invalid_site_url');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'invalid_response' })).toBe('invalid_site_url');
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'rate_limited' })).toBeNull();
+    expect(classifyAccountBreak({ name: 'GhostError', code: 'timeout' })).toBeNull();
+  });
+
   it('treats Bluesky email_not_verified as its own class', () => {
     expect(classifyAccountBreak({ name: 'BlueskyError', code: 'email_not_verified' })).toBe('email_not_verified');
   });
@@ -31,6 +44,13 @@ describe('classifyAccountBreak', () => {
     const wrapped = new Error('TOKEN_ENCRYPTION_KEY is not defined');
     wrapped.name = 'TokenDecryptError';
     expect(classifyAccountBreak(wrapped)).toBeNull();
+  });
+
+  it('treats a Tumblr invalid_client as a server misconfiguration, never a broken account', () => {
+    const error = new TumblrError('invalid_client', 'Tumblr rejected the app client credentials.', 502);
+    expect(isUnauthorizedError(error)).toBe(false);
+    expect(isServerMisconfig(error)).toBe(true);
+    expect(classifyAccountBreak(error)).toBeNull();
   });
 
   it('treats a suspended account and missing scopes as their own classes', () => {

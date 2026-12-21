@@ -4,7 +4,7 @@ import { useUploadStore } from '@/lib/store';
 describe('useUploadStore', () => {
   beforeEach(() => {
     useUploadStore.setState({
-      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], blogger: [], devto: [] },
+      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], devto: [] },
       mode: 'youtube',
       file: null,
       title: '',
@@ -64,6 +64,9 @@ describe('useUploadStore', () => {
         telegram: [], wordpress: [],
         blogger: [],
         devto: [],
+        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
+        ghost: [],
+
       });
     });
 
@@ -86,6 +89,9 @@ describe('useUploadStore', () => {
         telegram: [], wordpress: [],
         blogger: [],
         devto: [],
+        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
+        ghost: [],
+
       });
     });
 
@@ -107,6 +113,9 @@ describe('useUploadStore', () => {
         telegram: [], wordpress: [],
         blogger: [],
         devto: [],
+        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
+        ghost: [],
+
       });
     });
   });
@@ -146,6 +155,9 @@ describe('useUploadStore', () => {
         telegram: [], wordpress: [],
         blogger: [],
         devto: [],
+        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
+        ghost: [],
+
       });
     });
 
@@ -169,6 +181,9 @@ describe('useUploadStore', () => {
         telegram: [], wordpress: [],
         blogger: [],
         devto: [],
+        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
+        ghost: [],
+
       });
     });
   });
@@ -277,6 +292,9 @@ describe('useUploadStore', () => {
         telegram: [], wordpress: [],
         blogger: [],
         devto: [],
+        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
+        ghost: [],
+
       });
     });
 
@@ -299,6 +317,9 @@ describe('useUploadStore', () => {
         telegram: [], wordpress: [],
         blogger: [],
         devto: [],
+        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
+        ghost: [],
+
       });
     });
 
@@ -321,6 +342,9 @@ describe('useUploadStore', () => {
         telegram: [], wordpress: [],
         blogger: [],
         devto: [],
+        fanvue: [], telegram: [], tumblr: [], wordpress: [], blogger: [],
+        ghost: [],
+
       });
     });
   });

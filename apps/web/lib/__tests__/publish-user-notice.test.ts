@@ -55,6 +55,61 @@ describe('noticesFromOutcomes', () => {
     ]);
   });
 
+  it('surfaces a parked Tumblr publish_unknown outcome as a user notice while retrying others', () => {
+    const notice =
+      'Tumblr may already have published this post, but the publish record was lost. ' +
+      'Check Tumblr before posting it again: this slot will not retry on its own.';
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'tumblr', accountId: 'blog-1', status: 'failed', code: 'publish_unknown', requiresUser: true, notice },
+      { provider: 'youtube', accountId: 'yt-1', status: 'retrying', code: 'transient', requiresUser: false, notice: '' },
+    ]);
+    expect(userNotices).toEqual([
+      { provider: 'tumblr', accountId: 'blog-1', code: 'publish_unknown', requiresUser: true, notice },
+    ]);
+    expect(providerFailures).toEqual([
+      expect.objectContaining({
+        provider: 'tumblr',
+        accountId: 'blog-1',
+        code: 'publish_unknown',
+        status: 'failed',
+        requiresUser: true,
+        notice,
+      }),
+    ]);
+  });
+
+  it('presents the localized Tumblr upload-limit notice while retrying and after exhaustion', () => {
+    const waiting = noticesFromOutcomes([
+      { provider: 'tumblr', accountId: 'blog-1', status: 'retrying', code: 'upload_limit', requiresUser: false, notice: 'raw remote' },
+    ]);
+    expect(waiting.userNotices).toEqual([]);
+    expect(waiting.providerFailures[0]?.notice).toBe(
+      'Tumblr did not publish because the account hit an upload or rate limit. This usually clears on its own.',
+    );
+    const exhausted = noticesFromOutcomes([
+      { provider: 'tumblr', accountId: 'blog-1', status: 'failed', code: 'upload_limit', requiresUser: false, notice: 'raw remote' },
+    ]);
+    expect(exhausted.providerFailures[0]?.notice).toBe(
+      'Tumblr did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.',
+    );
+    const presented = presentPublishRow({
+      id: 'slot-tumblr',
+      status: 'publishing',
+      publish_outcomes: [
+        { provider: 'tumblr', accountId: 'blog-1', status: 'retrying', code: 'upload_limit', requiresUser: false, notice: null },
+      ],
+    });
+    expect(presented.providerFailures).toEqual([
+      expect.objectContaining({
+        provider: 'tumblr',
+        accountId: 'blog-1',
+        code: 'upload_limit',
+        status: 'retrying',
+        notice: expect.stringContaining('Tumblr did not publish'),
+      }),
+    ]);
+  });
+
   it('forces requiresUser for publish_unknown even on legacy rows without the stored flag', () => {
     const notice = 'Fanvue may already have published this video, but the publish record was lost.';
     const { userNotices, providerFailures } = noticesFromOutcomes([
@@ -220,6 +275,70 @@ describe('noticesFromOutcomes', () => {
     expect(retrying.providerFailures[0]?.notice).not.toContain('finished');
   });
 
+  it('surfaces a Ghost invalid site URL as a user notice in every slot state', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      {
+        provider: 'ghost',
+        accountId: 'https://blog.example.com/ghost',
+        status: 'failed',
+        code: 'invalid_site_url',
+        requiresUser: false,
+        notice: '',
+        error: 'Ghost Admin API returned HTML at https://blog.example.com/ghost/ghost/api/admin/site/',
+      },
+    ]);
+    expect(userNotices).toEqual([
+      expect.objectContaining({
+        provider: 'ghost',
+        code: 'invalid_site_url',
+        requiresUser: true,
+        notice:
+          "Ghost did not publish because its saved site URL or API path does not point to the provider's API. " +
+          'Reconnect Ghost with the correct Admin API URL.',
+      }),
+    ]);
+    expect(providerFailures[0]).toMatchObject({ code: 'invalid_site_url', status: 'failed', requiresUser: true });
+    expect(providerFailures[0]?.notice).toBe(userNotices[0]?.notice);
+    expect(providerFailures[0]?.detail).toContain('returned HTML');
+    expect(userNotices[0]?.notice).not.toContain('returned HTML');
+  });
+
+  it('surfaces a Ghost upload_limit while publishing, retrying or failed, with the remote detail only in the failure detail', () => {
+    const outcome = (status: string, error = '429 rate limited: remote Ghost text') => ({
+      provider: 'ghost',
+      accountId: 'https://blog.example.com/ghost',
+      status,
+      code: 'upload_limit',
+      requiresUser: false,
+      notice: null,
+      error,
+    });
+    const publishing = presentPublishRow({
+      id: 'slot-ghost',
+      status: 'publishing',
+      publish_outcomes: [outcome('retrying')],
+    });
+    expect(publishing.userNotices).toBeUndefined();
+    expect(publishing.providerFailures).toEqual([
+      expect.objectContaining({ provider: 'ghost', code: 'upload_limit', status: 'retrying', requiresUser: false }),
+    ]);
+    const failures = publishing.providerFailures as Array<{ notice: string; detail?: string }>;
+    expect(failures[0]?.notice).toContain('upload or rate limit');
+    expect(failures[0]?.notice).not.toContain('remote Ghost text');
+    expect(failures[0]?.detail).toContain('remote Ghost text');
+    expect(failures[0]?.notice).not.toContain('finished');
+
+    const failed = noticesFromOutcomes([outcome('failed')]);
+    expect(failed.providerFailures[0]?.notice).toContain('Automatic retries are finished');
+    expect(failed.providerFailures[0]?.detail).toContain('remote Ghost text');
+    expect(failed.providerFailures[0]?.notice).not.toContain('remote Ghost text');
+    expect(failed.userNotices).toEqual([]);
+
+    const retrying = noticesFromOutcomes([outcome('retrying')]);
+    expect(retrying.providerFailures[0]?.notice).not.toContain('finished');
+    expect(retrying.providerFailures[0]?.detail).toContain('remote Ghost text');
+  });
+
   it('scrubs secrets from the provider failure detail and the slot error', () => {
     const presented = presentPublishRow({
       id: 'slot-1',
@@ -293,6 +412,7 @@ describe('noticesFromOutcomes', () => {
 describe('providerLabel', () => {
   it('uses the shared provider labels and falls back to the raw name', () => {
     expect(providerLabel('linkedin')).toBe('LinkedIn');
+    expect(providerLabel('tumblr')).toBe('Tumblr');
     expect(providerLabel('mastodon')).toBe('mastodon');
   });
 });

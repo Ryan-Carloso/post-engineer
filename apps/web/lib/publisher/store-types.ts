@@ -1,4 +1,5 @@
-import type { PublishSlot } from '@/lib/publisher/types';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
+import type { PublishSchedule, PublishSlot } from '@/lib/publisher/types';
 import type { MediaFile } from '@/lib/storage/media-file';
 
 export interface VideoUploadRecord {
@@ -8,6 +9,7 @@ export interface VideoUploadRecord {
   storage_path: string | null;
   declared_content_type: string | null;
   detected_content_type: string | null;
+  size_bytes: number | null;
   consumed_at: string | null;
 }
 
@@ -29,6 +31,10 @@ export interface PublisherStore {
   claimNextSlot(now: Date, leaseSeconds: number): Promise<PublishSlot | null>;
   expireInactiveReadySlots(now: Date): Promise<ExpiredSlot[]>;
   personaBoundAccounts(personaId: string): Promise<Record<string, string[]>>;
+  accountPublishLimits?(
+    userId: string,
+    schedule: Pick<PublishSchedule, 'providers' | 'accountIds'>,
+  ): Promise<Record<string, AccountPublishLimits>>;
   updateSlot(slotId: string, fields: Record<string, unknown>): Promise<void>;
   getSlotMediaClaimedAt(slotId: string): Promise<string | null>;
   getVideoUpload(uploadId: string): Promise<VideoUploadRecord | null>;

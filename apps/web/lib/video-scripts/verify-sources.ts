@@ -3,7 +3,7 @@ import 'server-only';
 import { lookup as dnsLookup } from 'node:dns/promises';
 
 import type { VideoScriptSource } from '@/lib/contracts/video-scripts';
-import { requestPinned } from '@/lib/ssrf/pinned-request';
+import { PinnedResponseTooLargeError, requestPinned } from '@/lib/ssrf/pinned-request';
 import { resolvePublicHost, type PublicHostLookup } from '@/lib/ssrf/resolve-public-host';
 
 export const SOURCE_FETCH_TIMEOUT_MS = 8_000;
@@ -96,7 +96,8 @@ async function checkSource(source: VideoScriptSource, deps: SourceVerifierDeps):
       timeoutMs: SOURCE_FETCH_TIMEOUT_MS,
       maxBytes: SOURCE_MAX_BYTES,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof PinnedResponseTooLargeError) return 'too_large';
     return 'unreachable';
   }
   if (response.status === 413) return 'too_large';

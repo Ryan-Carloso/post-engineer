@@ -1,10 +1,15 @@
 import type { NextResponse } from 'next/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
-import { validateRequiredPublishFields } from '@/lib/publisher/required-fields';
-import { optionalString } from '@/lib/publisher/types';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
+import { PublishPlanError, fieldForPlanError, loadPlanAccountLimits } from '@/lib/publisher/plan';
+import {
+  loadUploadMediaFacts,
+  uploadMediaFactsFromRow,
+  validateRequiredPublishFields,
+} from '@/lib/publisher/required-fields';
 import type { PublishExistingContext } from './context';
 import type { Provider } from './providers-validation';
 import type { PublishExistingRequest } from './schema';
@@ -22,7 +27,9 @@ export interface PublishExistingPlanFields {
   mediaKind?: string | null;
   mediaRef?: string | null;
   mediaContentType?: string | null;
+  mediaSizeBytes?: number | null;
   requireMedia?: boolean;
+  accountLimits?: Readonly<Record<string, AccountPublishLimits>>;
 }
 
 export function validatePublishExistingPlan(fields: PublishExistingPlanFields): void {
@@ -45,8 +52,65 @@ export function validatePublishExistingPlan(fields: PublishExistingPlanFields): 
     mediaKind: fields.mediaKind ?? null,
     mediaRef: fields.mediaRef ?? null,
     mediaContentType: fields.mediaContentType ?? null,
+    mediaSizeBytes: fields.mediaSizeBytes ?? null,
     requireMedia: fields.requireMedia ?? false,
+    accountLimits: fields.accountLimits ?? {},
   });
+}
+
+function scheduleOf(fields: PublishExistingPlanFields) {
+  return {
+    id: null,
+    userId: fields.userId,
+    personaId: fields.personaId,
+    providers: fields.providers,
+    accountIds: fields.accountIds,
+    pinterestBoardId: fields.pinterestBoardId,
+    personaName: null,
+    aiLabel: false,
+  };
+}
+
+async function withAccountLimits(
+  supabase: SupabaseClient,
+  fields: PublishExistingPlanFields,
+): Promise<PublishExistingPlanFields> {
+  if (fields.accountLimits !== undefined) return fields;
+  return {
+    ...fields,
+    accountLimits: await loadPlanAccountLimits(supabase, fields.userId, scheduleOf(fields)),
+  };
+}
+
+async function validatePublishExistingPlanAsync(
+  supabase: SupabaseClient,
+  fields: PublishExistingPlanFields,
+): Promise<void> {
+  validatePublishExistingPlan(await withAccountLimits(supabase, fields));
+}
+
+function planErrorCode(message: string): string {
+  if (message.includes('cannot publish image media')) return ERROR_CODES.IMAGE_PROVIDER_UNSUPPORTED;
+  if (message.includes('cannot publish video media')) return ERROR_CODES.MEDIA_PROVIDER_UNSUPPORTED;
+  return ERROR_CODES.VALIDATION_FAILED;
+}
+
+async function publishExistingPlanFailureAsync(
+  supabase: SupabaseClient,
+  fields: PublishExistingPlanFields,
+  route: string,
+): Promise<NextResponse | null> {
+  try {
+    await validatePublishExistingPlanAsync(supabase, fields);
+    return null;
+  } catch (error) {
+    if (!(error instanceof PublishPlanError)) throw error;
+    return apiErrorResponse(400, error.message, {
+      route,
+      code: planErrorCode(error.message),
+      field: fieldForPlanError(error.message),
+    });
+  }
 }
 
 export function publishExistingPlanFailure(
@@ -60,7 +124,7 @@ export function publishExistingPlanFailure(
     if (!(error instanceof PublishPlanError)) throw error;
     return apiErrorResponse(400, error.message, {
       route,
-      code: ERROR_CODES.VALIDATION_FAILED,
+      code: planErrorCode(error.message),
       field: fieldForPlanError(error.message),
     });
   }
@@ -72,6 +136,30 @@ function publishMediaRef(media: PublishExistingRequest['media']): string | null 
   return 'inline-image';
 }
 
+function inputPlanFields(
+  input: PublishExistingRequest,
+  userId: string,
+  personaId: string | null,
+  accountIds: Record<Provider, string[]>,
+  uploadContentType: string | null = null,
+): PublishExistingPlanFields {
+  return {
+    userId,
+    personaId,
+    providers: input.publishing.providers,
+    accountIds,
+    pinterestBoardId: input.publishing.pinterestBoardId,
+    title: input.title,
+    description: input.description,
+    youtubeTags: input.tags ?? null,
+    youtubePrivacy: input.privacyStatus ?? null,
+    mediaKind: input.media.kind,
+    mediaRef: publishMediaRef(input.media),
+    mediaContentType: input.media.kind === 'image' ? input.media.contentType : uploadContentType,
+    requireMedia: true,
+  };
+}
+
 export function publishExistingInputPlanFailure(
   input: PublishExistingRequest,
   userId: string,
@@ -80,41 +168,51 @@ export function publishExistingInputPlanFailure(
   route: string,
   uploadContentType: string | null = null,
 ): NextResponse | null {
-  return publishExistingPlanFailure(
-    {
-      userId,
-      personaId,
-      providers: input.publishing.providers,
-      accountIds,
-      pinterestBoardId: input.publishing.pinterestBoardId,
-      title: input.title,
-      description: input.description,
-      youtubeTags: input.tags ?? null,
-      youtubePrivacy: input.privacyStatus ?? null,
-      mediaKind: input.media.kind,
-      mediaRef: publishMediaRef(input.media),
-      mediaContentType: input.media.kind === 'image' ? input.media.contentType : uploadContentType,
-      requireMedia: true,
-    },
-    route,
-  );
+  return publishExistingPlanFailure(inputPlanFields(input, userId, personaId, accountIds, uploadContentType), route);
+}
+
+export async function publishExistingInputPlanFailureAsync(
+  supabase: SupabaseClient,
+  input: PublishExistingRequest,
+  userId: string,
+  personaId: string | null,
+  accountIds: Record<Provider, string[]>,
+  route: string,
+): Promise<NextResponse | null> {
+  const fields = inputPlanFields(input, userId, personaId, accountIds);
+  if (fields.mediaKind === 'upload') {
+    const uploadFacts = await loadUploadMediaFacts(supabase, fields.mediaRef ?? null, userId);
+    if (uploadFacts === null) {
+      return apiErrorResponse(404, 'Video upload not found.', {
+        route,
+        code: 'VIDEO_UPLOAD_NOT_FOUND',
+        field: 'media',
+      });
+    }
+    fields.mediaContentType = uploadFacts.contentType;
+    fields.mediaSizeBytes = uploadFacts.sizeBytes;
+  }
+  return publishExistingPlanFailureAsync(supabase, fields, route);
 }
 
 function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
   let mediaKind: string | null = null;
   let mediaRef: string | null = null;
   let mediaContentType: string | null = null;
+  let mediaSizeBytes: number | null = null;
   if (ctx.input.media.kind === 'text') {
     mediaKind = 'text';
   } else if (ctx.uploadRow !== null) {
     mediaKind = 'upload';
     mediaRef = ctx.uploadRow.id;
-    mediaContentType =
-      optionalString(ctx.uploadRow.detected_content_type) ?? optionalString(ctx.uploadRow.declared_content_type);
+    const uploadFacts = uploadMediaFactsFromRow(ctx.uploadRow);
+    mediaContentType = uploadFacts.contentType;
+    mediaSizeBytes = uploadFacts.sizeBytes;
   } else if (ctx.image !== null) {
     mediaKind = 'image';
     mediaRef = 'inline-image';
     mediaContentType = ctx.image.contentType;
+    mediaSizeBytes = ctx.image.buffer.byteLength;
   }
   return {
     userId: ctx.userId,
@@ -129,6 +227,7 @@ function contextFields(ctx: PublishExistingContext): PublishExistingPlanFields {
     mediaKind,
     mediaRef,
     mediaContentType,
+    mediaSizeBytes,
     requireMedia: true,
   };
 }
@@ -137,6 +236,20 @@ export function validatePublishExistingContext(ctx: PublishExistingContext): voi
   validatePublishExistingPlan(contextFields(ctx));
 }
 
+export async function validatePublishExistingContextAsync(
+  supabase: SupabaseClient,
+  ctx: PublishExistingContext,
+): Promise<void> {
+  await validatePublishExistingPlanAsync(supabase, contextFields(ctx));
+}
+
 export function publishExistingContextFailure(ctx: PublishExistingContext): NextResponse | null {
   return publishExistingPlanFailure(contextFields(ctx), ctx.route);
+}
+
+export async function publishExistingContextFailureAsync(
+  supabase: SupabaseClient,
+  ctx: PublishExistingContext,
+): Promise<NextResponse | null> {
+  return publishExistingPlanFailureAsync(supabase, contextFields(ctx), ctx.route);
 }

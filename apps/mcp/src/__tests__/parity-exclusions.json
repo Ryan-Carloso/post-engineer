@@ -94,6 +94,9 @@
     "POST /api/bluesky-connect": {
       "kind": "web-only"
     },
+    "POST /api/ghost-connect": {
+      "kind": "web-only"
+    },
     "POST /api/live/pairing/exchange": {
       "kind": "pairing-code"
     },
@@ -121,7 +124,19 @@
     "POST /api/devto-connect": {
       "kind": "web-only"
     },
-    "POST /api/threespeak-connect": {
+    "GET /api/tumblr-connect/start": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/tumblr-connect/callback": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/tumblr-connect/blogs": {
+      "kind": "web-only"
+    },
+    "POST /api/tumblr-connect/select": {
+      "kind": "web-only"
+    },
+        "POST /api/threespeak-connect": {
       "kind": "web-only"
     },
     "PUT /api/live/rumble-key": {

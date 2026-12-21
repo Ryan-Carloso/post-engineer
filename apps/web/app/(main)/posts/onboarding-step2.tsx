@@ -29,6 +29,7 @@ import { INPUT_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
+import { GhostSetupGuide, ghostConnectErrorKey } from '@/components/ghost-setup-guide';
 import { WizardFooter } from './onboarding-steps';
 import { CREDENTIAL_CONFIG, ONBOARDING_OAUTH_CONFIG, PROVIDER_DESCRIPTIONS, type CredentialProvider } from './onboarding-connect-config';
 import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
@@ -272,6 +273,11 @@ async function credentialErrorKey(
     const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
     return telegramConnectErrorKey(code, chatKind);
   }
+  if (provider === 'ghost') {
+    const body: unknown = await response.json().catch(() => null);
+    const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
+    return ghostConnectErrorKey(code);
+  }
   const config = CREDENTIAL_CONFIG[provider];
   if (config.credentialRejectedKey) {
     const body: unknown = await response.json().catch(() => null);
@@ -375,6 +381,7 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
           />
         </FieldLabel>
       ) : null}
+      {provider === 'ghost' ? <GhostSetupGuide /> : null}
       <FieldLabel>
         {t(config.passwordLabelKey)}
         <input

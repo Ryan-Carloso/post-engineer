@@ -95,6 +95,8 @@ const SlotScheduleSchema = z.object({
   rumbleAccountIds: z.array(z.string()),
   fanvueAccountIds: z.array(z.string()),
   telegramAccountIds: z.array(z.string()),
+  tumblrAccountIds: z.array(z.string()),
+  ghostAccountIds: z.array(z.string()),
   wordpressAccountIds: z.array(z.string()),
   bloggerAccountIds: z.array(z.string()),
   devtoAccountIds: z.array(z.string()),

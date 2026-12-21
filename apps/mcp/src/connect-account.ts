@@ -4,6 +4,16 @@ import type { PostEngineerClient } from './client.js';
 import { ACCOUNT_PROVIDERS, isOAuthConnectProvider, type DirectConnectProvider } from './contracts/providers.js';
 import { getErrorMessage } from './errors.js';
 
+function connectGuidance(provider: string): string {
+  if (provider === 'tumblr') {
+    return `After you authorize, choose which Tumblr blog to connect on the blog-selection screen; each connected account is one blog. Verify with accounts (action: list).`;
+  }
+  if (provider === 'blogger') {
+    return `After you authorize Google, pick the blog to connect in the popup that opens — Post Engineer never guesses a blog from your Google account. Once the blog is saved, verify with accounts (action: list).`;
+  }
+  return `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`;
+}
+
 export const ConnectAccountShape = {
   provider: z.enum(ACCOUNT_PROVIDERS).describe('Platform.'),
 };
@@ -19,6 +29,7 @@ const DIRECT_CONNECT_INSTRUCTIONS: Record<DirectConnectProvider, string> = {
   '3speak': `3Speak connects with a Hive posting key, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose 3Speak, and paste the Hive username and posting key there — the credential is stored encrypted and never passes through this conversation.`,
   rumble: `Rumble connects with a channel ID and an upload access token, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Rumble, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
   telegram: `Telegram connects with a @BotFather bot token and a chat ID, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Telegram, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
+  ghost: `Ghost connects with a site Admin API URL and an Admin API key (id:secret from Settings → Integrations → Custom integration), which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Ghost, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
   wordpress: `WordPress connects with a site URL, a username and an Application Password generated under Users → Profile → Application Passwords, which this tool never accepts. The site must use HTTPS and expose the REST API. Open ${ACCOUNTS_PAGE}, choose WordPress, and paste all three there — the credential is stored encrypted and never passes through this conversation.`,
   devto: `Dev.to connects with a personal API key, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Dev.to, and paste the API key generated in Dev.to Settings → Extensions there — the credential is stored encrypted and never passes through this conversation.`,
 };
@@ -70,9 +81,7 @@ export async function handleConnectAccount(
           text:
             `To connect your ${args.provider} account, open this URL in a browser where you are signed in to Post Engineer with the same account as this API key, and authorize Post Engineer:\n\n` +
             `${result.auth_url}\n\n` +
-            (args.provider === 'blogger'
-              ? `After you authorize Google, pick the blog to connect in the popup that opens — Post Engineer never guesses a blog from your Google account. Once the blog is saved, verify with accounts (action: list).`
-              : `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`),
+connectGuidance(args.provider),
         },
       ],
     };

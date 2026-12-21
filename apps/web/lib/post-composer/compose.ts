@@ -4,6 +4,7 @@ import {
   SOCIAL_PROVIDERS,
   TEXT_ONLY_PROVIDERS,
   isImageProvider,
+  isSocialProvider,
   isTextOnlyProvider,
   providerAcceptsMediaKind,
   type SocialProvider,
@@ -66,6 +67,7 @@ type ComposerIssueKey =
   | 'composer.validationPersona'
   | 'composer.validationPersonaAccounts'
   | 'composer.validationImageProviders'
+  | 'composer.validationVideoProviders'
   | 'composer.validationTextProviders'
   | 'composer.validationMediaForTextOnly'
   | 'composer.validationVideoProviders'
@@ -149,6 +151,10 @@ export function providersForMedia(kind: ComposerMediaKind | null): readonly Soci
   return SOCIAL_PROVIDERS.filter((provider) => providerAcceptsMediaKind(provider, kind));
 }
 
+function mediaCanPublishTo(provider: string, kind: ComposerMediaKind): boolean {
+  return isSocialProvider(provider) && providerAcceptsMediaKind(provider, kind);
+}
+
 export function selectedProviders(
   accounts: Partial<Record<SocialProvider, string[]>>,
 ): SocialProvider[] {
@@ -215,6 +221,21 @@ export const TIMEZONES: readonly string[] = (() => {
     return ['UTC'];
   }
 })();
+
+function collectVideoProviderIssues(
+  issues: ComposerIssue[],
+  draft: ComposerDraft,
+  providers: readonly SocialProvider[],
+): void {
+  if (draft.mediaKind !== 'video') return;
+  const rejecting = providers.filter((provider) => !mediaCanPublishTo(provider, 'video'));
+  if (rejecting.length === 0) return;
+  issues.push({
+    field: 'accounts',
+    key: 'composer.validationVideoProviders',
+    vars: { providers: rejecting.join(', ') },
+  });
+}
 
 function collectFirstCommentIssue(
   issues: ComposerIssue[],
@@ -339,6 +360,7 @@ export function buildSubmission(
   const providers = selectedProviders(accounts);
 
   collectMediaProviderIssues(issues, draft.mediaKind, providers);
+  collectVideoProviderIssues(issues, draft, providers);
 
   if (title === '') {
     issues.push({ field: 'title', key: 'composer.validationTitle' });

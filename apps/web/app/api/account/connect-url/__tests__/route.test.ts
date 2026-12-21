@@ -8,7 +8,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 vi.mock('@/lib/oauth-connect', () => ({
-  isOAuthConnectProvider: (v: unknown) => ['youtube', 'instagram', 'linkedin', 'kick', 'blogger'].includes(v as string),
+  isOAuthConnectProvider: (v: unknown) => ['youtube', 'instagram', 'linkedin', 'kick', 'tumblr', 'blogger'].includes(v as string),
   buildOAuthConnectUrl: vi.fn(),
   storeOAuthState: vi.fn(),
   oauthStateRef: (s: string) => `ref-${s.slice(0, 8)}`,
@@ -86,6 +86,40 @@ describe('POST /api/account/connect-url', () => {
       expect.anything(),
       expect.objectContaining({ provider: 'kick', codeVerifier: 'verifier-1' }),
     );
+  });
+
+  it('resolves the tumblr redirect from the tumblr env pair and stores state without a code verifier', async () => {
+    mockAuth(true);
+    process.env.TUMBLR_REDIRECT_URI = 'https://post-engineer.com/api/tumblr-connect/callback';
+    vi.mocked(buildOAuthConnectUrl).mockResolvedValue({
+      ok: true,
+      authUrl: 'https://www.tumblr.com/oauth2/authorize?state=state-tumblr',
+      state: 'state-tumblr',
+      nonce: 'nonce-tumblr',
+    });
+    const res = await POST(makeRequest({ provider: 'tumblr' }));
+    expect(res.status).toBe(200);
+    expect(resolveOAuthRedirectUri).toHaveBeenCalledWith(
+      expect.anything(),
+      'TUMBLR_REDIRECT_URI_LOCAL',
+      'TUMBLR_REDIRECT_URI',
+    );
+    expect(buildOAuthConnectUrl).toHaveBeenCalledWith(
+      'tumblr',
+      'https://post-engineer.com/api/tumblr-connect/callback',
+    );
+    expect(storeOAuthState).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        state: 'state-tumblr',
+        userId: USER_ID,
+        provider: 'tumblr',
+        nonce: 'nonce-tumblr',
+        redirectUri: 'https://post-engineer.com/api/tumblr-connect/callback',
+      }),
+    );
+    const storedPayload = vi.mocked(storeOAuthState).mock.calls.at(-1)?.[1];
+    expect(storedPayload).not.toHaveProperty('codeVerifier');
   });
 
   it('resolves the blogger redirect from the blogger env pair', async () => {

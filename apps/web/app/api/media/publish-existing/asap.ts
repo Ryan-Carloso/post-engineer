@@ -37,7 +37,7 @@ import type { PublishExistingRequest } from './schema';
 import { warningsField } from './warnings-field';
 import { PublishPlanError, fieldForPlanError } from '@/lib/publisher/plan';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { validatePublishExistingContext } from './plan-validation';
+import { validatePublishExistingContextAsync } from './plan-validation';
 
 export interface AsapLedger {
   client: SupabaseClient;
@@ -204,6 +204,15 @@ function publishStatuses(publishes: ProviderPublish[]): Array<{ status: string }
   return publishes.flatMap((publish) => publish.results.map((result) => ({ status: result.success ? 'published' : 'failed' })));
 }
 
+async function validateHeldMediaPlan(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<void> {
+  try {
+    await validatePublishExistingContextAsync(ctx.supabase, ctx);
+  } catch (error) {
+    if (ledger !== null) await releaseAsapLedger(ledger, error);
+    throw error;
+  }
+}
+
 async function publishHeldUpload(
   ctx: PublishExistingContext,
   ledger: AsapLedger | null,
@@ -258,7 +267,7 @@ export async function publishHeldMedia(
   ledger: AsapLedger | null,
   keepMediaOnFailure = false,
 ): Promise<ProviderPublish[]> {
-  validatePublishExistingContext(ctx);
+  await validateHeldMediaPlan(ctx, ledger);
   const providers: Provider[] = ctx.input.publishing.providers;
   if (ctx.uploadRow !== null) {
     return publishHeldUpload(ctx, ledger, keepMediaOnFailure, providers);

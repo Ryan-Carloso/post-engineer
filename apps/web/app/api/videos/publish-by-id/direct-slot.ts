@@ -3,7 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isTitleProvider } from '@/lib/contracts/providers';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { PublishPlanError } from '@/lib/publisher/plan';
+import { PublishPlanError, loadPlanAccountLimits } from '@/lib/publisher/plan';
+import { validatePublishExistingPlan } from '@/app/api/media/publish-existing/plan-validation';
 import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
@@ -21,7 +22,6 @@ import {
 } from '@/lib/videos/signed-upload';
 import { scheduleAccountColumns } from '@/app/api/media/publish-existing/account-columns';
 import { violatedConstraint } from '@/app/api/media/publish-existing/constraint-violations';
-import { validatePublishExistingPlan } from '@/app/api/media/publish-existing/plan-validation';
 import { buildSlotRows } from '@/app/api/media/publish-existing/slot-rows';
 
 export interface DirectSlotDeps {
@@ -63,13 +63,24 @@ function accountRecord(provider: SocialProvider, accountIds: string[]): Record<S
   return Object.fromEntries(SOCIAL_PROVIDERS.map((name) => [name, name === provider ? accountIds : []])) as Record<SocialProvider, string[]>;
 }
 
-function validateDirectPlan(userId: string, input: PublishUploadedInput, text: { title: string | null; description: string }): void {
+async function validateDirectPlan(
+  deps: DirectSlotDeps,
+  userId: string,
+  input: PublishUploadedInput,
+  text: { title: string | null; description: string },
+  row: VideoUploadRow,
+): Promise<void> {
+  const accountIds = accountRecord(input.provider, input.accountIds);
   try {
+    const accountLimits = await loadPlanAccountLimits(deps.supabase, userId, {
+      providers: [input.provider],
+      accountIds,
+    });
     validatePublishExistingPlan({
       userId,
       personaId: input.personaId,
       providers: [input.provider],
-      accountIds: accountRecord(input.provider, input.accountIds),
+      accountIds,
       pinterestBoardId: input.boardId?.trim() ? input.boardId.trim() : null,
       title: text.title ?? '',
       description: text.description,
@@ -77,7 +88,10 @@ function validateDirectPlan(userId: string, input: PublishUploadedInput, text: {
       youtubePrivacy: input.provider === 'youtube' ? (input.privacyStatus ?? null) : null,
       mediaKind: 'upload',
       mediaRef: input.uploadId,
+      mediaContentType: row.detected_content_type ?? row.declared_content_type ?? null,
+      mediaSizeBytes: row.size_bytes,
       requireMedia: true,
+      accountLimits,
     });
   } catch (error) {
     if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
@@ -179,9 +193,9 @@ export async function queueDirectPublish(
   logId: string,
 ): Promise<DirectSlot> {
   const text = directSlotText(input);
-  validateDirectPlan(userId, input, text);
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);
+  await validateDirectPlan(deps, userId, input, text, row);
   if (input.provider === 'wordpress') {
     try {
       await assertWordpressAccountConstraints(

@@ -37,6 +37,8 @@ export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
       rumbleAccountIds: schedule.rumbleAccountIds,
       fanvueAccountIds: schedule.fanvueAccountIds,
       telegramAccountIds: schedule.telegramAccountIds,
+      tumblrAccountIds: schedule.tumblrAccountIds,
+      ghostAccountIds: schedule.ghostAccountIds,
       wordpressAccountIds: schedule.wordpressAccountIds,
       bloggerAccountIds: schedule.bloggerAccountIds,
       devtoAccountIds: schedule.devtoAccountIds,

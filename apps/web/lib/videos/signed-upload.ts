@@ -19,13 +19,7 @@ import {
   type UploadContentType,
   type VideoUploadContentType,
 } from '@/lib/contracts/videos';
-import {
-  IMAGE_PROVIDERS,
-  isImageProvider,
-  isSocialProvider,
-  mediaKindForContentType,
-  providerSupportsMedia,
-} from '@/lib/contracts/providers';
+import { IMAGE_PROVIDERS, PROVIDER_MEDIA_CAPABILITIES, isSocialProvider, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 
 export { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload-store';
@@ -426,18 +420,23 @@ export interface ClaimedVideoUpload {
   release(): Promise<void>;
 }
 
+function uploadMediaKindOf(contentType: string | null): ProviderMediaKind | null {
+  if (contentType === null || !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) return null;
+  return isImageUploadContentType(contentType) ? 'image' : 'video';
+}
+
 export function assertUploadFitsProviders(row: VideoUploadRow, providers: readonly string[]): void {
   const contentType = row.detected_content_type ?? row.declared_content_type;
   if (contentType !== null && contentType !== '' && !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
     throw new VideoUploadError(UPLOAD_CONTENT_TYPE_MESSAGE, 400, 'VIDEO_UPLOAD_INVALID_CONTENT_TYPE');
   }
   if (contentType === null || contentType === '') return;
-  const mediaKind = mediaKindForContentType(contentType);
+  const mediaKind = uploadMediaKindOf(contentType);
   if (mediaKind === null) return;
   const unsupported = mediaKind === 'image'
-    ? providers.filter((provider) => !isImageProvider(provider))
+    ? providers.filter((provider) => !(IMAGE_PROVIDERS as readonly string[]).includes(provider))
     : providers.filter(
-      (provider) => isSocialProvider(provider) && !providerSupportsMedia(provider, mediaKind, contentType),
+      (provider) => isSocialProvider(provider) && !PROVIDER_MEDIA_CAPABILITIES[provider].video,
     );
   if (unsupported.length === 0) return;
   if (mediaKind === 'image') {
@@ -448,7 +447,7 @@ export function assertUploadFitsProviders(row: VideoUploadRow, providers: readon
     );
   }
   throw new VideoUploadError(
-    `This upload is a video: ${unsupported.join(', ')} do not accept video media.`,
+    `This upload is a video: ${unsupported.join(', ')} accept${unsupported.length === 1 ? 's' : ''} images only. Upload a JPEG or PNG image instead.`,
     400,
     'VIDEO_PROVIDER_UNSUPPORTED',
   );

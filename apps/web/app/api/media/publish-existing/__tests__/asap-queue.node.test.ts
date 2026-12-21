@@ -77,6 +77,10 @@ function fakeSupabase(config: QueueFakeConfig = {}) {
       return this;
     }
 
+    in(): this {
+      return this;
+    }
+
     insert(values: unknown): this {
       this.op = 'insert';
       if (this.table === 'schedules') insertedSchedules.push(values);

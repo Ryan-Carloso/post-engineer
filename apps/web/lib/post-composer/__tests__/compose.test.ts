@@ -220,6 +220,8 @@ describe('post-composer compose', () => {
       'facebook',
       'pinterest',
       'telegram',
+      'tumblr',
+      'ghost',
       'wordpress',
       'devto',
     ]);

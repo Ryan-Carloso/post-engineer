@@ -5,7 +5,7 @@ import { findRepoRoot } from '@/test/repo-root';
 
 const root = findRepoRoot(import.meta.url);
 const sql = readFileSync(join(root, 'supabase', 'migrations', '159_devto_provider.sql'), 'utf8');
-const baseSql = readFileSync(join(root, 'supabase', 'migrations', '157_blogger-provider.sql'), 'utf8');
+const baseSql = readFileSync(join(root, 'supabase', 'migrations', '158_tumblr-provider.sql'), 'utf8');
 const readme = readFileSync(join(root, 'supabase', 'README.md'), 'utf8');
 
 interface SnapshotColumn {
@@ -75,7 +75,7 @@ describe('supabase/migrations/159_devto_provider.sql', () => {
     expect(dropAt).toBeLessThan(addAt);
   });
 
-  it('keeps wordpress, blogger and kick and adds devto to the social accounts check', () => {
+  it('keeps tumblr, ghost, wordpress, blogger and kick and adds devto to the social accounts check', () => {
     expect(checkProviders('social_accounts_provider_check')).toEqual([
       'youtube',
       'instagram',
@@ -88,6 +88,8 @@ describe('supabase/migrations/159_devto_provider.sql', () => {
       'rumble',
       'fanvue',
       'telegram',
+      'tumblr',
+      'ghost',
       'wordpress',
       'blogger',
       'devto',
@@ -101,12 +103,14 @@ describe('supabase/migrations/159_devto_provider.sql', () => {
       const providers = checkProviders(constraint);
       expect(providers).toContain('devto');
       expect(providers).not.toContain('kick');
-      expect(providers).toHaveLength(14);
+      expect(providers).toHaveLength(16);
     },
   );
 
   it('is reflected in the schema snapshot with kick preserved', () => {
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'kick'::text");
+    expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'tumblr'::text");
+    expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'ghost'::text");
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'wordpress'::text");
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'blogger'::text");
     expect(snapshot.tables.social_accounts?.constraints.social_accounts_provider_check).toContain("'devto'::text");
@@ -115,7 +119,7 @@ describe('supabase/migrations/159_devto_provider.sql', () => {
   });
 
   it.each(['claim_publish_slot', 'claim_next_publish_slot'])(
-    'recreates %s from migration 157 with only the devto column added',
+    'recreates %s from migration 158 with only the devto column added',
     (name) => {
       const current = functionBody(sql, name);
       const previous = functionBody(baseSql, name);

@@ -47,7 +47,7 @@ export function registerAccountTools(server: McpServer, client: PostEngineerClie
     server,
     'accounts_write',
     actionDescription(
-      'Connect and manage accounts. connect: returns the link that connects the account (OAuth, or the accounts page for credential networks, which this tool never accepts). disconnect: removes an account. set_persona_publishing: accounts a persona publishes to by default (replaces them all). To list, use accounts.',
+      'Connect and manage accounts. connect: returns the link that connects the account (OAuth, or the accounts page for credential networks, which this tool never accepts). Tumblr opens a page to choose the blog after authorizing; one account is one blog. disconnect: removes an account. set_persona_publishing: accounts a persona publishes to by default (replaces them all). To list, use accounts.',
       ACCOUNTS_WRITE_SPECS,
     ),
     ACCOUNTS_WRITE_SPECS,

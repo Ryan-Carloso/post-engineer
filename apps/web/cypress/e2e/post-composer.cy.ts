@@ -10,6 +10,7 @@ const BOUND_ACCOUNTS = {
   rumble: [],
   fanvue: [],
   telegram: [],
+  tumblr: [], ghost: [],
   wordpress: [],
   blogger: [],
   devto: [],

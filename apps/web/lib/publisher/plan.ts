@@ -1,18 +1,13 @@
-import {
-  PUBLISH_ACCOUNT_FIELDS,
-  SOCIAL_PROVIDERS,
-  isSocialProvider,
-  isTextOnlyProvider,
-  mediaKindForContentType,
-  providerSupportsMedia,
-  type MediaKind,
-  type SocialProvider,
-} from '@/lib/contracts/providers';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { PUBLISH_ACCOUNT_FIELDS, SOCIAL_PROVIDERS, isSocialProvider, isTextOnlyProvider, mediaKindForContentType, providerAcceptsMediaKind, type MediaKind, type ProviderMediaKind, type SocialProvider } from '@/lib/contracts/providers';
+import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES, isImageUploadContentType } from '@/lib/contracts/videos';
+import { accountLimitKey, accountPublishLimitsOf, loadAccountPublishLimits, type AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { truncateBlueskyCaption } from '@/lib/bluesky';
 import { FACEBOOK_TEXT_MAX_CHARS } from '@/lib/facebook';
 import { PINTEREST_DESCRIPTION_MAX_CHARS, PINTEREST_TITLE_MAX_CHARS } from '@/lib/pinterest';
 import { RUMBLE_TITLE_MAX_LENGTH } from '@/lib/rumble';
 import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
+import { TUMBLR_TEXT_MAX_CHARS } from '@/lib/tumblr';
 import { THREADS_TEXT_MAX_CHARS } from '@/lib/threads';
 import { truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
 import type { PublishSchedule } from '@/lib/publisher/types';
@@ -56,17 +51,30 @@ export interface ProviderPlan {
   accountIds: string[];
 }
 
+export interface PublishPlanMedia {
+  kind: ProviderMediaKind | null;
+  contentType?: string | null;
+  sizeBytes?: number | null;
+}
+
 interface PlanContext {
   title: string;
   copy: string;
   schedule: PublishSchedule;
   accountIds: string[];
   youtube: YoutubePublishOptions;
+  media: PublishPlanMedia | null;
+  accountLimits: Readonly<Record<string, AccountPublishLimits>>;
 }
 
 interface YoutubeChoice {
   tags?: readonly string[] | null;
   privacy?: string | null;
+}
+
+export interface PublishPlanOptions extends YoutubeChoice {
+  accountLimits?: Readonly<Record<string, AccountPublishLimits>>;
+  media?: PublishPlanMedia | null;
 }
 
 export interface PublishMediaChoice {
@@ -103,6 +111,80 @@ function ensure(condition: boolean, message: string): void {
 
 function validateAccounts(provider: string, ctx: PlanContext): void {
   ensure(ctx.accountIds.length > 0, `${provider} publish requires at least one account id`);
+}
+
+function productMediaLimit(kind: ProviderMediaKind): number {
+  return kind === 'image' ? MAX_IMAGE_UPLOAD_BYTES : MAX_VIDEO_UPLOAD_BYTES;
+}
+
+function validateMediaContentType(provider: string, media: PublishPlanMedia): ProviderMediaKind {
+  const trimmedContentType = media.contentType?.trim();
+  const contentType = trimmedContentType === undefined ? '' : trimmedContentType;
+  if (contentType !== '' && !(UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+    throw new PublishPlanError(`${provider} publish media content type is not supported: ${contentType}`);
+  }
+  if (contentType !== '') {
+    const fromType: ProviderMediaKind = isImageUploadContentType(contentType) ? 'image' : 'video';
+    if (media.kind !== null && media.kind !== fromType) {
+      throw new PublishPlanError(`${provider} publish media content type does not match its media kind`);
+    }
+    return fromType;
+  }
+  if (media.kind === null) {
+    throw new PublishPlanError(`${provider} publish media is missing its kind or content type`);
+  }
+  return media.kind;
+}
+
+function validateProviderMedia(provider: SocialProvider, ctx: PlanContext): void {
+  const media = ctx.media;
+  if (media === null) return;
+  if (media.kind === 'text') {
+    ensure(isTextOnlyProvider(provider), `${provider} cannot publish text media: choose a different media or provider`);
+    return;
+  }
+  const kind = validateMediaContentType(provider, media);
+  if (!providerAcceptsMediaKind(provider, kind)) {
+    const contentTypeNote = media.contentType ? ` (${media.contentType})` : '';
+    throw new PublishPlanError(`${provider} cannot publish ${kind} media${contentTypeNote}: choose a different media or provider`);
+  }
+  if (media.sizeBytes === undefined || media.sizeBytes === null) return;
+  if (!Number.isFinite(media.sizeBytes) || media.sizeBytes <= 0) {
+    throw new PublishPlanError(`${provider} publish media size is invalid`);
+  }
+  if (media.sizeBytes > productMediaLimit(kind)) {
+    const limitMb = productMediaLimit(kind) / (1024 * 1024);
+    throw new PublishPlanError(`${provider} publish ${kind} media exceeds the ${limitMb} MB product limit`);
+  }
+}
+
+function providerTextOf(fields: readonly PlanField[]): string {
+  for (const [name, value] of fields) {
+    if (name === 'caption' || name === 'description') return value;
+  }
+  return '';
+}
+
+function validateAccountLimits(provider: SocialProvider, ctx: PlanContext, fields: readonly PlanField[]): void {
+  const mediaKind = ctx.media === null || ctx.media.kind === 'text' ? null : validateMediaContentType(provider, ctx.media);
+  const text = providerTextOf(fields);
+  for (const accountId of new Set(ctx.accountIds)) {
+    const limits = ctx.accountLimits[accountLimitKey(provider, accountId)] ?? accountPublishLimitsOf(null);
+    if (limits.maxTextChars !== null && text.length > limits.maxTextChars) {
+      throw new PublishPlanError(
+        `${provider} publish text exceeds the ${limits.maxTextChars}-character limit for account ${accountId}`,
+      );
+    }
+    if (ctx.media === null || ctx.media.sizeBytes === undefined || ctx.media.sizeBytes === null || mediaKind === null) continue;
+    const accountLimit = mediaKind === 'image' ? limits.maxImageBytes : limits.maxVideoBytes;
+    const limit = Math.min(accountLimit, productMediaLimit(mediaKind));
+    if (ctx.media.sizeBytes > limit) {
+      const limitMb = limit / (1024 * 1024);
+      throw new PublishPlanError(
+        `${provider} publish ${mediaKind} media exceeds the ${limitMb} MB limit for account ${accountId}`,
+      );
+    }
+  }
 }
 
 function accountsSpec(provider: string, fields: (ctx: PlanContext) => PlanField[]): ProviderSpec {
@@ -163,6 +245,24 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     },
   },
   telegram: accountsSpec('telegram', (ctx) => [['caption', truncateChars(ctx.copy, TELEGRAM_CAPTION_MAX_LENGTH)]]),
+  tumblr: {
+    fields: (ctx) => [['caption', ctx.copy]],
+    validate: (ctx) => {
+      validateAccounts('tumblr', ctx);
+      ensure(ctx.copy.length <= TUMBLR_TEXT_MAX_CHARS, `tumblr publish text exceeds the ${TUMBLR_TEXT_MAX_CHARS}-character limit`);
+    },
+  },
+  ghost: {
+    fields: (ctx) => [
+      ['title', ctx.title],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('ghost', ctx);
+      ensure(ctx.title.trim() !== '', 'ghost publish requires a non-empty title');
+      ensure(ctx.copy.trim() !== '', 'ghost publish requires a non-empty description');
+    },
+  },
   wordpress: {
     fields: (ctx) => [
       ['title', ctx.title],
@@ -195,26 +295,13 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
   },
 };
 
-function validateProviderMedia(provider: SocialProvider, media: PublishMediaChoice | null): void {
-  if (media === null || media.kind === null) return;
-  if (media.kind === 'text') {
-    ensure(isTextOnlyProvider(provider), `${provider} cannot publish text media: choose a different media or provider`);
-    return;
-  }
-  const contentTypeNote = media.contentType ? ` (${media.contentType})` : '';
-  ensure(
-    providerSupportsMedia(provider, media.kind, media.contentType ?? null),
-    `${provider} cannot publish ${media.kind} media${contentTypeNote}: choose a different media or provider`,
-  );
-}
-
 export function buildProviderPlan(
   provider: string,
   title: string,
   schedule: PublishSchedule,
   description: string,
   onlyAccounts: readonly string[] | null = null,
-  youtube: YoutubeChoice = {},
+  youtube: PublishPlanOptions = {},
   media: PublishMediaChoice | null = null,
 ): ProviderPlan {
   const copy = description.trim();
@@ -228,13 +315,17 @@ export function buildProviderPlan(
     schedule,
     accountIds,
     youtube: youtubePublishOptions(title, youtube.tags, youtube.privacy),
+    media: youtube.media ?? media,
+    accountLimits: youtube.accountLimits ?? {},
   };
   const spec = PROVIDER_SPECS[provider];
   spec.validate(ctx);
-  validateProviderMedia(provider, media);
+  validateProviderMedia(provider, ctx);
+  const fields = spec.fields(ctx);
+  validateAccountLimits(provider, ctx, fields);
   return {
     provider,
-    fields: [...spec.fields(ctx), ...accountIds.map((id): PlanField => [PUBLISH_ACCOUNT_FIELDS[provider], id])],
+    fields: [...fields, ...accountIds.map((id): PlanField => [PUBLISH_ACCOUNT_FIELDS[provider], id])],
     accountIds,
   };
 }
@@ -244,7 +335,7 @@ export function validatePublishPlan(
   title: string,
   description: string,
   boundAccounts: Record<string, string[]> | null,
-  youtube: YoutubeChoice = {},
+  youtube: PublishPlanOptions = {},
   media: PublishMediaChoice | null = null,
 ): void {
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
@@ -264,4 +355,21 @@ export function validatePublishPlan(
       }
     }
   }
+}
+
+
+export async function loadPlanAccountLimits(
+  supabase: SupabaseClient,
+  userId: string,
+  schedule: Pick<PublishSchedule, 'providers' | 'accountIds'>,
+): Promise<Record<string, AccountPublishLimits>> {
+  const limits: Record<string, AccountPublishLimits> = {};
+  for (const provider of schedule.providers) {
+    if (!isSocialProvider(provider)) continue;
+    const ids = schedule.accountIds[provider];
+    if (ids === undefined || ids === null || ids.length === 0) continue;
+    const loaded = await loadAccountPublishLimits({ supabase, userId, provider, accountIds: ids });
+    for (const [accountId, value] of Object.entries(loaded)) limits[accountLimitKey(provider, accountId)] = value;
+  }
+  return limits;
 }

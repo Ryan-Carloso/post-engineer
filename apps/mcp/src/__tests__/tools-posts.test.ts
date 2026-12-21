@@ -74,8 +74,12 @@ const SLOT_DETAIL = {
     rumbleAccountIds: [],
     fanvueAccountIds: [],
     telegramAccountIds: [],
+    tumblrAccountIds: [],
     wordpressAccountIds: [], bloggerAccountIds: [],
     devtoAccountIds: [],
+    ghostAccountIds: [],
+
+
     timezone: 'UTC',
     publishMode: 'scheduled',
   },

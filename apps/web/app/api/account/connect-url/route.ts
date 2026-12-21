@@ -24,6 +24,7 @@ export const CONNECT_URL_ERRORS = {
   BLUESKY_REQUIRES_APP_PASSWORD: 'bluesky_requires_app_password',
   RUMBLE_REQUIRES_ACCESS_TOKEN: 'rumble_requires_access_token',
   TELEGRAM_REQUIRES_BOT_TOKEN: 'telegram_requires_bot_token',
+  GHOST_REQUIRES_ADMIN_API_KEY: 'ghost_requires_admin_api_key',
   WORDPRESS_REQUIRES_APPLICATION_PASSWORD: 'wordpress_requires_application_password',
   DEVTO_REQUIRES_API_KEY: 'devto_requires_api_key',
   INVALID_PROVIDER: 'invalid_provider',
@@ -41,6 +42,7 @@ const DIRECT_CONNECT_ERRORS: Record<DirectConnectProvider, ConnectUrlErrorCode> 
   '3speak': CONNECT_URL_ERRORS.INVALID_PROVIDER,
   rumble: CONNECT_URL_ERRORS.RUMBLE_REQUIRES_ACCESS_TOKEN,
   telegram: CONNECT_URL_ERRORS.TELEGRAM_REQUIRES_BOT_TOKEN,
+  ghost: CONNECT_URL_ERRORS.GHOST_REQUIRES_ADMIN_API_KEY,
   wordpress: CONNECT_URL_ERRORS.WORDPRESS_REQUIRES_APPLICATION_PASSWORD,
   devto: CONNECT_URL_ERRORS.DEVTO_REQUIRES_API_KEY,
 };
@@ -67,6 +69,7 @@ const REDIRECT_ENV: Record<OAuthConnectProvider, [string, string]> = {
   pinterest: ['PINTEREST_REDIRECT_URI_LOCAL', 'PINTEREST_REDIRECT_URI'],
   fanvue: ['FANVUE_REDIRECT_URI_LOCAL', 'FANVUE_REDIRECT_URI'],
   kick: ['KICK_REDIRECT_URI_LOCAL', 'KICK_REDIRECT_URI'],
+  tumblr: ['TUMBLR_REDIRECT_URI_LOCAL', 'TUMBLR_REDIRECT_URI'],
   blogger: ['BLOGGER_REDIRECT_URI_LOCAL', 'BLOGGER_REDIRECT_URI'],
 };
 

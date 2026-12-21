@@ -4,7 +4,7 @@ import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RESPONSE_OVERFLOW_HEADER, requestPinned } from '../pinned-request';
+import { PinnedResponseTooLargeError, requestPinned } from '../pinned-request';
 
 type PinnedLookup = (
   hostname: string,
@@ -124,36 +124,129 @@ describe('requestPinned response edges', () => {
     ).rejects.toThrow('response had no status');
   });
 
-  it('resolves a synthetic 413 on overflow without throwing when more data or end arrives', async () => {
+});
+
+describe('requestPinned response headers, limits and cancellation', () => {
+  function fakeRequest(): {
+      req: EventEmitter & { end: () => void; destroy: (error?: Error) => void };
+      destroy: ReturnType<typeof vi.fn>;
+      } {
+    const req = new EventEmitter() as EventEmitter & {
+      end: () => void;
+      destroy: (error?: Error) => void;
+    };
+    const destroy = vi.fn();
+    req.destroy = destroy;
+    req.end = () => undefined;
+    return { req, destroy };
+  }
+
+  it('forwards a Retry-After response header', async () => {
+    const incoming = new EventEmitter() as EventEmitter & {
+      statusCode: number;
+      headers: IncomingMessage['headers'];
+      resume: () => void;
+    };
+    incoming.statusCode = 429;
+    incoming.headers = { 'content-type': 'application/json', 'retry-after': '120' };
+    incoming.resume = vi.fn();
+
     vi.spyOn(https, 'request').mockImplementation(((_url, _options, callback) => {
-      const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: (error?: Error) => void };
-      req.destroy = (error?: Error) => {
-        req.emit('error', error ?? new Error('destroyed'));
-        req.emit('close');
-      };
+      const { req } = fakeRequest();
       req.end = () => {
-        const incoming = new EventEmitter() as EventEmitter & {
-          statusCode: number;
-          headers: IncomingMessage['headers'];
-          resume: () => void;
-        };
-        incoming.statusCode = 200;
-        incoming.headers = {};
-        incoming.resume = () => undefined;
-        if (callback) callback(incoming as IncomingMessage);
-        incoming.emit('data', Buffer.alloc(4));
-        incoming.emit('data', Buffer.alloc(4));
-        incoming.emit('data', Buffer.alloc(4));
-        expect(() => incoming.emit('end')).not.toThrow();
+        callback?.(incoming as IncomingMessage);
+        queueMicrotask(() => incoming.emit('end'));
       };
       return req;
     }) as typeof https.request);
 
+    const response = await requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], { timeoutMs: 1000 });
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('120');
+  });
+
+  it('rejects a response over the byte limit with PinnedResponseTooLargeError and destroys the request', async () => {
+    const incoming = new EventEmitter() as EventEmitter & {
+      statusCode: number;
+      headers: IncomingMessage['headers'];
+    };
+    incoming.statusCode = 200;
+    incoming.headers = { 'content-type': 'text/html' };
+
+    let destroyed: ReturnType<typeof vi.fn> | undefined;
+    vi.spyOn(https, 'request').mockImplementation(((_url, _options, callback) => {
+      const { req, destroy } = fakeRequest();
+      destroyed = destroy;
+      req.end = () => {
+        callback?.(incoming as IncomingMessage);
+        queueMicrotask(() => incoming.emit('data', Buffer.from('1234567890')));
+      };
+      return req;
+    }) as typeof https.request);
+
+    await expect(
+      requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], { timeoutMs: 1000, maxBytes: 5 }),
+    ).rejects.toBeInstanceOf(PinnedResponseTooLargeError);
+    expect(destroyed).toHaveBeenCalled();
+  });
+
+  it('rejects an already aborted signal before opening any request', async () => {
+    const request = vi.spyOn(https, 'request');
+    const controller = new AbortController();
+    controller.abort(new Error('stopped early'));
+    await expect(
+      requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], {
+        timeoutMs: 1000,
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow('stopped early');
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('destroys an in-flight request and rejects when the signal aborts', async () => {
+    let destroyed: ReturnType<typeof vi.fn> | undefined;
+    vi.spyOn(https, 'request').mockImplementation(((_url, _options, _callback) => {
+      const { req, destroy } = fakeRequest();
+      destroyed = destroy;
+      return req;
+    }) as typeof https.request);
+
+    const controller = new AbortController();
+    const pending = requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], {
+      timeoutMs: 1000,
+      signal: controller.signal,
+    });
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(destroyed).toHaveBeenCalled();
+  });
+
+  it('removes the abort listener once a response settles', async () => {
+    const incoming = new EventEmitter() as EventEmitter & {
+      statusCode: number;
+      headers: IncomingMessage['headers'];
+      resume: () => void;
+    };
+    incoming.statusCode = 200;
+    incoming.headers = { 'content-type': 'text/plain' };
+    incoming.resume = vi.fn();
+
+    vi.spyOn(https, 'request').mockImplementation(((_url, _options, callback) => {
+      const { req } = fakeRequest();
+      req.end = () => {
+        callback?.(incoming as IncomingMessage);
+        queueMicrotask(() => incoming.emit('end'));
+      };
+      return req;
+    }) as typeof https.request);
+
+    const controller = new AbortController();
+    const remove = vi.spyOn(controller.signal, 'removeEventListener');
     const response = await requestPinned('https://pinned.invalid/a.png', ['93.184.215.14'], {
       timeoutMs: 1000,
-      maxBytes: 4,
+      signal: controller.signal,
     });
-    expect(response.status).toBe(413);
-    expect(response.headers.get(RESPONSE_OVERFLOW_HEADER)).toBe('1');
+    expect(response.status).toBe(200);
+    expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
   });
 });

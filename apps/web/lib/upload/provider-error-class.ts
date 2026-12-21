@@ -9,6 +9,7 @@ type ProviderErrorClass =
   | 'content_rejected'
   | 'account_suspended'
   | 'insufficient_scopes'
+  | 'invalid_site_url'
   | 'unknown';
 
 export interface ClassifiedProviderError {
@@ -117,6 +118,22 @@ export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalo
     contentCodes: [],
   },
   telegram: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  tumblr: {
+    uploadLimit: ['rate_limit_exceeded', 'rate_limited'],
+    auth: ['invalid_grant', 'invalid_token', 'revoked', 'unauthorized'],
+    content: ['content_rejected', 'invalid_content', 'invalid_media'],
+    transient: ['transient'],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  ghost: {
     uploadLimit: [],
     auth: [],
     content: [],

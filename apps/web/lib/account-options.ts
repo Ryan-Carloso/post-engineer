@@ -1,5 +1,6 @@
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   youtube: 'YouTube',
@@ -14,6 +15,8 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   fanvue: 'Fanvue',
   kick: 'Kick',
   telegram: 'Telegram',
+  tumblr: 'Tumblr',
+  ghost: 'Ghost',
   wordpress: 'WordPress',
   blogger: 'Blogger',
   devto: 'Dev.to',
@@ -99,6 +102,15 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
+  },
+  tumblr: (account) => {
+    if (account.provider !== 'tumblr') throw new Error(`accountOption: tumblr builder got a ${account.provider} account`);
+    const blogName = normalizeTumblrBlogName(account.blogName);
+    return { id: account.providerAccountId, provider: 'tumblr', label: blogName ?? account.providerAccountId };
+  },
+  ghost: (account) => {
+    if (account.provider !== 'ghost') throw new Error(`accountOption: ghost builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'ghost', label: account.accountName ?? account.providerAccountId };
   },
   wordpress: (account) => {
     if (account.provider !== 'wordpress') throw new Error(`accountOption: wordpress builder got a ${account.provider} account`);
