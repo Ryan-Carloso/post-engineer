@@ -123,6 +123,59 @@ function recordOptions(options: RecordAttemptOptions): {
   };
 }
 
+export class PublishLedgerClaimLostError extends Error {
+  constructor(operation: string, reason: string) {
+    super(`[publish-ledger] ${operation} lost: claim no longer held (${reason})`);
+    this.name = 'PublishLedgerClaimLostError';
+  }
+}
+
+interface LedgerRowState {
+  status: string;
+  lease_until: string | null;
+  updated_at: string | null;
+  error_code: string | null;
+}
+
+function claimLostReason(row: LedgerRowState | null, stateError: unknown): string {
+  if (stateError !== null && stateError !== undefined) return 'ledger state unreadable';
+  if (row === null) return 'ledger row missing';
+  if (row.status !== 'in_progress') {
+    return row.error_code === null
+      ? `already recorded as ${row.status}`
+      : `already recorded as ${row.status} with error_code ${row.error_code}`;
+  }
+  return 'still in_progress under another claim token (reclaimed or rotated)';
+}
+
+export async function logPublishLedgerClaimLost(
+  supabase: SupabaseClient,
+  operation: string,
+  key: string,
+): Promise<void> {
+  let row: LedgerRowState | null = null;
+  let stateError: unknown = null;
+  try {
+    const result = await supabase
+      .from('publish_ledger')
+      .select('status, lease_until, updated_at, error_code')
+      .eq('key', key)
+      .maybeSingle();
+    row = result.data as LedgerRowState | null;
+    stateError = result.error;
+  } catch (error) {
+    stateError = error;
+  }
+  const reason = claimLostReason(row, stateError);
+  logger.error(`[publish-ledger] ${operation} lost: claim no longer held`, new PublishLedgerClaimLostError(operation, reason), {
+    key,
+    ledgerStatus: row === null ? null : row.status,
+    ledgerErrorCode: row === null ? null : row.error_code,
+    ledgerLeaseUntil: row === null ? null : row.lease_until,
+    ledgerUpdatedAt: row === null ? null : row.updated_at,
+  });
+}
+
 async function callLedgerRpcWithRetries(
   supabase: SupabaseClient,
   fn: string,
@@ -143,7 +196,7 @@ async function callLedgerRpcWithRetries(
       return false;
     }
     if (data !== true) {
-      logger.error(`[publish-ledger] ${logLabel} lost: claim no longer held`, null, { key });
+      await logPublishLedgerClaimLost(supabase, logLabel, key);
       return false;
     }
     return true;
