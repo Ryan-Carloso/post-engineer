@@ -6,7 +6,7 @@ import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
 
-export class UnmappableAccountError extends Error {}
+class UnmappableAccountError extends Error {}
 
 export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
 export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
