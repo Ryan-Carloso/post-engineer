@@ -107,9 +107,9 @@ describe('failOutcome', () => {
 
   it('uses a positive Retry-After for the retry time and ignores unusable values', () => {
     const limited = outcome({ attempts: 1 });
-    failOutcome(limited, 'slow down', 'upload_limit', NOW, null, 180);
+    failOutcome(limited, 'slow down', 'upload_limit', NOW, null, 25200);
     expect(limited).toMatchObject({ status: 'retrying', code: 'upload_limit', notice: null });
-    expect(limited.retryAt).toBe('2026-11-27T12:03:00.000Z');
+    expect(limited.retryAt).toBe('2026-11-27T19:00:00.000Z');
 
     const invalid = outcome({ attempts: 1 });
     failOutcome(invalid, 'busy', 'transient', NOW, null, 0);
