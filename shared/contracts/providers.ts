@@ -14,6 +14,7 @@ export const SOCIAL_PROVIDERS = [
   'ghost',
   'wordpress',
   'blogger',
+  'mastodon',
   'hashnode',
 ] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
@@ -34,6 +35,7 @@ export const ACCOUNT_PROVIDERS = [
   'ghost',
   'wordpress',
   'blogger',
+  'mastodon',
   'hashnode',
   'kick',
 ] as const;
@@ -68,9 +70,18 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
 export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'ghost', 'wordpress', 'hashnode'] as const satisfies readonly SocialProvider[];
 export type DirectConnectProvider = (typeof DIRECT_CONNECT_PROVIDERS)[number];
 
-export type OAuthConnectProvider = Exclude<AccountProvider, DirectConnectProvider>;
+export const WEB_ONLY_CONNECT_PROVIDERS = ['mastodon'] as const satisfies readonly AccountProvider[];
+export type WebOnlyConnectProvider = (typeof WEB_ONLY_CONNECT_PROVIDERS)[number];
+
+export function isWebOnlyConnectProvider(value: unknown): value is WebOnlyConnectProvider {
+  return typeof value === 'string' && (WEB_ONLY_CONNECT_PROVIDERS as readonly string[]).includes(value);
+}
+
+export type OAuthConnectProvider = Exclude<AccountProvider, DirectConnectProvider | WebOnlyConnectProvider>;
 export const OAUTH_CONNECT_PROVIDERS: readonly OAuthConnectProvider[] = ACCOUNT_PROVIDERS.filter(
-  (provider): provider is OAuthConnectProvider => !(DIRECT_CONNECT_PROVIDERS as readonly string[]).includes(provider),
+  (provider): provider is OAuthConnectProvider =>
+    !(DIRECT_CONNECT_PROVIDERS as readonly string[]).includes(provider) &&
+    !(WEB_ONLY_CONNECT_PROVIDERS as readonly string[]).includes(provider),
 );
 
 export const QUICK_CONNECT_PROVIDERS: readonly SocialProvider[] = ['youtube', 'pinterest', 'linkedin'];
@@ -103,6 +114,7 @@ export const PROVIDER_MEDIA_CAPABILITIES = {
   ghost: { image: true, video: false, text: false, maxItems: 1 },
   wordpress: { image: true, video: true, text: false, maxItems: 1 },
   blogger: { image: false, video: false, text: true, maxItems: 0 },
+  mastodon: { image: true, video: true, text: false, maxItems: 1 },
   hashnode: { image: true, video: false, text: false, maxItems: 1 },
 } as const satisfies Record<SocialProvider, ProviderMediaCapability>;
 type ImageProvider = {
@@ -177,6 +189,7 @@ export const PUBLISH_ACCOUNT_FIELDS: Record<SocialProvider, string> = {
   ghost: 'ghostAccountIds',
   wordpress: 'wordpressAccountIds',
   blogger: 'bloggerAccountIds',
+  mastodon: 'mastodonAccountIds',
   hashnode: 'hashnodeAccountIds',
 };
 
@@ -196,6 +209,7 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   ghost: 'ghost_account_ids',
   wordpress: 'wordpress_account_ids',
   blogger: 'blogger_account_ids',
+  mastodon: 'mastodon_account_ids',
   hashnode: 'hashnode_account_ids',
 } as const satisfies Record<SocialProvider, string>;
 

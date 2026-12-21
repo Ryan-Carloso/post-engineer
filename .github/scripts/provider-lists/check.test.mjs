@@ -19,7 +19,7 @@ const tsViolations = (text, file = 'apps/web/lib/x.ts') => findViolations(scanTs
 
 describe('loadProviders', () => {
   it('reads the list and the named subsets from the home file', () => {
-    assert.equal(providers.length, 17);
+    assert.equal(providers.length, 18);
     assert.deepEqual([...subsets.DIRECT_CONNECT_PROVIDERS], ['bluesky', '3speak', 'rumble', 'telegram', 'ghost', 'wordpress', 'hashnode']);
     assert.ok('OAUTH_CONNECT_PROVIDERS' in subsets);
     assert.ok('IMAGE_PROVIDERS' in subsets);
@@ -31,6 +31,8 @@ describe('loadProviders', () => {
     assert.ok(providers.includes('blogger'));
     assert.ok(providers.includes('tumblr'));
     assert.ok(providers.includes('hashnode'));
+    assert.ok(providers.includes('mastodon'));
+    assert.deepEqual([...subsets.WEB_ONLY_CONNECT_PROVIDERS], ['mastodon']);
   });
 });
 
@@ -62,15 +64,15 @@ describe('violationOf', () => {
     assert.equal(at('text', [...subsets.OAUTH_CONNECT_PROVIDERS]), null);
   });
   it('flags a map or string that skips a provider and names the missing ones', () => {
-    assert.match(at('map', providers.filter((provider) => provider !== 'fanvue')), /per-provider map names 16 of 17 providers, missing: fanvue/);
-    assert.match(at('text', ['youtube', 'instagram', 'bluesky']), /string names 3 of 17/);
+    assert.match(at('map', providers.filter((provider) => provider !== 'fanvue')), /per-provider map names 17 of 18 providers, missing: fanvue/);
+    assert.match(at('text', ['youtube', 'instagram', 'bluesky']), /string names 3 of 18/);
     assert.match(at('map', providers.filter((provider) => provider !== 'fanvue'), true), /missing: fanvue/);
   });
 });
 
 describe('scanTs', () => {
   it('finds arrays and string unions', () => {
-    assert.deepEqual(tsKinds(`const a = [${ALL}];`), [['list', 17]]);
+    assert.deepEqual(tsKinds(`const a = [${ALL}];`), [['list', 18]]);
     assert.deepEqual(tsKinds("type P = 'youtube' | 'instagram' | 'linkedin';"), [['list', 3]]);
   });
   it('finds object maps with quoted, unquoted and computed keys, and interface members', () => {

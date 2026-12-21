@@ -74,6 +74,7 @@ function scheduleRow(id: string, persona_id: string | null) {
     tumblr_account_ids: [], ghost_account_ids: [],
     wordpress_account_ids: [],
     blogger_account_ids: [],
+    mastodon_account_ids: [],
     hashnode_account_ids: [],
     days_of_week: [1, 3, 5],
     start_hour: 9,

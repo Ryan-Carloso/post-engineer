@@ -4,7 +4,7 @@ import { useUploadStore } from '@/lib/store';
 describe('useUploadStore', () => {
   beforeEach(() => {
     useUploadStore.setState({
-      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], hashnode: [] },
+      selectedAccountIds: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], hashnode: [] },
       mode: 'youtube',
       file: null,
       title: '',
@@ -62,7 +62,7 @@ describe('useUploadStore', () => {
         rumble: [],
         fanvue: [],
         telegram: [], tumblr: [], ghost: [],
-        wordpress: [], blogger: [], hashnode: [],
+        wordpress: [], blogger: [], mastodon: [], hashnode: [],
 
       });
     });
@@ -84,7 +84,7 @@ describe('useUploadStore', () => {
         rumble: [],
         fanvue: [],
         telegram: [], tumblr: [], ghost: [],
-        wordpress: [], blogger: [], hashnode: [],
+        wordpress: [], blogger: [], mastodon: [], hashnode: [],
 
       });
     });
@@ -105,7 +105,7 @@ describe('useUploadStore', () => {
         rumble: [],
         fanvue: [],
         telegram: [], tumblr: [], ghost: [],
-        wordpress: [], blogger: [], hashnode: [],
+        wordpress: [], blogger: [], mastodon: [], hashnode: [],
 
       });
     });
@@ -144,7 +144,7 @@ describe('useUploadStore', () => {
         rumble: [],
         fanvue: [],
         telegram: [], tumblr: [], ghost: [],
-        wordpress: [], blogger: [], hashnode: [],
+        wordpress: [], blogger: [], mastodon: [], hashnode: [],
 
       });
     });
@@ -167,7 +167,7 @@ describe('useUploadStore', () => {
         rumble: [],
         fanvue: [],
         telegram: [], tumblr: [], ghost: [],
-        wordpress: [], blogger: [], hashnode: [],
+        wordpress: [], blogger: [], mastodon: [], hashnode: [],
 
       });
     });
@@ -275,7 +275,7 @@ describe('useUploadStore', () => {
         rumble: [],
         fanvue: [],
         telegram: [], tumblr: [], ghost: [],
-        wordpress: [], blogger: [], hashnode: [],
+        wordpress: [], blogger: [], mastodon: [], hashnode: [],
 
       });
     });
@@ -297,7 +297,7 @@ describe('useUploadStore', () => {
         rumble: [],
         fanvue: [],
         telegram: [], tumblr: [], ghost: [],
-        wordpress: [], blogger: [], hashnode: [],
+        wordpress: [], blogger: [], mastodon: [], hashnode: [],
 
       });
     });
@@ -319,7 +319,7 @@ describe('useUploadStore', () => {
         rumble: [],
         fanvue: [],
         telegram: [], tumblr: [], ghost: [],
-        wordpress: [], blogger: [], hashnode: [],
+        wordpress: [], blogger: [], mastodon: [], hashnode: [],
 
       });
     });

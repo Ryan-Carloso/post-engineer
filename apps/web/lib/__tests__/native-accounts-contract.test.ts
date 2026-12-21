@@ -37,6 +37,7 @@ const SCHEDULE = {
   tumblrAccountIds: [], ghostAccountIds: [],
   wordpressAccountIds: [],
   bloggerAccountIds: [],
+  mastodonAccountIds: [],
   hashnodeAccountIds: [],
   timezone: 'Europe/Lisbon',
   publishMode: 'scheduled' as const,

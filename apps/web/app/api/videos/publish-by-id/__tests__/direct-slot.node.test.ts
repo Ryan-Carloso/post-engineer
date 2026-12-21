@@ -31,11 +31,28 @@ interface FakeDb {
   client: DirectSlotDeps['supabase'];
 }
 
-function fakeDb(options: { scheduleError?: DbError; slotError?: DbError; deleteError?: DbError } = {}): FakeDb {
+function fakeDb(options: { scheduleError?: DbError; slotError?: DbError; deleteError?: DbError; mastodonAccounts?: unknown[] } = {}): FakeDb {
   const inserts: FakeDb['inserts'] = [];
   const deletes: FakeDb['deletes'] = [];
   const client = {
     from(table: string) {
+      if (table === 'social_accounts') {
+        return {
+          select: () => {
+            const chain = {
+              eq: () => chain,
+              in: async () => ({
+                data: options.mastodonAccounts ?? [
+                  { provider_account_id: 'mastodon.social:1', account_metadata: {} },
+                  { provider_account_id: 'other.example:2', account_metadata: {} },
+                ],
+                error: null,
+              }),
+            };
+            return chain;
+          },
+        };
+      }
       return {
         select() {
           const chain: Record<string, unknown> = {
@@ -281,6 +298,90 @@ describe('queueDirectPublish', () => {
     await expect(queueDirectPublish(deps, USER, instagram, 'log-1')).rejects.toThrow(/slot insert failed: slot write failed/);
     expect(db.deletes).toHaveLength(1);
     expect(logger.error).toHaveBeenCalledWith('[publish-by-id] schedule cleanup failed', { message: 'cleanup failed' }, { scheduleId: SCHEDULE_ID, userId: USER });
+  });
+
+  it('uses the caption as the Mastodon slot description and stores mastodon_account_ids', async () => {
+    const { deps, db } = setup();
+    const mastodon = { ...instagram, provider: 'mastodon' as const, accountIds: ['mastodon.social:1', 'other.example:2'] };
+    expect(directSlotText(mastodon)).toEqual({ title: null, description: 'hello world' });
+    await queueDirectPublish(deps, USER, mastodon, 'log-1');
+    expect(db.inserts[0]?.row).toMatchObject({
+      providers: ['mastodon'],
+      mastodon_account_ids: ['mastodon.social:1', 'other.example:2'],
+    });
+    expect(db.inserts[1]?.row).toMatchObject({ description: 'hello world' });
+  });
+
+  it('rejects Mastodon copy over the default 500-character limit before storing anything', async () => {
+    const { deps, db } = setup();
+    const mastodon = { ...instagram, provider: 'mastodon' as const, accountIds: ['mastodon.social:1'], caption: 'x'.repeat(501) };
+    await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).rejects.toMatchObject({
+      field: 'caption',
+    });
+    expect(db.inserts).toEqual([]);
+  });
+
+  it('fails closed when the Mastodon account limits row is missing', async () => {
+    const db = fakeDb({ mastodonAccounts: [] });
+    const { deps } = setup({ db });
+    const mastodon = { ...instagram, provider: 'mastodon' as const, accountIds: ['mastodon.social:1'] };
+    await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).rejects.toBeInstanceOf(ValidationError);
+    await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).rejects.toMatchObject({
+      field: 'accountIds',
+    });
+    expect(db.inserts).toEqual([]);
+  });
+
+  it('uses the stored instance max_characters for direct Mastodon copy', async () => {
+    const db = fakeDb({
+      mastodonAccounts: [{ provider_account_id: 'mastodon.social:1', account_metadata: { max_characters: 800 } }],
+    });
+    const { deps } = setup({ db });
+    const mastodon = { ...instagram, provider: 'mastodon' as const, accountIds: ['mastodon.social:1'], caption: 'x'.repeat(600) };
+    await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).resolves.toMatchObject({ status: 'ready' });
+  });
+
+  it('rejects direct Mastodon copy over a smaller stored instance limit', async () => {
+    const db = fakeDb({
+      mastodonAccounts: [{ provider_account_id: 'mastodon.social:1', account_metadata: { max_characters: 100 } }],
+    });
+    const { deps } = setup({ db });
+    const mastodon = { ...instagram, provider: 'mastodon' as const, accountIds: ['mastodon.social:1'], caption: 'x'.repeat(200) };
+    await expect(queueDirectPublish(deps, USER, mastodon, 'log-1')).rejects.toMatchObject({
+      field: 'caption',
+    });
+    expect(db.inserts).toEqual([]);
+  });
+
+  it('rejects direct Mastodon media over the instance size or unsupported by the instance', async () => {
+    const small = fakeDb({
+      mastodonAccounts: [
+        {
+          provider_account_id: 'mastodon.social:1',
+          account_metadata: { video_size_limit: 1024, supported_mime_types: ['video/mp4'] },
+        },
+      ],
+    });
+    const oversized = setup({ db: small, row: { size_bytes: 2048 } });
+    const mastodon = { ...instagram, provider: 'mastodon' as const, accountIds: ['mastodon.social:1'] };
+    await expect(queueDirectPublish(oversized.deps, USER, mastodon, 'log-1')).rejects.toMatchObject({
+      field: 'uploadId',
+    });
+    expect(small.inserts).toEqual([]);
+
+    const pngOnly = fakeDb({
+      mastodonAccounts: [
+        {
+          provider_account_id: 'mastodon.social:1',
+          account_metadata: { supported_mime_types: ['image/png'] },
+        },
+      ],
+    });
+    const wrongType = setup({ db: pngOnly });
+    await expect(queueDirectPublish(wrongType.deps, USER, mastodon, 'log-1')).rejects.toThrow(
+      'This Mastodon instance does not accept video/mp4 media.',
+    );
+    expect(pngOnly.inserts).toEqual([]);
   });
 
   it('still answers with the slot when the dispatch sync fails', async () => {

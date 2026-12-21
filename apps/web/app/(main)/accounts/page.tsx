@@ -15,6 +15,7 @@ import {
   InstagramAccountsSection,
   KickAccountsSection,
   LinkedinAccountsSection,
+  MastodonAccountsSection,
   PinterestAccountsSection,
   RumbleAccountsSection,
   TelegramAccountsSection,
@@ -42,16 +43,17 @@ export default function AccountsPage(): ReactNode {
           <ThreadsAccountsSection />
           <FacebookAccountsSection />
           <PinterestAccountsSection />
-          <FanvueAccountsSection />
-          <KickAccountsSection />
-          <TumblrAccountsSection />
           <ThreespeakAccountsSection />
           <RumbleAccountsSection />
+          <FanvueAccountsSection />
           <TelegramAccountsSection />
+          <TumblrAccountsSection />
           <GhostAccountsSection />
           <WordpressAccountsSection />
           <BloggerAccountsSection />
+          <MastodonAccountsSection />
           <HashnodeAccountsSection />
+          <KickAccountsSection />
         </main>
       </DeferredLoading>
     </AccountsFrame>

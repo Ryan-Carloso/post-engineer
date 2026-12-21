@@ -117,7 +117,7 @@ function providerUnavailableKey(
   return provider === 'wordpress' ? 'posts.failureProviderUnavailable' : 'posts.failureProviderUnavailableGeneric';
 }
 
-type FailureCopyKey = 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound';
+type FailureCopyKey = 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound' | 'posts.failureEndpointUnavailable';
 
 const SIMPLE_FAILURE_KEYS: Readonly<Record<string, FailureCopyKey>> = {
   published_late: 'posts.publishedLate',
@@ -130,6 +130,7 @@ const SIMPLE_FAILURE_KEYS: Readonly<Record<string, FailureCopyKey>> = {
   provider_plan_required: 'posts.failurePlanRequired',
   publication_permission_denied: 'posts.failurePublicationPermission',
   publication_not_found: 'posts.failurePublicationNotFound',
+  endpoint_unavailable: 'posts.failureEndpointUnavailable',
   access_lapsed_removed: 'posts.failureAccessLapsedRemoved',
   access_lapsed_kept: 'posts.failureAccessLapsedKept',
 };

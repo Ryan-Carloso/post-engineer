@@ -10,18 +10,10 @@ import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry'
 import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
 import type { PublishUploadedInput } from '@/lib/videos/publish-uploaded';
-import {
-  VideoUploadError,
-  assertUploadFitsProviders,
-  loadOwnedUpload,
-  rejectIfExpired,
-  verifyStoredUpload,
-  type VideoUploadRow,
-  type VideoUploadStorage,
-  type VideoUploadStore,
-} from '@/lib/videos/signed-upload';
+import { VideoUploadError, assertUploadFitsProviders, loadOwnedUpload, rejectIfExpired, verifyStoredUpload, type VideoUploadRow, type VideoUploadStorage, type VideoUploadStore } from '@/lib/videos/signed-upload';
 import { scheduleAccountColumns } from '@/app/api/media/publish-existing/account-columns';
 import { violatedConstraint } from '@/app/api/media/publish-existing/constraint-violations';
+import { loadMastodonAccountLimits, validateMastodonMediaLimitsForAccounts, type MastodonLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { buildSlotRows } from '@/app/api/media/publish-existing/slot-rows';
 
 export interface DirectSlotDeps {
@@ -52,10 +44,10 @@ export function directSlotText(input: PublishUploadedInput): { title: string | n
 function planField(input: PublishUploadedInput, message: string): string {
   if (message.includes('tag')) return 'tags';
   if (message.includes('board')) return 'boardId';
+  if (message.includes('description')) return isTitleProvider(input.provider) || input.provider === 'pinterest' ? 'description' : 'caption';
+  if (message.includes('media')) return 'uploadId';
   if (message.includes('account')) return 'accountIds';
   if (message.includes('title')) return 'title';
-  if (message.includes('media')) return 'uploadId';
-  if (message.includes('description')) return isTitleProvider(input.provider) || input.provider === 'pinterest' ? 'description' : 'caption';
   return 'provider';
 }
 
@@ -69,6 +61,7 @@ async function validateDirectPlan(
   input: PublishUploadedInput,
   text: { title: string | null; description: string },
   row: VideoUploadRow,
+  mastodonAccountLimits?: MastodonLimitsByAccount,
 ): Promise<void> {
   const accountIds = accountRecord(input.provider, input.accountIds);
   try {
@@ -81,6 +74,7 @@ async function validateDirectPlan(
       personaId: input.personaId,
       providers: [input.provider],
       accountIds,
+      accountLimits,
       pinterestBoardId: input.boardId?.trim() ? input.boardId.trim() : null,
       title: text.title ?? '',
       description: text.description,
@@ -91,7 +85,28 @@ async function validateDirectPlan(
       mediaContentType: row.detected_content_type ?? row.declared_content_type ?? null,
       mediaSizeBytes: row.size_bytes,
       requireMedia: true,
-      accountLimits,
+      ...(mastodonAccountLimits === undefined ? {} : { mastodonAccountLimits }),
+    });
+  } catch (error) {
+    if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
+    throw error;
+  }
+}
+
+function validateDirectMedia(
+  input: PublishUploadedInput,
+  row: VideoUploadRow,
+  mastodonAccountLimits?: MastodonLimitsByAccount,
+): void {
+  if (mastodonAccountLimits === undefined) return;
+  const contentType = row.detected_content_type ?? row.declared_content_type;
+  try {
+    if (contentType === null || row.size_bytes === null) {
+      throw new PublishPlanError('mastodon publish media type or size could not be confirmed');
+    }
+    validateMastodonMediaLimitsForAccounts(input.accountIds, mastodonAccountLimits, {
+      contentType,
+      sizeBytes: row.size_bytes,
     });
   } catch (error) {
     if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
@@ -193,9 +208,19 @@ export async function queueDirectPublish(
   logId: string,
 ): Promise<DirectSlot> {
   const text = directSlotText(input);
+  let mastodonAccountLimits: MastodonLimitsByAccount | undefined;
+  if (input.provider === 'mastodon') {
+    try {
+      mastodonAccountLimits = await loadMastodonAccountLimits(deps.supabase, userId, input.accountIds);
+    } catch (error) {
+      if (error instanceof PublishPlanError) throw new ValidationError(error.message, planField(input, error.message));
+      throw error;
+    }
+  }
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);
-  await validateDirectPlan(deps, userId, input, text, row);
+  validateDirectMedia(input, row, mastodonAccountLimits);
+  await validateDirectPlan(deps, userId, input, text, row, mastodonAccountLimits);
   if (input.provider === 'wordpress') {
     try {
       await assertWordpressAccountConstraints(

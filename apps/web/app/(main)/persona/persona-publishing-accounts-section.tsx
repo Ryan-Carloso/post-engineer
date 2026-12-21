@@ -15,7 +15,7 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
-import { useBloggerAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useMastodonAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
@@ -54,6 +54,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const ghost = useGhostAccountsQuery();
   const wordpress = useWordpressAccountsQuery();
   const blogger = useBloggerAccountsQuery();
+  const mastodon = useMastodonAccountsQuery();
   const hashnode = useHashnodeAccountsQuery();
 
   const isDraft = personaId === undefined;
@@ -131,6 +132,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
       ghost: ghost.data?.accounts.map((account) => account.providerAccountId),
       wordpress: wordpress.data?.accounts.map((account) => account.providerAccountId),
       blogger: blogger.data?.accounts.map((account) => account.providerAccountId),
+      mastodon: mastodon.data?.accounts.map((account) => account.providerAccountId),
       hashnode: hashnode.data?.accounts.map((account) => account.providerAccountId),
     });
     const pruned = prunePublishingAccounts(draftSelection, connected);
@@ -156,6 +158,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     ghost.data,
     wordpress.data,
     blogger.data,
+    mastodon.data,
     hashnode.data,
   ]);
 
@@ -376,6 +379,20 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           thumbnail={account.profilePictureUrl}
           selected={selection.blogger.includes(account.providerAccountId)}
           onSelect={() => toggle('blogger', account.providerAccountId)}
+        />
+      ),
+    })),
+    mastodon: (mastodon.data === undefined ? [] : mastodon.data.accounts).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`mastodon:${account.providerAccountId}`}
+          type="mastodon"
+          name={account.displayName ?? account.acct}
+          handle={`@${account.acct}`}
+          thumbnail={account.avatar ?? undefined}
+          selected={selection.mastodon.includes(account.providerAccountId)}
+          onSelect={() => toggle('mastodon', account.providerAccountId)}
         />
       ),
     })),

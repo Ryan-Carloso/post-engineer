@@ -129,7 +129,7 @@ describe('supabase/migrations/157_blogger-provider.sql', () => {
     expect(databaseTypes).toContain('blogger_account_ids: string[];');
     expect(databaseTypes).toContain('pending_tokens: string | null;');
     expect(databaseTypes).toContain('pending_blogs: Json | null;');
-    expect(schemaExpectations).toContain("oauth_states: ['code_verifier', 'pending_blogs', 'pending_tokens']");
+    expect(schemaExpectations).toContain("oauth_states: ['code_verifier', 'encrypted_context', 'pending_blogs', 'pending_tokens']");
     expect(schemaExpectations).toContain("'blogger_account_ids'");
   });
 });

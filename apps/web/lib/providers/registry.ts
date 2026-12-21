@@ -12,7 +12,7 @@ export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
 export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
 const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
-export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, PublicAccountItem, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
+export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, MastodonAccountData, LinkedinAccountData, PinterestAccountData, PublicAccountItem, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
 import type { PublicAccountItem } from '@/lib/providers/registry-account-data';
 
 interface ProviderDef<OAuth extends boolean = boolean, Item extends PublicAccountItem = PublicAccountItem> {
@@ -331,6 +331,38 @@ const wordpressDef: ProviderDef<false> = {
   },
 };
 
+class MastodonAccountMetadataError extends Error {
+  constructor() {
+    super('Mastodon account is missing its instance or acct metadata.');
+    this.name = 'MastodonAccountMetadataError';
+  }
+}
+
+const mastodonDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const instance = asOptionalString(metadata.instance);
+    const acct = asOptionalString(metadata.acct);
+    if (instance === undefined || instance === '' || acct === undefined || acct === '') {
+      throw new MastodonAccountMetadataError();
+    }
+    return {
+      provider: 'mastodon',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      instance,
+      acct,
+      displayName: asOptionalString(metadata.display_name),
+      avatar: asOptionalString(metadata.avatar),
+      profilePictureUrl: asOptionalString(metadata.avatar),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const hashnodeDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -395,6 +427,7 @@ export const PROVIDER_REGISTRY = {
   ghost: ghostDef,
   wordpress: wordpressDef,
   blogger: bloggerDef,
+  mastodon: mastodonDef,
   hashnode: hashnodeDef,
   kick: kickDef,
 } satisfies Record<AccountProvider, ProviderDef>;
@@ -419,7 +452,7 @@ export function toPublicAccountSafe(record: SocialAccountRecord, status: Account
   try {
     return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
   } catch (error) {
-    if (error instanceof UnmappableAccountError) return null;
+    if (error instanceof UnmappableAccountError || error instanceof MastodonAccountMetadataError) return null;
     throw error;
   }
 }

@@ -35,6 +35,51 @@ function nameInitials(name: string): string {
   return (cleaned.slice(0, 2) || '?').toUpperCase();
 }
 
+function cardBorderClass(selected: boolean, error: boolean): string {
+  if (selected) return 'border-ink';
+  if (error) return 'border-destructive';
+  return 'border-line hover:border-muted-text hover:bg-surface';
+}
+
+function AccountCardAction({ type, error, showDisconnect, onDisconnect, onReconnect, reconnectLabel, disconnectLabel }: {
+  type: AccountProvider;
+  error: boolean;
+  showDisconnect: boolean;
+  onDisconnect?: () => void;
+  onReconnect?: () => void;
+  reconnectLabel: string;
+  disconnectLabel: string;
+}) {
+  if (error) {
+    if (!onReconnect) return null;
+    return (
+      <button
+        type="button"
+        data-testid={`${type}-reconnect-button`}
+        aria-label={reconnectLabel}
+        title={reconnectLabel}
+        className="flex h-8 shrink-0 items-center rounded-lg border border-destructive/30 bg-destructive-soft px-2.5 text-xs font-semibold whitespace-nowrap text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+        onClick={onReconnect}
+      >
+        {reconnectLabel}
+      </button>
+    );
+  }
+  if (!showDisconnect || !onDisconnect) return null;
+  return (
+    <button
+      type="button"
+      data-testid={`${type}-disconnect-button`}
+      aria-label={disconnectLabel}
+      title={disconnectLabel}
+      className="flex size-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors hover:bg-destructive-soft hover:text-destructive"
+      onClick={onDisconnect}
+    >
+      <span className="[&>svg]:size-4"><TrashIcon /></span>
+    </button>
+  );
+}
+
 export default function AccountCard({
   type,
   name,
@@ -101,9 +146,16 @@ export default function AccountCard({
             : 'border-line hover:border-muted-text',
         )}
       >
-        <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} />
+        <AccountAvatar name={handle || name} thumbnail={thumbnail} selected={selected} unoptimized={type === 'mastodon'} />
       </label>
     );
+  }
+
+  let secondary = null;
+  if (error) {
+    secondary = <p ref={secondaryRef} data-ui-diff-mask="" className="mt-1 truncate text-xs text-destructive">{t('accounts.tokenInvalid')}</p>;
+  } else if (secondaryLabel) {
+    secondary = <p ref={secondaryRef} data-ui-diff-mask="" className="mt-1 truncate text-xs text-muted-text">{secondaryLabel}</p>;
   }
 
   const body = (
@@ -115,6 +167,7 @@ export default function AccountCard({
           alt={handle || name}
           width={48}
           height={48}
+          unoptimized={type === 'mastodon'}
           className="size-12 shrink-0 rounded-full object-cover ring-2 ring-card"
           onError={() => setThumbnailFailed(true)}
         />
@@ -133,11 +186,7 @@ export default function AccountCard({
           <span role="img" className={cn('size-2 shrink-0 rounded-full', error ? 'bg-destructive' : 'bg-emerald-500')} aria-label={error ? t('accounts.tokenInvalid') : t('accounts.connectedAccount')} />
           <AccountLabel label={shownLabel} fullName={fullName} labelRef={labelRef} />
         </div>
-        {error ? (
-          <p ref={secondaryRef} data-ui-diff-mask="" className="mt-1 truncate text-xs text-destructive">{t('accounts.tokenInvalid')}</p>
-        ) : secondaryLabel ? (
-          <p ref={secondaryRef} data-ui-diff-mask="" className="mt-1 truncate text-xs text-muted-text">{secondaryLabel}</p>
-        ) : null}
+        {secondary}
       </div>
 
       {onSelect && !showDisconnect ? (
@@ -150,31 +199,7 @@ export default function AccountCard({
         />
       ) : null}
 
-      {error ? (
-        onReconnect ? (
-          <button
-            type="button"
-            data-testid={`${type}-reconnect-button`}
-            aria-label={t('accounts.reconnect')}
-            title={t('accounts.reconnect')}
-            className="flex h-8 shrink-0 items-center rounded-lg border border-destructive/30 bg-destructive-soft px-2.5 text-xs font-semibold whitespace-nowrap text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
-            onClick={onReconnect}
-          >
-            {t('accounts.reconnect')}
-          </button>
-        ) : null
-      ) : showDisconnect && onDisconnect ? (
-        <button
-          type="button"
-          data-testid={`${type}-disconnect-button`}
-          aria-label={t('accounts.disconnect')}
-          title={t('accounts.disconnect')}
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors hover:bg-destructive-soft hover:text-destructive"
-          onClick={onDisconnect}
-        >
-          <span className="[&>svg]:size-4"><TrashIcon /></span>
-        </button>
-      ) : null}
+      <AccountCardAction type={type} error={error} showDisconnect={showDisconnect} onDisconnect={onDisconnect} onReconnect={onReconnect} reconnectLabel={t('accounts.reconnect')} disconnectLabel={t('accounts.disconnect')} />
     </div>
   );
 
@@ -185,7 +210,7 @@ export default function AccountCard({
         data-testid="account-card"
         className={cn(
           'block cursor-pointer rounded-xl border bg-card p-4 transition-colors focus-within:ring-2 focus-within:ring-ink/15',
-          selected ? 'border-ink' : error ? 'border-destructive' : 'border-line hover:border-muted-text hover:bg-surface',
+          cardBorderClass(selected, error),
         )}
       >
         {body}
@@ -200,10 +225,12 @@ const AccountAvatar = ({
   name,
   thumbnail,
   selected,
+  unoptimized = false,
 }: {
   name: string;
   thumbnail?: string;
   selected: boolean;
+  unoptimized?: boolean;
 }) => {
   const [failed, setFailed] = useState(false);
   const initials = nameInitials(name);
@@ -225,6 +252,7 @@ const AccountAvatar = ({
       alt={name}
       width={100}
       height={100}
+      unoptimized={unoptimized}
       onError={() => setFailed(true)}
       className={cn('size-full scale-125 object-cover', !selected && 'grayscale')}
     />

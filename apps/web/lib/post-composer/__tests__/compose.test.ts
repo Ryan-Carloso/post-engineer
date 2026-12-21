@@ -187,6 +187,7 @@ describe('post-composer compose', () => {
       'tumblr',
       'ghost',
       'wordpress',
+      'mastodon',
       'hashnode',
     ]);
     expect(providersForMedia('video')).toContain('youtube');

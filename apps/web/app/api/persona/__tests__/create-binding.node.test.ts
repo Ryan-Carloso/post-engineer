@@ -61,6 +61,7 @@ const BINDING: PersonaDefaultAccounts = {
   tumblr: [], ghost: [],
   wordpress: [],
   blogger: [],
+  mastodon: [],
   hashnode: [],
 };
 

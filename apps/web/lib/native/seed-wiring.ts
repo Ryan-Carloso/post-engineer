@@ -12,6 +12,7 @@ import {
   type SeedableTarget,
 } from '@/lib/native/seed';
 import { logger } from '@/lib/logger';
+import { isUuid } from '@/lib/schedule-slot-id';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 const SLOT_COLUMNS = 'id, schedule_id, status, slot_at, media_kind, media_ref, publish_outcomes, youtube_privacy';
@@ -54,6 +55,7 @@ function accountsOf(schedule: Record<string, unknown>): SeedAccount[] {
 
 async function uploadStored(supabase: SupabaseClient, mediaKind: string | null, mediaRef: string | null): Promise<boolean> {
   if (mediaKind !== 'upload' || mediaRef === null) return true;
+  if (!isUuid(mediaRef)) return false;
   const { data, error } = await supabase.from('video_uploads').select('status').eq('id', mediaRef).maybeSingle();
   if (error) throw new Error(`video_uploads status read failed: ${error.message}`);
   return isRow(data) && data.status === STORED_UPLOAD_STATUS;

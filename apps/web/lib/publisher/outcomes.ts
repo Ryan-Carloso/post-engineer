@@ -1,11 +1,7 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/contracts/providers';
 import { nativeConfirmAt, nativeEventTimes, type NativeState } from '@/lib/native/types';
-import {
-  MAX_DISPATCH_HOPS,
-  MAX_PUBLISH_ATTEMPTS,
-  PUBLISH_IN_PROGRESS_DELAYS_SECONDS,
-} from '@/lib/publisher/constants';
+import { MAX_DISPATCH_HOPS, MAX_PUBLISH_ATTEMPTS, PUBLISH_IN_PROGRESS_DELAYS_SECONDS } from '@/lib/publisher/constants';
 import { nextRemoteCheckAt, PUBLISH_PROCESSING_CODE, type PendingRemote } from '@/lib/upload/remote-work';
 import type { ResumableUploadState } from '@/lib/upload/resumable/hop';
 import { providerFailureNotice, uploadLimitNotice } from '@/lib/publish-user-notice';
@@ -234,6 +230,7 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     delete outcome.nextEventAt;
     delete outcome.pendingRemote;
     delete outcome.uploadState;
+    delete outcome.retryAfterSeconds;
     delete outcome.detail;
     delete outcome.retryAfterSeconds;
   }
@@ -313,6 +310,8 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   outcome.requiresUser = false;
   outcome.notice = null;
   outcome.error = null;
+  delete outcome.detail;
+  delete outcome.retryAfterSeconds;
   outcome.retryAt = null;
   delete outcome.nextEventAt;
   delete outcome.detail;

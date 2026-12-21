@@ -49,3 +49,29 @@ export const WordpressAccountSchema = z.object({
   avatar: z.string().optional(),
   ...accountTimestamps,
 });
+
+export const MastodonAccountSchema = z.object({
+  provider: z.literal('mastodon'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  instance: z.string(),
+  acct: z.string(),
+  displayName: z.string().nullable().optional(),
+  avatar: z.string().nullable().optional(),
+  profilePictureUrl: z.string().optional(),
+  ...accountTimestamps,
+});
+
+export const TumblrAccountSchema = z.object({
+  provider: z.literal('tumblr'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  blogIdentifier: z.string(),
+  blogName: z.string(),
+  blogTitle: z.string().nullable().optional(),
+  profilePictureUrl: z.string().optional(),
+  ...accountTimestamps,
+});
+

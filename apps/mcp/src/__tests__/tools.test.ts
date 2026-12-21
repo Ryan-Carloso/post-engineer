@@ -11,17 +11,7 @@ vi.mock('../analytics.js', () => ({
     return handler(args);
   },
 }));
-import {
-  handleCreatePersona,
-  handleUpdatePersona,
-  handleListSocialAccounts,
-  handleListSchedules,
-  handleCancelSchedule,
-  handleConnectAccount,
-  ListPostsSchema,
-  CreatePersonaSchema,
-  UpdatePersonaSchema,
-} from '../tools.js';
+import { handleCreatePersona, handleUpdatePersona, handleListSocialAccounts, handleListSchedules, handleCancelSchedule, handleConnectAccount, ListPostsSchema, CreatePersonaSchema, UpdatePersonaSchema } from '../tools.js';
 import type { ResponseOf } from '../contracts/endpoint.js';
 import { cancelToken } from '../schedule-cancel.js';
 
@@ -33,19 +23,11 @@ const CANCEL_PREVIEW: ResponseOf<typeof import('../contracts/schedule.js').getCa
   postsTotal: 1,
 };
 const CANCEL_TOKEN = cancelToken('sched-1', CANCEL_PREVIEW);
-import {
-  cancelSchedule as cancelScheduleContract,
-  getSlot as getSlotContract,
-  listPosts as listPostsContract,
-  listSchedules as listSchedulesContract,
-} from '../contracts/schedule.js';
+import { cancelSchedule as cancelScheduleContract, getSlot as getSlotContract, listPosts as listPostsContract, listSchedules as listSchedulesContract } from '../contracts/schedule.js';
 
 import { handleListPosts } from '../tools-posts.js';
 import { listPostsInRange } from '../client-posts.js';
-import {
-  handleGetPersonaPublishingAccounts,
-  handleSetPersonaPublishingAccounts,
-} from '../tools-publishing-accounts.js';
+import { handleGetPersonaPublishingAccounts, handleSetPersonaPublishingAccounts } from '../tools-publishing-accounts.js';
 import type { PostEngineerClient } from '../client.js';
 import type { McpToolResponse } from '../tools.js';
 
@@ -74,6 +56,7 @@ const FULL_SCHEDULE_ROW: ResponseOf<typeof listSchedulesContract>['schedules'][n
   tumblr_account_ids: [], ghost_account_ids: [],
   wordpress_account_ids: [],
   blogger_account_ids: [],
+  mastodon_account_ids: [],
   hashnode_account_ids: [],
   days_of_week: [1, 3, 5],
   start_hour: 9,
@@ -138,6 +121,7 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     tumblrAccountIds: [], ghostAccountIds: [],
     wordpressAccountIds: [],
     bloggerAccountIds: [],
+    mastodonAccountIds: [],
     hashnodeAccountIds: [],
     timezone: 'Europe/Lisbon',
     publishMode: 'scheduled',
@@ -242,7 +226,7 @@ describe('MCP Tool Handlers', () => {
   it('handleGetPersonaPublishingAccounts returns the persona defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], hashnode: [] },
+      defaults: { youtube: [], instagram: [], bluesky: ['did:plc:a'], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], hashnode: [] },
     });
 
     const response = await handleGetPersonaPublishingAccounts(mockClient, { personaId: 'p-1' });
@@ -258,7 +242,7 @@ describe('MCP Tool Handlers', () => {
   it('handleSetPersonaPublishingAccounts replaces the defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], hashnode: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], hashnode: [] },
     });
 
     const response = await handleSetPersonaPublishingAccounts(mockClient, {
@@ -506,6 +490,32 @@ describe('MCP Tool Handlers', () => {
       chatType: 'channel',
     });
     expect(parsed).toEqual({ provider: 'telegram' });
+  });
+
+  it('handleConnectAccount sends Mastodon to the accounts page instead of taking an instance or credential', async () => {
+    vi.mocked(mockClient.getOAuthConnectUrl).mockClear();
+    const response = await handleConnectAccount(mockClient, { provider: 'mastodon' });
+
+    expect(response.isError).toBeUndefined();
+    const text = textOf(response);
+    expect(text).toContain('https://post-engineer.com/accounts');
+    expect(text).toContain('mastodon.social');
+    expect(text).toMatch(/instance host/i);
+    expect(text).toMatch(/browser OAuth/i);
+    expect(text).toContain('accounts (action: list)');
+    expect(mockClient.getOAuthConnectUrl).not.toHaveBeenCalled();
+  });
+
+  it('ConnectAccountSchema keeps only the provider for Mastodon and drops instance or secret fields', async () => {
+    const { ConnectAccountSchema } = await import('../tools.js');
+    const parsed = ConnectAccountSchema.parse({
+      provider: 'mastodon',
+      instance: 'evil.example',
+      client_id: 'client',
+      client_secret: 'secret',
+      access_token: 'token',
+    });
+    expect(parsed).toEqual({ provider: 'mastodon' });
   });
 });
 

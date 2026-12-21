@@ -17,6 +17,7 @@ vi.mock('@/lib/upload/tumblr-handler', () => ({ handleTumblrUpload: vi.fn() }));
 vi.mock('@/lib/upload/ghost-handler', () => ({ handleGhostUpload: vi.fn() }));
 vi.mock('@/lib/upload/wordpress-handler', () => ({ handleWordpressUpload: vi.fn() }));
 vi.mock('@/lib/upload/blogger-handler', () => ({ handleBloggerUpload: vi.fn() }));
+vi.mock('@/lib/upload/mastodon-handler', () => ({ handleMastodonUpload: vi.fn() }));
 vi.mock('@/lib/upload/hashnode-handler', () => ({ handleHashnodeUpload: vi.fn() }));
 
 import { ValidationError } from '@/lib/errors';
@@ -32,6 +33,7 @@ import { handleTumblrUpload } from '@/lib/upload/tumblr-handler';
 import { handleGhostUpload } from '@/lib/upload/ghost-handler';
 import { handleWordpressUpload } from '@/lib/upload/wordpress-handler';
 import { handleBloggerUpload } from '@/lib/upload/blogger-handler';
+import { handleMastodonUpload } from '@/lib/upload/mastodon-handler';
 import { handleHashnodeUpload } from '@/lib/upload/hashnode-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
@@ -58,6 +60,7 @@ const HANDLER_BY_PROVIDER = {
   ghost: handleGhostUpload,
   wordpress: handleWordpressUpload,
   blogger: handleBloggerUpload,
+  mastodon: handleMastodonUpload,
   hashnode: handleHashnodeUpload,
 } as const satisfies Record<SocialProvider, unknown>;
 

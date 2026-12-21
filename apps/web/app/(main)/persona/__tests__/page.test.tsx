@@ -53,6 +53,7 @@ vi.mock('@/lib/social-accounts-queries', () => {
     useGhostAccountsQuery: vi.fn(empty),
     useWordpressAccountsQuery: vi.fn(empty),
     useBloggerAccountsQuery: vi.fn(empty),
+    useMastodonAccountsQuery: vi.fn(empty),
     useHashnodeAccountsQuery: vi.fn(empty),
 
   };

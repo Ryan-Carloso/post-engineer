@@ -32,6 +32,7 @@ const PROVIDERS_WITH_HASHNODE = [
   'ghost',
   'wordpress',
   'blogger',
+  'mastodon',
   'hashnode',
 ];
 const ACCOUNT_PROVIDERS_WITH_HASHNODE = [...PROVIDERS_WITH_HASHNODE, 'kick'];
@@ -117,7 +118,7 @@ describe('supabase/migrations/159_hashnode-provider.sql', () => {
   it('updates the generated database types and required columns', () => {
     expect(REQUIRED_COLUMNS.schedules).toContain('hashnode_account_ids');
     expect(databaseGen).toContain('hashnode_account_ids: string[]');
-    expect(databaseGen).toContain("'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'hashnode' | 'kick'");
+    expect(databaseGen).toContain("'telegram' | 'tumblr' | 'ghost' | 'wordpress' | 'blogger' | 'mastodon' | 'hashnode' | 'kick'");
   });
 
   it('lists migration 159 in the supabase README', () => {

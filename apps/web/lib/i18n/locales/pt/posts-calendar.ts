@@ -61,6 +61,8 @@ export const postsCalendarStrings = {
       '{provider} publicou este vídeo depois do horário marcado. O horário original já tinha passado, então ele saiu assim que o envio deu certo.',
     failureContentRejected:
       '{provider} recusou esta publicação. O conteúdo ou a mídia precisa de um ajuste. Só você pode corrigir.',
+    failureEndpointUnavailable:
+      'O {provider} não publicou porque o endereço da API está indisponível ou recusou a publicação. Confira a URL da instância da conta ou reconecte a conta.',
     failureRejected: '{provider} não publicou. O motivo exato não foi reconhecido.',
     failureSuspended: 'A conta do {provider} está suspensa. A publicação volta quando a suspensão cair — reconectar não resolve.',
     failureScopes: 'A conta do {provider} precisa de mais permissões. Reconecte e aceite todas as permissões pedidas.',

@@ -508,10 +508,37 @@ describe('publishSlot', () => {
     expect(published).toBe(false);
     expect(store.updates).toEqual([{ publish_not_before: '2026-11-27T12:01:00.000Z', publish_attempts: 1 }]);
     expect(events).toEqual([]);
-    expect(logger.warn).toHaveBeenCalledWith('[publisher] binding read failed, leaving the slot for the next tick', {
+    expect(logger.warn).toHaveBeenCalledWith("[publisher] binding read failed, leaving the slot for the next tick", {
       slotId: SLOT_ID,
       attempts: 1,
       reason: 'db down',
+    });
+  });
+
+  it('names the Mastodon account limits when loading them fails, retries, and exhausts retries', async () => {
+    const { deps, store } = build(vi.fn<PublishFn>(), {
+      mastodonTextLimits: vi.fn(async () => {
+        throw new Error('db down');
+      }),
+    });
+    const slot = makeSlot({
+      schedule: makeSchedule({
+        providers: ['mastodon'],
+        accountIds: { ...emptyAccountIds(), mastodon: ['mastodon.social:1'] },
+      }),
+    });
+    expect(await publishSlot(deps, slot)).toBe(false);
+    expect(store.updates).toEqual([{ publish_not_before: '2026-11-27T12:01:00.000Z', publish_attempts: 1 }]);
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[publisher] could not read the Mastodon account limits, leaving the slot for the next tick',
+      { slotId: SLOT_ID, attempts: 1, reason: 'db down' },
+    );
+
+    await publishSlot(deps, makeSlot({ ...slot, attempts: 3 }));
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      publish_attempts: 4,
+      error: 'the Mastodon account limits could not be read after 3 retries: db down',
     });
   });
 
@@ -614,6 +641,17 @@ describe('publishSlot', () => {
       status: 'failed',
       error: expect.stringMatching(/image media exceeds/),
     });
+  });
+
+  it('fails permanently without querying when media_ref is a legacy storage path', async () => {
+    const { deps, store } = build(publishedOk());
+    expect(await publishSlot(deps, makeSlot({ mediaRef: 'review-demo/1.mp4' }))).toBe(false);
+    expect(store.getVideoUpload).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('[publisher] slot media ref is not an upload id; upload facts skipped', {
+      slotId: SLOT_ID,
+      mediaRef: 'review-demo/1.mp4',
+    });
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload not found' });
   });
 
   it('defers the slot for the next tick when the upload facts cannot be read', async () => {
@@ -1135,5 +1173,27 @@ describe('failedOutcomes', () => {
     expect(failedOutcomes([{ ...failed, error: null }])[0]!.reason).toBe('YouTube did not publish.');
     const noticed = { ...failed, code: 'upload_limit', notice: 'YouTube hit an upload limit.', error: 'HTTP 400: uploadLimitExceeded' };
     expect(failedOutcomes([noticed])[0]!.reason).toBe('YouTube hit an upload limit.');
+  });
+
+  it('uses the classified notice, never the remote error or detail, for an unavailable endpoint', () => {
+    const failed: AccountOutcome = {
+      ...blankOutcome('mastodon', 'mastodon.social:1', 'v', 1),
+      status: 'failed',
+      code: 'endpoint_unavailable',
+      requiresUser: true,
+      notice: null,
+      error: 'HTTP 200 text/html token=sekrit123',
+      detail: 'GET /api/v2/instance returned HTML <html>token=sekrit123</html>',
+    };
+    const [failure] = failedOutcomes([failed]);
+    expect(failure).toEqual({
+      provider: 'mastodon',
+      accountId: 'mastodon.social:1',
+      reason:
+        'Mastodon did not publish because its API address is unavailable or refused publishing. ' +
+        'Check the account instance URL or reconnect the account.',
+    });
+    expect(JSON.stringify(failure)).not.toContain('sekrit123');
+    expect(JSON.stringify(failure)).not.toContain('<html>');
   });
 });

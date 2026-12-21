@@ -157,6 +157,14 @@ export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalo
     rateLimitCodes: [],
     contentCodes: [],
   },
+  mastodon: {
+    uploadLimit: ['rate_limited'],
+    auth: ['unauthorized', 'invalid_token'],
+    content: ['content_rejected', 'validation_failed', 'text_too_long', 'media_not_allowed'],
+    transient: ['transient', 'media_processing_timeout'],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
   hashnode: {
     uploadLimit: [],
     auth: [],

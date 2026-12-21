@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
+import { decryptJson, encryptJson } from '@/lib/token-crypto';
 import {
   createOAuthState,
   decodeOAuthState,
@@ -20,6 +21,7 @@ export interface StoredOAuthState {
   nonce: string;
   redirectUri: string;
   codeVerifier?: string;
+  context?: Record<string, unknown>;
 }
 
 const OAUTH_STATE_TTL_SECONDS = 15 * 60;
@@ -42,6 +44,7 @@ export async function storeOAuthState(
     redirectUri: string;
     expiresInSeconds?: number;
     codeVerifier?: string;
+    encryptedContext?: Record<string, unknown>;
   }
 ): Promise<void> {
   const ttl = input.expiresInSeconds ?? OAUTH_STATE_TTL_SECONDS;
@@ -54,6 +57,7 @@ export async function storeOAuthState(
     redirect_uri: input.redirectUri,
     expires_at: expiresAt,
     ...(input.codeVerifier !== undefined ? { code_verifier: input.codeVerifier } : {}),
+    ...(input.encryptedContext !== undefined ? { encrypted_context: encryptJson(input.encryptedContext) } : {}),
   });
   if (error) {
     throw new Error(
@@ -66,6 +70,15 @@ export async function storeOAuthState(
     stateRef: oauthStateRef(input.state),
     ttlSeconds: ttl,
   });
+}
+
+function decodeOAuthContext(ciphertext: string, stateRef: string): { context?: Record<string, unknown> } {
+  try {
+    return { context: decryptJson(ciphertext) };
+  } catch {
+    logger.warn('[oauth-connect] state context could not be decrypted', { stateRef });
+    return {};
+  }
 }
 
 export async function consumeOAuthState(
@@ -82,7 +95,7 @@ export async function consumeOAuthState(
     .eq('state_hash', stateHash)
     .eq('user_id', ownerUserId)
     .gt('expires_at', nowIso)
-    .select('state_hash,user_id,provider,nonce,redirect_uri,code_verifier');
+    .select('state_hash,user_id,provider,nonce,redirect_uri,code_verifier,encrypted_context');
   if (!error && data && data.length > 0) {
     const row = data[0];
     logger.info('[oauth-connect] state consumed', {
@@ -97,6 +110,9 @@ export async function consumeOAuthState(
       redirectUri: row.redirect_uri,
       ...(typeof row.code_verifier === 'string' && row.code_verifier !== ''
         ? { codeVerifier: row.code_verifier }
+        : {}),
+      ...(typeof row.encrypted_context === 'string' && row.encrypted_context !== ''
+        ? decodeOAuthContext(row.encrypted_context, stateRef)
         : {}),
     };
   }

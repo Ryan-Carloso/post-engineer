@@ -89,35 +89,45 @@ export function parsePublishBody(body: unknown): PublishUploadedInput {
   return input;
 }
 
+function validateYoutubeFields(input: PublishUploadedInput): void {
+  if (input.tags === undefined || input.tags.length === 0) {
+    throw new ValidationError('Video tags are required', 'tags');
+  }
+  if (
+    input.privacyStatus === undefined ||
+    !['public', 'private', 'unlisted'].includes(input.privacyStatus)
+  ) {
+    throw new ValidationError('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus');
+  }
+}
+
+function validateTitleFields(input: PublishUploadedInput): void {
+  if (input.title === undefined || input.title.trim() === '') {
+    throw new ValidationError('Video title is required', 'title');
+  }
+  if (input.description === undefined || input.description.trim() === '') {
+    throw new ValidationError('Video description is required', 'description');
+  }
+  if (input.provider === 'youtube') validateYoutubeFields(input);
+}
+
+function validatePinterestFields(input: PublishUploadedInput): void {
+  if (input.boardId === undefined || input.boardId.trim() === '') {
+    throw new ValidationError('boardId is required for pinterest.', 'boardId');
+  }
+  const description = (input.description ?? '').trim() !== '' ? input.description : input.caption;
+  if (description === undefined || description.trim() === '') {
+    throw new ValidationError('description or caption is required for pinterest.', 'description');
+  }
+}
+
 function validatePublishFields(input: PublishUploadedInput): void {
   if (isTitleProvider(input.provider)) {
-    if (input.title === undefined || input.title.trim() === '') {
-      throw new ValidationError('Video title is required', 'title');
-    }
-    if (input.description === undefined || input.description.trim() === '') {
-      throw new ValidationError('Video description is required', 'description');
-    }
-    if (input.provider === 'youtube') {
-      if (input.tags === undefined || input.tags.length === 0) {
-        throw new ValidationError('Video tags are required', 'tags');
-      }
-      if (
-        input.privacyStatus === undefined ||
-        !['public', 'private', 'unlisted'].includes(input.privacyStatus)
-      ) {
-        throw new ValidationError('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus');
-      }
-    }
+    validateTitleFields(input);
     return;
   }
   if (input.provider === 'pinterest') {
-    if (input.boardId === undefined || input.boardId.trim() === '') {
-      throw new ValidationError('boardId is required for pinterest.', 'boardId');
-    }
-    const description = (input.description ?? '').trim() !== '' ? input.description : input.caption;
-    if (description === undefined || description.trim() === '') {
-      throw new ValidationError('description or caption is required for pinterest.', 'description');
-    }
+    validatePinterestFields(input);
     return;
   }
   if (input.caption === undefined || input.caption.trim() === '') {
@@ -155,13 +165,14 @@ function normalizedResultOf(
   const result: ContentUploadAccountResult = { accountId: item.accountId, success: item.success };
   attachResultStrings(item, result);
   if (typeof item.detail === 'string' && item.detail !== '') result.detail = scrubErrorText(item.detail, 500);
+  if (typeof item.idempotencyKey === 'string') result.idempotencyKey = item.idempotencyKey;
   if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds > 0) {
     result.retryAfterSeconds = item.retryAfterSeconds;
   }
-  const pendingRemote = parsePendingRemote(item.pendingRemote);
-  if (pendingRemote !== null) result.pendingRemote = pendingRemote;
   const warnings = narrowFirstCommentWarnings(item.warnings);
   if (warnings.length > 0) result.warnings = warnings;
+  const pendingRemote = parsePendingRemote(item.pendingRemote);
+  if (pendingRemote !== null) result.pendingRemote = pendingRemote;
   return result;
 }
 

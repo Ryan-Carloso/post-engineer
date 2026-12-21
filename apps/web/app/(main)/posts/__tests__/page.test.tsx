@@ -70,10 +70,7 @@ import PostsPage from '../page';
 import { postsCalendarStrings as postsCalendarStringsEn } from '@/lib/i18n/locales/en/posts-calendar';
 import { postsCalendarStrings as postsCalendarStringsPt } from '@/lib/i18n/locales/pt/posts-calendar';
 import { useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
-import {
-  useSchedulesQuery,
-  usePersonaListQuery,
-} from '@/lib/api';
+import { useSchedulesQuery, usePersonaListQuery } from '@/lib/api';
 import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useAccessQuery } from '@/lib/access-query';
 
@@ -977,7 +974,7 @@ describe('PostsPage fallbacks', () => {
     const options = screen
       .getAllByRole('option')
       .map((option) => option.textContent);
-    expect(options).toEqual(['posts.allProviders', 'YouTube', 'Instagram', 'Bluesky', 'LinkedIn', 'Threads', 'Facebook', 'Pinterest', '3Speak', 'Rumble', 'Fanvue', 'Telegram', 'Tumblr', 'Ghost', 'WordPress', 'Blogger', 'Hashnode']);
+    expect(options).toEqual(['posts.allProviders', 'YouTube', 'Instagram', 'Bluesky', 'LinkedIn', 'Threads', 'Facebook', 'Pinterest', '3Speak', 'Rumble', 'Fanvue', 'Telegram', 'Tumblr', 'Ghost', 'WordPress', 'Blogger', 'Mastodon', 'Hashnode']);
   });
 });
 

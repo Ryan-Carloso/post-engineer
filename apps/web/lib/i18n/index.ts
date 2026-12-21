@@ -29,6 +29,7 @@ import { rumbleStrings as rumbleStringsEn } from './locales/en/rumble';
 import { telegramStrings as telegramStringsEn } from './locales/en/telegram';
 import { ghostStrings as ghostStringsEn } from './locales/en/ghost';
 import { wordpressStrings as wordpressStringsEn } from './locales/en/wordpress';
+import { mastodonStrings as mastodonStringsEn } from './locales/en/mastodon';
 import { hashnodeStrings as hashnodeStringsEn } from './locales/en/hashnode';
 import { promptsStrings as promptsStringsEn } from './locales/en/nav-prompts';
 import { personaBoundAccountsStrings as personaBoundAccountsStringsEn } from './locales/en/persona-bound-accounts';
@@ -79,6 +80,7 @@ import { rumbleStrings as rumbleStringsPt } from './locales/pt/rumble';
 import { telegramStrings as telegramStringsPt } from './locales/pt/telegram';
 import { ghostStrings as ghostStringsPt } from './locales/pt/ghost';
 import { wordpressStrings as wordpressStringsPt } from './locales/pt/wordpress';
+import { mastodonStrings as mastodonStringsPt } from './locales/pt/mastodon';
 import { hashnodeStrings as hashnodeStringsPt } from './locales/pt/hashnode';
 import { promptsStrings as promptsStringsPt } from './locales/pt/nav-prompts';
 import { personaBoundAccountsStrings as personaBoundAccountsStringsPt } from './locales/pt/persona-bound-accounts';
@@ -105,7 +107,7 @@ export const ptDictionary = {
   account: { ...accountI18nPt },
   posts: { ...postsPt, ...postsCalendarStringsPt.posts },
   publishing: publishingPt,
-  accounts: { ...accountsI18nPt, ...threadsStringsPt.accounts, ...facebookStringsPt.accounts, ...pinterestStringsPt.accounts, ...fanvueStringsPt.accounts, ...kickStringsPt.accounts, ...rumbleStringsPt.accounts, ...telegramStringsPt.accounts, ...ghostStringsPt.accounts, ...wordpressStringsPt.accounts, ...hashnodeStringsPt.accounts },
+  accounts: { ...accountsI18nPt, ...threadsStringsPt.accounts, ...facebookStringsPt.accounts, ...pinterestStringsPt.accounts, ...fanvueStringsPt.accounts, ...kickStringsPt.accounts, ...rumbleStringsPt.accounts, ...telegramStringsPt.accounts, ...ghostStringsPt.accounts, ...wordpressStringsPt.accounts, ...mastodonStringsPt.accounts, ...hashnodeStringsPt.accounts },
   login: loginPt,
   oauth: oauthPt,
   apiKeys: apiKeysPt,
@@ -140,7 +142,7 @@ export const enDictionary = {
   account: { ...accountI18nEn },
   posts: { ...postsEn, ...postsCalendarStringsEn.posts },
   publishing: publishingEn,
-  accounts: { ...accountsI18nEn, ...threadsStringsEn.accounts, ...facebookStringsEn.accounts, ...pinterestStringsEn.accounts, ...fanvueStringsEn.accounts, ...kickStringsEn.accounts, ...rumbleStringsEn.accounts, ...telegramStringsEn.accounts, ...ghostStringsEn.accounts, ...wordpressStringsEn.accounts, ...hashnodeStringsEn.accounts },
+  accounts: { ...accountsI18nEn, ...threadsStringsEn.accounts, ...facebookStringsEn.accounts, ...pinterestStringsEn.accounts, ...fanvueStringsEn.accounts, ...kickStringsEn.accounts, ...rumbleStringsEn.accounts, ...telegramStringsEn.accounts, ...ghostStringsEn.accounts, ...wordpressStringsEn.accounts, ...mastodonStringsEn.accounts, ...hashnodeStringsEn.accounts },
   login: loginEn,
   oauth: oauthEn,
   apiKeys: apiKeysEn,

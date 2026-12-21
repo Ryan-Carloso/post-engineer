@@ -73,6 +73,8 @@ export const RATE_LIMITS = {
   bloggerOAuthStart: { name: 'blogger-oauth-start', limit: 30, windowMs: 60_000 },
   bloggerBlogs: { name: 'blogger-blogs', limit: 60, windowMs: 60_000 },
   bloggerSelect: { name: 'blogger-select', limit: 10, windowMs: 60_000 },
+  mastodonCallback: { name: 'mastodon-callback', limit: 30, windowMs: 60_000 },
+  mastodonConnect: { name: 'mastodon-connect', limit: 10, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitProfile>;
 
 export interface CallerRateLimitProfiles {

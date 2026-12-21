@@ -17,12 +17,13 @@ import {
   type OAuthProvider,
   type SocialProvider,
 } from '@/lib/providers/registry';
-import { META_PROVIDERS, QUICK_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
+import { META_PROVIDERS, QUICK_CONNECT_PROVIDERS, isWebOnlyConnectProvider } from '@/lib/contracts/providers';
 import { MetaNotice } from '@/components/ui/meta-notice';
 import type { AccountSyncStatus } from '@/lib/types';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { WizardFooter } from './onboarding-steps';
 import { ONBOARDING_OAUTH_CONFIG, PROVIDER_DESCRIPTIONS } from './onboarding-connect-config';
@@ -46,6 +47,7 @@ function isMetaProvider(provider: SocialProvider): boolean {
 }
 
 function providerHintKey(provider: SocialProvider): TranslationKey {
+  if (isWebOnlyConnectProvider(provider)) return 'onboarding.step2WebOnlyHint';
   if (isMetaProvider(provider)) return 'onboarding.step2AskHint';
   return isOAuthProvider(provider) ? 'onboarding.step2OAuthHint' : 'onboarding.step2KeyHint';
 }
@@ -172,7 +174,16 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
     (account) => account.provider === provider && account.status !== 'error',
   );
   let connectView: ReactNode;
-  if (isMetaProvider(provider)) {
+  if (isWebOnlyConnectProvider(provider)) {
+    connectView = (
+      <div className="grid gap-3 rounded-xl border border-hairline bg-surface p-4 text-sm text-muted-text">
+        <p>{t('onboarding.step2WebOnlyNotice')}</p>
+        <Link href="/accounts" className="font-semibold text-ink underline underline-offset-2">
+          {t('onboarding.step2WebOnlyLink')}
+        </Link>
+      </div>
+    );
+  } else if (isMetaProvider(provider)) {
     connectView = (
       <MetaNotice message={t('onboarding.step2MetaNotice')} linkLabel={t('onboarding.step2MetaLink')} />
     );

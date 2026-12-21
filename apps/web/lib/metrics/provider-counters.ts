@@ -175,6 +175,9 @@ export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
   async blogger() {
     return { views: null, likes: null, comments: null, saves: null };
   },
+  async mastodon() {
+    return { views: null, likes: null, comments: null, saves: null };
+  },
   async hashnode() {
     return { views: null, likes: null, comments: null, saves: null };
   },

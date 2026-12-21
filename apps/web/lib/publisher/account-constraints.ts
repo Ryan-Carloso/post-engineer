@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isSocialProvider, mediaKindForContentType, type MediaKind } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { wordpressMediaIssue } from '@/lib/wordpress';
+import { isUuid } from '@/lib/schedule-slot-id';
 
 export interface MediaConstraintFacts {
   kind: MediaKind;
@@ -80,11 +81,17 @@ export async function assertWordpressAccountConstraints(
   }
 }
 
-export async function loadUploadMediaConstraintFacts(
+export type UploadMediaFactsResult =
+  | { status: 'ok'; facts: MediaConstraintFacts }
+  | { status: 'missing' }
+  | { status: 'unsupported' };
+
+export async function loadUploadMediaConstraintFactsResult(
   supabase: SupabaseClient,
   userId: string,
   uploadId: string,
-): Promise<MediaConstraintFacts | null> {
+): Promise<UploadMediaFactsResult> {
+  if (!isUuid(uploadId)) return { status: 'missing' };
   const { data, error } = await supabase
     .from('video_uploads')
     .select('detected_content_type, declared_content_type, size_bytes')
@@ -94,17 +101,27 @@ export async function loadUploadMediaConstraintFacts(
   if (error) {
     throw new Error(`Failed to load upload media facts: ${error instanceof Error ? error.message : String(error)}`);
   }
-  if (!data) return null;
+  if (!data) return { status: 'missing' };
   const row = data as {
     detected_content_type?: unknown;
     declared_content_type?: unknown;
     size_bytes?: unknown;
   };
   const contentType = nonEmptyString(row.detected_content_type) ?? nonEmptyString(row.declared_content_type);
-  return mediaConstraintFactsOf(
+  const facts = mediaConstraintFactsOf(
     contentType,
     typeof row.size_bytes === 'number' && Number.isFinite(row.size_bytes) ? row.size_bytes : 0,
   );
+  return facts === null ? { status: 'unsupported' } : { status: 'ok', facts };
+}
+
+export async function loadUploadMediaConstraintFacts(
+  supabase: SupabaseClient,
+  userId: string,
+  uploadId: string,
+): Promise<MediaConstraintFacts | null> {
+  const result = await loadUploadMediaConstraintFactsResult(supabase, userId, uploadId);
+  return result.status === 'ok' ? result.facts : null;
 }
 
 export function mediaConstraintFactsFromUpload(

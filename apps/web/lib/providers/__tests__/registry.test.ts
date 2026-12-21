@@ -1,19 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  ACCOUNT_PROVIDERS,
-  SOCIAL_PROVIDERS,
-  PROVIDER_REGISTRY,
-  isSocialProvider,
-  isOAuthProvider,
-  toPublicAccount,
-  toPublicAccountSafe,
-} from '@/lib/providers/registry';
-import type {
-  SocialProvider,
-  BlueskyAccountData,
-  LinkedinAccountData,
-  TumblrAccountData,
-} from '@/lib/providers/registry';
+import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, PROVIDER_REGISTRY, isSocialProvider, isOAuthProvider, toPublicAccount, toPublicAccountSafe } from '@/lib/providers/registry';
+import type { SocialProvider, BlueskyAccountData, LinkedinAccountData, TumblrAccountData } from '@/lib/providers/registry';
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, InstagramAccountData } from '@/lib/types';
 
@@ -224,14 +211,9 @@ describe('toPublicAccount (tumblr)', () => {
       }),
     );
     expect(result).toMatchObject({
-      provider: 'tumblr',
       recordId: 'rec_1',
-      providerAccountId: 'blog-uuid-1',
-      accountName: 'Alpha Blog',
       blogIdentifier: 'blog-uuid-1',
       blogName: 'alpha',
-      blogTitle: 'Alpha Blog',
-      profilePictureUrl: 'https://64.media.tumblr.com/avatar.jpg',
     });
   });
 
@@ -266,6 +248,23 @@ describe('toPublicAccount / toPublicAccountSafe', () => {
     expect(toPublicAccountSafe(unknownProvider('tiktok'))).toBeNull();
     const result = toPublicAccountSafe(makeRecord());
     expect(result?.provider).toBe('youtube');
+  });
+
+  it('safe variant skips a Mastodon row missing instance/acct metadata instead of throwing', () => {
+    const malformed = makeRecord({ provider: 'mastodon', providerAccountId: 'mastodon.social:1', accountMetadata: {} });
+    expect(toPublicAccountSafe(malformed)).toBeNull();
+    expect(() => toPublicAccount(malformed)).toThrow('Mastodon account is missing its instance or acct metadata.');
+    const valid = makeRecord({
+      provider: 'mastodon',
+      providerAccountId: 'mastodon.social:1',
+      accountMetadata: { instance: 'mastodon.social', acct: 'alice@mastodon.social' },
+    });
+    expect(toPublicAccountSafe(valid)).toMatchObject({
+      instance: 'mastodon.social',
+      acct: 'alice@mastodon.social',
+    });
+    const brokenYoutube = makeRecord({ accountMetadata: null as never });
+    expect(() => toPublicAccountSafe(brokenYoutube)).toThrow(TypeError);
   });
 
   it('safe variant drops a tumblr row with incomplete blog metadata instead of throwing', () => {

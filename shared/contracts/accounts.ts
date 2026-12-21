@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { ACCOUNT_PROVIDERS, OAUTH_CONNECT_PROVIDERS } from './providers.js';
-import { accountTimestamps, BloggerAccountSchema, GhostAccountSchema, HashnodeAccountSchema, WordpressAccountSchema } from './accounts-blog.js';
+import { accountTimestamps, BloggerAccountSchema, GhostAccountSchema, HashnodeAccountSchema, MastodonAccountSchema, TumblrAccountSchema, WordpressAccountSchema } from './accounts-blog.js';
 
 const YoutubeAccountSchema = z.object({
   provider: z.literal('youtube'),
@@ -119,18 +119,6 @@ const KickAccountSchema = z.object({
   ...accountTimestamps,
 });
 
-const TumblrAccountSchema = z.object({
-  provider: z.literal('tumblr'),
-  recordId: z.string(),
-  providerAccountId: z.string(),
-  accountName: z.string().nullable(),
-  blogIdentifier: z.string(),
-  blogName: z.string(),
-  blogTitle: z.string().nullable().optional(),
-  profilePictureUrl: z.string().optional(),
-  ...accountTimestamps,
-});
-
 const TelegramAccountSchema = z.object({
   provider: z.literal('telegram'),
   recordId: z.string(),
@@ -159,6 +147,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   GhostAccountSchema,
   WordpressAccountSchema,
   BloggerAccountSchema,
+  MastodonAccountSchema,
   HashnodeAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
@@ -217,6 +206,15 @@ export const HashnodeConnectBodySchema = z.strictObject({
   publication: nonBlank('Hashnode publication ID or host is required.').optional(),
   publicationId: nonBlank('Hashnode publication ID is required.').optional(),
   publicationHost: nonBlank('Hashnode publication host is required.').optional(),
+});
+
+export const MastodonStartConnectBodySchema = z.strictObject({
+  instance: nonBlank('Mastodon instance is required.'),
+});
+
+export const MastodonConnectResponseSchema = z.object({
+  success: z.literal(true),
+  auth_url: z.string().url(),
 });
 
 const DisconnectAccountQuerySchema = z.strictObject({
@@ -391,6 +389,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   ghost: z.array(z.string()),
   wordpress: z.array(z.string()),
   blogger: z.array(z.string()),
+  mastodon: z.array(z.string()),
   hashnode: z.array(z.string()),
 });
 

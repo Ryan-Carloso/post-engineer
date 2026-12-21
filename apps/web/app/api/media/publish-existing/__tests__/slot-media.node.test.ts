@@ -19,6 +19,7 @@ const ACCOUNT_IDS = {
   tumblr: [], ghost: [],
   wordpress: [],
   blogger: ['blog-1'],
+  mastodon: [],
   hashnode: [],
 } satisfies Record<Provider, string[]>;
 
@@ -58,6 +59,7 @@ function textCtx(): PublishExistingContext {
     thumbnail: null,
     logId: 'log-1',
     startTime: 0,
+    publishKey: 'publish-key-1',
   };
 }
 

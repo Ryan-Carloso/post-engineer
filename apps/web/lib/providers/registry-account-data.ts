@@ -168,6 +168,21 @@ export interface TumblrAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface MastodonAccountData {
+  provider: 'mastodon';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  instance: string;
+  acct: string;
+  displayName?: string;
+  avatar?: string;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface HashnodeAccountData {
   provider: 'hashnode';
   recordId: string;
@@ -182,5 +197,5 @@ export interface HashnodeAccountData {
 }
 
 export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | RumbleAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | TumblrAccountData | GhostAccountData | WordpressAccountData
-  | BloggerAccountData | HashnodeAccountData;
+  | BloggerAccountData | MastodonAccountData | HashnodeAccountData;
 

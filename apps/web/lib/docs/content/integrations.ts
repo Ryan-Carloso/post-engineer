@@ -1,8 +1,4 @@
-import {
-  DIRECT_CONNECT_PROVIDERS,
-  OAUTH_CONNECT_PROVIDERS,
-  SOCIAL_PROVIDERS,
-} from '@/lib/contracts/providers';
+import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SOCIAL_PROVIDERS, WEB_ONLY_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
 import type { DocPage } from '../types';
 
 export const integrationsGuide: DocPage = {
@@ -13,12 +9,12 @@ export const integrationsGuide: DocPage = {
     en: 'Every network Post Engineer publishes to, and how each account connects.',
   },
   updatedAt: '2026-12-21',
-  contentHash: '19f294ee9e95494a49eb2dc1ebab853cff659006b4f2e9ade7c2f88d29587d64',
+  contentHash: 'd5393c801632c76f6ebb79fe64f095b8133cc407924aea5165c9db1bc5e90175',
   blocks: [
     {
       kind: 'paragraph',
       text: {
-        en: 'Post Engineer publishes to sixteen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot.',
+        en: 'Post Engineer publishes to seventeen networks. A persona only publishes to the accounts linked to it, and a post goes out to every linked account at its slot.',
       },
     },
     { kind: 'heading', level: 2, text: { en: 'Networks' } },
@@ -39,5 +35,13 @@ export const integrationsGuide: DocPage = {
       },
     },
     { kind: 'providerList', providers: DIRECT_CONNECT_PROVIDERS },
+    { kind: 'heading', level: 2, text: { en: 'Web-only connect' } },
+    {
+      kind: 'paragraph',
+      text: {
+        en: 'Mastodon connects per instance in the web app: enter your instance host on the Accounts tab and authorize Post Engineer there. Hashnode connects directly with a Personal Access Token and a publication choice, and the publication needs an active Hashnode Pro plan.',
+      },
+    },
+    { kind: 'providerList', providers: WEB_ONLY_CONNECT_PROVIDERS },
   ],
 };

@@ -1,5 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
+import { MastodonError } from '@/lib/mastodon';
 import { AccountNotFoundError, AuthError, BloggerError, GhostError, HashnodeError, RumbleError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
@@ -236,11 +237,41 @@ function hashnodeErrorCode(error: HashnodeError): UploadAccountErrorCode | null 
   return code === undefined ? null : code;
 }
 
+function mastodonErrorCode(error: MastodonError): UploadAccountErrorCode {
+  switch (error.code) {
+    case 'unauthorized':
+      return 'token_expired';
+    case 'rate_limited':
+      return 'upload_limit';
+    case 'content_rejected':
+    case 'text_too_long':
+    case 'media_not_allowed':
+      return 'content_rejected';
+    case 'publish_unknown':
+      return 'publish_unknown';
+    case 'transient':
+    case 'media_processing_timeout':
+      return 'transient';
+    case 'invalid_host':
+    case 'private_host':
+    case 'unresolved_host':
+    case 'not_mastodon':
+    case 'redirect_blocked':
+    case 'registration_disabled':
+    case 'oauth_failed':
+    case 'endpoint_unavailable':
+    case 'invalid_response':
+      return 'endpoint_unavailable';
+  }
+}
+
+
 function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof ValidationError) return 'content_rejected';
   if (error instanceof TumblrError) return tumblrErrorCode(error);
   if (error instanceof GhostError) return ghostTypedErrorCode(error);
   if (error instanceof BloggerError) return bloggerTypedErrorCode(error);
+  if (error instanceof MastodonError) return mastodonErrorCode(error);
   if (error instanceof HashnodeError) return hashnodeErrorCode(error);
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
