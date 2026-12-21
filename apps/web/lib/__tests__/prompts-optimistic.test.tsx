@@ -44,8 +44,6 @@ const DETAIL = {
   versionId: '44444444-4444-4444-8444-444444444444',
   version: 1,
 };
-const PERSONA_1 = '11111111-1111-4111-8111-111111111111';
-const PERSONA_2 = '22222222-2222-4222-8222-222222222222';
 
 function cachedPrompts(client: QueryClient): PromptSummary[] {
   const data = client.getQueryData<{ body: { prompts: PromptSummary[] } }>(['user-prompts']);
@@ -198,42 +196,6 @@ describe('prompt optimistic builders', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['user-prompts'] });
   });
 
-  it('setPromptPersonas flips linked optimistically, then stores the server result', async () => {
-    const pending = deferred<Response>();
-    vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
-    const client = newClient();
-    const key = ['user-prompts', 'personas', 'a'];
-    const seeded = {
-      success: true,
-      body: {
-        success: true,
-        personas: [
-          { id: PERSONA_1, name: 'Ana', linked: false },
-          { id: PERSONA_2, name: 'Bo', linked: true },
-        ],
-      },
-    };
-    client.setQueryData(key, seeded);
-    const { useSetPromptPersonasMutation } = await import('@/lib/use-user-prompts');
-    const { result } = renderHook(() => useSetPromptPersonasMutation(), { wrapper: wrapper(client) });
-
-    result.current.mutate({ slug: 'a', personaIds: [PERSONA_1] });
-    await waitFor(() => {
-      const data = client.getQueryData<typeof seeded>(key);
-      expect(data?.body.personas.map((persona) => persona.linked)).toEqual([true, false]);
-    });
-
-    const serverBody = {
-      success: true,
-      personas: [
-        { id: PERSONA_1, name: 'Ana', linked: true },
-        { id: PERSONA_2, name: 'Bo', linked: false },
-      ],
-    };
-    pending.resolve(jsonResponse(serverBody));
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(client.getQueryData(key)).toEqual({ success: true, body: serverBody });
-  });
 
   it('restore does not patch the listing optimistically even when it is loaded', async () => {
     const pending = deferred<Response>();
@@ -253,95 +215,7 @@ describe('prompt optimistic builders', () => {
     expect(client.getQueryData(['user-prompts'])).toEqual(seeded);
   });
 
-  it('setPromptPersonas does not patch when nothing was loaded, and stores the server result', async () => {
-    const pending = deferred<Response>();
-    vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
-    const client = newClient();
-    const key = ['user-prompts', 'personas', 'a'];
-    const { useSetPromptPersonasMutation } = await import('@/lib/use-user-prompts');
-    const { result } = renderHook(() => useSetPromptPersonasMutation(), { wrapper: wrapper(client) });
 
-    result.current.mutate({ slug: 'a', personaIds: [PERSONA_1] });
-    await waitFor(() => expect(result.current.isPending).toBe(true));
-    expect(client.getQueryData(key)).toBeUndefined();
 
-    const serverBody = { success: true, personas: [{ id: PERSONA_1, name: 'Ana', linked: true }] };
-    pending.resolve(jsonResponse(serverBody));
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(client.getQueryData(key)).toEqual({ success: true, body: serverBody });
-  });
 
-  it('setPromptPersonas stores the server result even when it differs from the optimistic patch', async () => {
-    const pending = deferred<Response>();
-    vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
-    const client = newClient();
-    const invalidate = vi.spyOn(client, 'invalidateQueries');
-    const key = ['user-prompts', 'personas', 'a'];
-    client.setQueryData(key, {
-      success: true,
-      body: { success: true, personas: [{ id: PERSONA_1, name: 'Ana', linked: false }] },
-    });
-    const { useSetPromptPersonasMutation } = await import('@/lib/use-user-prompts');
-    const { result } = renderHook(() => useSetPromptPersonasMutation(), { wrapper: wrapper(client) });
-
-    result.current.mutate({ slug: 'a', personaIds: [PERSONA_1] });
-    await waitFor(() => {
-      const data = client.getQueryData<{ body: { personas: Array<{ linked: boolean }> } }>(key);
-      expect(data?.body.personas[0]?.linked).toBe(true);
-    });
-
-    const serverBody = {
-      success: true,
-      personas: [
-        { id: PERSONA_1, name: 'Ana renamed by server', linked: true },
-        { id: PERSONA_2, name: 'Bo added by server', linked: false },
-      ],
-    };
-    pending.resolve(jsonResponse(serverBody));
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(client.getQueryData(key)).toEqual({ success: true, body: serverBody });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['user-prompts'] });
-  });
-
-  it('setPromptPersonas restores the snapshot when the request throws, and cancels its query first', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: () => {
-        throw new Error('bad json');
-      },
-    } as unknown as Response);
-    const client = newClient();
-    const cancel = vi.spyOn(client, 'cancelQueries');
-    const key = ['user-prompts', 'personas', 'a'];
-    const seeded = {
-      success: true,
-      body: { success: true, personas: [{ id: PERSONA_1, name: 'Ana', linked: false }] },
-    };
-    client.setQueryData(key, seeded);
-    const { useSetPromptPersonasMutation } = await import('@/lib/use-user-prompts');
-    const { result } = renderHook(() => useSetPromptPersonasMutation(), { wrapper: wrapper(client) });
-
-    result.current.mutate({ slug: 'a', personaIds: [PERSONA_1] });
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(client.getQueryData(key)).toEqual(seeded);
-    expect(cancel).toHaveBeenCalledWith({ queryKey: ['user-prompts', 'personas', 'a'] });
-  });
-
-  it('setPromptPersonas restores the snapshot when the server answers failure as a value', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ code: 'X' }, false, 409));
-    const client = newClient();
-    const key = ['user-prompts', 'personas', 'a'];
-    const seeded = {
-      success: true,
-      body: { success: true, personas: [{ id: PERSONA_1, name: 'Ana', linked: false }] },
-    };
-    client.setQueryData(key, seeded);
-    const { useSetPromptPersonasMutation } = await import('@/lib/use-user-prompts');
-    const { result } = renderHook(() => useSetPromptPersonasMutation(), { wrapper: wrapper(client) });
-
-    result.current.mutate({ slug: 'a', personaIds: [PERSONA_1] });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(client.getQueryData(key)).toEqual(seeded);
-  });
 });

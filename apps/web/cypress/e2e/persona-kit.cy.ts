@@ -5,7 +5,7 @@ const EMPTY_ACCOUNTS = {
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [],
   wordpress: [], blogger: [], tumblr: [], mastodon: [],
 };
-const STEPS = ['pipeline', 'prompts', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados'] as const;
+const STEPS = ['pipeline', 'skills', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados'] as const;
 
 function mockKit(): void {
   cy.intercept('GET', '/api/persona/list', {
@@ -25,7 +25,7 @@ function mockKit(): void {
   cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } } });
   cy.intercept('GET', '/api/persona/identity-card*', { statusCode: 200, body: { success: true, identityCard: null } });
   cy.intercept('GET', '/api/persona/personality*', { statusCode: 200, body: { success: true, personalityMarkdown: '# Personality\n\n## Summary\n\nCoach de corrida\n', personalityUpdatedAt: '2026-12-01T10:00:00.000Z', version: 1 } });
-  cy.intercept('GET', '/api/persona/memory*', { statusCode: 200, body: { success: true, memories: [], total: 0 } });
+  cy.intercept('GET', '/api/persona/skills*', { statusCode: 200, body: { success: true, skills: [] } });
   cy.intercept('GET', '/api/persona/pipeline*', { statusCode: 404, body: { success: false } });
   cy.intercept('GET', '/api/prompts*', { statusCode: 200, body: { success: true, prompts: [] } });
 }
@@ -64,10 +64,9 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       cy.get('[data-testid="persona-personality-markdown"]').should('have.value', '# Personality\n\n## Summary\n\nCoach de corrida\n');
       cy.get('[data-testid="persona-kit"] header a').click();
       cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
-      card('prompts').click();
-      cy.get('[data-testid="persona-prompts-section"]').should('be.visible');
-      cy.get('[data-testid="persona-prompts-linked-empty"]').should('be.visible');
-      cy.get('[data-testid="persona-prompts-library-link"]').should('have.attr', 'href', '/prompts');
+      card('skills').click();
+      cy.get('[data-testid="persona-skills-section"]').should('be.visible');
+      cy.get('[data-testid="persona-skills-empty"]').should('be.visible');
       cy.get('[data-testid="persona-kit"] header a').click();
       cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
       card('identidade').click();

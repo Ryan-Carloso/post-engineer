@@ -96,11 +96,11 @@ GET    /api/persona/personality                               read a persona's p
 PUT    /api/persona/personality                               replace a persona's personality markdown (writeId idempotent; each change is a version)
 GET    /api/persona/personality/versions                      list a persona's saved personality versions, newest first (?personaId=, limit, before)
 POST   /api/persona/personality/proposals                     propose a personality change backed by a clear test (only backed style list items apply at once)
-GET    /api/persona/context                                   read a persona's context pack (personality markdown, memories, recent posts with metrics, thumbnail tags, spoken words and views lift)
-GET    /api/persona/memory                                    list a persona's shared memories (pinned first)
-POST   /api/persona/memory                                    add one memory (learning, decision or note)
-PATCH  /api/persona/memory/{id}                               change a memory (kind, content, pinned)
-DELETE /api/persona/memory/{id}                               delete a memory
+GET    /api/persona/context                                   read a persona's context pack (personality markdown with Learnings, recent posts with metrics, thumbnail tags, spoken words and views lift)
+GET    /api/persona/skills                                    list a persona's skills (slug, name, description, version; no bodies)
+POST   /api/persona/skills                                    create a skill file (slug, markdown; max 32 KB, 50 skills per persona)
+GET    /api/persona/skills/{slug}                             read one skill with its full markdown
+PATCH  /api/persona/skills/{slug}                             replace one skill file and bump its version
 GET    /api/persona/pipeline                                  read a persona's pipeline graph
 PUT    /api/persona/pipeline                                  replace a persona's pipeline graph
 GET    /api/persona/identity-card                             read a persona's identity card
@@ -148,8 +148,6 @@ GET    /api/prompts/{slug}                                    get recipe prompt
 POST   /api/prompts                                           create prompt
 PATCH  /api/prompts/{slug}                                    update prompt
 DELETE /api/prompts/{slug}                                    delete prompt
-GET    /api/prompts/{slug}/personas                           list the personas that use your prompt
-PUT    /api/prompts/{slug}/personas                           set the personas that use your prompt
 GET    /api/prompts/{slug}/versions                           list old versions of your prompt
 GET    /api/prompts/{slug}/versions/{version}                 read one old version in full
 POST   /api/prompts/{slug}/versions/{version}/restore         restore an old version as a new one

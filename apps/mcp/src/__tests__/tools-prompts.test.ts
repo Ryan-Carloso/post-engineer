@@ -253,7 +253,7 @@ describe('prompt tools over MCP', () => {
       expect(prompts?.description).not.toContain('restore (');
       const write = tools.find((tool) => tool.name === 'prompts_write');
       expect(Object.keys(write?.inputSchema.properties ?? {}).sort()).toEqual([
-        'action', 'expectedCurrentVersion', 'kind', 'personas', 'prompt', 'slug', 'title', 'version', 'visibility',
+        'action', 'expectedCurrentVersion', 'kind', 'prompt', 'slug', 'title', 'version', 'visibility',
       ]);
       expect(write?.inputSchema.required).toEqual(['action']);
       expect(write?.description).toContain('restore (slug, version, expectedCurrentVersion)');

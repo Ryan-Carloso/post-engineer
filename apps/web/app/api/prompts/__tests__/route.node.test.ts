@@ -24,10 +24,6 @@ import { createFakeUserPromptsDb, type FakeUserPromptsDb } from '@/lib/__tests__
 
 const ALICE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const BOB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-const PERSONA = '11111111-1111-4111-8111-111111111111';
-const PROMPT_LINKED = '99999999-9999-4999-8999-999999999991';
-const PROMPT_UNLINKED = '99999999-9999-4999-8999-999999999992';
-const PROMPT_BOB_LINKED = '99999999-9999-4999-8999-999999999993';
 
 function authenticatedAs(userId: string, extra: Record<string, unknown> = {}): void {
   requireSupabaseSession.mockResolvedValue({ auth: { userId, accessToken: 't', ...extra }, error: null });
@@ -254,63 +250,9 @@ describe('GET /api/prompts', () => {
     expect(body.prompts.map((entry) => entry.slug)).not.toContain('clash');
   });
 
-  it('filters to the caller own prompts linked to the requested persona', async () => {
-    const db = seedDb([
-      { id: PROMPT_LINKED, owner_id: ALICE, slug: 'linked', title: 'Linked', body: 'a', kind: 'video' },
-      { id: PROMPT_UNLINKED, owner_id: ALICE, slug: 'unlinked', title: 'Unlinked', body: 'b' },
-      { id: PROMPT_BOB_LINKED, owner_id: BOB, slug: 'bob-linked', title: 'Bobs linked', body: 'c', visibility: 'public' },
-      publicRow(BOB, 'bob-unlinked', 'Bobs unlinked'),
-    ]);
-    db.linkPromptPersona(PROMPT_LINKED, PERSONA);
-    db.linkPromptPersona(PROMPT_BOB_LINKED, PERSONA);
-    authenticatedAs(ALICE);
-    const response = await listPrompts(request(`/api/prompts?personaId=${PERSONA}`));
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as { prompts: Array<Record<string, unknown>> };
-    expect(ListPromptsResponseSchema.safeParse(body).success).toBe(true);
-    expect(body.prompts).toEqual([
-      { slug: 'linked', title: 'Linked', source: 'own', visibility: 'private', kind: 'video', verified: false },
-    ]);
-    expect(JSON.stringify(body)).not.toContain('Bobs linked');
-    expect(db.queries).toContain(`persona_prompts select prompt_id eq persona_id=${PERSONA}`);
-  });
 
-  it('returns no persona prompts when the persona filter asks for community prompts', async () => {
-    const db = seedDb([
-      { id: PROMPT_LINKED, owner_id: ALICE, slug: 'linked', title: 'Linked', body: 'a' },
-      { id: PROMPT_BOB_LINKED, owner_id: BOB, slug: 'bob-linked', title: 'Bobs linked', body: 'b', visibility: 'public' },
-    ]);
-    db.linkPromptPersona(PROMPT_LINKED, PERSONA);
-    db.linkPromptPersona(PROMPT_BOB_LINKED, PERSONA);
-    authenticatedAs(ALICE);
-    const body = (await (await listPrompts(request(`/api/prompts?personaId=${PERSONA}&source=community`))).json()) as { prompts: unknown[] };
-    expect(body.prompts).toEqual([]);
-    expect(db.queries.some((query) => query.startsWith('persona_prompts '))).toBe(false);
-  });
 
-  it('requires a signed-in caller and a valid persona id for the persona filter', async () => {
-    const db = seedDb([{ id: PROMPT_LINKED, owner_id: ALICE, slug: 'linked', title: 'Linked', body: 'a' }]);
-    db.linkPromptPersona(PROMPT_LINKED, PERSONA);
-    authenticatedAs(ALICE);
-    const invalid = await listPrompts(request('/api/prompts?personaId=not-a-uuid'));
-    expect(invalid.status).toBe(400);
-    expect(await invalid.json()).toMatchObject({ code: 'VALIDATION_FAILED', field: 'personaId' });
-    signedOut();
-    const anonymous = await listPrompts(request(`/api/prompts?personaId=${PERSONA}`, { credentials: false }));
-    expect(anonymous.status).toBe(401);
-    expect(db.queries).toEqual([]);
-  });
 
-  it('keeps the persona filter empty for persona-scoped API keys', async () => {
-    const db = seedDb([{ id: PROMPT_LINKED, owner_id: ALICE, slug: 'linked', title: 'Linked', body: 'a' }]);
-    db.linkPromptPersona(PROMPT_LINKED, PERSONA);
-    for (const personaIds of [[], [PERSONA]]) {
-      authenticatedAs(ALICE, { isApiKey: true, personaIds });
-      const body = (await (await listPrompts(request(`/api/prompts?personaId=${PERSONA}`))).json()) as { prompts: unknown[] };
-      expect(body.prompts).toEqual([]);
-    }
-    expect(db.queries.some((query) => query.startsWith('persona_prompts '))).toBe(false);
-  });
 
   it('rejects an unknown kind with 400 before reading the database', async () => {
     const db = seedDb();

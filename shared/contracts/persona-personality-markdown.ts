@@ -23,6 +23,7 @@ export const PERSONA_PERSONALITY_FIELD_ORDER = [
   'pillars',
   'exampleHooks',
   'notes',
+  'learnings',
 ] as const satisfies ReadonlyArray<PersonaPersonalityField>;
 
 export type PersonaPersonalityFieldDiff = {
@@ -44,6 +45,7 @@ const FIELD_LABELS: Record<(typeof PERSONA_PERSONALITY_FIELD_ORDER)[number], str
   pillars: 'Pillars',
   exampleHooks: 'Example hooks',
   notes: 'Notes',
+  learnings: 'Learnings',
 };
 
 const LABEL_TO_FIELD = new Map<string, PersonaPersonalityField>(
@@ -52,6 +54,8 @@ const LABEL_TO_FIELD = new Map<string, PersonaPersonalityField>(
 
 const TEXT_FIELDS: ReadonlySet<PersonaPersonalityField> = new Set(PERSONA_PERSONALITY_TEXT_FIELDS);
 const LIST_FIELDS: ReadonlySet<PersonaPersonalityField> = new Set(PERSONA_PERSONALITY_LIST_FIELDS);
+const LEARNINGS_BYTES = 8192;
+const LEARNINGS_MAX_ITEMS = 40;
 
 const HEADING_LIKE = /^#{1,6}\s/;
 const ESCAPABLE_HEADING = /^\\*#{1,6}\s/;
@@ -152,7 +156,7 @@ export function parsePersonaPersonalityMarkdown(markdown: string): ParsedPersona
       const value = sectionLines.map(unescapeTextLine).join('\n').trim();
       if (value === '') return markdownError(`markdown: empty section "${label}"`);
       bible[field] = value;
-    } else if (LIST_FIELDS.has(field)) {
+    } else if (LIST_FIELDS.has(field) || field === 'learnings') {
       const items: string[] = [];
       for (const line of sectionLines) {
         if (line.trim() === '') continue;
@@ -165,6 +169,10 @@ export function parsePersonaPersonalityMarkdown(markdown: string): ParsedPersona
         items.push(item);
       }
       if (items.length === 0) return markdownError(`markdown: empty section "${label}"`);
+      if (field === 'learnings') {
+        if (items.length > LEARNINGS_MAX_ITEMS) return markdownError(`markdown: each section "Learnings" allows at most ${LEARNINGS_MAX_ITEMS} items`);
+        if (new TextEncoder().encode(items.join('\n')).length > LEARNINGS_BYTES) return markdownError(`markdown: section "Learnings" is at most ${LEARNINGS_BYTES} bytes`);
+      }
       bible[field] = items;
     }
   }

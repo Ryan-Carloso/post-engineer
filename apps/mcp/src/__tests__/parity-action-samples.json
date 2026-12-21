@@ -459,49 +459,6 @@
       }
     }
   ],
-  "prompts.personas": [
-    {
-      "args": {
-        "action": "personas",
-        "slug": "my-prompt"
-      },
-      "responses": {
-        "GET /api/prompts/my-prompt/personas": {
-          "success": true,
-          "personas": [
-            {
-              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-              "name": "Ana",
-              "linked": true
-            }
-          ]
-        }
-      }
-    }
-  ],
-  "prompts_write.link_personas": [
-    {
-      "args": {
-        "action": "link_personas",
-        "slug": "my-prompt",
-        "personas": [
-          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-        ]
-      },
-      "responses": {
-        "PUT /api/prompts/my-prompt/personas": {
-          "success": true,
-          "personas": [
-            {
-              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-              "name": "Ana",
-              "linked": true
-            }
-          ]
-        }
-      }
-    }
-  ],
   "prompts.get": [
     {
       "args": {
@@ -1023,7 +980,7 @@
       "args": {
         "action": "set",
         "persona": "11111111-1111-4111-8111-111111111111",
-        "markdown": "# Personality\n\n## Summary\n\nAna, 29, ex-banc\u00e1ria que ensina finan\u00e7as sem jarg\u00e3o.\n\n## Catchphrases\n\n- dinheiro parado \u00e9 dinheiro triste\n",
+        "markdown": "# Personality\n\n## Summary\n\nAna, 29, ex-bancária que ensina finanças sem jargão.\n\n## Catchphrases\n\n- dinheiro parado é dinheiro triste\n",
         "reason": "Owner asked for a warmer tone"
       }
     }
@@ -1035,53 +992,6 @@
         "persona": "11111111-1111-4111-8111-111111111111",
         "experimentId": "33333333-3333-4333-8333-333333333333",
         "markdown": "# Personality\n\n## Tone\n\nCurious, opens with a question\n"
-      }
-    }
-  ],
-  "persona_memory.context": [
-    {
-      "args": {
-        "action": "context",
-        "persona": "11111111-1111-4111-8111-111111111111"
-      }
-    }
-  ],
-  "persona_memory.list": [
-    {
-      "args": {
-        "action": "list",
-        "persona": "11111111-1111-4111-8111-111111111111",
-        "kind": "learning",
-        "limit": 20
-      }
-    }
-  ],
-  "persona_memory_write.add": [
-    {
-      "args": {
-        "action": "add",
-        "persona": "11111111-1111-4111-8111-111111111111",
-        "kind": "learning",
-        "content": "Hooks com n\u00famero no in\u00edcio tiveram o dobro de views.",
-        "source": "claude-code",
-        "pinned": true
-      }
-    }
-  ],
-  "persona_memory_write.update": [
-    {
-      "args": {
-        "action": "update",
-        "id": "22222222-2222-4222-8222-222222222222",
-        "pinned": false
-      }
-    }
-  ],
-  "persona_memory_write.delete": [
-    {
-      "args": {
-        "action": "delete",
-        "id": "22222222-2222-4222-8222-222222222222"
       }
     }
   ],
@@ -1242,6 +1152,51 @@
           "pairingCode": "pe-live-sample-code",
           "pairingExpiresAt": "2026-12-16T12:15:00.000Z"
         }
+      }
+    }
+  ],
+  "persona_personality.context": [
+    {
+      "args": {
+        "action": "context",
+        "persona": "11111111-1111-4111-8111-111111111111"
+      }
+    }
+  ],
+  "persona_skills.list": [
+    {
+      "args": {
+        "action": "list",
+        "persona": "11111111-1111-4111-8111-111111111111"
+      }
+    }
+  ],
+  "persona_skills.get": [
+    {
+      "args": {
+        "action": "get",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "slug": "product-review"
+      }
+    }
+  ],
+  "persona_skills_write.create": [
+    {
+      "args": {
+        "action": "create",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "slug": "product-review",
+        "markdown": "# Product review\n\nUse when reviewing a product\n\n---\n\nMention three concrete facts.\n"
+      }
+    }
+  ],
+  "persona_skills_write.update": [
+    {
+      "args": {
+        "action": "update",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "slug": "product-review",
+        "markdown": "# Product review\n\nUse when reviewing a product\n\n---\n\nMention three concrete facts.\n"
       }
     }
   ]

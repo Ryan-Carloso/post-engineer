@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { liftAgainstOthers } from '@/lib/experiments/prompt-comparison';
-import { PERSONA_CONTEXT_LIFT_MIN_OTHERS, PERSONA_CONTEXT_LIFT_WINDOW } from '@/lib/contracts/persona-memory';
+import { PERSONA_CONTEXT_LIFT_MIN_OTHERS, PERSONA_CONTEXT_LIFT_WINDOW } from '@/lib/contracts/persona-context';
 import type { MetricsWindow } from '@/lib/contracts/metrics';
 
 export const LIFT_METRICS_WINDOW: MetricsWindow = PERSONA_CONTEXT_LIFT_WINDOW;

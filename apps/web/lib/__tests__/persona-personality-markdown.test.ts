@@ -50,6 +50,7 @@ describe('renderPersonaPersonalityMarkdown', () => {
       'pillars',
       'exampleHooks',
       'notes',
+      'learnings',
     ]);
   });
 });
@@ -220,6 +221,17 @@ describe('parsePersonaPersonalityMarkdown', () => {
     });
   });
 
+  it('renders and parses the Learnings section with caps', () => {
+    const bible: PersonaPersonality = { version: 1, tone: 'calm', learnings: ['[2026-12-20] A/B test x finished: clear.', '[2026-12-21] [pinned] Keep hooks short.'] };
+    expect(parsePersonaPersonalityMarkdown(renderPersonaPersonalityMarkdown(bible))).toEqual({ ok: true, value: bible });
+    const manyItems = Array.from({ length: 41 }, (_, index) => ['- item', index].join(' ')).join('\n');
+    const many = ['# Personality', '', '## Learnings', '', manyItems, ''].join('\n');
+    expect(parsePersonaPersonalityMarkdown(many)).toEqual({ ok: false, error: 'markdown: each section "Learnings" allows at most 40 items' });
+    const longItems = Array.from({ length: 10 }, () => `- ${'x'.repeat(900)}`).join('\n');
+    const long = ['# Personality', '', '## Learnings', '', longItems, ''].join('\n');
+    expect(parsePersonaPersonalityMarkdown(long)).toEqual({ ok: false, error: 'markdown: section "Learnings" is at most 8192 bytes' });
+  });
+
   it('propagates bible schema errors unchanged', () => {
     const markdown = `## Summary\n\n${'a'.repeat(2001)}\n`;
     const result = parsePersonaPersonalityMarkdown(markdown);
@@ -227,6 +239,7 @@ describe('parsePersonaPersonalityMarkdown', () => {
     if (!result.ok) expect(result.error.startsWith('personality.')).toBe(true);
   });
 });
+
 
 describe('diffPersonaPersonalityFields', () => {
   it('returns no diffs between null and an empty bible', () => {

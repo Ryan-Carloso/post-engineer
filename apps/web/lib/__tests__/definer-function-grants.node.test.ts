@@ -167,7 +167,6 @@ describe('definer-function-grants', () => {
         'revoke_access',
         'rotate_mcp_refresh_token',
         'set_post_thumbnail_tags',
-        'set_prompt_personas',
         'submit_pipeline_item',
         'touch_publish_ledger',
       ].sort(),

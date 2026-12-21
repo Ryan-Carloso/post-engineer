@@ -32,7 +32,7 @@ describe('persona bible contract', () => {
 
   it('declares exactly the fields the schema accepts', () => {
     expect(Object.keys(PersonaPersonalitySchema.shape).sort()).toEqual(
-      ['version', ...PERSONA_PERSONALITY_TEXT_FIELDS, ...PERSONA_PERSONALITY_LIST_FIELDS].sort(),
+      ['version', ...PERSONA_PERSONALITY_TEXT_FIELDS, ...PERSONA_PERSONALITY_LIST_FIELDS, 'learnings'].sort(),
     );
   });
 

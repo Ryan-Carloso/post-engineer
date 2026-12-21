@@ -7,7 +7,7 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { checkPersonaScope, personaValidationError } from '@/lib/persona-route-auth';
 import { ListPersonaIdentityCardVersionsQuerySchema } from '@/lib/contracts/persona-identity-card';
-import { firstIssue } from '@/lib/contracts/persona-memory';
+import { firstIssue } from '@/lib/contracts/zod-issues';
 import { IdentityCardHistoryError, listIdentityCardVersions } from '@/lib/persona-identity-card-history';
 
 const ROUTE = 'GET /api/persona/identity-card/versions';

@@ -3,7 +3,7 @@ import 'server-only';
 import type { NextResponse } from 'next/server';
 import type { z } from 'zod';
 import { apiErrorResponse } from '@/lib/api-error';
-import { firstIssue } from '@/lib/contracts/persona-memory';
+import { firstIssue } from '@/lib/contracts/zod-issues';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { personaValidationError } from '@/lib/persona-route-auth';
 

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
-import { PERSONA_CONTEXT_LIFT_WINDOW } from './persona-memory-limits.js';
+import { PERSONA_CONTEXT_LIFT_WINDOW } from './persona-context-limits.js';
 import { THUMBNAIL_TAG_KEYS } from './thumbnail-tags-vocabulary.js';
 import {
   COMPARISON_LABELS,

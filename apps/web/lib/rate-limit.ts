@@ -95,7 +95,7 @@ export const CALLER_RATE_LIMITS = {
   personaIdentityCard: callerProfiles('persona-identity-card', 120, 20),
   personaPersonality: callerProfiles('persona-personality', 120, 20),
   personaPersonalityProposal: callerProfiles('persona-personality-proposal', 30, 10),
-  personaMemory: callerProfiles('persona-memory', 120, 30),
+  personaSkills: callerProfiles('persona-skills', 120, 30),
   personaPipeline: callerProfiles('persona-pipeline', 120, 20),
   thumbnailTags: callerProfiles('thumbnail-tags', 60, 30),
   experimentTests: callerProfiles('experiment-tests', 120, 30),

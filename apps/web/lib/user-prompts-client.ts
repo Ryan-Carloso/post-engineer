@@ -5,7 +5,6 @@ import {
   GetPromptVersionResponseSchema,
   ListPromptVersionsResponseSchema,
   ListPromptsResponseSchema,
-  PromptPersonasResponseSchema,
   RestorePromptVersionResponseSchema,
   legacyPromptKind,
   type PromptKind,
@@ -87,14 +86,12 @@ const promptPath = (slug: string): string => `/api/prompts/${encodeURIComponent(
 
 export interface PromptListOptions {
   source?: PromptSource;
-  personaId?: string;
 }
 
 function promptListPath(kind: PromptKind | undefined, options: PromptListOptions): string {
   const params = new URLSearchParams();
   if (kind !== undefined) params.set('kind', kind);
   if (options.source !== undefined) params.set('source', options.source);
-  if (options.personaId !== undefined) params.set('personaId', options.personaId);
   const query = params.toString();
   return query === '' ? '/api/prompts' : `/api/prompts?${query}`;
 }
@@ -144,17 +141,6 @@ export const updatePrompt = (
 
 export const deletePrompt = (slug: string): Promise<PromptCall<z.output<typeof DeleteUserPromptResponseSchema>>> =>
   call(promptPath(slug), DeleteUserPromptResponseSchema, { method: 'DELETE' });
-
-export const fetchPromptPersonas = (
-  slug: string,
-): Promise<PromptCall<z.output<typeof PromptPersonasResponseSchema>>> =>
-  call(`${promptPath(slug)}/personas`, PromptPersonasResponseSchema);
-
-export const setPromptPersonas = (
-  slug: string,
-  personaIds: string[],
-): Promise<PromptCall<z.output<typeof PromptPersonasResponseSchema>>> =>
-  call(`${promptPath(slug)}/personas`, PromptPersonasResponseSchema, { method: 'PUT', body: { personaIds } });
 
 const PROMPT_FAILURE_KEYS = new Map<string, TranslationKey>([
   ['PROMPT_SLUG_TAKEN', 'userPrompts.errorSlugTaken'],

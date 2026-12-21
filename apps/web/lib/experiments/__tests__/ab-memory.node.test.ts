@@ -1,12 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fakeSupabase, hasOp, opArgs, type FakeCall, type FakeResult } from '@/app/api/persona/__tests__/fake-supabase';
 import { ExperimentResultSchema, ExperimentTestSchema, type ExperimentResult, type ExperimentTest } from '@/lib/contracts/experiment-tests';
-import { PERSONA_MEMORY_CONTENT_MAX_LENGTH, PERSONA_MEMORY_MAX_PER_PERSONA, PERSONA_MEMORY_SOURCE_MAX_LENGTH } from '@/lib/contracts/persona-memory';
-import { rememberTestResult, testMemorySource, testMemoryText } from '../ab-memory';
+import { PERSONA_LEARNING_ITEM_MAX_LENGTH } from '@/lib/contracts/persona-personality-limits';
 
 vi.mock('server-only', () => ({}));
+const store = vi.hoisted(() => ({
+  writePersonalityTestSummary: vi.fn(),
+  appendPersonaLearning: vi.fn(),
+}));
+vi.mock('@/lib/persona-personality-store', () => store);
 
+import { rememberTestResult, testMemoryText } from '../ab-memory';
+
+const SUPABASE = {} as SupabaseClient;
 const TEST: ExperimentTest = ExperimentTestSchema.parse({
   id: '33333333-3333-4333-8333-333333333333',
   personaId: 'persona-1',
@@ -42,22 +48,11 @@ function result(label: ExperimentResult['label'], leader: ExperimentResult['lead
   });
 }
 
-function setup(responses: { existing?: FakeResult; count?: FakeResult; insert?: FakeResult } = {}) {
-  const { client, calls } = fakeSupabase((call: FakeCall) => {
-    if (hasOp(call, 'insert')) return responses.insert ?? { data: null };
-    const head = opArgs(call, 'select')[0]?.[1];
-    if (head !== undefined) return responses.count ?? { count: 3 };
-    return responses.existing ?? { data: [] };
-  });
-  const logger = { error: vi.fn(), warn: vi.fn() };
-  return { supabase: client as unknown as SupabaseClient, calls, logger };
-}
-
-function inserted(calls: FakeCall[]): Record<string, unknown> | undefined {
-  const call = calls.find((entry) => hasOp(entry, 'insert'));
-  const row = call === undefined ? undefined : opArgs(call, 'insert')[0]?.[0];
-  return typeof row === 'object' && row !== null ? { ...row } : undefined;
-}
+beforeEach(() => {
+  vi.clearAllMocks();
+  store.writePersonalityTestSummary.mockResolvedValue('users/user-1/personas/persona-1/tests/2026-12-title-33333333-3333-4333-8333-333333333333.md');
+  store.appendPersonaLearning.mockResolvedValue({ kind: 'recorded', consolidationVersion: null, version: 1 });
+});
 
 describe('testMemoryText', () => {
   it('summarises a clear result with the hypothesis, the arms, the winner, the difference and the counts', () => {
@@ -77,58 +72,80 @@ describe('testMemoryText', () => {
     expect(testMemoryText(TEST, result('insufficient', null))).toContain('Insufficient data');
   });
 
-  it('stays within the memory length with the longest inputs', () => {
+  it('stays within a learning item with the longest inputs', () => {
     const longest = { ...TEST, hypothesis: 'h'.repeat(300), variantA: { name: 'a'.repeat(80), description: 'x' }, variantB: { name: 'b'.repeat(80), description: 'y' } };
-    expect(testMemoryText(longest, result('indicative')).length).toBeLessThanOrEqual(PERSONA_MEMORY_CONTENT_MAX_LENGTH);
-    expect(testMemorySource(TEST.id).length).toBeLessThanOrEqual(PERSONA_MEMORY_SOURCE_MAX_LENGTH);
+    expect(testMemoryText(longest, result('indicative')).length).toBeLessThanOrEqual(PERSONA_LEARNING_ITEM_MAX_LENGTH - 30);
   });
 });
 
 describe('rememberTestResult', () => {
-  it('records a clear result as a pinned learning that cites the test', async () => {
-    const { supabase, calls, logger } = setup();
-    await expect(rememberTestResult(supabase, 'user-1', TEST, result('clear'), logger)).resolves.toBe('recorded');
-    expect(inserted(calls)).toEqual({
-      persona_id: 'persona-1',
-      user_id: 'user-1',
-      kind: 'learning',
+  it('writes the test summary and records a clear result as a pinned learning that cites the test', async () => {
+    const logger = { error: vi.fn(), warn: vi.fn() };
+    await expect(rememberTestResult(SUPABASE, 'user-1', TEST, result('clear'), logger)).resolves.toBe('recorded');
+    expect(store.writePersonalityTestSummary).toHaveBeenCalledWith(
+      'user-1',
+      'persona-1',
+      '2026-12',
+      'title',
+      TEST.id,
+      expect.stringContaining('# title test'),
+    );
+    expect(store.appendPersonaLearning).toHaveBeenCalledWith({
+      supabase: SUPABASE,
+      userId: 'user-1',
+      personaId: 'persona-1',
       content: testMemoryText(TEST, result('clear')),
-      source: `experiment:${TEST.id}`,
       pinned: true,
+      dedupeKey: `A/B test ${TEST.id}`,
+      reason: `A/B test ${TEST.id} learning`,
     });
   });
 
   it('records an indicative and a no-signal result unpinned', async () => {
     for (const label of ['indicative', 'no_signal'] as const) {
-      const { supabase, calls, logger } = setup();
-      await rememberTestResult(supabase, 'user-1', TEST, result(label), logger);
-      expect(inserted(calls)).toMatchObject({ pinned: false, kind: 'learning' });
+      vi.clearAllMocks();
+      store.writePersonalityTestSummary.mockResolvedValue('key');
+      store.appendPersonaLearning.mockResolvedValue({ kind: 'recorded', consolidationVersion: null, version: 1 });
+      const logger = { error: vi.fn(), warn: vi.fn() };
+      await rememberTestResult(SUPABASE, 'user-1', TEST, result(label), logger);
+      expect(store.appendPersonaLearning).toHaveBeenCalledWith(expect.objectContaining({ pinned: false }));
     }
   });
 
-  it('records a test once', async () => {
-    const { supabase, calls, logger } = setup({ existing: { data: [{ id: 'm-1' }] } });
-    await expect(rememberTestResult(supabase, 'user-1', TEST, result('clear'), logger)).resolves.toBe('already_recorded');
-    expect(inserted(calls)).toBeUndefined();
+  it('reports an already recorded test without adding a copy', async () => {
+    store.appendPersonaLearning.mockResolvedValue({ kind: 'already_recorded' });
+    const logger = { error: vi.fn(), warn: vi.fn() };
+    await expect(rememberTestResult(SUPABASE, 'user-1', TEST, result('clear'), logger)).resolves.toBe('already_recorded');
   });
 
-  it('skips with a warning when the persona memory is full, like the memory API refuses a new one', async () => {
-    const { supabase, calls, logger } = setup({ count: { count: PERSONA_MEMORY_MAX_PER_PERSONA } });
-    await expect(rememberTestResult(supabase, 'user-1', TEST, result('clear'), logger)).resolves.toBe('memory_full');
-    expect(inserted(calls)).toBeUndefined();
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('memory is full'), { userId: 'user-1', personaId: 'persona-1', experimentId: TEST.id });
+  it('skips with a warning when the learnings are at cap', async () => {
+    store.appendPersonaLearning.mockResolvedValue({ kind: 'learnings_full', consolidationVersion: null });
+    const logger = { error: vi.fn(), warn: vi.fn() };
+    await expect(rememberTestResult(SUPABASE, 'user-1', TEST, result('clear'), logger)).resolves.toBe('learnings_full');
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[experiments] learnings: at cap; the test result was not recorded',
+      { userId: 'user-1', personaId: 'persona-1', experimentId: TEST.id },
+    );
   });
 
-  it('logs and never throws when the database fails', async () => {
-    for (const responses of [
-      { existing: { error: { code: '500', message: 'down' } } },
-      { count: { error: { code: '500', message: 'down' } } },
-      { count: { count: null } },
-      { insert: { error: { code: '23514', message: 'bad' } } },
-    ]) {
-      const { supabase, logger } = setup(responses);
-      await expect(rememberTestResult(supabase, 'user-1', TEST, result('clear'), logger)).resolves.toBe('failed');
-      expect(logger.error).toHaveBeenCalledTimes(1);
-    }
+  it('warns when the test summary write fails and still records the learning', async () => {
+    store.writePersonalityTestSummary.mockRejectedValue(new Error('bucket down'));
+    const logger = { error: vi.fn(), warn: vi.fn() };
+    await expect(rememberTestResult(SUPABASE, 'user-1', TEST, result('clear'), logger)).resolves.toBe('recorded');
+    expect(logger.warn).toHaveBeenCalledWith('[experiments] writing the test summary to R2 failed', expect.objectContaining({ error: 'bucket down' }));
+  });
+
+  it('logs and never throws when recording the learning fails', async () => {
+    store.appendPersonaLearning.mockRejectedValue(new Error('conflict'));
+    const logger = { error: vi.fn(), warn: vi.fn() };
+    await expect(rememberTestResult(SUPABASE, 'user-1', TEST, result('clear'), logger)).resolves.toBe('failed');
+    expect(logger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails without throwing when the persona is missing', async () => {
+    store.appendPersonaLearning.mockResolvedValue({ kind: 'persona_not_found' });
+    const logger = { error: vi.fn(), warn: vi.fn() };
+    await expect(rememberTestResult(SUPABASE, 'user-1', TEST, result('clear'), logger)).resolves.toBe('failed');
+    expect(logger.warn).toHaveBeenCalledWith('[experiments] the persona of the test was not found; the learning was not recorded', expect.any(Object));
   });
 });

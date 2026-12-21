@@ -19,6 +19,7 @@ export const personaPersonalityStrings = {
     pillars: 'Content pillars',
     exampleHooks: 'Example hooks',
     notes: 'Notes',
+    learnings: 'Learnings',
     save: 'Save personality',
     saving: 'Saving...',
     saved: 'Personality saved.',

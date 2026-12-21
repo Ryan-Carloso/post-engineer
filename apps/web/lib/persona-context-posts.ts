@@ -10,7 +10,7 @@ import {
   PERSONA_CONTEXT_TOTALS_WINDOW,
   PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS,
   type PersonaContextPost,
-} from '@/lib/contracts/persona-memory';
+} from '@/lib/contracts/persona-context';
 import { truncateChars } from '@/lib/publisher/text';
 import { resolvePublishLinks } from '@/lib/publish-links';
 import { youtubeThumbnailUrl } from '@/lib/publish-embed';

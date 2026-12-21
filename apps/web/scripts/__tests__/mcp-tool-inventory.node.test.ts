@@ -46,10 +46,10 @@ describe('mcp tool inventory reader', () => {
     const actions = registeredToolActions(root);
 
     expect(actions.prompts).toEqual(
-      expect.arrayContaining(['list', 'get', 'versions', 'personas']),
+      expect.arrayContaining(['list', 'get', 'versions']),
     );
     expect(actions.prompts_write).toEqual(
-      expect.arrayContaining(['create', 'update', 'delete', 'restore', 'link_personas']),
+      expect.arrayContaining(['create', 'update', 'delete', 'restore']),
     );
     expect(actions.insights).toContain('retention_curve');
     expect(actions.persona_media).toEqual(['get_card', 'render_prompt']);

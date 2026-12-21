@@ -19,6 +19,7 @@ const FIELD_LABELS: Record<PersonaPersonalityField, TranslationKey> = {
   avoid: 'personaPersonality.avoid',
   pillars: 'personaPersonality.pillars',
   exampleHooks: 'personaPersonality.exampleHooks',
+  learnings: 'personaPersonality.learnings',
 };
 
 const LAYER_LABELS: Record<PersonaPersonalityLayer, TranslationKey> = {

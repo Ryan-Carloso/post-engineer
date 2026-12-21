@@ -31,6 +31,42 @@ import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import { recordIdentityCardVersion } from '@/lib/persona-identity-card-history';
+import type { IdentityCard } from '@/lib/contracts/persona-identity-card';
+
+function identityCardAuthor(auth: { isApiKey?: boolean; isOAuth?: boolean }): 'owner' | 'agent' {
+  return auth.isApiKey === true || auth.isOAuth === true ? 'agent' : 'owner';
+}
+
+function patchedIdentityCard(patch: { identityCard: { status: string; card?: IdentityCard | null } }): IdentityCard | null | undefined {
+  if (patch.identityCard.status === 'set') return patch.identityCard.card ?? null;
+  if (patch.identityCard.status === 'clear') return null;
+  return undefined;
+}
+
+async function recordCreatedIdentityCardChange(
+  service: ReturnType<typeof createSupabaseServiceClient>,
+  auth: { userId: string; isApiKey?: boolean; isOAuth?: boolean },
+  personaId: string,
+  card: IdentityCard | null,
+): Promise<void> {
+  if (card === null) return;
+  await recordIdentityCardChange(service, auth, personaId, card);
+}
+
+async function recordIdentityCardChange(
+  service: ReturnType<typeof createSupabaseServiceClient>,
+  auth: { userId: string; isApiKey?: boolean; isOAuth?: boolean },
+  personaId: string,
+  card: IdentityCard | null | undefined,
+): Promise<void> {
+  if (card === undefined) return;
+  await recordIdentityCardVersion(service, {
+    userId: auth.userId,
+    personaId,
+    card,
+    author: identityCardAuthor(auth),
+  });
+}
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -143,14 +179,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  if (body.values.identityCard !== null) {
-    await recordIdentityCardVersion(createSupabaseServiceClient(), {
-      userId: user.id,
-      personaId: persona.id,
-      card: body.values.identityCard,
-      author: auth.isApiKey === true || auth.isOAuth === true ? 'agent' : 'owner',
-    });
-  }
+  await recordCreatedIdentityCardChange(createSupabaseServiceClient(), auth, persona.id, body.values.identityCard);
   const response = NextResponse.json({ success: true, personaId: persona.id });
   await attachCreationTotal(response, supabase, 'personas', 'personas_total', user.id);
   return response;
@@ -241,14 +270,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   if (updateError) {
     return rejectPersonaUpdate(supabase, updateError, persona, replacementPhotoPath, personaId);
   }
-  if (patch.identityCard.status !== 'absent') {
-    await recordIdentityCardVersion(service, {
-      userId: user.id,
-      personaId,
-      card: patch.identityCard.status === 'set' ? patch.identityCard.card : null,
-      author: auth.isApiKey === true || auth.isOAuth === true ? 'agent' : 'owner',
-    });
-  }
+  await recordIdentityCardChange(service, auth, personaId, patchedIdentityCard(patch));
 
   if (stalePaths.length > 0) {
     const { error: storageError } = await removeMedia('personas', stalePaths, supabase);

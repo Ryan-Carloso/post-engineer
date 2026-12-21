@@ -31,13 +31,12 @@ import { applyRateLimit, CALLER_RATE_LIMITS } from '@/lib/rate-limit';
 import {
   PERSONA_CONTEXT_DESCRIPTION_MAX_CHARS,
   PERSONA_CONTEXT_LIFT_BASELINE_POSTS,
-  PERSONA_CONTEXT_MEMORY_LIMIT,
   PERSONA_CONTEXT_METRIC_ROW_CAP,
   PERSONA_CONTEXT_POST_LIMIT,
   PERSONA_CONTEXT_TOTALS_WINDOW,
   PERSONA_CONTEXT_SPOKEN_TEXT_MAX_CHARS,
   PersonaContextResponseSchema,
-} from '@/lib/contracts/persona-memory';
+} from '@/lib/contracts/persona-context';
 import { fakeSupabase, opArgs, type FakeCall, type FakeResult } from '../../__tests__/fake-supabase';
 import { logger } from '@/lib/logger';
 import { loadPersonaPersonality } from '@/lib/persona-personality-store';
@@ -48,17 +47,6 @@ const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 const POST_A = '44444444-4444-4444-8444-444444444444';
 const POST_B = '55555555-5555-4555-8555-555555555555';
 const BIBLE = { version: 1, tone: 'Warm and direct.' };
-const MEMORY = {
-  id: '33333333-3333-4333-8333-333333333333',
-  persona_id: PERSONA_ID,
-  kind: 'decision',
-  content: 'Never talk politics.',
-  source: 'web',
-  pinned: true,
-  created_at: '2026-12-01T10:00:00.000Z',
-  updated_at: '2026-12-01T10:00:00.000Z',
-};
-
 const BASELINE = ['b1', 'b2', 'b3', 'b4', 'b5'].map((suffix, index) => ({ id: `${suffix}-post`, views: (index + 1) * 100 }));
 const VIDEO_URL = 'https://www.youtube.com/watch?v=abcdefghijk';
 const TAGS = { face: 'persona', expression: 'happy', text: 'short', arrow: true, xMark: false, circle: false, background: 'red' };
@@ -66,7 +54,6 @@ const LONG_DESCRIPTION = 'word '.repeat(PERSONA_CONTEXT_DESCRIPTION_MAX_CHARS);
 
 type TableName =
   | 'personas'
-  | 'persona_memories'
   | 'schedules'
   | 'scheduled_posts'
   | 'baseline_posts'
@@ -85,7 +72,6 @@ function tableOf(call: FakeCall): TableName {
 function setup(tables: Tables = {}) {
   const defaults: Required<Tables> = {
     personas: { data: { id: PERSONA_ID, name: 'Ana', bible: BIBLE, bible_updated_at: '2026-12-01T09:00:00.000Z' } },
-    persona_memories: { data: [MEMORY], count: 1 },
     schedules: { data: [{ id: 'schedule-1' }, { id: 'schedule-2' }] },
     scheduled_posts: {
       data: [
@@ -173,7 +159,7 @@ beforeEach(() => {
 });
 
 describe('GET /api/persona/context', () => {
-  it('returns the personality markdown, memories and recent posts with metrics summed per target', async () => {
+  it('returns the personality markdown and recent posts with metrics summed per target', async () => {
     const { calls } = setup();
     const res = await GET(request());
     expect(res.status).toBe(200);
@@ -181,7 +167,6 @@ describe('GET /api/persona/context', () => {
     expect(body.persona).toEqual({ id: PERSONA_ID, name: 'Ana' });
     expect(body.personalityMarkdown).toBe('# Personality\n\n## Tone\n\nWarm and direct.\n');
     expect(body.personalityUpdatedAt).toBe('2026-12-01T09:00:00.000Z');
-    expect(body.memories.map((memory) => memory.id)).toEqual([MEMORY.id]);
     expect(body.recentPosts).toEqual([
       {
         id: POST_A,
@@ -218,15 +203,13 @@ describe('GET /api/persona/context', () => {
         viewsLift: null,
       },
     ]);
-    const memories = calls.find((call) => call.table === 'persona_memories') as FakeCall;
-    expect(opArgs(memories, 'limit')).toEqual([[PERSONA_CONTEXT_MEMORY_LIMIT]]);
     const posts = calls.find((call) => tableOf(call) === 'scheduled_posts') as FakeCall;
     expect(opArgs(posts, 'in')).toEqual([['schedule_id', ['schedule-1', 'schedule-2']]]);
     expect(opArgs(posts, 'limit')).toEqual([[PERSONA_CONTEXT_POST_LIMIT]]);
     const baseline = calls.find((call) => tableOf(call) === 'baseline_posts') as FakeCall;
     expect(opArgs(baseline, 'eq')).toContainEqual(['status', 'published']);
     expect(opArgs(baseline, 'limit')).toEqual([[PERSONA_CONTEXT_LIFT_BASELINE_POSTS]]);
-    expect(vi.mocked(applyRateLimit).mock.calls[0]?.[1]).toBe(CALLER_RATE_LIMITS.personaMemory.browser);
+    expect(vi.mocked(applyRateLimit).mock.calls[0]?.[1]).toBe(CALLER_RATE_LIMITS.personaPersonality.browser);
   });
 
   it('adds the tags, the caption excerpt, the trimmed description and the lift against the persona median', async () => {
@@ -379,12 +362,12 @@ describe('GET /api/persona/context', () => {
     expect((await GET(request(null))).status).toBe(400);
   });
 
-  it.each(['persona_memories', 'schedules', 'scheduled_posts', 'baseline_posts', 'post_metrics', 'lift_metrics', 'post_thumbnail_tags', 'post_captions', 'personas'] as const)('answers 500 when %s fails', async (table) => {
+  it.each(['schedules', 'scheduled_posts', 'baseline_posts', 'post_metrics', 'lift_metrics', 'post_thumbnail_tags', 'post_captions', 'personas'] as const)('answers 500 when %s fails', async (table) => {
     setup({ [table]: { error: { code: '57014', message: 'timeout' } } });
     expect((await GET(request())).status).toBe(500);
   });
 
-  it('answers 500 for a stored bible that no longer validates', async () => {
+  it('answers 500 for a stored personality that no longer validates', async () => {
     setup({ personas: { data: { id: PERSONA_ID, name: 'Ana', bible: { version: 9 }, bible_updated_at: null } } });
     expect((await GET(request())).status).toBe(500);
   });

@@ -7,7 +7,7 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { checkPersonaScope, personaValidationError } from '@/lib/persona-route-auth';
 import { RollbackPersonaIdentityCardBodySchema } from '@/lib/contracts/persona-identity-card';
-import { readJsonObject } from '@/lib/persona-memory-body';
+import { readJsonObject } from '@/lib/persona-request-body';
 import { IdentityCardHistoryError, rollbackIdentityCard } from '@/lib/persona-identity-card-history';
 
 const ROUTE = 'POST /api/persona/identity-card/rollback';

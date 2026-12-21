@@ -42,6 +42,7 @@ vi.mock('@/lib/storage/r2-objects', () => {
 import { fakeSupabase, hasOp, opArgs, type FakeCall, type FakeResult } from '@/app/api/persona/__tests__/fake-supabase';
 import {
   PersonalityStoreError,
+  appendPersonaLearning,
   listPersonaPersonalityVersions,
   loadPersonaPersonality,
   loadPersonaPersonalityVersion,
@@ -58,6 +59,7 @@ const WRITE = '22222222-2222-4222-8222-222222222222';
 const state = {
   persona: { id: PERSONA, name: 'Ana', personality_version: null as number | null, personality_updated_at: null as string | null } as Record<string, unknown> | null,
   versions: [] as Array<Record<string, unknown>>,
+  learningImports: [] as Array<Record<string, unknown>>,
 };
 
 function eqOf(call: FakeCall): Array<[string, unknown]> {
@@ -68,32 +70,34 @@ function matches(row: Record<string, unknown>, call: FakeCall): boolean {
   return eqOf(call).every(([column, value]) => row[column] === value);
 }
 
+function personaResult(call: FakeCall): FakeResult {
+  if (!hasOp(call, 'update')) return { data: state.persona };
+  const patch = opArgs(call, 'update')[0]?.[0] as Record<string, unknown>;
+  if (state.persona !== null) Object.assign(state.persona, patch);
+  return { data: state.persona };
+}
+
+function versionsResult(call: FakeCall): FakeResult {
+  if (hasOp(call, 'insert')) {
+    const row = opArgs(call, 'insert')[0]?.[0] as Record<string, unknown>;
+    state.versions.push(row);
+    return { data: row };
+  }
+  if (hasOp(call, 'update')) return { data: null };
+  const rows = state.versions.filter((row) => matches(row, call));
+  const before = opArgs(call, 'lt')[0]?.[1];
+  const filtered = before === undefined ? rows : rows.filter((row) => Number(row.version) < Number(before));
+  const limit = opArgs(call, 'limit')[0]?.[0] as number | undefined;
+  const ordered = [...filtered].sort((a, b) => Number(b.version) - Number(a.version)).slice(0, limit ?? 100);
+  if (hasOp(call, 'maybeSingle') || hasOp(call, 'single')) return { data: ordered[0] ?? null };
+  return { data: ordered };
+}
+
 function resolver(call: FakeCall): FakeResult {
-  if (call.table === 'personas') {
-    if (hasOp(call, 'update')) {
-      const patch = opArgs(call, 'update')[0]?.[0] as Record<string, unknown>;
-      if (state.persona !== null) Object.assign(state.persona, patch);
-      return { data: state.persona };
-    }
-    return { data: state.persona };
-  }
-  if (call.table === 'persona_personality_versions') {
-    if (hasOp(call, 'insert')) {
-      const row = opArgs(call, 'insert')[0]?.[0] as Record<string, unknown>;
-      state.versions.push(row);
-      return { data: row };
-    }
-    if (hasOp(call, 'update')) return { data: null };
-    const rows = state.versions.filter((row) => matches(row, call));
-    const before = opArgs(call, 'lt')[0]?.[1];
-    const filtered = before === undefined ? rows : rows.filter((row) => Number(row.version) < Number(before));
-    const limit = opArgs(call, 'limit')[0]?.[0] as number | undefined;
-    const ordered = [...filtered].sort((a, b) => Number(b.version) - Number(a.version)).slice(0, limit ?? 100);
-    if (hasOp(call, 'maybeSingle') || hasOp(call, 'single')) return { data: ordered[0] ?? null };
-    return { data: ordered };
-  }
-  if (call.table === 'persona_personality_import' || call.table === 'persona_personality_import_versions') {
-    return { data: hasOp(call, 'insert') ? null : null };
+  if (call.table === 'personas') return personaResult(call);
+  if (call.table === 'persona_personality_versions') return versionsResult(call);
+  if (call.table === 'persona_learning_import') {
+    return { data: hasOp(call, 'delete') ? null : state.learningImports };
   }
   return { data: null };
 }
@@ -108,6 +112,7 @@ beforeEach(() => {
   r2.failNextMatch = false;
   state.persona = { id: PERSONA, name: 'Ana', personality_version: null, personality_updated_at: null };
   state.versions = [];
+  state.learningImports = [];
 });
 
 describe('persona personality store', () => {
@@ -181,5 +186,90 @@ describe('persona personality store', () => {
     const key = await writePersonalityTestSummary(USER, PERSONA, '2026-12', 'hook', 'test-1', '# hook test\n');
     expect(r2.objects.get(key)?.text).toBe('# hook test\n');
     await expect(writePersonalityTestSummary(USER, PERSONA, '2026-12', 'hook', 'test-1', '# hook test\n')).resolves.toBe(key);
+  });
+});
+
+
+describe('persona personality Learnings', () => {
+  it('imports legacy memories into the Learnings section once', async () => {
+    state.learningImports = [
+      { content: 'Never talk politics.\nKeep it simple.', pinned: true, created_at: '2026-12-01T10:00:00Z' },
+    ];
+    const loaded = await loadPersonaPersonality(client(), USER, PERSONA);
+    expect(loaded?.markdown).toContain('## Learnings');
+    expect(loaded?.markdown).toContain('- [2026-12-01] [pinned] Never talk politics. Keep it simple.');
+    expect(state.versions[0]).toMatchObject({ author: 'migration', version: 1 });
+  });
+
+  it('appends a dated learning item as a new version and dedupes by key', async () => {
+    const base = await savePersonaPersonality({
+      supabase: client(), userId: USER, personaId: PERSONA, markdown: '# Personality\n\n## Tone\n\ncalm\n',
+      author: 'owner', reason: null, evidencePostIds: null, restoredFrom: null, writeId: WRITE,
+    });
+    expect(base.version).toBe(1);
+    const outcome = await appendPersonaLearning({
+      supabase: client(), userId: USER, personaId: PERSONA,
+      content: 'A/B test 44444444-4444-4444-8444-444444444444 finished: clear.\nHypothesis: hooks',
+      pinned: true,
+      dedupeKey: 'A/B test 44444444-4444-4444-8444-444444444444',
+      reason: 'A/B test 44444444-4444-4444-8444-444444444444 learning',
+      date: '2026-12-20',
+    });
+    expect(outcome).toEqual({ kind: 'recorded', consolidationVersion: null, version: 2 });
+    const current = await loadPersonaPersonality(client(), USER, PERSONA);
+    expect(current?.markdown).toContain('## Tone\n\ncalm');
+    expect(current?.markdown).toContain('- [2026-12-20] [pinned] A/B test 44444444-4444-4444-8444-444444444444 finished: clear. Hypothesis: hooks');
+    const duplicate = await appendPersonaLearning({
+      supabase: client(), userId: USER, personaId: PERSONA,
+      content: 'A/B test 44444444-4444-4444-8444-444444444444 finished: clear.',
+      pinned: true,
+      dedupeKey: 'A/B test 44444444-4444-4444-8444-444444444444',
+      reason: 'same test',
+    });
+    expect(duplicate).toEqual({ kind: 'already_recorded' });
+  });
+
+  it('saves a consolidation version before appending at the cap and keeps pinned items', async () => {
+    const items = [
+      '[2026-01-01] stale manual note without evidence',
+      ...Array.from({ length: 39 }, (_, index) => `[2026-01-${String(index + 2).padStart(2, '0')}] [pinned] A/B test 00000000-0000-4000-8000-${String(index).padStart(12, '0')} finished: clear.`),
+    ];
+    const bullets = items.map((item) => ['-', item].join(' ')).join('\n');
+    await savePersonaPersonality({
+      supabase: client(), userId: USER, personaId: PERSONA,
+      markdown: ['# Personality', '', '## Learnings', '', bullets, ''].join('\n'),
+      author: 'owner', reason: null, evidencePostIds: null, restoredFrom: null, writeId: WRITE,
+    });
+    const outcome = await appendPersonaLearning({
+      supabase: client(), userId: USER, personaId: PERSONA,
+      content: 'A/B test 44444444-4444-4444-8444-444444444444 finished: clear.',
+      pinned: true,
+      dedupeKey: 'A/B test 44444444-4444-4444-8444-444444444444',
+      reason: 'new learning',
+      date: '2026-12-20',
+    });
+    expect(outcome).toMatchObject({ kind: 'recorded', consolidationVersion: 2, version: 3 });
+    expect(state.versions.map((row) => row.reason)).toEqual([null, 'consolidation', 'new learning']);
+    const current = await loadPersonaPersonality(client(), USER, PERSONA);
+    expect(current?.markdown).not.toContain('stale manual note');
+    expect(current?.markdown).toContain('A/B test 44444444-4444-4444-8444-444444444444');
+  });
+
+  it('fails with learnings_full when the cap is all pinned and cannot be reduced', async () => {
+    const items = Array.from({ length: 40 }, (_, index) => `[2026-01-${String(index + 1).padStart(2, '0')}] [pinned] A/B test 00000000-0000-4000-8000-${String(index).padStart(12, '0')} finished: clear.`);
+    const bullets = items.map((item) => ['-', item].join(' ')).join('\n');
+    await savePersonaPersonality({
+      supabase: client(), userId: USER, personaId: PERSONA,
+      markdown: ['# Personality', '', '## Learnings', '', bullets, ''].join('\n'),
+      author: 'owner', reason: null, evidencePostIds: null, restoredFrom: null, writeId: WRITE,
+    });
+    await expect(appendPersonaLearning({
+      supabase: client(), userId: USER, personaId: PERSONA,
+      content: 'A/B test 44444444-4444-4444-8444-444444444444 finished: clear.',
+      pinned: true,
+      dedupeKey: 'A/B test 44444444-4444-4444-8444-444444444444',
+      reason: 'new learning',
+    })).resolves.toEqual({ kind: 'learnings_full', consolidationVersion: null });
+    expect(state.versions).toHaveLength(1);
   });
 });

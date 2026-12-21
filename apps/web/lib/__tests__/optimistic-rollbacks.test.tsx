@@ -129,38 +129,6 @@ describe('list optimistic updates', () => {
     expect(client.getQueryData(['user-api-keys'])).toEqual(seeded);
   });
 
-  it('pinning a memory flips immediately and restores on failure', async () => {
-    const pending = deferred<Response>();
-    vi.mocked(fetch).mockImplementationOnce(() => pending.promise);
-    const client = newClient();
-    const memory = {
-      id: 'm1',
-      personaId: 'p1',
-      kind: 'fact',
-      content: 'Likes tea',
-      source: 'manual',
-      pinned: false,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    };
-    client.setQueryData(['persona-memory', 'p1'], { memories: [memory], total: 1 });
-    const { useChangePersonaMemoryMutation } = await import('@/lib/persona-memory-api');
-    const { result } = renderHook(() => useChangePersonaMemoryMutation('p1'), { wrapper: wrapper(client) });
-
-    result.current.mutate({ type: 'pin', id: 'm1', pinned: true });
-    await waitFor(() =>
-      expect(
-        client.getQueryData<{ memories: Array<{ pinned: boolean }> }>(['persona-memory', 'p1'])?.memories[0].pinned,
-      ).toBe(true),
-    );
-
-    pending.resolve(jsonResponse({ success: false, error: 'nope', code: 'X' }, false, 500));
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(
-      client.getQueryData<{ memories: Array<{ pinned: boolean }> }>(['persona-memory', 'p1'])?.memories[0].pinned,
-    ).toBe(false);
-  });
-
   it('deleting a prompt removes it immediately and restores when the server answers failure as a value', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ code: 'CONFLICT' }, false, 409));
     const client = newClient();

@@ -3,7 +3,7 @@
 import React, { Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { FormProvider } from 'react-hook-form';
-import { PersonaIdentityCardSection, PersonaMemorySection } from './persona-sections';
+import { PersonaIdentityCardSection } from './persona-sections';
 import { PersonaPreferencesSection } from './persona-preferences-section';
 import { PersonaPublishingAccountsSection } from './persona-publishing-accounts-section';
 import { RouteLoading } from '@/components/ui/route-loading';
@@ -60,7 +60,6 @@ const PersonaPageContent = () => {
             <PersonaAvatarSection />
           </Card>
           <PersonaIdentityCardSection personaId={editingPersonaId} />
-          <PersonaMemorySection key={`memory-${editingPersonaId ?? 'new'}`} personaId={editingPersonaId} />
           <PersonaPreferencesSection />
           <PersonaPublishingAccountsSection personaId={editingPersonaId ?? undefined} />
           <PersonaSubmit editId={editId} />

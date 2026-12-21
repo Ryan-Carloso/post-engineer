@@ -92,6 +92,25 @@ describe('persona_personality tool', () => {
     expect(seen.at(-1)).toMatchObject({ method: 'GET', path: `/api/persona/personality?personaId=${MARIA}` });
   });
 
+
+  it('context returns the personality markdown with recent posts', async () => {
+    const { call, seen } = setup({
+      'GET /api/persona/context': {
+        success: true,
+        persona: { id: MARIA, name: 'Maria' },
+        personalityMarkdown: MARKDOWN,
+        personalityUpdatedAt: '2026-12-01T00:00:00Z',
+        recentPosts: [{ id: 'post-1', title: 'Post', status: 'published', slotAt: '2026-12-04T10:00:00Z', publishedAt: '2026-12-04T10:01:00Z', views: 10, likes: 1, comments: 0, description: null, thumbnailUrl: null, thumbnailTags: null, spokenText: null, scriptMismatch: null, averageViewPercentage: null, viewsLift: null }],
+      },
+    });
+    const result = await call({ action: 'context', persona: MARIA });
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain('personalityMarkdown');
+    expect(result.text).toContain('recentPosts');
+    expect(result.text).not.toContain('memories');
+    expect(seen.at(-1)).toMatchObject({ method: 'GET', path: `/api/persona/context?personaId=${MARIA}` });
+  });
+
   it('set sends the markdown and returns markdown and version', async () => {
     const { call, seen } = setup({ 'PUT /api/persona/personality': { success: true, personalityMarkdown: MARKDOWN, personalityUpdatedAt: '2026-12-01T00:00:00Z', version: 1 } });
     const result = await call({ action: 'set', persona: MARIA, markdown: MARKDOWN });

@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { checkPersonaScope, isMachineCaller, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
+import { checkPersonaScope, personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
 import {
   ListPersonaPersonalityVersionsQuerySchema,
   PERSONA_PERSONALITY_VERSIONS_DEFAULT_LIMIT,
 } from '@/lib/contracts/persona-personality';
-import { firstIssue } from '@/lib/contracts/persona-memory';
+import { firstIssue } from '@/lib/contracts/zod-issues';
 import { listPersonaPersonalityVersions } from '@/lib/persona-personality-store';
 import { personalityStoreFailure } from '@/lib/persona-personality-route';
 
@@ -23,7 +22,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (!query.success) return personaValidationError(ROUTE, firstIssue(query.error, ''), 'query');
   const personaId = checkPersonaScope(auth.personaIds, query.data.personaId, ROUTE);
   if (personaId instanceof NextResponse) return personaId;
-  const supabase = isMachineCaller(auth) ? createSupabaseServiceClient() : await createSupabaseServerClient();
+  const supabase = createSupabaseServiceClient();
   try {
     const page = await listPersonaPersonalityVersions(supabase, {
       personaId,

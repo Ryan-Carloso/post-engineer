@@ -144,11 +144,8 @@ async function applyRow(
       expectedVersion: input.row.base_version,
     });
     const outcome = await markProposalApplied(supabase, userId, input.row.id, input.decidedBy, saved.version);
-    return outcome.kind === 'decided'
-      ? { kind: 'decided', proposal: proposalView(outcome.row, input.test, input.before) }
-      : outcome.kind === 'not_found'
-        ? { kind: 'not_found' }
-        : { kind: 'already_decided' };
+    if (outcome.kind === 'decided') return { kind: 'decided', proposal: proposalView(outcome.row, input.test, input.before) };
+    return outcome.kind === 'not_found' ? { kind: 'not_found' } : { kind: 'already_decided' };
   } catch (error) {
     if (error instanceof PersonalityStoreError && error.code === 'conflict') return { kind: 'personality_changed' };
     throw error;
@@ -183,7 +180,10 @@ export async function proposePersonalityChange(
     proposedMarkdown: body.markdown,
     baseVersion: current.version,
   });
-  if (inserted.kind !== 'proposed') return inserted.kind === 'test_used' ? inserted : { kind: 'invalid', field: 'experimentId', message: NOT_ELIGIBLE };
+  if (inserted.kind !== 'proposed') {
+    if (inserted.kind === 'test_used') return inserted;
+    return { kind: 'invalid', field: 'experimentId', message: NOT_ELIGIBLE };
+  }
   const pending: ProposeResult = { kind: 'proposed', proposal: proposalView(inserted.row, test, before) };
   if (layer !== 'style' || !proposalAutoApplies(test.variable, changes)) return pending;
   const applied = await applyRow(supabase, userId, { row: inserted.row, test, before, decidedBy: 'auto' });
@@ -212,7 +212,9 @@ export async function rejectProposal(supabase: SupabaseClient, userId: string, p
   if (context === null) return { kind: 'not_found' };
   if (context.row.status !== 'pending') return { kind: 'already_decided' };
   const outcome = await markProposalRejected(supabase, userId, proposalId);
-  if (outcome.kind !== 'decided') return outcome.kind === 'not_found' ? { kind: 'not_found' } : { kind: 'already_decided' };
+  if (outcome.kind !== 'decided') {
+    return outcome.kind === 'not_found' ? { kind: 'not_found' } : { kind: 'already_decided' };
+  }
   return { kind: 'decided', proposal: proposalView(outcome.row, context.test, context.before) };
 }
 

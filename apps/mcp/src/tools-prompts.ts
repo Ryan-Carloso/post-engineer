@@ -12,16 +12,12 @@ import { DESTRUCTIVE_LOCAL, READ_ONLY_LOCAL, titled } from './tool-annotations.j
 import {
   CreatePromptShape,
   DeletePromptShape,
-  LinkPromptPersonasShape,
-  PromptPersonasShape,
   RestorePromptShape,
   UpdatePromptShape,
   VersionsPromptShape,
   handleCreatePrompt,
   handleDeletePrompt,
-  handleLinkPromptPersonas,
   handleListPromptVersions,
-  handlePromptPersonas,
   handleRestorePrompt,
   handleUpdatePrompt,
 } from './tools-prompt-library.js';
@@ -211,7 +207,6 @@ const PROMPTS_READ_SPECS = {
   list: ListPromptsShape,
   get: GetPromptShape,
   versions: VersionsPromptShape,
-  personas: PromptPersonasShape,
 };
 
 const PROMPTS_WRITE_SPECS = {
@@ -219,22 +214,19 @@ const PROMPTS_WRITE_SPECS = {
   update: UpdatePromptShape,
   delete: DeletePromptShape,
   restore: RestorePromptShape,
-  link_personas: LinkPromptPersonasShape,
 };
 
 const PROMPTS_READ_DESCRIPTION =
   `${ListPromptsDescription}\n${GetPromptDescription}\n` +
   'versions: the saved texts of your own prompt, newest first, with a short preview and the currentVersion (pass version to read one in full). ' +
-  'personas: which of your personas use a prompt and which do not; only the prompt owner can read it, and a public prompt never shows who uses it. ' +
-  'Unverified community prompts are refused. To create, change, delete or restore your own prompts, or to link personas to a prompt, use prompts_write.';
+  'Unverified community prompts are refused. To create, change, delete or restore your own prompts, use prompts_write.';
 
 const PROMPTS_WRITE_DESCRIPTION =
   'Create and change your own prompts. A prompt slug cannot change after creation. Prompts are private by default and only the owner can change one. kind is required on create (script, video, image or general) and optional on update. ' +
   'Set visibility public so anyone can read a prompt, private to keep it to this account. ' +
   'create, update and delete: your own prompts. ' +
   'restore: makes an old version the current text by writing it as a new version; pass the currentVersion from prompts (action: versions) as expectedCurrentVersion, and the restore is refused if the prompt changed since. Experiment results count the new version separately from the old one, even with the same text. ' +
-  'link_personas: replaces the set of personas that use a prompt with persona names or ids; an empty list unlinks every persona. Only the prompt owner can change the list. ' +
-  'To read prompts, use prompts (action: list, get, versions or personas).';
+  'To read prompts, use prompts (action: list, get or versions).';
 
 export function registerPromptTools(
   server: McpServer,
@@ -264,7 +256,6 @@ export function registerPromptTools(
         return fetched.response;
       },
       versions: async (args) => handleListPromptVersions(client, args),
-      personas: async (args) => handlePromptPersonas(client, args),
     },
     { movedActions: movedTo('prompts_write', PROMPTS_WRITE_SPECS) },
   );
@@ -279,7 +270,6 @@ export function registerPromptTools(
       update: async (args) => handleUpdatePrompt(client, args),
       delete: async (args) => handleDeletePrompt(client, args),
       restore: async (args) => handleRestorePrompt(client, args),
-      link_personas: async (args) => handleLinkPromptPersonas(client, args),
     },
     { movedActions: movedTo('prompts', PROMPTS_READ_SPECS) },
   );

@@ -52,12 +52,10 @@ describe('prompt client', () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/prompts?kind=script');
   });
 
-  it('sends the source and persona filters together with the kind', async () => {
+  it('sends the source filter together with the kind', async () => {
     const fetchMock = stubFetch(Response.json({ success: true, prompts: [] }));
-    await fetchPrompts('video', { source: 'own', personaId: '11111111-1111-4111-8111-111111111111' });
-    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
-      '/api/prompts?kind=video&source=own&personaId=11111111-1111-4111-8111-111111111111',
-    );
+    await fetchPrompts('video', { source: 'own' });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('/api/prompts?kind=video&source=own');
   });
 
   it('returns a failure with the status and the server code instead of throwing on HTTP errors', async () => {

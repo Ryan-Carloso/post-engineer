@@ -14,7 +14,6 @@ import type { TranslationKey } from '@/lib/i18n';
 import { usePersonasQuery } from '@/lib/api';
 import { matchPipelineTemplate } from '@/lib/contracts/persona-pipeline-templates';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation, type PipelineSaveInput, type PipelineSaveTarget } from '@/lib/persona-pipeline-api';
-import { usePersonaPromptsQuery } from '@/lib/use-user-prompts';
 import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { PipelineCanvas } from './pipeline-canvas';
 import { PipelineConfigPanel } from './pipeline-config-panel';
@@ -125,10 +124,6 @@ function PipelineForm({
   ) => void;
 }) {
   const { t } = useI18n();
-  const personaPromptsQuery = usePersonaPromptsQuery(personaId);
-  const personaPrompts = personaPromptsQuery.data?.success === true
-    ? personaPromptsQuery.data.body.prompts.filter((prompt) => prompt.source === 'own')
-    : null;
   const [graph, setGraph] = useState<PersonaPipelineGraph>(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
@@ -256,7 +251,6 @@ function PipelineForm({
             personaName={personaName === undefined ? personaId : personaName}
             pipelineSlug={target.pipeline}
             templateSlug={templateSlug}
-            personaPrompts={personaPrompts}
             onChange={(id, patch) => {
               setGraph((current) => updatePipelineNode(current, id, patch));
               setStatus('idle');

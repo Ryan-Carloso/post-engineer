@@ -7,8 +7,8 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { isUuid } from '@/lib/schedule-slot-id';
 import { personaScopeOf } from '@/lib/post-detail';
 import { personaRouteSession, personaValidationError } from '@/lib/persona-route-auth';
-import { readJsonObject } from '@/lib/persona-memory-body';
-import { firstIssue } from '@/lib/contracts/persona-memory';
+import { readJsonObject } from '@/lib/persona-request-body';
+import { firstIssue } from '@/lib/contracts/zod-issues';
 import { SetThumbnailTagsBodySchema, THUMBNAIL_TAGS_YOUTUBE_ONLY } from '@/lib/contracts/thumbnail-tags';
 import {
   loadPostThumbnailTags,

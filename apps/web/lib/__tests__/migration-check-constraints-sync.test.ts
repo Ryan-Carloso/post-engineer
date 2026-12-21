@@ -17,7 +17,6 @@ import { TOOL_CONFIG_SEARCH_TOOLS, TOOL_CONFIG_STOCK_SOURCES } from '@/lib/tool-
 import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
 import { PIPELINE_ITEM_STATUSES } from '@/lib/contracts/persona-pipeline';
 import { PRIVACY_STATUSES } from '@/lib/types';
-import { PERSONA_MEMORY_KINDS } from '@/lib/contracts/persona-memory';
 import { PERSONA_PERSONALITY_AUTHORS, PERSONA_PERSONALITY_LAYERS, PERSONA_PERSONALITY_PROPOSAL_DECIDERS, PERSONA_PERSONALITY_PROPOSAL_STATUSES } from '@/lib/contracts/persona-personality';
 import {
   POST_CAPTION_NO_VIDEO_STATUSES,
@@ -81,7 +80,6 @@ function parseEnumChecks(): Map<string, EnumCheck> {
 }
 
 const EXPECTED: Record<string, readonly string[]> = {
-  persona_memories_kind_check: PERSONA_MEMORY_KINDS,
   persona_personality_versions_author_check: PERSONA_PERSONALITY_AUTHORS,
   persona_personality_proposals_layer_check: PERSONA_PERSONALITY_LAYERS,
   persona_personality_proposals_status_check: PERSONA_PERSONALITY_PROPOSAL_STATUSES,

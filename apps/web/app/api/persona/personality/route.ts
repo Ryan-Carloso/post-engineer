@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit, CALLER_RATE_LIMITS, RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
@@ -18,10 +17,10 @@ import {
   personaRouteSession,
   personaValidationError,
 } from '@/lib/persona-route-auth';
-import { readJsonObject } from '@/lib/persona-memory-body';
+import { readJsonObject } from '@/lib/persona-request-body';
 import { loadPersonaPersonality, savePersonaPersonality } from '@/lib/persona-personality-store';
 import { personalityStoreFailure } from '@/lib/persona-personality-route';
-import { firstIssue } from '@/lib/contracts/persona-memory';
+import { firstIssue } from '@/lib/contracts/zod-issues';
 
 const GET_ROUTE = 'GET /api/persona/personality';
 const PUT_ROUTE = 'PUT /api/persona/personality';
@@ -36,7 +35,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (!query.ok) return personaValidationError(GET_ROUTE, query.error, 'personaId');
   const personaId = checkPersonaScope(auth.personaIds, query.query.personaId, GET_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
-  const supabase = isMachineCaller(auth) ? createSupabaseServiceClient() : await createSupabaseServerClient();
+  const supabase = createSupabaseServiceClient();
   try {
     const loaded = await loadPersonaPersonality(supabase, auth.userId, personaId);
     if (loaded === null) return personaNotFound(GET_ROUTE);
@@ -59,6 +58,22 @@ function coreChangesError(route: string) {
   });
 }
 
+async function machineCoreChangeRefusal(
+  supabase: ReturnType<typeof createSupabaseServiceClient>,
+  auth: Parameters<typeof isMachineCaller>[0] & { userId: string },
+  personaId: string,
+  next: ReturnType<typeof parsePersonaPersonalityMarkdown>,
+): Promise<NextResponse | null> {
+  if (!isMachineCaller(auth)) return null;
+  const current = await loadPersonaPersonality(supabase, auth.userId, personaId);
+  if (current === null) return personaNotFound(PUT_ROUTE);
+  const currentParsed = parsePersonaPersonalityMarkdown(current.markdown);
+  if (!currentParsed.ok) return null;
+  const nextValue = next.ok ? next.value : null;
+  const changed = diffPersonaPersonalityFields(currentParsed.value, nextValue);
+  return changed.some((item) => PERSONA_PERSONALITY_FIELD_LAYERS[item.field] === 'core') ? coreChangesError(PUT_ROUTE) : null;
+}
+
 async function putHandler(request: Request): Promise<NextResponse> {
   const auth = await personaRouteSession(request, PUT_ROUTE);
   if (auth instanceof NextResponse) return auth;
@@ -75,17 +90,10 @@ async function putHandler(request: Request): Promise<NextResponse> {
   if (parsed.value === null && body.data.reason !== undefined) {
     return personaValidationError(PUT_ROUTE, 'reason: a cleared personality takes no reason', 'reason');
   }
-  const supabase = isMachineCaller(auth) ? createSupabaseServiceClient() : await createSupabaseServerClient();
+  const supabase = createSupabaseServiceClient();
   try {
-    if (isMachineCaller(auth)) {
-      const current = await loadPersonaPersonality(supabase, auth.userId, personaId);
-      if (current === null) return personaNotFound(PUT_ROUTE);
-      const currentParsed = parsePersonaPersonalityMarkdown(current.markdown);
-      if (currentParsed.ok) {
-        const changed = diffPersonaPersonalityFields(currentParsed.value, parsed.value);
-        if (changed.some((item) => PERSONA_PERSONALITY_FIELD_LAYERS[item.field] === 'core')) return coreChangesError(PUT_ROUTE);
-      }
-    }
+    const refusal = await machineCoreChangeRefusal(supabase, auth, personaId, parsed);
+    if (refusal !== null) return refusal;
     const saved = await savePersonaPersonality({
       supabase,
       userId: auth.userId,

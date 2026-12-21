@@ -1,17 +1,13 @@
 'use client';
 
-import Link from 'next/link';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { useCopyText } from '@/lib/use-copy-text';
-import { legacyPromptKind } from '@/lib/contracts/prompts';
 import type { PersonaPipelineGraph, PipelineNode } from '@/lib/contracts/persona-pipeline';
 import { useI18n } from '@/lib/i18n/provider';
 import { buildMcpInstallSnippet } from '@/lib/mcp-install-prompt';
 import { buildSetupRecipe, resolveStepRecipeContext } from '@/lib/setup-recipe';
-import type { PromptSummary } from '@/lib/user-prompts-types';
 import { cn } from '@/lib/utils';
-import { PROMPT_KIND_LABEL_KEYS } from '@/app/recipes/components/user-prompt-form';
 import { PIPELINE_NODE_LABEL } from './pipeline-node-meta';
 
 interface PipelineConfigPanelProps {
@@ -19,66 +15,12 @@ interface PipelineConfigPanelProps {
   personaName?: string;
   pipelineSlug?: string;
   templateSlug?: string | null;
-  personaPrompts: PromptSummary[] | null;
   graph: PersonaPipelineGraph;
   selectedId: string | null;
   counts: Record<string, { ready: number; claimed: number }>;
   disabled: boolean;
   onChange: (id: string, patch: Partial<PipelineNode['config']>) => void;
   onRemove: (id: string) => void;
-}
-
-function NodePromptsSection({
-  selected,
-  personaId,
-  templateSlug,
-  personaPrompts,
-}: {
-  selected: PipelineNode;
-  personaId?: string;
-  templateSlug: string | null;
-  personaPrompts: PromptSummary[] | null;
-}) {
-  const { t } = useI18n();
-  if (personaPrompts === null) return null;
-  const promptKind = resolveStepRecipeContext(selected, templateSlug).promptKind;
-  const matches = personaPrompts.filter((prompt) => legacyPromptKind(prompt.kind) === promptKind);
-  return (
-    <div className="space-y-1.5" data-testid="pipeline-node-prompts">
-      <p className="text-[10px] font-semibold tracking-[0.16em] text-[#7c89ad] uppercase">
-        {t('personaPipeline.nodePromptTitle')}
-      </p>
-      <p className="text-[11px] leading-4 text-[#7c89ad]">{t('personaPipeline.nodePromptHint')}</p>
-      {matches.length === 0 ? (
-        <p className="text-[11px] text-[#a8b6dc]" data-testid="pipeline-node-prompts-empty">
-          {t('personaPipeline.nodePromptEmpty', { kind: t(PROMPT_KIND_LABEL_KEYS[promptKind]) })}
-        </p>
-      ) : (
-        <ul className="space-y-1">
-          {matches.map((prompt) => (
-            <li key={prompt.slug}>
-              <Link
-                href={`/recipes/${encodeURIComponent(prompt.slug)}`}
-                data-testid={`pipeline-node-prompt-${prompt.slug}`}
-                className="text-[11px] font-medium text-[#8cb4ff] hover:underline"
-              >
-                {prompt.title}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      {personaId === undefined ? null : (
-        <Link
-          href={`/personas/${encodeURIComponent(personaId)}/prompts`}
-          data-testid="pipeline-node-prompts-manage"
-          className="inline-block text-[11px] font-medium text-[#8cb4ff] hover:underline"
-        >
-          {t('personaPipeline.nodePromptManage')}
-        </Link>
-      )}
-    </div>
-  );
 }
 
 const DARK_INPUT_CLASS =
@@ -133,7 +75,7 @@ function NodeRecipeSection({
   );
 }
 
-export function PipelineConfigPanel({ personaId, personaName, pipelineSlug, templateSlug, personaPrompts, graph, selectedId, counts, disabled, onChange, onRemove }: PipelineConfigPanelProps) {
+export function PipelineConfigPanel({ personaId, personaName, pipelineSlug, templateSlug, graph, selectedId, counts, disabled, onChange, onRemove }: PipelineConfigPanelProps) {
   const { t } = useI18n();
   const selected = graph.nodes.find((node) => node.id === selectedId) ?? null;
   const queue = selected === null ? { ready: 0, claimed: 0 } : counts[selected.id] ?? { ready: 0, claimed: 0 };
@@ -198,12 +140,6 @@ export function PipelineConfigPanel({ personaId, personaName, pipelineSlug, temp
             </span>
           </label>
           <p className="text-[11px] leading-4 text-[#7c89ad]">{t('personaPipeline.claimLeaseHint')}</p>
-          <NodePromptsSection
-            selected={selected}
-            personaId={personaId}
-            templateSlug={templateSlug ?? null}
-            personaPrompts={personaPrompts}
-          />
           <NodeRecipeSection
             key={selected.id}
             selected={selected}

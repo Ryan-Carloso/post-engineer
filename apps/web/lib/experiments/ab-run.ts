@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { EXPERIMENT_ARMS, EXPERIMENT_METRIC_WINDOW, EXPERIMENT_PROVIDER, type ExperimentTest } from '@/lib/contracts/experiment-tests';
-import { PERSONA_CONTEXT_LIFT_BASELINE_POSTS, PERSONA_CONTEXT_METRIC_ROW_CAP } from '@/lib/contracts/persona-memory';
+import { PERSONA_CONTEXT_LIFT_BASELINE_POSTS, PERSONA_CONTEXT_METRIC_ROW_CAP } from '@/lib/contracts/persona-context';
 import { CONTEXT_METRIC_COLUMNS, ContextMetricRowSchema, totalsByPost, type ContextMetricRow } from '@/lib/persona-context-metrics';
 import { evaluateTest, type AccountBaseline, type MeasuredTestPost } from './ab-evaluate';
 import { finishTest, listRunningTests } from './ab-tests-store';

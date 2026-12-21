@@ -42,7 +42,7 @@ import { onboardingStrings as onboardingStringsEn } from './locales/en/onboardin
 import { userPromptsStrings as userPromptsStringsEn } from './locales/en/user-prompts';
 import { personaIdentityCardStrings as personaIdentityCardStringsEn } from './locales/en/persona-identity-card';
 import { personaPersonalityStrings as personaPersonalityStringsEn } from './locales/en/persona-personality';
-import { personaMemoryStrings as personaMemoryStringsEn } from './locales/en/persona-memory';
+import { personaSkillsStrings as personaSkillsStringsEn } from './locales/en/persona-skills';
 import { personaPipelineStrings as personaPipelineStringsEn } from './locales/en/persona-pipeline';
 import { personaKitStrings as personaKitStringsEn } from './locales/en/persona-kit';
 import { notFoundStrings as notFoundStringsEn } from './locales/en/not-found';
@@ -92,7 +92,7 @@ import { onboardingStrings as onboardingStringsPt } from './locales/pt/onboardin
 import { userPromptsStrings as userPromptsStringsPt } from './locales/pt/user-prompts';
 import { personaIdentityCardStrings as personaIdentityCardStringsPt } from './locales/pt/persona-identity-card';
 import { personaPersonalityStrings as personaPersonalityStringsPt } from './locales/pt/persona-personality';
-import { personaMemoryStrings as personaMemoryStringsPt } from './locales/pt/persona-memory';
+import { personaSkillsStrings as personaSkillsStringsPt } from './locales/pt/persona-skills';
 import { personaPipelineStrings as personaPipelineStringsPt } from './locales/pt/persona-pipeline';
 import { personaKitStrings as personaKitStringsPt } from './locales/pt/persona-kit';
 import { notFoundStrings as notFoundStringsPt } from './locales/pt/not-found';
@@ -127,7 +127,7 @@ export const ptDictionary = {
   userPrompts: userPromptsStringsPt.userPrompts,
   identityCard: personaIdentityCardStringsPt.identityCard,
   personaPersonality: personaPersonalityStringsPt.personaPersonality,
-  personaMemory: personaMemoryStringsPt.personaMemory,
+  personaSkills: personaSkillsStringsPt.personaSkills,
   personaPipeline: personaPipelineStringsPt.personaPipeline,
   personaKit: personaKitStringsPt.personaKit,
   notFound: notFoundStringsPt.notFound,
@@ -162,7 +162,7 @@ export const enDictionary = {
   userPrompts: userPromptsStringsEn.userPrompts,
   identityCard: personaIdentityCardStringsEn.identityCard,
   personaPersonality: personaPersonalityStringsEn.personaPersonality,
-  personaMemory: personaMemoryStringsEn.personaMemory,
+  personaSkills: personaSkillsStringsEn.personaSkills,
   personaPipeline: personaPipelineStringsEn.personaPipeline,
   personaKit: personaKitStringsEn.personaKit,
   notFound: notFoundStringsEn.notFound,

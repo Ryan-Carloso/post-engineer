@@ -408,39 +408,30 @@ export interface Database {
         };
         Relationships: [];
       };
-      persona_memories: {
+      persona_learning_import: {
         Row: {
         id: string;
         persona_id: string;
         user_id: string;
-        kind: 'learning' | 'decision' | 'note';
         content: string;
-        source: string;
         pinned: boolean;
         created_at: string;
-        updated_at: string;
         };
         Insert: {
-        id?: string;
+        id: string;
         persona_id: string;
         user_id: string;
-        kind: 'learning' | 'decision' | 'note';
         content: string;
-        source: string;
-        pinned?: boolean;
-        created_at?: string;
-        updated_at?: string;
+        pinned: boolean;
+        created_at: string;
         };
         Update: {
         id?: string;
         persona_id?: string;
         user_id?: string;
-        kind?: 'learning' | 'decision' | 'note';
         content?: string;
-        source?: string;
         pinned?: boolean;
         created_at?: string;
-        updated_at?: string;
         };
         Relationships: [];
       };
@@ -684,21 +675,69 @@ export interface Database {
         };
         Relationships: [];
       };
-      persona_prompts: {
+      persona_skill_import: {
         Row: {
         persona_id: string;
-        prompt_id: string;
+        user_id: string;
+        slug: string;
+        name: string;
+        description: string;
+        body: string;
         created_at: string;
+        updated_at: string;
         };
         Insert: {
         persona_id: string;
-        prompt_id: string;
-        created_at?: string;
+        user_id: string;
+        slug: string;
+        name: string;
+        description: string;
+        body: string;
+        created_at: string;
+        updated_at: string;
         };
         Update: {
         persona_id?: string;
-        prompt_id?: string;
+        user_id?: string;
+        slug?: string;
+        name?: string;
+        description?: string;
+        body?: string;
         created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
+      persona_skills: {
+        Row: {
+        persona_id: string;
+        user_id: string;
+        slug: string;
+        name: string;
+        description: string;
+        version: number;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        persona_id: string;
+        user_id: string;
+        slug: string;
+        name: string;
+        description: string;
+        version: number;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        persona_id?: string;
+        user_id?: string;
+        slug?: string;
+        name?: string;
+        description?: string;
+        version?: number;
+        created_at?: string;
+        updated_at?: string;
         };
         Relationships: [];
       };

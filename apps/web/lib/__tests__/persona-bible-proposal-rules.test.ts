@@ -27,9 +27,9 @@ const BIBLE: PersonaPersonality = {
 
 describe('bible layers', () => {
   it('gives every bible field exactly one layer, identity fields in core', () => {
-    expect(Object.keys(PERSONA_PERSONALITY_FIELD_LAYERS).sort()).toEqual([...PERSONA_PERSONALITY_TEXT_FIELDS, ...PERSONA_PERSONALITY_LIST_FIELDS].sort());
+    expect(Object.keys(PERSONA_PERSONALITY_FIELD_LAYERS).sort()).toEqual([...PERSONA_PERSONALITY_TEXT_FIELDS, ...PERSONA_PERSONALITY_LIST_FIELDS, 'learnings'].sort());
     for (const field of ['summary', 'backstory', 'audience', 'values', 'avoid'] as const) expect(PERSONA_PERSONALITY_FIELD_LAYERS[field]).toBe('core');
-    for (const field of ['tone', 'notes', 'catchphrases', 'pillars', 'exampleHooks'] as const) expect(PERSONA_PERSONALITY_FIELD_LAYERS[field]).toBe('style');
+    for (const field of ['tone', 'notes', 'catchphrases', 'pillars', 'exampleHooks', 'learnings'] as const) expect(PERSONA_PERSONALITY_FIELD_LAYERS[field]).toBe('style');
   });
 
   it('derives core when any changed field is core, style otherwise', () => {

@@ -6279,273 +6279,6 @@
         "description": "Owner-only. Makes an old version the current text by saving it as a new version; the title stays. Experiment results count the new version separately from the old one. restored is false, and nothing is written, when the text already is the current one."
       }
     },
-    "/api/prompts/{slug}/personas": {
-      "get": {
-        "operationId": "get_prompts_personas",
-        "summary": "prompts personas",
-        "tags": [
-          "prompts"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "personas": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "linked": {
-                            "type": "boolean",
-                            "description": "true when this persona uses the prompt."
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "linked"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key cannot manage prompts.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Unknown prompt, or not yours.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "slug",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "description": "Owner-only. Lists every persona of the caller with linked: true when it uses this prompt. A public prompt never exposes this list."
-      },
-      "put": {
-        "operationId": "put_prompts_write_link_personas",
-        "summary": "prompts write link personas",
-        "tags": [
-          "prompts"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "personas": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "linked": {
-                            "type": "boolean",
-                            "description": "true when this persona uses the prompt."
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "linked"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "personaIds must reference your own personas (VALIDATION_FAILED).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key cannot manage prompts.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Unknown prompt, or not yours.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "personaIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "maxItems": 50,
-                    "description": "The personas that use this prompt. Replaces the current set; an empty list unlinks every persona."
-                  }
-                },
-                "required": [
-                  "personaIds"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "slug",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "description": "Owner-only. Replaces the whole set of personas that use this prompt in one call; an empty list unlinks every persona."
-      }
-    },
     "/api/experiments": {
       "get": {
         "operationId": "get_experiments_results",
@@ -8339,8 +8072,8 @@
     },
     "/api/persona/context": {
       "get": {
-        "operationId": "get_persona_memory_context",
-        "summary": "persona memory context",
+        "operationId": "get_persona_personality_context",
+        "summary": "persona personality context",
         "tags": [
           "persona"
         ],
@@ -8380,60 +8113,11 @@
                     },
                     "personalityMarkdown": {
                       "type": "string",
-                      "description": "The rendered personality markdown (see GET /api/persona/personality); \"# Personality\" alone when none is saved."
+                      "description": "The personality markdown of the persona; \"# Personality\" alone when none is saved."
                     },
                     "personalityUpdatedAt": {
                       "type": "string",
                       "nullable": true
-                    },
-                    "memories": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "personaId": {
-                            "type": "string"
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "learning",
-                              "decision",
-                              "note"
-                            ],
-                            "description": "learning: what the results taught. decision: a choice the user made. note: anything else."
-                          },
-                          "content": {
-                            "type": "string"
-                          },
-                          "source": {
-                            "type": "string"
-                          },
-                          "pinned": {
-                            "type": "boolean",
-                            "description": "Pinned memories come first."
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "updatedAt": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "personaId",
-                          "kind",
-                          "content",
-                          "source",
-                          "pinned",
-                          "createdAt",
-                          "updatedAt"
-                        ]
-                      }
                     },
                     "recentPosts": {
                       "type": "array",
@@ -8653,13 +8337,13 @@
             }
           }
         ],
-        "description": "Everything an agent reads before it writes for a persona: its name, personality markdown, the 30 newest memories (pinned first) and the 10 most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift."
+        "description": "Everything an agent reads before it writes for a persona: its name, personality markdown (with Learnings) and the 10 most recent posts with summed views, likes and comments, the description, thumbnail and its tags, the spoken words, the average view percentage and the views lift."
       }
     },
-    "/api/persona/memory": {
+    "/api/persona/skills": {
       "get": {
-        "operationId": "get_persona_memory_list",
-        "summary": "persona memory list",
+        "operationId": "get_persona_skills_list",
+        "summary": "persona skills list",
         "tags": [
           "persona"
         ],
@@ -8682,57 +8366,36 @@
                         true
                       ]
                     },
-                    "memories": {
+                    "skills": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "id": {
+                          "slug": {
                             "type": "string"
                           },
-                          "personaId": {
+                          "name": {
                             "type": "string"
                           },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "learning",
-                              "decision",
-                              "note"
-                            ],
-                            "description": "learning: what the results taught. decision: a choice the user made. note: anything else."
-                          },
-                          "content": {
+                          "description": {
                             "type": "string"
                           },
-                          "source": {
-                            "type": "string"
-                          },
-                          "pinned": {
-                            "type": "boolean",
-                            "description": "Pinned memories come first."
-                          },
-                          "createdAt": {
-                            "type": "string"
+                          "version": {
+                            "type": "integer",
+                            "minimum": 1
                           },
                           "updatedAt": {
                             "type": "string"
                           }
                         },
                         "required": [
-                          "id",
-                          "personaId",
-                          "kind",
-                          "content",
-                          "source",
-                          "pinned",
-                          "createdAt",
+                          "slug",
+                          "name",
+                          "description",
+                          "version",
                           "updatedAt"
                         ]
                       }
-                    },
-                    "total": {
-                      "type": "integer"
                     }
                   },
                   "required": [
@@ -8801,30 +8464,13 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "description": "1 to 200, default 50.",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
-        "description": "Lists the shared memories of one persona, pinned first, then newest first."
+        "description": "Lists the skills of one persona (slug, name, description, version, updatedAt; no bodies). A persona keeps at most 50 skills."
       },
       "post": {
-        "operationId": "post_persona_memory_write_add",
-        "summary": "persona memory write add",
+        "operationId": "post_persona_skills_write_create",
+        "summary": "persona skills write create",
         "tags": [
           "persona"
         ],
@@ -8847,50 +8493,38 @@
                         true
                       ]
                     },
-                    "memory": {
+                    "skill": {
                       "type": "object",
                       "properties": {
-                        "id": {
+                        "slug": {
                           "type": "string"
                         },
-                        "personaId": {
+                        "name": {
                           "type": "string"
                         },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "learning",
-                            "decision",
-                            "note"
-                          ],
-                          "description": "learning: what the results taught. decision: a choice the user made. note: anything else."
-                        },
-                        "content": {
+                        "description": {
                           "type": "string"
                         },
-                        "source": {
-                          "type": "string"
-                        },
-                        "pinned": {
-                          "type": "boolean",
-                          "description": "Pinned memories come first."
-                        },
-                        "createdAt": {
-                          "type": "string"
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
                         },
                         "updatedAt": {
                           "type": "string"
+                        },
+                        "markdown": {
+                          "type": "string",
+                          "maxLength": 32768,
+                          "description": "The full skill file, at most 32768 UTF-8 bytes."
                         }
                       },
                       "required": [
-                        "id",
-                        "personaId",
-                        "kind",
-                        "content",
-                        "source",
-                        "pinned",
-                        "createdAt",
-                        "updatedAt"
+                        "slug",
+                        "name",
+                        "description",
+                        "version",
+                        "updatedAt",
+                        "markdown"
                       ]
                     }
                   },
@@ -8902,7 +8536,7 @@
             }
           },
           "400": {
-            "description": "Invalid input.",
+            "description": "Invalid input or skill markdown (markdown: ...).",
             "content": {
               "application/json": {
                 "schema": {
@@ -8942,7 +8576,7 @@
             }
           },
           "409": {
-            "description": "The persona already has 200 memories.",
+            "description": "The persona already has a skill with that slug, or already has the maximum number of skills.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8972,48 +8606,35 @@
                   "personaId": {
                     "type": "string"
                   },
-                  "kind": {
+                  "slug": {
                     "type": "string",
-                    "enum": [
-                      "learning",
-                      "decision",
-                      "note"
-                    ],
-                    "description": "learning: what the results taught. decision: a choice the user made. note: anything else."
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+                    "description": "Lowercase letters, digits and hyphens, up to 64 characters."
                   },
-                  "content": {
+                  "markdown": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1000
-                  },
-                  "source": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 60,
-                    "description": "Who wrote it, e.g. \"claude-code\". Default: \"web\" in the browser, \"agent\" for an API key or OAuth caller."
-                  },
-                  "pinned": {
-                    "type": "boolean",
-                    "description": "Pinned memories come first."
+                    "maxLength": 32768,
+                    "description": "The full skill file, at most 32768 UTF-8 bytes."
                   }
                 },
                 "required": [
                   "personaId",
-                  "kind",
-                  "content"
+                  "slug",
+                  "markdown"
                 ],
                 "additionalProperties": false
               }
             }
           }
         },
-        "description": "Adds one memory to a persona. A persona keeps at most 200 memories."
+        "description": "Creates a skill file under skills/<slug>.md for one persona. markdown is \"# Name\", a one-line description, \"---\", then the body. A persona keeps at most 50 skills."
       }
     },
-    "/api/persona/memory/{id}": {
-      "patch": {
-        "operationId": "patch_persona_memory_write_update",
-        "summary": "persona memory write update",
+    "/api/persona/skills/{slug}": {
+      "get": {
+        "operationId": "get_persona_skills_get",
+        "summary": "persona skills get",
         "tags": [
           "persona"
         ],
@@ -9036,50 +8657,38 @@
                         true
                       ]
                     },
-                    "memory": {
+                    "skill": {
                       "type": "object",
                       "properties": {
-                        "id": {
+                        "slug": {
                           "type": "string"
                         },
-                        "personaId": {
+                        "name": {
                           "type": "string"
                         },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "learning",
-                            "decision",
-                            "note"
-                          ],
-                          "description": "learning: what the results taught. decision: a choice the user made. note: anything else."
-                        },
-                        "content": {
+                        "description": {
                           "type": "string"
                         },
-                        "source": {
-                          "type": "string"
-                        },
-                        "pinned": {
-                          "type": "boolean",
-                          "description": "Pinned memories come first."
-                        },
-                        "createdAt": {
-                          "type": "string"
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
                         },
                         "updatedAt": {
                           "type": "string"
+                        },
+                        "markdown": {
+                          "type": "string",
+                          "maxLength": 32768,
+                          "description": "The full skill file, at most 32768 UTF-8 bytes."
                         }
                       },
                       "required": [
-                        "id",
-                        "personaId",
-                        "kind",
-                        "content",
-                        "source",
-                        "pinned",
-                        "createdAt",
-                        "updatedAt"
+                        "slug",
+                        "name",
+                        "description",
+                        "version",
+                        "updatedAt",
+                        "markdown"
                       ]
                     }
                   },
@@ -9121,7 +8730,155 @@
             }
           },
           "404": {
-            "description": "Resource not found.",
+            "description": "Persona or skill not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "personaId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Reads one skill of a persona, including its full markdown."
+      },
+      "patch": {
+        "operationId": "patch_persona_skills_write_update",
+        "summary": "persona skills write update",
+        "tags": [
+          "persona"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "skill": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        },
+                        "markdown": {
+                          "type": "string",
+                          "maxLength": 32768,
+                          "description": "The full skill file, at most 32768 UTF-8 bytes."
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "name",
+                        "description",
+                        "version",
+                        "updatedAt",
+                        "markdown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or skill markdown (markdown: ...).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A persona-scoped API key that does not include this persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Persona or skill not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The skill changed since it was read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9148,25 +8905,19 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "learning",
-                      "decision",
-                      "note"
-                    ],
-                    "description": "learning: what the results taught. decision: a choice the user made. note: anything else."
+                  "personaId": {
+                    "type": "string"
                   },
-                  "content": {
+                  "markdown": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1000
-                  },
-                  "pinned": {
-                    "type": "boolean",
-                    "description": "Pinned memories come first."
+                    "maxLength": 32768,
+                    "description": "The full skill file, at most 32768 UTF-8 bytes."
                   }
                 },
+                "required": [
+                  "personaId",
+                  "markdown"
+                ],
                 "additionalProperties": false
               }
             }
@@ -9174,7 +8925,7 @@
         },
         "parameters": [
           {
-            "name": "id",
+            "name": "slug",
             "in": "path",
             "required": true,
             "schema": {
@@ -9182,106 +8933,7 @@
             }
           }
         ],
-        "description": "Changes the kind, content or pinned flag of one memory. Send at least one of them."
-      },
-      "delete": {
-        "operationId": "delete_persona_memory_write_delete",
-        "summary": "persona memory write delete",
-        "tags": [
-          "persona"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "id": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key that does not include this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "description": "Deletes one memory."
+        "description": "Replaces one skill file of a persona and increments its version."
       }
     },
     "/api/persona/pipeline": {
@@ -13436,7 +13088,7 @@
             }
           }
         },
-        "description": "Replaces the who-persona-is markdown of one persona and keeps the previous version: every changed save becomes a new numbered immutable R2 version, authored by agent for an API key or OAuth app and by owner for the web session. An identical save with no reason keeps the current version. writeId makes retries idempotent. A direct API-key/OAuth set that changes a core section is refused naming propose."
+        "description": "Replaces the who-persona-is markdown of one persona (sections Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes, Learnings) and keeps the previous version: every changed save becomes a new numbered immutable R2 version, authored by agent for an API key or OAuth app and by owner for the web session. An identical save with no reason keeps the current version. writeId makes retries idempotent. A direct API-key/OAuth set that changes a core section is refused naming propose."
       }
     },
     "/api/persona/personality/versions": {
@@ -13872,7 +13524,7 @@
             }
           }
         },
-        "description": "Proposes a change to the persona personality backed by a finished test of the persona labelled clear; one test backs one proposal. markdown is the complete proposed personality.md; a section changes at most 2 fields, a list section may add or remove at most 3 items, at most 1 new catchphrase while keeping at most 6. Core fields (summary, backstory, audience, values, avoid) wait for the owner; a change that only sets list items its test variable backs (hook: exampleHooks, catchphrases; title: exampleHooks, pillars; thumbnail: none) is saved at once as a new version authored by agent, and any other change waits for the owner."
+        "description": "Proposes a change to the persona personality backed by a finished test of the persona labelled clear; one test backs one proposal. markdown is the complete proposed personality.md; a section changes at most 2 fields, a list section may add or remove at most 3 items, at most 1 new catchphrase while keeping at most 6. Sections include Learnings (at most 40 items and 8 KB). Core fields (summary, backstory, audience, values, avoid) wait for the owner; a change that only sets list items its test variable backs (hook: exampleHooks, catchphrases; title: exampleHooks, pillars; thumbnail: none) is saved at once as a new version authored by agent, and any other change waits for the owner."
       }
     }
   }

@@ -6,7 +6,7 @@ import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ListExperimentsQuerySchema, QueueExperimentBodySchema } from '@/lib/contracts/experiment-tests';
 import { checkPersonaScope, personaNotFound, personaRouteSession } from '@/lib/persona-route-auth';
-import { readJsonObject } from '@/lib/persona-memory-body';
+import { readJsonObject } from '@/lib/persona-request-body';
 import { listPersonaTests, queueTest, type QueueOutcome } from '@/lib/experiments/ab-tests-store';
 import { accountNotBound, testFailed, testInvalid } from '@/lib/experiments/ab-route-errors';
 

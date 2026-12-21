@@ -3,22 +3,18 @@ import type { PostEngineerClient } from './client.js';
 import {
   createUserPrompt,
   deleteUserPrompt,
-  getPromptPersonas,
   listPromptVersions,
   restorePromptVersion,
-  setPromptPersonas,
   updateUserPrompt,
 } from './client-prompt-library.js';
 import {
   PROMPT_KINDS,
-  PROMPT_PERSONA_LINK_LIMIT,
   PROMPT_VERSION_LIST_LIMITS,
   PROMPT_VERSION_MAX,
   PROMPT_VISIBILITIES,
   USER_PROMPT_LIMITS,
   USER_PROMPT_SLUG_PATTERN,
 } from './contracts/prompts.js';
-import { createRefResolvers } from './refs.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 export const SlugField = z
@@ -85,18 +81,6 @@ export const RestorePromptShape = {
   ),
 };
 
-export const PromptPersonasShape = { slug: SlugField };
-
-export const LinkPromptPersonasShape = {
-  slug: SlugField,
-  personas: z
-    .array(z.string().min(1))
-    .max(PROMPT_PERSONA_LINK_LIMIT)
-    .describe(
-      `Persona names or ids that use this prompt (at most ${PROMPT_PERSONA_LINK_LIMIT}). Replaces the current set; send an empty list to unlink every persona.`,
-    ),
-};
-
 function invalid(tool: string, action: string, message: string): McpToolResponse {
   return { content: [{ type: 'text', text: `Error in ${tool} · ${action}: ${message}` }], isError: true };
 }
@@ -146,31 +130,5 @@ export async function handleRestorePrompt(
     'restore',
     () => restorePromptVersion(client, args.slug, args.version, args.expectedCurrentVersion),
     (result) => (result.restored ? `Prompt restored as version ${result.prompt.version}` : 'Already the current text; nothing changed'),
-  );
-}
-
-export async function handlePromptPersonas(
-  client: PostEngineerClient,
-  args: z.infer<z.ZodObject<typeof PromptPersonasShape>>,
-): Promise<McpToolResponse> {
-  return handleLibraryCall('prompts', 'personas', () => getPromptPersonas(client, args.slug));
-}
-
-export async function handleLinkPromptPersonas(
-  client: PostEngineerClient,
-  args: z.infer<z.ZodObject<typeof LinkPromptPersonasShape>>,
-): Promise<McpToolResponse> {
-  const resolvers = createRefResolvers(client);
-  const personaIds: string[] = [];
-  for (const ref of args.personas) {
-    const outcome = await resolvers.persona(ref);
-    if (outcome.kind === 'response') return outcome.response;
-    if (!personaIds.includes(outcome.value.id)) personaIds.push(outcome.value.id);
-  }
-  return handleLibraryCall(
-    'prompts_write',
-    'link_personas',
-    () => setPromptPersonas(client, args.slug, personaIds),
-    'Prompt personas updated',
   );
 }

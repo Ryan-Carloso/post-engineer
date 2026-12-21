@@ -13,7 +13,7 @@ import { registerLibraryTools } from './intent-library.js';
 import { registerScriptTools } from './intent-scripts.js';
 import { registerPersonaMediaTools, registerPersonaTools } from './intent-personas.js';
 import { registerPersonaPersonalityTools } from './intent-persona-personality.js';
-import { registerPersonaMemoryTools } from './intent-persona-memory.js';
+import { registerPersonaSkillsTools } from './intent-persona-skills.js';
 import { registerToolConfigTools } from './intent-tool-config.js';
 import { registerLiveTools } from './intent-live.js';
 import { parseHttpTransportOptions, serveHttpTransport } from './http-transport.js';
@@ -105,7 +105,7 @@ export function createPostEngineerMcpServer(
   registerPersonaTools(server, apiClient, recipeSession, remote);
   registerPersonaMediaTools(server, apiClient);
   registerPersonaPersonalityTools(server, apiClient);
-  registerPersonaMemoryTools(server, apiClient);
+  registerPersonaSkillsTools(server, apiClient);
   registerAccountTools(server, apiClient, recipeSession);
   registerToolConfigTools(server, apiClient);
   registerLiveTools(server, apiClient);

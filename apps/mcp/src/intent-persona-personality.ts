@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { actionDescription, movedTo, registerActionTool } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
 import { getPersonaPersonality, listPersonaPersonalityVersions, proposePersonaPersonalityChange, setPersonaPersonality } from './client-persona-personality.js';
+import { getPersonaContext } from './client-persona-context.js';
 import {
   PERSONA_PERSONALITY_REASON_MAX_LENGTH,
   PERSONA_PERSONALITY_VERSIONS_MAX_LIMIT,
@@ -19,11 +20,12 @@ const MarkdownField = z
     message: `at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes`,
   })
   .describe(
-    `Personality markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality", ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); lists use "- item" bullets. Title-only clears.`,
+    `Personality markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality", ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes, Learnings); lists use "- item" bullets. Title-only clears.`,
   );
 
 const PERSONALITY_READ_SPECS = {
   get: personaRefShape({}),
+  context: personaRefShape({}),
   history: personaRefShape({
     limit: z.number().int().min(1).max(PERSONA_PERSONALITY_VERSIONS_MAX_LIMIT).optional().describe('Page size.'),
     before: z.number().int().min(2).optional().describe('Previous nextBefore.'),
@@ -43,6 +45,10 @@ const PERSONALITY_WRITE_SPECS = {
 
 async function handleGetPersonality(client: PostEngineerClient, args: { personaId: string }): Promise<McpToolResponse> {
   return handleLibraryCall('persona_personality', 'get', async () => getPersonaPersonality(client, args.personaId));
+}
+
+async function handlePersonalityContext(client: PostEngineerClient, args: { personaId: string }): Promise<McpToolResponse> {
+  return handleLibraryCall('persona_personality', 'context', async () => getPersonaContext(client, args.personaId));
 }
 
 async function handlePersonalityHistory(client: PostEngineerClient, args: { personaId: string; limit?: number; before?: number }): Promise<McpToolResponse> {
@@ -66,13 +72,14 @@ export function registerPersonaPersonalityTools(server: McpServer, client: PostE
     server,
     'persona_personality',
     actionDescription(
-      "Who a persona is, read-only. get: { personalityMarkdown, personalityUpdatedAt }; markdown has # Personality then ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes), lists as bullets. Read it before writing for the persona, and follow it. history: past versions, each with markdown. To write, use persona_personality_write.",
+      "Who a persona is, read-only. get: { personalityMarkdown, personalityUpdatedAt }; markdown has # Personality then ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes, Learnings), lists as bullets. context: the same personalityMarkdown plus the persona name and the 10 most recent posts with views, likes, comments, thumbnail tags, caption and lift — call it first before you write a script, caption or prompt for the persona, follow what worked and do not repeat a topic. history: past versions, each with markdown. To write, use persona_personality_write.",
       PERSONALITY_READ_SPECS,
     ),
     PERSONALITY_READ_SPECS,
     titled(READ_ONLY_LOCAL, 'Read the persona personality'),
     {
       get: (args) => withPersona(client, args, (resolved) => handleGetPersonality(client, resolved)),
+      context: (args) => withPersona(client, args, (resolved) => handlePersonalityContext(client, resolved)),
       history: (args) => withPersona(client, args, (resolved) => handlePersonalityHistory(client, resolved)),
     },
     { movedActions: movedTo('persona_personality_write', PERSONALITY_WRITE_SPECS) },

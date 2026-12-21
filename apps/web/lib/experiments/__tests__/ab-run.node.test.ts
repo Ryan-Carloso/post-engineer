@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fakeSupabase, hasOp, opArgs, type FakeCall, type FakeResult } from '@/app/api/persona/__tests__/fake-supabase';
 import { ExperimentResultSchema } from '@/lib/contracts/experiment-tests';
 import { evaluateUserExperiments } from '../ab-run';
 
 vi.mock('server-only', () => ({}));
+const store = vi.hoisted(() => ({
+  writePersonalityTestSummary: vi.fn(async () => 'key'),
+  appendPersonaLearning: vi.fn(async () => ({ kind: 'recorded', consolidationVersion: null, version: 1 })),
+}));
+vi.mock('@/lib/persona-personality-store', () => store);
 
 const USER = 'user-1';
 const DEADLINE = new Date('2027-01-01T00:00:00Z');
@@ -60,13 +65,11 @@ interface Setup {
   posts?: FakeResult;
   testMetrics?: FakeResult;
   finished?: boolean;
-  memories?: FakeResult;
 }
 
 function setup(options: Setup = {}) {
   const { client, calls } = fakeSupabase((call: FakeCall) => {
     if (call.table === 'experiments') return options.tests ?? { data: [TEST_ROW] };
-    if (call.table === 'persona_memories') return options.memories ?? { data: [], count: 0 };
     if (call.table === 'scheduled_posts') return options.posts ?? { data: POSTS };
     if (call.table === 'post_metrics' && hasOp(call, 'limit')) return { data: BASELINE_METRICS };
     return options.testMetrics ?? { data: TEST_METRICS };
@@ -75,6 +78,12 @@ function setup(options: Setup = {}) {
   const supabase = Object.assign(client, { rpc }) as unknown as SupabaseClient;
   return { supabase, calls, rpc, logger: { error: vi.fn(), warn: vi.fn() } };
 }
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  store.writePersonalityTestSummary.mockResolvedValue('key');
+  store.appendPersonaLearning.mockResolvedValue({ kind: 'recorded', consolidationVersion: null, version: 1 });
+});
 
 describe('evaluateUserExperiments', () => {
   it('finishes a test whose arms reached the target with the result of the comparison', async () => {
@@ -110,27 +119,28 @@ describe('evaluateUserExperiments', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('records the finished result in the persona memory', async () => {
-    const { supabase, logger, calls } = setup();
+  it('records the finished result in the persona Learnings section', async () => {
+    const { supabase, logger } = setup();
     await evaluateUserExperiments(supabase, USER, logger, DEADLINE);
-    const insert = calls.find((call) => call.table === 'persona_memories' && hasOp(call, 'insert'));
-    expect(opArgs(insert ?? { table: '', ops: [] }, 'insert')[0]?.[0]).toMatchObject({
-      persona_id: 'persona-1',
-      kind: 'learning',
-      source: 'experiment:exp-1',
-    });
+    expect(store.appendPersonaLearning).toHaveBeenCalledWith(expect.objectContaining({
+      userId: USER,
+      personaId: 'persona-1',
+      pinned: true,
+      dedupeKey: 'A/B test exp-1',
+    }));
   });
 
-  it('keeps the test finished when recording it in the memory fails', async () => {
-    const { supabase, logger } = setup({ memories: { error: { code: '500', message: 'down' } } });
+  it('keeps the test finished when recording it in Learnings fails', async () => {
+    store.appendPersonaLearning.mockRejectedValueOnce(new Error('conflict'));
+    const { supabase, logger } = setup();
     await expect(evaluateUserExperiments(supabase, USER, logger, DEADLINE)).resolves.toEqual({ running: 1, finished: 1, errors: 0, deferred: 0 });
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('persona memory failed'), expect.any(Error), expect.objectContaining({ experimentId: 'exp-1' }));
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('persona learnings failed'), expect.any(Error), expect.objectContaining({ experimentId: 'exp-1' }));
   });
 
   it('records nothing when another run already finished the test', async () => {
-    const { supabase, logger, calls } = setup({ finished: false });
+    const { supabase, logger } = setup({ finished: false });
     await evaluateUserExperiments(supabase, USER, logger, DEADLINE);
-    expect(calls.some((call) => call.table === 'persona_memories')).toBe(false);
+    expect(store.appendPersonaLearning).not.toHaveBeenCalled();
   });
 
   it('leaves a test running while an arm still lacks measured posts', async () => {

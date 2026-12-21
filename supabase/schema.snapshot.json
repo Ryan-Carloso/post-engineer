@@ -1302,6 +1302,70 @@
                 "video_uploads_detected_content_type_check": "CHECK (((detected_content_type IS NULL) OR (detected_content_type = ANY (ARRAY['video/mp4'::text, 'video/quicktime'::text, 'image/jpeg'::text, 'image/png'::text]))))"
             }
         },
+        "persona_skills": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "slug",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "name",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "description",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_skills_name_check": "CHECK (((char_length(name) >= 1) AND (char_length(name) <= 120)))",
+                "persona_skills_slug_check": "CHECK ((slug ~ '^[a-z0-9][a-z0-9-]{0,63}$'::text))",
+                "persona_skills_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES user_profiles(id) ON DELETE CASCADE",
+                "persona_skills_version_check": "CHECK ((version > 0))",
+                "persona_skills_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "persona_skills_persona_slug_key": "UNIQUE (persona_id, slug)",
+                "persona_skills_description_check": "CHECK (((char_length(description) >= 1) AND (char_length(description) <= 500)))"
+            }
+        },
         "publish_ledger": {
             "rls": true,
             "columns": [
@@ -1383,36 +1447,6 @@
             "constraints": {
                 "publish_ledger_pkey": "PRIMARY KEY (key)",
                 "publish_ledger_status_check": "CHECK ((status = ANY (ARRAY['in_progress'::text, 'published'::text, 'failed'::text, 'unknown'::text])))"
-            }
-        },
-        "persona_prompts": {
-            "rls": true,
-            "columns": [
-                {
-                    "name": "persona_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "prompt_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "created_at",
-                    "type": "timestamp with time zone",
-                    "default": "now()",
-                    "notNull": true
-                }
-            ],
-            "policies": {
-            },
-            "constraints": {
-                "persona_prompts_pkey": "PRIMARY KEY (persona_id, prompt_id)",
-                "persona_prompts_prompt_id_fkey": "FOREIGN KEY (prompt_id) REFERENCES user_prompts(id) ON DELETE CASCADE",
-                "persona_prompts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
             }
         },
         "prompt_versions": {
@@ -1873,74 +1907,6 @@
             "constraints": {
                 "engine_heartbeat_pkey": "PRIMARY KEY (id)",
                 "engine_heartbeat_id_check": "CHECK ((id = 1))"
-            }
-        },
-        "persona_memories": {
-            "rls": true,
-            "columns": [
-                {
-                    "name": "id",
-                    "type": "uuid",
-                    "default": "gen_random_uuid()",
-                    "notNull": true
-                },
-                {
-                    "name": "persona_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "user_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "kind",
-                    "type": "text",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "content",
-                    "type": "text",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "source",
-                    "type": "text",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "pinned",
-                    "type": "boolean",
-                    "default": "false",
-                    "notNull": true
-                },
-                {
-                    "name": "created_at",
-                    "type": "timestamp with time zone",
-                    "default": "now()",
-                    "notNull": true
-                },
-                {
-                    "name": "updated_at",
-                    "type": "timestamp with time zone",
-                    "default": "now()",
-                    "notNull": true
-                }
-            ],
-            "policies": {
-            },
-            "constraints": {
-                "persona_memories_pkey": "PRIMARY KEY (id)",
-                "persona_memories_kind_check": "CHECK ((kind = ANY (ARRAY['learning'::text, 'decision'::text, 'note'::text])))",
-                "persona_memories_source_check": "CHECK (((char_length(source) >= 1) AND (char_length(source) <= 60)))",
-                "persona_memories_content_check": "CHECK (((char_length(content) >= 1) AND (char_length(content) <= 1000)))",
-                "persona_memories_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
             }
         },
         "scheduler_leases": {
@@ -2560,6 +2526,64 @@
                 "rate_limit_counters_pkey": "PRIMARY KEY (key)"
             }
         },
+        "persona_skill_import": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "slug",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "name",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "description",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "body",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_skill_import_pkey": "PRIMARY KEY (persona_id, slug)"
+            }
+        },
         "test_deploy_supabase": {
             "rls": true,
             "columns": [
@@ -2755,6 +2779,52 @@
                 "persona_pipeline_items_pipeline_id_fkey": "FOREIGN KEY (pipeline_id, persona_id, user_id) REFERENCES persona_pipelines(id, persona_id, user_id) ON DELETE CASCADE",
                 "persona_pipeline_items_output_object_check": "CHECK (((output IS NULL) OR (jsonb_typeof(output) = 'object'::text)))",
                 "persona_pipeline_items_parent_item_id_fkey": "FOREIGN KEY (parent_item_id, persona_id, user_id) REFERENCES persona_pipeline_items(id, persona_id, user_id) ON DELETE SET NULL (parent_item_id)"
+            }
+        },
+        "persona_learning_import": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "content",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "pinned",
+                    "type": "boolean",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_learning_import_pkey": "PRIMARY KEY (id)"
             }
         },
         "mcp_oauth_refresh_tokens": {

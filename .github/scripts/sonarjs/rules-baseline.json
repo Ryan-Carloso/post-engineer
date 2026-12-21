@@ -142,9 +142,6 @@
   "apps/web/app/recipes/components/my-prompts-section.tsx": {
     "sonarjs/no-nested-conditional": 3
   },
-  "apps/web/app/recipes/components/prompt-personas-section.tsx": {
-    "sonarjs/no-nested-conditional": 2
-  },
   "apps/web/app/recipes/components/prompt-version-history.tsx": {
     "sonarjs/no-nested-conditional": 1
   },

@@ -130,7 +130,7 @@ describe('the registered surface', () => {
         ['prompts', 'update', 'prompts_write'],
         ['scripts', 'release', 'scripts_write'],
         ['pipeline_posts', 'claim', 'pipeline_posts_write'],
-        ['persona_memory', 'add', 'persona_memory_write'],
+        ['persona_skills', 'create', 'persona_skills_write'],
         ['persona_personality', 'set', 'persona_personality_write'],
         ['tool_config', 'save', 'tool_config_write'],
       ] as const) {

@@ -35,10 +35,10 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'personas', actions: ['list', 'get', 'get_pipeline'], descKey: 'apiKeys.toolDescPersonas', Icon: SparklesIcon },
   { id: 'personas_write', actions: ['create', 'update', 'delete', 'set_pipeline'], descKey: 'apiKeys.toolDescPersonasWrite', Icon: SparklesIcon },
   { id: 'persona_media', actions: ['get_card', 'render_prompt'], descKey: 'apiKeys.toolDescPersonaMedia', Icon: ImageIcon },
-  { id: 'persona_personality', actions: ['get', 'history'], descKey: 'apiKeys.toolDescPersonaPersonality', Icon: SparklesIcon },
+  { id: 'persona_personality', actions: ['get', 'context', 'history'], descKey: 'apiKeys.toolDescPersonaPersonality', Icon: SparklesIcon },
   { id: 'persona_personality_write', actions: ['set', 'propose'], descKey: 'apiKeys.toolDescPersonaPersonalityWrite', Icon: SparklesIcon },
-  { id: 'persona_memory', actions: ['context', 'list'], descKey: 'apiKeys.toolDescPersonaMemory', Icon: SparklesIcon },
-  { id: 'persona_memory_write', actions: ['add', 'update', 'delete'], descKey: 'apiKeys.toolDescPersonaMemoryWrite', Icon: SparklesIcon },
+  { id: 'persona_skills', actions: ['list', 'get'], descKey: 'apiKeys.toolDescPersonaSkills', Icon: SparklesIcon },
+  { id: 'persona_skills_write', actions: ['create', 'update'], descKey: 'apiKeys.toolDescPersonaSkillsWrite', Icon: SparklesIcon },
   { id: 'accounts', actions: ['list', 'get_persona_publishing', 'list_boards'], descKey: 'apiKeys.toolDescAccounts', Icon: AccountsIcon },
   { id: 'accounts_write', actions: ['connect', 'disconnect', 'set_persona_publishing'], descKey: 'apiKeys.toolDescAccountsWrite', Icon: AccountsIcon },
   { id: 'tool_config', actions: ['get'], descKey: 'apiKeys.toolDescToolConfig', Icon: KeyIcon },
@@ -51,8 +51,8 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'scripts_write', actions: ['create', 'next', 'release'], descKey: 'apiKeys.toolDescScriptsWrite', Icon: ComposeIcon },
   { id: 'experiments', actions: ['results', 'tests'], descKey: 'apiKeys.toolDescExperiments', Icon: ComposeIcon },
   { id: 'experiments_write', actions: ['queue', 'next_variant', 'stop'], descKey: 'apiKeys.toolDescExperimentsWrite', Icon: ComposeIcon },
-  { id: 'prompts', actions: ['list', 'get', 'versions', 'personas'], descKey: 'apiKeys.toolDescPrompts', Icon: GlobeIcon },
-  { id: 'prompts_write', actions: ['create', 'update', 'delete', 'restore', 'link_personas'], descKey: 'apiKeys.toolDescPromptsWrite', Icon: GlobeIcon },
+  { id: 'prompts', actions: ['list', 'get', 'versions'], descKey: 'apiKeys.toolDescPrompts', Icon: GlobeIcon },
+  { id: 'prompts_write', actions: ['create', 'update', 'delete', 'restore'], descKey: 'apiKeys.toolDescPromptsWrite', Icon: GlobeIcon },
   { id: 'pipeline_posts', actions: ['queue'], descKey: 'apiKeys.toolDescPipelinePosts', Icon: ComposeIcon },
   { id: 'pipeline_posts_write', actions: ['enqueue', 'claim', 'submit'], descKey: 'apiKeys.toolDescPipelinePostsWrite', Icon: ComposeIcon },
   { id: 'live', actions: ['get'], descKey: 'apiKeys.toolDescLive', Icon: GlobeIcon },
@@ -83,8 +83,9 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
   const helpHref = whatsappUrl(t('apiKeys.docsHelpMessage'));
   const selectedAgent = MCP_AGENT_OPTIONS.find((option) => option.id === agentSetup);
   const setup = selectedAgent?.setup;
-  const promptText =
-    setup?.kind === 'local' ? buildAgentSetupPrompt(locale, setup.promptId) : setup === undefined ? buildInstallPrompt(locale) : '';
+  let promptText = '';
+  if (setup?.kind === 'local') promptText = buildAgentSetupPrompt(locale, setup.promptId);
+  else if (setup === undefined) promptText = buildInstallPrompt(locale);
   const promptTitleKey: TranslationKey = setup === undefined ? 'apiKeys.installPromptTitle' : 'apiKeys.agentSetupPromptTitle';
 
   return (

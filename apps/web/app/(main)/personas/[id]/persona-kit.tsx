@@ -12,7 +12,7 @@ import PersonaAvatar from '@/components/persona-avatar';
 import { Card } from '@/components/ui/card';
 import { PersonaFormSync } from '../../persona/persona-form-sync';
 import { RouteLoading } from '@/components/ui/route-loading';
-import { PersonaPersonalitySection, PersonaIdentityCardSection, PersonaMemorySection } from '../../persona/persona-sections';
+import { PersonaPersonalitySection, PersonaIdentityCardSection } from '../../persona/persona-sections';
 import { PersonaPreferencesSection } from '../../persona/persona-preferences-section';
 import { PersonaPublishingAccountsSection } from '../../persona/persona-publishing-accounts-section';
 import { PersonaPipelineEditor } from '../../persona/pipeline/persona-pipeline-editor';
@@ -26,11 +26,11 @@ import {
 } from '../../persona/persona-form-parts';
 import { MetricsDashboard } from '../../metrics/metrics-dashboard';
 import { ScriptsList } from '../../posts/scripts/scripts-list';
-import PersonaPromptsSection from './persona-prompts-section';
+import PersonaSkillsSection from './persona-skills-section';
 
 const KIT_CARDS: readonly { step: PersonaKitStep; titleKey: TranslationKey; descriptionKey: TranslationKey }[] = [
   { step: 'pipeline', titleKey: 'personaKit.stepPipeline', descriptionKey: 'personaKit.descPipeline' },
-  { step: 'prompts', titleKey: 'personaKit.stepPrompts', descriptionKey: 'personaKit.descPrompts' },
+  { step: 'skills', titleKey: 'personaKit.stepSkills', descriptionKey: 'personaKit.descSkills' },
   { step: 'contas', titleKey: 'personaKit.stepContas', descriptionKey: 'personaKit.descContas' },
   { step: 'resultados', titleKey: 'personaKit.stepResultados', descriptionKey: 'personaKit.descResultados' },
   { step: 'identidade', titleKey: 'personaKit.stepIdentidade', descriptionKey: 'personaKit.descIdentidade' },
@@ -98,7 +98,7 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
 
 function PersonaKitArea({ personaId, step }: { personaId: string; step: PersonaKitStep }) {
   if (step === 'pipeline') return <PersonaPipelineEditor personaId={personaId} />;
-  if (step === 'prompts') return <PersonaPromptsSection key={personaId} personaId={personaId} />;
+  if (step === 'skills') return <PersonaSkillsSection key={personaId} personaId={personaId} />;
   if (step === 'personalidade') return <PersonaPersonalitySection key={personaId} personaId={personaId} />;
   if (step === 'roteiros') return <ScriptsList key={personaId} personaId={personaId} />;
   if (step === 'resultados') return <MetricsDashboard key={personaId} personaId={personaId} />;
@@ -110,7 +110,6 @@ function PersonaKitArea({ personaId, step }: { personaId: string; step: PersonaK
           <PersonaAvatarSection />
         </Card>
         <PersonaIdentityCardSection personaId={personaId} />
-        <PersonaMemorySection key={`memory-${personaId}`} personaId={personaId} />
         <PersonaPreferencesSection />
       </div>
       <div hidden={step !== 'contas'}>

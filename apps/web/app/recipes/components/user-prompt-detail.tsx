@@ -8,7 +8,6 @@ import { fetchPrompt, promptFailureKey } from '@/lib/user-prompts-client';
 import { userPromptDetailKey } from '@/lib/use-user-prompts';
 import { legacyPromptKind } from '@/lib/contracts/prompts';
 import CopyPromptBlock from '../copy-prompt-block';
-import PromptPersonasSection from './prompt-personas-section';
 import PromptVersionHistory from './prompt-version-history';
 import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
 import { PromptSourceBadge } from './prompt-source-badge';
@@ -72,7 +71,6 @@ export default function UserPromptDetail({ slug }: { slug: string }): React.Reac
         <p className="mt-4 max-w-2xl text-sm text-muted-text">{t('userPrompts.communityHint')}</p>
       ) : null}
       <CopyPromptBlock prompt={prompt.prompt} />
-      {prompt.source === 'own' ? <PromptPersonasSection slug={prompt.slug} /> : null}
       {prompt.source === 'own' ? (
         <PromptVersionHistory
           slug={prompt.slug}

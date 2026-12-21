@@ -247,18 +247,6 @@
       "action": "restore"
     }
   ],
-  "GET /api/prompts/[slug]/personas": [
-    {
-      "tool": "prompts",
-      "action": "personas"
-    }
-  ],
-  "PUT /api/prompts/[slug]/personas": [
-    {
-      "tool": "prompts_write",
-      "action": "link_personas"
-    }
-  ],
   "GET /api/experiments": [
     {
       "tool": "experiments",
@@ -297,32 +285,32 @@
   ],
   "GET /api/persona/context": [
     {
-      "tool": "persona_memory",
+      "tool": "persona_personality",
       "action": "context"
     }
   ],
-  "GET /api/persona/memory": [
+  "GET /api/persona/skills": [
     {
-      "tool": "persona_memory",
+      "tool": "persona_skills",
       "action": "list"
     }
   ],
-  "POST /api/persona/memory": [
+  "POST /api/persona/skills": [
     {
-      "tool": "persona_memory_write",
-      "action": "add"
+      "tool": "persona_skills_write",
+      "action": "create"
     }
   ],
-  "PATCH /api/persona/memory/[id]": [
+  "GET /api/persona/skills/[slug]": [
     {
-      "tool": "persona_memory_write",
+      "tool": "persona_skills",
+      "action": "get"
+    }
+  ],
+  "PATCH /api/persona/skills/[slug]": [
+    {
+      "tool": "persona_skills_write",
       "action": "update"
-    }
-  ],
-  "DELETE /api/persona/memory/[id]": [
-    {
-      "tool": "persona_memory_write",
-      "action": "delete"
     }
   ],
   "GET /api/persona/pipeline": [

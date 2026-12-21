@@ -243,8 +243,8 @@ describe('POST /mcp', () => {
     expect(toolActions(listResult.result ?? {}, 'scripts')).toEqual(['list', 'get']);
     expect(toolActions(listResult.result ?? {}, 'scripts_write')).toEqual(['create', 'next', 'release']);
     expect(toolActions(listResult.result ?? {}, 'persona_media')).toEqual(['get_card', 'render_prompt']);
-    expect(toolActions(listResult.result ?? {}, 'persona_memory')).toEqual(['context', 'list']);
-    expect(toolActions(listResult.result ?? {}, 'persona_memory_write')).toEqual(['add', 'update', 'delete']);
+    expect(toolActions(listResult.result ?? {}, 'persona_skills')).toEqual(['list', 'get']);
+    expect(toolActions(listResult.result ?? {}, 'persona_skills_write')).toEqual(['create', 'update']);
     expect(toolActions(listResult.result ?? {}, 'publish_video')).not.toContain('from_file');
   });
 

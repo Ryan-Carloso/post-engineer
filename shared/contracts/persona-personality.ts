@@ -23,6 +23,9 @@ import {
   PERSONA_PERSONALITY_VERSION,
   PERSONA_PERSONALITY_VERSIONS_MAX_LIMIT,
   PERSONALITY_MARKDOWN_MAX_BYTES,
+  PERSONA_LEARNINGS_MAX_BYTES,
+  PERSONA_LEARNINGS_MAX_ITEMS,
+  PERSONA_LEARNING_ITEM_MAX_LENGTH,
   PERSONA_PERSONALITY_LAYERS,
   type PersonaPersonalityLayer,
 } from './persona-personality-limits.js';
@@ -55,6 +58,21 @@ const bibleItem = z
 
 const bibleList = z.array(bibleItem).min(1).max(PERSONA_PERSONALITY_LIST_MAX_ITEMS);
 
+const learningItem = z
+  .string()
+  .trim()
+  .min(1)
+  .max(PERSONA_LEARNING_ITEM_MAX_LENGTH)
+  .refine((value) => !hasControlCharacter(value, false), { message: 'must be a single line without control characters' });
+
+const learningsList = z
+  .array(learningItem)
+  .min(1)
+  .max(PERSONA_LEARNINGS_MAX_ITEMS)
+  .refine((items) => new TextEncoder().encode(items.join('\n')).length <= PERSONA_LEARNINGS_MAX_BYTES, {
+    message: `at most ${PERSONA_LEARNINGS_MAX_BYTES} bytes`,
+  });
+
 export const PersonaPersonalitySchema = z.strictObject({
   version: z.literal(PERSONA_PERSONALITY_VERSION),
   summary: bibleText.optional(),
@@ -67,6 +85,7 @@ export const PersonaPersonalitySchema = z.strictObject({
   avoid: bibleList.optional(),
   pillars: bibleList.optional(),
   exampleHooks: bibleList.optional(),
+  learnings: learningsList.optional(),
 });
 
 export type PersonaPersonality = z.infer<typeof PersonaPersonalitySchema>;
@@ -77,8 +96,14 @@ function issuePath(root: string, path: ReadonlyArray<PropertyKey>): string {
   return [root, ...path.map(String)].join('.');
 }
 
+function withoutLearnings(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const { learnings: _learnings, ...fields } = value as Record<string, unknown>;
+  return fields;
+}
+
 export function parsePersonaPersonalityValue(value: unknown, root = 'bible'): ParsedBibleInput {
-  const json = JSON.stringify(value);
+  const json = JSON.stringify(withoutLearnings(value));
   if (json !== undefined && new TextEncoder().encode(json).length > PERSONA_PERSONALITY_MAX_BYTES) {
     return { ok: false, error: `${root}: at most ${PERSONA_PERSONALITY_MAX_BYTES} bytes` };
   }
@@ -190,15 +215,17 @@ export const listPersonaPersonalityVersions = defineEndpoint({
   response: ListPersonaPersonalityVersionsResponseSchema,
 });
 
-const PERSONA_PERSONALITY_FIELDS = [...PERSONA_PERSONALITY_TEXT_FIELDS, ...PERSONA_PERSONALITY_LIST_FIELDS] as const;
+const PERSONA_PERSONALITY_FIELDS = [...PERSONA_PERSONALITY_TEXT_FIELDS, ...PERSONA_PERSONALITY_LIST_FIELDS, 'learnings'] as const;
 
 export type PersonaPersonalityField = (typeof PERSONA_PERSONALITY_FIELDS)[number];
 
 const textChange = bibleText.nullable().optional();
 const listChange = bibleList.nullable().optional();
+const learningsChange = learningsList.nullable().optional();
 const changesShape = {
   summary: textChange, backstory: textChange, audience: textChange, tone: textChange, notes: textChange,
   values: listChange, catchphrases: listChange, avoid: listChange, pillars: listChange, exampleHooks: listChange,
+  learnings: learningsChange,
 };
 export const PersonaPersonalityChangesSchema = z
   .strictObject(changesShape)
