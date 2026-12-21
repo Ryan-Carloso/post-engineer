@@ -7,22 +7,20 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { ERROR_CODES, errorMessage, type ErrorCode } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
-import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 
 export interface BlogSelectionBlogsConfig<Blog> {
   route: string;
-  rateLimit: Parameters<typeof applyRateLimit>[1];
   expiredCode: ErrorCode;
   logTag: string;
   readBlogs: (supabase: SupabaseClient<Database>, state: string, userId: string) => Promise<Blog[] | null>;
   mapBlog: (blog: Blog) => Record<string, unknown>;
 }
 
-export function createBlogSelectionBlogsGet<Blog>(config: BlogSelectionBlogsConfig<Blog>) {
+export function createBlogSelectionBlogsHandler<Blog>(config: BlogSelectionBlogsConfig<Blog>, rateLimit: Parameters<typeof applyRateLimit>[1]) {
   async function getHandler(request: NextRequest) {
-    const limited = await applyRateLimit(request, config.rateLimit);
+    const limited = await applyRateLimit(request, rateLimit);
     if (limited) return limited;
 
     const { auth, error: authError } = await requireSupabaseSession(request);
@@ -58,11 +56,18 @@ export function createBlogSelectionBlogsGet<Blog>(config: BlogSelectionBlogsConf
     }
   }
 
-  return withApiErrorReporting(config.route, getHandler, { getUserId: resolveReportingUserId });
+  return getHandler;
 }
 
-export function blogSelectionError(route: string, status: number, code: ErrorCode): NextResponse {
-  return apiErrorResponse(status, errorMessage(code), {
+export function blogSelectionExpired(route: string, code: ErrorCode): NextResponse {
+  return apiErrorResponse(410, errorMessage(code), {
+    route,
+    code,
+  });
+}
+
+export function blogSelectionNotAvailable(route: string, code: ErrorCode): NextResponse {
+  return apiErrorResponse(404, errorMessage(code), {
     route,
     code,
   });

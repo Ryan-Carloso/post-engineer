@@ -1,11 +1,13 @@
 import { RATE_LIMITS } from '@/lib/rate-limit';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { readBloggerPendingBlogs } from '@/lib/blogger-pending';
-import { createBlogSelectionBlogsGet } from '@/lib/blog-selection-blogs-route';
+import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { createBlogSelectionBlogsHandler } from '@/lib/blog-selection-blogs-route';
 
-export const GET = createBlogSelectionBlogsGet({
-  route: 'GET /api/blogger-connect/blogs',
-  rateLimit: RATE_LIMITS.bloggerBlogs,
+const ROUTE = 'GET /api/blogger-connect/blogs';
+
+const getHandler = createBlogSelectionBlogsHandler({
+  route: ROUTE,
   expiredCode: ERROR_CODES.BLOGGER_BLOG_SELECTION_EXPIRED,
   logTag: '[blogger-connect/blogs] failed',
   readBlogs: readBloggerPendingBlogs,
@@ -16,4 +18,6 @@ export const GET = createBlogSelectionBlogsGet({
     customDomain: blog.customDomain,
     profilePictureUrl: blog.avatarUrl,
   }),
-});
+}, RATE_LIMITS.bloggerBlogs);
+
+export const GET = withApiErrorReporting(ROUTE, getHandler, { getUserId: resolveReportingUserId });

@@ -7,7 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { blogSelectionError, parseBlogSelectionBody } from '@/lib/blog-selection-blogs-route';
+import { blogSelectionExpired, blogSelectionNotAvailable, parseBlogSelectionBody } from '@/lib/blog-selection-blogs-route';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import {
   claimTumblrPendingState,
@@ -32,11 +32,11 @@ const selectSchema = z
   .strict();
 
 function selectionExpired(): NextResponse {
-  return blogSelectionError(ROUTE, 410, ERROR_CODES.TUMBLR_BLOG_SELECTION_EXPIRED);
+  return blogSelectionExpired(ROUTE, ERROR_CODES.TUMBLR_BLOG_SELECTION_EXPIRED);
 }
 
 function blogNotAvailable(): NextResponse {
-  return blogSelectionError(ROUTE, 404, ERROR_CODES.TUMBLR_BLOG_NOT_AVAILABLE);
+  return blogSelectionNotAvailable(ROUTE, ERROR_CODES.TUMBLR_BLOG_NOT_AVAILABLE);
 }
 
 async function parsedSelection(request: NextRequest): Promise<{ state: string; blogIdentifier: string } | NextResponse> {

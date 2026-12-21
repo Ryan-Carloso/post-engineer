@@ -144,7 +144,11 @@ export type TumblrErrorCode =
   | 'invalid_client'
   | 'rate_limited'
   | 'content_rejected'
-  | 'publish_unknown';
+  | 'publish_unknown'
+  | 'transient'
+  | 'api_error'
+  | 'redirect_blocked'
+  | 'token_error';
 
 export type BloggerErrorCode =
   | 'unauthorized'

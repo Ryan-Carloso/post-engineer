@@ -62,6 +62,7 @@ function baseDeps(
       instagram: vi.fn(async () => ({ accessToken: 'ig', expiresInSeconds: 100 })),
       threads: vi.fn(async () => ({ accessToken: 'th', expiresInSeconds: 100 })),
       tumblr: refresher,
+      blogger: vi.fn(async () => ({ accessToken: 'bl', expiresInSeconds: 100 })),
     },
     isUnauthorized: isUnauthorizedError,
     reportBroken,
@@ -231,6 +232,7 @@ describe('token refresh single-flight lease', () => {
         instagram: vi.fn(async () => ({ accessToken: 'ig', expiresInSeconds: 100 })),
         threads: vi.fn(async () => ({ accessToken: 'th', expiresInSeconds: 100 })),
         tumblr: refresher,
+        blogger: vi.fn(async () => ({ accessToken: 'bl', expiresInSeconds: 100 })),
       },
       isUnauthorized: isUnauthorizedError,
       reportBroken: vi.fn(async () => undefined),
@@ -282,6 +284,7 @@ describe('token refresh single-flight lease', () => {
         tumblr: vi.fn(async () => {
           throw error;
         }),
+        blogger: vi.fn(async () => ({ accessToken: 'bl', expiresInSeconds: 100 })),
       },
       isUnauthorized: isUnauthorizedError,
       reportBroken,
@@ -311,6 +314,7 @@ describe('token refresh single-flight lease', () => {
         instagram: vi.fn(async () => ({ accessToken: 'ig', expiresInSeconds: 100 })),
         threads: vi.fn(async () => ({ accessToken: 'th', expiresInSeconds: 100 })),
         tumblr: vi.fn(async () => ({ accessToken: 'new', refreshToken: 'r2', expiresInSeconds: 2_520 })),
+        blogger: vi.fn(async () => ({ accessToken: 'bl', expiresInSeconds: 100 })),
       },
       isUnauthorized: isUnauthorizedError,
       reportBroken: vi.fn(async () => undefined),
