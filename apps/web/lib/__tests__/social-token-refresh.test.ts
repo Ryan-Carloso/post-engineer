@@ -33,6 +33,7 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
   const listExpiring = vi.fn(
     async (
       providers: readonly string[],
+      _floor: Date,
       _before: Date,
       limit: number,
       onlyId?: string,
@@ -74,16 +75,19 @@ describe('refreshExpiringSocialTokens', () => {
     expect(TOKEN_REFRESH_PROVIDERS).toEqual(['instagram', 'threads', 'tumblr']);
     expect(listExpiring).toHaveBeenCalledWith(
       ['instagram'],
+      new Date(NOW.getTime() - TOKEN_REFRESH_WINDOW_MS),
       new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
     expect(listExpiring).toHaveBeenCalledWith(
       ['threads'],
+      new Date(NOW.getTime() - TOKEN_REFRESH_WINDOW_MS),
       new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
     expect(listExpiring).toHaveBeenCalledWith(
       ['tumblr'],
+      new Date(NOW.getTime() - TOKEN_REFRESH_WINDOW_MS),
       new Date(NOW.getTime() + TUMBLR_TOKEN_REFRESH_WINDOW_MS),
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
@@ -239,6 +243,7 @@ describe('refreshTokenIfNeededWith', () => {
     expect(await refreshTokenIfNeededWith(deps, 'row-9')).toBe('not_due');
     expect(listExpiring).toHaveBeenCalledWith(
       TOKEN_REFRESH_PROVIDERS,
+      new Date(NOW.getTime() - TOKEN_REFRESH_WINDOW_MS),
       new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
       1,
       'row-9',

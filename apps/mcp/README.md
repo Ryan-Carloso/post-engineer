@@ -11,7 +11,7 @@ Post Engineer is open source under the Apache License, Version 2.0 (see
 
 - Create an account and log in.
 - Group publishing accounts into personas (a name, an optional photo and an identity card).
-- Connect YouTube / Instagram / LinkedIn / Threads / Facebook Pages / Bluesky / 3Speak / Rumble / Fanvue / Pinterest / Telegram / Tumblr accounts. Tumblr connects one blog per account: after authorizing, choose the blog on the selection page.
+- Connect YouTube / Instagram / LinkedIn / Threads / Facebook Pages / Bluesky / 3Speak / Rumble / Fanvue / Pinterest / Telegram / Tumblr accounts. Tumblr connects one blog per account: after authorizing, choose the blog on the blog-selection screen.
 - Upload finished videos and images, publish them now or schedule them.
 - Measure the posts and compare prompts.
 - Publishing is free in the beta: the first 30 accounts are admitted automatically when they sign up, up to 200 posts per month. Once the 30 seats are taken, scheduling and publishing are blocked (reading stays); join the Discord for the next seat.

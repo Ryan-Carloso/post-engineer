@@ -46,7 +46,13 @@ describe('accountPublishLimitsOf', () => {
   it('returns the product defaults for missing or malformed metadata', () => {
     expect(accountPublishLimitsOf(null)).toEqual(DEFAULTS);
     expect(accountPublishLimitsOf({ publishLimits: 'bad' })).toEqual(DEFAULTS);
-    expect(accountPublishLimitsOf({ publishLimits: { maxTextChars: 0, maxImageBytes: -1, maxVideoBytes: 1.5 } })).toEqual(DEFAULTS);
+    expect(accountPublishLimitsOf({ publishLimits: { maxTextChars: -1, maxImageBytes: -1, maxVideoBytes: 1.5 } })).toEqual(DEFAULTS);
+  });
+
+  it('preserves a stored zero limit as the most restrictive value', () => {
+    expect(
+      accountPublishLimitsOf({ publishLimits: { maxTextChars: 0, maxImageBytes: 0, maxVideoBytes: 0 } }),
+    ).toEqual({ maxTextChars: 0, maxImageBytes: 0, maxVideoBytes: 0 });
   });
 
   it('caps account limits at the product limits', () => {

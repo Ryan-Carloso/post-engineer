@@ -69,7 +69,7 @@ export async function handleConnectAccount(
             `To connect your ${args.provider} account, open this URL in a browser where you are signed in to Post Engineer with the same account as this API key, and authorize Post Engineer:\n\n` +
             `${result.auth_url}\n\n` +
             (args.provider === 'tumblr'
-              ? `After you authorize, choose which Tumblr blog to connect on the selection page; each connected account is one blog. Verify with accounts (action: list).`
+              ? `After you authorize, choose which Tumblr blog to connect on the blog-selection screen; each connected account is one blog. Verify with accounts (action: list).`
               : `Once you authorize, the account is connected automatically. Verify with accounts (action: list).`),
         },
       ],

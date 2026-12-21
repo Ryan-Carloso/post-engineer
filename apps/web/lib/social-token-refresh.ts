@@ -60,6 +60,7 @@ export type SaveRefreshedResult = 'saved' | 'row_changed';
 export interface TokenRefreshStore {
   listExpiring(
     providers: readonly TokenRefreshProvider[],
+    floor: Date,
     before: Date,
     limit: number,
     onlyId?: string,
@@ -353,6 +354,7 @@ export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promi
     const before = new Date(now.getTime() + tokenRefreshWindowMs(provider));
     const rows = await deps.store.listExpiring(
       [provider],
+      new Date(now.getTime() - TOKEN_REFRESH_WINDOW_MS),
       before,
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
@@ -384,6 +386,7 @@ export async function refreshTokenIfNeededWith(
   const now = deps.now();
   const [candidate] = await deps.store.listExpiring(
     TOKEN_REFRESH_PROVIDERS,
+    new Date(now.getTime() - TOKEN_REFRESH_WINDOW_MS),
     new Date(now.getTime() + MAX_REFRESH_WINDOW_MS),
     1,
     accountId,

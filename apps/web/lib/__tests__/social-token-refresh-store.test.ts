@@ -41,6 +41,7 @@ function client(chain: Record<string, unknown>) {
   return { supabase: { from } as unknown as SupabaseClient<Database>, from };
 }
 
+const floor = new Date('2026-11-07T12:00:00Z');
 const before = new Date('2026-11-27T12:00:00Z');
 
 const row = {
@@ -57,15 +58,17 @@ beforeEach(() => {
 });
 
 describe('createTokenRefreshStore.listExpiring', () => {
-  it('reads only the given providers expiring before the window or with no recorded expiry', async () => {
+  it('reads only the given providers expiring inside the window, recently expired, or with no recorded expiry', async () => {
     const { chain, calls } = builder({ data: [row], error: null });
     const { supabase, from } = client(chain);
 
-    const result = await createTokenRefreshStore(supabase).listExpiring(['instagram', 'threads'], before, 51);
+    const result = await createTokenRefreshStore(supabase).listExpiring(['instagram', 'threads'], floor, before, 51);
 
     expect(from).toHaveBeenCalledWith('social_accounts');
     expect(calls.in).toEqual([['provider', ['instagram', 'threads']]]);
-    expect(calls.or).toEqual([[`token_expires_at.is.null,token_expires_at.lt.${before.toISOString()}`]]);
+    expect(calls.or).toEqual([[
+      `token_expires_at.is.null,and(token_expires_at.gt.${floor.toISOString()},token_expires_at.lt.${before.toISOString()})`,
+    ]]);
     expect(calls.order).toEqual([
       ['token_expires_at', { ascending: true }],
       ['id', { ascending: true }],
@@ -89,7 +92,7 @@ describe('createTokenRefreshStore.listExpiring', () => {
     const { chain } = builder({ data: [broken, row], error: null });
     const { supabase } = client(chain);
 
-    const result = await createTokenRefreshStore(supabase).listExpiring(['instagram'], before, 51);
+    const result = await createTokenRefreshStore(supabase).listExpiring(['instagram'], floor, before, 51);
 
     expect(result.map((c) => c.id)).toEqual(['row-1']);
     expect(logger.error).toHaveBeenCalledWith(
@@ -103,7 +106,7 @@ describe('createTokenRefreshStore.listExpiring', () => {
     const { chain } = builder({ data: [{ ...row, provider: 'youtube' }], error: null });
     const { supabase } = client(chain);
 
-    const result = await createTokenRefreshStore(supabase).listExpiring(['instagram'], before, 51);
+    const result = await createTokenRefreshStore(supabase).listExpiring(['instagram'], floor, before, 51);
 
     expect(result).toEqual([]);
   });
@@ -113,7 +116,7 @@ describe('createTokenRefreshStore.listExpiring', () => {
     const { supabase } = client(chain);
 
     await expect(
-      createTokenRefreshStore(supabase).listExpiring(['instagram'], before, 51),
+      createTokenRefreshStore(supabase).listExpiring(['instagram'], floor, before, 51),
     ).resolves.toEqual([]);
   });
 
@@ -122,7 +125,7 @@ describe('createTokenRefreshStore.listExpiring', () => {
     const { supabase } = client(chain);
 
     await expect(
-      createTokenRefreshStore(supabase).listExpiring(['instagram'], before, 51),
+      createTokenRefreshStore(supabase).listExpiring(['instagram'], floor, before, 51),
     ).rejects.toThrow('Failed to list expiring social tokens: boom');
   });
 });

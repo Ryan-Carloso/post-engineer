@@ -460,7 +460,8 @@ export function toPublicAccountSafe(record: SocialAccountRecord, status: Account
   if (!isAccountProvider(record.provider)) return null;
   try {
     return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('missing verified blog metadata')) return null;
+    throw error;
   }
 }
