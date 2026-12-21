@@ -61,7 +61,7 @@ export function assertHashnodeContent(content: string): string {
   if (trimmed === '') {
     throw new HashnodeError('content_rejected', 'Hashnode posts require a non-empty body.', 400);
   }
-  if (trimmed.length > HASHNODE_CONTENT_MAX_CHARS) {
+  if (buildHashnodeMarkdown(trimmed).length > HASHNODE_CONTENT_MAX_CHARS) {
     throw new HashnodeError(
       'content_rejected',
       `Hashnode post text exceeds the ${HASHNODE_CONTENT_MAX_CHARS}-character limit.`,

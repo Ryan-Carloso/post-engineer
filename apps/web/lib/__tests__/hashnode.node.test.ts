@@ -975,6 +975,10 @@ describe('Hashnode content validation and Markdown escaping', () => {
     expect(assertHashnodeTitle(`  ${'x'.repeat(HASHNODE_TITLE_MAX_CHARS)}  `)).toHaveLength(HASHNODE_TITLE_MAX_CHARS);
     expect(() => assertHashnodeContent('   ')).toThrow(HashnodeError);
     expect(() => assertHashnodeContent('x'.repeat(HASHNODE_CONTENT_MAX_CHARS + 1))).toThrow(/100000/);
+    expect(() => assertHashnodeContent('*'.repeat(HASHNODE_CONTENT_MAX_CHARS / 2 + 1))).toThrow(/100000/);
+    expect(assertHashnodeContent('*'.repeat(HASHNODE_CONTENT_MAX_CHARS / 2))).toHaveLength(
+      HASHNODE_CONTENT_MAX_CHARS / 2,
+    );
   });
 
   it('escapes raw HTML and dangerous Markdown links, images, headings, lists and embeds', () => {
