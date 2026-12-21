@@ -74,7 +74,7 @@ export interface CompletedVideoUpload {
 }
 
 export interface PublishExistingInput {
-  media: { kind: 'upload'; uploadId: string };
+  media: { kind: 'upload'; uploadId: string } | { kind: 'text' };
   accounts: Partial<Record<SocialProvider, string[]>>;
   title: string;
   description: string;
@@ -121,7 +121,7 @@ export type PublishExistingResult =
       mode: 'asap';
       success: boolean;
       replayed: boolean;
-      mediaKind: 'upload' | 'image';
+      mediaKind: 'upload' | 'image' | 'text';
       publishes: Array<{ provider: string; success: boolean; results: DirectPublishAccountResult[] }>;
       logId: string;
       warnings?: PublishExistingWarning[];

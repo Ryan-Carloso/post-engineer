@@ -106,6 +106,7 @@ describe('getPersonaDefaultAccounts', () => {
       fanvue: [],
       telegram: [],
       wordpress: [],
+      blogger: [],
       devto: [],
     });
   });
@@ -287,6 +288,7 @@ describe('emptyPersonaDefaultAccounts', () => {
       fanvue: [],
       telegram: [],
       wordpress: [],
+      blogger: [],
       devto: [],
     });
   });

@@ -225,7 +225,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
       nativePlan === undefined ? context : { ...context, native: true, publishAt: nativePlan.publishAt.toISOString() },
     );
   }
-  if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') {
+  if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image' && slot.mediaKind !== 'text') {
     await failSlotPermanently(deps, slot, 'slot has no uploaded media');
     return false;
   }

@@ -26,8 +26,8 @@ function publishDescription(remote: boolean): string {
     `create_upload → complete_upload → publish_upload: a signed upload, video or JPEG/PNG (PUT straight to storage, never via this server; expires in 15 min), queued to publish now; publishing consumes it. ` +
     `${nowOrScheduled} answer at once with a postId due now: nothing is live yet: poll posts (action: get, postId) until it is published or failed. ` +
     'publish_upload is only for an upload just completed with create_upload; publish_existing takes any existing upload and is the only action that schedules or reaches several networks in one call. ' +
-    `publish_existing: completed upload (uploadId)${remote ? '' : ' or local image (imagePath)'}, optional thumbnailUploadId (JPEG/PNG) as YouTube thumbnail, to every account network in one call (images: ${IMAGE_PROVIDERS.join('/')} only; Dev.to is image-article only, never video; others take video), mode asap/scheduled (at publishAt; scheduled accepts promptVersionId). ` +
-    'YouTube needs title, description, tags, privacyStatus; Rumble/Fanvue/WordPress/Dev.to title+description; others caption (publish_existing: description). ' +
+    `publish_existing: completed upload (uploadId)${remote ? '' : ' or local image (imagePath)'} or text (mediaKind text, Blogger), optional thumbnailUploadId (JPEG/PNG) as YouTube thumbnail, to every account network in one call (images: ${IMAGE_PROVIDERS.join('/')} only; Dev.to image-article only, never video; Blogger text only, never mixed; other media networks take video), mode asap/scheduled (at publishAt; scheduled accepts promptVersionId). ` +
+    'YouTube needs title, description, tags, privacyStatus; Rumble/Fanvue/WordPress/Blogger/Dev.to title+description; others caption (publish_existing: description). ' +
     'Publishing needs an active account: the first 30 accounts are admitted at signup, and with no active access window (seats taken, revoked or ended) the call fails with BETA_ACCESS_REQUIRED and names the Discord invite. ' +
     'publish_existing compares the title and description with the same persona\'s recent posts: a near copy still publishes, and the result carries a NEAR_DUPLICATE_COPY warning naming the similar post. ' +
     'The publish_existing answer carries the idempotencyKey that was used: retry a timed-out call with that key and the original result is replayed instead of publishing again. ' +
@@ -45,7 +45,7 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
     'publish_video',
     actionDescription(publishDescription(remote), offeredSpecs(PUBLISH_SPECS, publishOptions), {
       publish_existing:
-        'persona, mediaKind, title, description, mode, uploadId (mediaKind upload) or imagePath (mediaKind image), and firstComment when a target network takes comments',
+        'persona, mediaKind (upload|image|text), title, description, mode, uploadId or imagePath, firstComment for comment networks',
     }),
     PUBLISH_SPECS,
     titled(DESTRUCTIVE, 'Publish a video'),

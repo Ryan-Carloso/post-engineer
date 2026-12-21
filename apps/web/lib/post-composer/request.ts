@@ -8,6 +8,12 @@ export interface UploadedMedia {
   uploadId: string;
 }
 
+interface TextMedia {
+  kind: 'text';
+}
+
+export type PublishMedia = UploadedMedia | TextMedia;
+
 interface PublishAccountResult {
   accountId: string;
   success: boolean;
@@ -188,7 +194,7 @@ export async function uploadMediaFile(
 
 export function buildPublishBody(
   plan: SubmissionPlan,
-  media: UploadedMedia,
+  media: PublishMedia,
   idempotencyKey: string,
 ): Record<string, unknown> {
   const publishing: Record<string, unknown> = {
@@ -200,7 +206,7 @@ export function buildPublishBody(
   if (plan.pinterestBoardId !== null) publishing.pinterestBoardId = plan.pinterestBoardId;
 
   const body: Record<string, unknown> = {
-    media: { kind: 'upload', uploadId: media.uploadId },
+    media: media.kind === 'text' ? { kind: 'text' } : { kind: 'upload', uploadId: media.uploadId },
     title: plan.title,
     description: plan.description,
     publishing,
@@ -266,7 +272,7 @@ function parseSimilarPost(warnings: unknown): SimilarPost | null {
 
 export async function publishExisting(
   plan: SubmissionPlan,
-  media: UploadedMedia,
+  media: PublishMedia,
   idempotencyKey: string,
 ): Promise<PublishResult> {
   let response: Response;

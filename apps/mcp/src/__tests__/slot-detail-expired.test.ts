@@ -34,7 +34,7 @@ describe('presentSlotDetail', () => {
         rumbleAccountIds: [],
         fanvueAccountIds: [],
         telegramAccountIds: [],
-        wordpressAccountIds: [],
+        wordpressAccountIds: [], bloggerAccountIds: [],
         timezone: 'UTC',
         publishMode: 'scheduled' as const,
       },

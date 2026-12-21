@@ -127,6 +127,19 @@ export interface WordpressAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface BloggerAccountData {
+  provider: 'blogger';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  blogUrl: string;
+  customDomain?: string | null;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface DevtoAccountData {
   provider: 'devto';
   recordId: string;
@@ -165,6 +178,7 @@ export type PublicAccountItem =
   | KickAccountData
   | TelegramAccountData
   | WordpressAccountData
+  | BloggerAccountData
   | DevtoAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
@@ -391,6 +405,29 @@ const kickDef: ProviderDef<true> = {
   },
 };
 
+const bloggerDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const blogUrl = asOptionalString(metadata.blogUrl);
+    if (blogUrl === undefined || blogUrl === '') {
+      throw new Error('Blogger account is missing verified blog metadata. Reconnect the blog.');
+    }
+    const customDomain = asOptionalString(metadata.customDomain);
+    return {
+      provider: 'blogger',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      blogUrl,
+      customDomain: customDomain === undefined ? null : customDomain,
+      profilePictureUrl: asOptionalString(metadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const telegramDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -466,6 +503,7 @@ export const PROVIDER_REGISTRY = {
   kick: kickDef,
   telegram: telegramDef,
   wordpress: wordpressDef,
+  blogger: bloggerDef,
   devto: devtoDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 

@@ -7,6 +7,7 @@ import { useAccountListErrorTelemetry } from '@/lib/account-card-telemetry';
 import { AccountsFrame } from './accounts-frame';
 import { useI18n } from '@/lib/i18n/provider';
 import {
+  BloggerAccountsSection,
   BlueskyAccountsSection,
   DevtoAccountsSection,
   FacebookAccountsSection,
@@ -45,6 +46,7 @@ export default function AccountsPage(): ReactNode {
           <RumbleAccountsSection />
           <TelegramAccountsSection />
           <WordpressAccountsSection />
+          <BloggerAccountsSection />
           <DevtoAccountsSection />
         </main>
       </DeferredLoading>

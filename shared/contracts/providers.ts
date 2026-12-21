@@ -11,6 +11,7 @@ export const SOCIAL_PROVIDERS = [
   'fanvue',
   'telegram',
   'wordpress',
+  'blogger',
   'devto',
 ] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
@@ -28,6 +29,7 @@ export const ACCOUNT_PROVIDERS = [
   'fanvue',
   'telegram',
   'wordpress',
+  'blogger',
   'devto',
   'kick',
 ] as const;
@@ -38,6 +40,9 @@ export function isAccountProvider(value: unknown): value is AccountProvider {
 }
 
 export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
+
+export const TOKEN_REFRESH_PROVIDERS = ['instagram', 'threads', 'blogger'] as const satisfies readonly SocialProvider[];
+export type TokenRefreshProvider = (typeof TOKEN_REFRESH_PROVIDERS)[number];
 
 export const NATIVE_PROVIDERS = ['youtube', 'facebook', 'fanvue'] as const satisfies readonly SocialProvider[];
 
@@ -71,42 +76,61 @@ export function isOAuthConnectProvider(value: unknown): value is OAuthConnectPro
   return typeof value === 'string' && (OAUTH_CONNECT_PROVIDERS as readonly string[]).includes(value);
 }
 
+type ProviderMediaKind = 'image' | 'video' | 'text';
+
 interface ProviderMediaCapability {
-  readonly image: boolean;
-  readonly video: boolean;
-  readonly maxItems: number;
+  image: boolean;
+  video: boolean;
+  text: boolean;
+  maxItems: number;
 }
 
 const PROVIDER_MEDIA_CAPABILITIES = {
-  youtube: { image: false, video: true, maxItems: 1 },
-  instagram: { image: true, video: true, maxItems: 1 },
-  bluesky: { image: true, video: true, maxItems: 1 },
-  linkedin: { image: true, video: true, maxItems: 1 },
-  threads: { image: true, video: true, maxItems: 1 },
-  facebook: { image: true, video: true, maxItems: 1 },
-  pinterest: { image: true, video: true, maxItems: 1 },
-  '3speak': { image: false, video: true, maxItems: 1 },
-  rumble: { image: false, video: true, maxItems: 1 },
-  fanvue: { image: false, video: true, maxItems: 1 },
-  telegram: { image: true, video: true, maxItems: 1 },
-  wordpress: { image: true, video: true, maxItems: 1 },
-  devto: { image: true, video: false, maxItems: 1 },
+  youtube: { image: false, video: true, text: false, maxItems: 1 },
+  instagram: { image: true, video: true, text: false, maxItems: 1 },
+  bluesky: { image: true, video: true, text: false, maxItems: 1 },
+  linkedin: { image: true, video: true, text: false, maxItems: 1 },
+  threads: { image: true, video: true, text: false, maxItems: 1 },
+  facebook: { image: true, video: true, text: false, maxItems: 1 },
+  pinterest: { image: true, video: true, text: false, maxItems: 1 },
+  '3speak': { image: false, video: true, text: false, maxItems: 1 },
+  rumble: { image: false, video: true, text: false, maxItems: 1 },
+  fanvue: { image: false, video: true, text: false, maxItems: 1 },
+  telegram: { image: true, video: true, text: false, maxItems: 1 },
+  wordpress: { image: true, video: true, text: false, maxItems: 1 },
+  blogger: { image: false, video: false, text: true, maxItems: 0 },
+  devto: { image: true, video: false, text: false, maxItems: 1 },
 } as const satisfies Record<SocialProvider, ProviderMediaCapability>;
 
 type ImageProvider = {
   [Provider in SocialProvider]: (typeof PROVIDER_MEDIA_CAPABILITIES)[Provider]['image'] extends true ? Provider : never;
 }[SocialProvider];
 
-export const IMAGE_PROVIDERS = SOCIAL_PROVIDERS.filter(
-  (provider): provider is ImageProvider => PROVIDER_MEDIA_CAPABILITIES[provider].image,
-);
+export const IMAGE_PROVIDERS = SOCIAL_PROVIDERS.filter((provider): provider is ImageProvider => PROVIDER_MEDIA_CAPABILITIES[provider].image);
 
+type TextOnlyProvider = {
+  [Provider in SocialProvider]: (typeof PROVIDER_MEDIA_CAPABILITIES)[Provider]['text'] extends true ? Provider : never;
+}[SocialProvider];
 
+export const TEXT_ONLY_PROVIDERS = SOCIAL_PROVIDERS.filter((provider): provider is TextOnlyProvider => PROVIDER_MEDIA_CAPABILITIES[provider].text);
+
+export function providerAcceptsMediaKind(provider: SocialProvider, kind: ProviderMediaKind): boolean {
+  return PROVIDER_MEDIA_CAPABILITIES[provider][kind];
+}
+
+export function providerRequiresMedia(provider: SocialProvider): boolean {
+  const capability = PROVIDER_MEDIA_CAPABILITIES[provider];
+  return capability.image || capability.video;
+}
 export function isImageProvider(value: unknown): value is ImageProvider {
   return typeof value === 'string' && (IMAGE_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'wordpress', 'devto'] as const satisfies readonly SocialProvider[];
+export function isTextOnlyProvider(value: unknown): value is TextOnlyProvider {
+  return typeof value === 'string' && (TEXT_ONLY_PROVIDERS as readonly string[]).includes(value);
+}
+
+export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'wordpress', 'blogger', 'devto'] as const satisfies readonly SocialProvider[];
 type TitleProvider = (typeof TITLE_PROVIDERS)[number];
 
 export function isTitleProvider(value: unknown): value is TitleProvider {
@@ -151,6 +175,7 @@ export const PUBLISH_ACCOUNT_FIELDS = {
   fanvue: 'fanvueAccountIds',
   telegram: 'telegramAccountIds',
   wordpress: 'wordpressAccountIds',
+  blogger: 'bloggerAccountIds',
   devto: 'devtoAccountIds',
 } as const satisfies Record<SocialProvider, string>;
 
@@ -167,6 +192,7 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   fanvue: 'fanvue_account_ids',
   telegram: 'telegram_account_ids',
   wordpress: 'wordpress_account_ids',
+  blogger: 'blogger_account_ids',
   devto: 'devto_account_ids',
 } as const satisfies Record<SocialProvider, string>;
 

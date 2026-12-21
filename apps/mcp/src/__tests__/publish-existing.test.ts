@@ -29,6 +29,7 @@ const ACCOUNTS_LISTING = {
     { provider: 'youtube', recordId: 'rec-1', channelId: 'UC1', channelName: 'Maria Cooks' },
     { provider: 'instagram', recordId: 'rec-2', igUserId: 'ig-1', username: 'maria.cooks' },
     { provider: 'instagram', recordId: 'rec-3', igUserId: 'ig-2', username: 'maria.travels' },
+    { provider: 'blogger', recordId: 'rec-4', providerAccountId: 'blog-1', name: 'Porto Notes' },
   ],
 };
 
@@ -57,7 +58,7 @@ const ASAP_REPLY = {
 function fakeClient(publishReply: () => Promise<unknown>, bound: Record<string, string[]> = {}) {
   const request = vi.fn(async (path: string, _init?: unknown): Promise<unknown> => {
     if (path.startsWith('/api/persona/publishing-accounts')) {
-      const defaults = { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], devto: [], ...bound };
+      const defaults = { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], blogger: [], devto: [], ...bound };
       return { success: true, defaults };
     }
     if (path === '/api/media/publish-existing') return publishReply();
@@ -137,6 +138,16 @@ describe('publish_existing schema', () => {
   });
 });
 
+describe('publish_existing text media schema', () => {
+  it('accepts mediaKind text without uploadId or imagePath', () => {
+    expect(
+      PublishExistingSchema.safeParse(args({ mediaKind: 'text', uploadId: undefined, accounts: ['blog-1'], firstComment: undefined })),
+    ).toMatchObject({ success: true });
+    expect(PublishExistingSchema.safeParse(args({ mediaKind: 'text', uploadId: undefined })).success).toBe(true);
+    expect(PublishExistingSchema.safeParse({ ...args({ mediaKind: 'text', uploadId: undefined }), media: { kind: 'text' } }).success).toBe(false);
+  });
+});
+
 describe('publish_existing client call', () => {
   const BASE: PublishExistingInput = {
     media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
@@ -172,6 +183,48 @@ describe('publish_existing client call', () => {
         pinterestBoardId: 'board-1',
       },
     });
+  });
+
+  it('sends media kind text with no uploadId for Blogger', async () => {
+    const { client, request } = fakeClient(async () => ({
+      success: true,
+      mode: 'asap',
+      replayed: false,
+      mediaKind: 'text',
+      publishes: [
+        {
+          provider: 'blogger',
+          success: true,
+          results: [
+            {
+              accountId: 'blog-1',
+              success: true,
+              postId: 'post-42',
+              permalink: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+              videoUrl: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+            },
+          ],
+        },
+      ],
+      logId: 'log-1',
+    }));
+    const result = await publishExisting(client, {
+      ...BASE,
+      media: { kind: 'text' },
+      accounts: { blogger: ['blog-1'] },
+      firstComment: undefined,
+      mode: 'asap',
+      publishAt: undefined,
+    });
+    expect(publishBody(request)).toMatchObject({
+      media: { kind: 'text' },
+      title: 'T',
+      description: 'D',
+      publishing: { mode: 'asap', providers: ['blogger'], accounts: { blogger: ['blog-1'] } },
+    });
+    expect(publishBody(request).media).toEqual({ kind: 'text' });
+    expect(publishBody(request)).not.toHaveProperty('firstComment');
+    expect(result).toMatchObject({ mode: 'asap', mediaKind: 'text', success: true });
   });
 
   it('sends no schedule for asap and omits unset optional fields', async () => {
@@ -336,6 +389,131 @@ describe('publish_existing tool handler', () => {
     const text = textOf(await handlePublishExisting(mixed.client, args({ mode: 'asap', publishAt: undefined })));
     expect(text).toContain('(some networks failed)');
     expect(text).toContain('instagram: FAILED\n- ig-1: published\n- ig-2: FAILED — revoked token\n- ig-3: FAILED — unknown error');
+  });
+
+  it('publishes Blogger with mediaKind text and no first comment or upload', async () => {
+    const { client, request } = fakeClient(async () => ({
+      success: true,
+      mode: 'asap',
+      replayed: false,
+      mediaKind: 'text',
+      publishes: [
+        {
+          provider: 'blogger',
+          success: true,
+          results: [
+            {
+              accountId: 'blog-1',
+              success: true,
+              postId: 'post-42',
+              permalink: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+              videoUrl: 'https://porto.blogspot.com/2026/12/porto-notes.html',
+            },
+          ],
+        },
+      ],
+      logId: 'log-1',
+    }));
+    const response = await handlePublishExisting(
+      client,
+      args({ mediaKind: 'text', uploadId: undefined, accounts: ['blog-1'], firstComment: undefined, mode: 'asap', publishAt: undefined }),
+    );
+    expect(response.isError).toBeUndefined();
+    const body = publishBody(request);
+    expect(body.media).toEqual({ kind: 'text' });
+    expect(body.publishing).toMatchObject({ providers: ['blogger'], accounts: { blogger: ['blog-1'] } });
+    expect(body).not.toHaveProperty('firstComment');
+    const text = textOf(response);
+    expect(text).toContain('Published existing text (all networks succeeded).');
+    expect(text).toContain('blogger: published');
+    expect(text).toContain('https://porto.blogspot.com/2026/12/porto-notes.html');
+    expect(text).toContain('"mediaKind":"text"');
+  });
+
+  it('rejects Blogger with upload or image media and names mediaKind text', async () => {
+    const upload = fakeClient(async () => ASAP_REPLY);
+    const uploadResponse = await handlePublishExisting(
+      upload.client,
+      args({ mediaKind: 'upload', accounts: ['blog-1'], firstComment: undefined, mode: 'asap', publishAt: undefined }),
+    );
+    expect(uploadResponse.isError).toBe(true);
+    expect(textOf(uploadResponse)).toContain('blogger publish text only: use mediaKind text (no uploadId or imagePath).');
+    expect(upload.request).not.toHaveBeenCalled();
+
+    const image = fakeClient(async () => ASAP_REPLY);
+    const imageResponse = await handlePublishExisting(
+      image.client,
+      args({ mediaKind: 'image', uploadId: undefined, imagePath: '/tmp/not-read.png', accounts: ['blog-1'], firstComment: undefined, mode: 'asap', publishAt: undefined }),
+    );
+    expect(imageResponse.isError).toBe(true);
+    expect(textOf(imageResponse)).toContain('blogger publish text only: use mediaKind text (no uploadId or imagePath).');
+    expect(image.request).not.toHaveBeenCalled();
+  });
+
+  it('names only the comment networks when firstComment is missing in a mixed call', async () => {
+    const { client, request } = fakeClient(async () => ASAP_REPLY);
+    const response = await handlePublishExisting(
+      client,
+      args({ mediaKind: 'upload', accounts: ['blog-1', 'ig-1'], firstComment: undefined, mode: 'asap', publishAt: undefined }),
+    );
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('firstComment is required for instagram:');
+    expect(textOf(response)).not.toContain('firstComment is required for blogger');
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('rejects a blank title or description for a text-only post', async () => {
+    for (const overrides of [{ title: '   ' }, { description: '   ' }]) {
+      const { client, request } = fakeClient(async () => ASAP_REPLY);
+      const response = await handlePublishExisting(
+        client,
+        args({
+          mediaKind: 'text',
+          uploadId: undefined,
+          accounts: ['blog-1'],
+          firstComment: undefined,
+          mode: 'asap',
+          publishAt: undefined,
+          ...overrides,
+        }),
+      );
+      expect(response.isError).toBe(true);
+      expect(textOf(response)).toContain(
+        'blogger publish text only: title and description are the post and must not be blank.',
+      );
+      expect(request).not.toHaveBeenCalled();
+    }
+  });
+
+  it('rejects text media on YouTube and mixing Blogger with YouTube', async () => {
+    const youtube = fakeClient(async () => ASAP_REPLY);
+    const youtubeResponse = await handlePublishExisting(
+      youtube.client,
+      args({ mediaKind: 'text', uploadId: undefined, accounts: ['UC1'], mode: 'asap', publishAt: undefined }),
+    );
+    expect(youtubeResponse.isError).toBe(true);
+    expect(textOf(youtubeResponse)).toContain('mediaKind text goes to blogger only; drop the youtube account(s).');
+    expect(youtube.request).not.toHaveBeenCalled();
+
+    const mixedMedia = fakeClient(async () => ASAP_REPLY);
+    const mixedMediaResponse = await handlePublishExisting(
+      mixedMedia.client,
+      args({ mediaKind: 'upload', accounts: ['blog-1', 'UC1'], mode: 'asap', publishAt: undefined }),
+    );
+    expect(mixedMediaResponse.isError).toBe(true);
+    expect(textOf(mixedMediaResponse)).toContain(
+      'cannot mix text-only providers (blogger) with media providers in one call.',
+    );
+    expect(mixedMedia.request).not.toHaveBeenCalled();
+
+    const mixedText = fakeClient(async () => ASAP_REPLY);
+    const mixedTextResponse = await handlePublishExisting(
+      mixedText.client,
+      args({ mediaKind: 'text', uploadId: undefined, accounts: ['blog-1', 'UC1'], mode: 'asap', publishAt: undefined }),
+    );
+    expect(mixedTextResponse.isError).toBe(true);
+    expect(textOf(mixedTextResponse)).toContain('mediaKind text goes to blogger only; drop the youtube account(s).');
+    expect(mixedText.request).not.toHaveBeenCalled();
   });
 
   it('returns the machine code for an ApiError and plain text otherwise', async () => {

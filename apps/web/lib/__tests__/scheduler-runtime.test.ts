@@ -68,7 +68,11 @@ vi.mock('../instagram', () => ({
 vi.mock('../threads', () => ({
   refreshThreadsToken: vi.fn().mockResolvedValue({ access_token: 'th-new', expires_in: 200 }),
 }));
+vi.mock('../blogger', () => ({
+  refreshBloggerTokenFromPayload: vi.fn().mockResolvedValue({ accessToken: 'bg-new', expiresInSeconds: 300 }),
+}));
 vi.mock('../owner-alert-mail', () => ({ notifyAccountBreak: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../account-needs-reconnect', () => ({ markAccountNeedsReconnect: vi.fn().mockResolvedValue(undefined) }));
 
 import { flushPostHog } from '../posthog-server';
 import { refreshExpiringSocialTokens } from '../social-token-refresh';
@@ -379,11 +383,12 @@ describe('social-token-refresh tick', () => {
     expect(flushPostHog).toHaveBeenCalled();
   });
 
-  it('maps both provider refresh answers to the shared shape', async () => {
+  it('maps every provider refresh answer to the shared shape', async () => {
     const { refreshDeps } = await runTick();
 
-    await expect(refreshDeps.refreshers.instagram('ig-old')).resolves.toEqual({ accessToken: 'ig-new', expiresInSeconds: 100 });
-    await expect(refreshDeps.refreshers.threads('th-old')).resolves.toEqual({ accessToken: 'th-new', expiresInSeconds: 200 });
+    await expect(refreshDeps.refreshers.instagram({ access_token: 'ig-old' })).resolves.toEqual({ accessToken: 'ig-new', expiresInSeconds: 100 });
+    await expect(refreshDeps.refreshers.threads({ access_token: 'th-old' })).resolves.toEqual({ accessToken: 'th-new', expiresInSeconds: 200 });
+    await expect(refreshDeps.refreshers.blogger({ access_token: 'bg-old', refresh_token: 'bg-refresh' })).resolves.toEqual({ accessToken: 'bg-new', expiresInSeconds: 300 });
     expect(refreshThreadsToken).toHaveBeenCalledWith('th-old');
   });
 
@@ -395,7 +400,7 @@ describe('social-token-refresh tick', () => {
       tokens: { access_token: 'x' }, updatedAt: 't',
     };
 
-    refreshDeps.reportBroken(candidate, error);
+    await refreshDeps.reportBroken(candidate, error);
 
     expect(notifyAccountBreak).toHaveBeenCalledWith({
       userId: 'u1', provider: 'instagram', accountId: 'ig-1', socialAccountId: 'row-1', error,

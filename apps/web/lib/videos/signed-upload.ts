@@ -437,8 +437,8 @@ export function assertUploadFitsProviders(row: VideoUploadRow, providers: readon
   const unsupported = mediaKind === 'image'
     ? providers.filter((provider) => !isImageProvider(provider))
     : providers.filter(
-        (provider) => isSocialProvider(provider) && !providerSupportsMedia(provider, mediaKind, contentType),
-      );
+      (provider) => isSocialProvider(provider) && !providerSupportsMedia(provider, mediaKind, contentType),
+    );
   if (unsupported.length === 0) return;
   if (mediaKind === 'image') {
     throw new VideoUploadError(

@@ -28,6 +28,7 @@ export function scheduleAccountColumns(
     fanvue_account_ids: idsFor(accountIds, 'fanvue'),
     telegram_account_ids: idsFor(accountIds, 'telegram'),
     wordpress_account_ids: idsFor(accountIds, 'wordpress'),
+    blogger_account_ids: idsFor(accountIds, 'blogger'),
     devto_account_ids: idsFor(accountIds, 'devto'),
   };
 }

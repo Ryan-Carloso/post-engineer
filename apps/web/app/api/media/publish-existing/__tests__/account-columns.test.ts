@@ -42,7 +42,7 @@ describe('account-columns', () => {
       fanvue_account_ids: [],
       telegram_account_ids: [],
       wordpress_account_ids: [],
-      devto_account_ids: [],
+      blogger_account_ids: [], devto_account_ids: [],
     });
   });
 

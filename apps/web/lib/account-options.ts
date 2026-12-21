@@ -15,6 +15,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   kick: 'Kick',
   telegram: 'Telegram',
   wordpress: 'WordPress',
+  blogger: 'Blogger',
   devto: 'Dev.to',
 };
 
@@ -103,6 +104,10 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
     if (account.provider !== 'wordpress') throw new Error(`accountOption: wordpress builder got a ${account.provider} account`);
     const site = account.siteName ?? account.siteUrl;
     return { id: account.providerAccountId, provider: 'wordpress', label: `${site} (${account.username})` };
+  },
+  blogger: (account) => {
+    if (account.provider !== 'blogger') throw new Error(`accountOption: blogger builder got a ${account.provider} account`);
+    return { id: account.providerAccountId, provider: 'blogger', label: account.accountName ?? account.providerAccountId };
   },
   devto: (account) => {
     if (account.provider !== 'devto') throw new Error(`accountOption: devto builder got a ${account.provider} account`);

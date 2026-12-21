@@ -59,6 +59,7 @@ const BINDING: PersonaDefaultAccounts = {
   fanvue: [],
   telegram: [],
   wordpress: [],
+  blogger: [],
   devto: [],
 };
 

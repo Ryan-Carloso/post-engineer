@@ -118,6 +118,14 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
+        hostname: 'blogger.googleusercontent.com',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.bp.blogspot.com',
+      },
+      {
+        protocol: 'https',
         hostname: 'dev.to',
       },
       {
@@ -181,11 +189,11 @@ const nextConfig: NextConfig = {
           ...(dev
             ? []
             : [
-                {
-                  key: 'Strict-Transport-Security',
-                  value: 'max-age=63072000; includeSubDomains',
-                },
-              ]),
+              {
+                key: 'Strict-Transport-Security',
+                value: 'max-age=63072000; includeSubDomains',
+              },
+            ]),
         ],
       },
       {

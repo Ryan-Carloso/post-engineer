@@ -7,7 +7,7 @@ import {
   type ActivityHookStore,
   type TokenAccountExpiry,
 } from '@/lib/dispatch/activity-hook';
-import { TOKEN_REFRESH_PROVIDERS } from '@/lib/social-token-refresh';
+import { TOKEN_REFRESH_PROVIDERS } from '@/lib/contracts/providers';
 
 function seconds(ms: number): string {
   return `${Math.round(ms / 1000)} seconds`;
@@ -54,21 +54,22 @@ export function createActivityHookStore(supabase: SupabaseClient): ActivityHookS
       if (error) throw new Error(`rearm_user_slot_dispatch failed: ${error.message}`);
       return idsOf(data, 'rearm_user_slot_dispatch');
     },
-    async tokenAccounts(userId, now) {
+    async tokenAccounts(userId, _now) {
       const { data, error } = await supabase
         .from('social_accounts')
-        .select('id, token_expires_at')
+        .select('id, provider, token_expires_at')
         .eq('user_id', userId)
         .in('provider', [...TOKEN_REFRESH_PROVIDERS])
-        .gt('token_expires_at', now.toISOString())
+        .eq('needs_reconnect', false)
+        .not('token_expires_at', 'is', null)
         .order('token_expires_at', { ascending: true })
         .limit(ACTIVITY_MAX_ACCOUNTS);
       if (error) throw new Error(`social_accounts token expiry read failed: ${error.message}`);
       if (!Array.isArray(data)) throw new Error('social_accounts token expiry read returned no list');
       const accounts: TokenAccountExpiry[] = [];
-      for (const row of data as Array<{ id: unknown; token_expires_at: unknown }>) {
-        if (typeof row.id === 'string' && typeof row.token_expires_at === 'string') {
-          accounts.push({ id: row.id, expiresAt: row.token_expires_at });
+      for (const row of data as Array<{ id: unknown; provider: unknown; token_expires_at: unknown }>) {
+        if (typeof row.id === 'string' && typeof row.provider === 'string' && typeof row.token_expires_at === 'string') {
+          accounts.push({ id: row.id, expiresAt: row.token_expires_at, provider: row.provider });
         }
       }
       return accounts;

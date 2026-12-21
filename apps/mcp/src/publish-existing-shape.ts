@@ -8,8 +8,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 export const PublishExistingShape = {
   mediaKind: z
-    .enum(['upload', 'image'])
-    .describe('upload = a completed signed upload, video or image (uploadId); image = a local JPEG/PNG (imagePath).'),
+    .enum(['upload', 'image', 'text'])
+    .describe('upload = completed upload (uploadId); image = local JPEG/PNG (imagePath); text = no media for text-only networks like Blogger (title and description are the post).'),
   uploadId: z
     .string()
     .regex(UUID_PATTERN, 'uploadId must be a UUID')
@@ -29,12 +29,12 @@ export const PublishExistingShape = {
     .string({ error: 'title is required: the post title every network shows' })
     .min(1, 'title is required')
     .max(100, 'title must be at most 100 characters')
-    .describe('Title shown by YouTube/Rumble/Fanvue/Pinterest/Dev.to; required for every post.'),
+    .describe('The title (YouTube, Rumble, Fanvue, Blogger, Pinterest; required).'),
   description: z
     .string({ error: 'description is required: the post text. It is also the caption; caption only overrides the caption networks' })
     .min(1, 'description is required')
     .max(5000, 'description must be at most 5000 characters')
-    .describe('Post text: video description, Dev.to article body, or caption on Instagram/Bluesky/LinkedIn/Threads/Facebook/3Speak. Required; caption only overrides caption networks.'),
+    .describe('The post text: video description, Blogger HTML body, or captions (Instagram, Bluesky, LinkedIn, Threads, Facebook, 3Speak). Required; caption overrides captions.'),
   caption: z
     .string()
     .min(1)
@@ -65,7 +65,7 @@ export const PublishExistingShape = {
     .min(1, 'firstComment is required')
     .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
     .optional()
-    .describe('Required when a target network posts a first comment (checked against the resolved accounts, including persona defaults); omit only for non-comment networks. The first comment posted right after the post goes live.'),
+    .describe('Required when a target network posts a first comment (checked against resolved accounts and persona defaults); omit for non-comment networks. Posted right after the post goes live.'),
   promptVersionId: z
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
@@ -94,14 +94,14 @@ export const PublishExistingShape = {
     .string()
     .min(1)
     .optional()
-    .describe('Retry a timed-out call with the SAME key: the server returns the original result (the schedule, or the posts already published per account) instead of publishing again. Omitted: a key is generated per call.'),
+    .describe('Retry a timed-out call with the SAME key: the server returns the original result (the schedule or posts already published per account) instead of publishing again. Omitted: generated per call.'),
 };
 
 const { imagePath: _imagePath, mediaKind: _mediaKind, ...remoteFields } = PublishExistingShape;
 
 export const PublishExistingRemoteShape = {
   mediaKind: PublishExistingShape.mediaKind.describe(
-    'upload = a completed signed upload, video or image (uploadId); image is not offered on a remote server — send the image through create_upload → PUT → complete_upload and publish it as mediaKind upload.',
+    'upload = completed upload (uploadId); text = no media, for text-only networks such as Blogger; no image on a remote server — use create_upload → PUT → complete_upload and mediaKind upload.',
   ),
   ...remoteFields,
 };
