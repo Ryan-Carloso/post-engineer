@@ -71,8 +71,7 @@ function parseBlogs(value: unknown): TumblrBlog[] | null {
   const blogs: TumblrBlog[] = [];
   for (const entry of value) {
     const blog = parseBlog(entry);
-    if (blog === null) return null;
-    blogs.push(blog);
+    if (blog !== null) blogs.push(blog);
   }
   return blogs.length === 0 ? null : blogs;
 }

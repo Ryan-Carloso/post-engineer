@@ -84,7 +84,7 @@ export function planMediaFromFields(fields: Pick<RequiredPublishFields, 'mediaKi
 }
 
 function isUploadMediaKind(kind: string | null | undefined): boolean {
-  return kind === 'upload' || kind === 'video';
+  return kind === 'upload';
 }
 
 export function validateRequiredPublishFields(fields: RequiredPublishFields): void {

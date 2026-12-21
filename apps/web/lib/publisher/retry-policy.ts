@@ -1,5 +1,6 @@
 import {
   MAX_PUBLISH_ATTEMPTS,
+  MAX_RETRY_AFTER_SECONDS,
   PUBLISH_RETRY_DELAY_SECONDS,
   UPLOAD_LIMIT_RETRY_DELAY_SECONDS,
 } from '@/lib/publisher/constants';
@@ -52,7 +53,7 @@ function retryDelay(
     if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
       return delay;
     }
-    return Math.max(delay, Math.ceil(retryAfterSeconds));
+    return Math.max(delay, Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS));
   }
   return delayAt(PUBLISH_RETRY_DELAY_SECONDS, attempts);
 }

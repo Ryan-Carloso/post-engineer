@@ -122,7 +122,7 @@ describe('loadOutcomes', () => {
   });
 
   it('loads a valid retryAfterSeconds and drops invalid values', () => {
-    const rows = [90, -1, '90', Number.NaN, Number.POSITIVE_INFINITY].map((retryAfterSeconds) => ({
+    const rows = [90, 90_000, -1, '90', Number.NaN, Number.POSITIVE_INFINITY].map((retryAfterSeconds) => ({
       provider: 'youtube',
       accountId: 'a',
       video: 'v',
@@ -131,7 +131,8 @@ describe('loadOutcomes', () => {
     }));
     const loaded = loadOutcomes(rows);
     expect(loaded[0]?.retryAfterSeconds).toBe(90);
-    for (const item of loaded.slice(1)) expect(item).not.toHaveProperty('retryAfterSeconds');
+    expect(loaded[1]?.retryAfterSeconds).toBe(19 * 60 * 60);
+    for (const item of loaded.slice(2)) expect(item).not.toHaveProperty('retryAfterSeconds');
   });
 
   it('attemptsOf treats a missing count as zero', () => {

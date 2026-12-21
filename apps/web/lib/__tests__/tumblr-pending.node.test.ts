@@ -240,7 +240,6 @@ describe('tumblr-pending', () => {
       [{ identifier: 'a', name: 'https://alpha.tumblr.com/extra' }],
       [{ identifier: '   ', name: 'alpha' }],
       [42],
-      [{ identifier: 'a', name: 'b' }, null],
     ];
     for (const pendingBlogs of cases) {
       const stateHash = hashOAuthState('state-corrupt');
@@ -260,6 +259,30 @@ describe('tumblr-pending', () => {
       );
       await expect(readTumblrPendingBlogs(supabase, 'state-corrupt', 'user-1')).resolves.toBeNull();
     }
+  });
+
+  it('skips one unparseable blog and keeps the usable blogs selectable', async () => {
+    const stateHash = hashOAuthState('state-mixed');
+    const { supabase } = makeSupabase(
+      new Map([
+        [
+          stateHash,
+          {
+            state_hash: stateHash,
+            user_id: 'user-1',
+            provider: 'tumblr',
+            expires_at: new Date(Date.now() + 60_000).toISOString(),
+            pending_blogs: [
+              { identifier: 'custom', name: 'not a hostname' },
+              { identifier: 'blog-uuid-1', name: 'alpha', title: 'Alpha Blog', url: null, avatarUrl: null },
+              null,
+            ],
+          },
+        ],
+      ]),
+    );
+    const blogs = await readTumblrPendingBlogs(supabase, 'state-mixed', 'user-1');
+    expect(blogs?.map((blog) => blog.name)).toEqual(['alpha']);
   });
 
   it('normalizes a valid blog name when reading the pending blogs', async () => {

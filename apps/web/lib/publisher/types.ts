@@ -3,6 +3,7 @@ import { parseLedgerClaim, type LedgerClaim } from '@/lib/upload/ledger-contract
 import { parseUploadState, type ResumableUploadState } from '@/lib/upload/resumable/hop';
 import { parsePendingRemote, type PendingRemote } from '@/lib/upload/remote-work';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
+import { MAX_RETRY_AFTER_SECONDS } from '@/lib/publisher/constants';
 
 export interface AccountOutcome {
   provider: string;
@@ -116,7 +117,7 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
 function attachOutcomeExtras(outcome: AccountOutcome, item: Record<string, unknown>): void {
   if (typeof item.detail === 'string' && item.detail !== '') outcome.detail = item.detail;
   if (typeof item.retryAfterSeconds === 'number' && Number.isFinite(item.retryAfterSeconds) && item.retryAfterSeconds >= 0) {
-    outcome.retryAfterSeconds = item.retryAfterSeconds;
+    outcome.retryAfterSeconds = Math.min(item.retryAfterSeconds, MAX_RETRY_AFTER_SECONDS);
   }
   if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
   if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;

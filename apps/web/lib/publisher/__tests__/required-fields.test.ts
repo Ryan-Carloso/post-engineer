@@ -143,6 +143,21 @@ describe('validateRequiredPublishFields', () => {
     ).not.toThrow();
   });
 
+  it('accepts a video-kind slot without a stored content type', () => {
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: makeSchedule(),
+        title: 'Porto in one minute',
+        description: 'A short guide',
+        boundAccounts: { youtube: ['yt-1'] },
+        mediaKind: 'video',
+        mediaRef: 'legacy/path.mp4',
+        mediaContentType: null,
+        mediaSizeBytes: null,
+      }),
+    ).not.toThrow();
+  });
+
   it('rejects upload media without a content type', () => {
     expect(() =>
       validateRequiredPublishFields({
