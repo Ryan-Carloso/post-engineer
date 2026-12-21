@@ -99,7 +99,7 @@ async function assertStoredWordpressConstraints(
     if (schedule.userId === null) {
       throw new PublishPlanError('media: WordPress account limits require an owner user id');
     }
-    const media = await loadUploadMediaConstraintFacts(supabase, slot.media_ref);
+    const media = await loadUploadMediaConstraintFacts(supabase, schedule.userId, slot.media_ref);
     await assertWordpressAccountConstraints(supabase, schedule.userId, 'wordpress', accountIds, media);
     return;
   }

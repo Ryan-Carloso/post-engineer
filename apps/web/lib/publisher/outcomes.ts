@@ -184,6 +184,7 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     delete outcome.nextEventAt;
     delete outcome.pendingRemote;
     delete outcome.uploadState;
+    delete outcome.detail;
   }
 }
 

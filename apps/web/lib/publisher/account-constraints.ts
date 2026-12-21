@@ -20,12 +20,25 @@ function nonEmptyString(value: unknown): string | null {
 
 const UNKNOWN_MEDIA_TYPE_ERROR = 'media: WordPress account limits require a known media type';
 
-function mediaConstraintFactsOf(contentType: string | null, sizeBytes: number): MediaConstraintFacts {
-  const kind = contentType === null || contentType === '' ? null : mediaKindForContentType(contentType);
-  if (contentType === null || contentType === '' || kind === null) {
-    throw new PublishPlanError(UNKNOWN_MEDIA_TYPE_ERROR);
-  }
+function mediaConstraintFactsOf(contentType: string | null, sizeBytes: number): MediaConstraintFacts | null {
+  if (contentType === null || contentType === '') return null;
+  const kind = mediaKindForContentType(contentType);
+  if (kind === null) return null;
   return { kind, contentType, sizeBytes };
+}
+
+function assertAccountRowMedia(row: unknown, media: MediaConstraintFacts): string | null {
+  const record = row as { provider_account_id?: unknown; account_metadata?: unknown };
+  if (typeof record.provider_account_id !== 'string') return null;
+  const metadata = isRecord(record.account_metadata) ? record.account_metadata : null;
+  const issue = wordpressMediaIssue({
+    kind: media.kind,
+    contentType: media.contentType,
+    sizeBytes: media.sizeBytes,
+    accountMetadata: metadata,
+  });
+  if (issue !== null) throw new PublishPlanError(issue);
+  return record.provider_account_id;
 }
 
 export async function assertWordpressAccountConstraints(
@@ -59,17 +72,8 @@ export async function assertWordpressAccountConstraints(
   }
   const matched = new Set<string>();
   for (const row of data) {
-    const record = row as { provider_account_id?: unknown; account_metadata?: unknown };
-    if (typeof record.provider_account_id !== 'string') continue;
-    matched.add(record.provider_account_id);
-    const metadata = isRecord(record.account_metadata) ? record.account_metadata : null;
-    const issue = wordpressMediaIssue({
-      kind: media.kind,
-      contentType: media.contentType,
-      sizeBytes: media.sizeBytes,
-      accountMetadata: metadata,
-    });
-    if (issue !== null) throw new PublishPlanError(issue);
+    const accountId = assertAccountRowMedia(row, media);
+    if (accountId !== null) matched.add(accountId);
   }
   if (ids.some((id) => !matched.has(id))) {
     throw new PublishPlanError('media: WordPress account limits could not be resolved for every account');
@@ -78,12 +82,14 @@ export async function assertWordpressAccountConstraints(
 
 export async function loadUploadMediaConstraintFacts(
   supabase: SupabaseClient,
+  userId: string,
   uploadId: string,
 ): Promise<MediaConstraintFacts | null> {
   const { data, error } = await supabase
     .from('video_uploads')
     .select('detected_content_type, declared_content_type, size_bytes')
     .eq('id', uploadId)
+    .eq('user_id', userId)
     .maybeSingle();
   if (error) {
     throw new Error(`Failed to load upload media facts: ${error instanceof Error ? error.message : String(error)}`);
@@ -103,7 +109,7 @@ export async function loadUploadMediaConstraintFacts(
 
 export function mediaConstraintFactsFromUpload(
   row: { detected_content_type: string | null; declared_content_type: string | null; size_bytes: number | null },
-): MediaConstraintFacts {
+): MediaConstraintFacts | null {
   const contentType = nonEmptyString(row.detected_content_type) ?? nonEmptyString(row.declared_content_type);
   return mediaConstraintFactsOf(contentType, row.size_bytes ?? 0);
 }

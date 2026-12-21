@@ -43,18 +43,20 @@ function mockClient(input: {
     }
     if (table === 'video_uploads') {
       return {
-        select: vi.fn(() => ({
-          eq: vi.fn((column: string, value: unknown) => {
-            uploadFilters.push({ column, value });
-            return {
-              maybeSingle: vi.fn(async () =>
-                input.uploadError === undefined
-                  ? { data: input.upload ?? null, error: null }
-                  : { data: null, error: input.uploadError },
-              ),
-            };
-          }),
-        })),
+        select: vi.fn(() => {
+          const chain = {
+            eq: vi.fn((column: string, value: unknown) => {
+              uploadFilters.push({ column, value });
+              return chain;
+            }),
+            maybeSingle: vi.fn(async () =>
+              input.uploadError === undefined
+                ? { data: input.upload ?? null, error: null }
+                : { data: null, error: input.uploadError },
+            ),
+          };
+          return chain;
+        }),
       };
     }
     return {};
@@ -206,49 +208,47 @@ describe('loadUploadMediaConstraintFacts', () => {
     const detected = mockClient({
       upload: { detected_content_type: 'image/png', declared_content_type: 'image/jpeg', size_bytes: 2048 },
     });
-    await expect(loadUploadMediaConstraintFacts(detected.client, 'upload-1')).resolves.toEqual({
+    await expect(loadUploadMediaConstraintFacts(detected.client, 'user-1', 'upload-1')).resolves.toEqual({
       kind: 'image',
       contentType: 'image/png',
       sizeBytes: 2048,
     });
-    expect(detected.uploadFilters).toEqual([{ column: 'id', value: 'upload-1' }]);
+    expect(detected.uploadFilters).toEqual([
+      { column: 'id', value: 'upload-1' },
+      { column: 'user_id', value: 'user-1' },
+    ]);
 
     const declared = mockClient({
       upload: { detected_content_type: null, declared_content_type: 'video/quicktime', size_bytes: 4096 },
     });
-    await expect(loadUploadMediaConstraintFacts(declared.client, 'upload-2')).resolves.toEqual({
+    await expect(loadUploadMediaConstraintFacts(declared.client, 'user-1', 'upload-2')).resolves.toEqual({
       kind: 'video',
       contentType: 'video/quicktime',
       sizeBytes: 4096,
     });
   });
 
-  it('returns null for a missing row and fails closed for missing or unsupported content types', async () => {
-    await expect(loadUploadMediaConstraintFacts(mockClient({ upload: null }).client, 'u1')).resolves.toBeNull();
+  it('returns null for a missing row and for missing or unsupported content types', async () => {
+    await expect(loadUploadMediaConstraintFacts(mockClient({ upload: null }).client, 'user-1', 'u1')).resolves.toBeNull();
     for (const upload of [
       { detected_content_type: null, declared_content_type: null, size_bytes: 1 },
       { detected_content_type: '', declared_content_type: '', size_bytes: 1 },
       { detected_content_type: 'application/pdf', declared_content_type: null, size_bytes: 1 },
     ]) {
-      await expect(loadUploadMediaConstraintFacts(mockClient({ upload }).client, 'u2')).rejects.toThrow(
-        'media: WordPress account limits require a known media type',
-      );
-      await expect(loadUploadMediaConstraintFacts(mockClient({ upload }).client, 'u2')).rejects.toBeInstanceOf(
-        PublishPlanError,
-      );
+      await expect(loadUploadMediaConstraintFacts(mockClient({ upload }).client, 'user-1', 'u2')).resolves.toBeNull();
     }
   });
 
   it('uses zero when the stored size is missing and throws on a query error', async () => {
     const noSize = mockClient({ upload: { detected_content_type: 'image/jpeg', size_bytes: null } });
-    await expect(loadUploadMediaConstraintFacts(noSize.client, 'u1')).resolves.toEqual({
+    await expect(loadUploadMediaConstraintFacts(noSize.client, 'user-1', 'u1')).resolves.toEqual({
       kind: 'image',
       contentType: 'image/jpeg',
       sizeBytes: 0,
     });
 
     const failed = mockClient({ uploadError: new Error('query failed') });
-    await expect(loadUploadMediaConstraintFacts(failed.client, 'u1')).rejects.toThrow(
+    await expect(loadUploadMediaConstraintFacts(failed.client, 'user-1', 'u1')).rejects.toThrow(
       'Failed to load upload media facts: query failed',
     );
   });
@@ -268,11 +268,11 @@ describe('loadUploadMediaConstraintFacts', () => {
         size_bytes: null,
       }),
     ).toEqual({ kind: 'video', contentType: 'video/mp4', sizeBytes: 0 });
-    expect(() =>
+    expect(
       mediaConstraintFactsFromUpload({ detected_content_type: null, declared_content_type: null, size_bytes: 5 }),
-    ).toThrow('media: WordPress account limits require a known media type');
-    expect(() =>
+    ).toBeNull();
+    expect(
       mediaConstraintFactsFromUpload({ detected_content_type: 'application/pdf', declared_content_type: null, size_bytes: 5 }),
-    ).toThrow(PublishPlanError);
+    ).toBeNull();
   });
 });

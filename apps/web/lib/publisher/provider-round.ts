@@ -305,7 +305,10 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
         tags: round.slot.youtubeTags,
         privacy: round.slot.youtubePrivacy,
       },
-      publishMediaChoice(round.slot.mediaKind === 'image' ? 'image' : 'upload', round.media.contentType),
+      publishMediaChoice(
+        round.slot.mediaKind === 'image' && round.media.contentType.startsWith('image/') ? 'image' : 'upload',
+        round.media.contentType,
+      ),
     );
   } catch (error) {
     if (!(error instanceof PublishPlanError)) throw error;

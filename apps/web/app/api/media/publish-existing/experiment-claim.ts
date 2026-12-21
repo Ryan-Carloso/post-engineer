@@ -5,7 +5,6 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { checkExperimentClaim } from '@/lib/experiments/ab-claim';
 import { loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
-import { PublishPlanError } from '@/lib/publisher/plan';
 import { logger } from '@/lib/logger';
 import type { PublishExistingRequest } from './schema';
 import { publishExistingInputPlanFailure } from './plan-validation';
@@ -34,13 +33,8 @@ export async function publishExistingPlanOrClaimFailure(
   const { input, userId, personaId, accountIds } = plan;
   let uploadContentType: string | null = null;
   if (input.media.kind === 'upload') {
-    try {
-      const facts = await loadUploadMediaConstraintFacts(supabase, input.media.uploadId);
-      uploadContentType = facts === null ? null : facts.contentType;
-    } catch (error) {
-      if (!(error instanceof PublishPlanError)) throw error;
-      return apiErrorResponse(400, error.message, { route, code: ERROR_CODES.VALIDATION_FAILED, field: 'media' });
-    }
+    const facts = await loadUploadMediaConstraintFacts(supabase, userId, input.media.uploadId);
+    uploadContentType = facts === null ? null : facts.contentType;
   }
   const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, route, uploadContentType);
   if (planFailure !== null) return planFailure;
