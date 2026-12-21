@@ -438,7 +438,7 @@ describe('publishSlotAccounts', () => {
           success: false,
           error: 'slow down',
           errorCode: 'upload_limit',
-          retryAfterSeconds: 180,
+          retryAfterSeconds: 25200,
         },
       ]),
     );
@@ -446,7 +446,7 @@ describe('publishSlotAccounts', () => {
     expect(fromResult.outcomes[0]).toMatchObject({
       status: 'retrying',
       code: 'upload_limit',
-      retryAt: '2026-11-27T12:03:00.000Z',
+      retryAt: '2026-11-27T19:00:00.000Z',
     });
 
     const rejecting = vi.fn<PublishFn>(async () => ({

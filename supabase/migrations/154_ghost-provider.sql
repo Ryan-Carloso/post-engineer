@@ -7,7 +7,7 @@ alter table public.social_accounts
   check (
     provider in (
       'youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook',
-      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'kick', 'wordpress', 'ghost'
+      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'kick', 'ghost'
     )
   );
 
@@ -17,7 +17,7 @@ alter table public.post_metrics
   check (
     provider in (
       'youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook',
-      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'ghost'
+      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'ghost', 'wordpress'
     )
   );
 
@@ -27,7 +27,7 @@ alter table public.post_metrics_daily
   check (
     provider in (
       'youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook',
-      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'wordpress', 'ghost'
+      'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'ghost', 'wordpress'
     )
   );
 
