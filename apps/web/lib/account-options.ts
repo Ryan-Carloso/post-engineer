@@ -28,7 +28,7 @@ export function scheduleAccountIds(schedule: {
   rumbleAccountIds?: string[];
   fanvueAccountIds?: string[];
   telegramAccountIds?: string[];
-  wordpressAccountIds?: string[];
+  wordpressAccountIds?: string[] | null;
 }): string[] {
   return [
     ...(schedule.youtubeAccountIds ?? []),
@@ -42,7 +42,9 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.rumbleAccountIds ?? []),
     ...(schedule.fanvueAccountIds ?? []),
     ...(schedule.telegramAccountIds ?? []),
-    ...(schedule.wordpressAccountIds === undefined ? [] : schedule.wordpressAccountIds),
+    ...(schedule.wordpressAccountIds === undefined || schedule.wordpressAccountIds === null
+      ? []
+      : schedule.wordpressAccountIds),
   ];
 }
 
