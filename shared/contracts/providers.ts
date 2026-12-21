@@ -185,6 +185,6 @@ export function providerSupportsMedia(
   return mediaKindForContentType(contentType) === mediaKind;
 }
 
-export function providerRejectsVideo(provider: string): provider is SocialProvider {
+export function providerRejectsVideo(provider: string): boolean {
   return isSocialProvider(provider) && !PROVIDER_MEDIA_CAPABILITIES[provider].video;
 }
