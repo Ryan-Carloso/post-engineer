@@ -2,9 +2,7 @@ import 'server-only';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
-import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { applyRateLimit } from '@/lib/rate-limit';
 import { ERROR_CODES, errorMessage, type ErrorCode } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -18,13 +16,8 @@ export interface BlogSelectionBlogsConfig<Blog> {
   mapBlog: (blog: Blog) => Record<string, unknown>;
 }
 
-export function createBlogSelectionBlogsHandler<Blog>(config: BlogSelectionBlogsConfig<Blog>, rateLimit: Parameters<typeof applyRateLimit>[1]) {
-  async function getHandler(request: NextRequest) {
-    const limited = await applyRateLimit(request, rateLimit);
-    if (limited) return limited;
-
-    const { auth, error: authError } = await requireSupabaseSession(request);
-    if (authError || !auth) return authError;
+export function createBlogSelectionBlogsHandler<Blog>(config: BlogSelectionBlogsConfig<Blog>) {
+  async function getHandler(request: NextRequest, userId: string) {
 
     const state = new URL(request.url).searchParams.get('state');
     if (state === null || state.trim() === '') {
@@ -36,7 +29,7 @@ export function createBlogSelectionBlogsHandler<Blog>(config: BlogSelectionBlogs
     }
 
     try {
-      const blogs = await config.readBlogs(createSupabaseServiceClient(), state, auth.userId);
+      const blogs = await config.readBlogs(createSupabaseServiceClient(), state, userId);
       if (blogs === null) {
         return apiErrorResponse(410, errorMessage(config.expiredCode), {
           route: config.route,

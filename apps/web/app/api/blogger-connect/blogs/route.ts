@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { RATE_LIMITS } from '@/lib/rate-limit';
+import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { requireSupabaseSession } from '@/lib/request-auth';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { readBloggerPendingBlogs } from '@/lib/blogger-pending';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
@@ -19,10 +20,14 @@ const blogsHandler = createBlogSelectionBlogsHandler({
     customDomain: blog.customDomain,
     profilePictureUrl: blog.avatarUrl,
   }),
-}, RATE_LIMITS.bloggerBlogs);
+});
 
 async function getHandler(request: NextRequest) {
-  return blogsHandler(request);
+  const limited = await applyRateLimit(request, RATE_LIMITS.bloggerBlogs);
+  if (limited) return limited;
+  const { auth, error: authError } = await requireSupabaseSession(request);
+  if (authError || !auth) return authError;
+  return blogsHandler(request, auth.userId);
 }
 
 export const GET = withApiErrorReporting(ROUTE, getHandler, { getUserId: resolveReportingUserId });
