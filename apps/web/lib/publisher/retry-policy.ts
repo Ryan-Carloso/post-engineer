@@ -13,6 +13,7 @@ const USER_CODES: readonly string[] = [
   'disconnected',
   'account_suspended',
   'insufficient_scopes',
+  'invalid_site_url',
   'permission_denied',
   'provider_unavailable',
 ];
@@ -55,7 +56,7 @@ function retryDelay(disposition: FailureDisposition, attempts: number): number |
 export function decidePublishRetry(
   errorCode: string | null,
   attempts: number,
-  retryAfterSeconds: number | null = null,
+  retryAfterSeconds?: number | null,
 ): PublishRetryDecision {
   const disposition = failureDisposition(errorCode);
   if (disposition.retry === 'none') {
@@ -73,7 +74,7 @@ export function decidePublishRetry(
     return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };
   }
   const retryAfter =
-    retryAfterSeconds !== null && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+    typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
       ? Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS)
       : null;
   const delaySeconds = retryAfter !== null && retryAfter > delay ? retryAfter : delay;

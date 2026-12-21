@@ -150,6 +150,17 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     },
   },
   telegram: accountsSpec('telegram', (ctx) => [['caption', truncateChars(ctx.copy, TELEGRAM_CAPTION_MAX_LENGTH)]]),
+  ghost: {
+    fields: (ctx) => [
+      ['title', ctx.title],
+      ['description', ctx.copy],
+    ],
+    validate: (ctx) => {
+      validateAccounts('ghost', ctx);
+      ensure(ctx.title.trim() !== '', 'ghost publish requires a non-empty title');
+      ensure(ctx.copy.trim() !== '', 'ghost publish requires a non-empty description');
+    },
+  },
   wordpress: {
     fields: (ctx) => [
       ['title', ctx.title],

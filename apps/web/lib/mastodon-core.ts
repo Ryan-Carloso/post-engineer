@@ -3,7 +3,7 @@ import 'server-only';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import type { LookupAddress } from 'node:dns';
 
-import { RESPONSE_OVERFLOW_HEADER, requestPinned } from '@/lib/ssrf/pinned-request';
+import { PinnedResponseTooLargeError, RESPONSE_OVERFLOW_HEADER, requestPinned } from '@/lib/ssrf/pinned-request';
 import { resolvePublicHost } from '@/lib/ssrf/resolve-public-host';
 import type { MastodonLimits } from '@/lib/mastodon-text';
 
@@ -325,6 +325,13 @@ async function requestAttempt(
       ...(signal === undefined ? {} : { signal }),
     });
   } catch (error) {
+    if (error instanceof PinnedResponseTooLargeError) {
+      throw new MastodonError(
+        'invalid_response',
+        `This Mastodon instance returned a response larger than ${error.maxBytes} bytes for ${currentPath}.`,
+        502,
+      );
+    }
     if (signal?.aborted === true) throw abortError(signal);
     if (isAbortError(error)) throw error;
     throw networkError(error, url);

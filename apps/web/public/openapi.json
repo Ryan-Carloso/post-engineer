@@ -331,6 +331,7 @@
                 "rumble",
                 "fanvue",
                 "telegram",
+                "ghost",
                 "wordpress",
                 "blogger",
                 "mastodon"
@@ -2842,6 +2843,12 @@
                               "type": "string"
                             }
                           },
+                          "ghost_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "wordpress_account_ids": {
                             "type": "array",
                             "items": {
@@ -4651,6 +4658,7 @@
                         "rumble",
                         "fanvue",
                         "telegram",
+                        "ghost",
                         "wordpress",
                         "blogger",
                         "mastodon"
@@ -4814,6 +4822,7 @@
                       "rumble",
                       "fanvue",
                       "telegram",
+                      "ghost",
                       "wordpress",
                       "blogger",
                       "mastodon"

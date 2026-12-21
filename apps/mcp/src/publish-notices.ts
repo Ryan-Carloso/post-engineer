@@ -8,6 +8,7 @@ const ACCOUNT_ACTION_CODES = new Set([
   'publish_unknown',
   'account_suspended',
   'insufficient_scopes',
+  'invalid_site_url',
 ]);
 
 type ProviderFailureRow = { notice?: unknown; code?: unknown; detail?: unknown; requiresUser?: unknown };

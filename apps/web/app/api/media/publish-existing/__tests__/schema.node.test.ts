@@ -177,10 +177,12 @@ describe('checkPublishExistingSemantics', () => {
     }
   });
 
-  it('imageProvidersIssue names every video-only network', () => {
+  it('imageProvidersIssue names every video-only network and accepts Ghost images', () => {
     expect(imageProvidersIssue(['instagram', 'rumble', '3speak'])?.message).toContain('rumble, 3speak take video');
     expect(imageProvidersIssue(['youtube'])?.message).toContain('youtube takes video');
-    expect(imageProvidersIssue(['bluesky'])).toBeNull();
+    expect(imageProvidersIssue(['youtube', 'ghost'])?.message).toContain('youtube takes video');
+    expect(imageProvidersIssue(['ghost'])).toBeNull();
+    expect(imageProvidersIssue(['bluesky', 'ghost'])).toBeNull();
   });
 
   it('requires youtube tags and privacyStatus for ASAP, but not for scheduled', () => {

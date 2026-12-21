@@ -77,6 +77,8 @@ const SLOT_DETAIL = {
     wordpressAccountIds: [], bloggerAccountIds: [],
     mastodonAccountIds: [],
     wordpressAccountIds: [],
+    ghostAccountIds: [],
+    bloggerAccountIds: [],
     timezone: 'UTC',
     publishMode: 'scheduled',
   },

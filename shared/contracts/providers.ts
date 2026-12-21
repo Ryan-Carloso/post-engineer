@@ -10,6 +10,7 @@ export const SOCIAL_PROVIDERS = [
   'rumble',
   'fanvue',
   'telegram',
+  'ghost',
   'wordpress',
   'blogger',
   'mastodon',
@@ -31,6 +32,7 @@ export const ACCOUNT_PROVIDERS = [
   'wordpress',
   'blogger',
   'kick',
+  'ghost',
   'mastodon',
 ] as const;
 export type AccountProvider = (typeof ACCOUNT_PROVIDERS)[number];
@@ -62,7 +64,7 @@ export function isSocialProvider(value: unknown): value is SocialProvider {
   return typeof value === 'string' && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
 }
 
-export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'wordpress'] as const satisfies readonly SocialProvider[];
+export const DIRECT_CONNECT_PROVIDERS = ['bluesky', '3speak', 'rumble', 'telegram', 'wordpress', 'ghost'] as const satisfies readonly SocialProvider[];
 export type DirectConnectProvider = (typeof DIRECT_CONNECT_PROVIDERS)[number];
 
 export const WEB_ONLY_CONNECT_PROVIDERS = ['mastodon'] as const satisfies readonly AccountProvider[];
@@ -108,6 +110,7 @@ const PROVIDER_MEDIA_CAPABILITIES = {
   telegram: { image: true, video: true, text: false, maxItems: 1 },
   wordpress: { image: true, video: true, text: false, maxItems: 1 },
   blogger: { image: false, video: false, text: true, maxItems: 0 },
+  ghost: { image: true, video: false, text: false, maxItems: 1 },
   mastodon: { image: true, video: true, text: false, maxItems: 1 },
 } as const satisfies Record<SocialProvider, ProviderMediaCapability>;
 
@@ -132,15 +135,16 @@ export function providerRequiresMedia(provider: SocialProvider): boolean {
   return capability.image || capability.video;
 }
 
+export function isTextOnlyProvider(value: unknown): value is TextOnlyProvider {
+  return typeof value === 'string' && (TEXT_ONLY_PROVIDERS as readonly string[]).includes(value);
+
+}
+
 export function isImageProvider(value: unknown): value is ImageProvider {
   return typeof value === 'string' && (IMAGE_PROVIDERS as readonly string[]).includes(value);
 }
 
-export function isTextOnlyProvider(value: unknown): value is TextOnlyProvider {
-  return typeof value === 'string' && (TEXT_ONLY_PROVIDERS as readonly string[]).includes(value);
-}
-
-export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'wordpress', 'blogger'] as const satisfies readonly SocialProvider[];
+export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue', 'wordpress', 'blogger', 'ghost'] as const satisfies readonly SocialProvider[];
 type TitleProvider = (typeof TITLE_PROVIDERS)[number];
 
 export function isTitleProvider(value: unknown): value is TitleProvider {
@@ -184,6 +188,7 @@ export const PUBLISH_ACCOUNT_FIELDS: Record<SocialProvider, string> = {
   rumble: 'rumbleAccountIds',
   fanvue: 'fanvueAccountIds',
   telegram: 'telegramAccountIds',
+  ghost: 'ghostAccountIds',
   wordpress: 'wordpressAccountIds',
   blogger: 'bloggerAccountIds',
   mastodon: 'mastodonAccountIds',
@@ -201,6 +206,7 @@ export const SCHEDULE_ACCOUNT_COLUMNS = {
   rumble: 'rumble_account_ids',
   fanvue: 'fanvue_account_ids',
   telegram: 'telegram_account_ids',
+  ghost: 'ghost_account_ids',
   wordpress: 'wordpress_account_ids',
   blogger: 'blogger_account_ids',
   mastodon: 'mastodon_account_ids',
@@ -228,4 +234,8 @@ export function providerSupportsMedia(
   if (!capability[mediaKind]) return false;
   if (contentType == null || contentType === '') return true;
   return mediaKindForContentType(contentType) === mediaKind;
+}
+
+export function providerRejectsVideo(provider: string): boolean {
+  return isSocialProvider(provider) && !PROVIDER_MEDIA_CAPABILITIES[provider].video;
 }

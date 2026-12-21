@@ -86,6 +86,8 @@ describe('contracts typecheck', () => {
         wordpressAccountIds: [], mastodonAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
         wordpressAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
         pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [],
+        pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [], fanvueAccountIds: [], telegramAccountIds: [], ghostAccountIds: [],
+        wordpressAccountIds: [], bloggerAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
       script: null,
@@ -205,7 +207,7 @@ describe('contracts typecheck', () => {
     expectTypeOf(body).exclude<undefined>().not.toHaveProperty('app_password');
     const publishing: PublishingAccountsResponse = {
       success: true,
-      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], blogger: [] , mastodon: [] },
+      defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [], blogger: [] , mastodon: [] },
     };
     expect(publishing.defaults.youtube).toEqual(['UC-1']);
     expectTypeOf(publishing.defaults).exclude<undefined>().not.toHaveProperty('youtube_id');
@@ -220,7 +222,7 @@ describe('contracts typecheck', () => {
           youtube_account_ids: [], instagram_account_ids: [], linkedin_account_ids: [],
           bluesky_account_ids: [], threads_account_ids: [], facebook_account_ids: [],
           pinterest_account_ids: [], pinterest_board_id: null, threespeak_account_ids: [],
-          rumble_account_ids: [], fanvue_account_ids: [], telegram_account_ids: [], wordpress_account_ids: [], blogger_account_ids: [], mastodon_account_ids: [], days_of_week: [1], start_hour: 9, end_hour: 17,
+          rumble_account_ids: [], fanvue_account_ids: [], telegram_account_ids: [], ghost_account_ids: [], wordpress_account_ids: [], blogger_account_ids: [], mastodon_account_ids: [], days_of_week: [1], start_hour: 9, end_hour: 17,
           posts_per_day: 1, timezone: 'UTC', active: true, created_at: '2026-10-01T00:00:00Z',
           publish_mode: 'scheduled',
         },
@@ -248,7 +250,7 @@ describe('contracts typecheck', () => {
         instagramAccountIds: [], linkedinAccountIds: [], blueskyAccountIds: [],
         threadsAccountIds: [], facebookAccountIds: [], pinterestAccountIds: [],
         pinterestBoardId: null, threespeakAccountIds: [], rumbleAccountIds: [],
-        fanvueAccountIds: [], telegramAccountIds: [], wordpressAccountIds: [], bloggerAccountIds: [], mastodonAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
+        fanvueAccountIds: [], telegramAccountIds: [], ghostAccountIds: [], wordpressAccountIds: [], bloggerAccountIds: [], mastodonAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
       script: null,
@@ -277,7 +279,7 @@ describe('contracts typecheck', () => {
           createdAt: '2026-01-01T00:00:00Z',
           boundAccounts: {
             youtube: ['acct-1'], instagram: [], bluesky: [], linkedin: [], threads: [],
-            facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], wordpress: [], blogger: [],mastodon: [],
+            facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [], wordpress: [], blogger: [],mastodon: [],
           },
         },
       ],

@@ -83,6 +83,7 @@ function imageCtx(): PublishExistingContext {
     rumble: [],
     fanvue: [],
     telegram: [],
+    ghost: [],
     wordpress: [],
     blogger: [],
     mastodon: [],

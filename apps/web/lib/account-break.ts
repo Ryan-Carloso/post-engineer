@@ -5,7 +5,8 @@ export type AccountBreakClass =
   | 'unauthorized'
   | 'email_not_verified'
   | 'account_suspended'
-  | 'insufficient_scopes';
+  | 'insufficient_scopes'
+  | 'invalid_site_url';
 
 const ACCOUNT_SUSPENDED = /account.*\bsuspended\b|\bsuspended\b.*account/i;
 
@@ -32,7 +33,16 @@ export function httpStatusOf(error: unknown): number | undefined {
   );
 }
 
+function ghostCode(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const record = error as Record<string, unknown>;
+  if (record.name !== 'GhostError' || typeof record.code !== 'string') return null;
+  return record.code;
+}
+
 export function isUnauthorizedError(error: unknown): boolean {
+  const ghost = ghostCode(error);
+  if (ghost !== null) return ghost === 'unauthorized' || ghost === 'invalid_key';
   if (httpStatusOf(error) === 401) return true;
   if (isMetaInvalidToken(error)) return true;
   if (isNamedCode(error, 'BlueskyError', 'invalid_credentials')) return true;
@@ -111,6 +121,12 @@ function bloggerAccountBreak(code: BloggerError['code']): AccountBreakClass | nu
 export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
   const message = errorText(error);
   if (KEY_MISCONFIG.test(message)) return null;
+  const ghost = ghostCode(error);
+  if (ghost === 'unauthorized' || ghost === 'invalid_key') return 'unauthorized';
+  if (ghost === 'forbidden') return 'insufficient_scopes';
+  if (ghost === 'not_found' || ghost === 'invalid_url' || ghost === 'url_not_allowed' || ghost === 'invalid_response') {
+    return 'invalid_site_url';
+  }
   if (error instanceof BloggerError) {
     const mapped = bloggerAccountBreak(error.code);
     if (mapped !== undefined) return mapped;

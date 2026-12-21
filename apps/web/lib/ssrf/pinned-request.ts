@@ -1,5 +1,5 @@
 import http from 'node:http';
-import type { IncomingMessage } from 'node:http';
+import type { ClientRequest, IncomingMessage } from 'node:http';
 import https from 'node:https';
 
 export const RESPONSE_OVERFLOW_HEADER = 'x-post-engineer-response-overflow';
@@ -7,18 +7,20 @@ export const RESPONSE_OVERFLOW_HEADER = 'x-post-engineer-response-overflow';
 export interface PinnedRequestOptions {
   method?: string;
   headers?: Readonly<Record<string, string>>;
-  body?: Uint8Array | string;
+  body?: string | Uint8Array;
   timeoutMs: number;
   maxBytes?: number;
   signal?: AbortSignal;
 }
 
-type PinnedLookup = NonNullable<http.RequestOptions['lookup']>;
-
-function abortError(signal: AbortSignal): Error {
-  if (signal.reason instanceof Error) return signal.reason;
-  return Object.assign(new Error('The operation was aborted'), { name: 'AbortError', code: 'ABORT_ERR' });
+export class PinnedResponseTooLargeError extends Error {
+  constructor(public maxBytes: number) {
+    super(`response exceeded ${maxBytes} bytes`);
+    this.name = 'PinnedResponseTooLargeError';
+  }
 }
+
+type PinnedLookup = NonNullable<http.RequestOptions['lookup']>;
 
 function pinnedLookup(addresses: readonly string[]): PinnedLookup {
   return (_hostname, options, callback) => {
@@ -65,6 +67,14 @@ function headersFrom(incoming: IncomingMessage): Headers {
   return headers;
 }
 
+function abortError(signal: AbortSignal): Error {
+  const reason: unknown = signal.reason;
+  if (reason instanceof Error) return reason;
+  const error = new Error('The request was aborted.');
+  error.name = 'AbortError';
+  return error;
+}
+
 export function requestPinned(
   url: string,
   addresses: readonly string[],
@@ -87,29 +97,26 @@ export function requestPinned(
   }
   return new Promise((resolve, reject) => {
     let settled = false;
-    let deadline: ReturnType<typeof setTimeout> | undefined = undefined;
+    const state: { req?: ClientRequest; deadline?: ReturnType<typeof setTimeout> } = {};
     const cleanup = (): void => {
-      if (deadline !== undefined) clearTimeout(deadline);
+      if (state.deadline !== undefined) clearTimeout(state.deadline);
       signal?.removeEventListener('abort', onAbort);
     };
-    const finishResolve = (value: Response): void => {
+    const settle = (callback: () => void): void => {
       if (settled) return;
       settled = true;
       cleanup();
-      resolve(value);
-    };
-    const finishReject = (error: unknown): void => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(error);
+      callback();
     };
     const onAbort = (): void => {
       if (signal === undefined) return;
-      finishReject(abortError(signal));
-      req.destroy();
+      const error = abortError(signal);
+      settle(() => {
+        state.req?.destroy();
+        reject(error);
+      });
     };
-    const req = transport.request(
+    state.req = transport.request(
       parsed,
       {
         method,
@@ -120,52 +127,58 @@ export function requestPinned(
         const status = incoming.statusCode;
         if (typeof status !== 'number') {
           incoming.resume();
-          finishReject(new Error('response had no status'));
+          settle(() => reject(new Error('response had no status')));
           return;
         }
-        const headers = headersFrom(incoming);
+        const headerValues = headersFrom(incoming);
         if (method === 'HEAD' || (status >= 300 && status < 400) || status === 204 || status === 304) {
           incoming.resume();
-          finishResolve(new Response(null, { status, headers }));
+          settle(() => resolve(new Response(null, { status, headers: headerValues })));
           return;
         }
         const chunks: Buffer[] = [];
         let size = 0;
-        let overflowed = false;
         const maxBytes = options.maxBytes;
         incoming.on('data', (chunk: Buffer) => {
-          if (overflowed) return;
+          if (settled) return;
           size += chunk.length;
           if (maxBytes !== undefined && size > maxBytes) {
-            overflowed = true;
-            finishResolve(
-              new Response(null, {
-                status: 413,
-                headers: { [RESPONSE_OVERFLOW_HEADER]: '1' },
-              }),
-            );
-            req.destroy();
+            settle(() => {
+              state.req?.destroy();
+              reject(new PinnedResponseTooLargeError(maxBytes));
+            });
             return;
           }
           chunks.push(chunk);
         });
         incoming.on('end', () => {
-          if (overflowed) return;
-          finishResolve(new Response(Buffer.concat(chunks, size), { status, headers }));
+          settle(() => resolve(new Response(Buffer.concat(chunks, size), { status, headers: headerValues })));
         });
-        incoming.on('error', finishReject);
+        incoming.on('error', (error) => {
+          settle(() => reject(error));
+        });
       },
     );
-    deadline = setTimeout(() => {
-      req.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }));
+    state.deadline = setTimeout(() => {
+      settle(() => {
+        state.req?.destroy();
+        reject(new Error('timeout'));
+      });
     }, options.timeoutMs);
-    req.on('close', () => {
-      if (deadline !== undefined) clearTimeout(deadline);
-      signal?.removeEventListener('abort', onAbort);
+    state.req.on('close', () => {
+      if (state.deadline !== undefined) clearTimeout(state.deadline);
     });
-    req.on('error', finishReject);
-    signal?.addEventListener('abort', onAbort, { once: true });
-    if (bodyBytes !== null) req.write(bodyBytes);
-    req.end();
+    state.req.on('error', (error) => {
+      settle(() => reject(error));
+    });
+    if (signal !== undefined) {
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+    if (bodyBytes !== null) state.req.write(bodyBytes);
+    state.req.end();
   });
 }
