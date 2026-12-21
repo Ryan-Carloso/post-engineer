@@ -6,7 +6,6 @@ export {
   loginToThreespeak,
   publishThreespeakUploadedVideo,
   threespeakWatchUrl,
-  type ThreespeakProfile,
 } from '@/lib/threespeak-hive';
 
 export const THREESPEAK_VIDEO_MAX_BYTES = 2 * 1024 * 1024 * 1024;
