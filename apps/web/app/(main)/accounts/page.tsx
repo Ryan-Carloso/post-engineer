@@ -19,6 +19,7 @@ import {
   ThreadsAccountsSection,
   ThreespeakAccountsSection,
   TumblrAccountsSection,
+  WordpressAccountsSection,
   YoutubeAccountsSection,
 } from './provider-sections';
 
@@ -44,6 +45,7 @@ export default function AccountsPage(): ReactNode {
           <ThreespeakAccountsSection />
           <RumbleAccountsSection />
           <TelegramAccountsSection />
+          <WordpressAccountsSection />
         </main>
       </DeferredLoading>
     </AccountsFrame>

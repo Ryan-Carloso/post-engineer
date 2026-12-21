@@ -51,6 +51,7 @@ const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])
   ['fanvue', 'fanvueAccountIds'],
   ['telegram', 'telegramAccountIds'],
   ['tumblr', 'tumblrAccountIds'],
+  ['wordpress', 'wordpressAccountIds'],
 ];
 
 function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(

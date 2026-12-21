@@ -58,6 +58,8 @@ import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingContextFailureAsync } from './plan-validation';
+import { PublishPlanError } from '@/lib/publisher/plan';
+import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 import { publishExistingPlanOrClaimFailure } from './experiment-claim';
 
 const ROUTE = 'POST /api/media/publish-existing';
@@ -131,6 +133,36 @@ async function replayExisting(
     return replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
   }
   return replayAsapQueue(supabase, scheduleId, userId, ROUTE, copyWarning);
+}
+
+async function checkWordpressMediaConstraints(
+  supabase: PublishExistingContext['supabase'],
+  userId: string,
+  accountIds: readonly string[],
+  uploadRow: VideoUploadRow | null,
+  image: { buffer: Buffer; contentType: ImageContentType } | null,
+  ledger: AsapLedger | null,
+): Promise<NextResponse | null> {
+  try {
+    let media = null;
+    if (uploadRow !== null) {
+      media = mediaConstraintFactsFromUpload(uploadRow);
+    } else if (image !== null) {
+      media = { kind: 'image' as const, contentType: image.contentType, sizeBytes: image.buffer.length };
+    }
+    await assertWordpressAccountConstraints(supabase, userId, 'wordpress', accountIds, media);
+    return null;
+  } catch (error) {
+    if (ledger !== null) await releaseAsapLedger(ledger, 'account media constraint failed');
+    if (error instanceof PublishPlanError) {
+      return apiErrorResponse(400, error.message, {
+        route: ROUTE,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'media',
+      });
+    }
+    throw error;
+  }
 }
 
 async function promptVersionError(
@@ -276,6 +308,18 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (verified instanceof NextResponse) {
     if (ledger !== null) await releaseAsapLedger(ledger, 'media verification failed');
     return verified;
+  }
+
+  if (input.publishing.providers.includes('wordpress')) {
+    const constraintFailure = await checkWordpressMediaConstraints(
+      supabase,
+      userId,
+      accountIds.wordpress,
+      verified.uploadRow,
+      verified.image,
+      ledger,
+    );
+    if (constraintFailure !== null) return constraintFailure;
   }
 
   let aiLabel = false;

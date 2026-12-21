@@ -184,6 +184,52 @@ describe('noticesFromOutcomes', () => {
     expect(providerFailures[0]?.notice).toContain('accept every permission requested');
   });
 
+  it('presents WordPress permission and unavailable failures with their own sentences and forces requiresUser', () => {
+    for (const [code, ...phrases] of [
+      ['permission_denied', 'does not have permission', 'check the account role and permissions'],
+      ['provider_unavailable', 'configured site URL', 'REST API is enabled'],
+    ] as const) {
+      const { userNotices, providerFailures } = noticesFromOutcomes([
+        { provider: 'wordpress', accountId: 'site:1', status: 'failed', code, requiresUser: false, notice: '' },
+      ]);
+      expect(userNotices[0]).toMatchObject({ provider: 'wordpress', code, requiresUser: true });
+      expect(userNotices[0]?.notice).toBe(providerFailures[0]?.notice);
+      expect(providerFailures[0]).toMatchObject({ code, requiresUser: true });
+      for (const phrase of phrases) expect(providerFailures[0]?.notice).toContain(phrase);
+    }
+  });
+
+  it('presents a non-WordPress provider_unavailable failure without site URL guidance', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'provider_unavailable', requiresUser: false, notice: '' },
+    ]);
+    expect(userNotices[0]).toMatchObject({ provider: 'youtube', code: 'provider_unavailable', requiresUser: true });
+    expect(providerFailures[0]?.notice).toBe(
+      'YouTube could not be reached. Only you can fix it: check the account connection with the provider, then retry the post.',
+    );
+    expect(providerFailures[0]?.notice).not.toContain('site URL');
+    expect(providerFailures[0]?.notice).not.toContain('REST API');
+  });
+
+  it('keeps remote WordPress detail out of the notice and scrubs it for display', () => {
+    const { userNotices, providerFailures } = noticesFromOutcomes([
+      {
+        provider: 'wordpress',
+        accountId: 'site:1',
+        status: 'failed',
+        code: 'content_rejected',
+        requiresUser: true,
+        notice: '',
+        error: 'WordPress rejected the post content.',
+        detail: 'rest_invalid_param token=secret123',
+      },
+    ]);
+    expect(userNotices).toEqual([]);
+    expect(providerFailures[0]?.notice).not.toContain('rest_invalid_param');
+    expect(providerFailures[0]?.detail).toContain('rest_invalid_param');
+    expect(providerFailures[0]?.detail).not.toContain('secret123');
+  });
+
   it('surfaces a retrying upload limit while the slot is still publishing', () => {
     const presented = presentPublishRow({
       id: 'slot-1',

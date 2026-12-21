@@ -7,8 +7,8 @@ describe('social providers — single source', () => {
     expect(socialProvidersFromTypes).toBe(socialProvidersFromRegistry);
   });
 
-  it('covers youtube, instagram, bluesky, linkedin, threads, facebook, pinterest, 3speak, rumble, fanvue, telegram and tumblr', () => {
-    expect([...socialProvidersFromTypes]).toEqual(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr']);
+  it('covers youtube, instagram, bluesky, linkedin, threads, facebook, pinterest, 3speak, rumble, fanvue, telegram, tumblr and wordpress', () => {
+    expect([...socialProvidersFromTypes]).toEqual(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'tumblr', 'wordpress']);
   });
 
 });

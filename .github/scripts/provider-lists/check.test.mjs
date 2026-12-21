@@ -20,7 +20,7 @@ const tsViolations = (text, file = 'apps/web/lib/x.ts') => findViolations(scanTs
 describe('loadProviders', () => {
   it('reads the list and the named subsets from the home file', () => {
     assert.equal(providers.length, 13);
-    assert.deepEqual([...subsets.DIRECT_CONNECT_PROVIDERS], ['bluesky', '3speak', 'rumble', 'telegram']);
+    assert.deepEqual([...subsets.DIRECT_CONNECT_PROVIDERS], ['bluesky', '3speak', 'rumble', 'telegram', 'wordpress']);
     assert.ok('OAUTH_CONNECT_PROVIDERS' in subsets);
     assert.ok('IMAGE_PROVIDERS' in subsets);
     assert.ok('TITLE_PROVIDERS' in subsets);

@@ -12,6 +12,8 @@ const USER_CODES: readonly string[] = [
   'disconnected',
   'account_suspended',
   'insufficient_scopes',
+  'permission_denied',
+  'provider_unavailable',
 ];
 
 export interface FailureDisposition {
@@ -55,13 +57,18 @@ function retryDelay(
     }
     return Math.max(delay, Math.min(Math.ceil(retryAfterSeconds), MAX_RETRY_AFTER_SECONDS));
   }
-  return delayAt(PUBLISH_RETRY_DELAY_SECONDS, attempts);
+  const delay = delayAt(PUBLISH_RETRY_DELAY_SECONDS, attempts);
+  if (delay === null) return null;
+  if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
+    return delay;
+  }
+  return Math.max(delay, Math.min(Math.ceil(retryAfterSeconds), 24 * 60 * 60));
 }
 
 export function decidePublishRetry(
   errorCode: string | null,
   attempts: number,
-  retryAfterSeconds?: number,
+  retryAfterSeconds?: number | null,
 ): PublishRetryDecision {
   const disposition = failureDisposition(errorCode);
   if (disposition.retry === 'none') {
@@ -73,7 +80,7 @@ export function decidePublishRetry(
       exhausted: false,
     };
   }
-  const delay = retryDelay(disposition, attempts, retryAfterSeconds);
+  const delay = retryDelay(disposition, attempts, retryAfterSeconds ?? undefined);
   if (delay === null) {
     const code = disposition.retry === 'later' ? 'upload_limit' : 'retries_exhausted';
     return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };

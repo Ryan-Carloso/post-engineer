@@ -18,6 +18,7 @@ export const ACCOUNT_NAME_FALLBACKS = {
   kick: null,
   telegram: null,
   tumblr: null,
+  wordpress: null,
 } as const satisfies Record<AccountProvider, string | null>;
 
 export const THUMBNAIL_HOST_ALLOWLIST = [

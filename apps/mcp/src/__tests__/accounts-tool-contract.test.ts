@@ -12,10 +12,11 @@ import {
   SetPersonaPublishingAccountsBodySchema,
   TelegramConnectBodySchema,
   ThreespeakConnectBodySchema,
+  WordpressConnectBodySchema,
 } from '../contracts/accounts.js';
 import { GetPersonaPublishingAccountsSchema } from '../tools-publishing-accounts.js';
 
-const ALL_PROVIDERS = ['youtube', 'instagram', 'linkedin', 'bluesky', 'threads', 'facebook', 'pinterest', 'fanvue', '3speak', 'rumble', 'telegram', 'tumblr'] as const;
+const ALL_PROVIDERS = ['youtube', 'instagram', 'linkedin', 'bluesky', 'threads', 'facebook', 'pinterest', 'fanvue', '3speak', 'rumble', 'telegram', 'tumblr', 'wordpress'] as const;
 
 describe('accounts tool-contract equivalence', () => {
   it('disconnect accepts every provider on both sides', () => {
@@ -54,6 +55,7 @@ describe('accounts tool-contract equivalence', () => {
       { provider: '3speak', extra: { username: 'alice', postingKey: '5Kkey' } },
       { provider: 'rumble', extra: { channelId: 'chan-1', accessToken: 'a'.repeat(40) } },
       { provider: 'telegram', extra: { botToken: '123:abc', chatId: '-1001', chatType: 'channel' } },
+      { provider: 'wordpress', extra: { siteUrl: 'https://example.com', username: 'alice', applicationPassword: 'abcd efgh' } },
     ];
     for (const { provider, extra } of direct) {
       expect(ConnectAccountSchema.parse({ provider, ...extra })).toEqual({ provider });
@@ -66,6 +68,14 @@ describe('accounts tool-contract equivalence', () => {
     expect(ThreespeakConnectBodySchema.safeParse({ username: 'alice', postingKey: '5Kkey' }).success).toBe(true);
     expect(RumbleConnectBodySchema.safeParse({ channelId: 'chan-1', accessToken: 'a'.repeat(40) }).success).toBe(true);
     expect(TelegramConnectBodySchema.safeParse({ botToken: '123:abc', chatId: '-1001', chatType: 'channel' }).success).toBe(true);
+    expect(WordpressConnectBodySchema.safeParse({ siteUrl: ' https://example.com ', username: 'alice', applicationPassword: 'abcd efgh' }).success).toBe(true);
+    for (const invalid of [
+      { siteUrl: '   ', username: 'alice', applicationPassword: 'abcd efgh' },
+      { siteUrl: 'https://example.com', username: '  ', applicationPassword: 'abcd efgh' },
+      { siteUrl: 'https://example.com', username: 'alice', applicationPassword: '   ' },
+    ]) {
+      expect(WordpressConnectBodySchema.safeParse(invalid).success).toBe(false);
+    }
   });
 
   it('pinterest boards rejects a blank account id on both sides and trims a valid one', () => {

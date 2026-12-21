@@ -15,7 +15,7 @@ export interface AccountOutcome {
   requiresUser: boolean;
   notice: string | null;
   error: string | null;
-  detail?: string;
+  detail?: string | null;
   retryAfterSeconds?: number;
   retryAt: string | null;
   inProgressWaitSeconds?: number;

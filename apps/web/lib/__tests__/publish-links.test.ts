@@ -75,6 +75,45 @@ describe('resolvePublishLinks', () => {
     ]);
   });
 
+  it('prefers the WordPress post permalink over the uploaded media source URL', () => {
+    expect(
+      resolvePublishLinks([
+        {
+          provider: 'wordpress',
+          accountId: 'site:1',
+          permalink: 'https://example.com/blog/hello-world/',
+          videoUrl: 'https://example.com/wp-content/uploads/photo.jpg',
+        },
+      ]),
+    ).toEqual([
+      {
+        provider: 'wordpress',
+        url: 'https://example.com/blog/hello-world/',
+        accountId: 'site:1',
+      },
+    ]);
+    expect(resolvePublishLinks([{ provider: 'wordpress', postId: '55' }])).toEqual([]);
+  });
+
+  it('keeps preferring videoUrl over permalink for providers other than WordPress', () => {
+    expect(
+      resolvePublishLinks([
+        {
+          provider: 'youtube',
+          accountId: 'UC1',
+          videoUrl: 'https://www.youtube.com/watch?v=abc123',
+          permalink: 'https://example.com/youtube-post',
+        },
+      ]),
+    ).toEqual([
+      {
+        provider: 'youtube',
+        url: 'https://www.youtube.com/watch?v=abc123',
+        accountId: 'UC1',
+      },
+    ]);
+  });
+
   it('does not invent a Tumblr link when only the post id is present', () => {
     expect(resolvePublishLinks([{ provider: 'tumblr', postId: '987654' }])).toEqual([]);
   });

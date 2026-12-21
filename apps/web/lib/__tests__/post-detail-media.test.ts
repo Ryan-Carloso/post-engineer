@@ -184,6 +184,31 @@ describe('resolveSlotMedia', () => {
     expect(storageFrom).toHaveBeenCalledWith('uploads');
   });
 
+  it('signs a consumed upload of a publishing slot, whose scheduling consumed the upload', async () => {
+    const { service } = fakeService({
+      upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'consumed' },
+    });
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'publishing' });
+    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: UPLOAD_ID });
+  });
+
+  it('signs a consumed upload of a ready slot, whose scheduling consumed the upload', async () => {
+    const { service } = fakeService({
+      upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'consumed' },
+    });
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'ready' });
+    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: UPLOAD_ID });
+  });
+
+  it('never signs a consumed upload owned by another user', async () => {
+    const { service, createSignedUrl } = fakeService({
+      upload: { storage_path: 'other/direct-uploads/upload-1.mp4', user_id: 'someone-else', status: 'consumed' },
+    });
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'publishing' });
+    expect(media?.url).toBeNull();
+    expect(createSignedUrl).not.toHaveBeenCalled();
+  });
+
   it('signs a claimed upload of a failed slot while its media is retained', async () => {
     const { service } = fakeService({
       upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'consumed' },
@@ -274,6 +299,16 @@ describe('resolveCustomThumbnailUrl', () => {
     const { service } = fakeService({ upload: OWNED_THUMB, signedUrl: 'https://signed.test/thumb.jpg' });
     await expect(
       resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'failed' }),
+    ).resolves.toBe('https://signed.test/thumb.jpg');
+  });
+
+  it('signs a consumed custom thumbnail of a publishing slot', async () => {
+    const { service } = fakeService({
+      upload: { ...OWNED_THUMB, status: 'consumed' },
+      signedUrl: 'https://signed.test/thumb.jpg',
+    });
+    await expect(
+      resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'publishing' }),
     ).resolves.toBe('https://signed.test/thumb.jpg');
   });
 
@@ -387,7 +422,7 @@ describe('resolveSlotMediaBatch', () => {
     expect(createSignedUrl).toHaveBeenCalledTimes(2);
   });
 
-  it('preserves ownership, consumed, missing, invalid and preview-status checks', async () => {
+  it('preserves ownership, missing, invalid and preview-status checks, and signs consumed uploads', async () => {
     const { service, inFn, createSignedUrl } = fakeBatchService({
       uploads: [
         { id: FOREIGN_ID, storage_path: 'other/direct-uploads/x.mp4', user_id: 'someone-else', status: 'ready' },
@@ -399,7 +434,7 @@ describe('resolveSlotMediaBatch', () => {
     });
     const media = await resolveSlotMediaBatch(service, 'user-1', [
       { slotId: 'slot-foreign', row: batchUploadRow(FOREIGN_ID) },
-      { slotId: 'slot-consumed', row: batchUploadRow(CONSUMED_ID) },
+      { slotId: 'slot-consumed', row: batchUploadRow(CONSUMED_ID, 'publishing') },
       {
         slotId: 'slot-failed',
         row: { ...batchUploadRow(FAILED_CONSUMED_ID, 'failed'), media_expires_at: '2030-01-01T00:00:00.000Z' },
@@ -419,7 +454,7 @@ describe('resolveSlotMediaBatch', () => {
     ]);
     expect(media?.map((entry) => entry?.url)).toEqual([
       null,
-      null,
+      'https://signed.test/video.mp4',
       'https://signed.test/video.mp4',
       null,
       null,
@@ -427,7 +462,7 @@ describe('resolveSlotMediaBatch', () => {
       null,
     ]);
     expect(inFn).toHaveBeenCalledWith('id', [FOREIGN_ID, CONSUMED_ID, FAILED_CONSUMED_ID, INVALID_ID, MISSING_ID]);
-    expect(createSignedUrl).toHaveBeenCalledTimes(1);
+    expect(createSignedUrl).toHaveBeenCalledTimes(2);
   });
 
   it('signs duplicate image refs once and skips the upload query when there are no uploads', async () => {

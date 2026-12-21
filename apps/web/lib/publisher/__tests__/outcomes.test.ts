@@ -136,7 +136,7 @@ describe('failOutcome', () => {
 
   it('stores and honors a provider Retry-After on an upload limit wait', () => {
     const item = outcome({ attempts: 1 });
-    failOutcome(item, 'rate limited', 'upload_limit', NOW, 90_000);
+    failOutcome(item, 'rate limited', 'upload_limit', NOW, null, 90_000);
     const expected = new Date(NOW.getTime() + 90_000 * 1000).toISOString();
     expect(item).toMatchObject({
       status: 'retrying',
@@ -149,12 +149,12 @@ describe('failOutcome', () => {
 
   it('drops an invalid Retry-After and clears it on publish, exhaust, terminal failure and pending failure', () => {
     const invalid = outcome({ attempts: 1, retryAfterSeconds: 60 });
-    failOutcome(invalid, 'rate limited', 'upload_limit', NOW, -5);
+    failOutcome(invalid, 'rate limited', 'upload_limit', NOW, null, -5);
     expect(invalid).not.toHaveProperty('retryAfterSeconds');
     expect(invalid.retryAt).toBe('2026-11-27T18:00:00.000Z');
 
     const nan = outcome({ attempts: 1, retryAfterSeconds: 60 });
-    failOutcome(nan, 'rate limited', 'upload_limit', NOW, Number.NaN);
+    failOutcome(nan, 'rate limited', 'upload_limit', NOW, null, Number.NaN);
     expect(nan).not.toHaveProperty('retryAfterSeconds');
 
     const terminal = outcome({ attempts: 1, retryAfterSeconds: 60 });
@@ -339,9 +339,11 @@ describe('nextEventAt stamping for retry waits', () => {
     publishOutcome(published, { videoUrl: 'https://youtube.example/watch?v=1' });
     expect(published).not.toHaveProperty('nextEventAt');
 
-    const pending = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z' });
+    const pending = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z', detail: 'old detail' });
     failPendingOutcomes([pending], 'hops spent');
     expect(pending).not.toHaveProperty('nextEventAt');
+    expect(pending).not.toHaveProperty('detail');
+    expect(pending.error).toBe('hops spent');
   });
 });
 

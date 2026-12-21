@@ -75,6 +75,7 @@ const SLOT_DETAIL = {
     fanvueAccountIds: [],
     telegramAccountIds: [],
     tumblrAccountIds: [],
+    wordpressAccountIds: [],
     timezone: 'UTC',
     publishMode: 'scheduled',
   },

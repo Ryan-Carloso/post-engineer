@@ -10,6 +10,9 @@ import {
 } from '@/lib/publisher/plan';
 import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
 import { isUuid } from '@/lib/schedule-slot-id';
+import { assertWordpressAccountConstraints, loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
+import { createPublisherStore } from '@/lib/publisher/store';
+import { storedPathBelongs } from '@/lib/upload/stored-media-path';
 
 export interface RequiredPublishFields {
   schedule: PublishSchedule;
@@ -172,6 +175,41 @@ function uploadSizeBytesOf(row: { size_bytes?: unknown }): number | null {
   return typeof row.size_bytes === 'number' && Number.isFinite(row.size_bytes) ? row.size_bytes : null;
 }
 
+async function assertStoredWordpressConstraints(
+  supabase: SupabaseClient,
+  slot: StoredPublishSlot,
+  schedule: PublishSchedule,
+): Promise<void> {
+  const accountIds = schedule.accountIds.wordpress;
+  if (slot.media_kind === 'upload' && typeof slot.media_ref === 'string' && slot.media_ref !== '') {
+    if (schedule.userId === null) {
+      throw new PublishPlanError('media: WordPress account limits require an owner user id');
+    }
+    const media = await loadUploadMediaConstraintFacts(supabase, schedule.userId, slot.media_ref);
+    await assertWordpressAccountConstraints(supabase, schedule.userId, 'wordpress', accountIds, media);
+    return;
+  }
+  if (slot.media_kind !== 'image') return;
+  const contentType = typeof slot.media_content_type === 'string' ? slot.media_content_type.trim() : '';
+  if (contentType === '') {
+    throw new PublishPlanError('media: WordPress image content type is missing');
+  }
+  const ref = typeof slot.media_ref === 'string' ? slot.media_ref : '';
+  if (schedule.userId === null || ref === '' || !storedPathBelongs('uploads', ref, schedule.userId)) {
+    throw new PublishPlanError('media: WordPress image storage path is invalid');
+  }
+  const store = createPublisherStore(supabase);
+  const head = store.headStorageObject === undefined ? null : await store.headStorageObject('uploads', ref);
+  if (head === null || !Number.isFinite(head.sizeBytes) || head.sizeBytes <= 0) {
+    throw new PublishPlanError('media: WordPress image could not be verified in storage');
+  }
+  await assertWordpressAccountConstraints(supabase, schedule.userId, 'wordpress', accountIds, {
+    kind: 'image',
+    contentType,
+    sizeBytes: head.sizeBytes,
+  });
+}
+
 export async function validateStoredPublishSlot(
   supabase: SupabaseClient,
   slot: StoredPublishSlot,
@@ -206,4 +244,7 @@ export async function validateStoredPublishSlot(
     accountLimits,
     requireMedia: true,
   });
+  if (schedule.providers.includes('wordpress')) {
+    await assertStoredWordpressConstraints(supabase, slot, schedule);
+  }
 }

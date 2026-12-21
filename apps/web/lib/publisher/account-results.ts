@@ -15,11 +15,11 @@ function hasLink(result: Record<string, unknown>): boolean {
 function failure(
   error: string,
   errorCode: string | null = null,
-  detail: string | null = null,
+  detail?: string | null,
   retryAfterSeconds?: number,
 ): AccountTarget {
   const source: Record<string, unknown> = { error, errorCode };
-  if (detail !== null && detail !== '') source.detail = detail;
+  if (typeof detail === 'string' && detail !== '') source.detail = detail;
   if (retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
     source.retryAfterSeconds = retryAfterSeconds;
   }
@@ -36,7 +36,7 @@ function errorCodeOf(result: Record<string, unknown>): string | null {
 
 function retryAfterOf(result: Record<string, unknown>): number | undefined {
   const value = result.retryAfterSeconds;
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.ceil(value) : undefined;
 }
 
 export function interpretResult(result: Record<string, unknown>): AccountTarget {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicAccountItem } from '@/lib/providers/registry';
-import { accountOption, formatSocialHandle } from '../account-options';
+import { accountOption, formatSocialHandle, scheduleAccountIds } from '../account-options';
 
 const INSTAGRAM_BASE: Extract<PublicAccountItem, { provider: 'instagram' }> = {
   provider: 'instagram',
@@ -51,5 +51,13 @@ describe('accountOption tumblr label', () => {
     for (const blogName of ['', 'not a hostname', 'alpha.example']) {
       expect(accountOption({ ...TUMBLR_BASE, blogName }).label).toBe('blog-uuid-1');
     }
+  });
+});
+
+describe('scheduleAccountIds', () => {
+  it('treats null and missing WordPress account ids as none', () => {
+    expect(scheduleAccountIds({ wordpressAccountIds: null, youtubeAccountIds: ['UC1'] })).toEqual(['UC1']);
+    expect(scheduleAccountIds({ wordpressAccountIds: ['https://example.com:1'] })).toEqual(['https://example.com:1']);
+    expect(scheduleAccountIds({})).toEqual([]);
   });
 });

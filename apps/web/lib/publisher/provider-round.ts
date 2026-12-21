@@ -35,7 +35,8 @@ import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import type { ProviderMediaKind } from '@/lib/contracts/providers';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
-import { diagnosticOf, errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
+import { errorMessageOf } from '@/lib/publisher/scrub-error';
+import { notePublishRejection } from '@/lib/publisher/provider-round-failure';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 import type {
@@ -141,11 +142,9 @@ function finishOutcome(
     message,
     typeof source.errorCode === 'string' ? source.errorCode : null,
     context.now,
+    typeof source.detail === 'string' ? source.detail : null,
     typeof source.retryAfterSeconds === 'number' ? source.retryAfterSeconds : undefined,
   );
-  if (typeof source.detail === 'string' && source.detail !== '') {
-    outcome.detail = scrubErrorText(source.detail, 500);
-  }
   const waiting = context.parked.get(outcome.accountId);
   if (waiting !== undefined) outcome.uploadState = waiting.state;
   if (context.deadlineCut && outcome.status === 'retrying' && outcome.code === 'transient') {
@@ -453,15 +452,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   }
 
   if (!publishResult.ok) {
-    for (const outcome of started) failOutcome(outcome, publishResult.error, publishResult.errorCode, clock());
-    round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode });
-    round.noteError(publishResult.error);
-    logger.warn('[publisher] provider publish rejected', {
-      slotId: slot.id,
-      provider,
-      status: publishResult.status,
-      reason: diagnosticOf(publishResult.cause),
-    });
+    notePublishRejection(round, provider, started, publishResult, clock());
   } else {
     settleResponse(
       started,

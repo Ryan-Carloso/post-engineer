@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, InstagramApiError, RumbleError, ThreadsError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
 
@@ -81,6 +81,52 @@ describe('classifyUploadAccountError', () => {
         ),
       ).errorCode,
     ).toBe('upload_limit');
+  });
+
+  it('maps WordPress errors to credential, permission, API, media, limit and transient codes', () => {
+    expect(
+      classifyUploadAccountError(new WordpressError('invalid_credential', 'WordPress rejected the username or Application Password.', { statusCode: 401 })).errorCode,
+    ).toBe('token_expired');
+    expect(
+      classifyUploadAccountError(new WordpressError('permission_denied', 'No permission', { statusCode: 403 })).errorCode,
+    ).toBe('permission_denied');
+    for (const code of ['rest_disabled', 'invalid_url', 'insecure_url', 'unsafe_host', 'cross_origin_redirect', 'invalid_rest_link', 'port_blocked', 'invalid_response', 'redirect_not_followed'] as const) {
+      expect(classifyUploadAccountError(new WordpressError(code, 'broken site')).errorCode).toBe('provider_unavailable');
+    }
+    expect(classifyUploadAccountError(new WordpressError('media_rejected', 'too big')).errorCode).toBe('content_rejected');
+    expect(classifyUploadAccountError(new WordpressError('content_rejected', 'bad post')).errorCode).toBe('content_rejected');
+    expect(classifyUploadAccountError(new WordpressError('rate_limited', 'slow down')).errorCode).toBe('upload_limit');
+    expect(classifyUploadAccountError(new WordpressError('server_error', '500')).errorCode).toBe('transient');
+    expect(classifyUploadAccountError(new WordpressError('network_error', 'down')).errorCode).toBe('transient');
+    expect(classifyUploadAccountError(new WordpressError('timeout', 'timed out')).errorCode).toBe('transient');
+    expect(
+      classifyUploadAccountError(new WordpressError('timeout', 'wordpress did not answer', { ambiguous: true })).errorCode,
+    ).toBe('publish_unknown');
+  });
+
+  it('carries WordPress remote detail and Retry-After into the account failure, scrubbable later', () => {
+    expect(
+      classifyUploadAccountError(
+        new WordpressError('rate_limited', 'WordPress is rate limiting requests.', {
+          statusCode: 429,
+          retryAfterSeconds: 120.2,
+          providerCode: 'rest_rate_limited',
+          detail: 'Too many requests from this site',
+        }),
+      ),
+    ).toEqual({
+      error: 'WordPress is rate limiting requests.',
+      errorCode: 'upload_limit',
+      detail: 'Too many requests from this site',
+      retryAfterSeconds: 121,
+    });
+    expect(accountFailure('site:1', new WordpressError('media_rejected', 'too big', { detail: 'Body' }))).toEqual({
+      accountId: 'site:1',
+      success: false,
+      error: 'too big',
+      errorCode: 'content_rejected',
+      detail: 'Body',
+    });
   });
 
   it('treats a network error or unknown throw as transient', () => {

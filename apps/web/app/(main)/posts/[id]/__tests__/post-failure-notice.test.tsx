@@ -131,6 +131,42 @@ describe('PostFailureNotice', () => {
     expect(screen.getByText('posts.cardDetails')).toBeInTheDocument();
   });
 
+  it('localizes WordPress permission and API failures in the provider failure list', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error="publish failed"
+        retry="media_expired"
+        providerFailures={[
+          {
+            provider: 'wordpress',
+            accountId: 'site:1',
+            code: 'permission_denied',
+            status: 'failed',
+            requiresUser: true,
+            notice: 'raw permission notice',
+            detail: 'rest_cannot_create token=secret',
+          },
+          {
+            provider: 'wordpress',
+            accountId: 'site:2',
+            code: 'provider_unavailable',
+            status: 'failed',
+            requiresUser: true,
+            notice: 'raw url notice',
+          },
+        ]}
+      />,
+    );
+
+    const failures = screen.getAllByTestId('provider-failure');
+    expect(failures[0]).toHaveTextContent('posts.failurePermissionDenied:{"provider":"WordPress"}');
+    expect(failures[1]).toHaveTextContent('posts.failureProviderUnavailable:{"provider":"WordPress"}');
+    const details = document.querySelector('[data-post-failure] details');
+    expect(details).toHaveTextContent('rest_cannot_create token=secret');
+  });
+
   it('still tells the user a post failed when it has no error text, without an empty disclosure', () => {
     render(<PostFailureNotice slotId="slot-1" status="failed" error="" retry="available" />);
 

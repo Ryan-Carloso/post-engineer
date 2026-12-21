@@ -331,7 +331,8 @@
                 "rumble",
                 "fanvue",
                 "telegram",
-                "tumblr"
+                "tumblr",
+                "wordpress"
               ]
             }
           },
@@ -2831,6 +2832,12 @@
                               "type": "string"
                             }
                           },
+                          "wordpress_account_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "days_of_week": {
                             "type": "array",
                             "items": {
@@ -4622,7 +4629,8 @@
                         "rumble",
                         "fanvue",
                         "telegram",
-                        "tumblr"
+                        "tumblr",
+                        "wordpress"
                       ]
                     },
                     "slot": {
@@ -4783,7 +4791,8 @@
                       "rumble",
                       "fanvue",
                       "telegram",
-                      "tumblr"
+                      "tumblr",
+                      "wordpress"
                     ]
                   },
                   "accountIds": {

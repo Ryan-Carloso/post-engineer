@@ -197,12 +197,17 @@ export function failOutcome(
   message: string,
   errorCode: string | null,
   now: Date,
-  retryAfterSeconds?: number,
+  detail?: string | null,
+  retryAfterSeconds?: number | null,
 ): void {
   delete outcome.uploadState;
-  delete outcome.detail;
+  if (typeof detail === 'string' && detail.trim() !== '') {
+    outcome.detail = scrubErrorText(detail, 300);
+  } else {
+    delete outcome.detail;
+  }
   if (typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
-    outcome.retryAfterSeconds = retryAfterSeconds;
+    outcome.retryAfterSeconds = Math.ceil(retryAfterSeconds);
   } else {
     delete outcome.retryAfterSeconds;
   }

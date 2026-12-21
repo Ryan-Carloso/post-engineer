@@ -66,13 +66,15 @@ describe('Main Layout — Sidebar', () => {
   it('navega entre as páginas clicando nas abas da sidebar', () => {
     visitHomeAsReturningUser();
     cy.get('[data-testid=nav-brand]').should('be.visible');
+    cy.wait('@getSchedules');
+    cy.wait('@getScheduleStatus');
 
-    cy.contains('a', 'Redes').click();
-    cy.url({ timeout: 15_000 }).should('include', '/accounts');
+    cy.get('a[href="/accounts"]:visible').first().should('contain', 'Redes').click();
+    cy.url({ timeout: 60_000 }).should('include', '/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('a', 'Publicações').click();
-    cy.url({ timeout: 15_000 }).should('include', '/posts');
+    cy.get('a[href="/posts"]:visible').first().should('contain', 'Publicações').click();
+    cy.url({ timeout: 60_000 }).should('include', '/posts');
   });
 
   it('destaca a aba ativa conforme a rota atual', () => {

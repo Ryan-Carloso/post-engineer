@@ -107,6 +107,7 @@
       "kind": "web-only"
     },
     "POST /api/tumblr-connect/select": {
+    "POST /api/wordpress-connect": {
       "kind": "web-only"
     },
     "POST /api/persona/bible/rollback": {

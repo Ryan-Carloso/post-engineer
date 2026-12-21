@@ -445,9 +445,9 @@ export function assertUploadFitsProviders(row: VideoUploadRow, providers: readon
     );
   }
   throw new VideoUploadError(
-    `This upload is a video: ${unsupported.join(', ')} do not accept video media.`,
+    `This upload is a video: ${unsupported.join(', ')} cannot publish video media.`,
     400,
-    'VIDEO_PROVIDER_UNSUPPORTED',
+    'MEDIA_PROVIDER_UNSUPPORTED',
   );
 }
 

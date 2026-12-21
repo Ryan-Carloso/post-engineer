@@ -166,6 +166,9 @@ export const COUNTER_FETCHERS: Record<MeasuredProvider, CounterFetcher> = {
   async tumblr() {
     return { views: null, likes: null, comments: null, saves: null };
   },
+  async wordpress() {
+    return { views: null, likes: null, comments: null, saves: null };
+  },
 };
 
 export async function fetchProviderCounters(

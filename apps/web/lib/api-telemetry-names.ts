@@ -90,6 +90,7 @@ table['POST /api/bluesky-connect'] = 'bluesky_connected';
 table['POST /api/threespeak-connect'] = 'threespeak_connected';
 table['POST /api/rumble-connect'] = 'rumble_connected';
 table['POST /api/telegram-connect'] = 'telegram_connected';
+table['POST /api/wordpress-connect'] = 'wordpress_connected';
 table['POST /api/logout'] = 'user_logged_out';
 table['POST /api/media/publish-existing'] = 'publish_existing_started';
 table['POST /api/persona'] = 'persona_created';

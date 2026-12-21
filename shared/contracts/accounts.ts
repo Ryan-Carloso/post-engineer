@@ -146,6 +146,18 @@ const TelegramAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const WordpressAccountSchema = z.object({
+  provider: z.literal('wordpress'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  siteUrl: z.string(),
+  home: z.string(),
+  siteName: z.string().nullable(),
+  username: z.string(),
+  avatar: z.string().optional(),
+  ...accountTimestamps,
+});
+
 export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   YoutubeAccountSchema,
   InstagramAccountSchema,
@@ -160,6 +172,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   KickAccountSchema,
   TelegramAccountSchema,
   TumblrAccountSchema,
+  WordpressAccountSchema,
 ]);
 export type PublicAccountItem = z.infer<typeof PublicAccountItemSchema>;
 
@@ -195,6 +208,12 @@ export const TelegramConnectBodySchema = z.object({
   chatType: z.enum(['channel', 'group'], {
     error: () => 'chatType must be channel or group.',
   }),
+});
+
+export const WordpressConnectBodySchema = z.object({
+  siteUrl: nonBlank('WordPress site URL is required.'),
+  username: nonBlank('WordPress username is required.'),
+  applicationPassword: nonBlank('WordPress application password is required.'),
 });
 
 const DisconnectAccountQuerySchema = z.strictObject({
@@ -301,6 +320,17 @@ export const TelegramConnectResponseSchema = z.object({
   title: z.string(),
 });
 
+export const WordpressConnectResponseSchema = z.object({
+  success: z.literal(true),
+  accountId: z.string(),
+  providerAccountId: z.string(),
+  siteUrl: z.string(),
+  home: z.string(),
+  siteName: z.string().nullable(),
+  username: z.string(),
+  avatar: z.string().optional(),
+});
+
 const PinterestBoardSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -325,6 +355,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   fanvue: z.array(z.string()),
   telegram: z.array(z.string()),
   tumblr: z.array(z.string()),
+  wordpress: z.array(z.string()),
 });
 
 export const PersonaPublishingAccountsResponseSchema = z.object({

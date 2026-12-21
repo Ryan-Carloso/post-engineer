@@ -90,7 +90,8 @@ async function validatePublishExistingPlanAsync(
 }
 
 function planErrorCode(message: string): string {
-  if (message.includes('does not accept image media')) return ERROR_CODES.IMAGE_PROVIDER_UNSUPPORTED;
+  if (message.includes('cannot publish image media')) return ERROR_CODES.IMAGE_PROVIDER_UNSUPPORTED;
+  if (message.includes('cannot publish video media')) return ERROR_CODES.MEDIA_PROVIDER_UNSUPPORTED;
   return ERROR_CODES.VALIDATION_FAILED;
 }
 
@@ -134,6 +135,7 @@ function inputPlanFields(
   userId: string,
   personaId: string | null,
   accountIds: Record<Provider, string[]>,
+  uploadContentType: string | null = null,
 ): PublishExistingPlanFields {
   return {
     userId,
@@ -147,6 +149,7 @@ function inputPlanFields(
     youtubePrivacy: input.privacyStatus ?? null,
     mediaKind: input.media.kind,
     mediaRef: input.media.kind === 'upload' ? input.media.uploadId : 'inline-image',
+    mediaContentType: input.media.kind === 'image' ? input.media.contentType : uploadContentType,
     requireMedia: true,
   };
 }
@@ -157,8 +160,9 @@ export function publishExistingInputPlanFailure(
   personaId: string | null,
   accountIds: Record<Provider, string[]>,
   route: string,
+  uploadContentType: string | null = null,
 ): NextResponse | null {
-  return publishExistingPlanFailure(inputPlanFields(input, userId, personaId, accountIds), route);
+  return publishExistingPlanFailure(inputPlanFields(input, userId, personaId, accountIds, uploadContentType), route);
 }
 
 export async function publishExistingInputPlanFailureAsync(

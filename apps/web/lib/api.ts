@@ -373,6 +373,7 @@ export interface SlotDetailPayload {
     fanvueAccountIds: string[];
     telegramAccountIds: string[];
     tumblrAccountIds: string[];
+    wordpressAccountIds: string[];
     timezone: string;
     publishMode: 'scheduled' | 'asap';
   };

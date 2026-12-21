@@ -11,6 +11,7 @@ class UnmappableAccountError extends Error {}
 export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
 export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
 export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
+const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
 export interface BlueskyAccountData {
   provider: 'bluesky';
@@ -115,6 +116,20 @@ export interface TelegramAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface WordpressAccountData {
+  provider: 'wordpress';
+  recordId: string;
+  providerAccountId: string;
+  siteUrl: string;
+  home: string;
+  siteName: string | null;
+  username: string;
+  avatar?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface FanvueAccountData {
   provider: 'fanvue';
   recordId: string;
@@ -153,7 +168,8 @@ export type PublicAccountItem =
   | FanvueAccountData
   | KickAccountData
   | TelegramAccountData
-  | TumblrAccountData;
+  | TumblrAccountData
+  | WordpressAccountData;
 
 interface ProviderDef<OAuth extends boolean = boolean> {
   supportsOAuthCallback: OAuth;
@@ -425,6 +441,26 @@ const telegramDef: ProviderDef<false> = {
   },
 };
 
+const wordpressDef: ProviderDef<false> = {
+  supportsOAuthCallback: false,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const siteUrl = asOptionalString(metadata.siteUrl) ?? record.providerAccountId.replace(/:\d+$/, '');
+    return {
+      provider: 'wordpress',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      siteUrl,
+      home: asOptionalString(metadata.home) ?? siteUrl,
+      siteName: asOptionalString(metadata.siteName) ?? record.accountName ?? null,
+      username: asOptionalString(metadata.username) ?? record.accountName ?? WORDPRESS_USERNAME_FALLBACK,
+      avatar: asOptionalString(metadata.avatar),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 export const PROVIDER_REGISTRY = {
   youtube: youtubeDef,
   instagram: instagramDef,
@@ -439,6 +475,7 @@ export const PROVIDER_REGISTRY = {
   kick: kickDef,
   telegram: telegramDef,
   tumblr: tumblrDef,
+  wordpress: wordpressDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {

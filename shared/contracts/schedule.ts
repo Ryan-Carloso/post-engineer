@@ -27,6 +27,7 @@ export const ScheduleRowSchema = z.object({
   fanvue_account_ids: z.array(z.string()),
   telegram_account_ids: z.array(z.string()),
   tumblr_account_ids: z.array(z.string()),
+  wordpress_account_ids: z.array(z.string()),
   days_of_week: z.array(z.number()).nullable(),
   start_hour: z.number().nullable(),
   end_hour: z.number().nullable(),

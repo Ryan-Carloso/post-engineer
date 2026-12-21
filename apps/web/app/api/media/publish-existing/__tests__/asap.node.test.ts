@@ -83,7 +83,7 @@ function imageCtx(): PublishExistingContext {
   const accountIds = {
     youtube: ['UC1'],
     instagram: ['ig-1'],
-    bluesky: [],
+    bluesky: ['bsky-1'],
     linkedin: [],
     threads: [],
     facebook: [],
@@ -93,6 +93,7 @@ function imageCtx(): PublishExistingContext {
     fanvue: [],
     telegram: ['tg-1'],
     tumblr: [],
+    wordpress: [],
   } satisfies Record<Provider, string[]>;
   return {
     aiLabel: false,
