@@ -31,11 +31,7 @@ function thumbnailFile(thumbnail: YoutubeThumbnail): File {
   return new File([new Uint8Array(thumbnail.buffer)], name, { type: thumbnail.contentType });
 }
 
-function mediaFieldName(provider: SocialProvider): string {
-  if (provider === 'instagram' || provider === 'mastodon') return 'file';
-  if (provider === 'devto') return 'image';
-  return 'video';
-}
+const MEDIA_FIELD_NAMES: Record<SocialProvider, string> = { youtube: 'video', instagram: 'file', bluesky: 'video', linkedin: 'video', threads: 'video', facebook: 'video', pinterest: 'video', '3speak': 'video', rumble: 'video', fanvue: 'video', telegram: 'video', tumblr: 'video', ghost: 'video', wordpress: 'video', blogger: 'video', mastodon: 'file', devto: 'image' };
 
 function appendMedia(
   formData: FormData,
@@ -50,7 +46,7 @@ function appendMedia(
     formData.append('storedMediaKind', contentType.startsWith('video/') ? 'video' : 'image');
     return;
   }
-  formData.append(mediaFieldName(provider), file);
+  formData.append(MEDIA_FIELD_NAMES[provider], file);
 }
 
 
