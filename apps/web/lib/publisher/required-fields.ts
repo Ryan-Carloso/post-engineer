@@ -77,19 +77,25 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
   if (fields.requireMedia === true && (fields.mediaKind !== 'upload' && fields.mediaKind !== 'image' || !fields.mediaRef)) {
     throw new PublishPlanError('media is required: attach a video or image upload before publishing');
   }
-  if (
-    fields.mastodonAccountLimits !== undefined &&
-    fields.schedule.providers.includes('mastodon') &&
-    typeof fields.mediaContentType === 'string' &&
-    fields.mediaContentType !== '' &&
-    typeof fields.mediaSizeBytes === 'number' &&
-    Number.isFinite(fields.mediaSizeBytes) &&
-    fields.mediaSizeBytes >= 0
-  ) {
-    validateMastodonMediaLimitsForAccounts(fields.schedule.accountIds.mastodon, fields.mastodonAccountLimits, {
-      contentType: fields.mediaContentType,
-      sizeBytes: fields.mediaSizeBytes,
-    });
+  if (fields.mastodonAccountLimits !== undefined && fields.schedule.providers.includes('mastodon')) {
+    const hasContentType = typeof fields.mediaContentType === 'string' && fields.mediaContentType !== '';
+    const hasSize =
+      typeof fields.mediaSizeBytes === 'number' &&
+      Number.isFinite(fields.mediaSizeBytes) &&
+      fields.mediaSizeBytes >= 0;
+    if (
+      fields.mediaKind === 'upload' &&
+      (fields.mediaContentType === null || fields.mediaSizeBytes === null) &&
+      (!hasContentType || !hasSize)
+    ) {
+      throw new PublishPlanError('mastodon publish media type or size could not be confirmed');
+    }
+    if (hasContentType && hasSize) {
+      validateMastodonMediaLimitsForAccounts(fields.schedule.accountIds.mastodon, fields.mastodonAccountLimits, {
+        contentType: fields.mediaContentType as string,
+        sizeBytes: fields.mediaSizeBytes as number,
+      });
+    }
   }
 }
 

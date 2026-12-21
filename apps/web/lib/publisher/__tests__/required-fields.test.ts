@@ -252,6 +252,34 @@ describe('Mastodon required fields and stored slot validation', () => {
         mediaSizeBytes: 10,
       }),
     ).toThrow(/Mastodon accepts a JPEG or PNG image/);
+    expect(() =>
+      validateRequiredPublishFields({
+        ...fields,
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        requireMedia: true,
+        mediaContentType: null,
+        mediaSizeBytes: 2048,
+      }),
+    ).toThrow('mastodon publish media type or size could not be confirmed');
+    expect(() =>
+      validateRequiredPublishFields({
+        ...fields,
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        requireMedia: true,
+        mediaContentType: 'video/mp4',
+        mediaSizeBytes: null,
+      }),
+    ).toThrow('mastodon publish media type or size could not be confirmed');
+    expect(() =>
+      validateRequiredPublishFields({
+        ...fields,
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        requireMedia: true,
+      }),
+    ).not.toThrow();
   });
 
   it('accepts a stored Mastodon slot whose upload fits the instance limits', async () => {
