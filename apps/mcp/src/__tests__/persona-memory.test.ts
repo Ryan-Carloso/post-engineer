@@ -22,8 +22,8 @@ const MEMORY = {
 const CONTEXT = {
   success: true,
   persona: { id: MARIA, name: 'Maria' },
-  bible: { version: 1, tone: 'Warm.' },
-  bibleUpdatedAt: null,
+  personalityMarkdown: '# Personality\n\n## Tone\n\nWarm.\n',
+  personalityUpdatedAt: null,
   memories: [MEMORY],
   recentPosts: [
     {
@@ -118,7 +118,7 @@ describe('persona memory client', () => {
 });
 
 describe('persona_memory tool', () => {
-  it.each(['stdio', 'http'] as const)('context returns the bible, memories and posts (%s)', async (kind) => {
+  it.each(['stdio', 'http'] as const)('context returns the personality, memories and posts (%s)', async (kind) => {
     const { call, seen } = setup({ 'GET /api/persona/context': CONTEXT }, kind);
     const result = await call({ action: 'context', persona: MARIA });
     expect(result.isError).toBe(false);
@@ -185,7 +185,7 @@ describe('persona_memory tool', () => {
       const description = tools.find((tool) => tool.name === 'persona_memory')?.description ?? '';
       expect(description).toContain('Call context first');
       expect(description).toContain('check list first');
-      expect(description).toContain('persona_bible');
+      expect(description).toContain('persona_personality_write');
     } finally {
       await client.close();
     }

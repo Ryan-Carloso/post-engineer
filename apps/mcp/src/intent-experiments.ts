@@ -93,7 +93,7 @@ export function registerExperimentTools(server: McpServer, client: PostEngineerC
     server,
     'experiments_write',
     actionDescription(
-      'A/B tests of a persona on one YouTube account, the only way its bible changes. One runs per persona and account; it ends once each variant has targetPerVariant posts measured at 7d (a post unmeasured 10 days after publishing is replaced). queue: add a test (runs after the current one). next_variant: the server picks the next post\'s variant (null: none needed); follow it and pass assignmentId as experimentAssignmentId to publish_video (action: publish_existing). stop: end a test.',
+      'A/B tests of a persona on YouTube, the only way its personality changes. One runs per persona and account; it ends once each variant has targetPerVariant posts measured at 7d (a post unmeasured 10 days after publishing is replaced). queue: add a test (runs after the current one). next_variant: the server picks the next post\'s variant (null: none needed); follow it and pass assignmentId as experimentAssignmentId to publish_video (action: publish_existing). stop: end a test.',
       WRITE_SPECS,
     ),
     WRITE_SPECS,

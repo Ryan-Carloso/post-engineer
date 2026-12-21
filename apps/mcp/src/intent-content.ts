@@ -32,7 +32,7 @@ function publishDescription(remote: boolean): string {
     'publish_existing compares title and description with the persona\'s recent posts: a near copy still publishes, with a NEAR_DUPLICATE_COPY warning naming the similar post. ' +
     'publish_existing answers carry the idempotencyKey used: retry a timed-out call with it and the original result replays instead of publishing again. ' +
     `${nowOrScheduled} take no key, so a timed-out call is not safe to retry blindly: check posts (action: list) before publishing again. ` +
-    'A result with errorCode publish_unknown must NOT be retried: the post may be live, check the account first.'
+    'errorCode publish_unknown must NOT be retried: it may be live, check the account.'
   );
 }
 
