@@ -17,6 +17,8 @@ import { fetchBlueskyPublicProfile } from './bluesky-profile';
 import { createGoogleOAuth2Client } from './youtube';
 import { fetchYouTubeChannel } from './youtube-channel';
 import { fetchThreespeakProfile } from './threespeak-hive';
+import { fetchTumblrBlogInfo } from './tumblr';
+import { normalizeTumblrBlogName } from './tumblr-blog-name';
 import { fetchGhostSite, parseGhostAdminKey } from './ghost';
 import { GhostError } from './errors';
 import { fetchBloggerBlogInfo } from './blogger';
@@ -225,6 +227,37 @@ const kick: ProfileSource = {
   },
 };
 
+const tumblr: ProfileSource = {
+  pictureKey: 'profilePictureUrl',
+  applies: always,
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const metadata = record.accountMetadata;
+    const blogIdentifier = typeof metadata.blogIdentifier === 'string' ? metadata.blogIdentifier.trim() : '';
+    if (blogIdentifier === '') {
+      throw new Error('Tumblr account is missing its blog identifier. Reconnect the blog.');
+    }
+    const blog = await fetchTumblrBlogInfo(
+      blogIdentifier,
+      await accessToken(supabase, userId, record, preloadedAccessToken),
+    );
+    const blogName = normalizeTumblrBlogName(blog.name);
+    if (blogName === null) {
+      throw new Error('Tumblr did not return a valid blog name for this account. Reconnect the blog.');
+    }
+    const accountName = blog.title !== null && blog.title.trim() !== '' ? blog.title : blogName;
+    return {
+      accountName,
+      pictureUrl: blog.avatarUrl,
+      metadata: {
+        blogIdentifier: blog.identifier,
+        blogName,
+        blogTitle: blog.title ?? undefined,
+        profilePictureUrl: blog.avatarUrl ?? undefined,
+      },
+    };
+  },
+};
+
 const ghost: ProfileSource = {
   pictureKey: 'icon',
   applies: always,
@@ -301,6 +334,7 @@ export const PROFILE_SOURCES: Record<AccountProvider, ProfileSource> = {
   fanvue,
   kick,
   telegram,
+  tumblr,
   ghost,
   wordpress,
   blogger,

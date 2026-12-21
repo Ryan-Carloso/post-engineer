@@ -1,10 +1,7 @@
 import { runAfterResponse } from '@/lib/after-response';
 import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
-import { logger } from '@/lib/logger';
 import {
-  BINDING_RETRY_DELAY_SECONDS,
   MAX_DISPATCH_HOPS,
-  MAX_PUBLISH_ATTEMPTS,
   SLOT_FAILED,
   SLOT_PUBLISHED,
   SLOT_PUBLISHING,
@@ -30,7 +27,8 @@ import { isSeededOutcome } from '@/lib/native/seed';
 import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
-import { PublishPlanError, publishMediaChoice, validatePublishPlan } from '@/lib/publisher/plan';
+import { validateBoundPlan } from '@/lib/publisher/publish-slot-plan';
+import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import {
   publishSlotAccounts,
   type AccountPublishResult,
@@ -41,7 +39,7 @@ import {
 import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { providerFailureNotice } from '@/lib/publish-user-notice';
-import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishFailedMail, PublishFailure, PublishPartialMail, PublishRetryingMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
@@ -136,68 +134,6 @@ function soonestEvent(outcomes: AccountOutcome[], slotAt: string | null, now: Da
   return soonest === null ? null : new Date(soonest).toISOString();
 }
 
-interface PlanFailure {
-  failure: string;
-  attempts?: number;
-}
-
-type PlanCheck = 'ok' | 'deferred' | PlanFailure;
-
-async function bindingReadFailed(
-  deps: PublishSlotDeps,
-  slot: PublishSlot,
-  error: unknown,
-  now: Date,
-): Promise<PlanCheck> {
-  const reason = scrubErrorText(errorMessageOf(error), 200);
-  const attempts = slot.attempts + 1;
-  if (attempts > MAX_PUBLISH_ATTEMPTS) {
-    return {
-      failure: `the persona's bound accounts could not be read after ${MAX_PUBLISH_ATTEMPTS} retries: ${reason}`,
-      attempts,
-    };
-  }
-  logger.warn('[publisher] binding read failed, leaving the slot for the next tick', {
-    slotId: slot.id,
-    attempts,
-    reason,
-  });
-  await deps.store.updateSlot(slot.id, {
-    publish_not_before: new Date(now.getTime() + BINDING_RETRY_DELAY_SECONDS * 1000).toISOString(),
-    publish_attempts: attempts,
-  });
-  return 'deferred';
-}
-
-async function validateBoundPlan(
-  deps: PublishSlotDeps,
-  slot: PublishSlot,
-  title: string,
-  description: string,
-  now: Date,
-): Promise<PlanCheck> {
-  const personaId = slot.schedule.personaId;
-  let bound: Record<string, string[]> | null = null;
-  try {
-    if (personaId !== null) bound = await deps.store.personaBoundAccounts(personaId);
-  } catch (error) {
-    return bindingReadFailed(deps, slot, error, now);
-  }
-  try {
-    validatePublishPlan(
-      slot.schedule,
-      title,
-      description,
-      bound,
-      { tags: slot.youtubeTags, privacy: slot.youtubePrivacy },
-      publishMediaChoice(slot.mediaKind, slot.mediaContentType),
-    );
-  } catch (error) {
-    if (error instanceof PublishPlanError) return { failure: error.message };
-    throw error;
-  }
-  return 'ok';
-}
 
 export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Promise<boolean> {
   const { store, clock } = deps;
@@ -209,11 +145,12 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   const wait = workWait(deps);
 
   const plan = await validateBoundPlan(deps, slot, slot.title ?? '', description, now);
-  if (plan === 'deferred') return false;
-  if (plan !== 'ok') {
+  if (plan.status === 'deferred') return false;
+  if (plan.status === 'failed') {
     await failSlotPermanently(deps, slot, plan.failure, plan.attempts === undefined ? {} : { attempts: plan.attempts });
     return false;
   }
+  const accountLimits = plan.accountLimits;
 
   const nativePlan = deps.native === undefined
     ? undefined
@@ -238,7 +175,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   );
   if (resolved === null) return false;
   try {
-    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait);
+    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait, accountLimits);
   } finally {
     await resolved.release?.();
   }
@@ -417,6 +354,7 @@ async function publishResolvedSlot(
   media: SlotMedia,
   { title, description, personaName }: { title: string; description: string; personaName: string },
   wait: PublishWait | undefined,
+  accountLimits: Record<string, AccountPublishLimits>,
 ): Promise<boolean> {
   const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
@@ -438,6 +376,7 @@ async function publishResolvedSlot(
     ...(deps.native === undefined ? {} : { native: deps.native }),
     ...(syncDispatch === undefined ? {} : { syncAlarm: () => syncDispatch(slot.id) }),
     ...(deps.renewLedger === undefined ? {} : { renewLedger: deps.renewLedger }),
+    accountLimits,
     track: deps.track,
   });
 

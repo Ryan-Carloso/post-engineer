@@ -136,24 +136,36 @@ export class RumbleError extends Error {
   }
 }
 
+export type TumblrErrorCode =
+  | 'unauthorized'
+  | 'invalid_grant'
+  | 'invalid_token'
+  | 'revoked'
+  | 'invalid_client'
+  | 'rate_limited'
+  | 'content_rejected'
+  | 'publish_unknown'
+  | 'transient'
+  | 'api_error'
+  | 'redirect_blocked'
+  | 'token_error';
 export type GhostErrorCode =
   | 'invalid_url'
   | 'invalid_key'
   | 'url_not_allowed'
-  | 'unauthorized'
   | 'forbidden'
   | 'not_found'
   | 'invalid_response'
-  | 'content_rejected'
   | 'too_large'
+  | 'timeout'
+  | 'publish_unknown'
+  | 'unauthorized'
   | 'rate_limited'
   | 'transient'
-  | 'timeout'
-  | 'publish_unknown';
+  | 'content_rejected';
 
 export class GhostError extends Error {
   readonly code: GhostErrorCode;
-
   constructor(
     code: GhostErrorCode,
     message: string,
@@ -184,6 +196,29 @@ export type BloggerErrorCode =
   | 'api_error'
   | 'redirect_blocked'
   | 'token_error';
+
+export class TumblrError extends Error {
+  readonly code: TumblrErrorCode;
+  readonly status: number;
+  readonly statusCode: number;
+  readonly retryAfterSeconds?: number;
+  readonly detail?: string;
+
+  constructor(
+    code: TumblrErrorCode,
+    message: string,
+    statusCode: number,
+    options?: { retryAfterSeconds?: number; detail?: string },
+  ) {
+    super(message);
+    this.name = 'TumblrError';
+    this.code = code;
+    this.status = statusCode;
+    this.statusCode = statusCode;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
+    this.detail = options?.detail;
+  }
+}
 
 export class BloggerError extends Error {
   readonly code: BloggerErrorCode;

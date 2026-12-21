@@ -57,9 +57,9 @@ import { verifyThumbnailUpload } from './thumbnail-media';
 import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
+import { publishExistingContextFailureAsync } from './plan-validation';
+import { resolvePublishAiLabel, wordpressConstraintFailure } from './preflight';
 import { publishExistingPlanOrClaimFailure } from './experiment-claim';
-import { PublishPlanError } from '@/lib/publisher/plan';
-import { assertWordpressAccountConstraints, mediaConstraintFactsFromUpload } from '@/lib/publisher/account-constraints';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -134,62 +134,47 @@ async function replayExisting(
   return replayAsapQueue(supabase, scheduleId, userId, ROUTE, copyWarning);
 }
 
-async function checkWordpressMediaConstraints(
+async function promptVersionError(
   supabase: PublishExistingContext['supabase'],
+  input: PublishExistingContext['input'],
   userId: string,
-  accountIds: readonly string[],
-  uploadRow: VideoUploadRow | null,
-  image: { buffer: Buffer; contentType: ImageContentType } | null,
+  auth: Parameters<typeof checkPromptVersion>[1]['auth'],
+): Promise<NextResponse | null> {
+  if (input.promptVersionId === undefined) return null;
+  const version = await checkPromptVersion(supabase, {
+    versionId: input.promptVersionId,
+    userId,
+    auth,
+  });
+  if (version === 'error') {
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route: ROUTE,
+      code: ERROR_CODES.INTERNAL_ERROR,
+    });
+  }
+  if (version === 'not_found') {
+    return apiErrorResponse(404, 'Unknown promptVersionId: pass the versionId returned with a prompt you can read.', {
+      route: ROUTE,
+      code: ERROR_CODES.PROMPT_NOT_FOUND,
+      field: 'promptVersionId',
+    });
+  }
+  return null;
+}
+
+async function publishExistingContextPlanFailure(
+  supabase: PublishExistingContext['supabase'],
+  ctx: PublishExistingContext,
   ledger: AsapLedger | null,
 ): Promise<NextResponse | null> {
   try {
-    let media = null;
-    if (uploadRow !== null) {
-      media = mediaConstraintFactsFromUpload(uploadRow);
-    } else if (image !== null) {
-      media = { kind: 'image' as const, contentType: image.contentType, sizeBytes: image.buffer.length };
-    }
-    await assertWordpressAccountConstraints(supabase, userId, 'wordpress', accountIds, media);
-    return null;
+    const failure = await publishExistingContextFailureAsync(supabase, ctx);
+    if (failure !== null && ledger !== null) await releaseAsapLedger(ledger, 'publish plan validation failed');
+    return failure;
   } catch (error) {
-    if (ledger !== null) await releaseAsapLedger(ledger, 'account media constraint failed');
-    if (error instanceof PublishPlanError) {
-      return apiErrorResponse(400, error.message, {
-        route: ROUTE,
-        code: ERROR_CODES.VALIDATION_FAILED,
-        field: 'media',
-      });
-    }
+    if (ledger !== null) await releaseAsapLedger(ledger, error);
     throw error;
   }
-}
-
-async function resolvePublishAiLabel(
-  supabase: PublishExistingContext['supabase'],
-  input: PublishExistingContext['input'],
-  personaId: string,
-  userId: string,
-  ledger: AsapLedger | null,
-): Promise<{ ok: true; aiLabel: boolean } | { ok: false; response: NextResponse }> {
-  if (input.publishing.mode !== 'asap') return { ok: true, aiLabel: false };
-  const { data: personaRow, error: personaError } = await supabase
-    .from('personas')
-    .select('ai_label')
-    .eq('id', personaId)
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (personaError) {
-    if (ledger !== null) await releaseAsapLedger(ledger, personaError);
-    logger.error('[publish-existing] persona ai_label lookup failed', personaError, { userId });
-    return {
-      ok: false,
-      response: apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-        route: ROUTE,
-        code: ERROR_CODES.INTERNAL_ERROR,
-      }),
-    };
-  }
-  return { ok: true, aiLabel: personaRow?.ai_label === true };
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -241,26 +226,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
       extra: gateFailureExtra(gate.failure),
     });
   }
-  if (input.promptVersionId !== undefined) {
-    const version = await checkPromptVersion(supabase, {
-      versionId: input.promptVersionId,
-      userId,
-      auth,
-    });
-    if (version === 'error') {
-      return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-        route: ROUTE,
-        code: ERROR_CODES.INTERNAL_ERROR,
-      });
-    }
-    if (version === 'not_found') {
-      return apiErrorResponse(404, 'Unknown promptVersionId: pass the versionId returned with a prompt you can read.', {
-        route: ROUTE,
-        code: ERROR_CODES.PROMPT_NOT_FOUND,
-        field: 'promptVersionId',
-      });
-    }
-  }
+  const promptFailure = await promptVersionError(supabase, input, userId, auth);
+  if (promptFailure !== null) return promptFailure;
 
   if (input.scriptId !== undefined) {
     const scriptFailure = await validatePublishScript(supabase, userId, input.scriptId, personaId, ROUTE);
@@ -315,23 +282,17 @@ async function postHandler(request: Request): Promise<NextResponse> {
     if (ledger !== null) await releaseAsapLedger(ledger, 'media verification failed');
     return verified;
   }
-  if (input.publishing.providers.includes('wordpress')) {
-    const constraintFailure = await checkWordpressMediaConstraints(
-      supabase,
-      userId,
-      accountIds.wordpress,
-      verified.uploadRow,
-      verified.image,
-      ledger,
-    );
-    if (constraintFailure !== null) return constraintFailure;
-  }
+
+  const constraintFailure = await wordpressConstraintFailure(supabase, userId, input, accountIds, verified, ledger);
+  if (constraintFailure !== null) return constraintFailure;
 
   const aiLabelResult = await resolvePublishAiLabel(supabase, input, personaId, userId, ledger);
   if (!aiLabelResult.ok) return aiLabelResult.response;
   const aiLabel = aiLabelResult.aiLabel;
 
   const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, ...verified, logId, startTime };
+  const contextPlanFailure = await publishExistingContextPlanFailure(supabase, ctx, ledger);
+  if (contextPlanFailure !== null) return contextPlanFailure;
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }

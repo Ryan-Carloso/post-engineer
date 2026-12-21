@@ -4,10 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { checkExperimentClaim } from '@/lib/experiments/ab-claim';
-import { loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
 import { logger } from '@/lib/logger';
 import type { PublishExistingRequest } from './schema';
-import { publishExistingInputPlanFailure } from './plan-validation';
+import { publishExistingInputPlanFailureAsync } from './plan-validation';
 
 async function experimentClaimFailure(
   supabase: SupabaseClient,
@@ -36,12 +35,7 @@ export async function publishExistingPlanOrClaimFailure(
   route: string,
 ): Promise<NextResponse | null> {
   const { input, userId, personaId, accountIds } = plan;
-  let uploadContentType: string | null = null;
-  if (input.media.kind === 'upload') {
-    const facts = await loadUploadMediaConstraintFacts(supabase, userId, input.media.uploadId);
-    uploadContentType = facts === null ? null : facts.contentType;
-  }
-  const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, route, uploadContentType);
+  const planFailure = await publishExistingInputPlanFailureAsync(supabase, input, userId, personaId, accountIds, route);
   if (planFailure !== null) return planFailure;
   return experimentClaimFailure(supabase, { userId, personaId, assignmentId: input.experimentAssignmentId, accountIds }, route);
 }

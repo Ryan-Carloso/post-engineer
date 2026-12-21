@@ -13,6 +13,7 @@ vi.mock('@/lib/upload/rumble-handler', () => ({ handleRumbleUpload: vi.fn() }));
 vi.mock('@/lib/upload/threads-handler', () => ({ handleThreadsUpload: vi.fn() }));
 vi.mock('@/lib/upload/threespeak-handler', () => ({ handleThreespeakUpload: vi.fn() }));
 vi.mock('@/lib/upload/telegram-handler', () => ({ handleTelegramUpload: vi.fn() }));
+vi.mock('@/lib/upload/tumblr-handler', () => ({ handleTumblrUpload: vi.fn() }));
 vi.mock('@/lib/upload/ghost-handler', () => ({ handleGhostUpload: vi.fn() }));
 vi.mock('@/lib/upload/wordpress-handler', () => ({ handleWordpressUpload: vi.fn() }));
 vi.mock('@/lib/upload/blogger-handler', () => ({ handleBloggerUpload: vi.fn() }));
@@ -26,6 +27,7 @@ import { handleLinkedinUpload } from '@/lib/upload/linkedin-handler';
 import { handlePinterestUpload } from '@/lib/upload/pinterest-handler';
 import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
+import { handleTumblrUpload } from '@/lib/upload/tumblr-handler';
 import { handleGhostUpload } from '@/lib/upload/ghost-handler';
 import { handleWordpressUpload } from '@/lib/upload/wordpress-handler';
 import { handleBloggerUpload } from '@/lib/upload/blogger-handler';
@@ -50,6 +52,7 @@ const HANDLER_BY_PROVIDER = {
   '3speak': handleThreespeakUpload,
   rumble: handleRumbleUpload,
   telegram: handleTelegramUpload,
+  tumblr: handleTumblrUpload,
   ghost: handleGhostUpload,
   wordpress: handleWordpressUpload,
   blogger: handleBloggerUpload,
@@ -349,6 +352,23 @@ describe('dispatchPublish', () => {
     } as never);
     const published = await dispatchPublish('instagram', form(), USER, 'log-1', 1);
     expect(published.results[0]?.warnings).toEqual(['FIRST_COMMENT_FAILED']);
+  });
+
+  it('keeps a valid retryAfterSeconds and drops invalid ones', async () => {
+    vi.mocked(handleInstagramUpload).mockResolvedValueOnce({
+      success: false,
+      results: [
+        { accountId: 'ig-1', success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 },
+        { accountId: 'ig-2', success: false, error: 'bad', retryAfterSeconds: -1 },
+        { accountId: 'ig-3', success: false, error: 'bad', retryAfterSeconds: Number.NaN },
+        { accountId: 'ig-4', success: false, error: 'bad', retryAfterSeconds: '120' },
+      ],
+    } as never);
+    const result = await dispatchPublish('instagram', form(), USER, 'log-1', 1);
+    expect(result.results[0]?.retryAfterSeconds).toBe(120);
+    expect(result.results[1]).not.toHaveProperty('retryAfterSeconds');
+    expect(result.results[2]).not.toHaveProperty('retryAfterSeconds');
+    expect(result.results[3]).not.toHaveProperty('retryAfterSeconds');
   });
 
   it('keeps a positive Retry-After and drops unusable values from the normalized answer', async () => {

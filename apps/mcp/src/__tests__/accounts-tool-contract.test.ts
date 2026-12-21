@@ -16,7 +16,7 @@ import {
 } from '../contracts/accounts.js';
 import { GetPersonaPublishingAccountsSchema } from '../tools-publishing-accounts.js';
 
-const ALL_PROVIDERS = ['youtube', 'instagram', 'linkedin', 'bluesky', 'threads', 'facebook', 'pinterest', 'fanvue', '3speak', 'rumble', 'telegram', 'wordpress'] as const;
+const ALL_PROVIDERS = ['youtube', 'instagram', 'linkedin', 'bluesky', 'threads', 'facebook', 'pinterest', 'fanvue', '3speak', 'rumble', 'telegram', 'tumblr', 'wordpress'] as const;
 
 describe('accounts tool-contract equivalence', () => {
   it('disconnect accepts every provider on both sides', () => {

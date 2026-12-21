@@ -96,6 +96,25 @@ describe('notifyPublishFailed', () => {
     expect(text).toContain('Fanvue — Fanvue — x');
   });
 
+  it('uses the Tumblr label and blog name for failure lines', async () => {
+    const { deps, fetchMock } = build({
+      accounts: [{ provider: 'tumblr', provider_account_id: 'uuid-1', account_name: 'Alpha Blog' }],
+    });
+    await notifyPublishFailed(
+      {
+        ...FAILED,
+        failures: [
+          { provider: 'tumblr', accountId: 'uuid-1', reason: 'rate limited' },
+          { provider: 'tumblr', accountId: 'unknown', reason: '' },
+        ],
+      },
+      deps,
+    );
+    const { text } = sentBody(fetchMock);
+    expect(text).toContain('Tumblr — Alpha Blog — rate limited');
+    expect(text).toContain('Tumblr — unknown');
+  });
+
   it('escapes user text in the HTML card', async () => {
     const { deps, fetchMock } = build();
     await notifyPublishFailed({ ...FAILED, title: '<b>Hi & "bye"</b>' }, deps);

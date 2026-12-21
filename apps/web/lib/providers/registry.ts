@@ -5,8 +5,11 @@ import type { BloggerAccountData, FanvueAccountData, GhostAccountData, Wordpress
 export type { BloggerAccountData, FanvueAccountData, GhostAccountData, WordpressAccountData } from './blog-account-data';
 
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
+
+class UnmappableAccountError extends Error {}
 
 export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
 export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
@@ -14,106 +17,66 @@ export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
 const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
 export interface BlueskyAccountData {
-  provider: 'bluesky';
-  recordId: string;
-  did: string;
-  handle: string;
-  displayName?: string;
-  avatar?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'bluesky'; recordId: string; did: string;
+  handle: string; displayName?: string; avatar?: string;
+  connectedAt: number; lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface LinkedinAccountData {
-  provider: 'linkedin';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  accountMetadata?: { kind?: 'member' | 'organization'; name?: string | null };
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'linkedin'; recordId: string; providerAccountId: string;
+  accountName: string | null; accountMetadata?: { kind?: 'member' | 'organization'; name?: string | null }; profilePictureUrl?: string;
+  connectedAt: number; lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface ThreadsAccountData {
-  provider: 'threads';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'threads'; recordId: string; providerAccountId: string;
+  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface FacebookAccountData {
-  provider: 'facebook';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  category?: string;
-  followersCount?: number;
-  connectedAt: number;
-  lastUsed: number;
+  provider: 'facebook'; recordId: string; providerAccountId: string;
+  accountName: string | null; profilePictureUrl?: string; category?: string;
+  followersCount?: number; connectedAt: number; lastUsed: number;
   status?: AccountSyncStatus;
 }
 
 export interface PinterestAccountData {
-  provider: 'pinterest';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'pinterest'; recordId: string; providerAccountId: string;
+  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface ThreespeakAccountData {
-  provider: '3speak';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  connectedAt: number;
-  lastUsed: number;
+  provider: '3speak'; recordId: string; providerAccountId: string;
+  accountName: string | null; connectedAt: number; lastUsed: number;
   status?: AccountSyncStatus;
 }
 
 export interface RumbleAccountData {
-  provider: 'rumble';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  connectedAt: number;
-  lastUsed: number;
+  provider: 'rumble'; recordId: string; providerAccountId: string;
+  accountName: string | null; connectedAt: number; lastUsed: number;
   status?: AccountSyncStatus;
 }
 
 export interface KickAccountData {
-  provider: 'kick';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  profilePictureUrl?: string;
-  connectedAt: number;
-  lastUsed: number;
-  status?: AccountSyncStatus;
+  provider: 'kick'; recordId: string; providerAccountId: string;
+  accountName: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
 }
 
 export interface TelegramAccountData {
-  provider: 'telegram';
-  recordId: string;
-  providerAccountId: string;
-  accountName: string | null;
-  chatType?: 'channel' | 'group' | 'supergroup';
-  username?: string;
-  botUsername?: string;
-  connectedAt: number;
-  lastUsed: number;
+  provider: 'telegram'; recordId: string; providerAccountId: string;
+  accountName: string | null; chatType?: 'channel' | 'group' | 'supergroup'; username?: string;
+  botUsername?: string; connectedAt: number; lastUsed: number;
   status?: AccountSyncStatus;
+}
+
+export interface TumblrAccountData {
+  provider: 'tumblr'; recordId: string; providerAccountId: string;
+  accountName: string | null; blogIdentifier: string; blogName: string;
+  blogTitle?: string | null; profilePictureUrl?: string; connectedAt: number;
+  lastUsed: number; status?: AccountSyncStatus;
 }
 
 export type PublicAccountItem =
@@ -129,6 +92,7 @@ export type PublicAccountItem =
   | FanvueAccountData
   | KickAccountData
   | TelegramAccountData
+  | TumblrAccountData
   | GhostAccountData
   | WordpressAccountData
   | BloggerAccountData;
@@ -357,6 +321,30 @@ const kickDef: ProviderDef<true> = {
   },
 };
 
+const tumblrDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const blogName = normalizeTumblrBlogName(metadata.blogName);
+    const blogIdentifier = asOptionalString(metadata.blogIdentifier)?.trim();
+    if (blogName === null || blogIdentifier === undefined || blogIdentifier === '') {
+      throw new UnmappableAccountError('Tumblr account is missing verified blog metadata. Reconnect the blog.');
+    }
+    return {
+      provider: 'tumblr',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      blogIdentifier,
+      blogName,
+      blogTitle: asOptionalString(metadata.blogTitle) ?? null,
+      profilePictureUrl: asOptionalString(metadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const bloggerDef: ProviderDef<true> = {
   supportsOAuthCallback: true,
   toPublicAccount(record) {
@@ -441,27 +429,14 @@ const wordpressDef: ProviderDef<false> = {
 };
 
 export const PROVIDER_REGISTRY = {
-  youtube: youtubeDef,
-  instagram: instagramDef,
-  bluesky: blueskyDef,
-  linkedin: linkedinDef,
-  threads: threadsDef,
-  facebook: facebookDef,
-  pinterest: pinterestDef,
-  '3speak': threespeakDef,
-  rumble: rumbleDef,
-  fanvue: fanvueDef,
-  kick: kickDef,
-  telegram: telegramDef,
-  ghost: ghostDef,
-  wordpress: wordpressDef,
-  blogger: bloggerDef,
+  youtube: youtubeDef, instagram: instagramDef, bluesky: blueskyDef, linkedin: linkedinDef,
+  threads: threadsDef, facebook: facebookDef, pinterest: pinterestDef, '3speak': threespeakDef,
+  rumble: rumbleDef, fanvue: fanvueDef, kick: kickDef, telegram: telegramDef,
+  tumblr: tumblrDef, ghost: ghostDef, wordpress: wordpressDef, blogger: bloggerDef,
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {
-  [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true
-    ? K
-    : never;
+  [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true ? K : never;
 }[AccountProvider];
 
 export function isOAuthProvider(value: unknown): value is OAuthProvider {
@@ -477,5 +452,10 @@ export function toPublicAccount(record: SocialAccountRecord, status: AccountSync
 
 export function toPublicAccountSafe(record: SocialAccountRecord, status: AccountSyncStatus = 'ok'): PublicAccountItem | null {
   if (!isAccountProvider(record.provider)) return null;
-  return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
+  try {
+    return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
+  } catch (error) {
+    if (error instanceof UnmappableAccountError) return null;
+    throw error;
+  }
 }

@@ -7,6 +7,7 @@ import {
   TOKEN_REFRESH_PROVIDERS,
   TOKEN_REFRESH_WINDOW_MS,
   BLOGGER_TOKEN_REFRESH_WINDOW_MS,
+  TUMBLR_TOKEN_REFRESH_WINDOW_MS,
   tokenRefreshWindowMs,
   type SaveRefreshedResult,
   type TokenRefreshCandidate,
@@ -17,6 +18,7 @@ import { ThreadsError, InstagramApiError } from '@/lib/errors';
 import { isUnauthorizedError } from '@/lib/account-break';
 
 const NOW = new Date('2026-11-17T12:00:00Z');
+const DAY = 24 * 60 * 60 * 1000;
 
 function candidate(overrides: Partial<TokenRefreshCandidate> = {}): TokenRefreshCandidate {
   return {
@@ -45,13 +47,18 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
   const instagram = vi.fn(async () => ({ accessToken: 'new-ig-token', expiresInSeconds: 5_184_000 }));
   const threads = vi.fn(async () => ({ accessToken: 'new-th-token', expiresInSeconds: 5_184_000 }));
   const blogger = vi.fn(async (): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> => ({ accessToken: 'new-bg-token', expiresInSeconds: 3600 }));
+  const tumblr = vi.fn(async () => ({
+    accessToken: 'new-tu-token',
+    refreshToken: 'new-tu-refresh',
+    expiresInSeconds: 2_520,
+  }));
   const reportBroken = vi.fn(async () => undefined);
   const rearm = vi.fn(async () => 'scheduled');
   const track = vi.fn();
   const logger = { info: vi.fn(), error: vi.fn() };
   const deps: TokenRefreshDeps = {
     store: { listExpiring, saveRefreshed },
-    refreshers: { instagram, threads, blogger },
+    refreshers: { instagram, threads, tumblr, blogger },
     isUnauthorized: isUnauthorizedError,
     reportBroken,
     rearm,
@@ -59,7 +66,7 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
     logger,
     now: () => NOW,
   };
-  return { deps, listExpiring, saveRefreshed, instagram, threads, blogger, reportBroken, rearm, track, logger };
+  return { deps, listExpiring, saveRefreshed, instagram, threads, tumblr, blogger, reportBroken, rearm, track, logger };
 }
 
 describe('refreshExpiringSocialTokens', () => {
@@ -82,21 +89,29 @@ describe('refreshExpiringSocialTokens', () => {
     );
     expect(listExpiring).toHaveBeenNthCalledWith(
       3,
+      ['tumblr'],
+      null,
+      new Date(NOW.getTime() + TUMBLR_TOKEN_REFRESH_WINDOW_MS),
+      TOKEN_REFRESH_BATCH_LIMIT + 1,
+    );
+    expect(listExpiring).toHaveBeenNthCalledWith(
+      4,
       ['blogger'],
       null,
       new Date(NOW.getTime() + BLOGGER_TOKEN_REFRESH_WINDOW_MS),
       TOKEN_REFRESH_BATCH_LIMIT + 1,
     );
-    expect(TOKEN_REFRESH_PROVIDERS).toEqual(['instagram', 'threads', 'blogger']);
+    expect(TOKEN_REFRESH_PROVIDERS).toEqual(['instagram', 'threads', 'tumblr', 'blogger']);
   });
 
-  it('returns the shorter refresh window only for Blogger', () => {
+  it('returns the shorter refresh window only for Blogger and Tumblr', () => {
     expect(tokenRefreshWindowMs('blogger')).toBe(BLOGGER_TOKEN_REFRESH_WINDOW_MS);
+    expect(tokenRefreshWindowMs('tumblr')).toBe(TUMBLR_TOKEN_REFRESH_WINDOW_MS);
     expect(tokenRefreshWindowMs('instagram')).toBe(TOKEN_REFRESH_WINDOW_MS);
     expect(tokenRefreshWindowMs(null)).toBe(TOKEN_REFRESH_WINDOW_MS);
   });
 
-  it('refreshes each token with its provider and stores the new token and expiry, keeping the other payload fields', async () => {
+  it('refreshes each token with its provider payload and stores the new token and expiry, keeping the other fields', async () => {
     const ig = candidate();
     const th = candidate({ id: 'row-2', provider: 'threads', providerAccountId: 'th-1', tokens: { access_token: 'old-th' } });
     const { deps, instagram, threads, saveRefreshed } = makeDeps([ig, th]);
@@ -258,7 +273,7 @@ describe('refreshExpiringSocialTokens', () => {
 });
 
 describe('batch re-arming', () => {
-  it('re-arms the alarm of each refreshed account at its new expiry, and none for a changed row', async () => {
+  it('re-arms each refreshed account at its new expiry with its provider, and none for a changed row', async () => {
     const refreshed = makeDeps([candidate()]);
     await refreshExpiringSocialTokens(refreshed.deps);
     expect(refreshed.rearm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 5_184_000 * 1000), 'instagram');
@@ -270,7 +285,7 @@ describe('batch re-arming', () => {
 });
 
 describe('refreshTokenIfNeededWith', () => {
-  it('reads only that account with the same providers and window as the batch', async () => {
+  it('reads only that account across refreshable providers with the widest window', async () => {
     const { deps, listExpiring } = makeDeps([]);
     expect(await refreshTokenIfNeededWith(deps, 'row-9')).toBe('not_due');
     expect(listExpiring).toHaveBeenCalledWith(
@@ -287,6 +302,27 @@ describe('refreshTokenIfNeededWith', () => {
     expect(await refreshTokenIfNeededWith(deps, 'row-1')).toBe('refreshed');
     expect(saveRefreshed).toHaveBeenCalledTimes(1);
     expect(rearm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 5_184_000 * 1000), 'instagram');
+  });
+
+  it('applies the provider window to pre-publish refresh: Tumblr only refreshes inside five minutes', async () => {
+    const soonTumblr = candidate({
+      provider: 'tumblr',
+      tokenExpiresAt: new Date(NOW.getTime() + 15 * 60 * 1000).toISOString(),
+    });
+    const tumblr = makeDeps([soonTumblr]);
+    expect(await refreshTokenIfNeededWith(tumblr.deps, 'row-1')).toBe('not_due');
+    expect(tumblr.tumblr).not.toHaveBeenCalled();
+
+    const insideTumblr = candidate({
+      provider: 'tumblr',
+      tokenExpiresAt: new Date(NOW.getTime() + 3 * 60 * 1000).toISOString(),
+    });
+    const inside = makeDeps([insideTumblr]);
+    expect(await refreshTokenIfNeededWith(inside.deps, 'row-1')).toBe('refreshed');
+
+    const meta = candidate({ tokenExpiresAt: new Date(NOW.getTime() + 9 * DAY).toISOString() });
+    const metaDeps = makeDeps([meta]);
+    expect(await refreshTokenIfNeededWith(metaDeps.deps, 'row-1')).toBe('refreshed');
   });
 
   it('waits for the owner alert before answering an unauthorized refresh', async () => {

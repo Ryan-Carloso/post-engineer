@@ -92,6 +92,29 @@ export function createTokenRefreshStore(supabase: SupabaseClient<Database>): Tok
       return toCandidate(data);
     },
 
+    async acquireLease(accountId, ownerId, now, leaseMs): Promise<boolean> {
+      const { data, error } = await supabase.rpc('acquire_social_token_refresh_lease', {
+        p_account_id: accountId,
+        p_lease_id: ownerId,
+        p_now: now.toISOString(),
+        p_lease: `${Math.round(leaseMs / 1000)} seconds`,
+      });
+      if (error) {
+        throw new Error(`Failed to acquire token refresh lease: ${error.message}`);
+      }
+      return data === true;
+    },
+
+    async releaseLease(accountId, ownerId): Promise<void> {
+      const { error } = await supabase.rpc('release_social_token_refresh_lease', {
+        p_account_id: accountId,
+        p_lease_id: ownerId,
+      });
+      if (error) {
+        throw new Error(`Failed to release token refresh lease: ${error.message}`);
+      }
+    },
+
     async saveRefreshed(candidate, tokens, expiresAt): Promise<SaveRefreshedResult> {
       const { data, error } = await supabase
         .from('social_accounts')

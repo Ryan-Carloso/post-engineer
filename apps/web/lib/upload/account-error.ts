@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError, BloggerError, GhostError, RumbleError, ValidationError, WordpressError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, BloggerError, GhostError, RumbleError, TumblrError, ValidationError, WordpressError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
 import { classifyProviderError } from './provider-error-class';
@@ -124,6 +124,23 @@ function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
   return providerTypedErrorCode(error);
 }
 
+const TUMBLR_ERROR_CODES: Readonly<Record<string, UploadAccountErrorCode>> = {
+  unauthorized: 'token_expired',
+  invalid_grant: 'token_expired',
+  invalid_token: 'token_expired',
+  revoked: 'token_expired',
+  invalid_client: 'publish_rejected',
+  rate_limited: 'upload_limit',
+  content_rejected: 'content_rejected',
+  publish_unknown: 'publish_unknown',
+  transient: 'transient',
+};
+
+function tumblrErrorCode(error: TumblrError): UploadAccountErrorCode | null {
+  const code = TUMBLR_ERROR_CODES[error.code];
+  return code === undefined ? null : code;
+}
+
 function ghostTypedErrorCode(error: GhostError): UploadAccountErrorCode | null {
   switch (error.code) {
     case 'unauthorized':
@@ -167,6 +184,7 @@ function bloggerTypedErrorCode(error: BloggerError): UploadAccountErrorCode {
 
 function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof ValidationError) return 'content_rejected';
+  if (error instanceof TumblrError) return tumblrErrorCode(error);
   if (error instanceof GhostError) return ghostTypedErrorCode(error);
   if (error instanceof BloggerError) return bloggerTypedErrorCode(error);
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';

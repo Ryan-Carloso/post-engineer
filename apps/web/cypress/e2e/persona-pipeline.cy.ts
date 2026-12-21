@@ -32,7 +32,7 @@ function visible(selector: string) {
 const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], ghost: [],
-  wordpress: [], blogger: [],
+  wordpress: [], blogger: [], tumblr: [],
 };
 
 function mockPersona(options: { failSave: boolean }): void {
