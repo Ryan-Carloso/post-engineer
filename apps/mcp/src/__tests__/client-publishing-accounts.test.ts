@@ -14,7 +14,7 @@ const FULL_DEFAULTS = {
   rumble: [],
   fanvue: [],
   telegram: [],
-  ghost: [],
+  tumblr: [], ghost: [],
   wordpress: [], blogger: [], hashnode: [],
 };
 

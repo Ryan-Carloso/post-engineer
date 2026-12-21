@@ -1,4 +1,4 @@
-import { BloggerError, HashnodeError } from '@/lib/errors';
+import { BloggerError, HashnodeError, TumblrError } from '@/lib/errors';
 
 export type AccountBreakClass =
   | 'token_undecryptable'
@@ -33,6 +33,8 @@ export function httpStatusOf(error: unknown): number | undefined {
   );
 }
 
+const TUMBLR_CREDENTIAL_CODES = new Set(['unauthorized', 'invalid_grant', 'invalid_token', 'revoked']);
+
 function ghostCode(error: unknown): string | null {
   if (typeof error !== 'object' || error === null) return null;
   const record = error as Record<string, unknown>;
@@ -42,6 +44,10 @@ function ghostCode(error: unknown): string | null {
 
 export function isUnauthorizedError(error: unknown): boolean {
   if (error instanceof HashnodeError) return error.code === 'unauthorized';
+  if (error instanceof TumblrError) {
+    if (error.code === 'invalid_client') return false;
+    return TUMBLR_CREDENTIAL_CODES.has(error.code) || error.status === 401 || error.status === 403;
+  }
   const ghost = ghostCode(error);
   if (ghost !== null) return ghost === 'unauthorized' || ghost === 'invalid_key';
   if (httpStatusOf(error) === 401) return true;
@@ -81,6 +87,7 @@ function errorText(error: unknown): string {
 }
 
 export function isServerMisconfig(error: unknown): boolean {
+  if (error instanceof TumblrError && error.code === 'invalid_client') return true;
   if (error instanceof BloggerError && (error.code === 'invalid_client' || error.code === 'token_error')) return true;
   return KEY_MISCONFIG.test(errorText(error));
 }
@@ -141,6 +148,7 @@ export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
   if (error instanceof HashnodeError) {
     return error.code === 'unauthorized' ? 'unauthorized' : null;
   }
+  if (isServerMisconfig(error)) return null;
   const message = errorText(error);
   if (KEY_MISCONFIG.test(message)) return null;
   const ghost = ghostAccountBreak(ghostCode(error));

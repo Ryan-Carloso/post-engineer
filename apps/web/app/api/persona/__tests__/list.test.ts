@@ -84,7 +84,7 @@ const EMPTY_BINDING = {
   rumble: [],
   fanvue: [],
   telegram: [],
-  ghost: [],
+  tumblr: [], ghost: [],
   wordpress: [],
   blogger: [],
   hashnode: [],

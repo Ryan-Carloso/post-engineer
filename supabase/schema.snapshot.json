@@ -1,5 +1,6 @@
 {
-    "enums": {},
+    "enums": {
+    },
     "tables": {
         "personas": {
             "rls": true,
@@ -263,6 +264,12 @@
                     "notNull": true
                 },
                 {
+                    "name": "tumblr_account_ids",
+                    "type": "text[]",
+                    "default": "'{}'::text[]",
+                    "notNull": true
+                },
+                {
                     "name": "hashnode_account_ids",
                     "type": "text[]",
                     "default": "'{}'::text[]",
@@ -502,7 +509,8 @@
                     "notNull": false
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "oauth_states_pkey": "PRIMARY KEY (state_hash)"
             }
@@ -659,7 +667,7 @@
             "constraints": {
                 "post_metrics_pkey": "PRIMARY KEY (id)",
                 "post_metrics_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
-                "post_metrics_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text, 'hashnode'::text])))",
+                "post_metrics_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text, 'hashnode'::text])))",
                 "post_metrics_metrics_window_check": "CHECK ((metrics_window = ANY (ARRAY['24h'::text, '3d'::text, '7d'::text, '28d'::text])))",
                 "post_metrics_analytics_status_check": "CHECK ((analytics_status = ANY (ARRAY['ok'::text, 'scope_missing'::text, 'not_owned'::text, 'no_data'::text])))",
                 "post_metrics_post_id_provider_external_id_metrics_window_key": "UNIQUE (post_id, provider, external_id, metrics_window)"
@@ -729,7 +737,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "user_prompts_pkey": "PRIMARY KEY (id)",
                 "user_prompts_body_check": "CHECK (((char_length(body) >= 1) AND (char_length(body) <= 20000)))",
@@ -822,7 +831,8 @@
                     "notNull": false
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "live_sessions_pkey": "PRIMARY KEY (id)",
                 "live_sessions_title_check": "CHECK (((char_length(title) >= 1) AND (char_length(title) <= 100)))",
@@ -1010,7 +1020,8 @@
                     "notNull": false
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "user_api_keys_pkey": "PRIMARY KEY (id)"
             }
@@ -1361,7 +1372,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "publish_ledger_pkey": "PRIMARY KEY (key)",
                 "publish_ledger_status_check": "CHECK ((status = ANY (ARRAY['in_progress'::text, 'published'::text, 'failed'::text, 'unknown'::text])))"
@@ -1389,7 +1401,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "persona_prompts_pkey": "PRIMARY KEY (persona_id, prompt_id)",
                 "persona_prompts_prompt_id_fkey": "FOREIGN KEY (prompt_id) REFERENCES user_prompts(id) ON DELETE CASCADE",
@@ -1466,7 +1479,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "prompt_versions_pkey": "PRIMARY KEY (id)",
                 "prompt_versions_body_check": "CHECK ((char_length(body) >= 1))",
@@ -1798,7 +1812,7 @@
             },
             "constraints": {
                 "social_accounts_pkey": "PRIMARY KEY (id)",
-                "social_accounts_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text, 'hashnode'::text, 'kick'::text])))",
+                "social_accounts_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text, 'hashnode'::text, 'kick'::text])))",
                 "social_accounts_user_provider_account_key": "UNIQUE (user_id, provider, provider_account_id)"
             }
         },
@@ -1848,7 +1862,8 @@
                     "notNull": false
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "engine_heartbeat_pkey": "PRIMARY KEY (id)",
                 "engine_heartbeat_id_check": "CHECK ((id = 1))"
@@ -1912,7 +1927,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "persona_memories_pkey": "PRIMARY KEY (id)",
                 "persona_memories_kind_check": "CHECK ((kind = ANY (ARRAY['learning'::text, 'decision'::text, 'note'::text])))",
@@ -1949,7 +1965,8 @@
                     "notNull": false
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "scheduler_leases_pkey": "PRIMARY KEY (job)"
             }
@@ -2042,7 +2059,8 @@
                     "notNull": false
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "live_destinations_pkey": "PRIMARY KEY (id)",
                 "live_destinations_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'ready'::text, 'failed'::text, 'ended'::text])))",
@@ -2080,7 +2098,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "mcp_oauth_clients_pkey": "PRIMARY KEY (client_id)"
             }
@@ -2189,7 +2208,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "post_metrics_done_pkey": "PRIMARY KEY (post_id, metrics_window)",
                 "post_metrics_done_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
@@ -2230,7 +2250,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "user_tool_configs_pkey": "PRIMARY KEY (user_id)",
                 "user_tool_configs_search_tool_check": "CHECK ((search_tool = ANY (ARRAY['tavily'::text, 'exa'::text, 'own'::text])))",
@@ -2317,7 +2338,7 @@
             "constraints": {
                 "post_metrics_daily_pkey": "PRIMARY KEY (id)",
                 "post_metrics_daily_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
-                "post_metrics_daily_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text, 'hashnode'::text])))",
+                "post_metrics_daily_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text, 'hashnode'::text])))",
                 "post_metrics_daily_post_id_provider_external_id_snapshot_da_key": "UNIQUE (post_id, provider, external_id, snapshot_date)"
             }
         },
@@ -2343,7 +2364,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "owner_alert_notices_pkey": "PRIMARY KEY (user_id, dedup_key)"
             }
@@ -2526,7 +2548,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "rate_limit_counters_pkey": "PRIMARY KEY (key)"
             }
@@ -2553,7 +2576,8 @@
                     "notNull": false
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "test_deploy_supabase_pkey": "PRIMARY KEY (id)"
             }
@@ -2961,7 +2985,8 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "mcp_oauth_refresh_tokens_pkey": "PRIMARY KEY (jti)"
             }
@@ -3028,10 +3053,46 @@
                     "notNull": true
                 }
             ],
-            "policies": {},
+            "policies": {
+            },
             "constraints": {
                 "post_metrics_daily_attempts_pkey": "PRIMARY KEY (post_id, snapshot_date)",
                 "post_metrics_daily_attempts_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE"
+            }
+        },
+        "social_token_refresh_leases": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "account_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "lease_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "acquired_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "expires_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "social_token_refresh_leases_pkey": "PRIMARY KEY (account_id)",
+                "social_token_refresh_leases_account_id_fkey": "FOREIGN KEY (account_id) REFERENCES social_accounts(id) ON DELETE CASCADE"
             }
         }
     }

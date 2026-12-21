@@ -14,6 +14,7 @@ export interface ScheduleDetailRow {
     rumble_account_ids: string[] | null;
     fanvue_account_ids: string[] | null;
     telegram_account_ids: string[] | null;
+    tumblr_account_ids: string[] | null;
     ghost_account_ids: string[] | null;
     wordpress_account_ids: string[] | null;
     hashnode_account_ids: string[] | null;
@@ -38,6 +39,7 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
   const rumbleAccountIdsOut = scheduleRow.rumble_account_ids ?? [];
   const fanvueAccountIdsOut = scheduleRow.fanvue_account_ids ?? [];
   const telegramAccountIdsOut = scheduleRow.telegram_account_ids ?? [];
+  const tumblrAccountIdsOut = scheduleRow.tumblr_account_ids === null || scheduleRow.tumblr_account_ids === undefined ? [] : scheduleRow.tumblr_account_ids;
   const ghostAccountIdsOut = scheduleRow.ghost_account_ids === null ? [] : scheduleRow.ghost_account_ids;
   const wordpressAccountIdsOut = scheduleRow.wordpress_account_ids === null ? [] : scheduleRow.wordpress_account_ids;
   const hashnodeAccountIdsOut = Array.isArray(scheduleRow.hashnode_account_ids) ? scheduleRow.hashnode_account_ids : [];
@@ -60,6 +62,7 @@ export function buildScheduleDetail(scheduleRow: ScheduleDetailRow) {
     rumbleAccountIds: rumbleAccountIdsOut,
     fanvueAccountIds: fanvueAccountIdsOut,
     telegramAccountIds: telegramAccountIdsOut,
+    tumblrAccountIds: tumblrAccountIdsOut,
     ghostAccountIds: ghostAccountIdsOut,
     wordpressAccountIds: wordpressAccountIdsOut,
     hashnodeAccountIds: hashnodeAccountIdsOut,

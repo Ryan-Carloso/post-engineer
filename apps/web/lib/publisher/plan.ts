@@ -18,6 +18,7 @@ import { PINTEREST_DESCRIPTION_MAX_CHARS, PINTEREST_TITLE_MAX_CHARS } from '@/li
 import { RUMBLE_TITLE_MAX_LENGTH } from '@/lib/rumble';
 import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
 import { HASHNODE_TITLE_MAX_CHARS, HASHNODE_CONTENT_MAX_CHARS } from '@/lib/hashnode-limits';
+import { TUMBLR_TEXT_MAX_CHARS } from '@/lib/tumblr';
 import { THREADS_TEXT_MAX_CHARS } from '@/lib/threads';
 import { truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
 import type { PublishSchedule } from '@/lib/publisher/types';
@@ -67,25 +68,6 @@ export interface PublishPlanMedia {
   sizeBytes?: number | null;
 }
 
-export interface PublishMediaChoice {
-  kind: MediaKind | 'text' | null;
-  contentType?: string | null;
-}
-
-export function publishMediaChoice(
-  mediaKind: string | null | undefined,
-  contentType: string | null | undefined,
-): PublishMediaChoice | null {
-  if (mediaKind === 'text') return { kind: 'text', contentType: null };
-  if (mediaKind === 'image') return { kind: 'image', contentType: contentType ?? 'image/jpeg' };
-  if (mediaKind === 'upload' && typeof contentType === 'string' && contentType !== '') {
-    const kind = mediaKindForContentType(contentType);
-    if (kind === null) throw new PublishPlanError(`unsupported media type: ${contentType}`);
-    return { kind, contentType };
-  }
-  return null;
-}
-
 interface PlanContext {
   title: string;
   copy: string;
@@ -104,6 +86,25 @@ interface YoutubeChoice {
 export interface PublishPlanOptions extends YoutubeChoice {
   accountLimits?: Readonly<Record<string, AccountPublishLimits>>;
   media?: PublishPlanMedia | null;
+}
+
+export interface PublishMediaChoice {
+  kind: MediaKind | 'text' | null;
+  contentType?: string | null;
+}
+
+export function publishMediaChoice(
+  mediaKind: string | null | undefined,
+  contentType: string | null | undefined,
+): PublishMediaChoice | null {
+  if (mediaKind === 'text') return { kind: 'text', contentType: null };
+  if (mediaKind === 'image') return { kind: 'image', contentType: contentType ?? 'image/jpeg' };
+  if (mediaKind === 'upload' && typeof contentType === 'string' && contentType !== '') {
+    const kind = mediaKindForContentType(contentType);
+    if (kind === null) throw new PublishPlanError(`unsupported media type: ${contentType}`);
+    return { kind, contentType };
+  }
+  return null;
 }
 
 interface ProviderSpec {
@@ -262,6 +263,13 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     },
   },
   telegram: accountsSpec('telegram', (ctx) => [['caption', truncateChars(ctx.copy, TELEGRAM_CAPTION_MAX_LENGTH)]]),
+  tumblr: {
+    fields: (ctx) => [['caption', ctx.copy]],
+    validate: (ctx) => {
+      validateAccounts('tumblr', ctx);
+      ensure(ctx.copy.length <= TUMBLR_TEXT_MAX_CHARS, `tumblr publish text exceeds the ${TUMBLR_TEXT_MAX_CHARS}-character limit`);
+    },
+  },
   ghost: {
     fields: (ctx) => [
       ['title', ctx.title],
@@ -314,7 +322,7 @@ export function buildProviderPlan(
   description: string,
   onlyAccounts: readonly string[] | null = null,
   youtube: PublishPlanOptions = {},
-  mediaChoice: PublishMediaChoice | null = null,
+  media: PublishMediaChoice | null = null,
 ): ProviderPlan {
   const copy = description.trim();
   if (copy === '') throw new PublishPlanError('slot has no video description: the agent must send one');
@@ -327,7 +335,7 @@ export function buildProviderPlan(
     schedule,
     accountIds,
     youtube: youtubePublishOptions(title, youtube.tags, youtube.privacy),
-    media: youtube.media ?? (mediaChoice === null ? null : { kind: mediaChoice.kind, contentType: mediaChoice.contentType ?? null }),
+    media: youtube.media ?? media,
     accountLimits: youtube.accountLimits ?? {},
   };
   const spec = PROVIDER_SPECS[provider];
@@ -348,14 +356,14 @@ export function validatePublishPlan(
   description: string,
   boundAccounts: Record<string, string[]> | null,
   youtube: PublishPlanOptions = {},
-  mediaChoice: PublishMediaChoice | null = null,
+  media: PublishMediaChoice | null = null,
 ): void {
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
   for (const provider of schedule.providers) {
     if (!(SOCIAL_PROVIDERS as readonly string[]).includes(provider)) {
       throw new PublishPlanError(`unsupported publish provider: ${provider}`);
     }
-    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube, mediaChoice);
+    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube, media);
     if (boundAccounts === null) continue;
     const bound = boundAccounts[provider] ?? [];
     for (const accountId of plan.accountIds) {

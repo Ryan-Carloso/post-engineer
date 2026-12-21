@@ -25,8 +25,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function positiveInteger(value: unknown): number | null {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
+function nonNegativeInteger(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
 function productCap(value: number, cap: number): number {
@@ -37,9 +37,9 @@ export function accountPublishLimitsOf(metadata: unknown): AccountPublishLimits 
   if (!isRecord(metadata)) return { ...DEFAULT_ACCOUNT_PUBLISH_LIMITS };
   const raw = isRecord(metadata.publishLimits) ? metadata.publishLimits : null;
   if (raw === null) return { ...DEFAULT_ACCOUNT_PUBLISH_LIMITS };
-  const maxTextChars = positiveInteger(raw.maxTextChars);
-  const maxImageBytes = positiveInteger(raw.maxImageBytes);
-  const maxVideoBytes = positiveInteger(raw.maxVideoBytes);
+  const maxTextChars = nonNegativeInteger(raw.maxTextChars);
+  const maxImageBytes = nonNegativeInteger(raw.maxImageBytes);
+  const maxVideoBytes = nonNegativeInteger(raw.maxVideoBytes);
   return {
     maxTextChars,
     maxImageBytes:

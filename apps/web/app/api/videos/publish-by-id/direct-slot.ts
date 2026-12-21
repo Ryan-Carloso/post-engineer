@@ -195,6 +195,7 @@ export async function queueDirectPublish(
   const text = directSlotText(input);
   const now = deps.clock();
   const row = await loadPublishableUpload(deps, userId, input, now);
+  await validateDirectPlan(deps, userId, input, text, row);
   if (input.provider === 'wordpress') {
     try {
       await assertWordpressAccountConstraints(

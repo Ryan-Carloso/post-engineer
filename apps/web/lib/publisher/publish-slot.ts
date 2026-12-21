@@ -9,16 +9,19 @@ import { isSeededOutcome } from '@/lib/native/seed';
 import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
-import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
-import { bindingReadFailed, uploadFactsReadFailed, type PlanCheck } from '@/lib/publisher/publish-slot-plan';
-import { planMediaFromFields, uploadMediaFactsFromRow, type UploadMediaFacts } from '@/lib/publisher/required-fields';
+import { validateBoundPlan } from '@/lib/publisher/publish-slot-plan';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
-import { publishSlotAccounts, type AccountPublishResult, type PublishFn, type PublishWait, type SlotMedia } from '@/lib/publisher/publish-accounts';
+import {
+  publishSlotAccounts,
+  type AccountPublishResult,
+  type PublishFn,
+  type PublishWait,
+  type SlotMedia,
+} from '@/lib/publisher/publish-accounts';
 import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { providerFailureNotice } from '@/lib/publish-user-notice';
-import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
-import { logger } from '@/lib/logger';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishFailedMail, PublishFailure, PublishPartialMail, PublishRetryingMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
@@ -106,96 +109,6 @@ function soonestEvent(outcomes: AccountOutcome[], slotAt: string | null, now: Da
     if (soonest === null || next.getTime() < soonest) soonest = next.getTime();
   }
   return soonest === null ? null : new Date(soonest).toISOString();
-}
-
-async function loadSlotUploadFacts(deps: PublishSlotDeps, slot: PublishSlot): Promise<UploadMediaFacts | null> {
-  if (slot.mediaKind !== 'upload' || slot.mediaRef === null || slot.mediaRef.trim() === '') return null;
-  const upload = await deps.store.getVideoUpload(slot.mediaRef);
-  return upload === null ? null : uploadMediaFactsFromRow(upload);
-}
-
-async function validateMediaPlan(
-  deps: PublishSlotDeps,
-  slot: PublishSlot,
-  title: string,
-  description: string,
-  bound: Record<string, string[]> | null,
-  planOptions: {
-    tags: string[] | undefined;
-    privacy: string | undefined;
-    accountLimits: Record<string, AccountPublishLimits>;
-  },
-  now: Date,
-): Promise<PlanCheck | null> {
-  let uploadFacts: UploadMediaFacts | null = null;
-  try {
-    uploadFacts = await loadSlotUploadFacts(deps, slot);
-  } catch (error) {
-    return uploadFactsReadFailed(deps, slot, error, now);
-  }
-  const media = planMediaFromFields({
-    mediaKind: slot.mediaKind,
-    mediaRef: slot.mediaRef,
-    mediaContentType: uploadFacts?.contentType ?? slot.mediaContentType,
-    mediaSizeBytes: uploadFacts?.sizeBytes ?? null,
-  });
-  if (media === null) return null;
-  try {
-    validatePublishPlan(slot.schedule, title, description, bound, { ...planOptions, media });
-    return null;
-  } catch (error) {
-    if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
-    throw error;
-  }
-}
-
-async function validateBoundPlan(
-  deps: PublishSlotDeps,
-  slot: PublishSlot,
-  title: string,
-  description: string,
-  now: Date,
-): Promise<PlanCheck> {
-  const personaId = slot.schedule.personaId;
-  let bound: Record<string, string[]> | null = null;
-  let accountLimits: Record<string, AccountPublishLimits> = {};
-  try {
-    if (personaId !== null) bound = await deps.store.personaBoundAccounts(personaId);
-  } catch (error) {
-    return bindingReadFailed(deps, slot, error, now);
-  }
-  if (deps.store.accountPublishLimits !== undefined && slot.userId !== null) {
-    try {
-      accountLimits = await deps.store.accountPublishLimits(slot.userId, slot.schedule);
-    } catch (error) {
-      logger.warn('[publisher] account limits read failed, using defaults', {
-        slotId: slot.id,
-        reason: scrubErrorText(errorMessageOf(error), 200),
-      });
-    }
-  }
-  const planOptions = {
-    tags: slot.youtubeTags,
-    privacy: slot.youtubePrivacy,
-    accountLimits,
-  };
-  try {
-    validatePublishPlan(slot.schedule, title, description, bound, planOptions);
-  } catch (error) {
-    if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
-    throw error;
-  }
-  const mediaCheck = await validateMediaPlan(
-    deps,
-    slot,
-    title,
-    description,
-    bound,
-    planOptions,
-    now,
-  );
-  if (mediaCheck !== null) return mediaCheck;
-  return { status: 'ok', accountLimits };
 }
 
 export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Promise<boolean> {

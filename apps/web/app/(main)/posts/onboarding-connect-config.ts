@@ -13,6 +13,7 @@ export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   '3speak': 'accounts.threespeakDescription',
   rumble: 'accounts.rumbleDescription',
   telegram: 'accounts.telegramDescription',
+  tumblr: 'accounts.tumblrDescription',
   ghost: 'accounts.ghostDescription',
   wordpress: 'accounts.wordpressDescription',
   blogger: 'accounts.bloggerDescription',
@@ -77,6 +78,14 @@ export const ONBOARDING_OAUTH_CONFIG: Record<
     popupTitle: 'Kick OAuth',
     successType: 'kick-oauth-success',
     errorType: 'kick-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+  tumblr: {
+    provider: 'tumblr',
+    startUrl: '/api/tumblr-connect/start',
+    popupTitle: 'Tumblr OAuth',
+    successType: 'tumblr-oauth-success',
+    errorType: 'tumblr-oauth-error',
     queryKey: ['social-accounts'],
   },
   blogger: {

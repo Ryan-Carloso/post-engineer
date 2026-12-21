@@ -1,15 +1,18 @@
 import type { SocialAccountRecord } from '@/lib/social-accounts';
 import type { AccountData, AccountSyncStatus, InstagramAccountData } from '@/lib/types';
 import { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isAccountProvider, isSocialProvider, type AccountProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export { ACCOUNT_PROVIDERS, SOCIAL_PROVIDERS, isSocialProvider, type AccountProvider, type SocialProvider };
+
+class UnmappableAccountError extends Error {}
 
 export const INSTAGRAM_USERNAME_FALLBACK = 'instagram_user';
 export const YOUTUBE_CHANNEL_NAME_FALLBACK = 'YouTube Account';
 export const YOUTUBE_PLACEHOLDER_ACCOUNT_ID = 'unknown';
 const WORDPRESS_USERNAME_FALLBACK = 'wordpress_user';
 
-export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, PublicAccountItem, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
+export type { BloggerAccountData, BlueskyAccountData, FacebookAccountData, FanvueAccountData, GhostAccountData, HashnodeAccountData, KickAccountData, LinkedinAccountData, PinterestAccountData, PublicAccountItem, RumbleAccountData, TelegramAccountData, ThreadsAccountData, ThreespeakAccountData, TumblrAccountData, WordpressAccountData } from '@/lib/providers/registry-account-data';
 import type { PublicAccountItem } from '@/lib/providers/registry-account-data';
 
 interface ProviderDef<OAuth extends boolean = boolean, Item extends PublicAccountItem = PublicAccountItem> {
@@ -221,6 +224,30 @@ const fanvueDef: ProviderDef<true> = {
   },
 };
 
+const tumblrDef: ProviderDef<true> = {
+  supportsOAuthCallback: true,
+  toPublicAccount(record) {
+    const metadata = record.accountMetadata;
+    const blogName = normalizeTumblrBlogName(metadata.blogName);
+    const blogIdentifier = asOptionalString(metadata.blogIdentifier)?.trim();
+    if (blogName === null || blogIdentifier === undefined || blogIdentifier === '') {
+      throw new UnmappableAccountError('Tumblr account is missing verified blog metadata. Reconnect the blog.');
+    }
+    return {
+      provider: 'tumblr',
+      recordId: record.id,
+      providerAccountId: record.providerAccountId,
+      accountName: record.accountName,
+      blogIdentifier,
+      blogName,
+      blogTitle: asOptionalString(metadata.blogTitle) ?? null,
+      profilePictureUrl: asOptionalString(metadata.profilePictureUrl),
+      connectedAt: createdAtTimestamp(record),
+      lastUsed: lastUsedTimestamp(record),
+    };
+  },
+};
+
 const telegramDef: ProviderDef<false> = {
   supportsOAuthCallback: false,
   toPublicAccount(record) {
@@ -364,6 +391,7 @@ export const PROVIDER_REGISTRY = {
   rumble: rumbleDef,
   fanvue: fanvueDef,
   telegram: telegramDef,
+  tumblr: tumblrDef,
   ghost: ghostDef,
   wordpress: wordpressDef,
   blogger: bloggerDef,
@@ -372,9 +400,7 @@ export const PROVIDER_REGISTRY = {
 } satisfies Record<AccountProvider, ProviderDef>;
 
 export type OAuthProvider = {
-  [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true
-    ? K
-    : never;
+  [K in AccountProvider]: (typeof PROVIDER_REGISTRY)[K]['supportsOAuthCallback'] extends true ? K : never;
 }[AccountProvider];
 
 export function isOAuthProvider(value: unknown): value is OAuthProvider {
@@ -390,5 +416,10 @@ export function toPublicAccount(record: SocialAccountRecord, status: AccountSync
 
 export function toPublicAccountSafe(record: SocialAccountRecord, status: AccountSyncStatus = 'ok'): PublicAccountItem | null {
   if (!isAccountProvider(record.provider)) return null;
-  return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
+  try {
+    return { ...PROVIDER_REGISTRY[record.provider].toPublicAccount(record), status };
+  } catch (error) {
+    if (error instanceof UnmappableAccountError) return null;
+    throw error;
+  }
 }

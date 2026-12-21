@@ -1,23 +1,94 @@
 alter table public.schedules
-  add column if not exists hashnode_account_ids text[] not null default '{}';
+  add column if not exists tumblr_account_ids text[] not null default '{}';
+
+alter table public.oauth_states
+  add column if not exists pending_tokens text,
+  add column if not exists pending_blogs jsonb;
 
 alter table public.social_accounts
   drop constraint if exists social_accounts_provider_check;
 alter table public.social_accounts
   add constraint social_accounts_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'ghost', 'wordpress', 'blogger', 'hashnode', 'kick'));
+  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text, 'kick'::text]));
 
 alter table public.post_metrics
   drop constraint if exists post_metrics_provider_check;
 alter table public.post_metrics
   add constraint post_metrics_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'ghost', 'wordpress', 'blogger', 'hashnode'));
+  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text]));
 
 alter table public.post_metrics_daily
   drop constraint if exists post_metrics_daily_provider_check;
 alter table public.post_metrics_daily
   add constraint post_metrics_daily_provider_check
-  check (provider in ('youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest', '3speak', 'rumble', 'fanvue', 'telegram', 'ghost', 'wordpress', 'blogger', 'hashnode'));
+  check (provider = any (array['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text, 'tumblr'::text, 'ghost'::text, 'wordpress'::text, 'blogger'::text]));
+
+create table if not exists public.social_token_refresh_leases (
+  account_id uuid primary key references public.social_accounts(id) on delete cascade,
+  lease_id uuid not null,
+  acquired_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+
+alter table public.social_token_refresh_leases enable row level security;
+revoke all on table public.social_token_refresh_leases from anon, authenticated;
+grant all on table public.social_token_refresh_leases to service_role;
+
+create or replace function public.acquire_social_token_refresh_lease(
+  p_account_id uuid,
+  p_lease_id uuid,
+  p_now timestamptz,
+  p_lease interval
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  insert into public.social_token_refresh_leases as l (account_id, lease_id, acquired_at, expires_at)
+  values (p_account_id, p_lease_id, p_now, p_now + p_lease)
+  on conflict (account_id) do update
+    set lease_id = excluded.lease_id,
+        acquired_at = excluded.acquired_at,
+        expires_at = excluded.expires_at
+    where l.expires_at <= p_now
+       or l.lease_id = excluded.lease_id;
+  get diagnostics v_count = row_count;
+  return v_count > 0;
+end;
+$$;
+
+create or replace function public.release_social_token_refresh_lease(
+  p_account_id uuid,
+  p_lease_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  delete from public.social_token_refresh_leases
+  where account_id = p_account_id
+    and lease_id = p_lease_id;
+  get diagnostics v_count = row_count;
+  return v_count > 0;
+end;
+$$;
+
+revoke execute on function public.acquire_social_token_refresh_lease(uuid, uuid, timestamptz, interval) from public;
+revoke execute on function public.acquire_social_token_refresh_lease(uuid, uuid, timestamptz, interval) from anon;
+revoke execute on function public.acquire_social_token_refresh_lease(uuid, uuid, timestamptz, interval) from authenticated;
+grant execute on function public.acquire_social_token_refresh_lease(uuid, uuid, timestamptz, interval) to service_role;
+revoke execute on function public.release_social_token_refresh_lease(uuid, uuid) from public;
+revoke execute on function public.release_social_token_refresh_lease(uuid, uuid) from anon;
+revoke execute on function public.release_social_token_refresh_lease(uuid, uuid) from authenticated;
+grant execute on function public.release_social_token_refresh_lease(uuid, uuid) to service_role;
 
 create or replace function public.claim_publish_slot(
   p_slot_id uuid,
@@ -115,10 +186,10 @@ begin
           'rumble_account_ids', s.rumble_account_ids,
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
+          'tumblr_account_ids', s.tumblr_account_ids,
           'ghost_account_ids', s.ghost_account_ids,
           'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
-          'hashnode_account_ids', s.hashnode_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)
             from public.personas p
@@ -209,10 +280,10 @@ begin
           'rumble_account_ids', s.rumble_account_ids,
           'fanvue_account_ids', s.fanvue_account_ids,
           'telegram_account_ids', s.telegram_account_ids,
+          'tumblr_account_ids', s.tumblr_account_ids,
           'ghost_account_ids', s.ghost_account_ids,
           'wordpress_account_ids', s.wordpress_account_ids,
           'blogger_account_ids', s.blogger_account_ids,
-          'hashnode_account_ids', s.hashnode_account_ids,
           'personas', (
             select jsonb_build_object('name', p.name, 'ai_label', p.ai_label)
             from public.personas p

@@ -1,4 +1,5 @@
 import type { AccountProvider, PublicAccountItem } from '@/lib/providers/registry';
+import { normalizeTumblrBlogName } from '@/lib/tumblr-blog-name';
 
 export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   youtube: 'YouTube',
@@ -13,6 +14,7 @@ export const PROVIDER_LABELS: Record<AccountProvider, string> = {
   fanvue: 'Fanvue',
   kick: 'Kick',
   telegram: 'Telegram',
+  tumblr: 'Tumblr',
   ghost: 'Ghost',
   wordpress: 'WordPress',
   blogger: 'Blogger',
@@ -31,6 +33,7 @@ export function scheduleAccountIds(schedule: {
   rumbleAccountIds?: string[];
   fanvueAccountIds?: string[];
   telegramAccountIds?: string[];
+  tumblrAccountIds?: string[] | null;
   ghostAccountIds?: string[];
   wordpressAccountIds?: string[] | null;
   bloggerAccountIds?: string[];
@@ -48,6 +51,7 @@ export function scheduleAccountIds(schedule: {
     ...(schedule.rumbleAccountIds ?? []),
     ...(schedule.fanvueAccountIds ?? []),
     ...(schedule.telegramAccountIds ?? []),
+    ...(schedule.tumblrAccountIds === undefined || schedule.tumblrAccountIds === null ? [] : schedule.tumblrAccountIds),
     ...(schedule.ghostAccountIds === undefined ? [] : schedule.ghostAccountIds),
     ...(schedule.wordpressAccountIds === undefined || schedule.wordpressAccountIds === null
       ? []
@@ -120,6 +124,11 @@ const ACCOUNT_OPTION_BUILDERS: Record<AccountProvider, (account: PublicAccountIt
   telegram: (account) => {
     if (account.provider !== 'telegram') throw new Error(`accountOption: telegram builder got a ${account.provider} account`);
     return { id: account.providerAccountId, provider: 'telegram', label: account.accountName ?? account.providerAccountId };
+  },
+  tumblr: (account) => {
+    if (account.provider !== 'tumblr') throw new Error(`accountOption: tumblr builder got a ${account.provider} account`);
+    const blogName = normalizeTumblrBlogName(account.blogName);
+    return { id: account.providerAccountId, provider: 'tumblr', label: blogName ?? account.providerAccountId };
   },
   ghost: (account) => {
     if (account.provider !== 'ghost') throw new Error(`accountOption: ghost builder got a ${account.provider} account`);

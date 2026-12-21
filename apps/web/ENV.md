@@ -53,6 +53,10 @@ descriptions live here, not in `.env.example`.
 | `KICK_CLIENT_SECRET` | Per network: Kick. Required to go live there. |
 | `KICK_REDIRECT_URI` | Per network: Kick. Production OAuth callback URL. |
 | `KICK_REDIRECT_URI_LOCAL` | Per network: Kick. Local OAuth callback URL. |
+| `TUMBLR_CLIENT_ID` | Per network: Tumblr. Required to connect a blog. |
+| `TUMBLR_CLIENT_SECRET` | Per network: Tumblr. Required to connect a blog. |
+| `TUMBLR_REDIRECT_URI` | Per network: Tumblr. Production OAuth callback URL. |
+| `TUMBLR_REDIRECT_URI_LOCAL` | Per network: Tumblr. Local OAuth callback URL. |
 | `BLOGGER_CLIENT_ID` | Per network: Blogger. Optional; required to connect Blogger blogs. Google OAuth client id (same Google Cloud project may also host the YouTube client). |
 | `BLOGGER_CLIENT_SECRET` | Per network: Blogger. Google OAuth client secret. |
 | `BLOGGER_REDIRECT_URI` | Per network: Blogger. Production OAuth callback URL (`/api/blogger-connect/callback`). |

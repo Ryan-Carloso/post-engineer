@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   loadPersonaBoundAccounts,
+  planMediaFromFields,
   publishScheduleFromRow,
   validateRequiredPublishFields,
   validateStoredPublishSlot,
@@ -55,6 +56,17 @@ function boundClient(
   };
   return { from: (table: string) => chainFor(table) } as unknown as SupabaseClient;
 }
+
+describe('planMediaFromFields', () => {
+  it('keeps an unrecognised media kind visible to media validation instead of skipping it', () => {
+    expect(
+      planMediaFromFields({ mediaKind: 'hologram', mediaRef: 'ref-1', mediaContentType: null, mediaSizeBytes: 12 }),
+    ).toEqual({ kind: null, contentType: null, sizeBytes: 12 });
+    expect(
+      planMediaFromFields({ mediaKind: null, mediaRef: null, mediaContentType: null, mediaSizeBytes: null }),
+    ).toBeNull();
+  });
+});
 
 function wordpressClient(rows: unknown[], error: unknown = null): SupabaseClient {
   const chain = {
@@ -205,6 +217,21 @@ describe('validateRequiredPublishFields', () => {
     ).not.toThrow();
   });
 
+  it('accepts a video-kind slot without a stored content type', () => {
+    expect(() =>
+      validateRequiredPublishFields({
+        schedule: makeSchedule(),
+        title: 'Porto in one minute',
+        description: 'A short guide',
+        boundAccounts: { youtube: ['yt-1'] },
+        mediaKind: 'video',
+        mediaRef: 'legacy/path.mp4',
+        mediaContentType: null,
+        mediaSizeBytes: null,
+      }),
+    ).not.toThrow();
+  });
+
   it('rejects upload media without a content type', () => {
     expect(() =>
       validateRequiredPublishFields({
@@ -264,6 +291,36 @@ describe('validateStoredPublishSlot', () => {
     await expect(validateStoredPublishSlot(boundClient([]), slot, scheduleRow)).resolves.toBeUndefined();
   });
 
+  it('accepts a legacy stored upload slot whose row has no size or detected content type', async () => {
+    const legacyFacts = { declared_content_type: 'video/mp4', detected_content_type: '', size_bytes: null };
+    await expect(
+      validateStoredPublishSlot(boundClient([], null, legacyFacts), slot, scheduleRow),
+    ).resolves.toBeUndefined();
+  });
+
+  it('accepts a legacy stored upload slot with a path reference and a stored content type', async () => {
+    await expect(
+      validateStoredPublishSlot(
+        boundClient([], null, null),
+        { ...slot, media_ref: 'e2e-native/slot-1.mp4', media_content_type: 'video/mp4' },
+        scheduleRow,
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('rejects a stored upload slot whose upload facts are missing', async () => {
+    await expect(validateStoredPublishSlot(boundClient([], null, null), slot, scheduleRow)).rejects.toThrow(
+      'slot upload media facts are missing',
+    );
+    await expect(
+      validateStoredPublishSlot(
+        boundClient([], null, { declared_content_type: null, detected_content_type: null, size_bytes: null }),
+        slot,
+        scheduleRow,
+      ),
+    ).rejects.toThrow();
+  });
+
   it('reads the real stored image size before checking WordPress limits', async () => {
     headStorageObject.mockResolvedValue({ sizeBytes: 1024 });
     const client = wordpressClient([
@@ -317,35 +374,6 @@ describe('validateStoredPublishSlot', () => {
     expect(headStorageObject).not.toHaveBeenCalled();
   });
 
-  it('accepts a legacy stored upload slot whose row has no size or detected content type', async () => {
-    const legacyFacts = { declared_content_type: 'video/mp4', detected_content_type: '', size_bytes: null };
-    await expect(
-      validateStoredPublishSlot(boundClient([], null, legacyFacts), slot, scheduleRow),
-    ).resolves.toBeUndefined();
-  });
-
-  it('accepts a legacy stored upload slot with a path reference and a stored content type', async () => {
-    await expect(
-      validateStoredPublishSlot(
-        boundClient([], null, null),
-        { ...slot, media_ref: 'e2e-native/slot-1.mp4', media_content_type: 'video/mp4' },
-        scheduleRow,
-      ),
-    ).resolves.toBeUndefined();
-  });
-
-  it('rejects a stored upload slot whose upload facts are missing', async () => {
-    await expect(validateStoredPublishSlot(boundClient([], null, null), slot, scheduleRow)).rejects.toThrow(
-      'slot upload media facts are missing',
-    );
-    await expect(
-      validateStoredPublishSlot(
-        boundClient([], null, { declared_content_type: null, detected_content_type: null, size_bytes: null }),
-        slot,
-        scheduleRow,
-      ),
-    ).rejects.toThrow();
-  });
 });
 
 describe('loadPersonaBoundAccounts', () => {

@@ -2,7 +2,6 @@ import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
-import { notePublishRejection } from '@/lib/publisher/provider-round-failure';
 import {
   ledgerIntentsOf,
   rememberLedgerClaims,
@@ -37,6 +36,7 @@ import { publishedLateNotice } from '@/lib/publish-user-notice';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import type { ProviderMediaKind } from '@/lib/contracts/providers';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
+import { notePublishRejection } from '@/lib/publisher/provider-round-failure';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 import type {
@@ -137,18 +137,13 @@ function finishOutcome(
   }
   const source = target === undefined ? {} : target.source;
   const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
-  const detail = typeof source.detail === 'string' ? source.detail : null;
-  const retryAfterSeconds =
-    typeof source.retryAfterSeconds === 'number' && Number.isFinite(source.retryAfterSeconds)
-      ? source.retryAfterSeconds
-      : null;
   failOutcome(
     outcome,
     message,
     typeof source.errorCode === 'string' ? source.errorCode : null,
     context.now,
-    detail,
-    retryAfterSeconds,
+    typeof source.detail === 'string' ? source.detail : null,
+    typeof source.retryAfterSeconds === 'number' ? source.retryAfterSeconds : undefined,
   );
   if (typeof source.detail === 'string' && source.detail !== '') {
     outcome.detail = scrubErrorText(source.detail, 500);

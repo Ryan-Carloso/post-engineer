@@ -17,7 +17,7 @@ import {
   useFacebookAccountsQuery,
   useThreespeakAccountsQuery,
 } from '@/lib/api';
-import { useBloggerAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
+import { useBloggerAccountsQuery, useGhostAccountsQuery, useHashnodeAccountsQuery, useRumbleAccountsQuery, useTelegramAccountsQuery, useTumblrAccountsQuery, useWordpressAccountsQuery } from '@/lib/social-accounts-queries';
 import { usePinterestAccountsQuery } from '@/lib/pinterest-accounts';
 import { useFanvueAccountsQuery } from '@/lib/fanvue-accounts';
 import { useI18n } from '@/lib/i18n/provider';
@@ -84,10 +84,13 @@ interface CardAccount {
   card: React.ReactNode;
 }
 
-function connectedIds(entries: readonly (readonly [PublishingProvider, string[] | undefined])[]): Partial<Record<PublishingProvider, string[]>> {
+function connectedIdsByProvider(
+  ids: Partial<Record<PublishingProvider, string[] | undefined>>,
+): Partial<Record<PublishingProvider, string[]>> {
   const connected: Partial<Record<PublishingProvider, string[]>> = {};
-  for (const [provider, ids] of entries) {
-    if (ids !== undefined) connected[provider] = ids;
+  for (const provider of SOCIAL_PROVIDERS) {
+    const providerIds = ids[provider];
+    if (providerIds !== undefined) connected[provider] = providerIds;
   }
   return connected;
 }
@@ -105,6 +108,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
   const rumble = useRumbleAccountsQuery();
   const fanvue = useFanvueAccountsQuery();
   const telegram = useTelegramAccountsQuery();
+  const tumblr = useTumblrAccountsQuery();
   const ghost = useGhostAccountsQuery();
   const wordpress = useWordpressAccountsQuery();
   const blogger = useBloggerAccountsQuery();
@@ -169,23 +173,24 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
 
   useEffect(() => {
     if (isDraft || loading || loadError !== null) return;
-    const connected = connectedIds([
-      ['youtube', youtube.data?.accounts.map((account) => account.channelId)],
-      ['instagram', instagram.data?.accounts.map((account) => account.igUserId)],
-      ['bluesky', bluesky.data?.accounts.map((account) => account.did)],
-      ['linkedin', linkedin.data?.accounts.map((account) => account.providerAccountId)],
-      ['threads', threads.data?.accounts.map((account) => account.providerAccountId)],
-      ['facebook', facebook.data?.accounts.map((account) => account.providerAccountId)],
-      ['pinterest', pinterest.data?.accounts.map((account) => account.providerAccountId)],
-      ['3speak', threespeak.data?.accounts.map((account) => account.providerAccountId)],
-      ['rumble', rumble.data?.accounts.map((account) => account.providerAccountId)],
-      ['fanvue', fanvue.data?.accounts.map((account) => account.providerAccountId)],
-      ['telegram', telegram.data?.accounts.map((account) => account.providerAccountId)],
-      ['ghost', ghost.data?.accounts.map((account) => account.providerAccountId)],
-      ['wordpress', wordpress.data?.accounts.map((account) => account.providerAccountId)],
-      ['blogger', blogger.data?.accounts.map((account) => account.providerAccountId)],
-      ['hashnode', hashnode.data?.accounts.map((account) => account.providerAccountId)],
-    ]);
+    const connected = connectedIdsByProvider({
+      youtube: youtube.data?.accounts.map((account) => account.channelId),
+      instagram: instagram.data?.accounts.map((account) => account.igUserId),
+      bluesky: bluesky.data?.accounts.map((account) => account.did),
+      linkedin: linkedin.data?.accounts.map((account) => account.providerAccountId),
+      threads: threads.data?.accounts.map((account) => account.providerAccountId),
+      facebook: facebook.data?.accounts.map((account) => account.providerAccountId),
+      pinterest: pinterest.data?.accounts.map((account) => account.providerAccountId),
+      '3speak': threespeak.data?.accounts.map((account) => account.providerAccountId),
+      rumble: rumble.data?.accounts.map((account) => account.providerAccountId),
+      fanvue: fanvue.data?.accounts.map((account) => account.providerAccountId),
+      telegram: telegram.data?.accounts.map((account) => account.providerAccountId),
+      tumblr: tumblr.data?.accounts.map((account) => account.providerAccountId),
+      ghost: ghost.data?.accounts.map((account) => account.providerAccountId),
+      wordpress: wordpress.data?.accounts.map((account) => account.providerAccountId),
+      blogger: blogger.data?.accounts.map((account) => account.providerAccountId),
+      hashnode: hashnode.data?.accounts.map((account) => account.providerAccountId),
+    });
     const pruned = prunePublishingAccounts(draftSelection, connected);
     if (!samePublishingAccounts(draftSelection, pruned)) setDraftSelection(pruned);
   }, [
@@ -205,6 +210,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
     rumble.data,
     fanvue.data,
     telegram.data,
+    tumblr.data,
     ghost.data,
     wordpress.data,
     blogger.data,
@@ -371,6 +377,21 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           labelOrigin={account.accountName ? 'stored' : 'provider_id'}
           selected={selection.telegram.includes(account.providerAccountId)}
           onSelect={() => toggle('telegram', account.providerAccountId)}
+        />
+      ),
+    })),
+    tumblr: (tumblr.data === undefined ? [] : tumblr.data.accounts).map((account) => ({
+      id: account.providerAccountId,
+      card: (
+        <AccountCard
+          key={`tumblr:${account.providerAccountId}`}
+          type="tumblr"
+          name={account.blogName}
+          storedDisplayName={account.blogTitle ?? undefined}
+          thumbnail={account.profilePictureUrl}
+          labelOrigin="stored"
+          selected={selection.tumblr.includes(account.providerAccountId)}
+          onSelect={() => toggle('tumblr', account.providerAccountId)}
         />
       ),
     })),

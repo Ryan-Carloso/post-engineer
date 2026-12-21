@@ -91,6 +91,7 @@ async function validatePublishExistingPlanAsync(
 
 function planErrorCode(message: string): string {
   if (message.includes('cannot publish image media')) return ERROR_CODES.IMAGE_PROVIDER_UNSUPPORTED;
+  if (message.includes('cannot publish video media')) return ERROR_CODES.MEDIA_PROVIDER_UNSUPPORTED;
   return ERROR_CODES.VALIDATION_FAILED;
 }
 

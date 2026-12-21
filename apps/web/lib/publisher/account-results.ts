@@ -15,11 +15,11 @@ function hasLink(result: Record<string, unknown>): boolean {
 function failure(
   error: string,
   errorCode: string | null = null,
-  detail: string | null = null,
+  detail?: string | null,
   retryAfterSeconds?: number,
 ): AccountTarget {
   const source: Record<string, unknown> = { error, errorCode };
-  if (detail !== null && detail !== '') source.detail = detail;
+  if (typeof detail === 'string' && detail !== '') source.detail = detail;
   if (retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
     source.retryAfterSeconds = retryAfterSeconds;
   }

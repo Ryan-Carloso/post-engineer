@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, HashnodeAccountData } from '@/lib/providers/registry';
+import type { PublicAccountItem, BlueskyAccountData, LinkedinAccountData, ThreadsAccountData, FacebookAccountData, ThreespeakAccountData, RumbleAccountData, TelegramAccountData, TumblrAccountData, GhostAccountData, WordpressAccountData, BloggerAccountData, HashnodeAccountData } from '@/lib/providers/registry';
 import type {
   AccountResponse,
   AccountData,
@@ -109,6 +109,7 @@ const selectFacebookAccounts = selectProviderAccounts<FacebookAccountData>('face
 const selectThreespeakAccounts = selectProviderAccounts<ThreespeakAccountData>('3speak');
 const selectRumbleAccounts = selectProviderAccounts<RumbleAccountData>('rumble');
 const selectTelegramAccounts = selectProviderAccounts<TelegramAccountData>('telegram');
+const selectTumblrAccounts = selectProviderAccounts<TumblrAccountData>('tumblr');
 const selectGhostAccounts = selectProviderAccounts<GhostAccountData>('ghost');
 const selectWordpressAccounts = selectProviderAccounts<WordpressAccountData>('wordpress');
 const selectBloggerAccounts = selectProviderAccounts<BloggerAccountData>('blogger');
@@ -149,6 +150,10 @@ export function useRumbleAccountsQuery(): UseQueryResult<ProviderAccountsRespons
 
 export function useTelegramAccountsQuery(): UseQueryResult<ProviderAccountsResponse<TelegramAccountData>, Error> {
   return useSocialAccountsQuery(selectTelegramAccounts);
+}
+
+export function useTumblrAccountsQuery(): UseQueryResult<ProviderAccountsResponse<TumblrAccountData>, Error> {
+  return useSocialAccountsQuery(selectTumblrAccounts);
 }
 
 export function useGhostAccountsQuery(): UseQueryResult<ProviderAccountsResponse<GhostAccountData>, Error> {

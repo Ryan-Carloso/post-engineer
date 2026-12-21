@@ -229,6 +229,18 @@ const OAUTH_CONNECT_URL_BUILDERS: Record<OAuthConnectProvider, OAuthConnectUrlBu
     const { authUrl, codeVerifier } = buildKickAuthUrl(state, redirectUri);
     return { ok: true, authUrl, state, nonce, codeVerifier };
   },
+  tumblr: async (redirectUri) => {
+    if (!process.env.TUMBLR_CLIENT_ID || !process.env.TUMBLR_CLIENT_SECRET) {
+      return {
+        ok: false,
+        error: 'Tumblr credentials are not configured (TUMBLR_CLIENT_ID / TUMBLR_CLIENT_SECRET).',
+      };
+    }
+    const { buildTumblrAuthorizationUrl } = await import('./tumblr');
+    const { state, nonce } = createOAuthState({ provider: 'tumblr', redirectUri });
+    const authUrl = buildTumblrAuthorizationUrl(state, redirectUri);
+    return { ok: true, authUrl, state, nonce };
+  },
   blogger: async (redirectUri) => {
     if (!process.env.BLOGGER_CLIENT_ID || !process.env.BLOGGER_CLIENT_SECRET) {
       return {

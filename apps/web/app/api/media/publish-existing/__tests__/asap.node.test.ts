@@ -92,6 +92,7 @@ function imageCtx(): PublishExistingContext {
     rumble: [],
     fanvue: [],
     telegram: ['tg-1'],
+    tumblr: [],
     ghost: [],
     wordpress: [],
     blogger: [],
@@ -153,6 +154,34 @@ describe('publishHeldMedia', () => {
     expect(partial.publishes[0]?.results[0]).toMatchObject({ accountId: 'tg-1', success: true });
     expect(partial.message).toBe('form failed');
     expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases granted ledger claims when the held-media plan validation throws', async () => {
+    const rpc = vi.fn(async () => ({ data: true, error: null }));
+    const ledger = {
+      client: { rpc },
+      partitions: new Map([
+        [
+          'telegram',
+          {
+            scopeKey: 'scope-1',
+            provider: 'telegram',
+            granted: [{ accountId: 'tg-1', claimToken: 'claim-1' }],
+            replayed: [],
+          },
+        ],
+      ]),
+    } as unknown as Parameters<typeof publishHeldMedia>[1];
+    const ctx = imageCtx();
+    const invalid = { ...ctx, input: { ...ctx.input, description: '' } };
+
+    await expect(publishHeldMedia(invalid, ledger)).rejects.toThrow();
+
+    expect(rpc).toHaveBeenCalledWith(
+      'record_publish_ledger',
+      expect.objectContaining({ p_status: 'failed' }),
+    );
+    expect(mockDispatchPublish).not.toHaveBeenCalled();
   });
 
   it('returns every provider publish when none throws', async () => {

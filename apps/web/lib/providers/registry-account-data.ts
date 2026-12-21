@@ -154,6 +154,20 @@ export interface FanvueAccountData {
   status?: AccountSyncStatus;
 }
 
+export interface TumblrAccountData {
+  provider: 'tumblr';
+  recordId: string;
+  providerAccountId: string;
+  accountName: string | null;
+  blogIdentifier: string;
+  blogName: string;
+  blogTitle?: string | null;
+  profilePictureUrl?: string;
+  connectedAt: number;
+  lastUsed: number;
+  status?: AccountSyncStatus;
+}
+
 export interface HashnodeAccountData {
   provider: 'hashnode';
   recordId: string;
@@ -167,6 +181,6 @@ export interface HashnodeAccountData {
   status?: AccountSyncStatus;
 }
 
-export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | RumbleAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | GhostAccountData | WordpressAccountData
+export type PublicAccountItem = AccountData | InstagramAccountData | BlueskyAccountData | LinkedinAccountData | ThreadsAccountData | FacebookAccountData | PinterestAccountData | ThreespeakAccountData | RumbleAccountData | FanvueAccountData | KickAccountData | TelegramAccountData | TumblrAccountData | GhostAccountData | WordpressAccountData
   | BloggerAccountData | HashnodeAccountData;
 

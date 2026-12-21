@@ -119,6 +119,18 @@ const KickAccountSchema = z.object({
   ...accountTimestamps,
 });
 
+const TumblrAccountSchema = z.object({
+  provider: z.literal('tumblr'),
+  recordId: z.string(),
+  providerAccountId: z.string(),
+  accountName: z.string().nullable(),
+  blogIdentifier: z.string(),
+  blogName: z.string(),
+  blogTitle: z.string().nullable().optional(),
+  profilePictureUrl: z.string().optional(),
+  ...accountTimestamps,
+});
+
 const TelegramAccountSchema = z.object({
   provider: z.literal('telegram'),
   recordId: z.string(),
@@ -143,6 +155,7 @@ export const PublicAccountItemSchema = z.discriminatedUnion('provider', [
   FanvueAccountSchema,
   KickAccountSchema,
   TelegramAccountSchema,
+  TumblrAccountSchema,
   GhostAccountSchema,
   WordpressAccountSchema,
   BloggerAccountSchema,
@@ -374,6 +387,7 @@ export const PersonaPublishingAccountsSchema = z.object({
   rumble: z.array(z.string()),
   fanvue: z.array(z.string()),
   telegram: z.array(z.string()),
+  tumblr: z.array(z.string()),
   ghost: z.array(z.string()),
   wordpress: z.array(z.string()),
   blogger: z.array(z.string()),

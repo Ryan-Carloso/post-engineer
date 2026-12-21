@@ -16,11 +16,11 @@ import {
   validatePublishPlan,
   type PublishPlanMedia,
 } from '@/lib/publisher/plan';
+import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
+import { isUuid } from '@/lib/schedule-slot-id';
 import { assertWordpressAccountConstraints, loadUploadMediaConstraintFacts } from '@/lib/publisher/account-constraints';
 import { createPublisherStore } from '@/lib/publisher/store';
-import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
 import { storedPathBelongs } from '@/lib/upload/stored-media-path';
-import { isUuid } from '@/lib/schedule-slot-id';
 
 export interface RequiredPublishFields {
   schedule: PublishSchedule;
@@ -116,6 +116,9 @@ export function planMediaFromFields(fields: Pick<RequiredPublishFields, 'mediaKi
     const kind = kindFromContentType(contentType) ?? (fields.mediaKind === 'video' ? 'video' : null);
     return { kind, contentType, sizeBytes: fields.mediaSizeBytes ?? null };
   }
+  if (typeof fields.mediaKind === 'string' && fields.mediaKind.trim() !== '') {
+    return { kind: null, contentType: fields.mediaContentType ?? null, sizeBytes: fields.mediaSizeBytes ?? null };
+  }
   return null;
 }
 
@@ -132,7 +135,9 @@ export function validateRequiredPublishFields(fields: RequiredPublishFields): vo
   ) {
     throw new PublishPlanError(issue);
   }
-  if (fields.requireMedia === true && issue !== null) throw new PublishPlanError(issue);
+  if (fields.requireMedia === true && issue !== null && fields.mediaKind !== 'text') {
+    throw new PublishPlanError(issue);
+  }
   validatePublishPlan(fields.schedule, fields.title ?? '', fields.description ?? '', fields.boundAccounts, {
     tags: fields.youtubeTags ?? null,
     privacy: fields.youtubePrivacy ?? null,

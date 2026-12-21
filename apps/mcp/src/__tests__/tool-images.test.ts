@@ -33,7 +33,7 @@ const DEFAULTS = {
   rumble: [],
   fanvue: [],
   telegram: [],
-  ghost: [],
+  tumblr: [], ghost: [],
   wordpress: [], blogger: [], hashnode: [],
 };
 
@@ -206,7 +206,7 @@ describe('posts get images', () => {
       rumbleAccountIds: [],
       fanvueAccountIds: [],
       telegramAccountIds: [],
-      ghostAccountIds: [],
+      tumblrAccountIds: [], ghostAccountIds: [],
       wordpressAccountIds: [], bloggerAccountIds: [],
       hashnodeAccountIds: [],
       timezone: 'UTC',

@@ -112,16 +112,29 @@ describe('runActivityHookWith', () => {
     const h = harness({
       tokenAccounts: vi.fn(async () => [
         { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'instagram' },
-        { id: 'acct-2', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'blogger' },
-        { id: 'acct-3', expiresAt: '2030-01-06T00:00:00.000Z', provider: 'youtube' },
+        { id: 'acct-2', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'tumblr' },
+        { id: 'acct-3', expiresAt: '2030-01-05T00:00:00.000Z', provider: 'blogger' },
+        { id: 'acct-4', expiresAt: '2030-01-06T00:00:00.000Z', provider: 'youtube' },
       ]),
     });
     const report = await runActivityHookWith(h.deps, USER);
     expect(h.store.tokenAccounts).toHaveBeenCalledWith(USER, NOW);
     expect(h.deps.syncToken).toHaveBeenCalledWith('acct-1', '2030-02-01T00:00:00.000Z', 'instagram');
-    expect(h.deps.syncToken).toHaveBeenCalledWith('acct-2', '2030-01-05T00:00:00.000Z', 'blogger');
-    expect(h.deps.syncToken).not.toHaveBeenCalledWith('acct-3', expect.anything(), expect.anything());
-    expect(report.tokens).toBe(2);
+    expect(h.deps.syncToken).toHaveBeenCalledWith('acct-2', '2030-01-05T00:00:00.000Z', 'tumblr');
+    expect(h.deps.syncToken).toHaveBeenCalledWith('acct-3', '2030-01-05T00:00:00.000Z', 'blogger');
+    expect(h.deps.syncToken).not.toHaveBeenCalledWith('acct-4', expect.anything(), expect.anything());
+    expect(report.tokens).toBe(3);
+  });
+
+  it('skips a token account whose provider has no refresh window', async () => {
+    const h = harness({
+      tokenAccounts: vi.fn(async () => [
+        { id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z', provider: 'myspace' },
+      ]),
+    });
+    const report = await runActivityHookWith(h.deps, USER);
+    expect(h.deps.syncToken).not.toHaveBeenCalled();
+    expect(report.tokens).toBe(0);
   });
 
   it('plans the metrics alarm again only when it is unconfirmed or overdue', async () => {
