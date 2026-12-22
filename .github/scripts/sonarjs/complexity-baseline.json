@@ -15,7 +15,6 @@
   "apps/web/app/api/metrics/retention-curve/route.ts": 20,
   "apps/web/app/api/metrics/route.ts": 25,
   "apps/web/app/api/persona/__tests__/route.node.test.ts": 21,
-  "apps/web/app/api/persona/route.ts": 20,
   "apps/web/app/api/schedule/slots/[slotId]/route.ts": 16,
   "apps/web/app/api/schedule/status/route.ts": 20,
   "apps/web/app/api/telegram-connect/route.ts": 23,
