@@ -1,0 +1,256 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { fakeSupabase, hasOp, opArgs, type FakeCall, type FakeResult } from '@/app/api/persona/__tests__/fake-supabase';
+
+vi.mock('server-only', () => ({}));
+
+import {
+  IdentityCardHistoryError,
+  listIdentityCardVersions,
+  recordIdentityCardVersion,
+  rollbackIdentityCard,
+} from '@/lib/persona-identity-card-history';
+
+const USER = 'user-1';
+const PERSONA = '11111111-1111-4111-8111-111111111111';
+const CARD = { version: 3 as const, identity: { description: 'dark hair, brown eyes' } };
+const COLUMNS = 'version, card, author, restored_from, created_at';
+
+function versionRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    version: 2,
+    card: CARD,
+    author: 'agent',
+    restored_from: 1,
+    created_at: '2026-12-20T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+let handler: (call: FakeCall) => FakeResult = (_call: FakeCall) => ({ data: null });
+
+function client() {
+  const fake = fakeSupabase((call) => handler(call));
+  return { supabase: fake.client as unknown as SupabaseClient, calls: fake.calls };
+}
+
+async function failureOf(promise: Promise<unknown>): Promise<IdentityCardHistoryError> {
+  const failure = await promise.catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(IdentityCardHistoryError);
+  return failure as IdentityCardHistoryError;
+}
+
+beforeEach(() => {
+  handler = (_call: FakeCall) => ({ data: null });
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-21T12:00:00.000Z'));
+});
+
+describe('listIdentityCardVersions failures', () => {
+  it('returns null without reading versions when the persona is missing', async () => {
+    const { supabase, calls } = client();
+    await expect(listIdentityCardVersions(supabase, USER, PERSONA)).resolves.toBeNull();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.table).toBe('personas');
+    expect(opArgs(calls[0]!, 'eq')).toEqual([
+      ['id', PERSONA],
+      ['user_id', USER],
+    ]);
+  });
+
+  it('maps persona lookup and history read errors to storage errors with the message', async () => {
+    handler = () => ({ data: null, error: { code: 'XX000', message: 'lookup boom' } });
+    const lookup = await failureOf(listIdentityCardVersions(client().supabase, USER, PERSONA));
+    expect(lookup.code).toBe('storage');
+    expect(lookup.message).toBe('persona lookup failed: lookup boom');
+
+    handler = (call) =>
+      call.table === 'personas'
+        ? { data: { id: PERSONA } }
+        : { data: null, error: { code: 'XX000', message: 'read boom' } };
+    const read = await failureOf(listIdentityCardVersions(client().supabase, USER, PERSONA));
+    expect(read.code).toBe('storage');
+    expect(read.message).toBe('identity card history read failed: read boom');
+  });
+
+  it('rejects a non-array history, a malformed row and an invalid stored card', async () => {
+    const withVersions = (data: unknown) => (call: FakeCall): FakeResult =>
+      call.table === 'personas' ? { data: { id: PERSONA } } : { data };
+
+    handler = withVersions({ version: 1 });
+    expect((await failureOf(listIdentityCardVersions(client().supabase, USER, PERSONA))).message).toBe(
+      'identity card history returned an unexpected shape',
+    );
+
+    handler = withVersions([versionRow({ author: 'nobody' })]);
+    expect((await failureOf(listIdentityCardVersions(client().supabase, USER, PERSONA))).message).toBe(
+      'identity card history returned an unexpected shape',
+    );
+
+    handler = withVersions([versionRow({ card: { version: 9 } })]);
+    const invalid = await failureOf(listIdentityCardVersions(client().supabase, USER, PERSONA));
+    expect(invalid.code).toBe('storage');
+    expect(invalid.message).toBe('a stored identity card version is invalid');
+  });
+
+  it('selects the history columns scoped to persona and owner, newest first', async () => {
+    handler = (call) => (call.table === 'personas' ? { data: { id: PERSONA } } : { data: [versionRow()] });
+    const { supabase, calls } = client();
+    await expect(listIdentityCardVersions(supabase, USER, PERSONA)).resolves.toEqual([
+      { version: 2, card: CARD, author: 'agent', restoredFrom: 1, createdAt: '2026-12-20T10:00:00.000Z' },
+    ]);
+    expect(opArgs(calls[1]!, 'select')).toEqual([[COLUMNS]]);
+    expect(opArgs(calls[1]!, 'eq')).toEqual([
+      ['persona_id', PERSONA],
+      ['user_id', USER],
+    ]);
+    expect(opArgs(calls[1]!, 'order')).toEqual([['version', { ascending: false }]]);
+  });
+});
+
+describe('recordIdentityCardVersion failures and numbering', () => {
+  it('numbers the next version one past the highest existing version, gaps included', async () => {
+    handler = (call) => (hasOp(call, 'insert') ? { data: null } : { data: [{ version: 2 }, { version: 5 }] });
+    const { supabase, calls } = client();
+    await recordIdentityCardVersion(supabase, {
+      userId: USER,
+      personaId: PERSONA,
+      card: CARD,
+      author: 'agent',
+      restoredFrom: 2,
+    });
+    const insert = calls.find((call) => hasOp(call, 'insert'));
+    expect(opArgs(insert!, 'insert')).toEqual([
+      [
+        {
+          persona_id: PERSONA,
+          user_id: USER,
+          version: 6,
+          card: CARD,
+          author: 'agent',
+          restored_from: 2,
+          created_at: '2026-12-21T12:00:00.000Z',
+        },
+      ],
+    ]);
+    expect(calls.some((call) => hasOp(call, 'delete'))).toBe(false);
+  });
+
+  it('starts at version 1 with a null restoredFrom when no history exists', async () => {
+    handler = (call) => (hasOp(call, 'insert') ? { data: null } : { data: [] });
+    const { supabase, calls } = client();
+    await recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: CARD, author: 'owner' });
+    const inserted = opArgs(calls.find((call) => hasOp(call, 'insert'))!, 'insert')[0]?.[0] as Record<string, unknown>;
+    expect(inserted.version).toBe(1);
+    expect(inserted.restored_from).toBeNull();
+  });
+
+  it('purges scoped history before recording a cleared card', async () => {
+    handler = (call) => (hasOp(call, 'select') ? { data: [{ version: 3 }] } : { data: null });
+    const { supabase, calls } = client();
+    await recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' });
+    const purge = calls.find((call) => hasOp(call, 'delete'));
+    expect(opArgs(purge!, 'eq')).toEqual([
+      ['persona_id', PERSONA],
+      ['user_id', USER],
+    ]);
+    const inserted = opArgs(calls.find((call) => hasOp(call, 'insert'))!, 'insert')[0]?.[0] as Record<string, unknown>;
+    expect(inserted.version).toBe(4);
+    expect(inserted.card).toBeNull();
+  });
+
+  it('maps max-version read, purge and insert errors to storage errors', async () => {
+    handler = () => ({ data: null, error: { code: 'XX000', message: 'max boom' } });
+    const max = await failureOf(
+      recordIdentityCardVersion(client().supabase, { userId: USER, personaId: PERSONA, card: CARD, author: 'owner' }),
+    );
+    expect(max.message).toBe('identity card history read failed: max boom');
+
+    handler = () => ({ data: [{ version: 0 }] });
+    const shape = await failureOf(
+      recordIdentityCardVersion(client().supabase, { userId: USER, personaId: PERSONA, card: CARD, author: 'owner' }),
+    );
+    expect(shape.message).toBe('identity card history returned an unexpected shape');
+
+    handler = (call) => {
+      if (hasOp(call, 'delete')) return { data: null, error: { code: 'XX000', message: 'purge boom' } };
+      return { data: [{ version: 1 }] };
+    };
+    const purge = await failureOf(
+      recordIdentityCardVersion(client().supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' }),
+    );
+    expect(purge.message).toBe('identity card history purge failed: purge boom');
+
+    handler = (call) =>
+      hasOp(call, 'insert')
+        ? { data: null, error: { code: 'XX000', message: 'insert boom' } }
+        : { data: [{ version: 1 }] };
+    const insert = await failureOf(
+      recordIdentityCardVersion(client().supabase, { userId: USER, personaId: PERSONA, card: CARD, author: 'owner' }),
+    );
+    expect(insert.code).toBe('storage');
+    expect(insert.message).toBe('identity card history insert failed: insert boom');
+  });
+});
+
+describe('rollbackIdentityCard failures', () => {
+  it('maps a version read error to a storage error', async () => {
+    handler = () => ({ data: null, error: { code: 'XX000', message: 'read boom' } });
+    const failure = await failureOf(rollbackIdentityCard(client().supabase, { userId: USER, personaId: PERSONA, version: 2 }));
+    expect(failure.code).toBe('storage');
+    expect(failure.message).toBe('identity card version read failed: read boom');
+  });
+
+  it('reports not_found and invalid with exact codes and messages', async () => {
+    handler = (_call: FakeCall) => ({ data: null });
+    const missing = await failureOf(rollbackIdentityCard(client().supabase, { userId: USER, personaId: PERSONA, version: 9 }));
+    expect(missing.code).toBe('not_found');
+    expect(missing.message).toBe('identity card version not found');
+
+    handler = () => ({ data: versionRow({ card: null }) });
+    const cleared = await failureOf(rollbackIdentityCard(client().supabase, { userId: USER, personaId: PERSONA, version: 2 }));
+    expect(cleared.code).toBe('invalid');
+    expect(cleared.message).toBe('a cleared identity card version cannot be restored');
+  });
+
+  it('updates only the owner persona card and records the restored version', async () => {
+    const versions: Array<Record<string, unknown>> = [
+      { persona_id: PERSONA, user_id: USER, ...versionRow() },
+      { persona_id: PERSONA, user_id: USER, ...versionRow({ version: 3, restored_from: null }) },
+    ];
+    handler = (call) => {
+      if (call.table === 'personas') return { data: null };
+      if (hasOp(call, 'insert')) {
+        versions.push(opArgs(call, 'insert')[0]?.[0] as Record<string, unknown>);
+        return { data: null };
+      }
+      if (hasOp(call, 'maybeSingle')) return { data: versionRow() };
+      return { data: versions.map((row) => ({ version: row.version })) };
+    };
+    const { supabase, calls } = client();
+    await expect(rollbackIdentityCard(supabase, { userId: USER, personaId: PERSONA, version: 2 })).resolves.toEqual({
+      card: CARD,
+      version: 4,
+      restoredFrom: 2,
+    });
+    const update = calls.find((call) => call.table === 'personas');
+    expect(opArgs(update!, 'update')).toEqual([[{ identity_card: CARD }]]);
+    expect(opArgs(update!, 'eq')).toEqual([
+      ['id', PERSONA],
+      ['user_id', USER],
+    ]);
+    expect(versions.at(-1)).toMatchObject({ version: 4, author: 'owner', restored_from: 2, card: CARD });
+  });
+
+  it('maps a persona update error to a storage error and records nothing', async () => {
+    handler = (call) =>
+      call.table === 'personas'
+        ? { data: null, error: { code: 'XX000', message: 'update boom' } }
+        : { data: versionRow() };
+    const { supabase, calls } = client();
+    const failure = await failureOf(rollbackIdentityCard(supabase, { userId: USER, personaId: PERSONA, version: 2 }));
+    expect(failure.code).toBe('storage');
+    expect(failure.message).toBe('identity card rollback failed: update boom');
+    expect(calls.some((call) => hasOp(call, 'insert'))).toBe(false);
+  });
+});
