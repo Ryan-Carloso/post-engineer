@@ -40,7 +40,12 @@ function providerCodeOf(error: unknown): number | undefined {
 }
 
 function detailOf(error: unknown): string | undefined {
-  if (!(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof HashnodeError)) return undefined;
+  if (
+    !(error instanceof WordpressError)
+    && !(error instanceof BloggerError)
+    && !(error instanceof HashnodeError)
+    && !(error instanceof ThreespeakError)
+  ) return undefined;
   return typeof error.detail === 'string' && error.detail.trim() !== '' ? error.detail : undefined;
 }
 

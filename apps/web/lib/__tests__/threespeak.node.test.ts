@@ -670,6 +670,22 @@ describe('publishThreespeakUploadedVideo', () => {
     expect(link()).toMatchObject({ hive_author: 'alice', hive_permlink: 'abc12345' });
   });
 
+  it('broadcasts when get_content reports the post does not exist yet', async () => {
+    const { fetchFn, broadcast, link } = publishFetch({
+      contentError: {
+        code: -32602,
+        message: 'Assert Exception:Post alice/abc12345 does not exist',
+        data: { name: 'assert_exception' },
+      },
+    });
+    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).resolves.toEqual({
+      videoId: 'abc12345',
+      permalink: 'https://3speak.tv/watch?v=alice/abc12345',
+    });
+    expect(broadcast()).not.toBeNull();
+    expect(link()).toMatchObject({ hive_author: 'alice', hive_permlink: 'abc12345' });
+  });
+
   it('fails before broadcasting when the existing-post check errors', async () => {
     const { fetchFn, broadcast } = publishFetch({
       contentError: { code: -32000, message: 'node exploded' },
@@ -677,7 +693,36 @@ describe('publishThreespeakUploadedVideo', () => {
     await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
       code: 'publish_failed',
       message: 'Hive request failed.',
+      detail: 'node exploded',
       cause: expect.objectContaining({ message: 'node exploded' }),
+    });
+    expect(broadcast()).toBeNull();
+  });
+
+  it('does not treat a does-not-exist error for another post as a missing post', async () => {
+    const { fetchFn, broadcast } = publishFetch({
+      contentError: {
+        code: -32602,
+        message: 'Assert Exception:Post alice/other999 does not exist',
+        data: { name: 'assert_exception' },
+      },
+    });
+    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
+      code: 'publish_failed',
+      message: 'Hive request failed.',
+      detail: 'Assert Exception:Post alice/other999 does not exist',
+    });
+    expect(broadcast()).toBeNull();
+  });
+
+  it('scrubs secrets from the Hive failure detail', async () => {
+    const { fetchFn, broadcast } = publishFetch({
+      contentError: { code: -32000, message: 'node exploded token=super-secret-value' },
+    });
+    await expect(publishThreespeakUploadedVideo(publishInput(), fetchFn)).rejects.toMatchObject({
+      code: 'publish_failed',
+      message: 'Hive request failed.',
+      detail: 'node exploded token=[redacted]',
     });
     expect(broadcast()).toBeNull();
   });
