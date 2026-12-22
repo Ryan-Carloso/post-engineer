@@ -59,7 +59,7 @@ export const PublishExistingShape = {
   scheduleMode: z
     .enum(['native', 'site'])
     .optional()
-    .describe("mode scheduled only, for networks with native scheduling (youtube, facebook, fanvue). 'native' (default) uploads to the network now and lets it publish at publishAt; 'site' holds the post here and uploads at publishAt, so batch-scheduling many posts does not hit the network upload limit on creation day. Rejected when no selected network schedules natively."),
+    .describe("scheduled only: site holds here until publishAt; native (default) uploads now."),
   tags: PublishVideoDirectShape.tags.describe('YouTube only: required with mode asap (scheduled derives them from the title).'),
   privacyStatus: PublishVideoDirectShape.privacyStatus.describe('YouTube only: required with mode asap.'),
   boardId: PublishVideoDirectShape.boardId,

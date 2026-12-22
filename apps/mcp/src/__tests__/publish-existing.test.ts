@@ -188,7 +188,7 @@ describe('publish_existing client call', () => {
   it('sends scheduleMode site inside the schedule block', async () => {
     const { client, request } = fakeClient(async () => SCHEDULED_REPLY);
     await publishExisting(client, { ...BASE, scheduleMode: 'site' });
-    expect(publishBody(request).publishing.schedule).toEqual({
+    expect((publishBody(request).publishing as { schedule: unknown }).schedule).toEqual({
       publishAt: '2026-12-01T20:00:00',
       timezone: 'UTC',
       scheduleMode: 'site',

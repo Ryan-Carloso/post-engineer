@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { usePersonaListQuery, useSocialAccountsQuery } from '@/lib/api';
 import { accountOption, type AccountOption } from '@/lib/account-options';
-import { isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { isNativeProvider, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
 import { formatFileSize } from '@/lib/ui';
 import { AccountField, type AccountsEmptyReason } from './account-field';
@@ -444,7 +444,7 @@ export function PostComposer() {
             <WhenField
               mode={draft.mode}
               scheduleMode={draft.scheduleMode}
-              showScheduleMode={providers.some((provider) => provider === 'youtube' || provider === 'facebook' || provider === 'fanvue')}
+              showScheduleMode={providers.some(isNativeProvider)}
               publishAt={draft.publishAt}
               timezone={draft.timezone}
               min={bounds.min}
