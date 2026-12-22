@@ -181,7 +181,7 @@ describe('identity card history failure after a committed persona write', () => 
     expect(historyLogCalls()).not.toContain(HISTORY_SENTINEL);
   });
 
-  it('PATCH clearing the card still succeeds when the history purge fails', async () => {
+  it('PATCH clearing the card still succeeds when the clear marker write fails', async () => {
     const { updated } = mockSupabase();
     const res = await PATCH(patchRequest({ identityCard: 'null' }));
     expect(res.status).toBe(200);
@@ -191,5 +191,32 @@ describe('identity card history failure after a committed persona write', () => 
       expect.anything(),
       expect.objectContaining({ personaId: 'persona-uuid-1', card: null }),
     );
+    expect(historyLogCalls()).toContain('identity card history write failed');
+    expect(historyLogCalls()).not.toContain(HISTORY_SENTINEL);
+  });
+
+  it('PATCH clearing the card returns a fixed 500 when purging older history fails', async () => {
+    vi.mocked(recordIdentityCardVersion).mockRejectedValue(
+      new IdentityCardHistoryError('purge_failed', `identity card history purge failed: ${HISTORY_SENTINEL}`),
+    );
+    const { updated, removed } = mockSupabase();
+    const res = await PATCH(patchRequest({ identityCard: 'null', photoUploadId: PHOTO_UPLOAD_ID }));
+    expect(res.status).toBe(500);
+    const body: unknown = await res.json();
+    expect(body).toMatchObject({
+      success: false,
+      error: 'Failed to clear the identity card history. Please retry clearing the identity card.',
+      code: 'INTERNAL_ERROR',
+    });
+    expect(JSON.stringify(body)).not.toContain(HISTORY_SENTINEL);
+    expect(updated[0]).toMatchObject({ identity_card: null });
+    expect(recordIdentityCardVersion).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ personaId: 'persona-uuid-1', card: null }),
+    );
+    expect(removed).toContainEqual(['u/p/photo.png']);
+    expect(historyLogCalls()).toContain('purge_failed');
+    expect(historyLogCalls()).toContain('persona-uuid-1');
+    expect(historyLogCalls()).not.toContain(HISTORY_SENTINEL);
   });
 });

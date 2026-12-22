@@ -147,10 +147,9 @@ export function PersonaPersonalitySection({ personaId }: { personaId: string | n
   const [tab, setTab] = useState<PersonalityTab>('personality');
   const [status, setStatus] = useState<PersonalityStatus>({ kind: 'idle' });
   const [draftDirty, setDraftDirty] = useState(false);
-  const [reloadCount, setReloadCount] = useState(0);
-  const reloadAfterConflict = async () => {
+  const reloadAfterConflict = async (): Promise<PersonaPersonalityState | null> => {
     const result = await query.refetch();
-    if (result.isSuccess) setReloadCount((count) => count + 1);
+    return result.isSuccess ? result.data : null;
   };
   const notice = saveFirstNotice(personaId, t('personaPersonality.saveFirst'), 'persona-personality-save-first', t('personaPersonality.loading'), query.isPending);
   return (
@@ -169,14 +168,14 @@ export function PersonaPersonalitySection({ personaId }: { personaId: string | n
       {personaId !== null && query.isSuccess ? (
         <div hidden={tab !== 'personality'} className="space-y-4">
           <PersonaPersonalityMarkdownEditor
-            key={`${personaId}:${reloadCount}`}
+            key={personaId}
             stored={query.data}
             mutation={mutation}
             writing={writing}
             status={status}
             onStatus={setStatus}
             onDirtyChange={setDraftDirty}
-            onReload={() => void reloadAfterConflict()}
+            onReloadAfterConflict={reloadAfterConflict}
           />
         </div>
       ) : null}
@@ -201,10 +200,10 @@ interface PersonaPersonalityMarkdownEditorProps {
   status: PersonalityStatus;
   onStatus: (status: PersonalityStatus) => void;
   onDirtyChange: (dirty: boolean) => void;
-  onReload: () => void;
+  onReloadAfterConflict: () => Promise<PersonaPersonalityState | null>;
 }
 
-function PersonaPersonalityMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange, onReload }: PersonaPersonalityMarkdownEditorProps) {
+function PersonaPersonalityMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange, onReloadAfterConflict }: PersonaPersonalityMarkdownEditorProps) {
   const { t, locale } = useI18n();
   const [initial, setInitial] = useState<string>(stored.markdown);
   const [baseVersion, setBaseVersion] = useState<number | null>(stored.version);
@@ -249,7 +248,11 @@ function PersonaPersonalityMarkdownEditor({ stored, mutation, writing, status, o
       onError: (error) => {
         if (error instanceof PersonaPersonalitySaveError && error.code === 'PERSONALITY_VERSION_CONFLICT') {
           onStatus({ kind: 'error', message: t('personaPersonality.errConflict') });
-          onReload();
+          void onReloadAfterConflict().then((fresh) => {
+            if (fresh === null) return;
+            setInitial(fresh.markdown);
+            setBaseVersion(fresh.version);
+          });
           return;
         }
         const detail = error instanceof PersonaPersonalitySaveError && error.status === 400 ? error.detail : null;

@@ -173,8 +173,10 @@ describe('PersonaPersonalitySection', () => {
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
   });
 
-  it('shows the localized conflict error and reloads on a 409', async () => {
+  it('keeps the draft after a 409 and saves it again against the reloaded version', async () => {
+    const draft = '# Personality\n\n## Tone\n\nMine\n';
     let reads = 0;
+    let puts = 0;
     stubFetch({
       get: () => {
         reads += 1;
@@ -182,18 +184,30 @@ describe('PersonaPersonalitySection', () => {
           success: true,
           personalityMarkdown: reads === 1 ? STORED_MARKDOWN : '# Personality\n\n## Tone\n\nNewer\n',
           personalityUpdatedAt: `2026-12-0${reads}T10:00:00.000Z`,
-          version: reads,
+          version: reads === 1 ? 1 : 2,
         });
       },
-      put: () => Response.json({ success: false, error: 'conflict', code: 'PERSONALITY_VERSION_CONFLICT', currentVersion: 3 }, { status: 409 }),
+      put: () => {
+        puts += 1;
+        return puts === 1
+          ? Response.json({ success: false, error: 'conflict', code: 'PERSONALITY_VERSION_CONFLICT', currentVersion: 2 }, { status: 409 })
+          : Response.json({ success: true, personalityMarkdown: draft, personalityUpdatedAt: '2026-12-03T10:00:00.000Z', version: 3 });
+      },
     });
     renderSection(PERSONA_ID);
     await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
-    fireEvent.change(markdown(), { target: { value: '# Personality\n\n## Tone\n\nMine\n' } });
+    fireEvent.change(markdown(), { target: { value: draft } });
     fireEvent.click(screen.getByTestId('persona-personality-save'));
     expect(await screen.findByText(enDictionary.personaPersonality.errConflict)).toBeInTheDocument();
     await waitFor(() => expect(reads).toBeGreaterThan(1));
-    await waitFor(() => expect(markdown()).toHaveValue('# Personality\n\n## Tone\n\nNewer\n'));
+    await waitFor(() => expect(screen.getByTestId('persona-personality-save')).toBeEnabled());
+    expect(markdown()).toHaveValue(draft);
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    await waitFor(() => expect(screen.getByTestId('persona-personality-saved')).toHaveTextContent(enDictionary.personaPersonality.saved));
+    const bodies = calls.filter((call) => call.method === 'PUT').map((call) => call.body as { markdown: string; expectedVersion: number; writeId: string });
+    expect(bodies.map((body) => body.markdown)).toEqual([draft, draft]);
+    expect(bodies.map((body) => body.expectedVersion)).toEqual([1, 2]);
+    expect(bodies[1]?.writeId).not.toBe(bodies[0]?.writeId);
   });
 
   it('keeps the draft in the editor when the save fails with a 400', async () => {

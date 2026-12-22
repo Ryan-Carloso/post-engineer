@@ -185,6 +185,7 @@ describe('recordIdentityCardVersion failures and numbering', () => {
     );
     expect(failure.code).toBe('storage');
     expect(failure.message).toBe('identity card history insert failed: marker boom');
+    expect(calls.filter((call) => hasOp(call, 'insert'))).toHaveLength(1);
     expect(calls.some((call) => hasOp(call, 'delete'))).toBe(false);
   });
 
@@ -198,7 +199,7 @@ describe('recordIdentityCardVersion failures and numbering', () => {
     const failure = await failureOf(
       recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' }),
     );
-    expect(failure.code).toBe('storage');
+    expect(failure.code).toBe('purge_failed');
     expect(failure.message).toBe('identity card history purge failed: purge boom');
     const insertIndex = calls.findIndex((call) => hasOp(call, 'insert'));
     const purgeIndex = calls.findIndex((call) => hasOp(call, 'delete'));
@@ -226,6 +227,7 @@ describe('recordIdentityCardVersion failures and numbering', () => {
     const purge = await failureOf(
       recordIdentityCardVersion(client().supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' }),
     );
+    expect(purge.code).toBe('purge_failed');
     expect(purge.message).toBe('identity card history purge failed: purge boom');
 
     handler = (call) =>
@@ -237,6 +239,73 @@ describe('recordIdentityCardVersion failures and numbering', () => {
     );
     expect(insert.code).toBe('storage');
     expect(insert.message).toBe('identity card history insert failed: insert boom');
+  });
+
+  it('retries a version collision, re-reading the max, and succeeds at the next version', async () => {
+    let selects = 0;
+    let inserts = 0;
+    handler = (call) => {
+      if (hasOp(call, 'insert')) {
+        inserts += 1;
+        return inserts === 1 ? { data: null, error: { code: '23505', message: 'duplicate key' } } : { data: null };
+      }
+      selects += 1;
+      return { data: [{ version: selects === 1 ? 5 : 6 }] };
+    };
+    const { supabase, calls } = client();
+    await expect(
+      recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: CARD, author: 'owner' }),
+    ).resolves.toBe(7);
+    const insertedVersions = calls
+      .filter((call) => hasOp(call, 'insert'))
+      .map((call) => (opArgs(call, 'insert')[0]?.[0] as Record<string, unknown>).version);
+    expect(insertedVersions).toEqual([6, 7]);
+    expect(selects).toBe(2);
+  });
+
+  it('throws storage after three version collisions and never purges without a clear marker', async () => {
+    let selects = 0;
+    handler = (call) => {
+      if (hasOp(call, 'insert')) return { data: null, error: { code: '23505', message: 'duplicate key' } };
+      if (hasOp(call, 'delete')) return { data: null };
+      selects += 1;
+      return { data: [{ version: 4 + selects }] };
+    };
+    const { supabase, calls } = client();
+    const failure = await failureOf(
+      recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' }),
+    );
+    expect(failure.code).toBe('storage');
+    expect(failure.message).toBe('identity card history insert failed: duplicate key');
+    const insertedVersions = calls
+      .filter((call) => hasOp(call, 'insert'))
+      .map((call) => (opArgs(call, 'insert')[0]?.[0] as Record<string, unknown>).version);
+    expect(insertedVersions).toEqual([6, 7, 8]);
+    expect(calls.some((call) => hasOp(call, 'delete'))).toBe(false);
+  });
+
+  it('purges below the final clear-marker version only after a retried insert lands', async () => {
+    let selects = 0;
+    let inserts = 0;
+    handler = (call) => {
+      if (hasOp(call, 'insert')) {
+        inserts += 1;
+        return inserts === 1 ? { data: null, error: { code: '23505', message: 'duplicate key' } } : { data: null };
+      }
+      if (hasOp(call, 'delete')) return { data: null };
+      selects += 1;
+      return { data: [{ version: selects === 1 ? 3 : 4 }] };
+    };
+    const { supabase, calls } = client();
+    await expect(
+      recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' }),
+    ).resolves.toBe(5);
+    const deleteIndexes = calls.flatMap((call, index) => (hasOp(call, 'delete') ? [index] : []));
+    const insertIndexes = calls.flatMap((call, index) => (hasOp(call, 'insert') ? [index] : []));
+    expect(deleteIndexes).toHaveLength(1);
+    expect(insertIndexes).toHaveLength(2);
+    expect(deleteIndexes[0]).toBeGreaterThan(insertIndexes[1] ?? Number.MAX_SAFE_INTEGER);
+    expect(calls.filter((call) => hasOp(call, 'delete')).flatMap((call) => opArgs(call, 'lt'))).toEqual([['version', 5]]);
   });
 });
 

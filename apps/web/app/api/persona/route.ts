@@ -97,10 +97,30 @@ async function recordIdentityCardBestEffort(personaId: string, write: () => Prom
   try {
     await write();
   } catch (error) {
+    if (error instanceof IdentityCardHistoryError && error.code === 'purge_failed') throw error;
     logger.error('[api/persona] identity card history write failed; persona write already committed', undefined, {
       personaId,
       code: error instanceof IdentityCardHistoryError ? error.code : 'unknown',
     });
+  }
+}
+
+async function recordIdentityCardOrPurgeFailure(
+  route: string,
+  personaId: string,
+  write: () => Promise<unknown>,
+): Promise<NextResponse | null> {
+  try {
+    await recordIdentityCardBestEffort(personaId, write);
+    return null;
+  } catch (error) {
+    if (!(error instanceof IdentityCardHistoryError) || error.code !== 'purge_failed') throw error;
+    return routeErrorResponse(
+      500,
+      'Failed to clear the identity card history. Please retry clearing the identity card.',
+      route,
+      { code: ERROR_CODES.INTERNAL_ERROR, metadata: { personaId, historyCode: error.code } },
+    );
   }
 }
 
@@ -109,9 +129,9 @@ async function recordCreatedIdentityCard(
   userId: string,
   personaId: string,
   card: ParsedPersonaForm['values']['identityCard'],
-): Promise<void> {
-  if (card === null) return;
-  await recordIdentityCardBestEffort(personaId, () => recordIdentityCardVersion(createSupabaseServiceClient(), {
+): Promise<NextResponse | null> {
+  if (card === null) return null;
+  return recordIdentityCardOrPurgeFailure('POST /api/persona', personaId, () => recordIdentityCardVersion(createSupabaseServiceClient(), {
     userId,
     personaId,
     card,
@@ -195,7 +215,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  await recordCreatedIdentityCard(auth, user.id, persona.id, body.values.identityCard);
+  const purgeFailure = await recordCreatedIdentityCard(auth, user.id, persona.id, body.values.identityCard);
+  if (purgeFailure) return purgeFailure;
   const response = NextResponse.json({ success: true, personaId: persona.id });
   await attachCreationTotal(response, supabase, 'personas', 'personas_total', user.id);
   return response;
@@ -256,9 +277,9 @@ async function recordPatchedIdentityCard(
   userId: string,
   personaId: string,
   identityCard: PersonaPatchBody['identityCard'],
-): Promise<void> {
-  if (identityCard.status === 'absent') return;
-  await recordIdentityCardBestEffort(personaId, () => recordIdentityCardVersion(service, {
+): Promise<NextResponse | null> {
+  if (identityCard.status === 'absent') return null;
+  return recordIdentityCardOrPurgeFailure('PATCH /api/persona', personaId, () => recordIdentityCardVersion(service, {
     userId,
     personaId,
     card: identityCard.status === 'set' ? identityCard.card : null,
@@ -335,8 +356,9 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   if (updateError) {
     return rejectPersonaUpdate(supabase, updateError, persona, replacementPhotoPath, personaId);
   }
-  await recordPatchedIdentityCard(service, auth, user.id, personaId, patch.identityCard);
+  const purgeFailure = await recordPatchedIdentityCard(service, auth, user.id, personaId, patch.identityCard);
   await cleanupStalePersonaPhotos(supabase, stalePaths);
+  if (purgeFailure) return purgeFailure;
 
   return NextResponse.json({ success: true });
 }

@@ -20,7 +20,7 @@ const VersionRowSchema = z.object({
 
 export class IdentityCardHistoryError extends Error {
   constructor(
-    readonly code: 'not_found' | 'storage' | 'invalid',
+    readonly code: 'not_found' | 'storage' | 'invalid' | 'purge_failed',
     message: string,
   ) {
     super(message);
@@ -78,6 +78,21 @@ export async function listIdentityCardVersions(
   return data.map(versionFromRow);
 }
 
+async function purgeOlderIdentityCardVersions(
+  supabase: SupabaseClient,
+  userId: string,
+  personaId: string,
+  version: number,
+): Promise<void> {
+  const { error } = await supabase
+    .from('persona_identity_card_versions')
+    .delete()
+    .eq('persona_id', personaId)
+    .eq('user_id', userId)
+    .lt('version', version);
+  if (error) throw new IdentityCardHistoryError('purge_failed', `identity card history purge failed: ${error.message}`);
+}
+
 export async function recordIdentityCardVersion(
   supabase: SupabaseClient,
   input: {
@@ -88,28 +103,26 @@ export async function recordIdentityCardVersion(
     restoredFrom?: number | null;
   },
 ): Promise<number> {
-  const previousMax = await maxVersion(supabase, input.userId, input.personaId);
-  const version = previousMax + 1;
-  const { error } = await supabase.from('persona_identity_card_versions').insert({
-    persona_id: input.personaId,
-    user_id: input.userId,
-    version,
-    card: input.card,
-    author: input.author,
-    restored_from: input.restoredFrom ?? null,
-    created_at: new Date().toISOString(),
-  });
-  if (error) throw new IdentityCardHistoryError('storage', `identity card history insert failed: ${error.message}`);
-  if (input.card === null) {
-    const { error: deleteError } = await supabase
-      .from('persona_identity_card_versions')
-      .delete()
-      .eq('persona_id', input.personaId)
-      .eq('user_id', input.userId)
-      .lt('version', version);
-    if (deleteError) throw new IdentityCardHistoryError('storage', `identity card history purge failed: ${deleteError.message}`);
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const version = (await maxVersion(supabase, input.userId, input.personaId)) + 1;
+    const { error } = await supabase.from('persona_identity_card_versions').insert({
+      persona_id: input.personaId,
+      user_id: input.userId,
+      version,
+      card: input.card,
+      author: input.author,
+      restored_from: input.restoredFrom ?? null,
+      created_at: new Date().toISOString(),
+    });
+    if (!error) {
+      if (input.card === null) await purgeOlderIdentityCardVersions(supabase, input.userId, input.personaId, version);
+      return version;
+    }
+    if (error.code !== '23505' || attempt === 3) {
+      throw new IdentityCardHistoryError('storage', `identity card history insert failed: ${error.message}`);
+    }
   }
-  return version;
+  throw new IdentityCardHistoryError('storage', 'identity card history insert failed');
 }
 
 export async function rollbackIdentityCard(
