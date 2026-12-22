@@ -5,6 +5,7 @@ import {
   SOCIAL_PROVIDERS,
   TEXT_ONLY_PROVIDERS,
   isImageProvider,
+  isNativeProvider,
   isSocialProvider,
   isTextOnlyProvider,
   providerAcceptsMediaKind,
@@ -315,6 +316,7 @@ function collectMediaProviderIssues(
 
 function resolveSchedule(
   draft: ComposerDraft,
+  providers: readonly SocialProvider[],
   issues: ComposerIssue[],
   now: Date,
 ): { publishAt: string; timezone: string; scheduleMode: ScheduleMode } | null {
@@ -332,7 +334,8 @@ function resolveSchedule(
     });
     return null;
   }
-  return { publishAt: draft.publishAt.trim(), timezone: draft.timezone, scheduleMode: draft.scheduleMode };
+  const scheduleMode = providers.some(isNativeProvider) ? draft.scheduleMode : 'native';
+  return { publishAt: draft.publishAt.trim(), timezone: draft.timezone, scheduleMode };
 }
 
 export function buildSubmission(
@@ -391,7 +394,7 @@ export function buildSubmission(
     issues.push({ field: 'board', key: 'composer.validationBoard' });
   }
 
-  const schedule = resolveSchedule(draft, issues, options.now);
+  const schedule = resolveSchedule(draft, providers, issues, options.now);
 
   if (issues.length > 0) return { ok: false, issues };
 

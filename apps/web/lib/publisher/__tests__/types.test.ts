@@ -24,6 +24,17 @@ describe('parseClaimedSlot thumbnail', () => {
   });
 });
 
+describe('parseClaimedSlot schedule mode', () => {
+  it('reads schedule_mode from the claimed row', () => {
+    expect(parseClaimedSlot({ id: 's', schedule_mode: 'site', schedules: SCHEDULE }).scheduleMode).toBe('site');
+    expect(parseClaimedSlot({ id: 's', schedule_mode: 'native', schedules: SCHEDULE }).scheduleMode).toBe('native');
+  });
+
+  it('leaves it out for an unknown value', () => {
+    expect(parseClaimedSlot({ id: 's', schedule_mode: 'later', schedules: SCHEDULE })).not.toHaveProperty('scheduleMode');
+  });
+});
+
 describe('parseClaimedSlot dispatch hops', () => {
   it('reads how many hops the attempt already took', () => {
     expect(parseClaimedSlot({ id: 's', dispatch_hops: 7, schedules: SCHEDULE }).dispatchHops).toBe(7);

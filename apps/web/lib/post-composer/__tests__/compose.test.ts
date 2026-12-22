@@ -95,6 +95,12 @@ describe('post-composer compose', () => {
     if (result.ok) expect(result.plan.schedule?.scheduleMode).toBe('site');
   });
 
+  it('drops site delivery when no native network stays selected', () => {
+    const result = build({ accounts: { instagram: ['ig-1'] }, scheduleMode: 'site' });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.plan.schedule?.scheduleMode).toBe('native');
+  });
+
   it('rejects a publish time outside the 3h-30d window', () => {
     const tooSoon = build({ mode: 'scheduled', publishAt: '2026-12-01T01:00' });
     expect(tooSoon.ok).toBe(false);
