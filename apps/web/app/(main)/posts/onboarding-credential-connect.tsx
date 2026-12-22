@@ -40,10 +40,8 @@ async function credentialFailure(
   }
   const config = CREDENTIAL_CONFIG[provider];
   if (config.credentialRejectedKey) {
-    return {
-      key: code === config.credentialRejectedCode ? config.credentialRejectedKey : config.errorKey,
-      code,
-    };
+    const key = code === config.credentialRejectedCode ? config.credentialRejectedKey : config.errorKey;
+    return { key, code };
   }
   return { key: config.errorKey, code };
 }
