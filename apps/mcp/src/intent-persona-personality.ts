@@ -21,14 +21,14 @@ const MarkdownField = z
   .string()
   .refine(withinByteCap, byteCapMessage)
   .describe(
-    `Personality markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality", ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); lists use "- item" bullets. Title-only clears.`,
+    `Personality markdown, max ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality", ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); lists: "- item" bullets. Title-only clears.`,
   );
 
 const ProposedMarkdownField = z
   .string()
   .min(1, 'a proposal cannot clear the whole personality')
   .refine(withinByteCap, byteCapMessage)
-  .describe(`Full proposed markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes; cannot be title-only.`);
+  .describe(`Full proposed markdown, max ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes; never title-only.`);
 
 const PERSONALITY_READ_SPECS = {
   get: personaRefShape({}),
