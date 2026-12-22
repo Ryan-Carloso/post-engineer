@@ -16,6 +16,15 @@ interface Seen {
   body: unknown;
 }
 
+interface RouteReply {
+  status: number;
+  body: unknown;
+}
+
+function isRouteReply(value: unknown): value is RouteReply {
+  return typeof value === 'object' && value !== null && 'status' in value && 'body' in value;
+}
+
 function setup(routes: Record<string, unknown>, kind: 'stdio' | 'http' = 'stdio') {
   const seen: Seen[] = [];
   vi.stubGlobal(
@@ -24,7 +33,8 @@ function setup(routes: Record<string, unknown>, kind: 'stdio' | 'http' = 'stdio'
       const parsed = new URL(url);
       const method = init.method ?? 'GET';
       seen.push({ method, path: `${parsed.pathname}${parsed.search}`, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined });
-      return Response.json(routes[`${method} ${parsed.pathname}`] ?? { success: true });
+      const route = routes[`${method} ${parsed.pathname}`] ?? { success: true };
+      return isRouteReply(route) ? Response.json(route.body, { status: route.status }) : Response.json(route);
     }),
   );
   const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
@@ -58,8 +68,14 @@ describe('persona personality client', () => {
       success: true,
       personalityMarkdown: MARKDOWN,
       personalityUpdatedAt: '2026-12-01T00:00:00Z',
+      version: 2,
     });
     expect(seen).toEqual([{ method: 'GET', path: `/api/persona/personality?personaId=${MARIA}`, body: undefined }]);
+  });
+
+  it('reads a null version when nobody saved a personality yet', async () => {
+    const { api } = setup({ 'GET /api/persona/personality': { success: true, personalityMarkdown: '# Personality\n', personalityUpdatedAt: null, version: null } });
+    await expect(getPersonaPersonality(api, MARIA)).resolves.toMatchObject({ version: null });
   });
 
   it('parses markdown and PUTs it with a writeId', async () => {
@@ -74,6 +90,16 @@ describe('persona personality client', () => {
     expect(seen[0]?.path).toBe('/api/persona/personality');
     expect(seen[0]?.body).toMatchObject({ personaId: MARIA, markdown: MARKDOWN });
     expect((seen[0]?.body as { writeId: string }).writeId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(seen[0]?.body).not.toHaveProperty('expectedVersion');
+  });
+
+  it.each([
+    ['the version read by get', 2],
+    ['null when get read no version', null],
+  ])('PUTs expectedVersion as %s', async (_label, expectedVersion) => {
+    const { api, seen } = setup({ 'PUT /api/persona/personality': { success: true, personalityMarkdown: MARKDOWN, personalityUpdatedAt: '2026-12-01T00:00:00Z', version: 3 } });
+    await setPersonaPersonality(api, MARIA, MARKDOWN, undefined, expectedVersion);
+    expect(seen[0]?.body).toHaveProperty('expectedVersion', expectedVersion);
   });
 
   it('refuses a malformed server answer', async () => {
@@ -89,6 +115,7 @@ describe('persona_personality tool', () => {
     expect(result.isError).toBe(false);
     expect(result.text).toContain('idle money is sad money');
     expect(result.text).toContain('personalityMarkdown');
+    expect(result.text).toContain('"version":1');
     expect(seen.at(-1)).toMatchObject({ method: 'GET', path: `/api/persona/personality?personaId=${MARIA}` });
   });
 
@@ -99,6 +126,23 @@ describe('persona_personality tool', () => {
     expect(result.text).toContain('"version":1');
     expect(seen.at(-1)).toMatchObject({ method: 'PUT', path: '/api/persona/personality' });
     expect(seen.at(-1)?.body).toMatchObject({ personaId: MARIA, markdown: MARKDOWN });
+  });
+
+  it('set forwards expectedVersion so a concurrent save conflicts instead of being overwritten', async () => {
+    const { call, seen } = setup({ 'PUT /api/persona/personality': { success: true, personalityMarkdown: MARKDOWN, personalityUpdatedAt: '2026-12-01T00:00:00Z', version: 3 } });
+    const result = await call({ action: 'set', persona: MARIA, markdown: MARKDOWN, expectedVersion: 2 });
+    expect(result.isError).toBe(false);
+    expect(seen.at(-1)?.body).toHaveProperty('expectedVersion', 2);
+  });
+
+  it('set surfaces a 409 version conflict as an error naming the conflict', async () => {
+    const { call } = setup({
+      'PUT /api/persona/personality': { status: 409, body: { success: false, error: 'personality version conflict: expected 2, current 3' } },
+    });
+    const result = await call({ action: 'set', persona: MARIA, markdown: MARKDOWN, expectedVersion: 2 });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('409');
+    expect(result.text).toContain('version conflict');
   });
 
   it.each([
@@ -148,9 +192,8 @@ describe('persona_personality tool', () => {
       const write = tools.find((tool) => tool.name === 'persona_personality_write');
       const properties = write?.inputSchema.properties as Record<string, { description?: string }>;
       expect(properties.markdown?.description).toContain('Title-only clears.');
-      expect(properties.markdown?.description).toContain(
-        '[propose: Proposed markdown, max 65536 bytes; not title-only.]',
-      );
+      expect(properties.markdown?.description).toContain('[propose: Max 65536 bytes; not title-only.]');
+      expect(properties.expectedVersion?.description).toContain('null if none');
     } finally {
       await client.close();
     }
@@ -167,6 +210,7 @@ describe('persona_personality tool', () => {
       const read = tools.find((tool) => tool.name === 'persona_personality')?.description ?? '';
       expect(write).toContain('REPLACES the whole personality');
       expect(write).toContain('call persona_personality (action: get) first');
+      expect(write).toContain('expectedVersion=its version/null');
       expect(read).toContain('To write, use persona_personality_write');
       expect(read).not.toContain('REPLACES');
     } finally {

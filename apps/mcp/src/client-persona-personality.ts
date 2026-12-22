@@ -16,6 +16,7 @@ const GetPersonaPersonalitySchema = z.object({
   success: z.literal(true),
   personalityMarkdown: z.string(),
   personalityUpdatedAt: z.string().nullable(),
+  version: z.number().int().positive().nullable(),
 });
 export type PersonaPersonality = z.infer<typeof GetPersonaPersonalitySchema>;
 
@@ -55,6 +56,7 @@ export async function getPersonaPersonality(
     success: true,
     personalityMarkdown: parsed.personalityMarkdown,
     personalityUpdatedAt: parsed.personalityUpdatedAt,
+    version: parsed.version,
   });
 }
 
@@ -63,6 +65,7 @@ export async function setPersonaPersonality(
   personaId: string,
   markdown: string,
   reason?: string,
+  expectedVersion?: number | null,
 ): Promise<SavedPersonaPersonality> {
   const parsedMarkdown = parsePersonaPersonalityMarkdown(markdown);
   if (!parsedMarkdown.ok) throw new Error(parsedMarkdown.error);
@@ -72,7 +75,13 @@ export async function setPersonaPersonality(
     {
       method: 'PUT',
       headers: client.getHeaders(),
-      body: JSON.stringify({ personaId, markdown, writeId: randomUUID(), ...(reason === undefined ? {} : { reason }) }),
+      body: JSON.stringify({
+        personaId,
+        markdown,
+        writeId: randomUUID(),
+        ...(reason === undefined ? {} : { reason }),
+        ...(expectedVersion === undefined ? {} : { expectedVersion }),
+      }),
     },
     'set persona personality',
   );

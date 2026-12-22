@@ -23,6 +23,14 @@ vi.mock('@/lib/persona-personality-store', () => {
   }
   return { loadPersonaPersonality: vi.fn(), PersonalityStoreError };
 });
+vi.mock('@/lib/persona-memory-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/persona-memory-store')>();
+  return { ...actual, listMemories: vi.fn(actual.listMemories) };
+});
+vi.mock('@/lib/persona-context-posts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/persona-context-posts')>();
+  return { ...actual, recentPersonaPosts: vi.fn(actual.recentPersonaPosts) };
+});
 
 import { GET } from '../route';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -42,6 +50,8 @@ import { fakeSupabase, opArgs, type FakeCall, type FakeResult } from '../../__te
 import { logger } from '@/lib/logger';
 import { loadPersonaPersonality } from '@/lib/persona-personality-store';
 import { PersonalityStoreError } from '@/lib/persona-personality-store';
+import { listMemories } from '@/lib/persona-memory-store';
+import { recentPersonaPosts } from '@/lib/persona-context-posts';
 
 const USER_ID = 'user-uuid-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
@@ -396,5 +406,38 @@ describe('GET /api/persona/context', () => {
       error: NextResponse.json({ success: false }, { status: 401 }),
     } as never);
     expect((await GET(request())).status).toBe(401);
+  });
+
+  it('answers the personality failure when the personality load throws a store error', async () => {
+    setup({ personas: { error: { code: '57014', message: 'timeout' } } });
+    const res = await GET(request());
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ error: 'Failed to load or save the persona personality.' });
+  });
+
+  it('rethrows a memories failure instead of masking it as a personality failure', async () => {
+    setup();
+    vi.mocked(listMemories).mockRejectedValueOnce(new Error('memories boom'));
+    await expect(GET(request())).rejects.toThrow('memories boom');
+  });
+
+  it('rethrows a recent posts failure instead of masking it as a personality failure', async () => {
+    setup();
+    vi.mocked(recentPersonaPosts).mockRejectedValueOnce(new Error('posts boom'));
+    await expect(GET(request())).rejects.toThrow('posts boom');
+  });
+
+  it('answers the context failure when the memories lookup fails', async () => {
+    setup({ persona_memories: { error: { code: '57014', message: 'timeout' } } });
+    const res = await GET(request());
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ error: 'Failed to load the persona context.' });
+  });
+
+  it('answers the context failure when the recent posts lookup fails', async () => {
+    setup({ schedules: { error: { code: '57014', message: 'timeout' } } });
+    const res = await GET(request());
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ error: 'Failed to load the persona context.' });
   });
 });

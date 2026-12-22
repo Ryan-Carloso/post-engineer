@@ -21,14 +21,14 @@ const MarkdownField = z
   .string()
   .refine(withinByteCap, byteCapMessage)
   .describe(
-    `Personality markdown, max ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality", ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); lists: "- item" bullets. Title-only clears.`,
+    `Markdown, max ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality" + ## sections as in get; "- item" bullets. Title-only clears.`,
   );
 
 const ProposedMarkdownField = z
   .string()
   .min(1, 'a proposal cannot clear the whole personality')
   .refine(withinByteCap, byteCapMessage)
-  .describe(`Proposed markdown, max ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes; not title-only.`);
+  .describe(`Max ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes; not title-only.`);
 
 const PERSONALITY_READ_SPECS = {
   get: personaRefShape({}),
@@ -41,10 +41,11 @@ const PERSONALITY_READ_SPECS = {
 const PERSONALITY_WRITE_SPECS = {
   set: personaRefShape({
     markdown: MarkdownField,
-    reason: PersonaPersonalityReasonSchema.optional().describe(`Why (history), max ${PERSONA_PERSONALITY_REASON_MAX_LENGTH} chars.`),
+    reason: PersonaPersonalityReasonSchema.optional().describe(`Why, max ${PERSONA_PERSONALITY_REASON_MAX_LENGTH} chars.`),
+    expectedVersion: z.number().int().positive().nullable().optional().describe('From get; null if none.'),
   }),
   propose: personaRefShape({
-    experimentId: z.string().uuid().describe('A clear finished test of this persona.'),
+    experimentId: z.string().uuid().describe('Clear finished test of this persona.'),
     markdown: ProposedMarkdownField,
   }),
 };
@@ -57,9 +58,12 @@ async function handlePersonalityHistory(client: PostEngineerClient, args: { pers
   return handleLibraryCall('persona_personality', 'history', async () => listPersonaPersonalityVersions(client, args));
 }
 
-async function handleSetPersonality(client: PostEngineerClient, args: { personaId: string; markdown: string; reason?: string }): Promise<McpToolResponse> {
+async function handleSetPersonality(
+  client: PostEngineerClient,
+  args: { personaId: string; markdown: string; reason?: string; expectedVersion?: number | null },
+): Promise<McpToolResponse> {
   return handleLibraryCall('persona_personality_write', 'set', async () =>
-    setPersonaPersonality(client, args.personaId, args.markdown, args.reason),
+    setPersonaPersonality(client, args.personaId, args.markdown, args.reason, args.expectedVersion),
   );
 }
 
@@ -74,7 +78,7 @@ export function registerPersonaPersonalityTools(server: McpServer, client: PostE
     server,
     'persona_personality',
     actionDescription(
-      "Who a persona is, read-only. get: { personalityMarkdown, personalityUpdatedAt }; markdown has # Personality then ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes), lists as bullets. Read it before writing for the persona, and follow it. history: past versions, each with markdown. To write, use persona_personality_write.",
+      "Who a persona is, read-only. get: { personalityMarkdown, personalityUpdatedAt, version }; markdown has # Personality then ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes), bulleted lists. Read before writing for the persona; follow it. history: past versions with markdown. To write, use persona_personality_write.",
       PERSONALITY_READ_SPECS,
     ),
     PERSONALITY_READ_SPECS,
@@ -90,7 +94,7 @@ export function registerPersonaPersonalityTools(server: McpServer, client: PostE
     server,
     'persona_personality_write',
     actionDescription(
-      "Write who a persona is. set REPLACES the whole personality: call persona_personality (action: get) first, send full markdown; title-only clears, no reason. Direct set cannot change core sections (summary, backstory, audience, values, avoid): use propose. propose sends the full proposed markdown cited by a clear finished test; only backed style list items apply at once, rest waits for the owner.",
+      "set REPLACES the whole personality: call persona_personality (action: get) first; send full markdown, expectedVersion=its version/null; title-only clears, no reason. Set cannot change core sections (summary, backstory, audience, values, avoid): use propose. propose: full markdown from a clear finished test; only backed style list items apply at once, rest waits for owner.",
       PERSONALITY_WRITE_SPECS,
     ),
     PERSONALITY_WRITE_SPECS,
