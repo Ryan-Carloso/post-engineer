@@ -224,6 +224,13 @@ function PersonaPersonalityMarkdownEditor({ stored, mutation, writing, status, o
 
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
+  const handleConflictReload = async () => {
+    const fresh = await onReloadAfterConflict();
+    if (fresh === null) return;
+    setInitial(fresh.markdown);
+    setBaseVersion(fresh.version);
+  };
+
   const handleSave = () => {
     const parsed = parsePersonaPersonalityMarkdown(text);
     if (!parsed.ok) {
@@ -248,11 +255,7 @@ function PersonaPersonalityMarkdownEditor({ stored, mutation, writing, status, o
       onError: (error) => {
         if (error instanceof PersonaPersonalitySaveError && error.code === 'PERSONALITY_VERSION_CONFLICT') {
           onStatus({ kind: 'error', message: t('personaPersonality.errConflict') });
-          void onReloadAfterConflict().then((fresh) => {
-            if (fresh === null) return;
-            setInitial(fresh.markdown);
-            setBaseVersion(fresh.version);
-          });
+          void handleConflictReload();
           return;
         }
         const detail = error instanceof PersonaPersonalitySaveError && error.status === 400 ? error.detail : null;
