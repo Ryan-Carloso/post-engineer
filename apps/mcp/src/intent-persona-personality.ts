@@ -28,7 +28,7 @@ const ProposedMarkdownField = z
   .string()
   .min(1, 'a proposal cannot clear the whole personality')
   .refine(withinByteCap, byteCapMessage)
-  .describe(`Full proposed markdown, max ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes; never title-only.`);
+  .describe(`Proposed markdown, max ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes; not title-only.`);
 
 const PERSONALITY_READ_SPECS = {
   get: personaRefShape({}),

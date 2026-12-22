@@ -149,7 +149,7 @@ describe('persona_personality tool', () => {
       const properties = write?.inputSchema.properties as Record<string, { description?: string }>;
       expect(properties.markdown?.description).toContain('Title-only clears.');
       expect(properties.markdown?.description).toContain(
-        '[propose: Full proposed markdown, max 65536 bytes; never title-only.]',
+        '[propose: Proposed markdown, max 65536 bytes; not title-only.]',
       );
     } finally {
       await client.close();
