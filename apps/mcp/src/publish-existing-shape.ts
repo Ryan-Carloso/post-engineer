@@ -3,6 +3,7 @@ import { MAX_PUBLISH_IMAGE_MB } from './limits.js';
 import { YOUTUBE_THUMBNAIL_MAX_MB } from './contracts/thumbnail.js';
 import { PublishVideoDirectShape } from './publish-direct-shape.js';
 import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
+import { PromptRefSchema } from './contracts/prompt-ref.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -74,7 +75,15 @@ export const PublishExistingShape = {
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
-    .describe('mode scheduled only: the versionId of the prompt the post was written from (prompts (action: get)), so experiments (action: results) can compare prompts. Optional: omit both promptVersionId and noPrompt to record no prompt; never pass both.'),
+    .describe('mode scheduled only: legacy prompt version UUID; prefer promptRef. Never with promptRef, skillPath or noPrompt.'),
+  promptRef: PromptRefSchema.optional().describe(
+    'Attribution from the skill metadata you followed: official:<slug>@sha256:<64hex> or local:<slug>@sha256:<64hex>. Use skillPath on local stdio to hash a skill directory at use time. Never with promptVersionId, skillPath or noPrompt.',
+  ),
+  skillPath: z
+    .string()
+    .min(1, 'skillPath is required')
+    .optional()
+    .describe('Local stdio only: path to the SKILL.md you followed; the server reads and hashes the skill directory to freeze promptRef on the post. Never with promptRef or promptVersionId.'),
   thumbnailUploadId: z
     .string()
     .regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID')
@@ -93,7 +102,7 @@ export const PublishExistingShape = {
   noPrompt: z
     .boolean()
     .optional()
-    .describe('Optional: pass true to record that this post was written without a prompt. promptVersionId is what experiments (action: results) compares; a scheduled post that names neither is recorded as noPrompt, and mode asap never takes a promptVersionId.'),
+    .describe('Optional: pass true to record that this post was written without a skill. promptRef is what experiments (action: results) compares; a scheduled post that names neither is recorded as noPrompt, and mode asap never takes a promptRef, skillPath or promptVersionId.'),
   idempotencyKey: z
     .string()
     .min(1)
@@ -101,7 +110,7 @@ export const PublishExistingShape = {
     .describe('Retry a timed-out call with the SAME key: the server returns the original result (the schedule or posts already published per account) instead of publishing again. Omitted: generated per call.'),
 };
 
-const { imagePath: _imagePath, mediaKind: _mediaKind, ...remoteFields } = PublishExistingShape;
+const { imagePath: _imagePath, skillPath: _skillPath, mediaKind: _mediaKind, ...remoteFields } = PublishExistingShape;
 
 export const PublishExistingRemoteShape = {
   mediaKind: PublishExistingShape.mediaKind.describe(
@@ -129,6 +138,12 @@ export const PublishExistingSchema = z.object(PublishExistingShape).strict().sup
   }
   if (value.mode === 'asap' && value.publishAt !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['publishAt'], message: "publishAt must not be set when mode is asap: asap publishes now. Use mode 'scheduled' to publish later." });
+  }
+  if (value.mode === 'asap' && value.promptRef !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['promptRef'], message: 'promptRef only applies to scheduled posts: mode asap has no slot to measure.' });
+  }
+  if (value.mode === 'asap' && value.promptVersionId !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['promptVersionId'], message: 'promptVersionId only applies to scheduled posts: mode asap has no slot to measure.' });
   }
 });
 

@@ -4,7 +4,6 @@ import { actionDescription, movedTo, registerActionTool } from './action-tool.js
 import type { PostEngineerClient } from './client.js';
 import { ConnectAccountShape, handleConnectAccount } from './connect-account.js';
 import { personaRefShape, resolveAccountRef, withPersona } from './refs.js';
-import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
 import { DisconnectAccountShape, handleDisconnectAccount, handleListSocialAccounts } from './tools.js';
 import { GetPersonaPublishingAccountsShape, SetPersonaPublishingAccountsShape, handleGetPersonaPublishingAccounts, handleSetPersonaPublishingAccounts } from './tools-publishing-accounts.js';
@@ -32,9 +31,9 @@ const AccountsReadDescription = actionDescription(
   ACCOUNTS_READ_SPECS,
 );
 
-export function registerAccountTools(server: McpServer, client: PostEngineerClient, session: RecipeSession): void {
+export function registerAccountTools(server: McpServer, client: PostEngineerClient): void {
   registerActionTool(server, 'accounts', AccountsReadDescription, ACCOUNTS_READ_SPECS, titled(READ_ONLY, 'Read social accounts'), {
-    list: withRecipeNudge(session, 'accounts_list', async (args) => handleListSocialAccounts(client, { provider: args.provider })),
+    list: async (args) => handleListSocialAccounts(client, { provider: args.provider }),
     get_persona_publishing: (args) => withPersona(client, args, (resolved) => handleGetPersonaPublishingAccounts(client, resolved)),
     list_boards: async (args) => {
       const outcome = await resolveAccountRef(client, args.account, 'pinterest');

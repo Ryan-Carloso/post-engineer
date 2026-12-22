@@ -23,4 +23,5 @@ export const mcpToolDescEn = {
   toolDescPrompts: 'Read prompts and the versions saved for them',
   toolDescPromptsWrite: 'Write prompts: create, change, delete, restore a version and link personas',
   toolDescPublishVideo: 'Upload a finished video or image, or write text for Blogger, and publish it now or schedule it; Ghost takes images only',
+  toolDescSkills: 'Read the official Post Engineer skills with their promptRefs',
 } as const;

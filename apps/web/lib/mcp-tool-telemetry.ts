@@ -1,6 +1,5 @@
 import { getPostHogServer } from './posthog-server';
 import { redactCredentialFragments } from './scrub';
-import { USER_PROMPT_SLUG_PATTERN } from '@/lib/contracts/prompts';
 
 const TOOL_NAME = /^[a-z][a-z0-9_]{0,63}$/;
 const CALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -16,45 +15,7 @@ interface McpToolCaller {
 const callers = new WeakMap<Request, McpToolCaller>();
 const recorded = new WeakSet<Request>();
 
-export const RECIPE_NUDGE_SURFACES: ReadonlySet<string> = new Set([
-  'none',
-  'personas_create',
-  'personas_list',
-  'accounts_list',
-]);
-const TRANSPORTS: ReadonlySet<string> = new Set(['stdio', 'http']);
-const FOLLOWED_PROMPT_LABEL = 'prompt';
 const CALL_REQUEST = /^[1-9]\d{0,5}$/;
-
-function headerInSet(request: Request, name: string, allowed: ReadonlySet<string>): string | undefined {
-  const value = request.headers.get(name);
-  return value !== null && allowed.has(value) ? value : undefined;
-}
-
-function recipeHeader(request: Request, name: string, allowNone: boolean): string | undefined {
-  const value = request.headers.get(name);
-  if (value === null) return undefined;
-  if (value === 'none') return allowNone ? value : 'unknown';
-  if (USER_PROMPT_SLUG_PATTERN.test(value)) return FOLLOWED_PROMPT_LABEL;
-  return 'unknown';
-}
-
-function recipeAdoptionProperties(request: Request): Record<string, unknown> {
-  const properties: Record<string, unknown> = {};
-  const sessionId = headerMatching(request, 'x-mcp-session-id', CALL_ID);
-  if (sessionId !== undefined) properties.session_id = sessionId;
-  const transport = headerInSet(request, 'x-mcp-transport', TRANSPORTS);
-  if (transport !== undefined) properties.transport = transport;
-  const nudgedBy = headerInSet(request, 'x-mcp-nudged-by', RECIPE_NUDGE_SURFACES);
-  if (nudgedBy !== undefined) properties.nudged_by = nudgedBy;
-  const recipesKnown = request.headers.get('x-mcp-recipes-known');
-  if (recipesKnown === 'true' || recipesKnown === 'false') properties.recipes_known = recipesKnown === 'true';
-  const recipeFetched = recipeHeader(request, 'x-mcp-recipe-fetched', true);
-  if (recipeFetched !== undefined) properties.recipe_fetched = recipeFetched;
-  const recipe = recipeHeader(request, 'x-mcp-recipe', false);
-  if (recipe !== undefined) properties.recipe = recipe;
-  return properties;
-}
 
 const STATIC_SEGMENT = /^[a-z][a-z0-9-]{0,40}$/;
 
@@ -104,7 +65,6 @@ export function recordMcpToolCall(request: Request | undefined, status: number):
     const client = getPostHogServer();
     if (client === null) return;
     const properties: Record<string, unknown> = {
-      ...recipeAdoptionProperties(request),
       tool,
       auth_method: caller.authMethod,
       method: request.method,

@@ -32,7 +32,7 @@ function narrowPublishLinks(value: unknown): PublishLink[] {
 export interface PostPromptFacts {
   slug: string;
   title: string;
-  version: number;
+  version: number | null;
   source: 'official' | 'user';
 }
 
@@ -245,7 +245,8 @@ export function narrowPostPrompt(value: unknown): PostPromptFacts | null {
   if (typeof value !== 'object' || value === null) return null;
   const record = value as Record<string, unknown>;
   const { slug, title, version, source } = record;
-  if (typeof slug !== 'string' || typeof title !== 'string' || typeof version !== 'number') return null;
+  if (typeof slug !== 'string' || typeof title !== 'string') return null;
+  if (version !== null && typeof version !== 'number') return null;
   if (source !== 'official' && source !== 'user') return null;
   return { slug, title, version, source };
 }

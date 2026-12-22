@@ -199,66 +199,6 @@
       "action": "publish_upload"
     }
   ],
-  "GET /api/prompts": [
-    {
-      "tool": "prompts",
-      "action": "list"
-    }
-  ],
-  "GET /api/prompts/[slug]": [
-    {
-      "tool": "prompts",
-      "action": "get"
-    }
-  ],
-  "POST /api/prompts": [
-    {
-      "tool": "prompts_write",
-      "action": "create"
-    }
-  ],
-  "PATCH /api/prompts/[slug]": [
-    {
-      "tool": "prompts_write",
-      "action": "update"
-    }
-  ],
-  "DELETE /api/prompts/[slug]": [
-    {
-      "tool": "prompts_write",
-      "action": "delete"
-    }
-  ],
-  "GET /api/prompts/[slug]/versions": [
-    {
-      "tool": "prompts",
-      "action": "versions"
-    }
-  ],
-  "GET /api/prompts/[slug]/versions/[version]": [
-    {
-      "tool": "prompts",
-      "action": "versions"
-    }
-  ],
-  "POST /api/prompts/[slug]/versions/[version]/restore": [
-    {
-      "tool": "prompts_write",
-      "action": "restore"
-    }
-  ],
-  "GET /api/prompts/[slug]/personas": [
-    {
-      "tool": "prompts",
-      "action": "personas"
-    }
-  ],
-  "PUT /api/prompts/[slug]/personas": [
-    {
-      "tool": "prompts_write",
-      "action": "link_personas"
-    }
-  ],
   "GET /api/experiments": [
     {
       "tool": "experiments",

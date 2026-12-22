@@ -125,6 +125,7 @@ describe('POST /api/scripts', () => {
       user_id: USER,
       persona_id: PERSONA,
       prompt_version_id: null,
+      prompt_ref: null,
       title: NEW_SCRIPT.title,
       hook: NEW_SCRIPT.hook,
       body: NEW_SCRIPT.body,
@@ -210,6 +211,49 @@ describe('POST /api/scripts', () => {
     expect(response.status).toBe(404);
     expect(await json(response)).toMatchObject({ code: 'PERSONA_NOT_FOUND' });
     expect(fake.queries.map((query) => query.table)).toEqual(['personas']);
+  });
+
+  it('accepts a canonical promptRef without reading prompt_versions and stores it', async () => {
+    const promptRef = 'local:my-skill@sha256:0000000000000000000000000000000000000000000000000000000000000000';
+    const fake = useSupabase({
+      results: {
+        personas: [{ data: { id: PERSONA }, error: null }],
+        video_scripts: [{ data: row({ prompt_ref: promptRef }), error: null }],
+      },
+    });
+    const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, promptRef }));
+    expect(response.status).toBe(201);
+    expect(fake.queries.some((query) => query.table === 'prompt_versions')).toBe(false);
+    const insert = fake.queries.find((query) => query.table === 'video_scripts')?.calls.find((call) => call[0] === 'insert');
+    expect(insert?.[1]).toMatchObject({ prompt_version_id: null, prompt_ref: promptRef });
+    expect(await json(response)).toMatchObject({ script: { promptRef } });
+  });
+
+  it('stores a legacy promptVersionId as a legacy prompt_ref on the script', async () => {
+    const legacyRef = `legacy:${VERSION}`;
+    const fake = useSupabase({
+      results: {
+        personas: [{ data: { id: PERSONA }, error: null }],
+        prompt_versions: [{ data: { id: VERSION, source: 'official', owner_id: null, prompt_id: null }, error: null }],
+        video_scripts: [{ data: row({ prompt_version_id: VERSION, prompt_ref: legacyRef }), error: null }],
+      },
+    });
+    const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, promptVersionId: VERSION }));
+    expect(response.status).toBe(201);
+    const insert = fake.queries.find((query) => query.table === 'video_scripts')?.calls.find((call) => call[0] === 'insert');
+    expect(insert?.[1]).toMatchObject({ prompt_version_id: VERSION, prompt_ref: legacyRef });
+  });
+
+  it('refuses a script that sends promptVersionId and promptRef together', async () => {
+    const fake = useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }] } });
+    const response = await POST(request('/api/scripts', 'POST', {
+      ...NEW_SCRIPT,
+      promptVersionId: VERSION,
+      promptRef: 'local:my-skill@sha256:0000000000000000000000000000000000000000000000000000000000000000',
+    }));
+    expect(response.status).toBe(400);
+    expect(await json(response)).toMatchObject({ field: 'promptRef' });
+    expect(fake.queries.some((query) => query.table === 'video_scripts')).toBe(false);
   });
 
   it('answers 404 for a prompt version the caller cannot read, and saves nothing', async () => {

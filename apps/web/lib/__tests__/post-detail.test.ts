@@ -137,7 +137,7 @@ describe('getSlotPost', () => {
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
     expect(detail?.slot.id).toBe('slot-1');
     expect(chains['scheduled_posts'].select).toHaveBeenCalledWith(
-      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at'
+      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, prompt_ref, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at'
     );
     expect(chains['schedules'].select).toHaveBeenCalledWith(
       'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, tumblr_account_ids, ghost_account_ids, wordpress_account_ids, blogger_account_ids, mastodon_account_ids, devto_account_ids, hashnode_account_ids, timezone, publish_mode'
@@ -715,6 +715,24 @@ describe('getSlotPost prompt facts', () => {
   it('does not touch the service client when the schedule is outside the API-key persona scope', async () => {
     const session = mockSupabase(sessionTables());
     await expect(getSlotPost(session.supabase, 'slot-1', 'user-1', ['persona-2'])).resolves.toBeNull();
+    expect(createSupabaseServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('resolves an official promptRef locally without reading prompt_versions', async () => {
+    const ref = `official:post-engineer-publish@sha256:${'a'.repeat(64)}`;
+    const session = mockSupabase(sessionTables({ scheduled_posts: { data: { ...SLOT_ROW, prompt_ref: ref, prompt_version_id: null }, error: null } }));
+    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
+    expect(detail?.prompt).toEqual({ slug: 'post-engineer-publish', title: 'post-engineer-publish', version: null, source: 'official' });
+    expect(session.from).not.toHaveBeenCalledWith('prompt_versions');
+    expect(createSupabaseServiceClient).not.toHaveBeenCalled();
+  });
+
+  it('resolves a local promptRef locally as a user source', async () => {
+    const ref = `local:my-skill@sha256:${'b'.repeat(64)}`;
+    const session = mockSupabase(sessionTables({ scheduled_posts: { data: { ...SLOT_ROW, prompt_ref: ref, prompt_version_id: null }, error: null } }));
+    const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
+    expect(detail?.prompt).toEqual({ slug: 'my-skill', title: 'my-skill', version: null, source: 'user' });
+    expect(session.from).not.toHaveBeenCalledWith('prompt_versions');
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
 

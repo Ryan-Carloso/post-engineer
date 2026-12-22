@@ -25,7 +25,7 @@ export interface PromptVersionFacts {
   versionId: string;
   slug: string;
   title: string;
-  version: number;
+  version: number | null;
   source: PromptVersionSource;
 }
 

@@ -26,6 +26,7 @@ describe('buildSlotRows', () => {
         title: 'Porto walks',
         description: 'Agent description.',
         prompt_version_id: null,
+        prompt_ref: null,
         first_comment: null,
         youtube_tags: null,
         youtube_privacy: null,
@@ -44,14 +45,31 @@ describe('buildSlotRows', () => {
       description: '',
       scheduleId: 'sched-1',
       userId: 'user-1',
-      promptVersionId: 'version-1',
+      promptVersionId: '66666666-6666-4666-8666-666666666666',
       firstComment: null,
       youtubeTags: undefined,
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
       scheduleMode: 'native',
     });
-    expect(rows.map((row) => row.prompt_version_id)).toEqual(['version-1', 'version-1']);
+    expect(rows.map((row) => row.prompt_version_id)).toEqual(['66666666-6666-4666-8666-666666666666', '66666666-6666-4666-8666-666666666666']);
+    expect(rows.map((row) => row.prompt_ref)).toEqual(['legacy:66666666-6666-4666-8666-666666666666', 'legacy:66666666-6666-4666-8666-666666666666']);
+  });
+
+  it('stores the canonical promptRef on every slot row when one is given', () => {
+    const rows = buildSlotRows({
+      slots: [SLOT, { ...SLOT, slotAtISO: '2026-09-09T09:00:00.000Z', dayIndex: 1 }],
+      title: 'Porto walks',
+      description: '',
+      scheduleId: 'sched-1',
+      userId: 'user-1',
+      promptRef: 'local:porto@sha256:0000000000000000000000000000000000000000000000000000000000000000',
+      firstComment: null,
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
+      thumbnailUploadId: undefined,
+    });
+    expect(rows.map((row) => row.prompt_ref)).toEqual(['local:porto@sha256:0000000000000000000000000000000000000000000000000000000000000000', 'local:porto@sha256:0000000000000000000000000000000000000000000000000000000000000000']);
   });
 
   it('stores the first comment on every slot row', () => {

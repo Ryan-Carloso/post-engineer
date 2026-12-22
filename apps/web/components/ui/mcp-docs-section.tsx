@@ -55,6 +55,7 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'prompts_write', actions: ['create', 'update', 'delete', 'restore', 'link_personas'], descKey: 'apiKeys.toolDescPromptsWrite', Icon: GlobeIcon },
   { id: 'live', actions: ['get'], descKey: 'apiKeys.toolDescLive', Icon: GlobeIcon },
   { id: 'live_write', actions: ['create', 'end', 'pairing_code'], descKey: 'apiKeys.toolDescLiveWrite', Icon: GlobeIcon },
+  { id: 'skills', actions: ['list', 'get'], descKey: 'apiKeys.toolDescSkills', Icon: SparklesIcon },
 ];
 
 interface McpAgentOption {

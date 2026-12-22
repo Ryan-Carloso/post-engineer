@@ -8,7 +8,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { z } from 'zod';
 import { PostEngineerClient } from '../client.js';
 import { createPostEngineerMcpServer } from '../index.js';
-import type { McpTransportKind } from '../tools-prompts.js';
+import type { McpTransportKind } from '../prompt-decision.js';
 
 const { fileReads, httpsRequests } = vi.hoisted(() => ({
   fileReads: [] as string[],

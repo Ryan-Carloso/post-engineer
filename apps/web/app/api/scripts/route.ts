@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { buildLegacyPromptRef } from '@/lib/contracts/prompt-ref';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
@@ -79,6 +80,15 @@ async function getHandler(request: Request): Promise<NextResponse> {
   return NextResponse.json({ success: true, scripts, truncated: rows.length > VIDEO_SCRIPT_LIST_LIMIT });
 }
 
+function promptConflict(body: { promptVersionId?: string; promptRef?: string }): NextResponse | null {
+  if (body.promptVersionId === undefined || body.promptRef === undefined) return null;
+  return apiErrorResponse(400, 'Pass promptVersionId or promptRef, not both.', {
+    route: POST_ROUTE,
+    code: ERROR_CODES.VALIDATION_FAILED,
+    field: 'promptRef',
+  });
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const authenticated = await authenticateScriptCaller(request, RATE_LIMITS.scriptWrite);
   if (!authenticated.ok) return authenticated.response;
@@ -100,6 +110,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return apiErrorResponse(404, 'Persona not found.', { route: POST_ROUTE, code: ERROR_CODES.PERSONA_NOT_FOUND, field: 'personaId' });
   }
 
+  const conflict = promptConflict(input);
+  if (conflict !== null) return conflict;
   if (input.promptVersionId !== undefined) {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,
@@ -135,6 +147,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       user_id: caller.userId,
       persona_id: input.personaId,
       prompt_version_id: input.promptVersionId ?? null,
+      prompt_ref: input.promptRef ?? (input.promptVersionId === undefined ? null : buildLegacyPromptRef(input.promptVersionId)),
       title: input.title,
       hook: input.hook,
       body: input.body,

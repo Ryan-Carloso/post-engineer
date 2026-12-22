@@ -3,6 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
+import { parsePromptRef } from '@/lib/contracts/prompt-ref';
 import { logger } from '@/lib/logger';
 import type { PostPromptFacts } from '@/lib/slot-detail';
 import { UserPromptStoreError } from '@/lib/user-prompts';
@@ -29,8 +30,24 @@ export async function currentUserPromptVersion(db: Db, promptId: string): Promis
   return { versionId: data.id, version: data.version, kind };
 }
 
-export async function readPostPromptFacts(db: SupabaseClient, versionId: string): Promise<PostPromptFacts | null> {
-  const { data, error } = await db
+const LEGACY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function readPostPromptFacts(db: SupabaseClient | (() => SupabaseClient), promptRef: string): Promise<PostPromptFacts | null> {
+  const parsed = parsePromptRef(promptRef);
+  if (parsed !== null && (parsed.kind === 'official' || parsed.kind === 'local')) {
+    return {
+      slug: parsed.slug ?? promptRef,
+      title: parsed.slug ?? promptRef,
+      version: null,
+      source: parsed.kind === 'official' ? 'official' : 'user',
+    };
+  }
+  let versionId: string | null = null;
+  if (parsed?.kind === 'legacy') versionId = parsed.legacyVersionId;
+  else if (parsed === null && LEGACY_UUID.test(promptRef)) versionId = promptRef;
+  if (versionId === null) return null;
+  const client = typeof db === 'function' ? db() : db;
+  const { data, error } = await client
     .from('prompt_versions')
     .select('slug, title, version, source, kind')
     .eq('id', versionId)

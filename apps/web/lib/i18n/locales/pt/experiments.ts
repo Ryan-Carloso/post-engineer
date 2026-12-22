@@ -30,6 +30,8 @@ export const experimentsStrings = {
     labelClear: 'Claro',
     above: 'acima da conta',
     below: 'abaixo da conta',
+    abTestsTitle: 'Testes A/B no YouTube',
+    abTestsPerVariant: 'posts por variante',
   },
   postPrompt: {
     label: 'Prompt',

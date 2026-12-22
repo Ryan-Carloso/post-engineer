@@ -669,6 +669,12 @@
                     "notNull": false
                 },
                 {
+                    "name": "prompt_ref",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
                     "name": "age_seconds",
                     "type": "bigint",
                     "default": null,
@@ -1137,6 +1143,12 @@
                 {
                     "name": "prompt_version_id",
                     "type": "uuid",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "prompt_ref",
+                    "type": "text",
                     "default": null,
                     "notNull": false
                 },
@@ -1627,6 +1639,12 @@
                 {
                     "name": "prompt_version_id",
                     "type": "uuid",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "prompt_ref",
+                    "type": "text",
                     "default": null,
                     "notNull": false
                 },

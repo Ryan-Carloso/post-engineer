@@ -1,31 +1,70 @@
-import type { PostEngineerClient } from './client.js';
-import { listPrompts } from './client-prompts.js';
+import { readLocalSkillFile } from './skill-files.js';
+import { officialSkills } from './official-skills.js';
+
+export type McpTransportKind = 'stdio' | 'http';
 
 export interface PromptDecision {
   promptVersionId?: string | undefined;
+  promptRef?: string | undefined;
   noPrompt?: boolean | undefined;
   mode?: 'asap' | 'scheduled' | undefined;
 }
 
-export async function promptDecisionFailure(client: PostEngineerClient, decision: PromptDecision): Promise<string | null> {
-  const hasPrompt = decision.promptVersionId !== undefined;
+interface ResolvedPromptInput {
+  promptVersionId?: string | undefined;
+  promptRef?: string | undefined;
+  noPrompt?: boolean | undefined;
+  mode?: 'asap' | 'scheduled' | undefined;
+}
+
+type SkillPathOutcome =
+  | { kind: 'ok'; resolved: ResolvedPromptInput }
+  | { kind: 'error'; message: string };
+
+export function resolveSkillPath(
+  args: { skillPath?: string | undefined; promptRef?: string | undefined; promptVersionId?: string | undefined; noPrompt?: boolean | undefined },
+  remote: boolean,
+): SkillPathOutcome {
+  if (args.skillPath === undefined) {
+    return {
+      kind: 'ok',
+      resolved: { promptVersionId: args.promptVersionId, promptRef: args.promptRef, noPrompt: args.noPrompt, mode: args.mode },
+    };
+  }
+  if (remote) {
+    return { kind: 'error', message: 'skillPath is only available on the local stdio server; pass promptRef instead.' };
+  }
+  if (args.promptRef !== undefined || args.promptVersionId !== undefined) {
+    return { kind: 'error', message: 'skillPath cannot be combined with promptRef or promptVersionId; send only skillPath.' };
+  }
+  try {
+    const info = readLocalSkillFile(args.skillPath);
+    const official = officialSkills().find((skill) => skill.slug === info.slug && skill.hash === info.hash);
+    return {
+      kind: 'ok',
+      resolved: { promptVersionId: undefined, promptRef: official?.promptRef ?? info.promptRef, noPrompt: args.noPrompt, mode: args.mode },
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { kind: 'error', message: `skillPath could not be read: ${message}` };
+  }
+}
+
+export function promptDecisionFailure(decision: PromptDecision): string | null {
+  const refCount = Number(decision.promptVersionId !== undefined) + Number(decision.promptRef !== undefined);
+  const hasPrompt = refCount > 0;
   const hasNoPrompt = decision.noPrompt === true;
   let reason: string | null = null;
   if (decision.mode === 'asap' && hasPrompt) {
-    reason = 'promptVersionId only applies to scheduled posts; mode asap has no prompt to record';
+    reason = 'prompt attribution only applies to scheduled posts; mode asap has no slot to measure';
+  } else if (refCount > 1) {
+    reason = 'both promptVersionId and promptRef were given; pass one attribution only';
   } else if (hasPrompt && hasNoPrompt) {
-    reason = 'both promptVersionId and noPrompt were given';
+    reason = 'both a prompt attribution and noPrompt were given';
   }
   if (reason === null) return null;
   const advice = decision.mode === 'asap' && hasPrompt
-    ? 'Remove promptVersionId (mode asap records no prompt), or switch to mode scheduled.'
-    : 'Pass promptVersionId (from prompts (action: get)) on its own, or noPrompt: true, or neither.';
-  let slugs: string;
-  try {
-    const prompts = await listPrompts(client);
-    slugs = prompts.length > 0 ? prompts.map((prompt) => prompt.slug).join(', ') : 'none listed';
-  } catch {
-    return `make an explicit prompt decision: ${reason}. ${advice} Run prompts (action: list) to see the available prompts, then prompts (action: get) with the matching slug.`;
-  }
-  return `make an explicit prompt decision: ${reason}. ${advice} Available prompts: ${slugs}. Call prompts (action: get) with the matching slug for its promptVersionId.`;
+    ? 'Remove the prompt attribution (mode asap records no prompt), or switch to mode scheduled.'
+    : 'Pass promptRef from the skill metadata (official or local), or noPrompt: true, or neither. On the local stdio server you can pass skillPath to hash a local skill directory at use time.';
+  return `make an explicit prompt decision: ${reason}. ${advice}`;
 }

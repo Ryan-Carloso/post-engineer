@@ -143,6 +143,7 @@ describe('checkPublishExistingSemantics issues', () => {
 
   it('keeps a prompt version for scheduled posts only', () => {
     expect(issuesOf(input({ promptVersionId: OTHER_ID }))).toEqual([]);
+    expect(issuesOf(input({ promptRef: 'local:test@sha256:0000000000000000000000000000000000000000000000000000000000000000' }))).toEqual([]);
     expect(
       issuesOf(input({ promptVersionId: OTHER_ID, publishing: publishing({ mode: 'asap', schedule: undefined }) })),
     ).toEqual([
@@ -150,6 +151,14 @@ describe('checkPublishExistingSemantics issues', () => {
         'promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.',
         'promptVersionId',
       ),
+    ]);
+    expect(
+      issuesOf(input({ promptRef: 'local:test@sha256:0000000000000000000000000000000000000000000000000000000000000000', publishing: publishing({ mode: 'asap', schedule: undefined }) })),
+    ).toEqual([
+      issue('promptRef only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptRef'),
+    ]);
+    expect(issuesOf(input({ promptVersionId: OTHER_ID, promptRef: 'local:test@sha256:0000000000000000000000000000000000000000000000000000000000000000' }))).toEqual([
+      issue('Pass promptVersionId or promptRef, not both.', 'promptRef'),
     ]);
   });
 

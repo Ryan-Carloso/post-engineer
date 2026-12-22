@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MetricsWindow } from '@/lib/contracts/metrics';
+import { buildLegacyPromptRef, parsePromptRef } from '@/lib/contracts/prompt-ref';
 import { COMPARISON_ROW_LIMIT } from './comparison-limits';
 import { comparePrompts, type AccountResult, type ComparedVideo, type PromptVersionFacts, type PublishGuardrail } from './prompt-comparison';
 import { comparisonPeriod, scopedFailureSources, tallyPublishFailures, withPublishGuardrails, type FailureSource } from './publish-guardrail';
@@ -25,6 +26,7 @@ interface MetricsRow {
   account_id: string;
   views: number | null;
   prompt_version_id: string | null;
+  prompt_ref: string | null;
   collected_at: string;
 }
 
@@ -33,11 +35,29 @@ interface KeptVideo {
   collectedAt: string;
 }
 
+function effectivePromptRef(row: { prompt_ref?: unknown; prompt_version_id?: unknown }): string | null {
+  if (typeof row.prompt_ref === 'string') return row.prompt_ref;
+  if (typeof row.prompt_version_id === 'string') return buildLegacyPromptRef(row.prompt_version_id);
+  return null;
+}
+
 function toVideo(row: MetricsRow): KeptVideo | null {
   if (row.views === null || typeof row.collected_at !== 'string') return null;
   return {
-    video: { provider: row.provider, accountId: row.account_id, views: row.views, promptVersionId: row.prompt_version_id },
+    video: { provider: row.provider, accountId: row.account_id, views: row.views, promptVersionId: effectivePromptRef(row) },
     collectedAt: row.collected_at,
+  };
+}
+
+function refFacts(ref: string): PromptVersionFacts | null {
+  const parsed = parsePromptRef(ref);
+  if (parsed === null || parsed.kind === 'legacy' || parsed.slug === null) return null;
+  return {
+    versionId: ref,
+    slug: parsed.slug,
+    title: parsed.slug,
+    version: null,
+    source: parsed.kind === 'official' ? 'official' : 'user',
   };
 }
 
@@ -68,7 +88,7 @@ function failureSources(data: unknown, schedules: Map<string, string> | null): F
     const row = recordOf(item);
     if (row === null || typeof row.status !== 'string' || typeof row.schedule_id !== 'string') continue;
     sources.push({
-      promptVersionId: typeof row.prompt_version_id === 'string' ? row.prompt_version_id : null,
+      promptVersionId: effectivePromptRef(row),
       status: row.status,
       outcomes: row.publish_outcomes,
       scheduleId: row.schedule_id,
@@ -98,11 +118,11 @@ async function readFailureMap(
   }
   let posts = supabase
     .from('scheduled_posts')
-    .select('prompt_version_id, status, publish_outcomes, schedule_id, slot_at')
+    .select('prompt_ref, prompt_version_id, status, publish_outcomes, schedule_id, slot_at')
     .eq('user_id', query.userId)
     .gte('slot_at', period.start)
     .lte('slot_at', period.end)
-    .not('prompt_version_id', 'is', null)
+    .not('prompt_ref', 'is', null)
     .order('slot_at', { ascending: false })
     .order('id', { ascending: true });
   if (schedules !== null) posts = posts.in('schedule_id', [...schedules.keys()]);
@@ -117,7 +137,7 @@ export async function readPromptComparison(supabase: SupabaseClient, query: Comp
   }
   let select = supabase
     .from('post_metrics')
-    .select('provider, account_id, views, prompt_version_id, collected_at')
+    .select('provider, account_id, views, prompt_version_id, prompt_ref, collected_at')
     .eq('user_id', query.userId)
     .eq('metrics_window', query.window);
   if (query.personaIds !== null) select = select.in('persona_id', query.personaIds);
@@ -133,17 +153,24 @@ export async function readPromptComparison(supabase: SupabaseClient, query: Comp
     .map(toVideo)
     .filter((item): item is KeptVideo => item !== null);
   const videos = kept.map((item) => item.video);
-  const versionIds = [...new Set(videos.map((video) => video.promptVersionId).filter((id): id is string => id !== null))];
-  let versions: PromptVersionFacts[] = [];
-  if (versionIds.length > 0) {
+  const refs = [...new Set(videos.map((video) => video.promptVersionId).filter((id): id is string => id !== null))];
+  const legacyIds = refs.flatMap((ref) => {
+    const parsed = parsePromptRef(ref);
+    return parsed?.kind === 'legacy' && parsed.legacyVersionId !== null ? [parsed.legacyVersionId] : [];
+  });
+  const versions: PromptVersionFacts[] = refs.flatMap((ref) => {
+    const facts = refFacts(ref);
+    return facts === null ? [] : [facts];
+  });
+  if (legacyIds.length > 0) {
     const { data, error: versionsError } = await supabase
       .from('prompt_versions')
       .select('id, slug, title, version, source')
-      .in('id', versionIds);
+      .in('id', legacyIds);
     if (versionsError !== null) return { ok: false, cause: versionsError };
-    versions = (data ?? []).flatMap((row: { id: string; slug: string; title: string; version: number; source: string }) =>
-      isSource(row.source) ? [{ versionId: row.id, slug: row.slug, title: row.title, version: row.version, source: row.source }] : [],
-    );
+    versions.push(...(data ?? []).flatMap((row: { id: string; slug: string; title: string; version: number; source: string }) =>
+      isSource(row.source) ? [{ versionId: buildLegacyPromptRef(row.id), slug: row.slug, title: row.title, version: row.version, source: row.source }] : [],
+    ));
   }
   const accounts = comparePrompts(videos, versions);
   const period = comparisonPeriod(kept.map((item) => item.collectedAt), query.window);

@@ -119,6 +119,7 @@ async function promptVersionError(
   userId: string,
   auth: Parameters<typeof checkPromptVersion>[1]['auth'],
 ): Promise<NextResponse | null> {
+  if (input.promptRef !== undefined) return null;
   if (input.promptVersionId === undefined) return null;
   const version = await checkPromptVersion(supabase, {
     versionId: input.promptVersionId,

@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 vi.mock('server-only', () => ({}));
 
-import { currentUserPromptVersion } from '@/lib/prompt-versions';
+import { currentUserPromptVersion, readPostPromptFacts } from '@/lib/prompt-versions';
 import { UserPromptStoreError } from '@/lib/user-prompts';
 
 const VERSION = '7b0e6c1e-0000-4000-8000-000000000001';
@@ -48,5 +48,42 @@ describe('currentUserPromptVersion', () => {
   it('throws a store error on a read failure and when the prompt has no version', async () => {
     await expect(currentUserPromptVersion(tableDb({ data: null, error: { message: 'down' } }).client, 'p')).rejects.toBeInstanceOf(UserPromptStoreError);
     await expect(currentUserPromptVersion(tableDb({ data: null, error: null }).client, 'p')).rejects.toBeInstanceOf(UserPromptStoreError);
+  });
+});
+
+describe('readPostPromptFacts', () => {
+  it('resolves official and local promptRef values without a database lookup', async () => {
+    const db = tableDb({ data: null, error: null });
+    const hash = 'a'.repeat(64);
+    expect(await readPostPromptFacts(db.client, `official:post-engineer-publish@sha256:${hash}`)).toEqual({
+      slug: 'post-engineer-publish',
+      title: 'post-engineer-publish',
+      version: null,
+      source: 'official',
+    });
+    expect(await readPostPromptFacts(db.client, `local:my-skill@sha256:${hash}`)).toEqual({
+      slug: 'my-skill',
+      title: 'my-skill',
+      version: null,
+      source: 'user',
+    });
+    expect(db.calls).toEqual([]);
+  });
+
+  it('reads legacy refs and raw UUIDs from prompt_versions', async () => {
+    const db = tableDb({ data: { slug: 'calm', title: 'Calm', version: 3, source: 'user', kind: 'script' }, error: null });
+    expect(await readPostPromptFacts(db.client, `legacy:${VERSION}`)).toEqual({ slug: 'calm', title: 'Calm', version: 3, source: 'user' });
+    expect(db.calls).toEqual([
+      ['from', 'prompt_versions'],
+      ['select', 'slug, title, version, source, kind'],
+      ['eq', 'id', VERSION],
+    ]);
+  });
+
+  it('returns null for malformed refs and looks up nothing', async () => {
+    const db = tableDb({ data: null, error: null });
+    expect(await readPostPromptFacts(db.client, 'local:my-skill@0123456789abcdef')).toBeNull();
+    expect(await readPostPromptFacts(db.client, 'not-a-ref')).toBeNull();
+    expect(db.calls).toEqual([]);
   });
 });

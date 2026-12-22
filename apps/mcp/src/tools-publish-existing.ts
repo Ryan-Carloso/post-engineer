@@ -17,7 +17,7 @@ import { boundAccounts } from './bound-accounts.js';
 import { PublishExistingSchema, type PublishExistingArgs } from './publish-existing-shape.js';
 import { createRefResolvers } from './refs.js';
 import { publishWarningSuffix } from './publish-warnings.js';
-import { promptDecisionFailure } from './prompt-decision.js';
+import { promptDecisionFailure, resolveSkillPath } from './prompt-decision.js';
 import { type McpToolResponse } from './tools-call.js';
 import { uploadBytes } from './signed-upload.js';
 
@@ -209,7 +209,9 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
   }
   const input = parsed.data;
   const idempotencyKey = input.idempotencyKey ?? randomUUID();
-  const decisionFailure = await promptDecisionFailure(client, input);
+  const resolvedPrompt = resolveSkillPath(input, false);
+  if (resolvedPrompt.kind === 'error') return failure(resolvedPrompt.message);
+  const decisionFailure = promptDecisionFailure(resolvedPrompt.resolved);
   if (decisionFailure !== null) return failure(decisionFailure);
   try {
     const targets = await resolveTargets(client, input);
@@ -235,6 +237,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
       scheduleMode: input.scheduleMode,
       boardId: input.boardId,
       promptVersionId: input.promptVersionId,
+      promptRef: resolvedPrompt.resolved.promptRef,
       thumbnailUploadId: input.thumbnailUploadId,
       scriptId: input.scriptId,
       experimentAssignmentId: input.experimentAssignmentId,

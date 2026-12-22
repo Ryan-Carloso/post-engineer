@@ -13,6 +13,7 @@ import type { PromptComparisonResponse } from '@/lib/contracts/experiments';
 import { METRICS_WINDOWS, type MetricsWindow } from '@/lib/contracts/metrics';
 import { COMPARISON_ROW_LIMIT } from '@/lib/experiments/comparison-limits';
 import { usePromptComparisonQuery } from '@/lib/experiments/comparison-query';
+import { useExperimentTestsQuery } from '@/lib/experiments/tests-query';
 import { MIN_COMPARED_VIDEOS, RECOMMENDED_VIDEOS_PER_PROMPT, sampleSizeTone, type SampleSizeTone } from '@/lib/experiments/prompt-comparison';
 import { PromptViewsPlot } from './experiments-dot-plot';
 import type { TranslationKey } from '@/lib/i18n';
@@ -54,6 +55,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
   const { t, locale } = useI18n();
   const [window, setWindow] = useState<MetricsWindow>('7d');
   const query = usePromptComparisonQuery(window, personaId);
+  const testsQuery = useExperimentTestsQuery(personaId);
   const accountsQuery = useSocialAccountsQuery();
   const accountLabels = useMemo(
     () => new Map((accountsQuery.data?.accounts ?? []).map(accountOption).map((account) => [account.id, account.label])),
@@ -118,6 +120,31 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
             />
           ))}
         </>
+      )}
+      {testsQuery.data !== undefined && testsQuery.data.length > 0 && (
+        <Card as="section" padding="lg" className="flex flex-col gap-3" data-testid="experiment-tests">
+          <h2 className="text-sm font-semibold text-ink">{t('experiments.abTestsTitle')}</h2>
+          <ul className="flex flex-col divide-y divide-hairline">
+            {testsQuery.data.map((test) => (
+              <li key={test.id} className="flex flex-wrap items-start justify-between gap-2 py-3" data-testid={`experiment-test-${test.id}`}>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink">
+                    {`${test.variable} · ${test.variantA.name} vs ${test.variantB.name}`}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-text">{test.hypothesis}</p>
+                  <p className="mt-1 text-xs text-muted-text">
+                    {`${test.status} · ${test.targetPerVariant} ${t('experiments.abTestsPerVariant')}`}
+                  </p>
+                </div>
+                {test.result !== null && (
+                  <Badge variant={test.result.label === 'clear' ? 'success' : test.result.label === 'indicative' ? 'warning' : 'muted'}>
+                    {t(LABEL_KEYS[test.result.label])}
+                  </Badge>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </div>
   );

@@ -63,7 +63,7 @@ describe('readPromptComparison', () => {
     expect(outcome.value.truncated).toBe(false);
     expect(outcome.value.accounts[0]?.videos).toBe(2);
     expect(outcome.value.accounts[0]?.prompts[0]).toMatchObject({
-      versionId: A,
+      versionId: `legacy:${A}`,
       title: 'Calm hook',
       version: 2,
       videos: 1,
@@ -72,7 +72,7 @@ describe('readPromptComparison', () => {
     });
     expect(outcome.value.accounts[0]?.prompts[1]).toMatchObject({ versionId: null, views: [50] });
     expect(db.calls.filter((call) => call.table === 'post_metrics').map((call) => [call.method, ...call.args])).toEqual([
-      ['select', 'provider, account_id, views, prompt_version_id, collected_at'],
+      ['select', 'provider, account_id, views, prompt_version_id, prompt_ref, collected_at'],
       ['eq', 'user_id', 'user-1'],
       ['eq', 'metrics_window', '28d'],
       ['order', 'collected_at', { ascending: false }],
@@ -116,7 +116,7 @@ describe('readPromptComparison', () => {
       prompt_versions: { data: [{ id: A, slug: 's', title: 'T', version: 1, source: 'legacy' }], error: null },
     });
     const outcome = await readPromptComparison(db.client, { userId: 'user-1', window: '7d', personaIds: null });
-    expect(outcome.ok && outcome.value.accounts[0]?.prompts[0]).toMatchObject({ versionId: A, title: null });
+    expect(outcome.ok && outcome.value.accounts[0]?.prompts[0]).toMatchObject({ versionId: `legacy:${A}`, title: null });
   });
 
   it('counts publish failures of the same period and leaves another persona out of a scoped key', async () => {

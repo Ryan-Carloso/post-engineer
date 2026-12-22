@@ -1,15 +1,12 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { PostEngineerClient } from '../client.js';
 import { getPromptComparison } from '../client-experiments.js';
-import { getPrompt, listPrompts } from '../client-prompts.js';
 import { getPost, getPostMetrics, getYouTubeRetentionCurve } from '../client-posts.js';
 import { createVideoUpload, completeVideoUpload, publishUploadedVideo } from '../client-publish-uploaded.js';
 import { publishVideoDirect } from '../client-publish-file.js';
 import { getPersonaPublishingAccounts } from '../client-publishing-accounts.js';
 
 type ComparisonResult = Awaited<ReturnType<typeof getPromptComparison>>;
-type ListPromptsResult = Awaited<ReturnType<typeof listPrompts>>;
-type GetPromptResult = Awaited<ReturnType<typeof getPrompt>>;
 type GetPostResult = Awaited<ReturnType<typeof getPost>>;
 type PostMetricsResult = Awaited<ReturnType<typeof getPostMetrics>>;
 type RetentionCurveResult = Awaited<ReturnType<typeof getYouTubeRetentionCurve>>;
@@ -43,17 +40,6 @@ describe('contracts typecheck', () => {
     expect(typeof run).toBe('function');
     expect(typeof read).toBe('function');
     expect(vi.mocked(client.request)).not.toHaveBeenCalled();
-  });
-
-  it('rejects unknown prompt fields at compile time', () => {
-    const list = (result: ListPromptsResult): unknown => {
-      return expectTypeOf(result[0]).exclude<undefined>().not.toHaveProperty('name');
-    };
-    const detail = (result: GetPromptResult): unknown => {
-      return expectTypeOf(result).exclude<undefined>().not.toHaveProperty('text');
-    };
-    expect(typeof list).toBe('function');
-    expect(typeof detail).toBe('function');
   });
 
   it('rejects unknown metrics fields at compile time', () => {

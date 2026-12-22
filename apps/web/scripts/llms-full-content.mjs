@@ -19,8 +19,7 @@ export const TOOL_DESCRIPTIONS = [
   ['experiments', 'Compare your prompts inside each publishing account: per account, each prompt version with its results. Also lists the A/B tests of a persona with their results.'],
   ['experiments_write', 'Run A/B tests of a persona on one YouTube account: queue a test of one variable (hook, thumbnail or title), ask which variant the next post gets, or stop a test.'],
   ['publish_video', 'Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time.'],
-  ['prompts', 'The prompt library, read-only: list prompts (optionally filtered by kind: script, video, image or general) and read one by slug, read their version history, and see which personas use one.'],
-  ['prompts_write', 'Write your own prompts: create (with a kind: script, video, image or general), update, delete and restore versions, and link a prompt to personas. A public prompt never shows who uses it.'],
+  ['skills', 'Read the official Post Engineer skills bundled with the server: list their slugs, versions and promptRefs, or get one skill in full to follow it and attribute the post or script.'],
   ['live', 'Your live multistream session, read-only: destination status, links and errors. Stream keys are never returned.'],
   ['live_write', 'Go live on YouTube, Facebook, Rumble and Kick at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result.'],
 ];

@@ -67,11 +67,17 @@ describe('remote (http) tool surface', () => {
     }
   });
 
-  it('exposes no local-path field on http schemas and keeps avatarPath on stdio', async () => {
+  it('exposes no local-path field on http schemas and keeps local path fields on stdio', async () => {
     const http = new Map((await listTools('http')).map((t) => [t.name, t.inputSchema.properties ?? {}]));
     const stdio = new Map((await listTools('stdio')).map((t) => [t.name, t.inputSchema.properties ?? {}]));
     expect(http.get('personas_write')).not.toHaveProperty('avatarPath');
     expect(stdio.get('personas_write')).toHaveProperty('avatarPath');
+    expect(http.get('publish_video')).not.toHaveProperty('skillPath');
+    expect(stdio.get('publish_video')).toHaveProperty('skillPath');
+    expect(http.get('scripts_write')).not.toHaveProperty('skillPath');
+    expect(stdio.get('scripts_write')).toHaveProperty('skillPath');
+    expect(http.get('publish_video')).toHaveProperty('promptRef');
+    expect(http.get('scripts_write')).toHaveProperty('promptRef');
   });
 
   it('registers no generation, voice, billing or media-check tool', async () => {

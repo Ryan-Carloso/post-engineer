@@ -8,6 +8,7 @@ import { logger } from './logger';
 import { postUrlFor } from './post-url';
 import { scrubSecretValues } from './scrub-error-text';
 import { readPostPromptFacts } from './prompt-versions';
+import { buildLegacyPromptRef } from '@/lib/contracts/prompt-ref';
 import type { PostDailyMetric, PostMetricsWindow, PostPromptFacts, PostScriptFacts, SlotMedia } from './slot-detail';
 import { createSupabaseServiceClient } from './supabase/service';
 import { resolveCustomThumbnailUrl, resolveSlotMedia } from './post-detail-media';
@@ -136,6 +137,11 @@ async function readThumbnailTags(supabase: SupabaseClient, slotId: string): Prom
   }
 }
 
+function slotPromptRef(row: { prompt_ref?: unknown; prompt_version_id?: unknown }): string | null {
+  if (typeof row.prompt_ref === 'string') return row.prompt_ref;
+  return typeof row.prompt_version_id === 'string' ? buildLegacyPromptRef(row.prompt_version_id) : null;
+}
+
 function retryScheduleForRow(row: { status: string; publish_outcomes: unknown; publish_not_before: string | null }, now: Date) {
   return retryScheduleFromOutcomes(row.publish_outcomes, now, row.status === 'publishing' ? row.publish_not_before : undefined);
 }
@@ -148,7 +154,7 @@ export async function getSlotPost(
 ): Promise<SlotPostDetail | null> {
   const { data: slot, error: slotError } = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at')
+    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, prompt_ref, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at')
     .eq('id', slotId)
     .eq('user_id', userId)
     .single();
@@ -168,6 +174,7 @@ export async function getSlotPost(
     publish_outcomes: unknown;
     publish_not_before: string | null;
     prompt_version_id: string | null;
+    prompt_ref: string | null;
     media_kind: string | null;
     media_ref: string | null;
     media_content_type: string | null;
@@ -190,7 +197,7 @@ export async function getSlotPost(
   if (!scheduleRow) return null;
   if (!inPersonaScope(personaScope, scheduleRow.persona_id)) return null;
 
-  const promptVersionId = row.prompt_version_id ?? null;
+  const promptRef = slotPromptRef(row);
   let thumbnailPromise: Promise<string | null> = Promise.resolve(null);
   if ((scheduleRow.providers ?? []).includes('youtube')) {
     const thumbnailClient = row.thumbnail_upload_id === null || row.thumbnail_upload_id === undefined
@@ -202,9 +209,9 @@ export async function getSlotPost(
     scheduleRow.persona_id === null
       ? Promise.resolve(null)
       : readPersona(supabase, scheduleRow.persona_id),
-    promptVersionId === null
+    promptRef === null
       ? Promise.resolve(null)
-      : readPostPromptFacts(createSupabaseServiceClient(), promptVersionId),
+      : readPostPromptFacts(() => createSupabaseServiceClient(), promptRef),
     readScript(supabase, row, userId, personaScope),
     row.status === 'published'
       ? readPostMetrics(supabase, row.id, userId, personaScope, scheduleRow.persona_id, row.published_at)

@@ -64,7 +64,6 @@ const ARGS = {
   title: 'T',
   description: 'D',
   firstComment: 'First!',
-  mode: 'scheduled' as const,
   publishAt: '2026-12-20T20:00:00',
   timezone: 'UTC',
   noPrompt: true,

@@ -633,6 +633,7 @@ export interface Database {
         analytics_end_date: string | null;
         analytics_status: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id: string | null;
+        prompt_ref: string | null;
         age_seconds: number | null;
         };
         Insert: {
@@ -658,6 +659,7 @@ export interface Database {
         analytics_end_date?: string | null;
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
+        prompt_ref?: string | null;
         age_seconds?: number | null;
         };
         Update: {
@@ -683,6 +685,7 @@ export interface Database {
         analytics_end_date?: string | null;
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
+        prompt_ref?: string | null;
         age_seconds?: number | null;
         };
         Relationships: [];
@@ -969,6 +972,7 @@ export interface Database {
         media_content_type: string | null;
         media_claimed_at: string | null;
         prompt_version_id: string | null;
+        prompt_ref: string | null;
         first_comment: string | null;
         youtube_tags: string[] | null;
         youtube_privacy: 'public' | 'private' | 'unlisted' | null;
@@ -1005,6 +1009,7 @@ export interface Database {
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
+        prompt_ref?: string | null;
         first_comment?: string | null;
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
@@ -1041,6 +1046,7 @@ export interface Database {
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
+        prompt_ref?: string | null;
         first_comment?: string | null;
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
@@ -1419,6 +1425,7 @@ export interface Database {
         user_id: string;
         persona_id: string;
         prompt_version_id: string | null;
+        prompt_ref: string | null;
         title: string;
         hook: string;
         body: string;
@@ -1437,6 +1444,7 @@ export interface Database {
         user_id: string;
         persona_id: string;
         prompt_version_id?: string | null;
+        prompt_ref?: string | null;
         title: string;
         hook: string;
         body: string;
@@ -1455,6 +1463,7 @@ export interface Database {
         user_id?: string;
         persona_id?: string;
         prompt_version_id?: string | null;
+        prompt_ref?: string | null;
         title?: string;
         hook?: string;
         body?: string;
