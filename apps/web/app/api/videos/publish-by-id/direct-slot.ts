@@ -168,6 +168,7 @@ async function insertSlot(
     youtubeTags: input.provider === 'youtube' ? input.tags : undefined,
     youtubePrivacy: input.provider === 'youtube' ? input.privacyStatus : undefined,
     thumbnailUploadId: undefined,
+    scheduleMode: 'native',
   });
   const { data, error } = await deps.supabase
     .from('scheduled_posts')

@@ -31,7 +31,7 @@ export interface NativePlan {
 export function nativePlanOf(slot: PublishSlot, provider: string, now: Date): NativePlan | null {
   const slotAt = slotAtOf(slot);
   if (slotAt === null || !isNativeNetwork(provider)) return null;
-  if (planNative({ provider, mediaKind: slot.mediaKind, slotAt, now, privacy: slot.youtubePrivacy ?? null }) !== 'native') return null;
+  if (planNative({ provider, mediaKind: slot.mediaKind, slotAt, now, privacy: slot.youtubePrivacy ?? null, scheduleMode: slot.scheduleMode ?? null }) !== 'native') return null;
   return { network: provider, publishAt: slotAt };
 }
 

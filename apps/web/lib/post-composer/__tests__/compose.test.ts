@@ -85,7 +85,14 @@ describe('post-composer compose', () => {
     expect(result.plan.schedule).toEqual({
       publishAt: '2026-12-02T20:00',
       timezone: 'Europe/Lisbon',
+      scheduleMode: 'native',
     });
+  });
+
+  it('carries site delivery into the scheduled plan', () => {
+    const result = build({ mode: 'scheduled', publishAt: '2026-12-02T20:00', scheduleMode: 'site' });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.plan.schedule?.scheduleMode).toBe('site');
   });
 
   it('rejects a publish time outside the 3h-30d window', () => {

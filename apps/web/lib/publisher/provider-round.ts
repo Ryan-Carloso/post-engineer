@@ -236,7 +236,7 @@ function youtubeRetrySchedule(
 ): { target: NativeUploadTarget | undefined; publishedLate: boolean } {
   const retry = started.some((item) => attemptsOf(item) > 1);
   const slotAt = slotAtOf(slot);
-  if (!retry || slotAt === null || !youtubeVideo(slot)) {
+  if (!retry || slotAt === null || !youtubeVideo(slot) || slot.scheduleMode === 'site') {
     return { target: nativeTargetFor(slot, nativePlan), publishedLate: false };
   }
   if (slotAt.getTime() <= now.getTime()) return { target: undefined, publishedLate: true };

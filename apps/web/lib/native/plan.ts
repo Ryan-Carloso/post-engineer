@@ -1,3 +1,4 @@
+import type { ScheduleMode } from '@/lib/contracts/schedule';
 import { FANVUE_SCHEDULE_MIN_LEAD_MS } from '@/lib/native/fanvue';
 import {
   fanvueNativeWindow,
@@ -17,6 +18,7 @@ export interface PlanNativeInput {
   slotAt: Date;
   now: Date;
   privacy?: string | null;
+  scheduleMode?: ScheduleMode | null;
 }
 
 function isVideoKind(mediaKind: string | null): boolean {
@@ -37,6 +39,7 @@ function tooLate(slotAt: Date, now: Date): boolean {
 }
 
 export function planNative(input: PlanNativeInput): NativeWindow {
+  if (input.scheduleMode === 'site') return 'alarm';
   if (!isNativeNetwork(input.provider)) return 'alarm';
   if (tooLate(input.slotAt, input.now)) return 'alarm';
   const publishAt = input.slotAt.toISOString();

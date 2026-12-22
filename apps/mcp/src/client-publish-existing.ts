@@ -102,7 +102,7 @@ export async function publishExisting(
   const providers = Object.keys(input.accounts);
   const publishing: Record<string, unknown> = { mode: input.mode, providers, accounts: input.accounts };
   if (input.mode === 'scheduled') {
-    publishing.schedule = { publishAt: input.publishAt, timezone: input.timezone };
+    publishing.schedule = { publishAt: input.publishAt, timezone: input.timezone, ...(input.scheduleMode === undefined ? {} : { scheduleMode: input.scheduleMode }) };
   }
   if (input.boardId !== undefined) publishing.pinterestBoardId = input.boardId;
   const body: Record<string, unknown> = {

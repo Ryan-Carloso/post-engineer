@@ -66,6 +66,12 @@ describe('seedSlotOutcomes', () => {
     expect(isSeededOutcome(result.placeholders[0] as AccountOutcome)).toBe(true);
   });
 
+  it('does not wake a site-held YouTube post for an early upload', () => {
+    const result = seed([YOUTUBE], { scheduleMode: 'site' });
+    expect(result.placeholders).toEqual([placeholder('youtube', 'yt-1')]);
+    expect(result.placeholders[0]).not.toHaveProperty('nextEventAt');
+  });
+
   it('writes a pending outcome for the alarm account of a mixed post too', () => {
     const result = seed([YOUTUBE, INSTAGRAM]);
 

@@ -112,6 +112,59 @@ describe('parsePublishExistingBody', () => {
   });
 });
 
+describe('scheduleMode', () => {
+  function checked(body: Record<string, unknown>) {
+    const parsed = parsePublishExistingBody(body);
+    if (!parsed.ok) return parsed;
+    return checkPublishExistingSemantics(parsed.value);
+  }
+
+  it('defaults a scheduled post to native delivery', () => {
+    const result = checked(scheduledBody());
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.publishing.schedule?.scheduleMode).toBe('native');
+  });
+
+  it('accepts site delivery for a native network', () => {
+    const result = checked(scheduledBody({
+      publishing: {
+        mode: 'scheduled',
+        providers: ['youtube'],
+        accounts: { youtube: ['UC1'] },
+        schedule: { publishAt: '2026-11-20T18:00:00Z', timezone: 'UTC', scheduleMode: 'site' },
+      },
+    }));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.publishing.schedule?.scheduleMode).toBe('site');
+  });
+
+  it('rejects site delivery when no selected network schedules natively', () => {
+    const result = checked(scheduledBody({
+      publishing: {
+        mode: 'scheduled',
+        providers: ['instagram'],
+        accounts: { instagram: ['ig-1'] },
+        schedule: { publishAt: '2026-11-20T18:00:00Z', timezone: 'UTC', scheduleMode: 'site' },
+      },
+      firstComment: undefined,
+    }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.issues).toContainEqual(expect.objectContaining({ field: 'publishing.schedule.scheduleMode' }));
+  });
+
+  it('rejects an unknown scheduleMode', () => {
+    const result = checked(scheduledBody({
+      publishing: {
+        mode: 'scheduled',
+        providers: ['youtube'],
+        accounts: { youtube: ['UC1'] },
+        schedule: { publishAt: '2026-11-20T18:00:00Z', timezone: 'UTC', scheduleMode: 'later' },
+      },
+    }));
+    expect(result.ok).toBe(false);
+  });
+});
+
 describe('checkPublishExistingSemantics', () => {
   it('accepts a valid upload ASAP body', () => {
     const parsed = parsePublishExistingBody(ASAP_BODY);

@@ -10,6 +10,14 @@ import {
 } from './posts.js';
 import { SLOT_STATUSES } from './slot-lifecycle.js';
 
+export const SCHEDULE_MODES = ['native', 'site'] as const;
+export type ScheduleMode = (typeof SCHEDULE_MODES)[number];
+export const ScheduleModeSchema = z.enum(SCHEDULE_MODES);
+
+export function isScheduleMode(value: unknown): value is ScheduleMode {
+  return typeof value === 'string' && (SCHEDULE_MODES as readonly string[]).includes(value);
+}
+
 export const ScheduleRowSchema = z.object({
   id: z.string(),
   persona_id: z.string().nullable(),

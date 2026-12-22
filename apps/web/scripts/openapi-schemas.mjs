@@ -253,6 +253,11 @@ export const operationSchemas = {
                   description: 'The one moment to publish (3h-30d ahead): with an offset, or wall-clock in timezone.',
                 },
                 timezone: str,
+                scheduleMode: {
+                  type: 'string',
+                  enum: ['native', 'site'],
+                  description: "Networks with native scheduling (youtube, facebook, fanvue) only. 'native' (default) uploads to the network now and lets it publish at publishAt; 'site' holds the post here and uploads at publishAt, so batch-scheduling many posts does not hit the network upload limit on creation day. 400 when no selected network schedules natively.",
+                },
               },
               ['publishAt', 'timezone'],
             ),

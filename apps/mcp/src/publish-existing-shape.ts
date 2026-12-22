@@ -56,6 +56,10 @@ export const PublishExistingShape = {
     .optional()
     .describe("mode scheduled: when to publish, 3h-30d ahead. Wall-clock in timezone (e.g. \"2026-12-01T20:00:00\"), or with an offset."),
   timezone: z.string().min(1).default('UTC').describe('IANA timezone for a publishAt without an offset. Defaults to UTC.'),
+  scheduleMode: z
+    .enum(['native', 'site'])
+    .optional()
+    .describe("mode scheduled only, for networks with native scheduling (youtube, facebook, fanvue). 'native' (default) uploads to the network now and lets it publish at publishAt; 'site' holds the post here and uploads at publishAt, so batch-scheduling many posts does not hit the network upload limit on creation day. Rejected when no selected network schedules natively."),
   tags: PublishVideoDirectShape.tags.describe('YouTube only: required with mode asap (scheduled derives them from the title).'),
   privacyStatus: PublishVideoDirectShape.privacyStatus.describe('YouTube only: required with mode asap.'),
   boardId: PublishVideoDirectShape.boardId,
@@ -119,6 +123,9 @@ export const PublishExistingSchema = z.object(PublishExistingShape).strict().sup
   }
   if (value.mode === 'scheduled' && value.publishAt === undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['publishAt'], message: 'publishAt is required when mode is scheduled.' });
+  }
+  if (value.mode === 'asap' && value.scheduleMode !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['scheduleMode'], message: "scheduleMode must not be set when mode is asap: asap publishes now. Use mode 'scheduled' with scheduleMode 'site' to hold the post here until publishAt." });
   }
   if (value.mode === 'asap' && value.publishAt !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['publishAt'], message: "publishAt must not be set when mode is asap: asap publishes now. Use mode 'scheduled' to publish later." });

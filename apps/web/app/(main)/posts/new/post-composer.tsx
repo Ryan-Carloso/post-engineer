@@ -443,6 +443,8 @@ export function PostComposer() {
             />
             <WhenField
               mode={draft.mode}
+              scheduleMode={draft.scheduleMode}
+              showScheduleMode={providers.some((provider) => provider === 'youtube' || provider === 'facebook' || provider === 'fanvue')}
               publishAt={draft.publishAt}
               timezone={draft.timezone}
               min={bounds.min}
@@ -453,6 +455,7 @@ export function PostComposer() {
               timezones={timezones}
               disabled={busy}
               onModeChange={(mode) => changeDraft({ mode })}
+              onScheduleModeChange={(scheduleMode) => changeDraft({ scheduleMode })}
               onPublishAtChange={(publishAt) => {
                 setPublishAtTouched(true);
                 changeDraft({ publishAt });

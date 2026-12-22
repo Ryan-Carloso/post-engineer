@@ -15,6 +15,7 @@ describe('buildSlotRows', () => {
       youtubeTags: undefined,
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
+      scheduleMode: 'native',
     });
     expect(rows).toEqual([
       {
@@ -31,6 +32,7 @@ describe('buildSlotRows', () => {
         thumbnail_upload_id: null,
         script_id: null,
         experiment_assignment_id: null,
+        schedule_mode: 'native',
       },
     ]);
   });
@@ -47,6 +49,7 @@ describe('buildSlotRows', () => {
       youtubeTags: undefined,
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
+      scheduleMode: 'native',
     });
     expect(rows.map((row) => row.prompt_version_id)).toEqual(['version-1', 'version-1']);
   });
@@ -62,6 +65,7 @@ describe('buildSlotRows', () => {
       youtubeTags: undefined,
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
+      scheduleMode: 'native',
     });
     expect(rows.map((row) => row.first_comment)).toEqual(['Link in bio', 'Link in bio']);
   });
@@ -77,6 +81,7 @@ describe('buildSlotRows', () => {
       youtubeTags: ['porto', 'walks'],
       youtubePrivacy: 'unlisted',
       thumbnailUploadId: undefined,
+      scheduleMode: 'native',
     });
     expect(rows[0]).toMatchObject({ youtube_tags: ['porto', 'walks'], youtube_privacy: 'unlisted' });
   });
@@ -92,6 +97,7 @@ describe('buildSlotRows', () => {
       youtubeTags: [],
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
+      scheduleMode: 'native',
     });
     expect(rows[0]).toMatchObject({ youtube_tags: null, youtube_privacy: null });
   });
@@ -107,6 +113,7 @@ describe('buildSlotRows', () => {
       youtubeTags: undefined,
       youtubePrivacy: undefined,
       thumbnailUploadId: '33333333-3333-4333-8333-333333333333',
+      scheduleMode: 'native',
     });
     expect(rows[0]).toMatchObject({ thumbnail_upload_id: '33333333-3333-4333-8333-333333333333' });
   });
@@ -123,6 +130,7 @@ describe('buildSlotRows', () => {
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
       scriptId: '44444444-4444-4444-8444-444444444444',
+      scheduleMode: 'native',
     });
     expect(rows[0]).toMatchObject({ script_id: '44444444-4444-4444-8444-444444444444' });
     const without = buildSlotRows({
@@ -135,6 +143,7 @@ describe('buildSlotRows', () => {
       youtubeTags: undefined,
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
+      scheduleMode: 'native',
     });
     expect(without[0]).toMatchObject({ script_id: null });
   });
@@ -151,6 +160,7 @@ describe('buildSlotRows', () => {
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
       experimentAssignmentId: '55555555-5555-4555-8555-555555555555',
+      scheduleMode: 'native',
     });
     expect(rows[0]).toMatchObject({ experiment_assignment_id: '55555555-5555-4555-8555-555555555555' });
   });
@@ -167,6 +177,7 @@ describe('buildSlotRows', () => {
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
       experimentAssignmentId: '55555555-5555-4555-8555-555555555555',
+      scheduleMode: 'native',
     });
     expect(rows.map((row) => row.experiment_assignment_id)).toEqual([
       '55555555-5555-4555-8555-555555555555',
