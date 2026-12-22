@@ -46,3 +46,9 @@ Translations live language-first in `apps/web/lib/i18n/locales/{en,pt}/<feature>
 ## GitHub attachments
 
 Never commit issue/PR images to a git branch. Attach them with `gh issue create|edit --attach <file>` or `gh pr create|edit --attach <file>` so they live as GitHub user-attachments. Versioned documentation images belong in `main` with the docs they illustrate. `ui-diff-assets` is the one tool-owned exception.
+
+## Partial writes and drafts (2026-12-22, PR #1188 review)
+- A multi-store write (R2 object + version row + DB pointer) compensates on any step failure: restore the previous current object, delete the new version object/row, then rethrow — current document, version row and pointer never disagree, or every later save conflicts forever on the same next version.
+- A history/audit write after the main row commits is best-effort: catch, log with a fixed message, continue (cleanup included) — never 500 a committed write, or a client retry duplicates it.
+- An authorization guard that cannot compute its diff (unparseable stored document) fails closed with the refusal error, never returns "not blocked".
+- An editor holding a local draft is never keyed on query `dataUpdatedAt`: optimistic cache writes and error restores bump it and remount the editor, discarding the draft on a failed save. Remount only on explicit reload/conflict/persona change. Rollback/restore actions are disabled while a related draft is dirty.

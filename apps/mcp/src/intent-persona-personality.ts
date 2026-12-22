@@ -13,14 +13,22 @@ import { personaRefShape, withPersona } from './refs.js';
 import { READ_ONLY_LOCAL, DESTRUCTIVE_LOCAL, titled } from './tool-annotations.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
+const withinByteCap = (value: string): boolean =>
+  new TextEncoder().encode(value).length <= PERSONALITY_MARKDOWN_MAX_BYTES;
+const byteCapMessage = { message: `at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes` };
+
 const MarkdownField = z
   .string()
-  .refine((value) => new TextEncoder().encode(value).length <= PERSONALITY_MARKDOWN_MAX_BYTES, {
-    message: `at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes`,
-  })
+  .refine(withinByteCap, byteCapMessage)
   .describe(
     `Personality markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes: "# Personality", ## sections (Summary, Backstory, Audience, Tone, Values, Catchphrases, Avoid, Pillars, Example hooks, Notes); lists use "- item" bullets. Title-only clears.`,
   );
+
+const ProposedMarkdownField = z
+  .string()
+  .min(1, 'a proposal cannot clear the whole personality')
+  .refine(withinByteCap, byteCapMessage)
+  .describe(`Full proposed markdown, at most ${PERSONALITY_MARKDOWN_MAX_BYTES} bytes; cannot be title-only.`);
 
 const PERSONALITY_READ_SPECS = {
   get: personaRefShape({}),
@@ -37,7 +45,7 @@ const PERSONALITY_WRITE_SPECS = {
   }),
   propose: personaRefShape({
     experimentId: z.string().uuid().describe('A clear finished test of this persona.'),
-    markdown: MarkdownField,
+    markdown: ProposedMarkdownField,
   }),
 };
 

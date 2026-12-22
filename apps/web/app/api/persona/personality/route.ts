@@ -70,7 +70,7 @@ async function machineCoreChangeBlock(
   const current = await loadPersonaPersonality(supabase, auth.userId, personaId);
   if (current === null) return personaNotFound(PUT_ROUTE);
   const currentParsed = parsePersonaPersonalityMarkdown(current.markdown);
-  if (!currentParsed.ok) return null;
+  if (!currentParsed.ok) return coreChangesError(PUT_ROUTE);
   const changed = diffPersonaPersonalityFields(currentParsed.value, next);
   if (changed.some((item) => PERSONA_PERSONALITY_FIELD_LAYERS[item.field] === 'core')) return coreChangesError(PUT_ROUTE);
   return null;

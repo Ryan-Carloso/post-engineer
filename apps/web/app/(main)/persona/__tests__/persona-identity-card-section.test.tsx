@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   },
   personaIds: [] as Array<string | null>,
   locale: 'en' as 'en' | 'pt',
+  versions: [] as Array<{ version: number; author: 'owner' | 'agent' | 'migration'; createdAt: string; card: IdentityCard | null }>,
+  rollbackMutate: vi.fn(),
 }));
 
 vi.mock('@/lib/persona-identity-card-api', () => ({
@@ -28,8 +30,8 @@ vi.mock('@/lib/persona-identity-card-api', () => ({
     mocks.personaIds.push(personaId);
     return mocks.query;
   }),
-  usePersonaIdentityCardVersionsQuery: vi.fn(() => ({ isPending: false, isError: false, data: [] })),
-  useRollbackPersonaIdentityCardMutation: vi.fn(() => ({ isPending: false, mutate: vi.fn() })),
+  usePersonaIdentityCardVersionsQuery: vi.fn(() => ({ isPending: false, isError: false, data: mocks.versions })),
+  useRollbackPersonaIdentityCardMutation: vi.fn(() => ({ isPending: false, mutate: mocks.rollbackMutate })),
 }));
 
 vi.mock('@/lib/i18n/provider', () => ({
@@ -55,6 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.personaIds.length = 0;
   mocks.locale = 'en';
+  mocks.versions = [];
   usePersonaStore.getState().resetForm();
   setQuery({});
 });
@@ -188,5 +191,27 @@ describe('PersonaIdentityCardSection', () => {
     setQuery({ isSuccess: true, data: { ...FIXTURE_CARD }, dataUpdatedAt: 2 });
     rerender(<PersonaIdentityCardSection personaId="p1" />);
     expect(JSON.parse(textarea().value)).toEqual({ version: 1, identity: { body: { height: 'short' } } });
+  });
+
+  it('disables rollback while the identity card draft is dirty and enables it when clean', () => {
+    const card: IdentityCard = { version: 3, identity: { description: 'Green eyes, square jaw.' } };
+    setQuery({ isSuccess: true, data: card, dataUpdatedAt: 1 });
+    mocks.versions = [
+      { version: 2, author: 'owner', createdAt: '2026-12-02T10:00:00.000Z', card },
+      { version: 1, author: 'owner', createdAt: '2026-12-01T10:00:00.000Z', card: FIXTURE_CARD },
+    ];
+    render(<PersonaIdentityCardSection personaId="p1" />);
+    expect(textarea()).toHaveValue('Green eyes, square jaw.');
+    expect(screen.getByTestId('identity-card-rollback-1')).toBeEnabled();
+    expect(screen.queryByTestId('identity-card-history-dirty')).not.toBeInTheDocument();
+    fireEvent.change(textarea(), { target: { value: 'Green eyes, square jaw, scar.' } });
+    expect(screen.getByTestId('identity-card-rollback-1')).toBeDisabled();
+    expect(screen.getByTestId('identity-card-rollback-2')).toBeDisabled();
+    expect(screen.getByTestId('identity-card-history-dirty')).toHaveTextContent(enDictionary.identityCard.historyDirtyHint);
+    fireEvent.click(screen.getByTestId('identity-card-rollback-1'));
+    expect(mocks.rollbackMutate).not.toHaveBeenCalled();
+    fireEvent.change(textarea(), { target: { value: 'Green eyes, square jaw.' } });
+    expect(screen.getByTestId('identity-card-rollback-1')).toBeEnabled();
+    expect(screen.queryByTestId('identity-card-history-dirty')).not.toBeInTheDocument();
   });
 });

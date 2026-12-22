@@ -30,7 +30,7 @@ import { scopedPersonaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
-import { recordIdentityCardVersion } from '@/lib/persona-identity-card-history';
+import { IdentityCardHistoryError, recordIdentityCardVersion } from '@/lib/persona-identity-card-history';
 
 type MachineAuth = { isApiKey?: boolean; isOAuth?: boolean };
 
@@ -89,6 +89,17 @@ async function saveDefaultPersonaPipeline(
   }
 }
 
+async function recordIdentityCardBestEffort(personaId: string, write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    logger.error('[api/persona] identity card history write failed; persona write already committed', undefined, {
+      personaId,
+      code: error instanceof IdentityCardHistoryError ? error.code : 'unknown',
+    });
+  }
+}
+
 async function recordCreatedIdentityCard(
   auth: MachineAuth,
   userId: string,
@@ -96,12 +107,12 @@ async function recordCreatedIdentityCard(
   card: ParsedPersonaForm['values']['identityCard'],
 ): Promise<void> {
   if (card === null) return;
-  await recordIdentityCardVersion(createSupabaseServiceClient(), {
+  await recordIdentityCardBestEffort(personaId, () => recordIdentityCardVersion(createSupabaseServiceClient(), {
     userId,
     personaId,
     card,
     author: isMachineAuth(auth) ? 'agent' : 'owner',
-  });
+  }));
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -243,12 +254,12 @@ async function recordPatchedIdentityCard(
   identityCard: PersonaPatchBody['identityCard'],
 ): Promise<void> {
   if (identityCard.status === 'absent') return;
-  await recordIdentityCardVersion(service, {
+  await recordIdentityCardBestEffort(personaId, () => recordIdentityCardVersion(service, {
     userId,
     personaId,
     card: identityCard.status === 'set' ? identityCard.card : null,
     author: isMachineAuth(auth) ? 'agent' : 'owner',
-  });
+  }));
 }
 
 async function cleanupStalePersonaPhotos(supabase: SupabaseClient, stalePaths: string[]): Promise<void> {

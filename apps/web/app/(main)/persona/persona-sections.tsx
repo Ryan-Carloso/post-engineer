@@ -18,7 +18,7 @@ import { ListExperimentTestsResponseSchema } from '@/lib/contracts/experiment-te
 import { usePersonaMemoriesQuery } from '@/lib/persona-memory-api';
 import { usePersonaStore } from '@/lib/store';
 import { usePersonaIdentityCardQuery, usePersonaIdentityCardVersionsQuery, useRollbackPersonaIdentityCardMutation } from '@/lib/persona-identity-card-api';
-import { cardToText } from '@/lib/persona-identity-card-form';
+import { cardToText, sameIdentityCardText } from '@/lib/persona-identity-card-form';
 import { IDENTITY_CARD_MAX_BYTES } from '@/lib/contracts/persona-identity-card';
 import { FieldHint, FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -146,6 +146,11 @@ export function PersonaPersonalitySection({ personaId }: { personaId: string | n
   const [tab, setTab] = useState<PersonalityTab>('personality');
   const [status, setStatus] = useState<PersonalityStatus>({ kind: 'idle' });
   const [draftDirty, setDraftDirty] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
+  const reloadAfterConflict = async () => {
+    const result = await query.refetch();
+    if (result.isSuccess) setReloadCount((count) => count + 1);
+  };
   const notice = saveFirstNotice(personaId, t('personaPersonality.saveFirst'), 'persona-personality-save-first', t('personaPersonality.loading'), query.isPending);
   return (
     <PersonaSection
@@ -164,14 +169,14 @@ export function PersonaPersonalitySection({ personaId }: { personaId: string | n
         <>
           {personaId !== null && query.isSuccess ? (
             <PersonaPersonalityMarkdownEditor
-              key={query.dataUpdatedAt}
+              key={`${personaId}:${reloadCount}`}
               stored={query.data}
               mutation={mutation}
               writing={writing}
               status={status}
               onStatus={setStatus}
               onDirtyChange={setDraftDirty}
-              onReload={() => void query.refetch()}
+              onReload={() => void reloadAfterConflict()}
             />
           ) : null}
           {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
@@ -198,10 +203,15 @@ interface PersonaPersonalityMarkdownEditorProps {
 
 function PersonaPersonalityMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange, onReload }: PersonaPersonalityMarkdownEditorProps) {
   const { t, locale } = useI18n();
-  const [initial] = useState<string>(stored.markdown);
+  const [initial, setInitial] = useState<string>(stored.markdown);
   const [text, setText] = useState<string>(initial);
   const disabled = writing;
   const dirty = text !== initial;
+
+  if (!dirty && stored.markdown !== initial) {
+    setInitial(stored.markdown);
+    setText(stored.markdown);
+  }
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -217,7 +227,11 @@ function PersonaPersonalityMarkdownEditor({ stored, mutation, writing, status, o
     }
     onStatus({ kind: 'idle' });
     mutation.mutate(text, {
-      onSuccess: () => onStatus({ kind: 'saved' }),
+      onSuccess: (saved) => {
+        setInitial(saved.markdown);
+        setText(saved.markdown);
+        onStatus({ kind: 'saved' });
+      },
       onError: (error) => {
         if (error instanceof PersonaPersonalitySaveError && error.code === 'PERSONALITY_VERSION_CONFLICT') {
           onStatus({ kind: 'error', message: t('personaPersonality.errConflict') });
@@ -293,8 +307,10 @@ export function PersonaIdentityCardSection({ personaId }: { personaId: string | 
   const { t } = useI18n();
   const query = usePersonaIdentityCardQuery(personaId);
   const text = usePersonaStore((s) => s.identityCardDraft);
+  const loadedText = usePersonaStore((s) => s.identityCardLoaded);
   const isSubmitting = usePersonaStore((s) => s.isSubmitting);
   const storedText = query.isSuccess ? cardToText(query.data) : null;
+  const draftDirty = !sameIdentityCardText(text, loadedText);
 
   useEffect(() => {
     usePersonaStore.getState().resetIdentityCard();
@@ -340,7 +356,7 @@ export function PersonaIdentityCardSection({ personaId }: { personaId: string | 
         />
       </FieldLabel>
       <FieldHint className="mt-0">{t('identityCard.descriptionHint')}</FieldHint>
-      {personaId === null ? null : <IdentityCardHistory personaId={personaId} />}
+      {personaId === null ? null : <IdentityCardHistory personaId={personaId} draftDirty={draftDirty} />}
     </PersonaSection>
   );
 }
@@ -351,17 +367,21 @@ const IDENTITY_CARD_AUTHOR_KEYS: Record<'owner' | 'agent' | 'migration', Transla
   migration: 'identityCard.historyAuthorMigration',
 };
 
-function IdentityCardHistory({ personaId }: { personaId: string }) {
+function IdentityCardHistory({ personaId, draftDirty }: { personaId: string; draftDirty: boolean }) {
   const { t, locale } = useI18n();
   const query = usePersonaIdentityCardVersionsQuery(personaId);
   const rollback = useRollbackPersonaIdentityCardMutation(personaId);
   const [failed, setFailed] = useState(false);
+  const restorable = query.data !== undefined && query.data.some((version) => version.card !== null);
   return (
     <div className="space-y-2 border-t border-line pt-4" data-testid="identity-card-history">
       <h3 className="text-sm font-semibold text-ink">{t('identityCard.historyTitle')}</h3>
       {query.isPending ? <p className="text-sm text-muted-text">{t('identityCard.historyLoading')}</p> : null}
       {query.isError ? <InlineFieldError message={t('identityCard.historyLoadError')} /> : null}
       {query.data !== undefined && query.data.length === 0 ? <p className="text-sm text-muted-text">{t('identityCard.historyEmpty')}</p> : null}
+      {draftDirty && restorable ? (
+        <p className="text-xs text-muted-text" data-testid="identity-card-history-dirty">{t('identityCard.historyDirtyHint')}</p>
+      ) : null}
       {query.data?.map((version) => (
         <div key={version.version} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-2 text-xs" data-testid={`identity-card-version-${version.version}`}>
           <span className="text-ink">
@@ -372,9 +392,10 @@ function IdentityCardHistory({ personaId }: { personaId: string }) {
           {version.card === null ? null : (
             <button
               type="button"
-              disabled={rollback.isPending}
+              disabled={rollback.isPending || draftDirty}
               data-testid={`identity-card-rollback-${version.version}`}
               onClick={() => {
+                if (draftDirty) return;
                 setFailed(false);
                 rollback.mutate(version.version, { onError: () => setFailed(true) });
               }}

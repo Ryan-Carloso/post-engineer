@@ -303,7 +303,7 @@ describe('PUT /api/persona/personality', () => {
     expect(savePersonaPersonality).not.toHaveBeenCalled();
   });
 
-  it('still saves for a machine caller when the current markdown no longer parses', async () => {
+  it('refuses a machine caller core change when the current markdown no longer parses', async () => {
     signedIn({ userId: USER, isApiKey: true, personaIds: [PERSONA] });
     vi.mocked(loadPersonaPersonality).mockResolvedValue({
       name: 'Ana',
@@ -312,8 +312,13 @@ describe('PUT /api/persona/personality', () => {
       updatedAt: null,
     } as never);
     const response = await PUT(putRequest({ personaId: PERSONA, markdown: SUMMARY_MD, writeId: WRITE }));
-    expect(response.status).toBe(200);
-    expect(savePersonaPersonality).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(409);
+    expect(await bodyOf(response)).toMatchObject({
+      error: 'Core personality changes must be proposed with persona_personality_write (action: propose).',
+      code: 'PERSONA_PERSONALITY_CORE_REQUIRES_PROPOSE',
+      field: 'markdown',
+    });
+    expect(savePersonaPersonality).not.toHaveBeenCalled();
   });
 
   it('maps a store conflict to 409 with the current version', async () => {

@@ -138,6 +138,24 @@ describe('persona_personality tool', () => {
     expect(seen.filter((entry) => entry.path.startsWith('/api/persona/personality'))).toEqual([]);
   });
 
+  it('advertises that propose markdown cannot be title-only while set title-only clears', async () => {
+    const server = createPostEngineerMcpServer({} as PostEngineerClient, 'http');
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 't', version: '0.0.0' });
+    await Promise.all([server.connect(b), client.connect(a)]);
+    try {
+      const { tools } = await client.listTools();
+      const write = tools.find((tool) => tool.name === 'persona_personality_write');
+      const properties = write?.inputSchema.properties as Record<string, { description?: string }>;
+      expect(properties.markdown?.description).toContain('Title-only clears.');
+      expect(properties.markdown?.description).toContain(
+        '[propose: Full proposed markdown, at most 65536 bytes; cannot be title-only.]',
+      );
+    } finally {
+      await client.close();
+    }
+  });
+
   it('tells agents to read before they replace', async () => {
     const server = createPostEngineerMcpServer({} as PostEngineerClient, 'http');
     const [a, b] = InMemoryTransport.createLinkedPair();

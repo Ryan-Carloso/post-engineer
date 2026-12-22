@@ -11,6 +11,7 @@ import {
   type PersonaPersonalityVersion,
 } from '@/lib/contracts/persona-personality';
 import { renderPersonaPersonalityMarkdown } from '@/lib/contracts/persona-personality-markdown';
+import { persistSavedVersion } from '@/lib/persona-personality-store-write';
 import {
   deleteR2Object,
   getR2ObjectText,
@@ -406,32 +407,6 @@ async function uploadCurrentObject(input: SavePersonalityInput, currentKey: stri
   }
 }
 
-async function persistSavedVersion(input: SavePersonalityInput, nextVersion: number, versionKey: string): Promise<string> {
-  const savedAt = new Date().toISOString();
-  const { error: insertError } = await input.supabase.from('persona_personality_versions').insert({
-    persona_id: input.personaId,
-    user_id: input.userId,
-    version: nextVersion,
-    author: input.author,
-    reason: input.reason,
-    evidence_post_ids: input.evidencePostIds,
-    restored_from: input.restoredFrom,
-    write_id: input.writeId,
-    created_at: savedAt,
-  });
-  if (insertError) {
-    await deleteR2Object(versionKey).catch(() => undefined);
-    throw new PersonalityStoreError('storage', `personality version metadata failed: ${insertError.message}`);
-  }
-  const { error: updateError } = await input.supabase
-    .from('personas')
-    .update({ personality_version: nextVersion, personality_updated_at: savedAt })
-    .eq('id', input.personaId)
-    .eq('user_id', input.userId);
-  if (updateError) throw new PersonalityStoreError('storage', `personality pointer failed: ${updateError.message}`);
-  return savedAt;
-}
-
 export async function savePersonaPersonality(input: SavePersonalityInput): Promise<SavedPersonality> {
   const { supabase, userId, personaId, markdown, reason, evidencePostIds, restoredFrom, writeId } = input;
   if (markdown.trim() === '') throw new PersonalityStoreError('invalid', 'markdown: personality cannot be empty');
@@ -473,9 +448,16 @@ export async function savePersonaPersonality(input: SavePersonalityInput): Promi
   await uploadVersionObject(versionKey, bytes, persona.personality_version);
   await uploadCurrentObject(input, currentKey, versionKey, bytes, currentObject?.etag ?? null);
 
-  const savedAt = await persistSavedVersion(input, nextVersion, versionKey);
+  const persisted = await persistSavedVersion(input, {
+    nextVersion,
+    currentKey,
+    versionKey,
+    contentType: CONTENT_TYPE,
+    previousMarkdown: currentObject?.text ?? null,
+  });
+  if (!persisted.ok) throw new PersonalityStoreError('storage', persisted.message);
 
-  return { markdown, version: nextVersion, updatedAt: savedAt };
+  return { markdown, version: nextVersion, updatedAt: persisted.savedAt };
 }
 
 export async function writePersonalityTestSummary(

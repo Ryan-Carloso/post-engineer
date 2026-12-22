@@ -30,6 +30,7 @@ export const personaIdentityCardStrings = {
     rollback: 'Restaurar',
     rollbackPending: 'Restaurando...',
     rollbackError: 'Não foi possível restaurar essa versão. Tente de novo.',
+    historyDirtyHint: 'Salve ou desfaça as edições acima antes de voltar para uma versão, para não perdê-las.',
     errGeneric: 'O cartão de identidade não é válido. Confira o JSON e tente de novo.',
   },
 };

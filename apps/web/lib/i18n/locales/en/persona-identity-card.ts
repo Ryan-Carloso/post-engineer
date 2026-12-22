@@ -30,6 +30,7 @@ export const personaIdentityCardStrings = {
     rollback: 'Restore',
     rollbackPending: 'Restoring...',
     rollbackError: 'We could not restore that version. Try again.',
+    historyDirtyHint: 'Save or undo your edits above before restoring a version, so they are not lost.',
     errGeneric: 'The identity card is not valid. Check the JSON and try again.',
   },
 };

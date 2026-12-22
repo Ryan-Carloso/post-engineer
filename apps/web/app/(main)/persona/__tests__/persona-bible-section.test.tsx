@@ -126,6 +126,22 @@ describe('PersonaPersonalitySection', () => {
     fireEvent.click(screen.getByTestId('persona-personality-save'));
     expect(await screen.findByText(enDictionary.personaPersonality.errConflict)).toBeInTheDocument();
     await waitFor(() => expect(reads).toBeGreaterThan(1));
+    await waitFor(() => expect(markdown()).toHaveValue('# Personality\n\n## Tone\n\nNewer\n'));
+  });
+
+  it('keeps the draft in the editor when the save fails with a 400', async () => {
+    const draft = '# Personality\n\n## Tone\n\nMine, unsaved\n';
+    stubFetch({
+      get: () => Response.json({ success: true, personalityMarkdown: STORED_MARKDOWN, personalityUpdatedAt: null, version: 1 }),
+      put: () => Response.json({ success: false, error: 'markdown: tone is too long', code: null }, { status: 400 }),
+    });
+    renderSection(PERSONA_ID);
+    await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
+    fireEvent.change(markdown(), { target: { value: draft } });
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    expect(await screen.findByText(/markdown: tone is too long/)).toBeInTheDocument();
+    expect(markdown()).toHaveValue(draft);
+    expect(screen.getByTestId('persona-personality-save')).toBeEnabled();
   });
 
   it('shows the tests and versions tabs', async () => {
