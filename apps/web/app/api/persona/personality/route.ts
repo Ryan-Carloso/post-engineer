@@ -17,6 +17,7 @@ import {
   personaNotFound,
   personaRouteSession,
   personaValidationError,
+  type PersonaRouteAuth,
 } from '@/lib/persona-route-auth';
 import { readJsonObject } from '@/lib/persona-memory-body';
 import { loadPersonaPersonality, savePersonaPersonality } from '@/lib/persona-personality-store';
@@ -59,6 +60,22 @@ function coreChangesError(route: string) {
   });
 }
 
+async function machineCoreChangeBlock(
+  auth: PersonaRouteAuth,
+  supabase: Parameters<typeof loadPersonaPersonality>[0],
+  personaId: string,
+  next: Parameters<typeof diffPersonaPersonalityFields>[1],
+): Promise<NextResponse | null> {
+  if (!isMachineCaller(auth)) return null;
+  const current = await loadPersonaPersonality(supabase, auth.userId, personaId);
+  if (current === null) return personaNotFound(PUT_ROUTE);
+  const currentParsed = parsePersonaPersonalityMarkdown(current.markdown);
+  if (!currentParsed.ok) return null;
+  const changed = diffPersonaPersonalityFields(currentParsed.value, next);
+  if (changed.some((item) => PERSONA_PERSONALITY_FIELD_LAYERS[item.field] === 'core')) return coreChangesError(PUT_ROUTE);
+  return null;
+}
+
 async function putHandler(request: Request): Promise<NextResponse> {
   const auth = await personaRouteSession(request, PUT_ROUTE);
   if (auth instanceof NextResponse) return auth;
@@ -77,15 +94,8 @@ async function putHandler(request: Request): Promise<NextResponse> {
   }
   const supabase = isMachineCaller(auth) ? createSupabaseServiceClient() : await createSupabaseServerClient();
   try {
-    if (isMachineCaller(auth)) {
-      const current = await loadPersonaPersonality(supabase, auth.userId, personaId);
-      if (current === null) return personaNotFound(PUT_ROUTE);
-      const currentParsed = parsePersonaPersonalityMarkdown(current.markdown);
-      if (currentParsed.ok) {
-        const changed = diffPersonaPersonalityFields(currentParsed.value, parsed.value);
-        if (changed.some((item) => PERSONA_PERSONALITY_FIELD_LAYERS[item.field] === 'core')) return coreChangesError(PUT_ROUTE);
-      }
-    }
+    const blocked = await machineCoreChangeBlock(auth, supabase, personaId, parsed.value);
+    if (blocked) return blocked;
     const saved = await savePersonaPersonality({
       supabase,
       userId: auth.userId,

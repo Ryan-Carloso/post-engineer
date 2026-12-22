@@ -47,7 +47,11 @@ function mockEditPage(state: BibleState): void {
       request.reply({ statusCode: 500, body: { success: false, error: 'boom' } });
       return;
     }
-    state.markdown = body.markdown ?? '# Personality\n';
+    const sent = body.markdown ?? '';
+    state.markdown =
+      sent.trim() === ''
+        ? '# Personality\n'
+        : `${sent.startsWith('# Personality') ? sent : `# Personality\n\n${sent}`}${sent.endsWith('\n') ? '' : '\n'}`;
     state.version = (state.version ?? 0) + 1;
     request.reply({ statusCode: 200, body: { success: true, personalityMarkdown: state.markdown, personalityUpdatedAt: new Date().toISOString(), version: state.version } });
   }).as('putBible');

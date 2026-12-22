@@ -39,6 +39,12 @@ const VersionRowSchema = z.object({
 });
 
 type VersionRow = z.infer<typeof VersionRowSchema>;
+type PersonaRow = z.infer<typeof PersonaRowSchema>;
+
+interface ImportedVersion {
+  version: number; markdown: string; author: PersonaPersonalityAuthor; reason: string | null;
+  evidencePostIds: string[] | null; restoredFrom: number | null; createdAt: string; writeId: string;
+}
 
 export interface StoredPersonality {
   name: string;
@@ -107,6 +113,65 @@ async function readPersonaRow(
   return parsed.data;
 }
 
+function appendMissingImportedVersions(imported: ImportedVersion[], persona: PersonaRow, currentMarkdown: string): number {
+  let latestVersion = imported.reduce((max, item) => Math.max(max, item.version), 0);
+  if (imported.length === 0) {
+    latestVersion = 1;
+    imported.push({
+      version: 1,
+      markdown: persona.personality_version === null ? currentMarkdown : renderPersonaPersonalityMarkdown(null),
+      author: 'migration',
+      reason: 'initial',
+      evidencePostIds: null,
+      restoredFrom: null,
+      createdAt: new Date().toISOString(),
+      writeId: randomUUID(),
+    });
+  }
+  const latestMarkdown = imported.find((item) => item.version === latestVersion)?.markdown ?? currentMarkdown;
+  if (currentMarkdown !== latestMarkdown) {
+    latestVersion += 1;
+    imported.push({
+      version: latestVersion,
+      markdown: currentMarkdown,
+      author: 'migration',
+      reason: 'imported current personality',
+      evidencePostIds: null,
+      restoredFrom: null,
+      createdAt: new Date().toISOString(),
+      writeId: randomUUID(),
+    });
+  }
+  return latestVersion;
+}
+
+async function persistImportedVersions(supabase: SupabaseClient, userId: string, personaId: string, imported: ImportedVersion[]): Promise<void> {
+  for (const item of imported) {
+    const versionObject = await getR2ObjectText(personalityVersionKey(userId, personaId, item.version));
+    if (versionObject === null) {
+      await putR2ObjectIfAbsent(
+        personalityVersionKey(userId, personaId, item.version),
+        new TextEncoder().encode(item.markdown),
+        CONTENT_TYPE,
+      );
+    }
+    const { error } = await supabase.from('persona_personality_versions').insert({
+      persona_id: personaId,
+      user_id: userId,
+      version: item.version,
+      author: item.author,
+      reason: item.reason,
+      evidence_post_ids: item.evidencePostIds,
+      restored_from: item.restoredFrom,
+      write_id: item.writeId,
+      created_at: item.createdAt,
+    });
+    if (error && error.code !== '23505') {
+      throw new PersonalityStoreError('storage', `personality import metadata failed: ${error.message}`);
+    }
+  }
+}
+
 async function importLegacyIfNeeded(
   supabase: SupabaseClient,
   userId: string,
@@ -166,59 +231,9 @@ async function importLegacyIfNeeded(
     ? renderPersonaPersonalityMarkdown(parsedCurrent.value)
     : renderPersonaPersonalityMarkdown(null);
 
-  let latestVersion = imported.reduce((max, item) => Math.max(max, item.version), 0);
-  if (imported.length === 0) {
-    latestVersion = 1;
-    imported.push({
-      version: 1,
-      markdown: persona.personality_version === null ? currentMarkdown : renderPersonaPersonalityMarkdown(null),
-      author: 'migration',
-      reason: 'initial',
-      evidencePostIds: null,
-      restoredFrom: null,
-      createdAt: new Date().toISOString(),
-      writeId: randomUUID(),
-    });
-  }
-  const latestMarkdown = imported.find((item) => item.version === latestVersion)?.markdown ?? currentMarkdown;
-  if (currentMarkdown !== latestMarkdown) {
-    latestVersion += 1;
-    imported.push({
-      version: latestVersion,
-      markdown: currentMarkdown,
-      author: 'migration',
-      reason: 'imported current personality',
-      evidencePostIds: null,
-      restoredFrom: null,
-      createdAt: new Date().toISOString(),
-      writeId: randomUUID(),
-    });
-  }
+  const latestVersion = appendMissingImportedVersions(imported, persona, currentMarkdown);
 
-  for (const item of imported) {
-    const versionObject = await getR2ObjectText(personalityVersionKey(userId, personaId, item.version));
-    if (versionObject === null) {
-      await putR2ObjectIfAbsent(
-        personalityVersionKey(userId, personaId, item.version),
-        new TextEncoder().encode(item.markdown),
-        CONTENT_TYPE,
-      );
-    }
-    const { error } = await supabase.from('persona_personality_versions').insert({
-      persona_id: personaId,
-      user_id: userId,
-      version: item.version,
-      author: item.author,
-      reason: item.reason,
-      evidence_post_ids: item.evidencePostIds,
-      restored_from: item.restoredFrom,
-      write_id: item.writeId,
-      created_at: item.createdAt,
-    });
-    if (error && error.code !== '23505') {
-      throw new PersonalityStoreError('storage', `personality import metadata failed: ${error.message}`);
-    }
-  }
+  await persistImportedVersions(supabase, userId, personaId, imported);
 
   const currentKey = personalityMarkdownKey(userId, personaId);
   const currentObject = await getR2ObjectText(currentKey);
@@ -349,13 +364,7 @@ export interface SavePersonalityInput {
   expectedVersion?: number | null;
 }
 
-export async function savePersonaPersonality(input: SavePersonalityInput): Promise<SavedPersonality> {
-  const { supabase, userId, personaId, markdown, author, reason, evidencePostIds, restoredFrom, writeId } = input;
-  if (markdown.trim() === '') throw new PersonalityStoreError('invalid', 'markdown: personality cannot be empty');
-  const row = await readPersonaRow(supabase, userId, personaId);
-  if (row === null) throw new PersonalityStoreError('not_found', 'persona not found');
-  const persona = await importLegacyIfNeeded(supabase, userId, personaId, row);
-
+async function loadExistingWrite(supabase: SupabaseClient, userId: string, personaId: string, writeId: string): Promise<SavedPersonality | null> {
   const existingWrite = await supabase
     .from('persona_personality_versions')
     .select('version, created_at')
@@ -363,15 +372,75 @@ export async function savePersonaPersonality(input: SavePersonalityInput): Promi
     .eq('write_id', writeId)
     .maybeSingle();
   if (existingWrite.error) throw new PersonalityStoreError('storage', `personality write lookup failed: ${existingWrite.error.message}`);
-  if (existingWrite.data !== null) {
-    const existing = z.object({ version: z.number().int().positive(), created_at: z.string() }).safeParse(existingWrite.data);
-    if (!existing.success) throw new PersonalityStoreError('storage', 'personality write lookup returned an unexpected shape');
-    return {
-      markdown: await loadVersionObject(userId, personaId, existing.data.version),
-      version: existing.data.version,
-      updatedAt: existing.data.created_at,
-    };
+  if (existingWrite.data === null) return null;
+  const existing = z.object({ version: z.number().int().positive(), created_at: z.string() }).safeParse(existingWrite.data);
+  if (!existing.success) throw new PersonalityStoreError('storage', 'personality write lookup returned an unexpected shape');
+  return {
+    markdown: await loadVersionObject(userId, personaId, existing.data.version),
+    version: existing.data.version,
+    updatedAt: existing.data.created_at,
+  };
+}
+
+async function uploadVersionObject(versionKey: string, bytes: Uint8Array, currentVersion: number | null): Promise<void> {
+  try {
+    await putR2ObjectIfAbsent(versionKey, bytes, CONTENT_TYPE);
+  } catch (error) {
+    if (error instanceof R2PreconditionFailedError) {
+      throw new PersonalityStoreError('conflict', 'the personality version already exists', currentVersion);
+    }
+    throw new PersonalityStoreError('storage', error instanceof Error ? error.message : 'personality version upload failed');
   }
+}
+
+async function uploadCurrentObject(input: SavePersonalityInput, currentKey: string, versionKey: string, bytes: Uint8Array, etag: string | null): Promise<void> {
+  try {
+    await putR2ObjectIfMatch(currentKey, bytes, CONTENT_TYPE, etag);
+  } catch (error) {
+    await deleteR2Object(versionKey).catch(() => undefined);
+    if (error instanceof R2PreconditionFailedError) {
+      const fresh = await readPersonaRow(input.supabase, input.userId, input.personaId).catch(() => null);
+      throw new PersonalityStoreError('conflict', 'the personality changed since it was read', fresh?.personality_version ?? null);
+    }
+    throw new PersonalityStoreError('storage', error instanceof Error ? error.message : 'personality upload failed');
+  }
+}
+
+async function persistSavedVersion(input: SavePersonalityInput, nextVersion: number, versionKey: string): Promise<string> {
+  const savedAt = new Date().toISOString();
+  const { error: insertError } = await input.supabase.from('persona_personality_versions').insert({
+    persona_id: input.personaId,
+    user_id: input.userId,
+    version: nextVersion,
+    author: input.author,
+    reason: input.reason,
+    evidence_post_ids: input.evidencePostIds,
+    restored_from: input.restoredFrom,
+    write_id: input.writeId,
+    created_at: savedAt,
+  });
+  if (insertError) {
+    await deleteR2Object(versionKey).catch(() => undefined);
+    throw new PersonalityStoreError('storage', `personality version metadata failed: ${insertError.message}`);
+  }
+  const { error: updateError } = await input.supabase
+    .from('personas')
+    .update({ personality_version: nextVersion, personality_updated_at: savedAt })
+    .eq('id', input.personaId)
+    .eq('user_id', input.userId);
+  if (updateError) throw new PersonalityStoreError('storage', `personality pointer failed: ${updateError.message}`);
+  return savedAt;
+}
+
+export async function savePersonaPersonality(input: SavePersonalityInput): Promise<SavedPersonality> {
+  const { supabase, userId, personaId, markdown, reason, evidencePostIds, restoredFrom, writeId } = input;
+  if (markdown.trim() === '') throw new PersonalityStoreError('invalid', 'markdown: personality cannot be empty');
+  const row = await readPersonaRow(supabase, userId, personaId);
+  if (row === null) throw new PersonalityStoreError('not_found', 'persona not found');
+  const persona = await importLegacyIfNeeded(supabase, userId, personaId, row);
+
+  const existing = await loadExistingWrite(supabase, userId, personaId, writeId);
+  if (existing !== null) return existing;
 
   if (restoredFrom !== null) {
     const target = await loadPersonaPersonalityVersion(supabase, userId, personaId, restoredFrom);
@@ -401,47 +470,11 @@ export async function savePersonaPersonality(input: SavePersonalityInput): Promi
   const nextVersion = (persona.personality_version ?? 0) + 1;
   const bytes = new TextEncoder().encode(markdown);
   const versionKey = personalityVersionKey(userId, personaId, nextVersion);
-  try {
-    await putR2ObjectIfAbsent(versionKey, bytes, CONTENT_TYPE);
-  } catch (error) {
-    if (error instanceof R2PreconditionFailedError) {
-      throw new PersonalityStoreError('conflict', 'the personality version already exists', persona.personality_version);
-    }
-    throw new PersonalityStoreError('storage', error instanceof Error ? error.message : 'personality version upload failed');
-  }
-  try {
-    await putR2ObjectIfMatch(currentKey, bytes, CONTENT_TYPE, currentObject?.etag ?? null);
-  } catch (error) {
-    await deleteR2Object(versionKey).catch(() => undefined);
-    if (error instanceof R2PreconditionFailedError) {
-      const fresh = await readPersonaRow(supabase, userId, personaId).catch(() => null);
-      throw new PersonalityStoreError('conflict', 'the personality changed since it was read', fresh?.personality_version ?? null);
-    }
-    throw new PersonalityStoreError('storage', error instanceof Error ? error.message : 'personality upload failed');
-  }
+  await uploadVersionObject(versionKey, bytes, persona.personality_version);
+  await uploadCurrentObject(input, currentKey, versionKey, bytes, currentObject?.etag ?? null);
 
-  const savedAt = new Date().toISOString();
-  const { error: insertError } = await supabase.from('persona_personality_versions').insert({
-    persona_id: personaId,
-    user_id: userId,
-    version: nextVersion,
-    author,
-    reason,
-    evidence_post_ids: evidencePostIds,
-    restored_from: restoredFrom,
-    write_id: writeId,
-    created_at: savedAt,
-  });
-  if (insertError) {
-    await deleteR2Object(versionKey).catch(() => undefined);
-    throw new PersonalityStoreError('storage', `personality version metadata failed: ${insertError.message}`);
-  }
-  const { error: updateError } = await supabase
-    .from('personas')
-    .update({ personality_version: nextVersion, personality_updated_at: savedAt })
-    .eq('id', personaId)
-    .eq('user_id', userId);
-  if (updateError) throw new PersonalityStoreError('storage', `personality pointer failed: ${updateError.message}`);
+  const savedAt = await persistSavedVersion(input, nextVersion, versionKey);
+
   return { markdown, version: nextVersion, updatedAt: savedAt };
 }
 

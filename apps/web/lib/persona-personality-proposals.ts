@@ -144,11 +144,9 @@ async function applyRow(
       expectedVersion: input.row.base_version,
     });
     const outcome = await markProposalApplied(supabase, userId, input.row.id, input.decidedBy, saved.version);
-    return outcome.kind === 'decided'
-      ? { kind: 'decided', proposal: proposalView(outcome.row, input.test, input.before) }
-      : outcome.kind === 'not_found'
-        ? { kind: 'not_found' }
-        : { kind: 'already_decided' };
+    if (outcome.kind === 'decided') return { kind: 'decided', proposal: proposalView(outcome.row, input.test, input.before) };
+    if (outcome.kind === 'not_found') return { kind: 'not_found' };
+    return { kind: 'already_decided' };
   } catch (error) {
     if (error instanceof PersonalityStoreError && error.code === 'conflict') return { kind: 'personality_changed' };
     throw error;

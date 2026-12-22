@@ -68,33 +68,34 @@ function matches(row: Record<string, unknown>, call: FakeCall): boolean {
   return eqOf(call).every(([column, value]) => row[column] === value);
 }
 
-function resolver(call: FakeCall): FakeResult {
-  if (call.table === 'personas') {
-    if (hasOp(call, 'update')) {
-      const patch = opArgs(call, 'update')[0]?.[0] as Record<string, unknown>;
-      if (state.persona !== null) Object.assign(state.persona, patch);
-      return { data: state.persona };
-    }
+function personasResult(call: FakeCall): FakeResult {
+  if (hasOp(call, 'update')) {
+    const patch = opArgs(call, 'update')[0]?.[0] as Record<string, unknown>;
+    if (state.persona !== null) Object.assign(state.persona, patch);
     return { data: state.persona };
   }
-  if (call.table === 'persona_personality_versions') {
-    if (hasOp(call, 'insert')) {
-      const row = opArgs(call, 'insert')[0]?.[0] as Record<string, unknown>;
-      state.versions.push(row);
-      return { data: row };
-    }
-    if (hasOp(call, 'update')) return { data: null };
-    const rows = state.versions.filter((row) => matches(row, call));
-    const before = opArgs(call, 'lt')[0]?.[1];
-    const filtered = before === undefined ? rows : rows.filter((row) => Number(row.version) < Number(before));
-    const limit = opArgs(call, 'limit')[0]?.[0] as number | undefined;
-    const ordered = [...filtered].sort((a, b) => Number(b.version) - Number(a.version)).slice(0, limit ?? 100);
-    if (hasOp(call, 'maybeSingle') || hasOp(call, 'single')) return { data: ordered[0] ?? null };
-    return { data: ordered };
+  return { data: state.persona };
+}
+
+function versionsResult(call: FakeCall): FakeResult {
+  if (hasOp(call, 'insert')) {
+    const row = opArgs(call, 'insert')[0]?.[0] as Record<string, unknown>;
+    state.versions.push(row);
+    return { data: row };
   }
-  if (call.table === 'persona_personality_import' || call.table === 'persona_personality_import_versions') {
-    return { data: hasOp(call, 'insert') ? null : null };
-  }
+  if (hasOp(call, 'update')) return { data: null };
+  const rows = state.versions.filter((row) => matches(row, call));
+  const before = opArgs(call, 'lt')[0]?.[1];
+  const filtered = before === undefined ? rows : rows.filter((row) => Number(row.version) < Number(before));
+  const limit = opArgs(call, 'limit')[0]?.[0] as number | undefined;
+  const ordered = [...filtered].sort((a, b) => Number(b.version) - Number(a.version)).slice(0, limit ?? 100);
+  if (hasOp(call, 'maybeSingle') || hasOp(call, 'single')) return { data: ordered[0] ?? null };
+  return { data: ordered };
+}
+
+function resolver(call: FakeCall): FakeResult {
+  if (call.table === 'personas') return personasResult(call);
+  if (call.table === 'persona_personality_versions') return versionsResult(call);
   return { data: null };
 }
 

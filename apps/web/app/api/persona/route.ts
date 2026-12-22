@@ -6,11 +6,11 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { isPersonaAllowed } from '@/lib/api-keys';
-import { parsePersonaForm } from '@/lib/persona-schema';
+import { parsePersonaForm, type ParsedPersonaForm } from '@/lib/persona-schema';
 import { rollbackStoragePath } from '@/lib/persona-photo';
 import { removeMedia } from '@/lib/storage/media-store';
 import { logger } from '@/lib/logger';
-import { parsePatchBody } from './patch-body';
+import { parsePatchBody, type PersonaPatchBody } from './patch-body';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { collectPersonaStoragePaths } from './delete-storage-paths';
 import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
@@ -18,7 +18,7 @@ import { personaCheckViolationResponse } from './check-violation';
 import { personaValidationError } from './validation-error';
 import { savePersonaBinding } from './create-binding';
 import { grantCreatorKey } from './grant-creator-key';
-import { PIPELINE_TEMPLATES } from '@/lib/contracts/persona-pipeline-templates';
+import { PIPELINE_TEMPLATES, type PipelineTemplate } from '@/lib/contracts/persona-pipeline-templates';
 import { rollbackCreatedPersona } from './rollback-created';
 import { takeUploadedPhoto } from './take-photo';
 import { apiErrorResponse, routeErrorResponse } from '@/lib/api-error';
@@ -32,16 +32,19 @@ import { applyPersonaPatchFields } from './patch-updates';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import { recordIdentityCardVersion } from '@/lib/persona-identity-card-history';
 
-async function postHandler(request: Request): Promise<NextResponse> {
-  const { auth, error: authError } = await requireSupabaseSession(request);
-  if (authError || !auth) return authError;
-  const limited = await applyRateLimit(request, RATE_LIMITS.personaWrite, auth.userId);
-  if (limited) return limited;
-  const user = { id: auth.userId };
-  const supabase = auth.isApiKey === true || auth.isOAuth === true
-    ? createSupabaseServiceClient()
-    : await createSupabaseServerClient();
+type MachineAuth = { isApiKey?: boolean; isOAuth?: boolean };
 
+function isMachineAuth(auth: MachineAuth): boolean {
+  return auth.isApiKey === true || auth.isOAuth === true;
+}
+
+async function personaSupabaseClient(auth: MachineAuth) {
+  return isMachineAuth(auth) ? createSupabaseServiceClient() : createSupabaseServerClient();
+}
+
+async function parseCreatePersonaRequest(
+  request: Request,
+): Promise<{ body: ParsedPersonaForm; template: PipelineTemplate } | NextResponse> {
   let formData: FormData;
   try {
     formData = await request.formData();
@@ -52,15 +55,66 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (!parsed.ok) {
     return personaValidationError(parsed.error, 'POST /api/persona', { field: parsed.field });
   }
-  const body = parsed.value;
-
-  const template = PIPELINE_TEMPLATES[body.values.pipelineTemplate];
+  const template = PIPELINE_TEMPLATES[parsed.value.values.pipelineTemplate];
   if (template === undefined) {
     return personaValidationError(
       `pipelineTemplate must be one of: ${Object.keys(PIPELINE_TEMPLATES).join(', ')}.`,
       'POST /api/persona',
     );
   }
+  return { body: parsed.value, template };
+}
+
+async function saveDefaultPersonaPipeline(
+  userId: string,
+  personaId: string,
+  template: PipelineTemplate,
+): Promise<{ error: { code?: string; message?: string } | null; cause: unknown }> {
+  try {
+    const result = await createSupabaseServiceClient().rpc('save_persona_pipeline', {
+      p_user_id: userId,
+      p_persona_id: personaId,
+      p_slug: 'default',
+      p_name: 'Pipeline',
+      p_is_default: true,
+      p_nodes: template.graph.nodes,
+      p_edges: template.graph.edges,
+    });
+    return { error: result.error, cause: result.error };
+  } catch (error) {
+    return {
+      error: { message: error instanceof Error ? error.message : 'save_persona_pipeline failed' },
+      cause: error,
+    };
+  }
+}
+
+async function recordCreatedIdentityCard(
+  auth: MachineAuth,
+  userId: string,
+  personaId: string,
+  card: ParsedPersonaForm['values']['identityCard'],
+): Promise<void> {
+  if (card === null) return;
+  await recordIdentityCardVersion(createSupabaseServiceClient(), {
+    userId,
+    personaId,
+    card,
+    author: isMachineAuth(auth) ? 'agent' : 'owner',
+  });
+}
+
+async function postHandler(request: Request): Promise<NextResponse> {
+  const { auth, error: authError } = await requireSupabaseSession(request);
+  if (authError || !auth) return authError;
+  const limited = await applyRateLimit(request, RATE_LIMITS.personaWrite, auth.userId);
+  if (limited) return limited;
+  const user = { id: auth.userId };
+  const supabase = await personaSupabaseClient(auth);
+
+  const createRequest = await parseCreatePersonaRequest(request);
+  if (createRequest instanceof NextResponse) return createRequest;
+  const { body, template } = createRequest;
 
   const personaId = randomUUID();
   let photoPath: string | null = null;
@@ -101,24 +155,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return routeErrorResponse(binding.status, binding.error, 'POST /api/persona', { code: binding.code, cause: binding.cause });
   }
 
-  let pipelineError: { code?: string; message?: string } | null = null;
-  let pipelineCause: unknown = null;
-  try {
-    const result = await createSupabaseServiceClient().rpc('save_persona_pipeline', {
-      p_user_id: user.id,
-      p_persona_id: persona.id,
-      p_slug: 'default',
-      p_name: 'Pipeline',
-      p_is_default: true,
-      p_nodes: template.graph.nodes,
-      p_edges: template.graph.edges,
-    });
-    pipelineError = result.error;
-    pipelineCause = result.error;
-  } catch (error) {
-    pipelineError = { message: error instanceof Error ? error.message : 'save_persona_pipeline failed' };
-    pipelineCause = error;
-  }
+  const { error: pipelineError, cause: pipelineCause } = await saveDefaultPersonaPipeline(user.id, persona.id, template);
   if (pipelineError !== null) {
     logger.error('[api/persona] pipeline save failed; rolling back creation', pipelineCause, {
       personaId: persona.id,
@@ -143,14 +180,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  if (body.values.identityCard !== null) {
-    await recordIdentityCardVersion(createSupabaseServiceClient(), {
-      userId: user.id,
-      personaId: persona.id,
-      card: body.values.identityCard,
-      author: auth.isApiKey === true || auth.isOAuth === true ? 'agent' : 'owner',
-    });
-  }
+  await recordCreatedIdentityCard(auth, user.id, persona.id, body.values.identityCard);
   const response = NextResponse.json({ success: true, personaId: persona.id });
   await attachCreationTotal(response, supabase, 'personas', 'personas_total', user.id);
   return response;
@@ -172,22 +202,73 @@ async function rejectPersonaUpdate(
   return routeErrorResponse(500, 'Failed to update persona.', 'PATCH /api/persona');
 }
 
+function resolvePatchPersonaId(
+  request: Request,
+  auth: MachineAuth & { personaIds?: string[] | null },
+): string | NextResponse {
+  const parsedPersonaId = parsePersonaIdQuery(request.url);
+  if (!parsedPersonaId.ok) return personaValidationError(parsedPersonaId.error, 'PATCH /api/persona', { field: 'personaId' });
+  if (!isPersonaAllowed(auth.personaIds, parsedPersonaId.query.personaId)) {
+    return routeErrorResponse(403, 'This API key does not have access to this persona.', 'PATCH /api/persona');
+  }
+  return parsedPersonaId.query.personaId;
+}
+
+type PersonaUpdate = Database['public']['Tables']['personas']['Update'];
+
+async function applyPatchPhoto(input: {
+  userId: string;
+  personaId: string;
+  photoUploadId: string | null;
+  currentPhotoPath: string | null;
+  updates: PersonaUpdate;
+  stalePaths: string[];
+}): Promise<{ replacementPhotoPath: string | null } | NextResponse> {
+  if (input.photoUploadId === null) return { replacementPhotoPath: null };
+  const taken = await takeUploadedPhoto('PATCH /api/persona', input.userId, input.personaId, input.photoUploadId);
+  if (!taken.ok) return taken.response;
+  input.updates.photo_path = taken.photoPath;
+  input.updates.avatar_url = null;
+  if (typeof input.currentPhotoPath === 'string' && input.currentPhotoPath && input.currentPhotoPath !== taken.photoPath) {
+    input.stalePaths.push(input.currentPhotoPath);
+  }
+  return { replacementPhotoPath: taken.photoPath };
+}
+
+async function recordPatchedIdentityCard(
+  service: ReturnType<typeof createSupabaseServiceClient>,
+  auth: MachineAuth,
+  userId: string,
+  personaId: string,
+  identityCard: PersonaPatchBody['identityCard'],
+): Promise<void> {
+  if (identityCard.status === 'absent') return;
+  await recordIdentityCardVersion(service, {
+    userId,
+    personaId,
+    card: identityCard.status === 'set' ? identityCard.card : null,
+    author: isMachineAuth(auth) ? 'agent' : 'owner',
+  });
+}
+
+async function cleanupStalePersonaPhotos(supabase: SupabaseClient, stalePaths: string[]): Promise<void> {
+  if (stalePaths.length === 0) return;
+  const { error: storageError } = await removeMedia('personas', stalePaths, supabase);
+  if (storageError) {
+    logger.error('[api/persona] storage cleanup failed', storageError);
+  }
+}
+
 async function patchHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
   const limited = await applyRateLimit(request, RATE_LIMITS.personaWrite, auth.userId);
   if (limited) return limited;
   const user = { id: auth.userId };
-  const supabase = auth.isApiKey === true || auth.isOAuth === true
-    ? createSupabaseServiceClient()
-    : await createSupabaseServerClient();
+  const supabase = await personaSupabaseClient(auth);
 
-  const parsedPersonaId = parsePersonaIdQuery(request.url);
-  if (!parsedPersonaId.ok) return personaValidationError(parsedPersonaId.error, 'PATCH /api/persona', { field: 'personaId' });
-  const personaId = parsedPersonaId.query.personaId;
-  if (!isPersonaAllowed(auth.personaIds, personaId)) {
-    return routeErrorResponse(403, 'This API key does not have access to this persona.', 'PATCH /api/persona');
-  }
+  const personaId = resolvePatchPersonaId(request, auth);
+  if (personaId instanceof NextResponse) return personaId;
 
   const parsedPatch = await parsePatchBody(request);
   if (!parsedPatch.ok) {
@@ -206,9 +287,8 @@ async function patchHandler(request: Request): Promise<NextResponse> {
     .single();
   if (selectError || !persona) return routeErrorResponse(404, 'Persona not found.', 'PATCH /api/persona');
 
-  const updates: Database['public']['Tables']['personas']['Update'] = {};
+  const updates: PersonaUpdate = {};
   const stalePaths: string[] = [];
-  let replacementPhotoPath: string | null = null;
 
   if (patch.name !== null) {
     updates.name = patch.name.trim();
@@ -216,17 +296,16 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   const patchError = applyPersonaPatchFields(patch, updates, {});
   if (patchError !== null) return personaValidationError(patchError, 'PATCH /api/persona', { field: 'body' });
 
-  if (patch.photoUploadId !== null) {
-    const taken = await takeUploadedPhoto('PATCH /api/persona', user.id, personaId, patch.photoUploadId);
-    if (!taken.ok) return taken.response;
-    const photoPath = taken.photoPath;
-    updates.photo_path = photoPath;
-    updates.avatar_url = null;
-    replacementPhotoPath = photoPath;
-    if (typeof persona.photo_path === 'string' && persona.photo_path && persona.photo_path !== photoPath) {
-      stalePaths.push(persona.photo_path);
-    }
-  }
+  const photo = await applyPatchPhoto({
+    userId: user.id,
+    personaId,
+    photoUploadId: patch.photoUploadId,
+    currentPhotoPath: persona.photo_path,
+    updates,
+    stalePaths,
+  });
+  if (photo instanceof NextResponse) return photo;
+  const { replacementPhotoPath } = photo;
 
   if (Object.keys(updates).length === 0) {
     return personaValidationError('Nothing to update.', 'PATCH /api/persona', { field: 'body' });
@@ -241,21 +320,8 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   if (updateError) {
     return rejectPersonaUpdate(supabase, updateError, persona, replacementPhotoPath, personaId);
   }
-  if (patch.identityCard.status !== 'absent') {
-    await recordIdentityCardVersion(service, {
-      userId: user.id,
-      personaId,
-      card: patch.identityCard.status === 'set' ? patch.identityCard.card : null,
-      author: auth.isApiKey === true || auth.isOAuth === true ? 'agent' : 'owner',
-    });
-  }
-
-  if (stalePaths.length > 0) {
-    const { error: storageError } = await removeMedia('personas', stalePaths, supabase);
-    if (storageError) {
-      logger.error('[api/persona] storage cleanup failed', storageError);
-    }
-  }
+  await recordPatchedIdentityCard(service, auth, user.id, personaId, patch.identityCard);
+  await cleanupStalePersonaPhotos(supabase, stalePaths);
 
   return NextResponse.json({ success: true });
 }
