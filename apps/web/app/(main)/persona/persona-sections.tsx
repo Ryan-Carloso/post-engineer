@@ -120,11 +120,11 @@ function PersonaPersonalityTabs({ tab, onTabChange }: { tab: PersonalityTab; onT
   );
 }
 
-function PersonaPersonalityTestsPanel({ tests }: { tests: ReturnType<typeof usePersonaExperimentTests> }) {
+function PersonaPersonalityTestsPanel({ personaId, tests }: { personaId: string | null; tests: ReturnType<typeof usePersonaExperimentTests> }) {
   const { t } = useI18n();
   return (
     <div className="space-y-2" data-testid="persona-personality-tests">
-      {tests.isPending ? <p className="text-sm text-muted-text">{t('personaPersonality.testsLoading')}</p> : null}
+      {personaId !== null && tests.isPending ? <p className="text-sm text-muted-text">{t('personaPersonality.testsLoading')}</p> : null}
       {tests.isError ? <InlineFieldError message={t('personaPersonality.testsLoadError')} /> : null}
       {tests.data !== undefined && tests.data.length === 0 ? <p className="text-sm text-muted-text">{t('personaPersonality.testsEmpty')}</p> : null}
       {tests.data?.map((test) => (
@@ -165,25 +165,27 @@ export function PersonaPersonalitySection({ personaId }: { personaId: string | n
       retrying={query.isFetching}
     >
       <PersonaPersonalityTabs tab={tab} onTabChange={setTab} />
+      {personaId !== null && query.isSuccess ? (
+        <div hidden={tab !== 'personality'} className="space-y-4">
+          <PersonaPersonalityMarkdownEditor
+            key={`${personaId}:${reloadCount}`}
+            stored={query.data}
+            mutation={mutation}
+            writing={writing}
+            status={status}
+            onStatus={setStatus}
+            onDirtyChange={setDraftDirty}
+            onReload={() => void reloadAfterConflict()}
+          />
+        </div>
+      ) : null}
       {tab === 'personality' ? (
         <>
-          {personaId !== null && query.isSuccess ? (
-            <PersonaPersonalityMarkdownEditor
-              key={`${personaId}:${reloadCount}`}
-              stored={query.data}
-              mutation={mutation}
-              writing={writing}
-              status={status}
-              onStatus={setStatus}
-              onDirtyChange={setDraftDirty}
-              onReload={() => void reloadAfterConflict()}
-            />
-          ) : null}
           {status.kind === 'error' ? <InlineFieldError message={status.message} /> : null}
           {personaId !== null && query.isSuccess ? <PersonaPersonalityProposals personaId={personaId} draftDirty={draftDirty} /> : null}
         </>
       ) : null}
-      {tab === 'tests' ? <PersonaPersonalityTestsPanel tests={tests} /> : null}
+      {tab === 'tests' ? <PersonaPersonalityTestsPanel personaId={personaId} tests={tests} /> : null}
       {tab === 'versions' && personaId !== null && query.isSuccess ? (
         <PersonaPersonalityHistory personaId={personaId} hasPersonality={query.data.version !== null} draftDirty={draftDirty} />
       ) : null}

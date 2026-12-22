@@ -89,7 +89,7 @@ async function saveDefaultPersonaPipeline(
   }
 }
 
-async function recordIdentityCardBestEffort(personaId: string, write: () => Promise<void>): Promise<void> {
+async function recordIdentityCardBestEffort(personaId: string, write: () => Promise<unknown>): Promise<void> {
   try {
     await write();
   } catch (error) {

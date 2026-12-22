@@ -30,7 +30,7 @@ interface Call {
 
 let calls: Call[] = [];
 
-function stubFetch(handlers: { get?: () => Response; put?: (body: unknown) => Response }): void {
+function stubFetch(handlers: { get?: () => Response; put?: (body: unknown) => Response; versions?: () => Response }): void {
   calls = [];
   vi.stubGlobal(
     'fetch',
@@ -38,7 +38,7 @@ function stubFetch(handlers: { get?: () => Response; put?: (body: unknown) => Re
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
       calls.push({ method, url, body });
-      if (url.startsWith('/api/persona/personality/versions')) return Response.json({ success: true, versions: [], nextBefore: null });
+      if (url.startsWith('/api/persona/personality/versions')) return handlers.versions?.() ?? Response.json({ success: true, versions: [], nextBefore: null });
       if (url.startsWith('/api/persona/personality/proposals')) return Response.json({ success: true, proposals: [] });
       if (url.startsWith('/api/experiments/tests')) return Response.json({ success: true, tests: [] });
       if (method === 'PUT') return handlers.put?.(body) ?? Response.json({ success: true, personalityMarkdown: STORED_MARKDOWN, personalityUpdatedAt: null, version: 1 });
@@ -142,6 +142,42 @@ describe('PersonaPersonalitySection', () => {
     expect(await screen.findByText(/markdown: tone is too long/)).toBeInTheDocument();
     expect(markdown()).toHaveValue(draft);
     expect(screen.getByTestId('persona-personality-save')).toBeEnabled();
+  });
+
+  it('keeps the unsaved draft and blocks rollback while switching tabs', async () => {
+    const draft = '# Personality\n\n## Tone\n\nMine, unsaved\n';
+    const version = (n: number) => ({
+      version: n,
+      author: 'owner',
+      reason: 'initial',
+      evidencePostIds: null,
+      restoredFrom: null,
+      createdAt: `2026-12-0${n}T10:00:00.000Z`,
+      markdown: STORED_MARKDOWN,
+    });
+    stubFetch({ versions: () => Response.json({ success: true, versions: [version(2), version(1)], nextBefore: null }) });
+    renderSection(PERSONA_ID);
+    await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
+    fireEvent.change(markdown(), { target: { value: draft } });
+    fireEvent.click(screen.getByTestId('persona-personality-tab-versions'));
+    expect(await screen.findByTestId('persona-personality-rollback-1')).toBeDisabled();
+    expect(screen.getByTestId('persona-personality-history-dirty')).toBeInTheDocument();
+    expect(markdown()).not.toBeVisible();
+    fireEvent.click(screen.getByTestId('persona-personality-tab-tests'));
+    expect(screen.getByTestId('persona-personality-tests')).toBeInTheDocument();
+    expect(markdown()).not.toBeVisible();
+    fireEvent.click(screen.getByTestId('persona-personality-tab-personality'));
+    expect(markdown()).toBeVisible();
+    expect(markdown()).toHaveValue(draft);
+  });
+
+  it('does not show tests loading for a new persona', () => {
+    stubFetch({});
+    renderSection(null);
+    fireEvent.click(screen.getByTestId('persona-personality-tab-tests'));
+    expect(screen.getByTestId('persona-personality-save-first')).toHaveTextContent(enDictionary.personaPersonality.saveFirst);
+    expect(screen.queryByText(enDictionary.personaPersonality.testsLoading)).not.toBeInTheDocument();
+    expect(calls).toEqual([]);
   });
 
   it('shows the tests and versions tabs', async () => {

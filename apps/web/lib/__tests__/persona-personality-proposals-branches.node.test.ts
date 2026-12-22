@@ -190,14 +190,38 @@ describe('proposePersonalityChange eligibility and bounds', () => {
   });
 
   it.each(['already_decided', 'not_found'] as const)(
-    'keeps the proposal pending when auto-apply marking returns %s',
+    'reports the auto-applied proposal as applied when marking returns %s after the save',
     async (kind) => {
       vi.mocked(markProposalApplied).mockResolvedValue({ kind });
       const result = await propose();
-      expect(result).toMatchObject({ kind: 'proposed', proposal: { status: 'pending' } });
-      expect(logger.warn).toHaveBeenCalledWith(expect.any(String), { proposalId: ROW.id, outcome: kind });
+      expect(result).toMatchObject({
+        kind: 'proposed',
+        proposal: { status: 'applied', decidedBy: 'auto', appliedVersion: 2, decidedAt: '2026-12-11T00:00:01Z' },
+      });
+      expect(logger.error).toHaveBeenCalledWith(
+        '[persona-personality-proposals] personality applied but marking the proposal applied failed',
+        undefined,
+        { proposalId: ROW.id, outcome: kind },
+      );
+      expect(logger.warn).not.toHaveBeenCalled();
     },
   );
+
+  it('reports the auto-applied proposal as applied when marking throws after the save', async () => {
+    const failure = new Error('personality proposal apply failed: db down');
+    vi.mocked(markProposalApplied).mockRejectedValue(failure);
+    const result = await propose();
+    expect(result).toMatchObject({
+      kind: 'proposed',
+      proposal: { status: 'applied', decidedBy: 'auto', appliedVersion: 2, decidedAt: '2026-12-11T00:00:01Z' },
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      '[persona-personality-proposals] personality applied but marking the proposal applied failed',
+      failure,
+      { proposalId: ROW.id, outcome: 'threw' },
+    );
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
 
   it('rethrows a non-conflict save failure during auto-apply', async () => {
     vi.mocked(savePersonaPersonality).mockRejectedValue(new Error('r2 down'));
@@ -259,12 +283,43 @@ describe('approveProposal and rejectProposal branches', () => {
   });
 
   it.each(['not_found', 'already_decided'] as const)(
-    'maps a %s mark-applied outcome through approve',
+    'reports approve as decided when marking returns %s after the save',
     async (kind) => {
       vi.mocked(markProposalApplied).mockResolvedValue({ kind });
-      await expect(approveProposal(SUPABASE, USER, ROW.id)).resolves.toEqual({ kind });
+      const result = await approveProposal(SUPABASE, USER, ROW.id);
+      expect(result).toMatchObject({
+        kind: 'decided',
+        proposal: { status: 'applied', decidedBy: 'owner', appliedVersion: 2, decidedAt: '2026-12-11T00:00:01Z' },
+      });
+      expect(logger.error).toHaveBeenCalledWith(
+        '[persona-personality-proposals] personality applied but marking the proposal applied failed',
+        undefined,
+        { proposalId: ROW.id, outcome: kind },
+      );
     },
   );
+
+  it('reports approve as decided when marking throws after the save', async () => {
+    const failure = new Error('personality proposal apply failed: db down');
+    vi.mocked(markProposalApplied).mockRejectedValue(failure);
+    const result = await approveProposal(SUPABASE, USER, ROW.id);
+    expect(result).toMatchObject({
+      kind: 'decided',
+      proposal: { status: 'applied', decidedBy: 'owner', appliedVersion: 2, decidedAt: '2026-12-11T00:00:01Z' },
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      '[persona-personality-proposals] personality applied but marking the proposal applied failed',
+      failure,
+      { proposalId: ROW.id, outcome: 'threw' },
+    );
+  });
+
+  it('keeps personality_changed when the save itself conflicts and never marks', async () => {
+    vi.mocked(savePersonaPersonality).mockRejectedValue(new PersonalityStoreError('conflict', 'stale', 9));
+    await expect(approveProposal(SUPABASE, USER, ROW.id)).resolves.toEqual({ kind: 'personality_changed' });
+    expect(markProposalApplied).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+  });
 
   it.each(['not_found', 'already_decided'] as const)(
     'maps a %s mark-rejected outcome through reject',

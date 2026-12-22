@@ -8,6 +8,7 @@ import {
   type IdentityCard,
   type PersonaIdentityCardVersion,
 } from '@/lib/contracts/persona-identity-card';
+import { logger } from '@/lib/logger';
 
 const VersionRowSchema = z.object({
   version: z.number().int().positive(),
@@ -86,7 +87,7 @@ export async function recordIdentityCardVersion(
     author: 'owner' | 'agent';
     restoredFrom?: number | null;
   },
-): Promise<void> {
+): Promise<number> {
   const previousMax = await maxVersion(supabase, input.userId, input.personaId);
   if (input.card === null) {
     const { error: deleteError } = await supabase
@@ -106,6 +107,7 @@ export async function recordIdentityCardVersion(
     created_at: new Date().toISOString(),
   });
   if (error) throw new IdentityCardHistoryError('storage', `identity card history insert failed: ${error.message}`);
+  return previousMax + 1;
 }
 
 export async function rollbackIdentityCard(
@@ -131,13 +133,21 @@ export async function rollbackIdentityCard(
     .eq('id', input.personaId)
     .eq('user_id', input.userId);
   if (updateError) throw new IdentityCardHistoryError('storage', `identity card rollback failed: ${updateError.message}`);
-  await recordIdentityCardVersion(supabase, {
-    userId: input.userId,
-    personaId: input.personaId,
-    card: parsed.data,
-    author: 'owner',
-    restoredFrom: target.version,
-  });
-  const newVersion = await maxVersion(supabase, input.userId, input.personaId);
+  let newVersion: number;
+  try {
+    newVersion = await recordIdentityCardVersion(supabase, {
+      userId: input.userId,
+      personaId: input.personaId,
+      card: parsed.data,
+      author: 'owner',
+      restoredFrom: target.version,
+    });
+  } catch (error) {
+    logger.error('[persona-identity-card] rollback history write failed; identity card already restored', undefined, {
+      personaId: input.personaId,
+      code: error instanceof IdentityCardHistoryError ? error.code : 'unknown',
+    });
+    newVersion = target.version;
+  }
   return { card: parsed.data, version: newVersion, restoredFrom: target.version };
 }

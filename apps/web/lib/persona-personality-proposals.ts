@@ -123,15 +123,33 @@ function changesFromDiff(before: PersonaPersonality | null, after: PersonaPerson
   return parsed.data;
 }
 
-async function applyRow(
-  supabase: SupabaseClient,
-  userId: string,
-  input: { row: ProposalRow; test: ExperimentTest; before: PersonaPersonality | null; decidedBy: 'owner' | 'auto' },
-): Promise<DecideResult> {
+type ApplyInput = { row: ProposalRow; test: ExperimentTest; before: PersonaPersonality | null; decidedBy: 'owner' | 'auto' };
+
+function appliedResult(input: ApplyInput, saved: { version: number; updatedAt: string }): DecideResult {
+  const row: ProposalRow = {
+    ...input.row,
+    status: 'applied',
+    decided_by: input.decidedBy,
+    applied_version: saved.version,
+    decided_at: saved.updatedAt,
+  };
+  return { kind: 'decided', proposal: proposalView(row, input.test, input.before) };
+}
+
+function markFailedResult(input: ApplyInput, saved: { version: number; updatedAt: string }, outcome: string, cause: unknown): DecideResult {
+  logger.error('[persona-personality-proposals] personality applied but marking the proposal applied failed', cause, {
+    proposalId: input.row.id,
+    outcome,
+  });
+  return appliedResult(input, saved);
+}
+
+async function applyRow(supabase: SupabaseClient, userId: string, input: ApplyInput): Promise<DecideResult> {
   const reason = input.decidedBy === 'owner' ? approvedReason(input.row.reason) : input.row.reason;
   const evidence = await testEvidencePostIds(supabase, userId, input.test.id);
+  let saved: { version: number; updatedAt: string };
   try {
-    const saved = await savePersonaPersonality({
+    saved = await savePersonaPersonality({
       supabase,
       userId,
       personaId: input.row.persona_id,
@@ -143,13 +161,16 @@ async function applyRow(
       writeId: input.row.id,
       expectedVersion: input.row.base_version,
     });
-    const outcome = await markProposalApplied(supabase, userId, input.row.id, input.decidedBy, saved.version);
-    if (outcome.kind === 'decided') return { kind: 'decided', proposal: proposalView(outcome.row, input.test, input.before) };
-    if (outcome.kind === 'not_found') return { kind: 'not_found' };
-    return { kind: 'already_decided' };
   } catch (error) {
     if (error instanceof PersonalityStoreError && error.code === 'conflict') return { kind: 'personality_changed' };
     throw error;
+  }
+  try {
+    const outcome = await markProposalApplied(supabase, userId, input.row.id, input.decidedBy, saved.version);
+    if (outcome.kind === 'decided') return { kind: 'decided', proposal: proposalView(outcome.row, input.test, input.before) };
+    return markFailedResult(input, saved, outcome.kind, undefined);
+  } catch (error) {
+    return markFailedResult(input, saved, 'threw', error);
   }
 }
 
