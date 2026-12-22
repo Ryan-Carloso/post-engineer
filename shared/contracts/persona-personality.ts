@@ -117,6 +117,7 @@ export const SetPersonaPersonalityBodySchema = z.strictObject({
   markdown: PersonalityMarkdownSchema,
   reason: PersonaPersonalityReasonSchema.optional(),
   writeId: z.string().uuid(),
+  expectedVersion: z.number().int().positive().nullable().optional(),
 });
 
 const versionNumber = z.number().int().positive();

@@ -89,31 +89,33 @@ export async function recordIdentityCardVersion(
   },
 ): Promise<number> {
   const previousMax = await maxVersion(supabase, input.userId, input.personaId);
-  if (input.card === null) {
-    const { error: deleteError } = await supabase
-      .from('persona_identity_card_versions')
-      .delete()
-      .eq('persona_id', input.personaId)
-      .eq('user_id', input.userId);
-    if (deleteError) throw new IdentityCardHistoryError('storage', `identity card history purge failed: ${deleteError.message}`);
-  }
+  const version = previousMax + 1;
   const { error } = await supabase.from('persona_identity_card_versions').insert({
     persona_id: input.personaId,
     user_id: input.userId,
-    version: previousMax + 1,
+    version,
     card: input.card,
     author: input.author,
     restored_from: input.restoredFrom ?? null,
     created_at: new Date().toISOString(),
   });
   if (error) throw new IdentityCardHistoryError('storage', `identity card history insert failed: ${error.message}`);
-  return previousMax + 1;
+  if (input.card === null) {
+    const { error: deleteError } = await supabase
+      .from('persona_identity_card_versions')
+      .delete()
+      .eq('persona_id', input.personaId)
+      .eq('user_id', input.userId)
+      .lt('version', version);
+    if (deleteError) throw new IdentityCardHistoryError('storage', `identity card history purge failed: ${deleteError.message}`);
+  }
+  return version;
 }
 
 export async function rollbackIdentityCard(
   supabase: SupabaseClient,
   input: { userId: string; personaId: string; version: number },
-): Promise<{ card: IdentityCard; version: number; restoredFrom: number }> {
+): Promise<{ card: IdentityCard; version: number | null; restoredFrom: number }> {
   const { data, error } = await supabase
     .from('persona_identity_card_versions')
     .select('version, card, author, restored_from, created_at')
@@ -133,7 +135,7 @@ export async function rollbackIdentityCard(
     .eq('id', input.personaId)
     .eq('user_id', input.userId);
   if (updateError) throw new IdentityCardHistoryError('storage', `identity card rollback failed: ${updateError.message}`);
-  let newVersion: number;
+  let newVersion: number | null;
   try {
     newVersion = await recordIdentityCardVersion(supabase, {
       userId: input.userId,
@@ -147,7 +149,7 @@ export async function rollbackIdentityCard(
       personaId: input.personaId,
       code: error instanceof IdentityCardHistoryError ? error.code : 'unknown',
     });
-    newVersion = target.version;
+    newVersion = null;
   }
   return { card: parsed.data, version: newVersion, restoredFrom: target.version };
 }

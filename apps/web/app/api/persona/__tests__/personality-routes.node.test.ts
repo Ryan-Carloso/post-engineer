@@ -211,8 +211,40 @@ describe('PUT /api/persona/personality', () => {
       evidencePostIds: null,
       restoredFrom: null,
       writeId: WRITE,
+      expectedVersion: undefined,
     });
     expect(loadPersonaPersonality).not.toHaveBeenCalled();
+  });
+
+  it('passes a matching expectedVersion to the store and saves', async () => {
+    const response = await PUT(putRequest({ personaId: PERSONA, markdown: TONE_MD, writeId: WRITE, expectedVersion: 3 }));
+    expect(response.status).toBe(200);
+    expect(savePersonaPersonality).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: 3, writeId: WRITE }));
+  });
+
+  it('answers 409 with the current version for a stale expectedVersion', async () => {
+    vi.mocked(savePersonaPersonality).mockRejectedValue(new PersonalityStoreError('conflict', 'stale', 7));
+    const response = await PUT(putRequest({ personaId: PERSONA, markdown: TONE_MD, writeId: WRITE, expectedVersion: 3 }));
+    expect(response.status).toBe(409);
+    expect(await bodyOf(response)).toMatchObject({ code: 'PERSONALITY_VERSION_CONFLICT', currentVersion: 7 });
+    expect(savePersonaPersonality).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: 3 }));
+  });
+
+  it('passes a null expectedVersion through so an existing version conflicts', async () => {
+    vi.mocked(savePersonaPersonality).mockRejectedValue(new PersonalityStoreError('conflict', 'stale', 3));
+    const response = await PUT(putRequest({ personaId: PERSONA, markdown: TONE_MD, writeId: WRITE, expectedVersion: null }));
+    expect(response.status).toBe(409);
+    expect(await bodyOf(response)).toMatchObject({ code: 'PERSONALITY_VERSION_CONFLICT', currentVersion: 3 });
+    expect(savePersonaPersonality).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: null }));
+  });
+
+  it('rejects a non-positive or non-integer expectedVersion before saving', async () => {
+    for (const expectedVersion of [0, -1, 1.5, '3']) {
+      const response = await PUT(putRequest({ personaId: PERSONA, markdown: TONE_MD, writeId: WRITE, expectedVersion }));
+      expect(response.status).toBe(400);
+      expect(await bodyOf(response)).toMatchObject({ code: 'VALIDATION_FAILED', field: 'body' });
+    }
+    expect(savePersonaPersonality).not.toHaveBeenCalled();
   });
 
   it('saves a cleared personality with a null reason', async () => {

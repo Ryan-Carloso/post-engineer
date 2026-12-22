@@ -105,8 +105,20 @@ export function personaPersonalityOperationSchemas({ success, object, str }) {
     },
     'PUT /api/persona/personality': {
       description:
-        'Replaces the who-persona-is markdown of one persona and keeps the previous version: every changed save becomes a new numbered immutable R2 version, authored by agent for an API key or OAuth app and by owner for the web session. An identical save with no reason keeps the current version. writeId makes retries idempotent. A direct API-key/OAuth set that changes a core section is refused naming propose.',
-      request: { ...object({ personaId: str, markdown, reason, writeId: { ...str, format: 'uuid' } }, ['personaId', 'markdown', 'writeId']), additionalProperties: false },
+        'Replaces the who-persona-is markdown of one persona and keeps the previous version: every changed save becomes a new numbered immutable R2 version, authored by agent for an API key or OAuth app and by owner for the web session. An identical save with no reason keeps the current version. writeId makes retries idempotent. expectedVersion, when sent, must match the current version (null when none is saved yet) or the save is refused with 409; omit it to save without that check. A direct API-key/OAuth set that changes a core section is refused naming propose.',
+      request: {
+        ...object(
+          {
+            personaId: str,
+            markdown,
+            reason,
+            writeId: { ...str, format: 'uuid' },
+            expectedVersion: { type: 'integer', minimum: 1, nullable: true },
+          },
+          ['personaId', 'markdown', 'writeId'],
+        ),
+        additionalProperties: false,
+      },
       response: success({ personalityMarkdown: markdown, personalityUpdatedAt: nullableStr, version: { type: 'integer', minimum: 1 } }),
       extraResponses: {
         403: 'A persona-scoped API key that does not include this persona.',

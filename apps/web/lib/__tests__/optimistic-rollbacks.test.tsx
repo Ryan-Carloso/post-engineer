@@ -212,7 +212,7 @@ describe('list optimistic updates', () => {
     const { useSavePersonaPersonalityMutation } = await import('@/lib/persona-personality-api');
     const { result } = renderHook(() => useSavePersonaPersonalityMutation('p1'), { wrapper: wrapper(client) });
 
-    result.current.mutate('new');
+    result.current.mutate({ markdown: 'new', expectedVersion: 1, writeId: '33333333-3333-4333-8333-333333333333' });
     await waitFor(() =>
       expect(client.getQueryData<{ markdown: string }>(['persona-personality', 'p1'])?.markdown).toBe('new'),
     );
@@ -229,7 +229,7 @@ describe('list optimistic updates', () => {
     const { useSavePersonaPersonalityMutation } = await import('@/lib/persona-personality-api');
     const { result } = renderHook(() => useSavePersonaPersonalityMutation('p1'), { wrapper: wrapper(client) });
 
-    result.current.mutate('new');
+    result.current.mutate({ markdown: 'new', expectedVersion: 1, writeId: '33333333-3333-4333-8333-333333333333' });
     await waitFor(() => expect(result.current.isPending).toBe(true));
     expect(client.getQueryData(['persona-personality', 'p1'])).toBeUndefined();
 

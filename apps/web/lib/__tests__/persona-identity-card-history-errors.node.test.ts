@@ -152,18 +152,58 @@ describe('recordIdentityCardVersion failures and numbering', () => {
     expect(inserted.restored_from).toBeNull();
   });
 
-  it('purges scoped history before recording a cleared card', async () => {
+  it('inserts the clear marker before purging older scoped history', async () => {
     handler = (call) => (hasOp(call, 'select') ? { data: [{ version: 3 }] } : { data: null });
     const { supabase, calls } = client();
-    await recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' });
-    const purge = calls.find((call) => hasOp(call, 'delete'));
+    await expect(
+      recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' }),
+    ).resolves.toBe(4);
+    const insertIndex = calls.findIndex((call) => hasOp(call, 'insert'));
+    const purgeIndex = calls.findIndex((call) => hasOp(call, 'delete'));
+    expect(insertIndex).toBeGreaterThanOrEqual(0);
+    expect(purgeIndex).toBeGreaterThan(insertIndex);
+    const purge = calls[purgeIndex];
     expect(opArgs(purge!, 'eq')).toEqual([
       ['persona_id', PERSONA],
       ['user_id', USER],
     ]);
-    const inserted = opArgs(calls.find((call) => hasOp(call, 'insert'))!, 'insert')[0]?.[0] as Record<string, unknown>;
+    expect(opArgs(purge!, 'lt')).toEqual([['version', 4]]);
+    const inserted = opArgs(calls[insertIndex]!, 'insert')[0]?.[0] as Record<string, unknown>;
     expect(inserted.version).toBe(4);
     expect(inserted.card).toBeNull();
+  });
+
+  it('issues no purge when inserting the clear marker fails, leaving history intact', async () => {
+    handler = (call) => {
+      if (hasOp(call, 'insert')) return { data: null, error: { code: 'XX000', message: 'marker boom' } };
+      if (hasOp(call, 'select')) return { data: [{ version: 3 }] };
+      return { data: null };
+    };
+    const { supabase, calls } = client();
+    const failure = await failureOf(
+      recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' }),
+    );
+    expect(failure.code).toBe('storage');
+    expect(failure.message).toBe('identity card history insert failed: marker boom');
+    expect(calls.some((call) => hasOp(call, 'delete'))).toBe(false);
+  });
+
+  it('throws when purging older history fails after the clear marker is recorded', async () => {
+    handler = (call) => {
+      if (hasOp(call, 'delete')) return { data: null, error: { code: 'XX000', message: 'purge boom' } };
+      if (hasOp(call, 'select')) return { data: [{ version: 3 }] };
+      return { data: null };
+    };
+    const { supabase, calls } = client();
+    const failure = await failureOf(
+      recordIdentityCardVersion(supabase, { userId: USER, personaId: PERSONA, card: null, author: 'owner' }),
+    );
+    expect(failure.code).toBe('storage');
+    expect(failure.message).toBe('identity card history purge failed: purge boom');
+    const insertIndex = calls.findIndex((call) => hasOp(call, 'insert'));
+    const purgeIndex = calls.findIndex((call) => hasOp(call, 'delete'));
+    expect(insertIndex).toBeGreaterThanOrEqual(0);
+    expect(purgeIndex).toBeGreaterThan(insertIndex);
   });
 
   it('maps max-version read, purge and insert errors to storage errors', async () => {
@@ -280,7 +320,7 @@ describe('rollbackIdentityCard failures', () => {
     };
     await expect(rollbackIdentityCard(client().supabase, { userId: USER, personaId: PERSONA, version: 2 })).resolves.toEqual({
       card: CARD,
-      version: 2,
+      version: null,
       restoredFrom: 2,
     });
     expect(persona.identity_card).toEqual(CARD);
@@ -302,7 +342,7 @@ describe('rollbackIdentityCard failures', () => {
     };
     await expect(rollbackIdentityCard(client().supabase, { userId: USER, personaId: PERSONA, version: 2 })).resolves.toEqual({
       card: CARD,
-      version: 2,
+      version: null,
       restoredFrom: 2,
     });
     expect(logger.error).toHaveBeenCalledWith(

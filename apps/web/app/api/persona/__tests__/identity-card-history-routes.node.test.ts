@@ -197,13 +197,13 @@ describe('POST /api/persona/identity-card/rollback', () => {
   });
 
   it('answers 200 with the restored card when the rollback history write failed best-effort', async () => {
-    vi.mocked(rollbackIdentityCard).mockResolvedValue({ card: FIXTURE_CARD, version: 2, restoredFrom: 2 } as never);
+    vi.mocked(rollbackIdentityCard).mockResolvedValue({ card: FIXTURE_CARD, version: null, restoredFrom: 2 });
     const response = await rollback(rollbackRequest({ personaId: PERSONA, version: 2 }));
     expect(response.status).toBe(200);
     await expect(bodyOf(response)).resolves.toEqual({
       success: true,
       identityCard: FIXTURE_CARD,
-      version: 2,
+      version: null,
       restoredFrom: 2,
     });
   });

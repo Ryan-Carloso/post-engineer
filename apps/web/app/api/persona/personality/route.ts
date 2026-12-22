@@ -106,6 +106,7 @@ async function putHandler(request: Request): Promise<NextResponse> {
       evidencePostIds: null,
       restoredFrom: null,
       writeId: body.data.writeId,
+      expectedVersion: body.data.expectedVersion,
     });
     return NextResponse.json({
       success: true,

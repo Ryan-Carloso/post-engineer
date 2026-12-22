@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { INPUT_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import {
   usePersonaPersonalityWriting,
   useSavePersonaPersonalityMutation,
   type PersonaPersonalityState,
+  type SavePersonaPersonalityVariables,
 } from '@/lib/persona-personality-api';
 import { parsePersonaPersonalityMarkdown } from '@/lib/contracts/persona-personality-markdown';
 import { ListExperimentTestsResponseSchema } from '@/lib/contracts/experiment-tests';
@@ -206,12 +207,15 @@ interface PersonaPersonalityMarkdownEditorProps {
 function PersonaPersonalityMarkdownEditor({ stored, mutation, writing, status, onStatus, onDirtyChange, onReload }: PersonaPersonalityMarkdownEditorProps) {
   const { t, locale } = useI18n();
   const [initial, setInitial] = useState<string>(stored.markdown);
+  const [baseVersion, setBaseVersion] = useState<number | null>(stored.version);
   const [text, setText] = useState<string>(initial);
+  const pendingSave = useRef<SavePersonaPersonalityVariables | null>(null);
   const disabled = writing;
   const dirty = text !== initial;
 
-  if (!dirty && stored.markdown !== initial) {
+  if (!dirty && (stored.markdown !== initial || stored.version !== baseVersion)) {
     setInitial(stored.markdown);
+    setBaseVersion(stored.version);
     setText(stored.markdown);
   }
 
@@ -228,9 +232,17 @@ function PersonaPersonalityMarkdownEditor({ stored, mutation, writing, status, o
       return;
     }
     onStatus({ kind: 'idle' });
-    mutation.mutate(text, {
+    const pending = pendingSave.current;
+    const variables: SavePersonaPersonalityVariables =
+      pending !== null && pending.markdown === text && pending.expectedVersion === baseVersion
+        ? pending
+        : { markdown: text, expectedVersion: baseVersion, writeId: crypto.randomUUID() };
+    pendingSave.current = variables;
+    mutation.mutate(variables, {
       onSuccess: (saved) => {
+        pendingSave.current = null;
         setInitial(saved.markdown);
+        setBaseVersion(saved.version);
         setText(saved.markdown);
         onStatus({ kind: 'saved' });
       },

@@ -47,8 +47,10 @@ function stubFetch(handlers: { get?: () => Response; put?: (body: unknown) => Re
   );
 }
 
-function renderSection(personaId: string | null): void {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+function renderSection(personaId: string | null, mutationRetry = false): void {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: mutationRetry ? 1 : false, retryDelay: 0 } },
+  });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   render(<PersonaPersonalitySection personaId={personaId} />, { wrapper });
 }
@@ -78,7 +80,7 @@ describe('PersonaPersonalitySection', () => {
     expect(calls[0]).toEqual({ method: 'GET', url: `/api/persona/personality?personaId=${PERSONA_ID}`, body: undefined });
   });
 
-  it('saves markdown with a writeId', async () => {
+  it('saves markdown with the stored version as expectedVersion and a writeId', async () => {
     const next = '# Personality\n\n## Summary\n\nAna explains money without jargon.\n\n## Avoid\n\n- crypto tips\n';
     stubFetch({
       get: () => Response.json({ success: true, personalityMarkdown: STORED_MARKDOWN, personalityUpdatedAt: null, version: 1 }),
@@ -92,8 +94,73 @@ describe('PersonaPersonalitySection', () => {
     expect(calls.find((call) => call.method === 'PUT')).toEqual({
       method: 'PUT',
       url: '/api/persona/personality',
-      body: { personaId: PERSONA_ID, markdown: next, writeId: expect.any(String) },
+      body: { personaId: PERSONA_ID, markdown: next, expectedVersion: 1, writeId: expect.any(String) },
     });
+  });
+
+  it('sends a null expectedVersion when no version is stored yet', async () => {
+    const next = '# Personality\n\n## Tone\n\nWarm\n';
+    stubFetch({
+      get: () => Response.json({ success: true, personalityMarkdown: '# Personality\n', personalityUpdatedAt: null, version: null }),
+      put: () => Response.json({ success: true, personalityMarkdown: next, personalityUpdatedAt: null, version: 1 }),
+    });
+    renderSection(PERSONA_ID);
+    await waitFor(() => expect(markdown()).toHaveValue('# Personality\n'));
+    fireEvent.change(markdown(), { target: { value: next } });
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    await waitFor(() => expect(screen.getByTestId('persona-personality-saved')).toBeInTheDocument());
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      personaId: PERSONA_ID,
+      markdown: next,
+      expectedVersion: null,
+      writeId: expect.any(String),
+    });
+  });
+
+  it('reuses the writeId on an unchanged second click after failure and mints a new one for a changed draft', async () => {
+    const draft = '# Personality\n\n## Tone\n\nMine, unsaved\n';
+    stubFetch({
+      get: () => Response.json({ success: true, personalityMarkdown: STORED_MARKDOWN, personalityUpdatedAt: null, version: 1 }),
+      put: () => Response.json({ success: false, error: 'down', code: null }, { status: 500 }),
+    });
+    renderSection(PERSONA_ID);
+    await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
+    fireEvent.change(markdown(), { target: { value: draft } });
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    expect(await screen.findByText(enDictionary.personaPersonality.errSave)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('persona-personality-save')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(2));
+    await waitFor(() => expect(screen.getByTestId('persona-personality-save')).toBeEnabled());
+    fireEvent.change(markdown(), { target: { value: '# Personality\n\n## Tone\n\nMine, edited\n' } });
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(3));
+    const bodies = calls.filter((call) => call.method === 'PUT').map((call) => call.body as { writeId: string; expectedVersion: number });
+    expect(bodies.map((body) => body.expectedVersion)).toEqual([1, 1, 1]);
+    expect(bodies[1]?.writeId).toBe(bodies[0]?.writeId);
+    expect(bodies[2]?.writeId).not.toBe(bodies[0]?.writeId);
+  });
+
+  it('reuses the same writeId across a react-query retry of one save', async () => {
+    const next = '# Personality\n\n## Tone\n\nRetried\n';
+    let puts = 0;
+    stubFetch({
+      get: () => Response.json({ success: true, personalityMarkdown: STORED_MARKDOWN, personalityUpdatedAt: null, version: 1 }),
+      put: () => {
+        puts += 1;
+        return puts === 1
+          ? Response.json({ success: false, error: 'down', code: null }, { status: 500 })
+          : Response.json({ success: true, personalityMarkdown: next, personalityUpdatedAt: null, version: 2 });
+      },
+    });
+    renderSection(PERSONA_ID, true);
+    await waitFor(() => expect(markdown()).toHaveValue(STORED_MARKDOWN));
+    fireEvent.change(markdown(), { target: { value: next } });
+    fireEvent.click(screen.getByTestId('persona-personality-save'));
+    await waitFor(() => expect(screen.getByTestId('persona-personality-saved')).toBeInTheDocument());
+    const bodies = calls.filter((call) => call.method === 'PUT').map((call) => call.body as { writeId: string });
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]?.writeId).toBe(bodies[0]?.writeId);
   });
 
   it('blocks invalid markdown before sending anything', async () => {

@@ -24,7 +24,9 @@ const state = {
 };
 
 function matches(row: Record<string, unknown>, call: FakeCall): boolean {
-  return opArgs(call, 'eq').every((args) => row[String(args[0])] === args[1]);
+  const eq = opArgs(call, 'eq').every((args) => row[String(args[0])] === args[1]);
+  const lt = opArgs(call, 'lt').every((args) => Number(row[String(args[0])]) < Number(args[1]));
+  return eq && lt;
 }
 
 function resolver(call: FakeCall): FakeResult {

@@ -61,7 +61,7 @@ export function usePersonaIdentityCardVersionsQuery(personaId: string | null) {
 
 export function useRollbackPersonaIdentityCardMutation(personaId: string | null) {
   const queryClient = useQueryClient();
-  return useMutation<{ identityCard: IdentityCard | null; version: number; restoredFrom: number }, Error, number>({
+  return useMutation<{ identityCard: IdentityCard | null; version: number | null; restoredFrom: number }, Error, number>({
     mutationFn: async (version) => {
       if (personaId === null) throw new Error('personaId is required.');
       const response = await fetch('/api/persona/identity-card/rollback', {

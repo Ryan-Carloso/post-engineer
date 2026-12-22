@@ -51,11 +51,20 @@ async function fetchPersonaPersonality(personaId: string): Promise<PersonaPerson
   return { markdown: parsed.data.personalityMarkdown, updatedAt: parsed.data.personalityUpdatedAt, version: parsed.data.version };
 }
 
-async function savePersonaPersonality(personaId: string, markdown: string): Promise<PersonaPersonalityState> {
+export interface SavePersonaPersonalityVariables {
+  markdown: string;
+  expectedVersion: number | null;
+  writeId: string;
+}
+
+async function savePersonaPersonality(
+  personaId: string,
+  variables: SavePersonaPersonalityVariables,
+): Promise<PersonaPersonalityState> {
   const response = await fetch('/api/persona/personality', {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ personaId, markdown, writeId: crypto.randomUUID() }),
+    body: JSON.stringify({ personaId, ...variables }),
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -91,13 +100,13 @@ export function usePersonaPersonalityWriting(personaId: string | null): boolean 
 
 export function useSavePersonaPersonalityMutation(personaId: string | null) {
   const queryClient = useQueryClient();
-  return useMutation<PersonaPersonalityState, Error, string, { snapshot: PersonaPersonalityState | undefined }>({
+  return useMutation<PersonaPersonalityState, Error, SavePersonaPersonalityVariables, { snapshot: PersonaPersonalityState | undefined }>({
     mutationKey: [PERSONA_PERSONALITY_WRITE_KEY, personaId, 'save'],
-    mutationFn: (markdown) => {
+    mutationFn: (variables) => {
       if (personaId === null) throw new Error('personaId is required.');
-      return savePersonaPersonality(personaId, markdown);
+      return savePersonaPersonality(personaId, variables);
     },
-    onMutate: async (markdown) => {
+    onMutate: async ({ markdown }) => {
       await queryClient.cancelQueries({ queryKey: [PERSONA_PERSONALITY_QUERY_KEY, personaId] });
       const snapshot = queryClient.getQueryData<PersonaPersonalityState>([PERSONA_PERSONALITY_QUERY_KEY, personaId]);
       if (snapshot !== undefined) {

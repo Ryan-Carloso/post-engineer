@@ -356,6 +356,6 @@ export const RollbackPersonaIdentityCardBodySchema = z.strictObject({
 export const RollbackPersonaIdentityCardResponseSchema = z.object({
   success: z.literal(true),
   identityCard: IdentityCardSchema.nullable(),
-  version: z.number().int().positive(),
+  version: z.number().int().positive().nullable(),
   restoredFrom: z.number().int().positive(),
 });

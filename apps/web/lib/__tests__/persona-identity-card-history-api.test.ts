@@ -132,6 +132,16 @@ describe('useRollbackPersonaIdentityCardMutation', () => {
     await expect(result.current.mutateAsync(3)).resolves.toEqual({ identityCard: null, version: 5, restoredFrom: 3 });
   });
 
+  it('returns a null version when the rollback history write was not recorded', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ success: true, identityCard: FIXTURE_CARD, version: null, restoredFrom: 2 }),
+    );
+    const { result } = renderHook(() => useRollbackPersonaIdentityCardMutation('p1'), {
+      wrapper: wrapperFor(makeClient()),
+    });
+    await expect(result.current.mutateAsync(2)).resolves.toEqual({ identityCard: FIXTURE_CARD, version: null, restoredFrom: 2 });
+  });
+
   it('throws a status error and invalidates nothing on failure', async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false, error: 'secret detail' }, 404));
     const client = makeClient();
