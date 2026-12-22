@@ -1743,7 +1743,7 @@
                 "scheduled_posts_updated_by_api_key_id_fkey": "FOREIGN KEY (updated_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
                 "scheduled_posts_experiment_assignment_id_key": "UNIQUE (experiment_assignment_id)",
                 "scheduled_posts_experiment_assignment_id_fkey": "FOREIGN KEY (experiment_assignment_id) REFERENCES experiment_assignments(id) ON DELETE SET NULL",
-                "scheduled_posts_schedule_mode_check": "CHECK ((schedule_mode = ANY (ARRAY['native'::text, 'site'::text])))"
+                "scheduled_posts_schedule_mode_check": "CHECK ((schedule_mode = ANY (ARRAY['native'::text, 'site'::text]))"
             }
         },
         "social_accounts": {
