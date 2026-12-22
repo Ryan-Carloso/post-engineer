@@ -369,14 +369,14 @@ const mastodon: ProfileSource = {
 };
 
 const hashnode: ProfileSource = {
-  pictureKey: 'profilePictureUrl',
+  pictureKey: 'avatar',
   applies: () => false,
   async fetch(_supabase, _userId, record) {
     const avatar = record.accountMetadata.avatar;
     return {
       accountName: record.accountName,
       pictureUrl: typeof avatar === 'string' && avatar !== '' ? avatar : null,
-      metadata: {},
+      metadata: record.accountMetadata,
     };
   },
 };

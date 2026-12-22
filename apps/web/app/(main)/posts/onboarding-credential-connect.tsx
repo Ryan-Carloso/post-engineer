@@ -6,7 +6,6 @@ import { Check } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
-import { ERROR_CODES } from '@/lib/error-codes';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
@@ -41,10 +40,8 @@ async function credentialFailure(
   }
   const config = CREDENTIAL_CONFIG[provider];
   if (config.credentialRejectedKey) {
-    return {
-      key: code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED ? config.credentialRejectedKey : config.errorKey,
-      code,
-    };
+    const key = code === config.credentialRejectedCode ? config.credentialRejectedKey : config.errorKey;
+    return { key, code };
   }
   return { key: config.errorKey, code };
 }
