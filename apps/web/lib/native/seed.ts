@@ -1,3 +1,4 @@
+import type { ScheduleMode } from '@/lib/contracts/schedule';
 import { planNative } from '@/lib/native/plan';
 import { isNativeNetwork } from '@/lib/native/types';
 import type { AccountOutcome } from '@/lib/publisher/types';
@@ -17,6 +18,7 @@ export interface SeedableSlot {
   mediaStored: boolean;
   outcomes: readonly unknown[];
   privacy?: string | null;
+  scheduleMode?: ScheduleMode | null;
 }
 
 export interface SeedOutcomesInput {
@@ -104,7 +106,7 @@ function plansNative(slot: SeedableSlot, account: SeedAccount, now: Date): boole
   if (!isNativeNetwork(account.provider)) return false;
   const slotAt = new Date(slot.slotAt);
   if (Number.isNaN(slotAt.getTime())) return false;
-  return planNative({ provider: account.provider, mediaKind: slot.mediaKind, slotAt, now, privacy: slot.privacy ?? null }) === 'native';
+  return planNative({ provider: account.provider, mediaKind: slot.mediaKind, slotAt, now, privacy: slot.privacy ?? null, scheduleMode: slot.scheduleMode ?? null }) === 'native';
 }
 
 function placeholderFor(

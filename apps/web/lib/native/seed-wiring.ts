@@ -12,10 +12,11 @@ import {
   type SeedableTarget,
 } from '@/lib/native/seed';
 import { logger } from '@/lib/logger';
+import { isScheduleMode } from '@/lib/contracts/schedule';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
-const SLOT_COLUMNS = 'id, schedule_id, status, slot_at, media_kind, media_ref, publish_outcomes, youtube_privacy';
+const SLOT_COLUMNS = 'id, schedule_id, status, slot_at, media_kind, media_ref, publish_outcomes, youtube_privacy, schedule_mode';
 const SCHEDULE_COLUMNS = ['providers', ...Object.values(SCHEDULE_ACCOUNT_COLUMNS)].join(', ');
 const STORED_UPLOAD_STATUS = 'ready';
 
@@ -27,6 +28,7 @@ interface SlotRow {
   media_ref: unknown;
   publish_outcomes: unknown;
   youtube_privacy: unknown;
+  schedule_mode: unknown;
 }
 
 function isRow(value: unknown): value is Record<string, unknown> {
@@ -91,6 +93,7 @@ export function createNativeSeedStore(supabase: SupabaseClient): NativeSeedStore
           mediaStored: await uploadStored(supabase, mediaKind, text(row.media_ref)),
           outcomes: outcomeRows(row.publish_outcomes),
           privacy: text(row.youtube_privacy),
+          scheduleMode: isScheduleMode(row.schedule_mode) ? row.schedule_mode : null,
         },
         accounts: await readAccounts(supabase, scheduleId),
       };

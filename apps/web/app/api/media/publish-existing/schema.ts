@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first-comment';
 import { IMAGE_PROVIDERS, isCommentProvider, providerSupportsMedia, isTextOnlyProvider, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import { ScheduleModeSchema, type ScheduleMode } from '@/lib/contracts/schedule';
+import { isNativeProvider } from '@/lib/contracts/providers';
 import { isPrivacyStatus } from '@/lib/types';
 import { resolveTitle } from './request-title';
 import {
@@ -39,6 +41,7 @@ const PublishingScheduleSchema = z
   .object({
     publishAt: z.string().min(1, 'publishing.schedule.publishAt is required.'),
     timezone: z.string().min(1, 'publishing.schedule.timezone is required.'),
+    scheduleMode: ScheduleModeSchema.optional(),
   })
   .strict();
 
@@ -82,7 +85,7 @@ export interface PublishExistingRequest {
     mode: 'asap' | 'scheduled';
     providers: Provider[];
     accounts: Record<string, string[] | undefined> | undefined;
-    schedule: { publishAt: string; timezone: string } | undefined;
+    schedule: { publishAt: string; timezone: string; scheduleMode: ScheduleMode } | undefined;
     pinterestBoardId: string | null;
   };
   tags: string[] | undefined;
@@ -178,6 +181,15 @@ function experimentAssignmentIssues(input: z.infer<typeof BodySchema>): Validati
   return issues;
 }
 
+function scheduleDeliveryIssues(input: z.infer<typeof BodySchema>, providers: Checked<Provider[]>): ValidationIssue[] {
+  if (input.publishing.schedule?.scheduleMode !== 'site' || !providers.ok) return [];
+  if (providers.value.some((provider) => isNativeProvider(provider))) return [];
+  return [invalid(
+    "publishing.schedule.scheduleMode 'site' only applies to networks with native scheduling (youtube, facebook, fanvue): the selected networks already publish from this site at the scheduled time.",
+    'publishing.schedule.scheduleMode',
+  )];
+}
+
 function scheduleModeIssues(input: z.infer<typeof BodySchema>): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const mode = input.publishing.mode;
@@ -191,6 +203,12 @@ function scheduleModeIssues(input: z.infer<typeof BodySchema>): ValidationIssue[
     issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
   }
   return issues;
+}
+
+function resolvedSchedule(input: z.infer<typeof BodySchema>): PublishExistingRequest['publishing']['schedule'] {
+  const schedule = input.publishing.schedule;
+  if (schedule === undefined) return undefined;
+  return { ...schedule, scheduleMode: schedule.scheduleMode ?? 'native' };
 }
 
 export function checkPublishExistingSemantics(
@@ -214,6 +232,7 @@ export function checkPublishExistingSemantics(
 
   const mode = input.publishing.mode;
   issues.push(...scheduleModeIssues(input));
+  issues.push(...scheduleDeliveryIssues(input, providers));
 
   if (input.media.kind === 'image' && providers.ok) {
     const issue = imageProvidersIssue(providers.value);
@@ -252,7 +271,7 @@ export function checkPublishExistingSemantics(
         mode,
         providers: providers.value,
         accounts: input.publishing.accounts,
-        schedule: input.publishing.schedule,
+        schedule: resolvedSchedule(input),
         pinterestBoardId: board.value,
       },
       tags: input.tags,

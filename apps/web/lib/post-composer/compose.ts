@@ -1,9 +1,11 @@
+import type { ScheduleMode } from '@/lib/contracts/schedule';
 import {
   COMMENT_PROVIDERS,
   IMAGE_PROVIDERS,
   SOCIAL_PROVIDERS,
   TEXT_ONLY_PROVIDERS,
   isImageProvider,
+  isNativeProvider,
   isSocialProvider,
   isTextOnlyProvider,
   providerAcceptsMediaKind,
@@ -99,6 +101,7 @@ export interface ComposerDraft {
   firstComment: string;
   pinterestBoardId: string;
   mode: ComposerMode;
+  scheduleMode: ScheduleMode;
   publishAt: string;
   timezone: string;
 }
@@ -116,7 +119,7 @@ export interface SubmissionPlan {
   firstComment: string | null;
   personaId: string;
   pinterestBoardId: string | null;
-  schedule: { publishAt: string; timezone: string } | null;
+  schedule: { publishAt: string; timezone: string; scheduleMode: ScheduleMode } | null;
 }
 
 export type BuildSubmissionResult =
@@ -185,6 +188,7 @@ export function createDraft(timezone: string): ComposerDraft {
     firstComment: '',
     pinterestBoardId: '',
     mode: 'scheduled',
+    scheduleMode: 'native',
     publishAt: '',
     timezone,
   };
@@ -312,9 +316,10 @@ function collectMediaProviderIssues(
 
 function resolveSchedule(
   draft: ComposerDraft,
+  providers: readonly SocialProvider[],
   issues: ComposerIssue[],
   now: Date,
-): { publishAt: string; timezone: string } | null {
+): { publishAt: string; timezone: string; scheduleMode: ScheduleMode } | null {
   if (draft.mode !== 'scheduled') return null;
   if (!isValidTimezone(draft.timezone)) {
     issues.push({ field: 'schedule', key: 'composer.validationTimezone' });
@@ -329,7 +334,8 @@ function resolveSchedule(
     });
     return null;
   }
-  return { publishAt: draft.publishAt.trim(), timezone: draft.timezone };
+  const scheduleMode = providers.some(isNativeProvider) ? draft.scheduleMode : 'native';
+  return { publishAt: draft.publishAt.trim(), timezone: draft.timezone, scheduleMode };
 }
 
 export function buildSubmission(
@@ -388,7 +394,7 @@ export function buildSubmission(
     issues.push({ field: 'board', key: 'composer.validationBoard' });
   }
 
-  const schedule = resolveSchedule(draft, issues, options.now);
+  const schedule = resolveSchedule(draft, providers, issues, options.now);
 
   if (issues.length > 0) return { ok: false, issues };
 

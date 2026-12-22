@@ -1,3 +1,5 @@
+import type { ScheduleMode } from '@/lib/contracts/schedule';
+import { isScheduleMode } from '@/lib/contracts/schedule';
 import { parseNativeState, type NativeState } from '@/lib/native/types';
 import { parseLedgerClaim, type LedgerClaim } from '@/lib/upload/ledger-contract';
 import { parseUploadState, type ResumableUploadState } from '@/lib/upload/resumable/hop';
@@ -58,6 +60,7 @@ export interface PublishSlot {
   mediaClaimedAt: string | null;
   youtubeTags?: string[];
   youtubePrivacy?: string;
+  scheduleMode?: ScheduleMode;
   thumbnailUploadId?: string;
   scriptId?: string;
   outcomes: AccountOutcome[];
@@ -181,6 +184,10 @@ function youtubeChoiceOf(raw: Record<string, unknown>): Pick<PublishSlot, 'youtu
   };
 }
 
+function scheduleModeChoiceOf(raw: Record<string, unknown>): Pick<PublishSlot, 'scheduleMode'> {
+  return isScheduleMode(raw.schedule_mode) ? { scheduleMode: raw.schedule_mode } : {};
+}
+
 function thumbnailChoiceOf(raw: Record<string, unknown>): Pick<PublishSlot, 'thumbnailUploadId'> {
   const uploadId = optionalString(raw.thumbnail_upload_id);
   return uploadId === null ? {} : { thumbnailUploadId: uploadId };
@@ -207,6 +214,7 @@ export function parseClaimedSlot(raw: unknown): PublishSlot {
     mediaContentType: optionalString(raw.media_content_type),
     mediaClaimedAt: optionalString(raw.media_claimed_at),
     ...youtubeChoiceOf(raw),
+    ...scheduleModeChoiceOf(raw),
     ...thumbnailChoiceOf(raw),
     ...scriptChoiceOf(raw),
     ...(optionalString(raw.slot_at) === null ? {} : { slotAt: optionalString(raw.slot_at) }),

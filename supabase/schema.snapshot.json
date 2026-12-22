@@ -1713,6 +1713,12 @@
                     "type": "uuid",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "schedule_mode",
+                    "type": "text",
+                    "default": "'native'::text",
+                    "notNull": true
                 }
             ],
             "policies": {
@@ -1728,6 +1734,7 @@
                 "scheduled_posts_script_id_fkey": "FOREIGN KEY (script_id) REFERENCES video_scripts(id) ON DELETE SET NULL",
                 "scheduled_posts_media_ref_check": "CHECK (((media_kind IS NULL) OR (media_ref IS NOT NULL) OR (media_kind = 'text'::text)))",
                 "scheduled_posts_media_kind_check": "CHECK (((media_kind IS NULL) OR (media_kind = ANY (ARRAY['upload'::text, 'image'::text, 'text'::text]))))",
+                "scheduled_posts_schedule_mode_check": "CHECK ((schedule_mode = ANY (ARRAY['native'::text, 'site'::text])))",
                 "scheduled_posts_script_length_check": "CHECK (((script IS NULL) OR ((char_length(script) >= 1) AND (char_length(script) <= 20000))))",
                 "scheduled_posts_youtube_privacy_check": "CHECK (((youtube_privacy IS NULL) OR (youtube_privacy = ANY (ARRAY['public'::text, 'private'::text, 'unlisted'::text]))))",
                 "scheduled_posts_prompt_version_id_fkey": "FOREIGN KEY (prompt_version_id) REFERENCES prompt_versions(id) ON DELETE SET NULL",

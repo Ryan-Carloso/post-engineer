@@ -91,6 +91,7 @@ export interface PublishExistingInput {
   thumbnailUploadId?: string;
   scriptId?: string;
   experimentAssignmentId?: string;
+  scheduleMode?: 'native' | 'site';
   idempotencyKey: string;
 }
 

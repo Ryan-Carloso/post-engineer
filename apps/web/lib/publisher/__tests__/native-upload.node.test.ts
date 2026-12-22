@@ -147,6 +147,24 @@ describe('the native upload step', () => {
     }
   });
 
+  it('holds a public YouTube video on the site until its slot time when scheduleMode is site', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-1', success: true, videoId: 'vid-9', videoUrl: 'https://www.youtube.com/watch?v=vid-9' }]),
+    );
+    const held = await setup(slotFor('youtube', ['yt-1'], { scheduleMode: 'site', youtubePrivacy: 'public' }), publish).run();
+    expect(publish).not.toHaveBeenCalled();
+    expect(held.outcomes).toEqual([]);
+
+    const due = await setup(
+      slotFor('youtube', ['yt-1'], { scheduleMode: 'site', youtubePrivacy: 'public', slotAt: NOW.toISOString(), firstComment: 'Link in bio' }),
+      publish,
+    ).run();
+    expect(publish.mock.calls[0]![0].formData.get('publishAt')).toBeNull();
+    expect(publish.mock.calls[0]![0].formData.get('firstComment')).toBe('Link in bio');
+    expect(due.outcomes[0]).toMatchObject({ status: 'published', videoUrl: 'https://www.youtube.com/watch?v=vid-9' });
+    expect(due.outcomes[0]?.native).toBeUndefined();
+  });
+
   it('schedules a Facebook video through the stored reference and stores the post id', async () => {
     const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'fb-1', success: true, postId: '1_2' }]));
     const slot = slotFor('facebook', ['fb-1']);

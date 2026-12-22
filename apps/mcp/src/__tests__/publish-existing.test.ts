@@ -185,6 +185,22 @@ describe('publish_existing client call', () => {
     });
   });
 
+  it('sends scheduleMode site inside the schedule block', async () => {
+    const { client, request } = fakeClient(async () => SCHEDULED_REPLY);
+    await publishExisting(client, { ...BASE, scheduleMode: 'site' });
+    expect((publishBody(request).publishing as { schedule: unknown }).schedule).toEqual({
+      publishAt: '2026-12-01T20:00:00',
+      timezone: 'UTC',
+      scheduleMode: 'site',
+    });
+  });
+
+  it('rejects scheduleMode with asap and unknown values', () => {
+    expect(PublishExistingSchema.safeParse(args({ mode: 'asap', publishAt: undefined, scheduleMode: 'site' })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ scheduleMode: 'later' as never })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ scheduleMode: 'site' })).success).toBe(true);
+  });
+
   it('sends media kind text with no uploadId for Blogger', async () => {
     const { client, request } = fakeClient(async () => ({
       success: true,

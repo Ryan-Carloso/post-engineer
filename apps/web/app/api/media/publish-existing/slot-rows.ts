@@ -1,3 +1,4 @@
+import type { ScheduleMode } from '@/lib/contracts/schedule';
 import type { DistributedSlot } from '@/lib/schedule/slot-distribution';
 
 export interface SlotRowInput {
@@ -13,6 +14,7 @@ export interface SlotRowInput {
   thumbnailUploadId: string | undefined;
   scriptId?: string | undefined;
   experimentAssignmentId?: string;
+  scheduleMode: ScheduleMode;
 }
 
 export function buildSlotRows(input: SlotRowInput) {
@@ -30,5 +32,6 @@ export function buildSlotRows(input: SlotRowInput) {
     thumbnail_upload_id: input.thumbnailUploadId ?? null,
     script_id: input.scriptId ?? null,
     experiment_assignment_id: index === 0 ? input.experimentAssignmentId ?? null : null,
+    schedule_mode: input.scheduleMode,
   }));
 }

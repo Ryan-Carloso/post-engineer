@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 import { SCHEDULED_POST_STATUSES } from '@/lib/schedule-status';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
-import { ScheduleRowSchema } from '@/lib/contracts/schedule';
+import { SCHEDULE_MODES, ScheduleRowSchema } from '@/lib/contracts/schedule';
 import { PUBLISH_LEDGER_STATUSES } from '@/lib/upload/publish-ledger';
 import { ANALYTICS_STATUSES, METRICS_WINDOWS } from '@/lib/metrics/metrics-query';
 import { HISTORY_METRICS_WINDOWS } from '@/lib/contracts/metrics';
@@ -118,6 +118,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   scheduled_posts_media_kind_check: SCHEDULED_MEDIA_KINDS,
   scheduled_posts_media_ref_check: ['text'],
   scheduled_posts_status_check: SCHEDULED_POST_STATUSES,
+  scheduled_posts_schedule_mode_check: SCHEDULE_MODES,
   scheduled_posts_youtube_privacy_check: PRIVACY_STATUSES,
   user_tool_configs_search_tool_check: TOOL_CONFIG_SEARCH_TOOLS,
   user_tool_configs_stock_sources_check: TOOL_CONFIG_STOCK_SOURCES,

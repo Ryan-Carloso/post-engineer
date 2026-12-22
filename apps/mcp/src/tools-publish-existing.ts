@@ -232,6 +232,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
       timezone: input.timezone,
       tags: input.tags,
       privacyStatus: input.privacyStatus,
+      scheduleMode: input.scheduleMode,
       boardId: input.boardId,
       promptVersionId: input.promptVersionId,
       thumbnailUploadId: input.thumbnailUploadId,

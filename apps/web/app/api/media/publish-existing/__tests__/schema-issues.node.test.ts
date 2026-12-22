@@ -109,7 +109,7 @@ describe('checkPublishExistingSemantics issues', () => {
           mode: 'scheduled',
           providers: ['rumble'],
           accounts: undefined,
-          schedule: SCHEDULE,
+          schedule: { ...SCHEDULE, scheduleMode: 'native' },
           pinterestBoardId: null,
         },
         tags: undefined,

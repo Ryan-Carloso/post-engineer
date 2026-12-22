@@ -1073,6 +1073,7 @@ export interface Database {
         dispatch_set_at: string | null;
         dispatch_hops: number;
         experiment_assignment_id: string | null;
+        schedule_mode: 'native' | 'site';
         };
         Insert: {
         id?: string;
@@ -1108,6 +1109,7 @@ export interface Database {
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
         experiment_assignment_id?: string | null;
+        schedule_mode?: 'native' | 'site';
         };
         Update: {
         id?: string;
@@ -1143,6 +1145,7 @@ export interface Database {
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
         experiment_assignment_id?: string | null;
+        schedule_mode?: 'native' | 'site';
         };
         Relationships: [];
       };
