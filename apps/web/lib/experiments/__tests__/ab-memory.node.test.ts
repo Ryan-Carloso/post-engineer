@@ -4,8 +4,11 @@ import { fakeSupabase, hasOp, opArgs, type FakeCall, type FakeResult } from '@/a
 import { ExperimentResultSchema, ExperimentTestSchema, type ExperimentResult, type ExperimentTest } from '@/lib/contracts/experiment-tests';
 import { PERSONA_MEMORY_CONTENT_MAX_LENGTH, PERSONA_MEMORY_MAX_PER_PERSONA, PERSONA_MEMORY_SOURCE_MAX_LENGTH } from '@/lib/contracts/persona-memory';
 import { rememberTestResult, testMemorySource, testMemoryText } from '../ab-memory';
+import { testSummaryMonth } from '../test-summary';
+import { writePersonalityTestSummary } from '@/lib/persona-personality-store';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/persona-personality-store', () => ({ writePersonalityTestSummary: vi.fn(async () => undefined) }));
 
 const TEST: ExperimentTest = ExperimentTestSchema.parse({
   id: '33333333-3333-4333-8333-333333333333',
@@ -106,16 +109,39 @@ describe('rememberTestResult', () => {
     }
   });
 
-  it('records a test once', async () => {
+  it('records a test once and does not archive the summary again', async () => {
+    vi.mocked(writePersonalityTestSummary).mockClear();
     const { supabase, calls, logger } = setup({ existing: { data: [{ id: 'm-1' }] } });
     await expect(rememberTestResult(supabase, 'user-1', TEST, result('clear'), logger)).resolves.toBe('already_recorded');
     expect(inserted(calls)).toBeUndefined();
+    expect(writePersonalityTestSummary).not.toHaveBeenCalled();
+  });
+
+  it('archives the summary only when the result is recorded', async () => {
+    vi.mocked(writePersonalityTestSummary).mockClear();
+    const { supabase, logger } = setup();
+    await expect(rememberTestResult(supabase, 'user-1', TEST, result('clear'), logger)).resolves.toBe('recorded');
+    expect(writePersonalityTestSummary).toHaveBeenCalledTimes(1);
+    expect(writePersonalityTestSummary).toHaveBeenCalledWith('user-1', 'persona-1', '2026-12', 'title', TEST.id, expect.stringContaining('# title test'));
+  });
+
+  it('rejects a malformed createdAt month and still records with a warning', async () => {
+    expect(() => testSummaryMonth({ ...TEST, createdAt: 'not-a-date' })).toThrow('invalid test createdAt: not-a-date');
+    expect(testSummaryMonth(TEST)).toBe('2026-12');
+    vi.mocked(writePersonalityTestSummary).mockClear();
+    const { supabase, calls, logger } = setup();
+    await expect(rememberTestResult(supabase, 'user-1', { ...TEST, createdAt: '' }, result('clear'), logger)).resolves.toBe('recorded');
+    expect(inserted(calls)).toBeDefined();
+    expect(writePersonalityTestSummary).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('writing the test summary to R2 failed'), expect.objectContaining({ error: 'invalid test createdAt: ' }));
   });
 
   it('skips with a warning when the persona memory is full, like the memory API refuses a new one', async () => {
+    vi.mocked(writePersonalityTestSummary).mockClear();
     const { supabase, calls, logger } = setup({ count: { count: PERSONA_MEMORY_MAX_PER_PERSONA } });
     await expect(rememberTestResult(supabase, 'user-1', TEST, result('clear'), logger)).resolves.toBe('memory_full');
     expect(inserted(calls)).toBeUndefined();
+    expect(writePersonalityTestSummary).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('memory is full'), { userId: 'user-1', personaId: 'persona-1', experimentId: TEST.id });
   });
 

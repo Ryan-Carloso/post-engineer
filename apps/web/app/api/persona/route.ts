@@ -80,7 +80,11 @@ async function saveDefaultPersonaPipeline(
       p_nodes: template.graph.nodes,
       p_edges: template.graph.edges,
     });
-    return { error: result.error, cause: result.error };
+    const rpcError = result.error;
+    return {
+      error: rpcError === null ? null : { code: rpcError.code, message: rpcError.message },
+      cause: rpcError,
+    };
   } catch (error) {
     return {
       error: { message: error instanceof Error ? error.message : 'save_persona_pipeline failed' },

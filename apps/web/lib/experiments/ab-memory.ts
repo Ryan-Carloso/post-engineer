@@ -76,22 +76,24 @@ export async function rememberTestResult(
 ): Promise<TestMemoryOutcome> {
   const metadata = { userId, personaId: test.personaId, experimentId: test.id };
   try {
-    await writePersonalityTestSummary(
-      userId,
-      test.personaId,
-      testSummaryMonth(test),
-      test.variable,
-      test.id,
-      renderPersonaTestSummary(test, result),
-    ).catch((error: unknown) => {
-      logger.warn('[experiments] writing the test summary to R2 failed', { ...metadata, error: error instanceof Error ? error.message : String(error) });
-    });
     const skipped = await recordedOrFull(supabase, userId, test);
     if (skipped === 'memory_full') {
       logger.warn('[experiments] persona memory is full; the test result was not recorded', metadata);
       return skipped;
     }
     if (skipped !== null) return skipped;
+    try {
+      await writePersonalityTestSummary(
+        userId,
+        test.personaId,
+        testSummaryMonth(test),
+        test.variable,
+        test.id,
+        renderPersonaTestSummary(test, result),
+      );
+    } catch (error) {
+      logger.warn('[experiments] writing the test summary to R2 failed', { ...metadata, error: error instanceof Error ? error.message : String(error) });
+    }
     const { error } = await supabase.from('persona_memories').insert({
       persona_id: test.personaId,
       user_id: userId,
