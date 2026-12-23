@@ -19,7 +19,7 @@ export function officialSkills(): readonly OfficialSkill[] {
   if (cachedSkills !== null) return cachedSkills;
   const skills = OFFICIAL_SKILLS.map((entry): OfficialSkill => {
     const parsed = parseSkillMarkdown(entry.markdown, entry.slug);
-    if (parsed.slug !== entry.slug || parsed.hash !== entry.hash) {
+    if (parsed.slug !== entry.slug || parsed.hash !== entry.contentHash) {
       throw new Error(`official skill ${entry.slug} is out of sync with the bundled manifest; run node apps/mcp/scripts/sync-official-skills.mjs && node scripts/sync-contracts.mjs`);
     }
     return {

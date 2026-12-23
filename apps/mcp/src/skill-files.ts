@@ -23,11 +23,17 @@ function sha256(bytes: Buffer | string): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
+function byCodePoint(left: string, right: string): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
 function listSkillFiles(dir: string): string[] {
   const files: string[] = [];
   let totalBytes = 0;
   const walk = (current: string): void => {
-    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => byCodePoint(a.name, b.name))) {
       if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
       const full = join(current, entry.name);
       if (entry.isDirectory()) {
@@ -56,7 +62,7 @@ function skillDirectoryHash(dir: string, skillFile = join(dir, 'SKILL.md')): str
   for (const full of [...listSkillFiles(dir), skillFile]) {
     byRelativePath.set(relative(dir, full).split(sep).join('/'), full);
   }
-  const sorted = [...byRelativePath.entries()].sort(([left], [right]) => left.localeCompare(right));
+  const sorted = [...byRelativePath.entries()].sort(([left], [right]) => byCodePoint(left, right));
   for (const [rel, full] of sorted) {
     const raw = readFileSync(full);
     const bytes = rel === 'SKILL.md' ? Buffer.from(normalizeSkillText(raw.toString('utf8')), 'utf8') : raw;

@@ -18,10 +18,16 @@ function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
+function byCodePoint(left, right) {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
 function skillFiles(dir) {
   const files = [];
   const walk = (current) => {
-    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => byCodePoint(a.name, b.name))) {
       if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
       const full = join(current, entry.name);
       if (entry.isDirectory()) {
@@ -38,8 +44,12 @@ function skillFiles(dir) {
 function skillDirectoryHash(dir) {
   const hash = createHash('sha256');
   hash.update('post-engineer-skill-v1\0');
-  for (const full of skillFiles(dir).sort((a, b) => relative(dir, a).localeCompare(relative(dir, b)))) {
-    const rel = relative(dir, full).split(sep).join('/');
+  const byRelativePath = new Map();
+  for (const full of skillFiles(dir)) {
+    byRelativePath.set(relative(dir, full).split(sep).join('/'), full);
+  }
+  const sorted = [...byRelativePath.entries()].sort(([left], [right]) => byCodePoint(left, right));
+  for (const [rel, full] of sorted) {
     const raw = readFileSync(full);
     const bytes = rel === 'SKILL.md' ? Buffer.from(normalized(raw.toString('utf8')), 'utf8') : raw;
     hash.update(rel);
@@ -47,6 +57,15 @@ function skillDirectoryHash(dir) {
     hash.update(sha256(bytes));
     hash.update('\n');
   }
+  return hash.digest('hex');
+}
+
+function skillContentHash(text) {
+  const hash = createHash('sha256');
+  hash.update('post-engineer-skill-v1\0');
+  hash.update('SKILL.md\0');
+  hash.update(sha256(Buffer.from(normalized(text), 'utf8')));
+  hash.update('\n');
   return hash.digest('hex');
 }
 
@@ -96,6 +115,7 @@ for (const entry of manifest.skills) {
     version: entry.version,
     file: entry.file,
     hash: entry.hash,
+    contentHash: skillContentHash(content),
     markdown: content,
   });
 }
@@ -108,6 +128,7 @@ const registry = `export interface OfficialSkillRecord {
   version: number;
   file: string;
   hash: string;
+  contentHash: string;
   markdown: string;
 }
 
