@@ -87,7 +87,7 @@ export const postsCalendarStrings = {
     cardOpenDetail: 'Abrir publicação: {title}',
     cardPersonaLabel: 'Persona',
     userNoticeEmail:
-      '{provider} não publicou porque o e-mail desta conta não está verificado. Isto é um problema da sua conta. Só você pode resolver: verifique o e-mail no {provider}.',
+      '{provider} não publicou porque o email desta conta não está verificado. Isto é um problema da sua conta. Só você pode resolver: verifique o email no {provider}.',
     userNoticeSiteUrl:
       'O {provider} não publicou porque a URL do site ou o caminho da API salvos estão errados. Isto é um problema da sua conta. Só você pode resolver: reconecte o {provider} com a URL correta da Admin API.',
     userNoticeReconnect:

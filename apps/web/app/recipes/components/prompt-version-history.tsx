@@ -21,6 +21,7 @@ import type { PromptVersionSummary } from '@/lib/user-prompts-types';
 import PromptVersionCompare, { type VersionPair } from './prompt-version-compare';
 import PromptVersionRow from './prompt-version-row';
 import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
+import { Button } from '@/components/ui/button';
 
 interface Notice {
   tone: 'success' | 'info' | 'error';
@@ -172,14 +173,14 @@ export default function PromptVersionHistory({
         ) : null}
         {compare === null ? (
           currentVersion > 1 ? (
-            <button
+            <Button variant="ghost"
               type="button"
               data-testid="prompt-version-compare-open"
               className="mt-4 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink"
               onClick={() => setCompare({ from: currentVersion - 1, to: currentVersion })}
             >
               {t('userPrompts.historyCompare')}
-            </button>
+            </Button>
           ) : null
         ) : (
           <PromptVersionCompare
@@ -213,7 +214,7 @@ export default function PromptVersionHistory({
           <InlineFieldError className="mt-3" data-testid="prompt-version-error" message={t(failedPage.success ? 'userPrompts.errorGeneric' : promptFailureKey(failedPage))} />
         ) : null}
         {history.hasNextPage ? (
-          <button
+          <Button variant="ghost"
             type="button"
             data-testid="prompt-version-older"
             disabled={busy}
@@ -223,7 +224,7 @@ export default function PromptVersionHistory({
             }}
           >
             {t('userPrompts.historyShowOlder')}
-          </button>
+          </Button>
         ) : null}
       </>
     );

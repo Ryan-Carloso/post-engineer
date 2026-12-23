@@ -1,4 +1,4 @@
-const fs = require('fs');
+import fs from 'node:fs';
 
 function print(dir, label) {
   const path = `${dir}/coverage-summary.json`;

@@ -12,6 +12,8 @@ import type { DetailedCalendarEvent } from '@/components/calendar-types';
 import { useI18n } from '@/lib/i18n/provider';
 import type { Locale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
 const NAV_ARROW_CLASS =
   'inline-flex size-10 min-h-10 min-w-10 shrink-0 items-center justify-center rounded-md p-0 text-ink transition-colors select-none hover:bg-sunken active:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-50 [&_svg]:size-6 [&_svg]:stroke-[2.5] [&_svg]:text-ink';
@@ -132,9 +134,10 @@ export function PostsCalendar({
   const caption = format(date, 'LLLL yyyy', { locale: dateFnsLocale });
   const captionLabel = caption.charAt(0).toUpperCase() + caption.slice(1);
   return (
-    <div
+    <Card
+      padding="none"
       data-calendar-card
-      className={cn('relative max-w-full min-w-0 rounded-xl border border-line bg-card p-2 sm:p-3', muted && 'pointer-events-none')}
+      className={cn('relative max-w-full min-w-0 rounded-xl p-2 sm:p-3', muted && 'pointer-events-none')}
     >
       <div className="mb-2 flex w-full flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1">
@@ -159,22 +162,23 @@ export function PostsCalendar({
             </button>
           </nav>
           <div className="min-w-0">
-            <div className="truncate text-[15px] font-bold text-primary sm:text-base">{captionLabel}</div>
+            <div className="truncate text-base font-bold text-primary sm:text-base">{captionLabel}</div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={onGoToToday}
             disabled={muted}
             aria-pressed={todayPressed}
             className={cn(
-              'hidden h-10 rounded-md px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex sm:items-center',
+              'hidden h-10 rounded-md px-3 text-sm font-semibold sm:inline-flex',
               todayPressed ? 'bg-brand text-white hover:bg-brand-hover' : 'border border-input bg-card text-primary hover:bg-sunken',
             )}
           >
             {t('posts.calendarGoToToday')}
-          </button>
+          </Button>
         </div>
       </div>
       <CalendarLegend />
@@ -204,6 +208,6 @@ export function PostsCalendar({
           <MonthView showEventPopover={false} />
         </div>
       </CalendarProvider>
-    </div>
+    </Card>
   );
 }

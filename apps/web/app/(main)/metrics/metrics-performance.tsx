@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useMemo } from 'react';
 import { useMounted } from '@/hooks/use-mounted';
+import { useUrlState } from '@/hooks/use-url-state';
 import { usePersonasQuery, useSocialAccountsQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
@@ -13,7 +14,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card } from '@/components/ui/card';
 import { StatTile } from '@/components/ui/stat-tile';
 import { PROVIDER_LABELS, accountOption } from '@/lib/account-options';
-import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
+import { SOCIAL_PROVIDERS, isSocialProvider } from '@/lib/providers/registry';
+import type { SocialProvider } from '@/lib/contracts/providers';
 import {
   METRICS_NONE,
   METRICS_ROW_LIMIT,
@@ -28,7 +30,7 @@ import { toLast24hQuery, useLast24hQuery, type Last24hFetchResult } from '@/lib/
 import { toPublishFailuresQuery, usePublishFailuresQuery } from '@/lib/metrics/publish-failures-query';
 import type { FailurePeriod } from '@/lib/metrics/metrics-query';
 import { MetricsRow } from './metrics-row';
-import { MetricsCharts, MetricsViewToggle, readMetricsView, rowElementId, writeMetricsView, type MetricsView } from './metrics-charts';
+import { MetricsCharts, MetricsViewToggle, rowElementId, type MetricsView } from './metrics-charts';
 import { MetricsCoverageCard } from './metrics-coverage-card';
 import { LiveCountList } from './live-count-list';
 import { SectionCaption } from '@/components/ui/section-header';
@@ -39,6 +41,7 @@ import {
   type MetricsFilterPatch,
 } from './metrics-filters';
 import { Last24hView } from './last-24h-view';
+import { Button } from '@/components/ui/button';
 
 type MetricsPeriod = 'last24h' | MetricsWindow;
 
@@ -110,7 +113,7 @@ function formatMetricDateTime(iso: string, locale: string): string {
 }
 
 function metricRowTitle(row: MetricsRowView, formatDate: (iso: string) => string): string {
-  return `${PROVIDER_LABELS[row.provider]} · ${formatDate(row.collectedAt)}`;
+  return `${PROVIDER_LABELS[row.provider]}, ${formatDate(row.collectedAt)}`;
 }
 
 function trendText(trend: SparklineTrend | null, t: (key: TranslationKey) => string): string | undefined {
@@ -132,40 +135,55 @@ function scrollToMetricRow(row: MetricsRowView, setView: (view: MetricsView) => 
   });
 }
 
-function rememberView(next: MetricsView, setView: (view: MetricsView) => void): void {
-  setView(next);
-  writeMetricsView(next);
-}
-
-function selectPeriod(
-  value: string,
-  setPeriod: (period: MetricsPeriod) => void,
-  setQuery: Dispatch<SetStateAction<MetricsQuery>>,
-): void {
-  if (!isMetricsPeriod(value)) return;
-  setPeriod(value);
-  if (value === 'last24h') return;
-  setQuery((current) => ({ ...current, window: value }));
-}
-
-function applyMetricFilters(setQuery: Dispatch<SetStateAction<MetricsQuery>>, filters: MetricsFilterPatch): void {
-  setQuery((current) => ({ ...current, ...filters, accountId: null }));
-}
-
 function listedFilters(query: MetricsQuery): Array<{ key: keyof MetricsFilterPatch; label: string }> {
   if (query.provider === null) return [];
   return [{ key: 'provider', label: PROVIDER_LABELS[query.provider] }];
 }
 
+function readMetricsPeriod(get: (key: string) => string | null): MetricsPeriod {
+  const value = get('period');
+  if (value === null || !isMetricsPeriod(value)) return 'last24h';
+  return value;
+}
+
+function readMetricsProvider(get: (key: string) => string | null): SocialProvider | null {
+  const value = get('provider');
+  if (value === null || !isSocialProvider(value)) return null;
+  return value;
+}
+
+function readMetricsView(get: (key: string) => string | null): MetricsView {
+  return get('display') === 'list' ? 'list' : 'chart';
+}
+
+function readFailuresPeriod(get: (key: string) => string | null): FailurePeriod {
+  return get('failures') === '7d' ? '7d' : '28d';
+}
+
 function useMetricsPerformance(personaId: string) {
   const { t, locale } = useI18n();
-  const [query, setQuery] = useState<MetricsQuery>({ window: '3d', personaId, accountId: null, provider: null, postId: null });
-  const [period, setPeriod] = useState<MetricsPeriod>('last24h');
+  const url = useUrlState();
+  const period = readMetricsPeriod(url.get);
+  const provider = readMetricsProvider(url.get);
+  const query: MetricsQuery = { window: period === 'last24h' ? '3d' : period, personaId, accountId: null, provider, postId: null };
   const mounted = useMounted();
-  const [view, setView] = useState<MetricsView>(() => readMetricsView());
+  const view = readMetricsView(url.get);
+  const failuresPeriod = readFailuresPeriod(url.get);
+  const setPeriod = (value: string): void => {
+    if (!isMetricsPeriod(value)) return;
+    url.setParam('period', value);
+  };
+  const setView = (next: MetricsView): void => {
+    url.setParam('display', next === 'chart' ? null : next);
+  };
+  const applyFilters = (filters: MetricsFilterPatch): void => {
+    url.setParam('provider', filters.provider);
+  };
+  const setFailuresPeriod = (next: FailurePeriod): void => {
+    url.setParam('failures', next);
+  };
   const metricsQuery = useMetricsQuery(query, { enabled: period !== 'last24h' });
   const last24hQuery = useLast24hQuery(toLast24hQuery(query), { enabled: period === 'last24h' });
-  const [failuresPeriod, setFailuresPeriod] = useState<FailurePeriod>('28d');
   const publishFailuresQuery = usePublishFailuresQuery(toPublishFailuresQuery(query, failuresPeriod), {
     enabled: period !== 'last24h',
   });
@@ -198,7 +216,7 @@ function useMetricsPerformance(personaId: string) {
   return {
     t,
     query,
-    setQuery,
+    applyFilters,
     period,
     setPeriod,
     effectiveView: mounted ? view : 'chart',
@@ -259,7 +277,7 @@ function PerformanceToolbar({ model }: { model: PerformanceModel }): React.React
         <Tabs
           className="w-full sm:w-auto"
           value={model.period}
-          onValueChange={(value) => selectPeriod(value, model.setPeriod, model.setQuery)}
+          onValueChange={model.setPeriod}
         >
           <TabsList className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:h-10 sm:w-auto">
             {PERIODS.map((value) => (
@@ -269,19 +287,19 @@ function PerformanceToolbar({ model }: { model: PerformanceModel }): React.React
         </Tabs>
         <MetricsFilterSheet
           filters={{ provider: model.query.provider }}
-          onApply={(filters) => applyMetricFilters(model.setQuery, filters)}
+          onApply={model.applyFilters}
           providerOptions={model.providerOptions}
         />
         {model.period !== 'last24h' && (
-          <MetricsViewToggle value={model.effectiveView} onChange={(next) => rememberView(next, model.setView)} />
+          <MetricsViewToggle value={model.effectiveView} onChange={model.setView} />
         )}
       </div>
       <p className="text-xs text-muted-text">{model.t(periodCaption(model.period))}</p>
       {model.filters.length > 0 && (
         <ActiveFilterChips
           filters={model.filters}
-          onRemove={() => model.setQuery((current) => ({ ...current, provider: null }))}
-          onClearAll={() => applyMetricFilters(model.setQuery, EMPTY_FILTERS)}
+          onRemove={() => model.applyFilters({ provider: null })}
+          onClearAll={() => model.applyFilters(EMPTY_FILTERS)}
         />
       )}
     </Card>
@@ -314,13 +332,13 @@ function LifeWindowSection({ model }: { model: PerformanceModel }): React.ReactE
       {model.rows.length > 0 && <LifeWindowTotals model={model} />}
       {model.live.length > 0 && (
         <Card as="section" padding="lg" aria-label={t('metrics.liveTitle')}>
-          <h2 className="text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.liveTitle')}</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-ink">{t('metrics.liveTitle')}</h2>
           <SectionCaption>{t('metrics.liveCaption')}</SectionCaption>
           <LiveCountList
             className="mt-3"
             limit={10}
             live={model.live}
-            label={(entry) => `${PROVIDER_LABELS[entry.provider]} · ${model.accountLabels.get(entry.accountId) ?? entry.accountId}`}
+            label={(entry) => `${PROVIDER_LABELS[entry.provider]}, ${model.accountLabels.get(entry.accountId) ?? entry.accountId}`}
             formatNumber={model.formatNumber}
             formatDate={model.formatDateTime}
             unreadLabel={t('metrics.liveUnread')}
@@ -390,7 +408,7 @@ function LifeWindowTotals({ model }: { model: PerformanceModel }): React.ReactEl
 function LifeWindowList({ model }: { model: PerformanceModel }): React.ReactElement {
   return (
     <Card as="section" padding="lg">
-      <h2 className="mb-2 text-lg font-semibold tracking-[-0.02em] text-ink">{model.t('metrics.tableTitle')}</h2>
+      <h2 className="mb-2 text-lg font-semibold tracking-tight text-ink">{model.t('metrics.tableTitle')}</h2>
       {model.asOf !== null && (
         <p className="mb-2 text-xs text-muted-text">{model.t('metrics.asOf', { date: model.formatDateTime(model.asOf) })}</p>
       )}
@@ -413,7 +431,7 @@ function LifeWindowListBody({ model }: { model: PerformanceModel }): React.React
         icon={AlertIcon}
         description={model.t('metrics.loadError')}
         action={(
-          <button
+          <Button variant="ghost"
             type="button"
             data-testid="metrics-retry"
             onClick={() => void model.metricsQuery.refetch()}
@@ -421,7 +439,7 @@ function LifeWindowListBody({ model }: { model: PerformanceModel }): React.React
             className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-50"
           >
             {model.t('metrics.retry')}
-          </button>
+          </Button>
         )}
       />
     );
@@ -438,7 +456,7 @@ function LifeWindowListBody({ model }: { model: PerformanceModel }): React.React
           id={rowElementId(row)}
           row={row}
           title={metricRowTitle(row, model.formatDate)}
-          subtitle={`${model.labelPersona(row.personaId)} · ${model.accountLabels.get(row.accountId) ?? row.accountId}`}
+          subtitle={`${model.labelPersona(row.personaId)}, ${model.accountLabels.get(row.accountId) ?? row.accountId}`}
           formatNumber={model.formatNumber}
           formatDate={model.formatDate}
         />

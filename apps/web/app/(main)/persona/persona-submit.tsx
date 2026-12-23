@@ -16,6 +16,7 @@ import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts
 import { SpinnerIcon } from '@/lib/ui';
 import { personaIdFromPath, personaKitHref } from '@/lib/persona-kit';
 import { queueGithubStarPrompt } from '@/components/github-star-prompt';
+import { Button } from '@/components/ui/button';
 
 export function resolveEditingPersonaId(pathname: string, editId: string | null): string | null {
   return personaIdFromPath(pathname) ?? editId;
@@ -184,7 +185,7 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
 
   return (
     <div>
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={validateForm(() => void handleSubmit())}
         disabled={isPending || updateMutation.isPending || (isEditing && !accountsLoaded)}
@@ -198,7 +199,7 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
         ) : (
           t(isEditing ? 'personas.save' : 'persona.submit')
         )}
-      </button>
+      </Button>
       <p className="mt-3 text-center text-sm leading-5 text-muted-text">
         {t(isEditing ? 'personas.saveHint' : 'persona.submitHint')}
       </p>

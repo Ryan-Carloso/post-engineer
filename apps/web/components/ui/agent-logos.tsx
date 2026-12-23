@@ -7,11 +7,11 @@ export type AgentId = 'claude' | 'openai' | 'opencode' | 'cursor' | 'muse' | 'gr
 const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> = {
   claude: {
     Icon: () => <SiClaudecode className="size-[62%]" />,
-    tile: 'border-line bg-[#f7f5f2] text-[#D97757]',
+    tile: 'border-line bg-agent-tile text-agent-claude',
   },
   openai: {
     Icon: () => <PiOpenAiLogo className="size-[62%]" />,
-    tile: 'border-line bg-[#f7f5f2] text-[#10a37f]',
+    tile: 'border-line bg-agent-tile text-agent-openai',
   },
   opencode: {
     Icon: () => <SiOpencode className="size-[62%]" />,
@@ -23,7 +23,7 @@ const AGENTS: Record<AgentId, { Icon: () => React.JSX.Element; tile: string }> =
   },
   muse: {
     Icon: () => <SiMeta className="size-[62%]" />,
-    tile: 'border-line bg-[#f7f5f2] text-[#0082fb]',
+    tile: 'border-line bg-agent-tile text-agent-meta',
   },
   grok: {
     Icon: () => <SiX className="size-[62%]" />,
@@ -62,7 +62,7 @@ export default function AgentLogos({
             key={id}
             data-agent={id}
             className={cn(
-              'flex items-center justify-center rounded-xl border shadow-[0_4px_12px_rgba(16,23,40,0.08)]',
+              'flex items-center justify-center rounded-xl border shadow-sm',
               size === 'lg' ? 'size-16' : 'size-10',
               tile,
             )}

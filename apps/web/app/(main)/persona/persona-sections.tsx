@@ -41,6 +41,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { PersonaBibleHistory } from './persona-bible-history';
 import { PersonaBibleProposals } from './persona-bible-proposals';
+import { Button } from '@/components/ui/button';
 
 interface PersonaSectionProps {
   testId: string;
@@ -85,16 +86,17 @@ function PersonaSection({ testId, errorField, label, title, description, header,
 
 function SectionAction({ pending, disabled, testId, label, onClick }: { pending: boolean; disabled: boolean; testId: string; label: string; onClick: () => void }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       onClick={onClick}
       disabled={disabled}
       data-testid={testId}
-      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-ink transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+      className="min-h-10 gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-ink hover:bg-accent-hover"
     >
       {pending ? <SpinnerIcon /> : null}
       {label}
-    </button>
+    </Button>
   );
 }
 

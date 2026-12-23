@@ -7,6 +7,7 @@ import { SpinnerIcon } from '@/lib/ui';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Card } from '@/components/ui/card';
 import { ModalShell } from '@/components/ui/modal-shell';
+import { INPUT_CLASS } from '@/lib/ui';
 
 export interface SocialAccountsSectionProps {
   icon: ReactNode;
@@ -245,7 +246,7 @@ function ConnectDialogShell({
           <h2 id={`${idPrefix}-dialog-title`} className="text-lg font-bold text-ink">{title}</h2>
           <p className="mt-2 text-sm leading-5 text-muted-text">{hint}</p>
         </div>
-        <button type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</button>
+        <Button variant="ghost" type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</Button>
       </div>
       <div className="mt-5 grid gap-4">{children}</div>
     </ModalShell>
@@ -276,11 +277,11 @@ export function KeyConnectDialog({
       {guide}
       <FieldLabel>
         {handleLabel}
-        <input data-testid={`${idPrefix}-handle-input`} type="text" value={handle} onChange={(event) => onHandleChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+        <input data-testid={`${idPrefix}-handle-input`} type="text" value={handle} onChange={(event) => onHandleChange(event.target.value)} autoComplete="off" className={INPUT_CLASS} />
       </FieldLabel>
       <FieldLabel>
         {passwordLabel}
-        <input data-testid={`${idPrefix}-password-input`} type="password" value={appPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+        <input data-testid={`${idPrefix}-password-input`} type="password" value={appPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className={INPUT_CLASS} />
       </FieldLabel>
       <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!handle.trim() || !appPassword.trim() || pending} className="w-full">
         {submitLabel}
@@ -326,7 +327,7 @@ export function ApiKeyConnectDialog({
     <ConnectDialogShell title={title} hint={hint} closeLabel={closeLabel} idPrefix={idPrefix} onClose={onClose}>
       <FieldLabel>
         {apiKeyLabel}
-        <input data-testid={`${idPrefix}-api-key-input`} type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+        <input data-testid={`${idPrefix}-api-key-input`} type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} autoComplete="off" className={INPUT_CLASS} />
       </FieldLabel>
       <Button type="button" data-testid={`${idPrefix}-connect-button`} onClick={onSubmit} disabled={!apiKey.trim() || pending} className="w-full">
         {submitLabel}
@@ -390,20 +391,20 @@ export function WordpressConnectDialog({
           <h2 id="wordpress-dialog-title" className="text-lg font-bold text-ink">{title}</h2>
           <p className="mt-2 text-sm leading-5 text-muted-text">{hint}</p>
         </div>
-        <button type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</button>
+        <Button variant="ghost" type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</Button>
       </div>
       <div className="mt-5 grid gap-4">
         <FieldLabel>
           {siteUrlLabel}
-          <input data-testid="wordpress-site-url-input" type="text" value={siteUrl} onChange={(event) => onSiteUrlChange(event.target.value)} autoComplete="off" inputMode="url" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+          <input data-testid="wordpress-site-url-input" type="text" value={siteUrl} onChange={(event) => onSiteUrlChange(event.target.value)} autoComplete="off" inputMode="url" className={INPUT_CLASS} />
         </FieldLabel>
         <FieldLabel>
           {usernameLabel}
-          <input data-testid="wordpress-username-input" type="text" value={username} onChange={(event) => onUsernameChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+          <input data-testid="wordpress-username-input" type="text" value={username} onChange={(event) => onUsernameChange(event.target.value)} autoComplete="off" className={INPUT_CLASS} />
         </FieldLabel>
         <FieldLabel>
           {passwordLabel}
-          <input data-testid="wordpress-password-input" type="password" value={applicationPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10" />
+          <input data-testid="wordpress-password-input" type="password" value={applicationPassword} onChange={(event) => onPasswordChange(event.target.value)} autoComplete="off" className={INPUT_CLASS} />
         </FieldLabel>
         <Button type="button" data-testid="wordpress-connect-button" onClick={onSubmit} disabled={!siteUrl.trim() || !username.trim() || !applicationPassword.trim() || pending} className="w-full">
           {submitLabel}
@@ -419,7 +420,7 @@ function SocialAccountsLoadError({ message, retryLabel, onRetry }: { message: st
   return (
     <div className="rounded-xl border border-destructive/30 bg-destructive-soft/50 p-5 text-center">
       <InlineFieldError className="mt-0" message={message} />
-      <button type="button" onClick={onRetry} className="mt-3 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink-soft">{retryLabel}</button>
+      <Button variant="ghost" type="button" onClick={onRetry} className="mt-3 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink-soft">{retryLabel}</Button>
     </div>
   );
 }

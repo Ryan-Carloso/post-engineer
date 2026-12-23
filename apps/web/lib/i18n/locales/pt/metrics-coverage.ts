@@ -16,7 +16,7 @@ export const metricsCoverageStrings = {
     coverageChartLabel: 'Parcela coletada por rede',
     coverageChartEmpty: 'Nenhum vídeo publicado nesta janela.',
     coverageListEmpty: 'Nenhum vídeo está sem snapshot.',
-    coverageCollectedShare: '{pct}% · {count}',
+    coverageCollectedShare: '{pct}% ({count})',
     coverageSegmentCollected: 'Coletado',
     coverageSegmentWaiting: 'Aguardando',
     coverageSegmentMissed: 'Não coletado',

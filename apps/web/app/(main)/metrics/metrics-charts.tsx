@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Card } from '@/components/ui/card';
@@ -32,6 +32,7 @@ import {
 import { MetricsScatterCard } from './metrics-scatter-card';
 import { MetricsHeatmapCard } from './metrics-heatmap-card';
 import { MetricsParetoCard, type PublishFailuresCardData } from './metrics-pareto-card';
+import { useUrlState } from '@/hooks/use-url-state';
 
 export { withoutMetricKey, withoutPublishDateKey, withoutViewsKey } from './metrics-charts-shared';
 export { withoutScatterDataKey } from './metrics-scatter-card';
@@ -39,24 +40,6 @@ export { heatmapCellKey } from './metrics-heatmap-card';
 export type { PublishFailuresCardData } from './metrics-pareto-card';
 
 export type MetricsView = 'chart' | 'list';
-
-const METRICS_VIEW_STORAGE_KEY = 'metrics-view-mode';
-
-export function readMetricsView(): MetricsView {
-  try {
-    if (typeof window === 'undefined') return 'chart';
-    return window.localStorage.getItem(METRICS_VIEW_STORAGE_KEY) === 'list' ? 'list' : 'chart';
-  } catch {
-    return 'chart';
-  }
-}
-
-export function writeMetricsView(view: MetricsView): void {
-  try {
-    window.localStorage.setItem(METRICS_VIEW_STORAGE_KEY, view);
-  } catch {
-  }
-}
 
 export function rowElementId(row: MetricsRowView): string {
   return `metric-row-${row.postId}-${row.provider}-${row.externalId}`;
@@ -93,8 +76,11 @@ interface MetricsChartsProps {
 
 export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabel, rowTitle, onSelectRow, publishFailures, onRetry }: MetricsChartsProps): React.ReactElement {
   const { t, locale } = useI18n();
-  const [metric, setMetric] = useState<ChartMetric>('views');
-  const [breakdownGroup, setBreakdownGroup] = useState<BreakdownGroup>('provider');
+  const url = useUrlState();
+  const metricParam = url.get('metric');
+  const metric: ChartMetric = metricParam === 'engagement' || metricParam === 'likes' || metricParam === 'comments' ? metricParam : 'views';
+  const groupParam = url.get('group');
+  const breakdownGroup: BreakdownGroup = groupParam === 'persona' ? 'persona' : 'provider';
   const { formatNumber, formatCompact } = useChartFormatters();
   const formatDay = (day: string): string =>
     dayKeyToDate(day).toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' });
@@ -138,7 +124,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
             <Tabs
               value={metric}
               onValueChange={(next) => {
-                if (next === 'views' || next === 'engagement' || next === 'likes' || next === 'comments') setMetric(next);
+                if (next === 'views' || next === 'engagement' || next === 'likes' || next === 'comments') url.setParam('metric', next);
               }}
             >
               <TabsList className="h-auto flex-wrap">
@@ -177,7 +163,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
             <Tabs
               value={breakdownGroup}
               onValueChange={(next) => {
-                if (next === 'provider' || next === 'persona') setBreakdownGroup(next);
+                if (next === 'provider' || next === 'persona') url.setParam('group', next);
               }}
             >
               <TabsList>

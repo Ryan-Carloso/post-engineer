@@ -179,14 +179,14 @@ function HashnodeConnectDialog({
             {t('accounts.hashnodeConnectHint')}
           </p>
         </div>
-        <button
+        <Button variant="ghost"
           type="button"
           aria-label={t('accounts.closeDialog')}
           onClick={onClose}
           className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink"
         >
           ×
-        </button>
+        </Button>
       </div>
       <div className="mt-5 grid gap-4">
         <p className="text-xs font-medium text-muted-text">{t('accounts.hashnodeProNotice')}</p>
@@ -253,7 +253,7 @@ function HashnodeConnectDialog({
                 },
                 ...dialog.publications.map((publication) => ({
                   value: publication.id,
-                  label: `${publication.title} · ${publication.host}`,
+                  label: `${publication.title}, ${publication.host}`,
                 })),
               ]}
               className="mt-1.5"

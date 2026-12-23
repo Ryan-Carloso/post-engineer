@@ -38,12 +38,12 @@ describe('FieldHint', () => {
     const hint = screen.getByText('Use o nome exato');
     expect(hint.tagName).toBe('P');
     expect(hint).toHaveAttribute('id', 'name-hint');
-    expect(hint).toHaveClass('mt-1', 'text-[11px]', 'text-muted-text');
+    expect(hint).toHaveClass('mt-1', 'text-xs', 'text-muted-text');
   });
 
   it('merges a layout className', () => {
     render(<FieldHint className="mt-0">Dica</FieldHint>);
-    expect(screen.getByText('Dica')).toHaveClass('mt-0', 'text-[11px]', 'text-muted-text');
+    expect(screen.getByText('Dica')).toHaveClass('mt-0', 'text-xs', 'text-muted-text');
     expect(screen.getByText('Dica')).not.toHaveClass('mt-1');
   });
 });

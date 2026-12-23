@@ -21,6 +21,12 @@ export interface BetaUsageCardProps {
 
 const NEAR_LIMIT_RATIO = 0.9;
 
+function usageToneClass(reached: boolean, near: boolean): string {
+  if (reached) return 'bg-destructive';
+  if (near) return 'bg-warning';
+  return 'bg-brand';
+}
+
 function AdmittedUsage({ published, limit, resetsAt }: { published: number; limit: number | null; resetsAt: Date }) {
   const { t, locale } = useI18n();
   const label = betaMonthlyPostLimitLabel(limit);
@@ -51,7 +57,7 @@ function AdmittedUsage({ published, limit, resetsAt }: { published: number; limi
         >
           <div
             data-testid="beta-usage-bar"
-            className={cn('h-full rounded-full transition-[width]', reached ? 'bg-destructive' : near ? 'bg-warning' : 'bg-brand')}
+            className={cn('h-full rounded-full transition-[width]', usageToneClass(reached, near))}
             style={{ width: `${Math.round(ratio * 100)}%` }}
           />
         </div>
@@ -61,7 +67,7 @@ function AdmittedUsage({ published, limit, resetsAt }: { published: number; limi
       ) : (
         <>
           <p className="mt-2 text-xs leading-snug text-ink">{t('access.usageCount', { published: shown, limit: label })}</p>
-          <p className="text-[11px] leading-snug text-faint">{t('access.usageResets', { date })}</p>
+          <p className="text-xs leading-snug text-faint">{t('access.usageResets', { date })}</p>
         </>
       )}
     </>

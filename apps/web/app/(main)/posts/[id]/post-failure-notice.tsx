@@ -25,6 +25,36 @@ type SlotRetry = 'available' | 'media_expired' | null;
 const EMPTY_PROVIDERS: readonly string[] = [];
 
 
+function FailureDetails({ text }: { text: string }): React.ReactElement {
+  const { t } = useI18n();
+  return (
+    <details className="mt-2">
+      <summary className="cursor-pointer text-xs font-semibold text-destructive underline-offset-4 hover:underline">
+        {t('posts.cardDetails')}
+      </summary>
+      <code className="mt-2 block font-mono text-xs leading-relaxed wrap-break-word whitespace-pre-wrap text-ink-soft">
+        {text}
+      </code>
+    </details>
+  );
+}
+
+function RetrySlotButton({ testId, pending, onClick, className }: { testId: string; pending: boolean; onClick: () => void; className: string }): React.ReactElement {
+  const { t } = useI18n();
+  return (
+    <Button type="button" size="sm" className={className} data-testid={testId} onClick={onClick} disabled={pending}>
+      <RotateCcw className="size-4" aria-hidden />
+      {t('posts.retryButton')}
+    </Button>
+  );
+}
+
+function RetrySlotError({ show }: { show: boolean }): React.ReactElement | null {
+  const { t } = useI18n();
+  if (!show) return null;
+  return <InlineFieldError message={t('posts.retryError')} />;
+}
+
 const EditPostButton = () => {
   const { t } = useI18n();
 
@@ -240,30 +270,18 @@ export function PostFailureNotice({
         />
       ))}
       {status === 'publishing' && retry === 'available' && (
-        <Button
-          type="button"
-          size="sm"
+        <RetrySlotButton
+          testId="detail-retry-now"
           className="mt-3"
-          data-testid="detail-retry-now"
+          pending={retryMutation.isPending}
           onClick={() => retryMutation.mutate(slotId)}
-          disabled={retryMutation.isPending}
-        >
-          <RotateCcw className="size-4" aria-hidden />
-          {t('posts.retryButton')}
-        </Button>
+        />
       )}
-      {status === 'publishing' && retry === 'available' && retryMutation.isError && (
-        <InlineFieldError message={t('posts.retryError')} />
+      {status === 'publishing' && retry === 'available' && (
+        <RetrySlotError show={retryMutation.isError} />
       )}
       {detailLines.length > 0 && !failed && !expired && !partial && (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-xs font-semibold text-destructive underline-offset-4 hover:underline">
-            {t('posts.cardDetails')}
-          </summary>
-          <p className="mt-2 font-mono text-xs leading-relaxed wrap-break-word whitespace-pre-wrap text-ink-soft">
-            {detailLines.join('\n\n')}
-          </p>
-        </details>
+        <FailureDetails text={detailLines.join('\n\n')} />
       )}
       {(failed || expired || partial) && (
         <div
@@ -275,35 +293,19 @@ export function PostFailureNotice({
             <span>{t(headline)}</span>
           </p>
           {canEdit && <EditPostButton />}
-          {hasError && (
-            <details className="mt-2">
-              <summary className="cursor-pointer text-xs font-semibold text-destructive underline-offset-4 hover:underline">
-                {t('posts.cardDetails')}
-              </summary>
-              <p className="mt-2 font-mono text-xs leading-relaxed wrap-break-word whitespace-pre-wrap text-ink-soft">
-                {detailText}
-              </p>
-            </details>
-          )}
+          {hasError && <FailureDetails text={detailText} />}
           {retry === 'available' ? (
             <>
               <p className="mt-2 text-xs text-ink-soft">{t('posts.retryKeptHint', { days: FAILED_MEDIA_RETENTION_DAYS })}</p>
               {showDirectRetry && (
                 <>
-                  <Button
-                    type="button"
-                    size="sm"
+                  <RetrySlotButton
+                    testId="detail-retry"
                     className="mt-3"
-                    data-testid="detail-retry"
+                    pending={retryMutation.isPending}
                     onClick={() => retryMutation.mutate(slotId)}
-                    disabled={retryMutation.isPending}
-                  >
-                    <RotateCcw className="size-4" aria-hidden />
-                    {t('posts.retryButton')}
-                  </Button>
-                  {retryMutation.isError && (
-                    <InlineFieldError message={t('posts.retryError')} />
-                  )}
+                  />
+                  <RetrySlotError show={retryMutation.isError} />
                 </>
               )}
             </>

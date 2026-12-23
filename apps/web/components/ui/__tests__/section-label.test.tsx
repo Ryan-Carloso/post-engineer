@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 
 import { SectionLabel } from '../section-label';
 
-const LABEL_CLASSES = ['text-xs', 'font-semibold', 'tracking-wide', 'text-muted-foreground', 'uppercase'];
+const LABEL_CLASSES = ['text-xs', 'font-semibold', 'tracking-wide', 'text-muted-foreground'];
 
 describe('SectionLabel', () => {
   it('renders one canonical label style as a paragraph by default', () => {

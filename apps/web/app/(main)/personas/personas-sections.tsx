@@ -14,6 +14,7 @@ import { personaKitHref } from '@/lib/persona-kit';
 import { PlusIcon, TrashIcon } from '@/lib/ui';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 
 export const PersonasList = ({ personas }: { personas: PersonaRecord[] }) => {
   const { t } = useI18n();
@@ -61,7 +62,7 @@ const PersonaCard = ({
   );
 
   return (
-    <div className="group relative flex min-h-30 items-center gap-4 rounded-2xl border border-line bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-line hover:shadow-md">
+    <Card padding="none" className="group relative flex min-h-30 items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:border-line hover:shadow-md">
       <Link
         href={personaKitHref(persona.id)}
         aria-label={t('personas.details')}
@@ -74,7 +75,7 @@ const PersonaCard = ({
             name={persona.name}
             size={56}
           />
-          <span className="text-[10px] font-medium whitespace-nowrap text-muted-text">
+          <span className="text-xxs font-medium whitespace-nowrap text-muted-text">
             {t('persona.photoLabel')}
           </span>
         </div>
@@ -105,7 +106,7 @@ const PersonaCard = ({
           )}
         </div>
       </Link>
-      <button
+      <Button variant="ghost"
         type="button"
         aria-label={t('personas.delete')}
         title={t('personas.delete')}
@@ -113,7 +114,7 @@ const PersonaCard = ({
         className="absolute top-2.5 right-2.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors group-hover:text-faint hover:bg-destructive-soft hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 disabled:opacity-50 [&_svg]:size-4"
       >
         <TrashIcon />
-      </button>
-    </div>
+      </Button>
+    </Card>
   );
 };

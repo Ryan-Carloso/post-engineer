@@ -2,7 +2,7 @@ export const onboardingStrings = {
   onboarding: {
     stepOf: 'Step {step} of 5',
     reopen: 'Getting started',
-    continue: 'Continue',
+    continue: 'Next step',
     back: 'Back',
     skipLater: 'Skip for now',
     step1Title: 'What is this?',

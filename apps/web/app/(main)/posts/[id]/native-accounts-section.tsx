@@ -8,6 +8,7 @@ import { InlineFieldError } from '@/components/ui/form-field';
 import type { NativeAccountSummary } from '@/lib/native/accounts';
 import { nativeEventTimes } from '@/lib/native/types';
 import { SectionLabel } from '@/components/ui/section-label';
+import { Button } from '@/components/ui/button';
 
 type StatusKey =
   | 'posts.nativeScheduled'
@@ -97,7 +98,7 @@ const NativeAccountActions = ({
   }
   return (
     <>
-      <button
+      <Button variant="ghost"
         type="button"
         data-testid={`native-resync-${testId}`}
         disabled={resync.isPending}
@@ -105,7 +106,7 @@ const NativeAccountActions = ({
         className="mt-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-ink hover:bg-accent-hover disabled:opacity-50"
       >
         {resync.isPending ? t('posts.nativeResyncPending') : t('posts.nativeResync', { network })}
-      </button>
+      </Button>
       {resync.isError && (
         <InlineFieldError data-testid={`native-resync-error-${testId}`} message={t('posts.nativeResyncError', { network })} />
       )}

@@ -18,6 +18,7 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: '',
   AlertIcon: () => <span data-testid="icon-alert" />,
   ChartIcon: () => <span data-testid="icon-chart" />,
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
@@ -198,14 +199,14 @@ describe('MetricsRow', () => {
     expect(screen.getByText('100')).toBeInTheDocument();
     expect(screen.getByText('metrics.viewsLabel')).toBeInTheDocument();
     expect(screen.getByText(
-      'metrics.likesValue {"count":"10"} · metrics.commentsValue {"count":"3"} · metrics.savesValue {"count":"1"}',
+      'metrics.likesValue {"count":"10"}, metrics.commentsValue {"count":"3"}, metrics.savesValue {"count":"1"}',
     )).toBeInTheDocument();
   });
 
   it('skips a null engagement value without leaving a dangling separator', () => {
     renderRow({ likes: null, comments: 3, saves: 1 });
     expect(screen.getByText(
-      'metrics.commentsValue {"count":"3"} · metrics.savesValue {"count":"1"}',
+      'metrics.commentsValue {"count":"3"}, metrics.savesValue {"count":"1"}',
     )).toBeInTheDocument();
   });
 

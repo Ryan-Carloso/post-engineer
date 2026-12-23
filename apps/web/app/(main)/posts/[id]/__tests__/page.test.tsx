@@ -15,7 +15,9 @@ vi.mock('next/image', () => ({
 
 vi.mock('next/navigation', () => ({
   useParams: vi.fn(() => ({ id: 'u1' })),
-  useRouter: vi.fn(() => ({ push: pushMock })),
+  useRouter: vi.fn(() => ({ push: pushMock, replace: vi.fn() })),
+  usePathname: vi.fn(() => '/posts/u1'),
+  useSearchParams: vi.fn(() => new URLSearchParams()),
 }));
 
 vi.mock('@/lib/api', () => ({

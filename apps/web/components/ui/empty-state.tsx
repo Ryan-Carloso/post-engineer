@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
+import { Card } from '@/components/ui/card';
 
 export type EmptyStateTone = 'default' | 'error';
 export type EmptyStateTitleElement = 'p' | 'h1' | 'h2';
@@ -40,13 +41,14 @@ export function EmptyState({
 } & Record<`data-${string}`, string | boolean | undefined>) {
   const toneClasses = TONE_CLASSES[tone];
   return (
-    <div
+    <Card
+      padding="none"
       {...dataAttributes}
       data-empty-state
       data-testid={testId}
       role={toneClasses.role}
       className={cn(
-        'flex flex-col items-center rounded-xl border border-dashed border-line bg-card text-center',
+        'flex flex-col items-center rounded-xl border-dashed text-center',
         compact ? 'gap-1.5 px-4 py-6' : 'gap-2 px-6 py-10',
         className,
       )}
@@ -67,6 +69,6 @@ export function EmptyState({
         <p className="max-w-md text-sm text-muted-foreground">{description}</p>
       )}
       {action !== undefined && <div className="mt-2 w-full min-w-0">{action}</div>}
-    </div>
+    </Card>
   );
 }

@@ -84,29 +84,33 @@ export function makeOAuthStateStore(
     };
   }
 
+  async function maybeSingleRow(column: RowColumn, value: string, columns: string): Promise<{ data: Partial<OAuthStateRow> | null; error: null }> {
+    const row = [...rows.values()].find((candidate) => candidate[column] === value);
+    return { data: row === undefined ? null : pickColumns(row, columns), error: null };
+  }
+
+  function tableFor(table: string): FakeOAuthStatesTable {
+    tables.push(table);
+    if (table !== 'oauth_states') {
+      throw new Error(`fake oauth_states store queried for unexpected table ${table}`);
+    }
+    return {
+      insert: async (row) => {
+        rows.set(row.state_hash, row);
+        return { error: null };
+      },
+      delete: () => deleteChain([]),
+      select: (columns) => ({
+        eq: (column, value) => ({
+          maybeSingle: () => maybeSingleRow(column, value, columns),
+        }),
+      }),
+    };
+  }
+
   return {
     rows,
     tables,
-    from(table: string): FakeOAuthStatesTable {
-      tables.push(table);
-      if (table !== 'oauth_states') {
-        throw new Error(`fake oauth_states store queried for unexpected table ${table}`);
-      }
-      return {
-        insert: async (row) => {
-          rows.set(row.state_hash, row);
-          return { error: null };
-        },
-        delete: () => deleteChain([]),
-        select: (columns) => ({
-          eq: (column, value) => ({
-            maybeSingle: async () => {
-              const row = [...rows.values()].find((r) => r[column] === value);
-              return { data: row === undefined ? null : pickColumns(row, columns), error: null };
-            },
-          }),
-        }),
-      };
-    },
+    from: tableFor,
   };
 }

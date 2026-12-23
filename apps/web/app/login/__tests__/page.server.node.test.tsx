@@ -10,6 +10,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: '',
   BoltIcon: () => <span data-testid="icon-bolt" />,
 }));
 

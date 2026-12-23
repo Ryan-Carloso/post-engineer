@@ -1,4 +1,11 @@
 import '@testing-library/jest-dom/vitest';
+
+const __nav = vi.hoisted(() => ({ search: new URLSearchParams(), replace: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => __nav.search,
+  usePathname: () => '/test',
+  useRouter: () => ({ replace: __nav.replace, push: __nav.push }),
+}));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -216,12 +223,13 @@ vi.mock('@/lib/i18n/provider', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: '',
   AlertIcon: () => <span data-testid="icon-alert" />,
   ChartIcon: () => <span data-testid="icon-chart" />,
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
 }));
 
-import { MetricsCharts, MetricsViewToggle, heatmapCellKey, readMetricsView, rowElementId, withoutScatterDataKey, withoutViewsKey, withoutPublishDateKey, withoutMetricKey, writeMetricsView, type PublishFailuresCardData } from '../metrics-charts';
+import { MetricsCharts, MetricsViewToggle, heatmapCellKey, rowElementId, withoutScatterDataKey, withoutViewsKey, withoutPublishDateKey, withoutMetricKey, type PublishFailuresCardData } from '../metrics-charts';
 import { ScatterTooltip } from '../metrics-scatter-card';
 import { MetricsParetoCard } from '../metrics-pareto-card';
 import { useI18n } from '@/lib/i18n/provider';
@@ -621,7 +629,7 @@ describe('MetricsCharts', () => {
     expect(mondayMorning).toHaveTextContent('n=2');
     expect(mondayMorning.getAttribute('title')).toContain('metrics.chartsHeatmapCell');
     expect(mondayMorning.getAttribute('title')).toContain('"weekday":"Mon"');
-    expect(mondayMorning.getAttribute('title')).toContain('"band":"09–12"');
+    expect(mondayMorning.getAttribute('title')).toContain('"band":"9–12"');
     expect(mondayMorning.getAttribute('title')).toContain('"median":"200"');
     expect(mondayMorning.getAttribute('title')).toContain('"metric":"metrics.chartsMetricViews"');
     const empty = cell('3', '4');
@@ -689,7 +697,7 @@ describe('MetricsCharts', () => {
     const grid = card.getByTestId('heatmap-grid');
     expect(grid.style.gridTemplateColumns).toBe('2.5rem repeat(8, minmax(2.75rem, 1fr))');
     const spanTexts = [...grid.children].filter((el) => el.tagName === 'SPAN').map((el) => el.textContent);
-    expect(spanTexts).toEqual(['', '00–03', '03–06', '06–09', '09–12', '12–15', '15–18', '18–21', '21–24', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(spanTexts).toEqual(['', '0–3', '3–6', '6–9', '9–12', '12–15', '15–18', '18–21', '21–24', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
     const cells = card.getAllByTestId('heatmap-cell');
     expect(cells).toHaveLength(56);
     const cell = (weekday: string, band: string): HTMLElement => {
@@ -702,7 +710,7 @@ describe('MetricsCharts', () => {
       ['1', '0', '16%', plainClass],
       ['2', '1', '34%', plainClass],
       ['3', '2', '52%', plainClass],
-      ['4', '3', '72%', 'flex min-h-9 flex-col items-center justify-center rounded-md px-0.5 py-1 text-center text-ink dark:text-[var(--background)]'],
+      ['4', '3', '72%', 'flex min-h-9 flex-col items-center justify-center rounded-md px-0.5 py-1 text-center text-ink dark:text-background'],
       ['5', '4', '100%', plainClass],
     ];
     const medians = ['100', '200', '300', '400', '500'];
@@ -747,7 +755,7 @@ describe('MetricsCharts', () => {
     const spanTexts = [...grid.children].filter((el) => el.tagName === 'SPAN').map((el) => el.textContent);
     expect(spanTexts).toContain('seg.');
     expect(spanTexts).not.toContain('Mon');
-    expect(spanTexts).toContain('00–03');
+    expect(spanTexts).toContain('0–3');
     expect(spanTexts).toContain('21–24');
   });
 
@@ -776,10 +784,10 @@ describe('MetricsCharts', () => {
     const card = within(screen.getByRole('region', { name: 'metrics.chartsParetoTitle' }));
     expect(card.getByTestId('composed-chart')).toBeInTheDocument();
     expect(card.getByTestId('composed-chart')).toHaveAttribute('data-layout', 'vertical');
-    expect(card.getByRole('button', { name: 'YouTube · metrics.chartsParetoCatAuth 3' })).toBeInTheDocument();
-    expect(card.getByRole('button', { name: 'Instagram · metrics.chartsParetoCatRateLimit 2' })).toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'YouTube, metrics.chartsParetoCatAuth 3' })).toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'Instagram, metrics.chartsParetoCatRateLimit 2' })).toBeInTheDocument();
     const barNames = within(card.getByTestId('composed-chart')).getAllByRole('button').map((button) => button.textContent);
-    expect(barNames).toEqual(['Instagram · metrics.chartsParetoCatRateLimit 2', 'YouTube · metrics.chartsParetoCatAuth 3']);
+    expect(barNames).toEqual(['Instagram, metrics.chartsParetoCatRateLimit 2', 'YouTube, metrics.chartsParetoCatAuth 3']);
     const lines = card.getAllByTestId('reference-line');
     expect(lines).toHaveLength(1);
     expect(lines[0]).toHaveAttribute('data-x', '80');
@@ -787,7 +795,7 @@ describe('MetricsCharts', () => {
     expect(card.getByTestId('chart-tooltip-cumulative')).toHaveTextContent('metrics.chartsParetoCumulative: 66.7%');
     expect(card.getByText('metrics.chartsParetoFailures')).toBeInTheDocument();
     expect(card.getByText('metrics.chartsParetoCumulative')).toBeInTheDocument();
-    expect(card.getByText('metrics.chartsParetoCrossing {"label":"Instagram · metrics.chartsParetoCatRateLimit"}')).toBeInTheDocument();
+    expect(card.getByText('metrics.chartsParetoCrossing {"label":"Instagram, metrics.chartsParetoCatRateLimit"}')).toBeInTheDocument();
     expect(card.getByText(/metrics\.chartsParetoBarLine \{"label":"YouTube/)).toBeInTheDocument();
   });
 
@@ -812,22 +820,22 @@ describe('MetricsCharts', () => {
     const barNames = within(card.getByTestId('composed-chart')).getAllByRole('button').map((button) => button.textContent);
     expect(barNames).toEqual([
       'metrics.chartsParetoOther 1',
-      'Threads · metrics.chartsParetoCatOther 1',
-      'LinkedIn · metrics.chartsParetoCatValidation 1',
-      'Bluesky · metrics.chartsParetoCatProvider 1',
-      'Instagram · metrics.chartsParetoCatRateLimit 2',
-      'YouTube · metrics.chartsParetoCatAuth 3',
+      'Threads, metrics.chartsParetoCatOther 1',
+      'LinkedIn, metrics.chartsParetoCatValidation 1',
+      'Bluesky, metrics.chartsParetoCatProvider 1',
+      'Instagram, metrics.chartsParetoCatRateLimit 2',
+      'YouTube, metrics.chartsParetoCatAuth 3',
     ]);
     const srList = card.getAllByRole('list', { name: 'metrics.chartsParetoTitle' })[1];
     expect(within(srList).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'metrics.chartsParetoBarLine {"label":"YouTube · metrics.chartsParetoCatAuth","count":"3","pct":"60%"}',
-      'metrics.chartsParetoBarLine {"label":"Instagram · metrics.chartsParetoCatRateLimit","count":"2","pct":"80%"}',
-      'metrics.chartsParetoBarLine {"label":"Bluesky · metrics.chartsParetoCatProvider","count":"1","pct":"85%"}',
-      'metrics.chartsParetoBarLine {"label":"LinkedIn · metrics.chartsParetoCatValidation","count":"1","pct":"90%"}',
-      'metrics.chartsParetoBarLine {"label":"Threads · metrics.chartsParetoCatOther","count":"1","pct":"95%"}',
+      'metrics.chartsParetoBarLine {"label":"YouTube, metrics.chartsParetoCatAuth","count":"3","pct":"60%"}',
+      'metrics.chartsParetoBarLine {"label":"Instagram, metrics.chartsParetoCatRateLimit","count":"2","pct":"80%"}',
+      'metrics.chartsParetoBarLine {"label":"Bluesky, metrics.chartsParetoCatProvider","count":"1","pct":"85%"}',
+      'metrics.chartsParetoBarLine {"label":"LinkedIn, metrics.chartsParetoCatValidation","count":"1","pct":"90%"}',
+      'metrics.chartsParetoBarLine {"label":"Threads, metrics.chartsParetoCatOther","count":"1","pct":"95%"}',
       'metrics.chartsParetoBarLine {"label":"metrics.chartsParetoOther","count":"1","pct":"100%"}',
     ]);
-    expect(card.getByText('metrics.chartsParetoCrossing {"label":"Instagram · metrics.chartsParetoCatRateLimit"}')).toBeInTheDocument();
+    expect(card.getByText('metrics.chartsParetoCrossing {"label":"Instagram, metrics.chartsParetoCatRateLimit"}')).toBeInTheDocument();
     expect(card.getByTestId('chart-tooltip')).toHaveTextContent('value: 1,500');
     expect(card.getByTestId('chart-tooltip-count')).toHaveTextContent('metrics.chartsParetoFailures: 1,500');
     expect(card.getByTestId('chart-tooltip-cumulative')).toHaveTextContent('metrics.chartsParetoCumulative: 66.7%');
@@ -998,36 +1006,6 @@ describe('MetricsCharts', () => {
     expect(overTime.getByTestId('x-tick')).toHaveTextContent('21 de out. de 2026');
     expect(overTime.getByTestId('y-tick')).toHaveTextContent('1,5 mil');
   });
-});
-
-describe('readMetricsView', () => {
-  it('defaults to the chart view when nothing is stored', () => {
-    window.localStorage.clear();
-    expect(readMetricsView()).toBe('chart');
-  });
-
-  it('returns the stored list only when the viewer saved it', () => {
-    window.localStorage.setItem('metrics-view-mode', 'list');
-    expect(readMetricsView()).toBe('list');
-  });
-
-
-
-  it('returns the chart for an unrecognized stored view', () => {
-    window.localStorage.setItem('metrics-view-mode', 'garbage');
-    expect(readMetricsView()).toBe('chart');
-  });
-});
-
-describe('writeMetricsView', () => {
-  it('persists the chosen view under the storage key', () => {
-    window.localStorage.clear();
-    writeMetricsView('list');
-    expect(window.localStorage.getItem('metrics-view-mode')).toBe('list');
-    writeMetricsView('chart');
-    expect(window.localStorage.getItem('metrics-view-mode')).toBe('chart');
-  });
-
 });
 
 describe('rowElementId', () => {

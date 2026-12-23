@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { AlertTriangle, FlaskConical } from 'lucide-react';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +21,8 @@ import { useI18n } from '@/lib/i18n/provider';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { LoadingCenter } from '@/components/ui/loading-center';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { useUrlState } from '@/hooks/use-url-state';
 
 type AccountView = PromptComparisonResponse['accounts'][number];
 type PromptView = AccountView['prompts'][number];
@@ -59,7 +61,9 @@ const SAMPLE_TONE: Record<SampleSizeTone, string> = {
 
 export function ExperimentsView({ personaId }: { personaId: string }): React.ReactElement {
   const { t, locale } = useI18n();
-  const [window, setWindow] = useState<MetricsWindow>('7d');
+  const url = useUrlState();
+  const windowParam = url.get('window');
+  const window: MetricsWindow = METRICS_WINDOWS.find((candidate) => candidate === windowParam) ?? '7d';
   const query = usePromptComparisonQuery(window, personaId);
   const testsQuery = useExperimentTestsQuery(personaId);
   const accountsQuery = useSocialAccountsQuery();
@@ -79,7 +83,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
           value={window}
           onValueChange={(value) => {
             const match = METRICS_WINDOWS.find((candidate) => candidate === value);
-            if (match !== undefined) setWindow(match);
+            if (match !== undefined) url.setParam('window', match);
           }}
         >
           <TabsList>
@@ -100,14 +104,14 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
           title={t('experiments.title')}
           description={t('experiments.loadError')}
           action={(
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => { void query.refetch(); }}
               disabled={query.isFetching}
               className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-50"
             >
               {t('experiments.retry')}
-            </button>
+            </Button>
           )}
         />
       ) : result.accounts.length === 0 ? (
@@ -134,14 +138,14 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
           {testsQuery.isError && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-destructive">{t('experiments.abTestsLoadError')}</p>
-              <button
+              <Button variant="ghost"
                 type="button"
                 onClick={() => { void testsQuery.refetch(); }}
                 disabled={testsQuery.isFetching}
                 className="rounded-xl border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
               >
                 {t('experiments.retry')}
-              </button>
+              </Button>
             </div>
           )}
           {testsQuery.data !== undefined && testsQuery.data.length > 0 && (
@@ -150,11 +154,11 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
                 <li key={test.id} className="flex flex-wrap items-start justify-between gap-2 py-3" data-testid={`experiment-test-${test.id}`}>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink">
-                      {`${test.variable} · ${test.variantA.name} vs ${test.variantB.name}`}
+                      {`${test.variable}, ${test.variantA.name} vs ${test.variantB.name}`}
                     </p>
                     <p className="mt-1 text-xs text-muted-text">{test.hypothesis}</p>
                     <p className="mt-1 text-xs text-muted-text">
-                      {`${test.status} · ${test.targetPerVariant} ${t('experiments.abTestsPerVariant')}`}
+                      {`${test.status}, ${test.targetPerVariant} ${t('experiments.abTestsPerVariant')}`}
                     </p>
                   </div>
                   {test.result !== null && (
@@ -218,7 +222,7 @@ function PromptRow({ prompt, baselineViews, formatNumber }: {
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-text">
             {prompt.slug !== null && <span className="truncate">{prompt.slug}</span>}
             {prompt.version !== null && <span>{t('experiments.version', { version: prompt.version })}</span>}
-            {typeof prompt.hash === 'string' && <span className="font-mono" title={prompt.hash}>{`#${prompt.hash.slice(0, 8)}`}</span>}
+            {typeof prompt.hash === 'string' && <code className="font-mono" title={prompt.hash}>{`#${prompt.hash.slice(0, 8)}`}</code>}
             {prompt.source === 'official' && <Badge variant="outline">{t('experiments.official')}</Badge>}
             <span>{t('experiments.videos', { count: prompt.videos })}</span>
           </p>
@@ -235,7 +239,7 @@ function PromptRow({ prompt, baselineViews, formatNumber }: {
           {t('experiments.sampleCount', { count: formatNumber(prompt.videos), min: MIN_COMPARED_VIDEOS, recommended: RECOMMENDED_VIDEOS_PER_PROMPT })}
         </p>
         {prompt.versionId !== null && (
-          <p className={cn('text-xs', prompt.publishFailures.failed > 0 ? 'font-semibold text-destructive' : 'text-muted-text')}>
+          <p className={cn('text-xs', prompt.publishFailures.failed > 0 ? 'text-destructive' : 'text-muted-text')}>
             {prompt.publishFailures.attempted === 0
               ? t('experiments.publishFailuresNone')
               : t('experiments.publishFailures', {
@@ -248,11 +252,11 @@ function PromptRow({ prompt, baselineViews, formatNumber }: {
       <div className="flex items-center gap-4">
         <dl className="flex items-center gap-4 text-right">
           <div>
-            <dt className="text-[11px] text-muted-text">{t('experiments.medianViews')}</dt>
+            <dt className="text-xs text-muted-text">{t('experiments.medianViews')}</dt>
             <dd className="text-sm font-semibold text-ink tabular-nums">{prompt.medianViews === null ? '—' : formatNumber(prompt.medianViews)}</dd>
           </div>
           <div>
-            <dt className="text-[11px] text-muted-text">{t('experiments.lift')}</dt>
+            <dt className="text-xs text-muted-text">{t('experiments.lift')}</dt>
             <dd className="text-sm font-semibold text-ink tabular-nums">
               {prompt.lift === null ? '—' : t('experiments.liftValue', { value: formatNumber(prompt.lift, 2) })}
             </dd>

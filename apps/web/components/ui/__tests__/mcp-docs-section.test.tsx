@@ -88,7 +88,7 @@ describe('McpDocsSection', () => {
 
     const grid = screen.getByTestId('mcp-tools-grid');
     expect(grid).toBeInTheDocument();
-    const ids = [...grid.querySelectorAll('p.font-bold')].map((p) => p.textContent);
+    const ids = [...grid.querySelectorAll('code.font-bold')].map((p) => p.textContent);
     expect(ids).toEqual([
       'publish_video',
       'personas',
@@ -115,33 +115,33 @@ describe('McpDocsSection', () => {
       'skills',
     ]);
     const ACTIONS: Record<string, string> = {
-      publish_video: 'from_file · create_upload · complete_upload · publish_upload · publish_existing',
-      personas: 'list · get',
-      personas_write: 'create · update · delete',
-      persona_media: 'get_card · render_prompt',
-      persona_personality: 'get · history',
-      persona_personality_write: 'set · propose',
-      persona_memory: 'context · list',
-      persona_memory_write: 'add · update · delete',
-      accounts: 'list · get_persona_publishing · list_boards',
-      accounts_write: 'connect · disconnect · set_persona_publishing',
+      publish_video: 'from_file, create_upload, complete_upload, publish_upload, publish_existing',
+      personas: 'list, get',
+      personas_write: 'create, update, delete',
+      persona_media: 'get_card, render_prompt',
+      persona_personality: 'get, history',
+      persona_personality_write: 'set, propose',
+      persona_memory: 'context, list',
+      persona_memory_write: 'add, update, delete',
+      accounts: 'list, get_persona_publishing, list_boards',
+      accounts_write: 'connect, disconnect, set_persona_publishing',
       tool_config: 'get',
       tool_config_write: 'save',
-      schedules: 'list · get_slot',
-      schedules_write: 'cancel · update_slot_title · delete_slot · retry_slot · retry_dispatch · replace_media · resync_native · set_thumbnail_tags',
-      posts: 'list · get',
-      insights: 'post_metrics · last_day · retention_curve · publish_failures',
-      scripts: 'list · get',
-      scripts_write: 'create · next · release',
-      experiments: 'results · tests',
-      experiments_write: 'queue · next_variant · stop',
+      schedules: 'list, get_slot',
+      schedules_write: 'cancel, update_slot_title, delete_slot, retry_slot, retry_dispatch, replace_media, resync_native, set_thumbnail_tags',
+      posts: 'list, get',
+      insights: 'post_metrics, last_day, retention_curve, publish_failures',
+      scripts: 'list, get',
+      scripts_write: 'create, next, release',
+      experiments: 'results, tests',
+      experiments_write: 'queue, next_variant, stop',
       live: 'get',
-      live_write: 'create · end · pairing_code',
-      skills: 'list · get',
+      live_write: 'create, end, pairing_code',
+      skills: 'list, get',
     };
     for (const [tool, actions] of Object.entries(ACTIONS)) {
-      const card = [...grid.querySelectorAll('p.font-bold')].find((p) => p.textContent === tool)?.parentElement;
-      const actionLine = card?.querySelector('p.font-mono:not(.font-bold)')?.textContent ?? '';
+      const card = [...grid.querySelectorAll('code.font-bold')].find((p) => p.textContent === tool)?.parentElement;
+      const actionLine = card?.querySelector('code.font-mono:not(.font-bold)')?.textContent ?? '';
       expect(actionLine, `${tool} actions`).toBe(actions);
     }
     for (const descKey of [

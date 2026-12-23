@@ -33,6 +33,7 @@ import { TriangleAlert } from 'lucide-react';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { SidePanel } from '@/components/ui/side-panel';
 import { OnboardingWizard, OnboardingWizardButton } from './onboarding-wizard';
+import { Card } from '@/components/ui/card';
 const MOBILE_QUERY = '(max-width: 767px)';
 
 function isEmptyStatePending(
@@ -269,7 +270,7 @@ export default function PostsPage() {
   const dayEmptyState = <DayEmptyState reason={emptyReason} monthLabel={monthLabel} onClearFilters={handleClearFilters} />;
   const dayCards = (
     <DayPosts
-      isLoading={dayCardsPending}
+      isLoading={dayCardsPending || emptyStatePending}
       slots={selectedSlots}
       joins={joins}
       empty={dayEmptyState}
@@ -304,7 +305,7 @@ export default function PostsPage() {
                   <p className="mb-3 text-xs text-muted-foreground">{t('posts.calendarTruncated', { count: RANGE_MAX_SLOTS })}</p>
                 )}
                 {isError ? (
-                  <div data-calendar-card className="relative max-w-full min-w-0 rounded-xl border border-line bg-card p-2 sm:p-3">
+                  <Card padding="none" data-calendar-card className="relative max-w-full min-w-0 rounded-xl p-2 sm:p-3">
                     <div
                       data-calendar-unavailable-frame
                       data-calendar-load-error
@@ -329,7 +330,7 @@ export default function PostsPage() {
                         )}
                       />
                     </div>
-                  </div>
+                  </Card>
                 ) : (
                   <PostsCalendar
                     events={calendarEvents}
@@ -359,7 +360,7 @@ export default function PostsPage() {
                 >
                   {isAccountEmpty ? (
                     <>
-                      <h2 className="text-base font-bold tracking-[-0.01em] text-primary">
+                      <h2 className="text-base font-bold tracking-tight text-primary">
                         {t('posts.calendarMonthHeading', { month: monthLabel })}
                       </h2>
                       <div className="mt-3">
@@ -368,7 +369,7 @@ export default function PostsPage() {
                     </>
                   ) : (
                     <>
-                      <h2 className="flex min-h-10 flex-col justify-center gap-0.5 text-base font-bold tracking-[-0.01em] text-primary">
+                      <h2 className="flex min-h-10 flex-col justify-center gap-0.5 text-base font-bold tracking-tight text-primary">
                         {selectedDayHeading === null ? (
                           t('posts.calendarMonthHeading', { month: monthLabel })
                         ) : (
@@ -380,9 +381,7 @@ export default function PostsPage() {
                           </>
                         )}
                       </h2>
-                      <div className="mt-3">
-                        <DeferredLoading loading={emptyStatePending} label={t('posts.loadingPosts')} className="py-6">{dayCards}</DeferredLoading>
-                      </div>
+                      <div className="mt-3">{dayCards}</div>
                     </>
                   )}
                 </section>

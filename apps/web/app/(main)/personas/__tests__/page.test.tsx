@@ -15,7 +15,8 @@ vi.mock('@/lib/api', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
-  SparklesIcon: () => <span data-testid="icon-sparkles" />,
+  INPUT_CLASS: '',
+  ProfileIcon: () => <span data-testid="icon-sparkles" />,
   ImageIcon: () => <span data-testid="icon-image" />,
   MicIcon: () => <span data-testid="icon-mic" />,
   PlusIcon: () => <span data-testid="icon-plus" />,

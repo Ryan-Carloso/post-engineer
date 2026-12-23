@@ -44,7 +44,7 @@ export function PricingContactCard(): ReactNode {
             data-testid="pricing-email-cta"
             className="inline-flex items-center justify-center rounded-xl bg-brand-soft px-5 py-3 text-sm font-bold text-ink hover:bg-destructive-soft"
           >
-            {t('landing.pricingEmailCta')} · {SUPPORT_EMAIL}
+            {t('landing.pricingEmailCta')}: {SUPPORT_EMAIL}
           </a>
         </div>
       </article>

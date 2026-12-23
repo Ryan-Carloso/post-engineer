@@ -49,20 +49,20 @@ describe('RetentionCurveChart', () => {
     const styles = [...document.querySelectorAll('style')].map((el) => el.textContent ?? '');
     expect(styles.some((css) => css.includes('--color-watching: #ff544c;'))).toBe(true);
     expect(styles.some((css) => css.includes('--color-relative: #94a3b8;'))).toBe(true);
-    expect(document.querySelectorAll('.recharts-line').length).toBe(2);
+    expect(document.querySelectorAll('.recharts-line')).toHaveLength(2);
     expect(screen.getAllByText('50%').length).toBeGreaterThan(0);
   });
 
   it('marks the steepest drop with a labelled reference line', () => {
     renderChart(POINTS, { atRatio: 0.4, label: 'Biggest drop' });
-    expect(document.querySelectorAll('.recharts-reference-line').length).toBe(1);
+    expect(document.querySelectorAll('.recharts-reference-line')).toHaveLength(1);
     expect(screen.getByText('Biggest drop')).toBeInTheDocument();
   });
 
 
   it('omits the relative line when YouTube reports none', () => {
     renderChart(POINTS.map((point) => ({ ...point, relativeRetentionPerformance: null })));
-    expect(document.querySelectorAll('.recharts-line').length).toBe(1);
+    expect(document.querySelectorAll('.recharts-line')).toHaveLength(1);
   });
 
   it('labels the tooltip with the elapsed share and percent values', () => {
