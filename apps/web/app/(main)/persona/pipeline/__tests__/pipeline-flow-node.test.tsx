@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { NodeProps } from '@xyflow/react';
 import { pipelineNodeTypes, type PipelineFlowNode } from '../pipeline-flow-node';
-import { PIPELINE_NODE_HEX, PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from '../pipeline-node-meta';
+import { PIPELINE_NODE_COLOR, PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from '../pipeline-node-meta';
 
 vi.mock('@/lib/i18n/provider', () => ({ useI18n: () => ({ locale: 'en', t: (key: string) => key }) }));
 
@@ -89,13 +89,13 @@ describe('PipelineFlowCard', () => {
 
   it('uses one event stripe per node type', () => {
     expect(PIPELINE_NODE_STRIPE).toEqual({
-      ideas: 'bg-[#60a5fa]',
-      script: 'bg-[#34d399]',
-      generate: 'bg-[#a78bfa]',
-      review: 'bg-[#22d3ee]',
-      edit: 'bg-[#fb923c]',
-      custom: 'bg-[#7c89ad]',
-      schedule: 'bg-[#f472b6]',
+      ideas: 'bg-pipeline-ideas',
+      script: 'bg-pipeline-script',
+      generate: 'bg-pipeline-generate',
+      review: 'bg-pipeline-review',
+      edit: 'bg-pipeline-edit',
+      custom: 'bg-pipeline-custom',
+      schedule: 'bg-pipeline-schedule',
     });
   });
 
@@ -134,9 +134,9 @@ describe('PipelineFlowCard', () => {
 
   it('shows the instructions excerpt and routine line', () => {
     const Card = pipelineNodeTypes.pipeline;
-    render(<Card {...cardProps({ instructions: 'Three hooks per day', routineLabel: 'routine · daily 09:00' })} />);
+    render(<Card {...cardProps({ instructions: 'Three hooks per day', routineLabel: 'routine, daily 09:00' })} />);
     expect(screen.getByText('Three hooks per day')).toBeInTheDocument();
-    expect(screen.getByText('routine · daily 09:00')).toBeInTheDocument();
+    expect(screen.getByText('routine, daily 09:00')).toBeInTheDocument();
   });
 
   it('fills every card with a tint of its own step colour', () => {
@@ -151,67 +151,39 @@ describe('PipelineFlowCard', () => {
 });
 
 describe('pipeline node meta records', () => {
-  it('pins the exact hex colour of every node type', () => {
-    expect(PIPELINE_NODE_HEX).toEqual({
-      ideas: '#60a5fa',
-      script: '#34d399',
-      generate: '#a78bfa',
-      review: '#22d3ee',
-      edit: '#fb923c',
-      custom: '#7c89ad',
-      schedule: '#f472b6',
+  it('pins the exact token colour of every node type', () => {
+    expect(PIPELINE_NODE_COLOR).toEqual({
+      ideas: 'var(--pipeline-ideas)',
+      script: 'var(--pipeline-script)',
+      generate: 'var(--pipeline-generate)',
+      review: 'var(--pipeline-review)',
+      edit: 'var(--pipeline-edit)',
+      custom: 'var(--pipeline-custom)',
+      schedule: 'var(--pipeline-schedule)',
     });
   });
 
   it('pins the exact stripe class of every node type', () => {
     expect(PIPELINE_NODE_STRIPE).toEqual({
-      ideas: 'bg-[#60a5fa]',
-      script: 'bg-[#34d399]',
-      generate: 'bg-[#a78bfa]',
-      review: 'bg-[#22d3ee]',
-      edit: 'bg-[#fb923c]',
-      custom: 'bg-[#7c89ad]',
-      schedule: 'bg-[#f472b6]',
+      ideas: 'bg-pipeline-ideas',
+      script: 'bg-pipeline-script',
+      generate: 'bg-pipeline-generate',
+      review: 'bg-pipeline-review',
+      edit: 'bg-pipeline-edit',
+      custom: 'bg-pipeline-custom',
+      schedule: 'bg-pipeline-schedule',
     });
   });
 
-  it('pins the exact tint border, glow and fill of every node type', () => {
+  it('pins the exact tint border and fill of every node type', () => {
     expect(PIPELINE_NODE_TINT).toEqual({
-      ideas: {
-        border: 'border-[#2f4f78]',
-        glow: 'shadow-[0_18px_40px_-24px_rgba(96,165,250,0.13)]',
-        fill: 'bg-[#0a1420]',
-      },
-      script: {
-        border: 'border-[rgba(52,211,153,0.45)]',
-        glow: 'shadow-[0_18px_40px_-24px_rgba(52,211,153,0.05)]',
-        fill: 'bg-[#08201a]',
-      },
-      generate: {
-        border: 'border-[#4c3a75]',
-        glow: 'shadow-[0_18px_40px_-24px_rgba(167,139,250,0.13)]',
-        fill: 'bg-[#100d1c]',
-      },
-      review: {
-        border: 'border-[rgba(34,211,238,0.45)]',
-        glow: 'shadow-[0_18px_40px_-24px_rgba(34,211,238,0.05)]',
-        fill: 'bg-[#07202b]',
-      },
-      edit: {
-        border: 'border-[rgba(251,146,60,0.6)]',
-        glow: 'shadow-[0_18px_40px_-24px_rgba(251,146,60,0.06)]',
-        fill: 'bg-[#1f1207]',
-      },
-      custom: {
-        border: 'border-[#3a3a3a]',
-        glow: 'shadow-[0_18px_40px_-24px_rgba(124,137,173,0.1)]',
-        fill: 'bg-[#11141c]',
-      },
-      schedule: {
-        border: 'border-[#6d3355]',
-        glow: 'shadow-[0_18px_40px_-24px_rgba(244,114,182,0.13)]',
-        fill: 'bg-[#170c12]',
-      },
+      ideas: { border: 'border-pipeline-ideas/45', fill: 'bg-pipeline-ideas/10' },
+      script: { border: 'border-pipeline-script/45', fill: 'bg-pipeline-script/10' },
+      generate: { border: 'border-pipeline-generate/45', fill: 'bg-pipeline-generate/10' },
+      review: { border: 'border-pipeline-review/45', fill: 'bg-pipeline-review/10' },
+      edit: { border: 'border-pipeline-edit/55', fill: 'bg-pipeline-edit/10' },
+      custom: { border: 'border-pipeline-custom/45', fill: 'bg-pipeline-custom/10' },
+      schedule: { border: 'border-pipeline-schedule/45', fill: 'bg-pipeline-schedule/10' },
     });
   });
 });

@@ -40,7 +40,7 @@ export function PostRow({
   const shownAt = isHistory && slot.status !== 'expired' && slot.publishedAt ? slot.publishedAt : slot.slotAt;
   const when = timeOnly
     ? formatTime(shownAt, locale)
-    : `${formatDate(shownAt, locale)} · ${formatTime(shownAt, locale)}`;
+    : `${formatDate(shownAt, locale)}, ${formatTime(shownAt, locale)}`;
   const group = calendarGroupOf(slot.status);
   const GroupIcon = CALENDAR_GROUP_ICON[group];
   const isFailed = slot.status === 'failed';
@@ -81,11 +81,9 @@ export function PostRow({
                 <span className="sr-only">{t('posts.cardPersonaLabel')}: </span>
                 {personaName}
               </span>
-              <span aria-hidden>·</span>
               <span className="shrink-0 tabular-nums">{when}</span>
               {accounts.length > 0 && (
                 <span className="flex shrink-0 items-center gap-1">
-                  <span aria-hidden>·</span>
                   {accounts.slice(0, MAX_STATUS_ICONS).map((account) => (
                     <ProviderIcon key={`${account.provider}:${account.id}`} provider={account.provider} />
                   ))}

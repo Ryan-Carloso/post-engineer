@@ -13,7 +13,7 @@ import {
   CalendarIcon,
   ComposeIcon,
   KeyIcon,
-  SparklesIcon,
+  ProfileIcon,
 } from '@/lib/ui';
 
 interface NavItem {
@@ -62,7 +62,7 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
   const navItems: Array<NavItem> = [
     { href: '/posts', labelKey: 'nav.posts', hintKey: 'nav.postsHint', icon: CalendarIcon },
     { href: '/accounts', labelKey: 'nav.accounts', hintKey: 'nav.accountsHint', icon: AccountsIcon },
-    { href: '/personas', labelKey: 'nav.persona', hintKey: 'nav.personaHint', icon: SparklesIcon },
+    { href: '/personas', labelKey: 'nav.persona', hintKey: 'nav.personaHint', icon: ProfileIcon },
     { href: '/prompts', labelKey: 'nav.prompts', hintKey: 'nav.promptsHint', icon: ComposeIcon },
     { href: '/recipes', labelKey: 'nav.setup', hintKey: 'nav.setupHint', icon: KeyIcon },
   ];
@@ -78,8 +78,8 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
           <AppLogo size={40} className="shadow-[0_10px_24px_rgba(20,32,51,0.18)] lg:size-[44px]" />
         </span>
         <div className="hidden min-w-0 md:block">
-          <p className="text-[19px] leading-tight font-bold tracking-[-0.03em] text-ink">{t('nav.brand')}</p>
-          <p className="text-[13px] leading-snug text-muted-text lg:text-[14px]">{t('nav.brandSubtitle')}</p>
+          <p className="text-xl leading-tight font-bold tracking-tight text-ink">{t('nav.brand')}</p>
+          <p className="text-sm leading-snug text-muted-text lg:text-sm">{t('nav.brandSubtitle')}</p>
         </div>
       </div>
 
@@ -120,7 +120,7 @@ const SidebarTab = ({ item, isActive }: { item: NavItem; isActive: boolean }) =>
       <span className={`shrink-0 [&>svg]:size-6 lg:[&>svg]:size-7 ${isActive ? 'text-brand' : 'text-muted-text group-hover:text-ink'}`}>
         <Icon />
       </span>
-      <span className="hidden min-w-0 text-[16px] leading-snug font-medium tracking-[-0.02em] md:block lg:text-[18px]">{t(item.labelKey)}</span>
+      <span className="hidden min-w-0 text-base leading-snug font-medium tracking-tight md:block lg:text-lg">{t(item.labelKey)}</span>
     </Link>
   );
 };
@@ -139,7 +139,7 @@ const MobileHeader = () => {
   );
 };
 
-const MOBILE_TAB_CLASS = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 text-center text-xs leading-tight';
+const MOBILE_TAB_CLASS = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 text-center text-xs leading-tight font-medium';
 
 const MobileNavigation = () => {
   const { t } = useI18n();
@@ -152,7 +152,7 @@ const MobileNavigation = () => {
     icon: () => React.JSX.Element;
   }> = [
     { href: '/posts', labelKey: 'nav.posts', icon: CalendarIcon },
-    { href: '/personas', labelKey: 'nav.persona', icon: SparklesIcon },
+    { href: '/personas', labelKey: 'nav.persona', icon: ProfileIcon },
     { href: '/accounts', labelKey: 'nav.accounts', icon: AccountsIcon },
     { href: '/prompts', labelKey: 'nav.prompts', shortLabelKey: 'nav.promptsShort', icon: ComposeIcon },
     { href: '/recipes', labelKey: 'nav.setup', shortLabelKey: 'nav.setupShort', icon: KeyIcon },
@@ -168,7 +168,7 @@ const MobileNavigation = () => {
             key={tab.href}
             href={tab.href}
             aria-current={isActive ? 'page' : undefined}
-            className={`${MOBILE_TAB_CLASS} ${isActive ? 'font-semibold text-primary' : 'text-muted-text'}`}
+            className={`${MOBILE_TAB_CLASS} ${isActive ? 'text-primary' : 'text-muted-text'}`}
           >
             <span className="[&>svg]:size-5">
               <Icon />

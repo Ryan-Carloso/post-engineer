@@ -12,20 +12,8 @@ function labelOffset(horizontal: boolean): { x: number; y: number } {
 function labelStyle(selected: boolean | undefined): CSSProperties {
   return {
     position: 'absolute',
-    background: '#0b1322',
-    border: '1px solid #26324a',
-    color: '#cbd6e6',
-    borderRadius: 999,
-    padding: '3px 8px',
-    fontSize: 10.5,
-    fontWeight: 600,
-    lineHeight: 1.35,
-    whiteSpace: 'nowrap',
-    maxWidth: 190,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
     pointerEvents: 'none',
-    ...(selected ? { outline: '1px solid #60a5fa' } : {}),
+    ...(selected ? { outline: '1px solid var(--ring)' } : {}),
   };
 }
 
@@ -57,7 +45,7 @@ function PipelineEdge({
       {label === undefined || label === null ? null : (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan"
+            className="nodrag nopan max-w-48 overflow-hidden rounded-full border border-border bg-popover px-2 py-0.5 text-xxs font-semibold text-ellipsis whitespace-nowrap text-ink-soft"
             style={{
               ...labelStyle(selected),
               transform: `translate(-50%, -50%) translate(${labelX + offset.x}px, ${labelY + offset.y}px)`,

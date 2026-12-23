@@ -111,7 +111,7 @@ export const posts = {
   mediaUnavailable: 'Media unavailable',
   descriptionCount: '{count} characters',
   editCaption: 'Edit caption',
-  save: 'Save',
+  save: 'Save changes',
   cancel: 'Cancel',
   delete: 'Delete',
   deleteConfirm: 'Confirm deletion',

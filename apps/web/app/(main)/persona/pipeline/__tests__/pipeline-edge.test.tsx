@@ -42,7 +42,7 @@ describe('PipelineEdge', () => {
     render(<PipelineEdge {...edge({ label: 'upload', targetX: 0, targetY: 200, selected: true })} />);
     const label = screen.getByText('upload');
     expect(label).toHaveStyle({ transform: 'translate(-50%, -50%) translate(114px, 50px)' });
-    expect(label.style.outline).toBe('1px solid #60a5fa');
+    expect(label.style.outline).toBe('1px solid var(--ring)');
   });
 
   it('draws only the path when the edge has no label', () => {

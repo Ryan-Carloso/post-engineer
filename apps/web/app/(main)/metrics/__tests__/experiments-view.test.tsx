@@ -1,4 +1,11 @@
 import '@testing-library/jest-dom/vitest';
+
+const __nav = vi.hoisted(() => ({ search: new URLSearchParams(), replace: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => __nav.search,
+  usePathname: () => '/test',
+  useRouter: () => ({ replace: __nav.replace, push: __nav.push }),
+}));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
@@ -228,7 +235,7 @@ describe('ExperimentsView', () => {
     expect(quiet).not.toBeNull();
     expect(within(quiet as HTMLElement).queryByText('experiments.version []')).not.toBeInTheDocument();
     expect((quiet as HTMLElement).querySelector('span.truncate')).toBeNull();
-    expect(screen.getByText('experiments.publishFailures [1, 1]')).toHaveClass('text-xs', 'font-semibold', 'text-destructive');
+    expect(screen.getByText('experiments.publishFailures [1, 1]')).toHaveClass('text-xs', 'text-destructive');
   });
 
   it('shows a localized error with a retry for a failed fetch', () => {

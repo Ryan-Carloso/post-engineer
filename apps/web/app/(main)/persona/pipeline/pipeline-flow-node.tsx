@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import type { PipelineNodeType } from '@/lib/contracts/persona-pipeline';
 import { PipelineAddMenu } from './pipeline-add-menu';
-import { PIPELINE_NODE_HEX, PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from './pipeline-node-meta';
+import { PIPELINE_NODE_COLOR, PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from './pipeline-node-meta';
 
 interface PipelineFlowData extends Record<string, unknown> {
   nodeType: PipelineNodeType;
@@ -34,7 +34,7 @@ interface PipelineFlowData extends Record<string, unknown> {
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
 
 const ROUND_BUTTON =
-  'nodrag nopan absolute grid size-6 min-h-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/80 text-[#a8b6dc] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100';
+  'nodrag nopan absolute grid size-6 min-h-0 place-items-center rounded-full border border-border bg-popover/80 text-muted-text opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100';
 
 function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before' | 'after'; label: string; onPick: (type: PipelineNodeType) => void }) {
   return (
@@ -45,7 +45,7 @@ function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before'
         title={label}
         data-testid={`pipeline-node-add-${side}-${id}`}
         onClick={(event) => event.stopPropagation()}
-        className={cn(ROUND_BUTTON, '-bottom-4 hover:border-[#60a5fa] hover:text-[#60a5fa]', side === 'before' ? '-left-3' : '-right-3')}
+        className={cn(ROUND_BUTTON, 'hover:border-ring hover:text-ring', side === 'before' ? '-left-3' : '-right-3')}
       >
         <Plus className="size-3" aria-hidden />
       </button>
@@ -65,7 +65,7 @@ function RemoveButton({ id, data }: { id: string; data: PipelineFlowData }) {
         event.stopPropagation();
         data.onRemove?.();
       }}
-      className={cn(ROUND_BUTTON, '-top-3 -right-3 hover:border-[#f87171] hover:text-[#f87171]')}
+      className={cn(ROUND_BUTTON, '-top-3 -right-3 hover:border-destructive hover:text-destructive')}
     >
       <X className="size-3" aria-hidden />
     </button>
@@ -77,7 +77,7 @@ function StepHeader({ id, data }: { id: string; data: PipelineFlowData }) {
     <div className="flex items-start gap-2 px-4 pt-3">
       <span aria-hidden className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', PIPELINE_NODE_STRIPE[data.nodeType])} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-[#f8fafc]">{data.title}</p>
+        <p className="truncate text-sm font-semibold text-foreground">{data.title}</p>
       </div>
       {data.nodeType === 'review' && data.externalLabel !== undefined ? (
         <Badge variant="dark-info" data-testid={`pipeline-node-external-${id}`} className="shrink-0">
@@ -92,10 +92,10 @@ function NodeBody({ data }: { data: PipelineFlowData }) {
   return (
     <div className="space-y-1.5 px-4 pt-2 pb-3">
       {data.instructions === undefined ? null : (
-        <p className="line-clamp-4 text-[12px] leading-[19px] text-[#b6c2d4]">
+        <p className="line-clamp-4 text-xs leading-5 text-muted-foreground">
           {data.instructions.split(/(\s+)/).map((part, index) =>
             /(?:https?:\/\/|drive\.google\.com|buffer\.com|docs\.google\.com)/.test(part) ? (
-              <span key={index} className="text-[#7cb0ff]">{part}</span>
+              <span key={index} className="text-info">{part}</span>
             ) : (
               part
             ),
@@ -108,14 +108,14 @@ function NodeBody({ data }: { data: PipelineFlowData }) {
 
 function NodeFooter({ data }: { data: PipelineFlowData }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-[#1a2438] px-4 py-2">
-      <span className="min-w-0 truncate text-xs text-[#a5b3c9]">{data.routineLabel}</span>
+    <div className="flex items-center justify-between gap-2 border-t border-hairline px-4 py-2">
+      <span className="min-w-0 truncate text-xs text-muted-text">{data.routineLabel}</span>
       <div className="flex shrink-0 items-center gap-1.5 text-xs">
         {data.claimed > 0 ? (
           <Badge variant="warning">{data.claimedLabel}</Badge>
         ) : null}
-        <span className="max-w-36 truncate font-semibold" style={{ color: PIPELINE_NODE_HEX[data.nodeType] }}>{data.botRole}</span>
-        <span className="text-[#98a2b3]">{data.readyLabel}</span>
+        <span className="max-w-36 truncate font-semibold" style={{ color: PIPELINE_NODE_COLOR[data.nodeType] }}>{data.botRole}</span>
+        <span className="text-muted-text">{data.readyLabel}</span>
       </div>
     </div>
   );
@@ -131,7 +131,7 @@ function NodeUnderButtons({ id, data }: { id: string; data: PipelineFlowData }) 
 }
 
 function TargetHandles({ data }: { data: PipelineFlowNode['data'] }) {
-  const color = PIPELINE_NODE_HEX[data.nodeType];
+  const color = PIPELINE_NODE_COLOR[data.nodeType];
   return (
     <>
       {data.targetSides === undefined || data.targetSides.includes('left') ? (
@@ -151,7 +151,7 @@ function TargetHandles({ data }: { data: PipelineFlowNode['data'] }) {
 }
 
 function SourceHandles({ data }: { data: PipelineFlowNode['data'] }) {
-  const color = PIPELINE_NODE_HEX[data.nodeType];
+  const color = PIPELINE_NODE_COLOR[data.nodeType];
   return (
     <>
       {data.sourceSides === undefined || data.sourceSides.includes('right') ? (
@@ -183,7 +183,6 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
         data.width === undefined && 'w-65',
         tint.border,
         tint.fill,
-        tint.glow,
         external && 'border-dashed',
         selected === true && 'ring-2 ring-accent [&_.nodrag]:opacity-100',
       )}
@@ -202,7 +201,7 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
           minHeight={90}
           maxHeight={720}
           onResizeEnd={(_event, params) => data.onResize?.(params.width, params.height)}
-          style={{ width: 10, height: 10, background: '#0c1122', border: '1px solid #2a3850', borderRadius: 3 }}
+          style={{ width: 10, height: 10, background: 'var(--sunken)', border: '1px solid var(--border)', borderRadius: 3 }}
         />
       )}
       <NodeUnderButtons id={id} data={data} />

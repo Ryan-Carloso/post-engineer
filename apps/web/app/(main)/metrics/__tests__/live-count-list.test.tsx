@@ -28,7 +28,7 @@ function renderCard(rows: LiveCountView[]): void {
     <LiveCountList
       limit={10}
       live={rows}
-      label={(entry) => `${PROVIDER_LABELS[entry.provider]} · ${entry.accountId === 'UC1' ? 'Chan One' : entry.accountId}`}
+      label={(entry) => `${PROVIDER_LABELS[entry.provider]}, ${entry.accountId === 'UC1' ? 'Chan One' : entry.accountId}`}
       formatNumber={(value) => String(value)}
       formatDate={(iso) => iso.slice(0, 10)}
       unreadLabel="metrics.liveUnread"
@@ -46,7 +46,7 @@ describe('LiveCountList', () => {
       live(),
     ]);
     const items = screen.getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent('YouTube · Chan One');
+    expect(items[0]).toHaveTextContent('YouTube, Chan One');
     expect(items[0]).toHaveTextContent('300');
     expect(items[0]).toHaveTextContent('metrics.livePerDay {"count":"100"}');
     expect(items[0]).toHaveTextContent('metrics.liveRead {"date":"2026-12-04"}');

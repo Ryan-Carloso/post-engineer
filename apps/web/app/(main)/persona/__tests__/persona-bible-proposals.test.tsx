@@ -78,10 +78,10 @@ describe('PersonaBibleProposals', () => {
     const item = await screen.findByTestId(`persona-bible-proposal-${PROPOSAL_ID}`);
     expect(within(item).getByText(copy.proposalLayerCore)).toBeInTheDocument();
     expect(within(item).getByText('Test: Questions keep viewers')).toBeInTheDocument();
-    expect(within(item).getByText(/Result clear · winner Question · 10 pairs · A 10 \/ B 10 posts · difference 6.5/)).toBeInTheDocument();
+    expect(within(item).getByText(/Result clear, winner Question, 10 pairs, A 10 \/ B 10 posts, difference 6.5/)).toBeInTheDocument();
     expect(within(item).getByText('Ana teaches money')).toBeInTheDocument();
     expect(within(item).getByText('Ana asks questions')).toBeInTheDocument();
-    expect(within(item).getByText('bora · partiu')).toBeInTheDocument();
+    expect(within(item).getByText('bora, partiu')).toBeInTheDocument();
     expect(within(item).getByText(copy.proposalEmpty)).toBeInTheDocument();
   });
 

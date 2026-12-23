@@ -7,7 +7,7 @@ export type SectionHeaderTitleElement = 'h2' | 'h3' | 'label';
 
 const SM_TITLE_CLASS = 'text-sm font-semibold text-ink';
 const SM_DESCRIPTION_CLASS = 'mt-1 text-xs leading-5 text-muted-text';
-const CARD_TITLE_CLASS = 'text-base font-semibold tracking-[-0.02em] text-ink';
+const CARD_TITLE_CLASS = 'text-base font-semibold tracking-tight text-ink';
 const CARD_DESCRIPTION_CLASS = 'mt-1 text-xs text-muted-text';
 const LG_TITLE_CLASS = 'text-lg font-bold tracking-tight text-ink';
 const LG_DESCRIPTION_CLASS = 'mt-1 text-sm leading-relaxed text-ink-soft';

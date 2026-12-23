@@ -18,9 +18,9 @@ export const DetailNotFound = ({
     <div className="mx-auto max-w-3xl py-16 text-center">
       <p className="text-sm font-semibold text-primary">{message ?? t('posts.notFound')}</p>
       {detail !== undefined && detail !== '' && (
-        <p className="mx-auto mt-3 max-w-xl font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+        <code className="mx-auto mt-3 block max-w-xl font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
           {detail}
-        </p>
+        </code>
       )}
       <div className="mt-4 flex items-center justify-center gap-3">
         <Button asChild size="sm">

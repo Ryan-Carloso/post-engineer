@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
+import { Button } from '@/components/ui/button';
 
 interface BloggerBlogOption {
   blogId: string;
@@ -117,9 +118,9 @@ function BloggerBlogSelector(): ReactNode {
       <div className="flex flex-col gap-4">
         <p role="alert" className="text-destructive">{t(errorKey)}</p>
         <Link href="/accounts" className="text-sm font-semibold underline">{t('accounts.bloggerSelectReconnect')}</Link>
-        <button type="button" onClick={() => window.close()} className="self-start rounded-lg border border-line px-3 py-2 text-sm">
+        <Button variant="ghost" type="button" onClick={() => window.close()} className="self-start rounded-lg border border-line px-3 py-2 text-sm">
           {t('accounts.bloggerSelectClose')}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -127,9 +128,9 @@ function BloggerBlogSelector(): ReactNode {
     return (
       <div className="flex flex-col gap-4">
         <p role="status" className="text-success">{t('accounts.bloggerSelectConnected')}</p>
-        <button type="button" onClick={() => window.close()} className="self-start rounded-lg border border-line px-3 py-2 text-sm">
+        <Button variant="ghost" type="button" onClick={() => window.close()} className="self-start rounded-lg border border-line px-3 py-2 text-sm">
           {t('accounts.bloggerSelectClose')}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -162,14 +163,14 @@ function BloggerBlogSelector(): ReactNode {
           </label>
         ))}
       </fieldset>
-      <button
+      <Button variant="ghost"
         type="button"
         disabled={selected === null || submitting}
         onClick={() => void confirm()}
         className="self-start rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-on-ink disabled:opacity-50"
       >
         {submitting ? t('accounts.bloggerSelectConnecting') : t('accounts.bloggerSelectConfirm')}
-      </button>
+      </Button>
     </div>
   );
 }

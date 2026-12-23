@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { AlertTriangle, FlaskConical } from 'lucide-react';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +20,8 @@ import { useI18n } from '@/lib/i18n/provider';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { LoadingCenter } from '@/components/ui/loading-center';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { useUrlState } from '@/hooks/use-url-state';
 
 type AccountView = PromptComparisonResponse['accounts'][number];
 type PromptView = AccountView['prompts'][number];
@@ -52,7 +54,9 @@ const SAMPLE_TONE: Record<SampleSizeTone, string> = {
 
 export function ExperimentsView({ personaId }: { personaId: string }): React.ReactElement {
   const { t, locale } = useI18n();
-  const [window, setWindow] = useState<MetricsWindow>('7d');
+  const url = useUrlState();
+  const windowParam = url.get('window');
+  const window: MetricsWindow = METRICS_WINDOWS.find((candidate) => candidate === windowParam) ?? '7d';
   const query = usePromptComparisonQuery(window, personaId);
   const accountsQuery = useSocialAccountsQuery();
   const accountLabels = useMemo(
@@ -71,7 +75,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
           value={window}
           onValueChange={(value) => {
             const match = METRICS_WINDOWS.find((candidate) => candidate === value);
-            if (match !== undefined) setWindow(match);
+            if (match !== undefined) url.setParam('window', match);
           }}
         >
           <TabsList>
@@ -92,14 +96,14 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
           title={t('experiments.title')}
           description={t('experiments.loadError')}
           action={(
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => { void query.refetch(); }}
               disabled={query.isFetching}
               className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-50"
             >
               {t('experiments.retry')}
-            </button>
+            </Button>
           )}
         />
       ) : result.accounts.length === 0 ? (
@@ -185,7 +189,7 @@ function PromptRow({ prompt, baselineViews, formatNumber }: {
           {t('experiments.sampleCount', { count: formatNumber(prompt.videos), min: MIN_COMPARED_VIDEOS, recommended: RECOMMENDED_VIDEOS_PER_PROMPT })}
         </p>
         {prompt.versionId !== null && (
-          <p className={cn('text-xs', prompt.publishFailures.failed > 0 ? 'font-semibold text-destructive' : 'text-muted-text')}>
+          <p className={cn('text-xs', prompt.publishFailures.failed > 0 ? 'text-destructive' : 'text-muted-text')}>
             {prompt.publishFailures.attempted === 0
               ? t('experiments.publishFailuresNone')
               : t('experiments.publishFailures', {
@@ -198,11 +202,11 @@ function PromptRow({ prompt, baselineViews, formatNumber }: {
       <div className="flex items-center gap-4">
         <dl className="flex items-center gap-4 text-right">
           <div>
-            <dt className="text-[11px] text-muted-text">{t('experiments.medianViews')}</dt>
+            <dt className="text-xs text-muted-text">{t('experiments.medianViews')}</dt>
             <dd className="text-sm font-semibold text-ink tabular-nums">{prompt.medianViews === null ? '—' : formatNumber(prompt.medianViews)}</dd>
           </div>
           <div>
-            <dt className="text-[11px] text-muted-text">{t('experiments.lift')}</dt>
+            <dt className="text-xs text-muted-text">{t('experiments.lift')}</dt>
             <dd className="text-sm font-semibold text-ink tabular-nums">
               {prompt.lift === null ? '—' : t('experiments.liftValue', { value: formatNumber(prompt.lift, 2) })}
             </dd>

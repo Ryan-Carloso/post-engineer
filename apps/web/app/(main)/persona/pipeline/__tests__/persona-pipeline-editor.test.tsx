@@ -298,7 +298,7 @@ describe('PersonaPipelineEditor', () => {
     fireEvent.click(await screen.findByTestId('pipeline-save'));
     await screen.findByTestId('pipeline-saved');
     expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent(enDictionary.personaPipeline.savedNow);
-    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved · just now');
+    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved just now');
   });
 
 
@@ -308,7 +308,7 @@ describe('PersonaPipelineEditor', () => {
     const canvas = screen.getByTestId('pipeline-canvas');
     const addStep = screen.getByTestId('pipeline-add-step');
     const spaceStyle = stage.querySelector('style');
-    expect(spaceStyle?.textContent).toContain('background-color: #070914');
+    expect(spaceStyle?.textContent).toContain('background-color: var(--surface)');
     expect(stage).toContainElement(canvas);
     expect(stage).toContainElement(addStep);
     expect(canvas).not.toContainElement(addStep);

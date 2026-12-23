@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
 import { ModalShell } from '@/components/ui/modal-shell';
+import { INPUT_CLASS } from '@/lib/ui';
 
 export interface MastodonConnectDialogProps {
   title: string;
@@ -44,7 +45,7 @@ export function MastodonConnectDialog({
           <h2 id="mastodon-dialog-title" className="text-lg font-bold text-ink">{title}</h2>
           <p className="mt-2 text-sm leading-5 text-muted-text">{hint}</p>
         </div>
-        <button type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</button>
+        <Button variant="ghost" type="button" aria-label={closeLabel} onClick={onClose} className="rounded-md px-2 py-1 text-xl text-faint hover:bg-sunken hover:text-ink">×</Button>
       </div>
       <form
         className="mt-5 grid gap-4"
@@ -63,7 +64,7 @@ export function MastodonConnectDialog({
             onChange={(event) => onInstanceChange(event.target.value)}
             autoComplete="off"
             placeholder="mastodon.social"
-            className="mt-1.5 w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10"
+            className={INPUT_CLASS}
           />
         </FieldLabel>
         <Button

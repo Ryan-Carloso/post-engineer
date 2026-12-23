@@ -12,13 +12,13 @@ import { cn } from '@/lib/utils';
 
 const EMBED_FRAME_CLASS: Record<EmbedProvider, string> = {
   youtube: 'mx-auto aspect-video w-full max-w-2xl',
-  instagram: 'mx-auto aspect-[4/5] w-full max-w-[420px]',
+  instagram: 'mx-auto aspect-[4/5] w-full max-w-md',
   facebook: 'mx-auto aspect-video w-full max-w-2xl',
-  threads: 'mx-auto aspect-[4/5] w-full max-w-[420px]',
-  telegram: 'mx-auto aspect-[4/5] w-full max-w-[420px]',
+  threads: 'mx-auto aspect-[4/5] w-full max-w-md',
+  telegram: 'mx-auto aspect-[4/5] w-full max-w-md',
   rumble: 'mx-auto aspect-video w-full max-w-2xl',
   '3speak': 'mx-auto aspect-video w-full max-w-2xl',
-  pinterest: 'mx-auto aspect-[2/3] w-full max-w-[345px]',
+  pinterest: 'mx-auto aspect-[2/3] w-full max-w-sm',
   linkedin: 'mx-auto aspect-video w-full max-w-2xl',
 };
 

@@ -43,6 +43,7 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: '',
   AlertIcon: () => <span data-testid="icon-alert" />,
   ChartIcon: () => <span data-testid="icon-chart" />,
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
@@ -200,7 +201,12 @@ async function openLifeWindow(window: keyof typeof LIFE_WINDOW_TAB = '3d'): Prom
   await waitFor(() => expect(screen.getByText(label)).toHaveAttribute('data-state', 'active'));
 }
 
-async function renderLifeWindow(): Promise<void> {
+async function renderLifeWindow(view: 'list' | 'chart' = 'list'): Promise<void> {
+  if (view === 'list' && !navigation.search.has('display')) {
+    const params = new URLSearchParams(navigation.search.toString());
+    params.set('display', 'list');
+    navigation.search = params;
+  }
   renderPage();
   await openLifeWindow();
 }
@@ -225,7 +231,6 @@ beforeEach(() => {
   navigation.search = new URLSearchParams();
   navigation.replace.mockClear();
   window.localStorage.clear();
-  window.localStorage.setItem('metrics-view-mode', 'list');
   setLocale('en');
   vi.mocked(usePersonasQuery).mockReturnValue({
     data: [
@@ -354,9 +359,9 @@ describe('MetricsDashboard', () => {
     expect(items[0]).toHaveTextContent('300');
     expect(items[1]).toHaveTextContent('100');
     expect(items[2]).toHaveTextContent('metrics.notReported');
-    expect(screen.getByText('Instagram · Oct 21, 2026')).toBeInTheDocument();
+    expect(screen.getByText('Instagram, Oct 21, 2026')).toBeInTheDocument();
     expect(screen.queryByText('metrics.noAngle')).toBeNull();
-    expect(screen.getAllByText('YouTube · Oct 21, 2026').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('YouTube, Oct 21, 2026').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Alpha/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/metrics.noPersona/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Chan One/).length).toBeGreaterThan(0);
@@ -408,14 +413,13 @@ describe('MetricsDashboard', () => {
     expect(screen.queryByText('metrics.filterAngle')).toBeNull();
   });
 
-  it('switches between the list and the chart view, remembering the choice', async () => {
-    window.localStorage.clear();
+  it('switches between the list and the chart view through the URL', async () => {
     stubMetricsFetch({
       success: true,
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
       truncated: false,
     });
-    await renderLifeWindow();
+    await renderLifeWindow('chart');
     await waitFor(() => expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument());
     expect(screen.queryByText('metrics.tableTitle')).toBeNull();
     expect(screen.getByText('metrics.chartsBreakdownTitle')).toBeInTheDocument();
@@ -423,14 +427,14 @@ describe('MetricsDashboard', () => {
     activateTab('metrics.viewList');
     expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument();
     expect(screen.queryByText('metrics.chartsOverTimeTitle')).toBeNull();
-    expect(window.localStorage.getItem('metrics-view-mode')).toBe('list');
+    expect(navigation.replace).toHaveBeenLastCalledWith('/metrics?period=3d&display=list', { scroll: false });
     activateTab('metrics.viewChart');
     expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument();
-    expect(window.localStorage.getItem('metrics-view-mode')).toBe('chart');
+    expect(navigation.replace).toHaveBeenLastCalledWith('/metrics?period=3d', { scroll: false });
   });
 
-  it('opens in the chart view when it is the stored choice', async () => {
-    window.localStorage.setItem('metrics-view-mode', 'chart');
+  it('opens in the chart view when the URL selects it', async () => {
+    navigation.search = new URLSearchParams('display=chart');
     stubMetricsFetch({
       success: true,
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
@@ -440,8 +444,8 @@ describe('MetricsDashboard', () => {
     await waitFor(() => expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument());
   });
 
-  it('opens in the list view when list is the stored choice', async () => {
-    window.localStorage.setItem('metrics-view-mode', 'list');
+  it('opens in the list view when the URL selects it', async () => {
+    navigation.search = new URLSearchParams('display=list');
     stubMetricsFetch({
       success: true,
       rows: [row({ views: 1200 })],
@@ -453,7 +457,6 @@ describe('MetricsDashboard', () => {
   });
 
   it('server render opens on the last 24 hours, not the life-window list or charts', () => {
-    window.localStorage.setItem('metrics-view-mode', 'list');
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const html = renderToString(
@@ -468,28 +471,25 @@ describe('MetricsDashboard', () => {
   });
 
   it('shows the truncation caption in the chart view when the payload was truncated', async () => {
-    window.localStorage.clear();
     stubMetricsFetch({
       success: true,
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
       truncated: true,
     });
-    await renderLifeWindow();
-    await waitFor(() => expect(screen.getByRole('button', { name: /YouTube · Oct 21, 2026 1200/ })).toBeInTheDocument());
+    await renderLifeWindow('chart');
+    await waitFor(() => expect(screen.getByRole('button', { name: /YouTube, Oct 21, 2026 1200/ })).toBeInTheDocument());
     expect(screen.getAllByText(/metrics\.chartsTruncated/)).toHaveLength(5);
   });
 
   it('shows the error state in the chart view when the metrics load fails', async () => {
-    window.localStorage.clear();
     stubMetricsFetch({ success: false, error: 'nope' }, 500);
-    await renderLifeWindow();
+    await renderLifeWindow('chart');
     await waitFor(() => expect(screen.getAllByText('metrics.loadError')).toHaveLength(5));
   });
 
   it('shows no truncation caption while the chart data is still loading', async () => {
-    window.localStorage.clear();
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
-    await renderLifeWindow();
+    await renderLifeWindow('chart');
     await waitFor(() => expect(screen.getAllByText('metrics.chartsLoading')).toHaveLength(6));
     expect(screen.queryByText(/metrics\.chartsTruncated/)).toBeNull();
   });
@@ -512,26 +512,17 @@ describe('MetricsDashboard', () => {
     expect(screen.queryByText(/metrics\.truncated/)).toBeNull();
   });
 
-  it('shows the chart view when localStorage throws', async () => {
-    const getItem = vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
-      throw new Error('storage unavailable');
+  it('defaults to the chart view when the URL has no display choice', async () => {
+    stubMetricsFetch({
+      success: true,
+      rows: [row({ views: 1200 })],
+      truncated: false,
     });
-    try {
-      window.localStorage.clear();
-      stubMetricsFetch({
-        success: true,
-        rows: [row({ views: 1200 })],
-        truncated: false,
-      });
-      await renderLifeWindow();
-      await waitFor(() => expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument());
-    } finally {
-      getItem.mockRestore();
-    }
+    await renderLifeWindow('chart');
+    await waitFor(() => expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument());
   });
 
-  it('clicking a top-videos bar shows the list without overwriting the saved preference', async () => {
-    window.localStorage.clear();
+  it('clicking a top-videos bar opens the list through the URL', async () => {
     const scrolled: HTMLElement[] = [];
     const scrollIntoView = vi.fn(function scrollCapture(this: HTMLElement) {
       scrolled.push(this);
@@ -542,13 +533,13 @@ describe('MetricsDashboard', () => {
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
       truncated: false,
     });
-    await renderLifeWindow();
+    await renderLifeWindow('chart');
     await waitFor(() => expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole('button', { name: /YouTube · Oct 21, 2026 1200/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /YouTube · Oct 21, 2026 1200/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /YouTube, Oct 21, 2026 1200/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /YouTube, Oct 21, 2026 1200/ }));
     expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument();
     expect(screen.queryByText('metrics.chartsOverTimeTitle')).toBeNull();
-    expect(window.localStorage.getItem('metrics-view-mode')).toBeNull();
+    expect(navigation.replace).toHaveBeenLastCalledWith('/metrics?period=3d&display=list', { scroll: false });
     expect(screen.getByText('metrics.viewList')).toHaveAttribute('data-state', 'active');
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' }));
     expect(scrolled).toHaveLength(1);
@@ -579,7 +570,7 @@ describe('MetricsDashboard', () => {
     expect(screen.getByText('metrics.coverageReasonPending')).toBeInTheDocument();
     expect(screen.getByText(/unknown-acct/)).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageChartEmpty')).toBeInTheDocument();
-    expect(screen.getAllByText(/metrics\.truncated/)).toHaveLength(2);
+    expect(screen.getAllByText(/metrics\.truncated/)).toHaveLength(1);
     expect(screen.getByText('metrics.coverageYoutubeHint')).toBeInTheDocument();
     expect(screen.getByText('metrics.coveragePublishFailedHint')).toBeInTheDocument();
     expect(screen.getByText(/metrics\.asOf/)).toBeInTheDocument();
@@ -629,7 +620,7 @@ describe('MetricsDashboard', () => {
     expect(screen.getByText('metrics.coverageCollectedShare {"pct":25,"count":4}')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageSegmentCollected')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageListEmpty')).toBeInTheDocument();
-    expect(screen.getAllByText(/metrics\.truncated/)).toHaveLength(2);
+    expect(screen.getAllByText(/metrics\.truncated/)).toHaveLength(1);
   });
 
   it('notes when the row cap truncated the result', async () => {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { X, type LucideIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 export type NoteTone = 'warning' | 'info';
 export type NoteSize = 'default' | 'compact';
@@ -57,14 +58,14 @@ export function Note({
   const heading = title ? <p className={titleClass}>{title}</p> : null;
   const icon = Icon ? <Icon className="mt-0.5 size-4 shrink-0" aria-hidden /> : null;
   const dismissButton = onDismiss ? (
-    <button
+    <Button variant="ghost"
       type="button"
       aria-label={dismissLabel}
       onClick={onDismiss}
       className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-faint transition-colors hover:bg-sunken hover:text-ink"
     >
       <X className="size-4" aria-hidden />
-    </button>
+    </Button>
   ) : null;
   return (
     <div data-testid={testId} role="status" className={shellClass}>

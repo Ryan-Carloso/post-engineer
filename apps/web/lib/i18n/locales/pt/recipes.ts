@@ -3,6 +3,7 @@ export const recipesI18nPt = {
   subtitle:
       'Crie sua API key, instale o MCP no seu agente e comece a publicar com a sua conta.',
   copyFullPrompt: 'Copie este prompt',
+  copyTitle: 'Prompt completo',
   copiedPrompt: 'Copiado!',
   copyExplanation:
       'Copiar coloca o prompt completo na sua área de transferência. Cole no seu agente — Cursor, Claude, Muse, OpenCode ou qualquer agente — e ele pergunta o que precisa e roda com o servidor MCP do Post Engineer.',

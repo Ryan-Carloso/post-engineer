@@ -12,6 +12,7 @@ import {
 import type { ScheduleMode } from '@/lib/contracts/schedule';
 import { type ComposerMode } from '@/lib/post-composer/compose';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 export function WhenField({
   mode,
   scheduleMode,
@@ -53,7 +54,7 @@ export function WhenField({
         {(['asap', 'scheduled'] as const).map((option) => {
           const active = mode === option;
           return (
-            <button
+            <Button variant="ghost"
               key={option}
               type="button"
               role="radio"
@@ -68,7 +69,7 @@ export function WhenField({
               )}
             >
               {option === 'asap' ? t('composer.modeAsap') : t('composer.modeScheduled')}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -105,12 +106,12 @@ export function WhenField({
           </div>
           {showScheduleMode ? (
             <div>
-              <FieldLabel>{t('composer.scheduleModeLabel')}</FieldLabel>
+              <p className="block text-xs font-medium text-ink-soft">{t('composer.scheduleModeLabel')}</p>
               <div className="mt-1.5 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('composer.scheduleModeLabel')}>
                 {(['native', 'site'] as const).map((option) => {
                   const active = scheduleMode === option;
                   return (
-                    <button
+                    <Button variant="ghost"
                       key={option}
                       type="button"
                       role="radio"
@@ -125,7 +126,7 @@ export function WhenField({
                       )}
                     >
                       {option === 'native' ? t('composer.scheduleModeNative') : t('composer.scheduleModeSite')}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

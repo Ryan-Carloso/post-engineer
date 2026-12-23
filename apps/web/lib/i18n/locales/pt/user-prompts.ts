@@ -50,7 +50,7 @@ export const userPromptsStrings = {
     compareKind: 'O tipo mudou: {from} para {to}',
     restoreKindBody: 'Também restaura o tipo: {kind}.',
     publicWarning: 'Um prompt público é visível para todo mundo, inclusive quem não tem conta. Não coloque segredos nele.',
-    save: 'Salvar',
+    save: 'Salvar prompt',
     saving: 'Salvando…',
     cancel: 'Cancelar',
     edit: 'Editar',

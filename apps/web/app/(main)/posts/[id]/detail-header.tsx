@@ -41,7 +41,7 @@ export const DetailHeader = ({
           {initials}
         </span>
         <div>
-          <h1 className="text-xl font-bold tracking-[-0.02em] text-primary">{title}</h1>
+          <h1 className="text-xl font-bold tracking-tight text-primary">{title}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span className="relative inline-flex">
               <Badge variant="outline" className={`border-transparent font-bold ${statusStyle}`}>

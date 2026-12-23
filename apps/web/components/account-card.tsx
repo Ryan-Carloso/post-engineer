@@ -8,6 +8,8 @@ import { TrashIcon } from '@/lib/ui';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
 import type { AccountProvider } from '@/lib/providers/registry';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
 export interface AccountCardProps {
   type: AccountProvider;
@@ -53,7 +55,7 @@ function AccountCardAction({ type, error, showDisconnect, onDisconnect, onReconn
   if (error) {
     if (!onReconnect) return null;
     return (
-      <button
+      <Button variant="ghost"
         type="button"
         data-testid={`${type}-reconnect-button`}
         aria-label={reconnectLabel}
@@ -62,12 +64,12 @@ function AccountCardAction({ type, error, showDisconnect, onDisconnect, onReconn
         onClick={onReconnect}
       >
         {reconnectLabel}
-      </button>
+      </Button>
     );
   }
   if (!showDisconnect || !onDisconnect) return null;
   return (
-    <button
+    <Button variant="ghost"
       type="button"
       data-testid={`${type}-disconnect-button`}
       aria-label={disconnectLabel}
@@ -76,7 +78,7 @@ function AccountCardAction({ type, error, showDisconnect, onDisconnect, onReconn
       onClick={onDisconnect}
     >
       <span className="[&>svg]:size-4"><TrashIcon /></span>
-    </button>
+    </Button>
   );
 }
 
@@ -193,6 +195,7 @@ export default function AccountCard({
         <input
           type="checkbox"
           data-testid="account-card-select"
+          aria-label={shownLabel}
           checked={selected}
           onChange={onSelect}
           className="size-4 shrink-0 accent-ink"
@@ -218,7 +221,7 @@ export default function AccountCard({
     );
   }
 
-  return <div ref={(node) => { cardRef.current = node; }} data-testid="account-card" className={cn('rounded-xl border bg-card p-4', error ? 'border-destructive' : 'border-line')}>{body}</div>;
+  return <Card padding="none" ref={(node) => { cardRef.current = node; }} data-testid="account-card" className={cn('rounded-xl p-4', error ? 'border-destructive' : 'border-line')}>{body}</Card>;
 }
 
 const AccountAvatar = ({

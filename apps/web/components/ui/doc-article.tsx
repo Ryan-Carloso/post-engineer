@@ -93,11 +93,14 @@ function renderBlock(block: DocBlock, locale: DocLocale, key: string) {
   return null;
 }
 
+function docIndexLink(page: DocPage, locale: DocLocale): { href: string; label: string } {
+  if (page.section === 'docs') return { href: '/docs', label: 'Documentation' };
+  if (locale === 'en') return { href: '/en/help', label: 'Help' };
+  return { href: '/help', label: 'Ajuda' };
+}
+
 export default function DocArticle({ page, locale }: { page: DocPage; locale: DocLocale }) {
-  const indexPath =
-    page.section === 'docs' ? '/docs' : locale === 'en' ? '/en/help' : '/help';
-  const indexLabel =
-    page.section === 'docs' ? 'Documentation' : locale === 'en' ? 'Help' : 'Ajuda';
+  const { href: indexPath, label: indexLabel } = docIndexLink(page, locale);
   return (
     <div>
       {page.slug !== null && (

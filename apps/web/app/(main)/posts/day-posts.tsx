@@ -5,6 +5,7 @@ import type { ScheduledSlot } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { SlotCard, type PostJoins } from './post-joins';
+import { Card } from '@/components/ui/card';
 
 export function DayPosts({
   isLoading,
@@ -27,9 +28,10 @@ export function DayPosts({
   return (
     <div className="space-y-2">
       {accountsError && (
-        <div
+        <Card
+          padding="none"
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card px-3 py-2 text-sm text-muted-foreground"
+          className="flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm text-muted-foreground"
         >
           <span>{t('posts.loadErrorAccounts')}</span>
           <button
@@ -39,7 +41,7 @@ export function DayPosts({
           >
             {t('posts.loadErrorRetry')}
           </button>
-        </div>
+        </Card>
       )}
       <div className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
         {slots.map((slot) => (

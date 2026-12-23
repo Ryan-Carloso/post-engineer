@@ -88,7 +88,7 @@ export function MetricsCoverageCard({
   };
   return (
     <Card as="section" padding="lg">
-      <h2 className="text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.coverageTitle')}</h2>
+      <h2 className="text-lg font-semibold tracking-tight text-ink">{t('metrics.coverageTitle')}</h2>
       <p className="mt-0.5 text-sm text-muted-text">
         {t('metrics.coverageSummary', { count: items.length, window })}
       </p>
@@ -149,9 +149,6 @@ export function MetricsCoverageCard({
       {items.length === 0 && (
         <p className="mt-4 text-sm text-muted-text">{t('metrics.coverageListEmpty')}</p>
       )}
-      {truncated && (
-        <p className="mt-3 text-xs text-muted-text">{t('metrics.truncated', { limit: METRICS_ROW_LIMIT })}</p>
-      )}
     </Card>
   );
 }
@@ -167,7 +164,7 @@ interface CoverageGroupProps {
 function CoverageGroup({ title, items, personaLabel, accountLabel, formatDateTime }: CoverageGroupProps): React.ReactElement {
   return (
     <div className="mt-4">
-      <h3 className="text-xs font-semibold tracking-wide text-muted-text uppercase">{title}</h3>
+      <h3 className="text-xs font-semibold tracking-wide text-muted-text">{title}</h3>
       <ul className="divide-y divide-hairline">
         {items.map((item) => (
           <CoverageItemRow

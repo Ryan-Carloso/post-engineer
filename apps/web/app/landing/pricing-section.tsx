@@ -8,7 +8,7 @@ import { LandingSectionHeading } from './section-heading';
 export function LandingPricing(): ReactNode {
   const { t } = useI18n();
   return (
-    <section id="pricing" className="scroll-mt-24 bg-linear-to-b from-sunken to-surface py-20">
+    <section id="pricing" className="scroll-mt-24 bg-surface py-20">
       <div className="mx-auto max-w-6xl px-5">
         <LandingSectionHeading
           eyebrow={t('landing.pricingBadge')}

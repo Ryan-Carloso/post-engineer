@@ -5,7 +5,7 @@ import { PipelineSavedChip } from '../pipeline-saved-chip';
 import { formatSince } from '../pipeline-relative-time';
 
 function label(seconds: number): string {
-  return seconds < 5 ? 'saved · just now' : `saved · ${formatSince(seconds)} ago`;
+  return seconds < 5 ? 'saved just now' : `saved ${formatSince(seconds)} ago`;
 }
 
 describe('formatSince', () => {
@@ -27,15 +27,15 @@ describe('PipelineSavedChip', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     render(<PipelineSavedChip savedAt={Date.now()} label={label} />);
-    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved · just now');
+    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved just now');
     act(() => {
       vi.advanceTimersByTime(12_000);
     });
-    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved · 12s ago');
+    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved 12s ago');
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
-    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved · 1min ago');
+    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved 1min ago');
   });
 
   it('clamps a future save time to zero seconds', () => {

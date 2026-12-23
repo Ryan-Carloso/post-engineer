@@ -38,7 +38,7 @@ exports[`buildSetupRecipe > builds the step binding with exact tools, queue, kin
 "Step recipe generate — Generator
 Persona: Luna (personaId: 11111111-1111-1111-1111-111111111111)
 Context first: call \`personas (action: get)\` and \`persona_personality (action: get)\` with personaId 11111111-1111-1111-1111-111111111111.
-Pipeline: default · step: generate
+Pipeline: default, step: generate
 Routine: queue — work when items are ready
 Instructions: Take the idea, produce the media using the media tool from your client, save it to the agreed destination, and submit links with text.
 Tools for this step: \`pipeline_posts (action: queue)\` to see the queue at node generate; \`pipeline_posts_write (action: claim)\` to take the next item and \`pipeline_posts_write (action: submit)\` with the claimToken to move it forward. Items reach the start node via \`pipeline_posts_write (action: enqueue)\`, run by the owner or the upstream step.
@@ -65,7 +65,7 @@ exports[`buildSetupRecipe > snapshot: PT step recipe is fully localized 1`] = `
 "Receita do passo edit — Editor
 Persona: Luna (personaId: 11111111-1111-1111-1111-111111111111)
 Contexto primeiro: chame \`personas (action: get)\` e \`persona_personality (action: get)\` com personaId 11111111-1111-1111-1111-111111111111.
-Pipeline: default · passo: edit
+Pipeline: default, passo: edit
 Rotina: fila — trabalhe quando houver itens prontos
 Instruções: Revise a mídia gerada contra o roteiro e a personalidade da persona, aplique legendas quando solicitado e envie o corte final.
 Ferramentas deste passo: \`pipeline_posts (action: queue)\` para ver a fila no nó edit; \`pipeline_posts_write (action: claim)\` para pegar o próximo item e \`pipeline_posts_write (action: submit)\` com o claimToken para avançar. Itens chegam ao nó inicial via \`pipeline_posts_write (action: enqueue)\`, executado pelo dono ou pelo passo anterior.

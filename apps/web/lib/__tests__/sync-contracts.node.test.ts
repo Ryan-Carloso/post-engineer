@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -27,7 +28,7 @@ afterEach(() => {
 });
 
 function createPartialCheckout(): string {
-  const root = mkdtempSync(join(tmpdir(), 'sync-contracts-'));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'sync-contracts-')));
   tempDirs.push(root);
 
   mkdirSync(join(root, 'scripts'), { recursive: true });

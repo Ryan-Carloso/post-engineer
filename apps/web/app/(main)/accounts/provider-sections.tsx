@@ -425,7 +425,7 @@ export function WordpressAccountsSection(): ReactNode {
           key={account.recordId}
           type="wordpress"
           name={account.siteName ?? account.siteUrl}
-          email={`${account.username} · ${account.siteUrl}`}
+          email={`${account.username}, ${account.siteUrl}`}
           thumbnail={account.avatar}
           storedDisplayName={account.siteName ?? undefined}
           error={account.status === 'error'}

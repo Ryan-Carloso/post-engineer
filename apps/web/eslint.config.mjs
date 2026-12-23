@@ -7,17 +7,57 @@ import tailwind from 'eslint-plugin-tailwindcss'
 import { sonarjsConfig } from '../../.github/scripts/sonarjs/eslint-sonarjs.mjs'
 import { commentsPlugin, GENERATED_FILES } from '../../.github/scripts/comments/eslint-no-comments.mjs'
 import { VENDORED_CALENDARCN_FILES } from '../../.github/scripts/file-size/vendored-calendarcn.mjs'
+import designSystemPlugin from '../../tooling/eslint/index.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
+const VENDORED = [...VENDORED_CALENDARCN_FILES].map((file) => file.replace(/^apps\/web\//, ''))
+
 const NOT_OURS = [
   ...GENERATED_FILES,
   'lib/contracts/**',
-  ...[...VENDORED_CALENDARCN_FILES].map((file) => file.replace(/^apps\/web\//, '')),
+  ...VENDORED,
 ]
 
+const DESIGN_IGNORES = [
+  ...NOT_OURS,
+  '**/__tests__/**',
+  '**/*.test.*',
+  '**/*.stories.*',
+  '**/*.cy.*',
+]
+
+const DESIGN_UI_RULES = {
+  'design/no-decorative-ui': 'error',
+  'design/no-duplicate-copy': 'error',
+  'design/no-generic-actions': 'error',
+  'design/no-nested-modals': 'error',
+  'design/no-duplicate-primary-actions': 'error',
+  'design/require-accessible-inputs': 'error',
+  'design/require-focus-states': 'error',
+  'design/enforce-design-tokens': 'error',
+  'design/enforce-url-state': 'error',
+  'design/enforce-component-reuse': 'error',
+  'design/consistent-ui-copy': 'error',
+  'design/no-layout-shift-patterns': 'error',
+  'design/consistent-loading-states': 'error',
+}
+
 const eslintConfig = [
+  {
+    ignores: [
+      '.next/**',
+      'node_modules/**',
+      'coverage/**',
+      'coverage-unit/**',
+      'reports/**',
+      'public/**',
+      'storybook-static/**',
+      'cypress/screenshots/**',
+      'next-env.d.ts',
+    ],
+  },
   ...nextCoreWebVitals,
   ...nextTypescript,
   {
@@ -95,8 +135,27 @@ const eslintConfig = [
     ignores: NOT_OURS,
   }),
   {
+    files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'hooks/**/*.{ts,tsx}', 'lib/ui.tsx'],
+    ignores: DESIGN_IGNORES,
+    plugins: { design: designSystemPlugin },
+    rules: DESIGN_UI_RULES,
+  },
+  {
+    files: ['lib/i18n/locales/**/*.ts'],
+    ignores: DESIGN_IGNORES,
+    plugins: { design: designSystemPlugin },
+    rules: {
+      'design/consistent-ui-copy': 'error',
+      'design/no-generic-actions': 'error',
+    },
+  },
+  {
     files: NOT_OURS,
-    rules: { 'local/no-comments': 'off', eqeqeq: 'off' },
+    rules: {
+      'local/no-comments': 'off',
+      eqeqeq: 'off',
+      'react-hooks/set-state-in-effect': 'off',
+    },
   },
   {
     files: ['**/__tests__/**/*.tsx'],

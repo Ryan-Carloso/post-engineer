@@ -96,8 +96,8 @@ describe('Last24hView', () => {
   it('shows the current total for a video published 3 hours ago and only the gain for one published 3 days ago', async () => {
     renderView('en');
     await screen.findByText('Total so far');
-    const youngItem = itemContaining(`YouTube · ${YOUNG_AT}`);
-    const oldItem = itemContaining(`YouTube · ${OLD_AT}`);
+    const youngItem = itemContaining(`YouTube, ${YOUNG_AT}`);
+    const oldItem = itemContaining(`YouTube, ${OLD_AT}`);
     expect(youngItem).toHaveTextContent('42');
     expect(youngItem).toHaveTextContent('Total so far');
     expect(youngItem).not.toHaveTextContent('Latest YouTube day');

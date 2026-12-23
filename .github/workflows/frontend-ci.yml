@@ -23,9 +23,12 @@ jobs:
       - name: Build MCP package
         run: pnpm --filter post-engineer-mcp build
 
-      - name: Lint
+      - name: Test design-system lint rules
+        run: pnpm test:design-lint
+
+      - name: Lint the full web app
         working-directory: apps/web
-        run: pnpm dlx oxlint@1.94.0 -c .oxlintrc.json lib app && pnpm exec eslint lib app
+        run: pnpm dlx oxlint@1.94.0 -c .oxlintrc.json lib app && pnpm exec eslint .
 
   typecheck:
     runs-on: ubuntu-latest

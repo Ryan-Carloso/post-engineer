@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { FilterX } from 'lucide-react';
 import { useSchedulesQuery, usePersonaListQuery, type ScheduleConfig, type ScheduledSlot } from '@/lib/api';
-import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
+import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { useUrlState } from '@/hooks/use-url-state';
 import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS, accountOption, type AccountOption } from '@/lib/account-options';
@@ -109,9 +110,21 @@ export interface PostFilters {
 
 export function usePostFilters(joins: PostJoins): PostFilters {
   const { scheduleById, personaNameById } = joins;
-  const [provider, setProvider] = useState<ProviderFilter>('all');
-  const [persona, setPersona] = useState<string>('all');
-  const [status, setStatus] = useState<PostStatusFilter>('all');
+  const url = useUrlState();
+  const providerParam = url.get('provider');
+  const provider: ProviderFilter = providerParam !== null && isSocialProvider(providerParam) ? providerParam : 'all';
+  const persona = url.get('persona') ?? 'all';
+  const statusParam = url.get('status');
+  const status: PostStatusFilter = POST_STATUS_FILTER_ORDER.find((candidate) => candidate === statusParam) ?? 'all';
+  const setProvider = useCallback((next: ProviderFilter): void => {
+    url.setParam('provider', next === 'all' ? null : next);
+  }, [url]);
+  const setPersona = useCallback((next: string): void => {
+    url.setParam('persona', next === 'all' ? null : next);
+  }, [url]);
+  const setStatus = useCallback((next: PostStatusFilter): void => {
+    url.setParam('status', next === 'all' ? null : next);
+  }, [url]);
   const personas = useMemo(
     () => [...personaNameById.entries()].map(([id, name]) => ({ id, name })),
     [personaNameById],
@@ -128,11 +141,9 @@ export function usePostFilters(joins: PostJoins): PostFilters {
     },
     [scheduleById, provider, persona, status],
   );
-  const clear = useCallback(() => {
-    setProvider('all');
-    setPersona('all');
-    setStatus('all');
-  }, []);
+  const clear = useCallback((): void => {
+    url.setParams({ provider: null, persona: null, status: null });
+  }, [url]);
   const hasActiveFilter = provider !== 'all' || persona !== 'all' || status !== 'all';
   return { provider, persona, status, personas, hasActiveFilter, setProvider, setPersona, setStatus, clear, passes };
 }

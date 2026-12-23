@@ -14,10 +14,10 @@ import { LandingHowItWorks } from './how-it-works';
 import { LandingPricing } from './pricing-section';
 
 const FEATURE_ICONS: Record<PublicFeature, ReactNode> = {
-  personas: <Users className="size-5 text-[#6366f1]" />,
-  'persona-bible': <BookOpen className="size-5 text-[#6366f1]" />,
-  'video-pipeline': <Workflow className="size-5 text-[#6366f1]" />,
-  metrics: <ChartBar className="size-5 text-[#6366f1]" />,
+  personas: <Users className="size-5 text-info" />,
+  'persona-bible': <BookOpen className="size-5 text-info" />,
+  'video-pipeline': <Workflow className="size-5 text-info" />,
+  metrics: <ChartBar className="size-5 text-info" />,
 };
 
 const FEATURE_KEYS = {
@@ -51,7 +51,7 @@ function LandingPlatforms(): ReactNode {
   const { t } = useI18n();
   return (
     <section className="border-y border-hairline bg-card py-10">
-      <p className="text-center text-xs font-semibold tracking-[0.2em] text-faint uppercase">
+      <p className="text-center text-xs font-semibold tracking-wide text-faint">
         {t('landing.platformsTitle')}
       </p>
       <div className="mx-auto mt-6 grid max-w-3xl grid-cols-2 gap-2.5 px-5 sm:grid-cols-4">
@@ -88,7 +88,7 @@ function LandingDifferentiators(): ReactNode {
       <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:grid-cols-3">
         {DIFFERENTIATORS.map((feature) => (
           <div key={feature.feature} className="flex gap-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#eef2ff]">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-info-soft">
               {feature.icon}
             </span>
             <div>

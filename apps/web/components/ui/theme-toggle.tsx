@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
 
@@ -65,7 +66,7 @@ export function ThemeToggle({ value, onChange, labels, disabled = false, classNa
       {OPTIONS.map(({ value: option, icon: Icon }) => {
         const isActive = option === value;
         return (
-          <button
+          <Button variant="ghost"
             key={option}
             type="button"
             disabled={disabled}
@@ -74,12 +75,12 @@ export function ThemeToggle({ value, onChange, labels, disabled = false, classNa
             title={labels[option]}
             onClick={() => onChange(option)}
             className={cn(
-              'flex min-h-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 md:flex-none md:px-3',
+              'flex min-h-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold transition-colors disabled:opacity-60 md:flex-none md:px-3',
               isActive ? 'bg-card text-ink shadow-sm' : 'text-muted-text hover:bg-card hover:text-ink',
             )}
           >
             <Icon />
-          </button>
+          </Button>
         );
       })}
     </div>

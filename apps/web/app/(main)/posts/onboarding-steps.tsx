@@ -15,6 +15,7 @@ import { personaKitHref } from '@/lib/persona-kit';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
 import { NEW_POST_HREF } from './day-section';
 import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
+import { Card } from '@/components/ui/card';
 
 export function WizardFooter({ children, showBack = true }: { children: ReactNode; showBack?: boolean }) {
   const { t } = useI18n();
@@ -66,10 +67,10 @@ export function WizardWelcomeStep() {
         <PanelTitle className="text-2xl">{t('onboarding.step1Title')}</PanelTitle>
         <PanelDescription className="text-base leading-6">{t('onboarding.step1Body')}</PanelDescription>
       </PanelHeader>
-      <div className="rounded-xl border border-line bg-card px-4 py-3">
+      <Card padding="none" className="rounded-xl px-4 py-3">
         <p className="font-semibold text-ink">{t('onboarding.step1AgentTitle')}</p>
         <p className="mt-1 text-sm leading-5 text-muted-text">{t('onboarding.step1AgentBody')}</p>
-      </div>
+      </Card>
       <p className="text-sm leading-5 text-muted-text">{t('onboarding.step1Example')}</p>
       <WizardFooter showBack={false}>
         <Button type="button" size="lg" className="h-12 w-full text-base" onClick={next}>
@@ -106,10 +107,10 @@ export function WizardFirstPostStep() {
           </li>
         ))}
       </ol>
-      <div className="rounded-xl border border-line bg-card px-4 py-3">
+      <Card padding="none" className="rounded-xl px-4 py-3">
         <p className="font-semibold text-ink">{t('onboarding.step3AbTitle')}</p>
         <p className="mt-1 text-sm leading-5 text-muted-text">{t('onboarding.step3AbBody')}</p>
-      </div>
+      </Card>
       <WizardFooter>
         <Button asChild size="lg" className="h-12 w-full text-base">
           <Link href={NEW_POST_HREF} onClick={close} data-testid="onboarding-first-post">

@@ -68,8 +68,8 @@ describe('app/landing/page — Landing', () => {
     expect(within(atlasPost as HTMLElement).getByText('Atlas')).toBeInTheDocument();
     const heroNetworks: Record<string, { tone: string; networks: string[] }> = {
       Luna: { tone: 'bg-brand', networks: ['fanvue', 'youtube'] },
-      Atlas: { tone: 'bg-[#6366f1]', networks: ['youtube', 'linkedin'] },
-      Nina: { tone: 'bg-[#10b981]', networks: ['bluesky', 'pinterest'] },
+      Atlas: { tone: 'bg-info', networks: ['youtube', 'linkedin'] },
+      Nina: { tone: 'bg-success', networks: ['bluesky', 'pinterest'] },
     };
     for (const [name, sample] of Object.entries(heroNetworks)) {
       const row = screen.getAllByText(name)[0]?.parentElement?.parentElement;

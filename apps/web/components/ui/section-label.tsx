@@ -14,7 +14,7 @@ export function SectionLabel({
   children: ReactNode;
 }) {
   return (
-    <Tag className={cn('text-xs font-semibold tracking-wide text-muted-foreground uppercase', className)}>
+    <Tag className={cn('text-xs font-semibold tracking-wide text-muted-foreground', className)}>
       {children}
     </Tag>
   );

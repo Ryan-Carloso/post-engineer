@@ -18,7 +18,7 @@ export function PipelineSavedChip({ savedAt, label }: { savedAt: number; label: 
 
   return (
     <Badge variant="dark-success" data-testid="pipeline-save-status" className="gap-1.5">
-      <span aria-hidden className="size-1.5 rounded-full bg-[#22c55e]" />
+      <span aria-hidden className="size-1.5 rounded-full bg-success" />
       <span>{label(seconds)}</span>
     </Badge>
   );

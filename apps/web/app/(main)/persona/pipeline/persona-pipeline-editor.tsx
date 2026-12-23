@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { InlineFieldError } from '@/components/ui/form-field';
+import { Button } from '@/components/ui/button';
 import {
   parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
@@ -211,15 +212,17 @@ function PipelineForm({
         exitFullscreenLabel={t('personaPipeline.exitFullscreen')}
         addMenu={(
           <PipelineAddMenu onPick={(type) => addStep(type, null, 'before')}>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               data-testid="pipeline-add-step"
               disabled={pending}
-              className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-3.5 text-[11px] font-semibold whitespace-nowrap text-[#dbe4f6] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-8 shrink-0 gap-1.5 rounded-full border-border bg-popover/80 px-3.5 text-xs text-code-foreground hover:border-ring hover:text-foreground"
             >
               <Plus className="size-3.5" aria-hidden />
               {t('personaPipeline.addNew')}
-            </button>
+            </Button>
           </PipelineAddMenu>
         )}
       >

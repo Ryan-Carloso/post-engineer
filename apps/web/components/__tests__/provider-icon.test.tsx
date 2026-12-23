@@ -23,7 +23,7 @@ describe('ProviderIcon', () => {
   it('renders the WordPress glyph in its brand colour', () => {
     render(<ProviderIcon provider="wordpress" />);
     const icon = screen.getByRole('img', { name: 'wordpress' });
-    expect(icon).toHaveClass('text-[#21759b]');
+    expect(icon).toHaveClass('text-provider-wordpress');
     expect(icon.querySelector('path')?.getAttribute('d')).toContain('M12 2a10 10 0 1 0 0 20');
   });
 

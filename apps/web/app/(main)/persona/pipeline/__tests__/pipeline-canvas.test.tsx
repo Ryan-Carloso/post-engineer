@@ -71,9 +71,9 @@ describe('PipelineCanvas', () => {
     expect(flow.nodesDraggable).toBe(true);
     expect(flow.edges[0]).toMatchObject({
       label: 'flows →',
-      style: { stroke: '#60a5fa' },
-      labelStyle: { fill: '#cbd6e6' },
-      labelBgStyle: { fill: '#0b1322' },
+      style: { stroke: 'var(--pipeline-ideas)' },
+      labelStyle: { fill: 'var(--ink-soft)' },
+      labelBgStyle: { fill: 'var(--popover)' },
     });
     expect(flow.edges).toHaveLength(1);
     expect(flow.edges.some((edge) => edge.id === 'reject')).toBe(false);
@@ -97,7 +97,7 @@ describe('PipelineCanvas', () => {
     render(<PipelineCanvas {...canvasProps({ edges })} />);
     const flow = captured.current;
     if (flow === null) throw new Error('canvas did not render');
-    expect(flow.edges[0]).toMatchObject({ label: '3 entram', labelStyle: { fill: '#cbd6e6' } });
+    expect(flow.edges[0]).toMatchObject({ label: '3 entram', labelStyle: { fill: 'var(--ink-soft)' } });
   });
 
   it('always lets nodes move freely, with no dot grid or snap', () => {

@@ -6,7 +6,7 @@ import '@xyflow/react/dist/style.css';
 import { Minus, Plus } from 'lucide-react';
 import { pipelineNodeTypes, type PipelineFlowNode } from './pipeline-flow-node';
 import { pipelineEdgeTypes } from './pipeline-edge';
-import { PIPELINE_NODE_HEX } from './pipeline-node-meta';
+import { PIPELINE_NODE_COLOR } from './pipeline-node-meta';
 
 interface PipelineCanvasProps {
   nodes: PipelineFlowNode[];
@@ -24,19 +24,19 @@ interface PipelineCanvasProps {
   onRemoveEdge: (id: string) => void;
 }
 
-const FORWARD_STROKE = '#3f6fb5';
-const LABEL_FILL = '#cbd6e6';
-const LABEL_BG = '#0b1322';
+const FORWARD_STROKE = 'var(--ring)';
+const LABEL_FILL = 'var(--ink-soft)';
+const LABEL_BG = 'var(--popover)';
 const FIT_PADDING = { top: 80, left: 28, right: 28, bottom: 48 };
 const CONFIG_PANEL_WIDTH = 336;
 const ZOOM_CONTROL =
-  'grid min-h-0 w-7 place-items-center text-[#a8b6dc] transition-colors hover:bg-[#16203a] hover:text-white';
+  'grid min-h-0 w-7 place-items-center text-muted-text transition-colors hover:bg-secondary hover:text-foreground';
 
 function edgeLabel(edge: Edge): { text: string | undefined; stroke: string } {
   const text = typeof edge.data?.label === 'string' ? edge.data.label : undefined;
   const sourceType = edge.data?.sourceType;
-  const stroke = typeof sourceType === 'string' && sourceType in PIPELINE_NODE_HEX
-    ? PIPELINE_NODE_HEX[sourceType as keyof typeof PIPELINE_NODE_HEX]
+  const stroke = typeof sourceType === 'string' && sourceType in PIPELINE_NODE_COLOR
+    ? PIPELINE_NODE_COLOR[sourceType as keyof typeof PIPELINE_NODE_COLOR]
     : FORWARD_STROKE;
   return { text, stroke };
 }
@@ -78,7 +78,7 @@ export function PipelineCanvas({
       label: label.text,
       style: { stroke: label.stroke, strokeWidth: width, opacity: 0.95 },
       labelStyle: { fill: LABEL_FILL, fontSize: 10.5, fontWeight: 600 },
-      labelBgStyle: { fill: LABEL_BG, stroke: '#26324a', strokeWidth: 1 },
+      labelBgStyle: { fill: LABEL_BG, stroke: 'var(--border)', strokeWidth: 1 },
       labelBgPadding: [8, 4] as [number, number],
       labelBgBorderRadius: 999,
     };
@@ -130,14 +130,14 @@ export function PipelineCanvas({
       </ReactFlow>
       <div
         data-testid="pipeline-zoom-controls"
-        className="absolute right-3 bottom-3 z-10 flex items-stretch overflow-hidden rounded-[9px] border border-[rgba(120,150,200,0.16)] bg-[rgba(10,15,28,0.85)] text-[#c3cfe2] shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]"
+        className="absolute right-3 bottom-3 z-10 flex items-stretch overflow-hidden rounded-[9px] border border-border bg-popover/85 text-ink-soft shadow-lg"
       >
         <button type="button" aria-label={zoomOutLabel} title={zoomOutLabel} onClick={() => flow.current?.zoomOut({ duration: 120 })} className={ZOOM_CONTROL}>
           <Minus className="size-3.5" aria-hidden />
         </button>
         <span
           data-testid="pipeline-zoom-readout"
-          className="flex min-w-12 items-center justify-center border-x border-[rgba(120,150,200,0.16)] px-1 text-[11px] font-semibold tabular-nums"
+          className="flex min-w-12 items-center justify-center border-x border-border px-1 text-xs font-semibold tabular-nums"
         >
           {Math.round(zoom * 100)}%
         </span>
