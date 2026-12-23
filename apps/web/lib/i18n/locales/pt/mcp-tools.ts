@@ -21,8 +21,6 @@ export const mcpToolDescPt = {
   toolDescScriptsWrite: 'Escreva roteiros de vídeo e pegue o próximo pronto',
   toolDescExperiments: 'Compara seus prompts em cada conta e lê os testes A/B de uma persona',
   toolDescExperimentsWrite: 'Coloque na fila, atribua e pare os testes A/B de uma persona',
-  toolDescPrompts: 'Leia prompts e as versões salvas deles',
-  toolDescPromptsWrite: 'Escreva prompts: crie, altere, apague, restaure uma versão e vincule personas',
   toolDescPublishVideo: 'Envie um vídeo ou imagem pronto, ou escreva texto para o Blogger, e publique agora ou agende; Ghost aceita apenas imagens',
   toolDescSkills: 'Lê as skills oficiais do Post Engineer com seus promptRefs',
 } as const;

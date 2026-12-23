@@ -228,7 +228,7 @@ describe('POST /mcp', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     const listResult = (await readSseJson(list)) as { result?: Record<string, unknown> };
     const names = toolNames(listResult.result ?? {});
-    expect(names).toHaveLength(25);
+    expect(names).toHaveLength(23);
     expect(names).toContain('personas');
     expect(names).not.toContain('prompts');
     expect(names).not.toContain('prompts_write');
