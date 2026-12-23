@@ -1717,7 +1717,7 @@
                 {
                     "name": "schedule_mode",
                     "type": "text",
-                    "default": "'native'::text",
+                    "default": "'site'::text",
                     "notNull": true
                 }
             ],

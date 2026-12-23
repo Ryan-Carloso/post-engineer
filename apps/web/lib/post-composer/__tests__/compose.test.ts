@@ -85,20 +85,14 @@ describe('post-composer compose', () => {
     expect(result.plan.schedule).toEqual({
       publishAt: '2026-12-02T20:00',
       timezone: 'Europe/Lisbon',
-      scheduleMode: 'native',
+      scheduleMode: 'site',
     });
   });
 
-  it('carries site delivery into the scheduled plan', () => {
-    const result = build({ mode: 'scheduled', publishAt: '2026-12-02T20:00', scheduleMode: 'site' });
+  it('always plans site delivery, even without a native network', () => {
+    const result = build({ accounts: { instagram: ['ig-1'] } });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.plan.schedule?.scheduleMode).toBe('site');
-  });
-
-  it('drops site delivery when no native network stays selected', () => {
-    const result = build({ accounts: { instagram: ['ig-1'] }, scheduleMode: 'site' });
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.plan.schedule?.scheduleMode).toBe('native');
   });
 
   it('rejects a publish time outside the 3h-30d window', () => {

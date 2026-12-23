@@ -167,7 +167,7 @@ describe('buildPublishBody', () => {
         caption: 'Caption',
         firstComment: 'First',
         pinterestBoardId: 'board-1',
-        schedule: { publishAt: '2026-12-02T20:00', timezone: 'Europe/Lisbon', scheduleMode: 'native' },
+        schedule: { publishAt: '2026-12-02T20:00', timezone: 'Europe/Lisbon', scheduleMode: 'site' },
       },
       { kind: 'upload', uploadId: 'upload-1' },
       'key-1',
@@ -179,7 +179,7 @@ describe('buildPublishBody', () => {
       mode: 'scheduled',
       providers: ['youtube'],
       accounts: { youtube: ['ch-1'] },
-      schedule: { publishAt: '2026-12-02T20:00', timezone: 'Europe/Lisbon', scheduleMode: 'native' },
+      schedule: { publishAt: '2026-12-02T20:00', timezone: 'Europe/Lisbon', scheduleMode: 'site' },
       pinterestBoardId: 'board-1',
     });
   });
@@ -258,7 +258,7 @@ describe('publishExisting', () => {
       ),
     );
     const result = await publishExisting(
-      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'Europe/Lisbon', scheduleMode: 'native' } },
+      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'Europe/Lisbon', scheduleMode: 'site' } },
       { kind: 'upload', uploadId: 'upload-1' },
       'key-1',
     );
@@ -408,7 +408,7 @@ describe('publishExisting', () => {
         ),
     );
     const error = await publishExisting(
-      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-01T01:00', timezone: 'UTC', scheduleMode: 'native' } },
+      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-01T01:00', timezone: 'UTC', scheduleMode: 'site' } },
       { kind: 'upload', uploadId: 'upload-1' },
       'key-1',
     ).catch((caught: unknown) => caught);
@@ -473,7 +473,7 @@ describe('publishExisting', () => {
       ),
     );
     const result = await publishExisting(
-      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'UTC', scheduleMode: 'native' } },
+      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'UTC', scheduleMode: 'site' } },
       { kind: 'upload', uploadId: 'upload-1' },
       'key-1',
     );
@@ -496,7 +496,7 @@ describe('publishExisting', () => {
       ),
     );
     const result = await publishExisting(
-      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'UTC', scheduleMode: 'native' } },
+      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'UTC', scheduleMode: 'site' } },
       { kind: 'upload', uploadId: 'upload-1' },
       'key-1',
     );
@@ -521,7 +521,7 @@ describe('publishExisting', () => {
       ),
     );
     const result = await publishExisting(
-      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'UTC', scheduleMode: 'native' } },
+      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'UTC', scheduleMode: 'site' } },
       { kind: 'upload', uploadId: 'upload-1' },
       'key-1',
     );

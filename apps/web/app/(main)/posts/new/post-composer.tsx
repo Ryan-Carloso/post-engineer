@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { usePersonaListQuery, useSocialAccountsQuery } from '@/lib/api';
 import { accountOption, type AccountOption } from '@/lib/account-options';
-import { isNativeProvider, isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
+import { isSocialProvider, type SocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
 import { formatFileSize } from '@/lib/ui';
 import { AccountField, type AccountsEmptyReason } from './account-field';
@@ -443,8 +443,6 @@ export function PostComposer() {
             />
             <WhenField
               mode={draft.mode}
-              scheduleMode={draft.scheduleMode}
-              showScheduleMode={providers.some(isNativeProvider)}
               publishAt={draft.publishAt}
               timezone={draft.timezone}
               min={bounds.min}
@@ -455,7 +453,6 @@ export function PostComposer() {
               timezones={timezones}
               disabled={busy}
               onModeChange={(mode) => changeDraft({ mode })}
-              onScheduleModeChange={(scheduleMode) => changeDraft({ scheduleMode })}
               onPublishAtChange={(publishAt) => {
                 setPublishAtTouched(true);
                 changeDraft({ publishAt });

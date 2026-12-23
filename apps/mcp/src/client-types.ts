@@ -89,7 +89,7 @@ export interface PublishExistingInput {
   thumbnailUploadId?: string;
   scriptId?: string;
   experimentAssignmentId?: string;
-  scheduleMode?: 'native' | 'site';
+  scheduleMode?: 'site';
   idempotencyKey: string;
 }
 

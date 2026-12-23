@@ -195,10 +195,12 @@ describe('publish_existing client call', () => {
     });
   });
 
-  it('rejects scheduleMode with asap and unknown values', () => {
+  it('rejects scheduleMode with asap, native and unknown values', () => {
     expect(PublishExistingSchema.safeParse(args({ mode: 'asap', publishAt: undefined, scheduleMode: 'site' })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ scheduleMode: 'native' as never })).success).toBe(false);
     expect(PublishExistingSchema.safeParse(args({ scheduleMode: 'later' as never })).success).toBe(false);
     expect(PublishExistingSchema.safeParse(args({ scheduleMode: 'site' })).success).toBe(true);
+    expect(PublishExistingSchema.safeParse(args({})).success).toBe(true);
   });
 
   it('sends media kind text with no uploadId for Blogger', async () => {

@@ -123,13 +123,12 @@ describe('web post composer', () => {
       .should('be.checked');
   });
 
-  it('offers upload timing once a native network is selected', () => {
+  it('never offers upload timing: scheduled posts publish from this site', () => {
     visitComposer();
     cy.contains('[data-testid=account-card]', 'E2E Channel').find('[data-testid=account-card-select]').check();
     cy.get('[data-testid=composer-when]').scrollIntoView();
-    cy.get('[data-testid=composer-when]').should('contain', 'Momento do upload');
-    cy.get('[data-testid=composer-when]').contains('button', 'Enviar ao publicar').click();
-    cy.get('[data-testid=composer-when]').contains('button', 'Enviar ao publicar').should('have.attr', 'aria-checked', 'true');
+    cy.get('[data-testid=composer-when]').should('not.contain', 'Momento do upload');
+    cy.get('[data-testid=composer-when]').should('not.contain', 'Enviar agora');
     cy.screenshot('post-composer-schedule-mode-pt', { capture: 'viewport' });
   });
 

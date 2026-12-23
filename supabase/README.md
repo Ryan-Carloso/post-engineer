@@ -168,6 +168,7 @@ redefines `public.admit_beta_seat()` so every local profile is entitled
 | 160 | `migrations/160_hashnode-provider.sql` | Hashnode publishing provider: `schedules.hashnode_account_ids` stores the selected publications, `social_accounts.provider` accepts `hashnode` while preserving `kick`, and the `post_metrics` / `post_metrics_daily` provider checks accept `hashnode`. `claim_publish_slot` and `claim_next_publish_slot` are recreated with the Hashnode account column in their returned `accountIds`. Idempotent. |
 | 164 | `migrations/164_schedule-mode.sql` | Site-side scheduling: `scheduled_posts.schedule_mode` (`native` default, or `site` to hold native-network posts here and upload at publish time). Idempotent. |
 | 165 | `migrations/165_drop-pipeline.sql` | Removes the unused per-persona pipeline: drops `persona_pipeline_items`, `persona_pipelines` and the RPCs `save_persona_pipeline`, `enqueue_pipeline_item`, `claim_next_pipeline_item`, `submit_pipeline_item` and `pipeline_item_counts`. Idempotent. |
+| 166 | `migrations/166_schedule-mode-site-default.sql` | Scheduled posts always publish from this site: `scheduled_posts.schedule_mode` now defaults to `site`. Existing `native` rows keep publishing through the network. Idempotent. |
 
 ## Schema snapshot
 

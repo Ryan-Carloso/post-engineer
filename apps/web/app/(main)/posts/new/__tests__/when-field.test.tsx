@@ -22,13 +22,10 @@ import { I18nProvider } from '@/lib/i18n/provider';
 
 function renderField(overrides: Partial<Parameters<typeof WhenField>[0]> = {}) {
   const onModeChange = vi.fn();
-  const onScheduleModeChange = vi.fn();
   const onPublishAtChange = vi.fn();
   const onTimezoneChange = vi.fn();
   const props: Parameters<typeof WhenField>[0] = {
     mode: 'asap',
-    scheduleMode: 'native',
-    showScheduleMode: false,
     publishAt: '2026-12-02T20:00',
     timezone: 'Europe/Lisbon',
     min: '2026-12-01T03:00',
@@ -37,7 +34,6 @@ function renderField(overrides: Partial<Parameters<typeof WhenField>[0]> = {}) {
     timezones: ['UTC', 'Europe/Lisbon'],
     disabled: false,
     onModeChange,
-    onScheduleModeChange,
     onPublishAtChange,
     onTimezoneChange,
     ...overrides,
@@ -47,7 +43,7 @@ function renderField(overrides: Partial<Parameters<typeof WhenField>[0]> = {}) {
       <WhenField {...props} />
     </I18nProvider>,
   );
-  return { ...utils, onModeChange, onScheduleModeChange, onPublishAtChange, onTimezoneChange, props };
+  return { ...utils, onModeChange, onPublishAtChange, onTimezoneChange, props };
 }
 
 describe('WhenField', () => {
@@ -80,11 +76,11 @@ describe('WhenField', () => {
     expect(screen.getByText('composer.scheduleWindowHint({"min":3,"max":30})')).toBeInTheDocument();
   });
 
-  it('offers upload timing only when a native network is selected', () => {
-    const { onScheduleModeChange } = renderField({ mode: 'scheduled', showScheduleMode: true });
-    expect(screen.getByRole('radio', { name: 'composer.scheduleModeNative' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('radio', { name: 'composer.scheduleModeSite' }));
-    expect(onScheduleModeChange).toHaveBeenCalledWith('site');
+  it('never offers an upload-timing choice: scheduled posts publish from this site', () => {
+    renderField({ mode: 'scheduled' });
+    expect(screen.queryByText('composer.scheduleModeLabel')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'composer.scheduleModeNative' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'composer.scheduleModeSite' })).not.toBeInTheDocument();
   });
 
   it('omits the min and max attributes when the bounds are empty', () => {
