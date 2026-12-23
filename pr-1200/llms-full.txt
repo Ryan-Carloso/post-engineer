@@ -158,8 +158,6 @@ GET    /api/persona/memory                                    list a persona's s
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
 PATCH  /api/persona/memory/{id}                               change a memory (kind, content, pinned)
 DELETE /api/persona/memory/{id}                               delete a memory
-GET    /api/persona/pipeline                                  read a persona's pipeline graph
-PUT    /api/persona/pipeline                                  replace a persona's pipeline graph
 GET    /api/persona/identity-card                             read a persona's identity card
 POST   /api/persona/identity-card                             render the image prompt for a scene from the card
 GET    /api/persona/publishing-accounts                       get persona publishing accounts
@@ -192,9 +190,6 @@ POST   /api/scripts                                           create a video scr
 GET    /api/scripts/{id}                                      read a video script with its image prompt
 POST   /api/scripts/{id}/release                              give an in-production script back
 POST   /api/scripts/claim                                     take the next video script
-POST   /api/pipeline/items                                    enqueue an item on the pipeline start node
-POST   /api/pipeline/claim                                    claim the next pipeline item at a node
-POST   /api/pipeline/submit                                   submit a claimed pipeline item
 GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
 GET    /api/experiments/tests                                 list a persona's A/B tests with their status and result (?personaId=<uuid>)
 POST   /api/experiments/tests                                 queue an A/B test of one variable on one YouTube account of a persona
@@ -252,10 +247,10 @@ The same API key works everywhere.
 
 ## MCP tools
 
-25 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
+23 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
 
-- `personas` — Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node and the matched template. Actions: `list`, `get`, `get_pipeline`.
-- `personas_write` — Create, update and delete personas (avatar, language, niche) and save a pipeline graph. Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `create`, `update`, `delete`, `set_pipeline`.
+- `personas` — Your personas, read-only: list them and read one with its bound publishing accounts. Actions: `list`, `get`.
+- `personas_write` — Create, update and delete personas (avatar, language, niche). Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `create`, `update`, `delete`.
 - `persona_media` — A persona's identity card and the image prompts rendered from it, for your own image tool. Actions: `get_card`, `render_prompt`.
 - `persona_personality` — Who a persona is, as markdown sections (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`, `history`.
 - `persona_personality_write` — Write the persona personality markdown, or propose a change backed by a clear test: the reference every writer reads before writing for the persona. Actions: `set`, `propose`.
@@ -274,11 +269,9 @@ The same API key works everywhere.
 - `experiments` — Compare your prompts inside each publishing account: per account, each prompt version with its results. Also lists the A/B tests of a persona with their results. Actions: `results`, `tests`.
 - `experiments_write` — Run A/B tests of a persona on one YouTube account: queue a test of one variable (hook, thumbnail or title), ask which variant the next post gets, or stop a test. Actions: `queue`, `next_variant`, `stop`.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
-- `pipeline_posts` — The persona pipeline queue, read-only: what waits on a pipeline (ready and claimed totals, oldest ready time) without claiming it. Actions: `queue`.
+- `skills` — Read the official Post Engineer skills bundled with the server: list their slugs, versions and promptRefs, or get one skill in full to follow it and attribute the post or script. Actions: `list`, `get`.
 - `live` — Your live multistream session, read-only: destination status, links and errors. Stream keys are never returned. Actions: `get`.
 - `live_write` — Go live on YouTube, Facebook, Rumble and Kick at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result. Actions: `create`, `end`, `pairing_code`.
-- `skills` — Read the official Post Engineer skills bundled with the server: list their slugs, versions and promptRefs, or get one skill in full to follow it and attribute the post or script. Actions: `list`, `get`.
-- `pipeline_posts_write` — Work the persona pipeline: enqueue an item, claim the next one at a node and submit it. A missing persona permission returns 403 and nothing moves. Actions: `enqueue`, `claim`, `submit`.
 - Prompts: prompt recipes live in local skill files; official skills are read with the skills tool or as MCP resources at `skill://official/<slug>` and managed with `post-engineer-mcp skills install|list|export`.
 
 ## More

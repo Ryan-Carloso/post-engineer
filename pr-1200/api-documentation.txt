@@ -106,8 +106,6 @@ GET    /api/persona/memory                                    list a persona's s
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
 PATCH  /api/persona/memory/{id}                               change a memory (kind, content, pinned)
 DELETE /api/persona/memory/{id}                               delete a memory
-GET    /api/persona/pipeline                                  read a persona's pipeline graph
-PUT    /api/persona/pipeline                                  replace a persona's pipeline graph
 GET    /api/persona/identity-card                             read a persona's identity card
 POST   /api/persona/identity-card                             render the image prompt for a scene from the card
 GET    /api/persona/publishing-accounts                       get persona publishing accounts
@@ -140,9 +138,6 @@ POST   /api/scripts                                           create a video scr
 GET    /api/scripts/{id}                                      read a video script with its image prompt
 POST   /api/scripts/{id}/release                              give an in-production script back
 POST   /api/scripts/claim                                     take the next video script
-POST   /api/pipeline/items                                    enqueue an item on the pipeline start node
-POST   /api/pipeline/claim                                    claim the next pipeline item at a node
-POST   /api/pipeline/submit                                   submit a claimed pipeline item
 GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
 GET    /api/experiments/tests                                 list a persona's A/B tests with their status and result (?personaId=<uuid>)
 POST   /api/experiments/tests                                 queue an A/B test of one variable on one YouTube account of a persona
