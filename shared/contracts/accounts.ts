@@ -164,29 +164,6 @@ const ConnectUrlBodySchema = z.object({
   provider: z.enum(OAUTH_CONNECT_PROVIDERS),
 });
 
-export const BlueskyConnectBodySchema = z.object({
-  handle: nonBlank('Bluesky handle is required.'),
-  appPassword: nonBlank('Bluesky app password is required.'),
-});
-
-export const ThreespeakConnectBodySchema = z.object({
-  username: nonBlank('Hive username is required.'),
-  postingKey: nonBlank('Hive posting key is required.'),
-});
-
-export const RumbleConnectBodySchema = z.object({
-  channelId: nonBlank('Rumble channel ID is required.'),
-  accessToken: nonBlank('Rumble access token is required.'),
-});
-
-export const TelegramConnectBodySchema = z.object({
-  botToken: nonBlank('Telegram bot token is required.'),
-  chatId: nonBlank('Telegram chat ID or @username is required.'),
-  chatType: z.enum(['channel', 'group'], {
-    error: () => 'chatType must be channel or group.',
-  }),
-});
-
 export const GhostConnectBodySchema = z.object({
   adminApiUrl: nonBlank('Ghost Admin API URL is required.'),
   adminApiKey: nonBlank('Ghost Admin API key is required.'),
@@ -429,34 +406,6 @@ export const getOAuthConnectUrl = defineEndpoint({
   path: '/api/account/connect-url',
   body: ConnectUrlBodySchema,
   response: ConnectUrlResponseSchema,
-});
-
-export const connectBlueskyAccount = defineEndpoint({
-  method: 'POST',
-  path: '/api/bluesky-connect',
-  body: BlueskyConnectBodySchema,
-  response: BlueskyConnectResponseSchema,
-});
-
-export const connectThreespeakAccount = defineEndpoint({
-  method: 'POST',
-  path: '/api/threespeak-connect',
-  body: ThreespeakConnectBodySchema,
-  response: ThreespeakConnectResponseSchema,
-});
-
-export const connectRumbleAccount = defineEndpoint({
-  method: 'POST',
-  path: '/api/rumble-connect',
-  body: RumbleConnectBodySchema,
-  response: RumbleConnectResponseSchema,
-});
-
-export const connectTelegramAccount = defineEndpoint({
-  method: 'POST',
-  path: '/api/telegram-connect',
-  body: TelegramConnectBodySchema,
-  response: TelegramConnectResponseSchema,
 });
 
 export const listPinterestBoards = defineEndpoint({

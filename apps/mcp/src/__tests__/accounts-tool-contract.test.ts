@@ -4,14 +4,10 @@ import { ConnectAccountSchema } from '../connect-account.js';
 import { ListPinterestBoardsSchema } from '../tools-pinterest.js';
 import { SetPersonaPublishingAccountsSchema } from '../tools-publishing-accounts.js';
 import {
-  BlueskyConnectBodySchema,
   parseDisconnectAccountQuery,
   parseListPinterestBoardsQuery,
   parsePersonaPublishingAccountsQuery,
-  RumbleConnectBodySchema,
   SetPersonaPublishingAccountsBodySchema,
-  TelegramConnectBodySchema,
-  ThreespeakConnectBodySchema,
   WordpressConnectBodySchema,
 } from '../contracts/accounts.js';
 import { GetPersonaPublishingAccountsSchema } from '../tools-publishing-accounts.js';
@@ -62,12 +58,7 @@ describe('accounts tool-contract equivalence', () => {
     }
   });
 
-  it('connect contracts still validate the direct-provider credential bodies', () => {
-    expect(BlueskyConnectBodySchema.safeParse({ handle: '   ', appPassword: 'x' }).success).toBe(false);
-    expect(BlueskyConnectBodySchema.safeParse({ handle: 'user.bsky.social', appPassword: 'secret' }).success).toBe(true);
-    expect(ThreespeakConnectBodySchema.safeParse({ username: 'alice', postingKey: '5Kkey' }).success).toBe(true);
-    expect(RumbleConnectBodySchema.safeParse({ channelId: 'chan-1', accessToken: 'a'.repeat(40) }).success).toBe(true);
-    expect(TelegramConnectBodySchema.safeParse({ botToken: '123:abc', chatId: '-1001', chatType: 'channel' }).success).toBe(true);
+  it('connect contracts still validate the WordPress credential body', () => {
     expect(WordpressConnectBodySchema.safeParse({ siteUrl: ' https://example.com ', username: 'alice', applicationPassword: 'abcd efgh' }).success).toBe(true);
     for (const invalid of [
       { siteUrl: '   ', username: 'alice', applicationPassword: 'abcd efgh' },

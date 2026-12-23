@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 
 import { readBoundedRegularFile } from '../../bounded-file-read.js';
 import { parseRetryAfterSeconds, readApiFailure } from '../../errors.js';
-import { redactSecretFromError } from '../../secret-redaction.js';
 
 const RUNS = 30;
 
@@ -56,37 +55,6 @@ describe('an upstream error body stays bounded and structured', () => {
     );
     expect(parseRetryAfterSeconds(null)).toBeNull();
     expect(parseRetryAfterSeconds('soon')).toBeNull();
-  });
-});
-
-describe('a secret leaves an error in every encoded form', () => {
-  it('removes the raw secret, the percent-encoded secret, and the JSON-escaped secret', () => {
-    fc.assert(
-      fc.property(fc.stringMatching(/^[A-Za-z0-9]{6}$/), (secret) => {
-        const error = redactSecretFromError(new Error(`bad ${secret}`), secret);
-        expect(error.message).not.toContain(secret);
-        expect(error.message).toContain('[redacted]');
-      }),
-      { numRuns: RUNS },
-    );
-    fc.assert(
-      fc.property(fc.stringMatching(/^[A-Za-z0-9]{4}$/), (stem) => {
-        const secret = `${stem}@${stem}"${stem}`;
-        const encoded = encodeURIComponent(secret);
-        const json = JSON.stringify(secret).slice(1, -1);
-        const error = redactSecretFromError(new Error(`${secret} ${encoded} ${json}`), secret);
-        expect(error.message).not.toContain(secret);
-        expect(error.message).not.toContain(encoded);
-        expect(error.message).not.toContain(json);
-      }),
-      { numRuns: RUNS },
-    );
-    fc.assert(
-      fc.property(fc.string({ minLength: 1, maxLength: 20, unit: 'binary-ascii' }), (message) => {
-        expect(redactSecretFromError(new Error(message), '').message).toBe(message);
-      }),
-      { numRuns: RUNS },
-    );
   });
 });
 

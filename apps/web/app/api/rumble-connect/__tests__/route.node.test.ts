@@ -10,7 +10,7 @@ vi.mock('@/lib/supabase/service', () => ({
 
 vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetchFailed: vi.fn() }));
 vi.mock('@/lib/request-auth', () => ({
-  requireSupabaseSession: vi.fn(),
+  requireWebSession: vi.fn(),
 }));
 
 vi.mock('@/lib/token-crypto', () => ({
@@ -28,7 +28,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 import { POST } from '@/app/api/rumble-connect/route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { encryptTokens } from '@/lib/token-crypto';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
@@ -71,7 +71,7 @@ function mockSupabase(overrides: { user?: { id: string } | null; upsertError?: u
   };
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-  vi.mocked(requireSupabaseSession).mockResolvedValue(
+  vi.mocked(requireWebSession).mockResolvedValue(
     (overrides.user === null
       ? { auth: null, error: null }
       : {
@@ -99,7 +99,7 @@ function jsonRequest(body: Record<string, unknown>): Request {
   return new Request('http://localhost/api/rumble-connect', {
     method: 'POST',
     body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json', authorization: 'Bearer test-key' },
+    headers: { 'content-type': 'application/json' },
   });
 }
 
@@ -262,8 +262,8 @@ describe('POST /api/rumble-connect', () => {
     expect(JSON.stringify(body)).not.toContain(TOKEN);
   });
 
-  it('MCP flow: API key + JSON connects and associates with the key owner', async () => {
-    const { upserted } = mockSupabase({ isApiKey: true });
+  it('JSON body from a web session connects and associates with the owner', async () => {
+    const { upserted } = mockSupabase();
 
     const res = await POST(jsonRequest({ channelId: 'chan-1', accessToken: TOKEN }));
     expect(res.status).toBe(200);
@@ -279,24 +279,22 @@ describe('POST /api/rumble-connect', () => {
     expect(vi.mocked(createSupabaseServiceClient)).toHaveBeenCalled();
   });
 
-  it('MCP flow: JSON without channelId/accessToken returns 400', async () => {
-    mockSupabase({ isApiKey: true });
+  it('JSON without channelId/accessToken returns 400', async () => {
+    mockSupabase();
     const res = await POST(jsonRequest({ channelId: 'chan-1' }));
     expect(res.status).toBe(400);
   });
 
-  it('OAuth flow: OAuth token + JSON connects via the service client', async () => {
-    const { upserted } = mockSupabase({ isOAuth: true });
+  it('returns the 403 error from requireWebSession without processing credentials', async () => {
+    const { NextResponse } = await import('next/server');
+    vi.mocked(requireWebSession).mockResolvedValueOnce({
+      auth: null,
+      error: NextResponse.json({ success: false, code: 'BROWSER_SESSION_REQUIRED' }, { status: 403 }),
+    } as never);
 
     const res = await POST(jsonRequest({ channelId: 'chan-1', accessToken: TOKEN }));
-    expect(res.status).toBe(200);
-
-    expect(upserted[0]).toMatchObject({
-      user_id: USER_ID,
-      provider: 'rumble',
-      provider_account_id: 'chan-1',
-    });
-    expect(vi.mocked(createSupabaseServiceClient)).toHaveBeenCalled();
-    expect(vi.mocked(createSupabaseServerClient)).not.toHaveBeenCalled();
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: 'BROWSER_SESSION_REQUIRED' });
+    expect(vi.mocked(createSupabaseServiceClient)).not.toHaveBeenCalled();
   });
 });

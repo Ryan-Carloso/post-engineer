@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
+vi.mock('@/lib/request-auth', () => ({ requireWebSession: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
 vi.mock('@/lib/token-crypto', () => ({
   encryptTokens: vi.fn((payload: Record<string, unknown>) => `v1.encrypted.${JSON.stringify(Object.keys(payload))}`),
@@ -35,7 +35,7 @@ import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { GhostError } from '@/lib/errors';
 import { fetchGhostSite } from '@/lib/ghost';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { encryptTokens } from '@/lib/token-crypto';
 
@@ -90,9 +90,9 @@ function mockSupabase(options: {
 }
 
 function mockSession(user: { userId: string } | null = { userId: USER_ID }): void {
-  vi.mocked(requireSupabaseSession).mockResolvedValue(
+  vi.mocked(requireWebSession).mockResolvedValue(
     (user === null
-      ? { auth: null, error: new Error('no session') }
+      ? { auth: null, error: null }
       : { auth: { userId: user.userId, accessToken: 'test-key', isApiKey: false, isOAuth: false }, error: null }) as never,
   );
 }
