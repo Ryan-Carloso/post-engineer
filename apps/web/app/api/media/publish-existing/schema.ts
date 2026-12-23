@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first-comment';
 import { IMAGE_PROVIDERS, isCommentProvider, providerSupportsMedia, isTextOnlyProvider, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { ScheduleModeSchema, type ScheduleMode } from '@/lib/contracts/schedule';
-import { isNativeProvider } from '@/lib/contracts/providers';
 import { isPrivacyStatus } from '@/lib/types';
 import { PromptRefSchema } from '@/lib/contracts/prompt-ref';
 import { resolveTitle } from './request-title';
@@ -184,11 +183,10 @@ function experimentAssignmentIssues(input: z.infer<typeof BodySchema>): Validati
   return issues;
 }
 
-function scheduleDeliveryIssues(input: z.infer<typeof BodySchema>, providers: Checked<Provider[]>): ValidationIssue[] {
-  if (input.publishing.schedule?.scheduleMode !== 'site' || !providers.ok) return [];
-  if (providers.value.some((provider) => isNativeProvider(provider))) return [];
+function scheduleDeliveryIssues(input: z.infer<typeof BodySchema>): ValidationIssue[] {
+  if (input.publishing.schedule?.scheduleMode !== 'native') return [];
   return [invalid(
-    "publishing.schedule.scheduleMode 'site' only applies to networks with native scheduling (youtube, facebook, fanvue): the selected networks already publish from this site at the scheduled time.",
+    "publishing.schedule.scheduleMode 'native' is no longer accepted: scheduled posts always publish from this site at publishAt. Omit scheduleMode or send 'site'.",
     'publishing.schedule.scheduleMode',
   )];
 }
@@ -217,7 +215,7 @@ function scheduleModeIssues(input: z.infer<typeof BodySchema>): ValidationIssue[
 function resolvedSchedule(input: z.infer<typeof BodySchema>): PublishExistingRequest['publishing']['schedule'] {
   const schedule = input.publishing.schedule;
   if (schedule === undefined) return undefined;
-  return { ...schedule, scheduleMode: schedule.scheduleMode ?? 'native' };
+  return { ...schedule, scheduleMode: schedule.scheduleMode ?? 'site' };
 }
 
 export function checkPublishExistingSemantics(
@@ -241,7 +239,7 @@ export function checkPublishExistingSemantics(
 
   const mode = input.publishing.mode;
   issues.push(...scheduleModeIssues(input));
-  issues.push(...scheduleDeliveryIssues(input, providers));
+  issues.push(...scheduleDeliveryIssues(input));
 
   if (input.media.kind === 'image' && providers.ok) {
     const issue = imageProvidersIssue(providers.value);

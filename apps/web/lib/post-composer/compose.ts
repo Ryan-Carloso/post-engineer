@@ -5,7 +5,6 @@ import {
   SOCIAL_PROVIDERS,
   TEXT_ONLY_PROVIDERS,
   isImageProvider,
-  isNativeProvider,
   isSocialProvider,
   isTextOnlyProvider,
   providerAcceptsMediaKind,
@@ -101,7 +100,6 @@ export interface ComposerDraft {
   firstComment: string;
   pinterestBoardId: string;
   mode: ComposerMode;
-  scheduleMode: ScheduleMode;
   publishAt: string;
   timezone: string;
 }
@@ -188,7 +186,6 @@ export function createDraft(timezone: string): ComposerDraft {
     firstComment: '',
     pinterestBoardId: '',
     mode: 'scheduled',
-    scheduleMode: 'native',
     publishAt: '',
     timezone,
   };
@@ -316,7 +313,6 @@ function collectMediaProviderIssues(
 
 function resolveSchedule(
   draft: ComposerDraft,
-  providers: readonly SocialProvider[],
   issues: ComposerIssue[],
   now: Date,
 ): { publishAt: string; timezone: string; scheduleMode: ScheduleMode } | null {
@@ -334,8 +330,7 @@ function resolveSchedule(
     });
     return null;
   }
-  const scheduleMode = providers.some(isNativeProvider) ? draft.scheduleMode : 'native';
-  return { publishAt: draft.publishAt.trim(), timezone: draft.timezone, scheduleMode };
+  return { publishAt: draft.publishAt.trim(), timezone: draft.timezone, scheduleMode: 'site' };
 }
 
 export function buildSubmission(
@@ -394,7 +389,7 @@ export function buildSubmission(
     issues.push({ field: 'board', key: 'composer.validationBoard' });
   }
 
-  const schedule = resolveSchedule(draft, providers, issues, options.now);
+  const schedule = resolveSchedule(draft, issues, options.now);
 
   if (issues.length > 0) return { ok: false, issues };
 

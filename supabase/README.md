@@ -169,6 +169,7 @@ redefines `public.admit_beta_seat()` so every local profile is entitled
 | 161 | `migrations/161_prompt-ref.sql` | Canonical content-addressed prompt attribution (`official:<slug>@sha256:<64hex>`, `local:<slug>@sha256:<64hex>` or `legacy:<uuid>`): adds nullable `prompt_ref` to `scheduled_posts`, `video_scripts` and `post_metrics`, backfills existing rows from `prompt_version_id`, and copies the post's `prompt_ref` onto a new `post_metrics` row with a before-insert trigger. `prompt_version_id` stays as the legacy FK and alias. Idempotent. |
 | 164 | `migrations/164_schedule-mode.sql` | Site-side scheduling: `scheduled_posts.schedule_mode` (`native` default, or `site` to hold native-network posts here and upload at publish time). Idempotent. |
 | 165 | `migrations/165_drop-pipeline.sql` | Removes the unused per-persona pipeline: drops `persona_pipeline_items`, `persona_pipelines` and the RPCs `save_persona_pipeline`, `enqueue_pipeline_item`, `claim_next_pipeline_item`, `submit_pipeline_item` and `pipeline_item_counts`. Idempotent. |
+| 166 | `migrations/166_schedule-mode-site-default.sql` | Scheduled posts always publish from this site: `scheduled_posts.schedule_mode` now defaults to `site`. Existing `native` rows keep publishing through the network. Idempotent. |
 
 ## Schema snapshot
 

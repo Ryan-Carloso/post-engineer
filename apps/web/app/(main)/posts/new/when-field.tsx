@@ -9,14 +9,11 @@ import {
   SCHEDULE_MAX_AHEAD_DAYS,
   SCHEDULE_MIN_ADVANCE_HOURS,
 } from '@/lib/schedule-window';
-import type { ScheduleMode } from '@/lib/contracts/schedule';
 import { type ComposerMode } from '@/lib/post-composer/compose';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 export function WhenField({
   mode,
-  scheduleMode,
-  showScheduleMode,
   publishAt,
   timezone,
   min,
@@ -25,13 +22,10 @@ export function WhenField({
   timezones,
   disabled,
   onModeChange,
-  onScheduleModeChange,
   onPublishAtChange,
   onTimezoneChange,
 }: {
   mode: ComposerMode;
-  scheduleMode: ScheduleMode;
-  showScheduleMode: boolean;
   publishAt: string;
   timezone: string;
   min: string;
@@ -40,7 +34,6 @@ export function WhenField({
   timezones: readonly string[];
   disabled: boolean;
   onModeChange: (mode: ComposerMode) => void;
-  onScheduleModeChange: (mode: ScheduleMode) => void;
   onPublishAtChange: (value: string) => void;
   onTimezoneChange: (timezone: string) => void;
 }) {
@@ -104,35 +97,6 @@ export function WhenField({
               className="mt-1.5"
             />
           </div>
-          {showScheduleMode ? (
-            <div>
-              <p className="block text-xs font-medium text-ink-soft">{t('composer.scheduleModeLabel')}</p>
-              <div className="mt-1.5 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('composer.scheduleModeLabel')}>
-                {(['native', 'site'] as const).map((option) => {
-                  const active = scheduleMode === option;
-                  return (
-                    <Button variant="ghost"
-                      key={option}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      disabled={disabled}
-                      onClick={() => onScheduleModeChange(option)}
-                      className={cn(
-                        'h-10 rounded-xl border px-2 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3 sm:text-sm',
-                        active
-                          ? 'border-ink bg-ink text-on-ink'
-                          : 'border-line bg-card text-ink hover:border-muted-text hover:bg-surface',
-                      )}
-                    >
-                      {option === 'native' ? t('composer.scheduleModeNative') : t('composer.scheduleModeSite')}
-                    </Button>
-                  );
-                })}
-              </div>
-              <FieldHint>{t('composer.scheduleModeHint')}</FieldHint>
-            </div>
-          ) : null}
           <FieldHint className="mt-0">
             {t('composer.scheduleWindowHint', {
               min: SCHEDULE_MIN_ADVANCE_HOURS,
