@@ -12,7 +12,7 @@ export const PROMPT_KINDS = ['script', 'video', 'image', 'general'] as const;
 
 export type PromptKind = (typeof PROMPT_KINDS)[number];
 
-export const PromptKindSchema = z.enum(PROMPT_KINDS);
+const PromptKindSchema = z.enum(PROMPT_KINDS);
 
 export function legacyPromptKind(value: unknown): PromptKind {
   return typeof value === 'string' && (PROMPT_KINDS as readonly string[]).includes(value)
@@ -20,7 +20,7 @@ export function legacyPromptKind(value: unknown): PromptKind {
     : 'general';
 }
 
-export const PROMPT_SOURCES = ['own', 'community'] as const;
+const PROMPT_SOURCES = ['own', 'community'] as const;
 
 const PromptSourceSchema = z.enum(PROMPT_SOURCES);
 
@@ -61,7 +61,7 @@ export const PromptSummarySchema = z.object({
   kind: PromptKindSchema.optional(),
 });
 
-export const PromptDetailSchema = PromptSummarySchema.extend({
+const PromptDetailSchema = PromptSummarySchema.extend({
   prompt: z.string(),
   body: z.string(),
   versionId: z.string().uuid(),
@@ -100,7 +100,7 @@ export const DeleteUserPromptResponseSchema = z.object({
   success: z.literal(true),
 });
 
-export const PROMPT_PERSONA_LINK_LIMIT = 50;
+const PROMPT_PERSONA_LINK_LIMIT = 50;
 
 export const PromptPersonaSchema = z.object({
   id: z.string().uuid(),
@@ -123,8 +123,6 @@ export const SetPromptPersonasBodySchema = z
 
 export const PROMPT_SEARCH_MAX_LENGTH = 100;
 
-export const PROMPT_RUN_TOPIC_MAX_LENGTH = 500;
-
 export const ListPromptsQuerySchema = z
   .object({
     q: z.string().max(PROMPT_SEARCH_MAX_LENGTH).optional(),
@@ -138,7 +136,7 @@ export const PROMPT_VERSION_LIST_LIMITS = { default: 20, max: 50 } as const;
 
 export const PROMPT_VERSION_PREVIEW_LENGTH = 280;
 
-export const PROMPT_VERSION_MAX = 999_999_999;
+const PROMPT_VERSION_MAX = 999_999_999;
 
 export const PROMPT_VERSION_PATTERN = /^[1-9]\d{0,8}$/;
 
@@ -169,7 +167,7 @@ export const ListPromptVersionsResponseSchema = z.object({
   nextCursor: z.number().int().min(1).nullable(),
 });
 
-export const PromptVersionDetailSchema = z.object({
+const PromptVersionDetailSchema = z.object({
   versionId: z.string().uuid(),
   version: z.number().int().min(1),
   title: z.string(),
@@ -216,18 +214,7 @@ export const createUserPrompt = defineEndpoint({
   response: GetPromptResponseSchema,
 });
 
-export const updateUserPrompt = defineEndpoint({
-  method: 'PATCH',
-  path: '/api/prompts/:slug',
-  body: UpdateUserPromptBodySchema,
-  response: GetPromptResponseSchema,
-});
 
-export const deleteUserPrompt = defineEndpoint({
-  method: 'DELETE',
-  path: '/api/prompts/:slug',
-  response: DeleteUserPromptResponseSchema,
-});
 
 export const listPromptVersions = defineEndpoint({
   method: 'GET',
@@ -249,11 +236,6 @@ export const restorePromptVersion = defineEndpoint({
   response: RestorePromptVersionResponseSchema,
 });
 
-export const getPromptPersonas = defineEndpoint({
-  method: 'GET',
-  path: '/api/prompts/:slug/personas',
-  response: PromptPersonasResponseSchema,
-});
 
 export const setPromptPersonas = defineEndpoint({
   method: 'PUT',

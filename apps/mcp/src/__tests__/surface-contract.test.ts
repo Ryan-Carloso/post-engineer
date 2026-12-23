@@ -127,9 +127,7 @@ describe('the registered surface', () => {
         ['personas_write', 'get', 'personas'],
         ['accounts', 'disconnect', 'accounts_write'],
         ['schedules', 'cancel', 'schedules_write'],
-        ['prompts', 'update', 'prompts_write'],
         ['scripts', 'release', 'scripts_write'],
-        ['pipeline_posts', 'claim', 'pipeline_posts_write'],
         ['persona_memory', 'add', 'persona_memory_write'],
         ['persona_personality', 'set', 'persona_personality_write'],
         ['tool_config', 'save', 'tool_config_write'],
@@ -166,7 +164,7 @@ describe('the registered surface', () => {
       expect(properties).toHaveProperty('accounts');
       expect(properties).not.toHaveProperty('personaId');
       expect(properties).not.toHaveProperty('accountIds');
-      for (const [tool, field] of [['insights', 'persona'], ['experiments', 'persona'], ['pipeline_posts', 'persona']] as const) {
+      for (const [tool, field] of [['insights', 'persona'], ['experiments', 'persona']] as const) {
         const advertised = tools.find((candidate) => candidate.name === tool)?.inputSchema.properties ?? {};
         expect(advertised, `${tool} takes ${field} by name or id`).toHaveProperty(field);
         expect(advertised, `${tool} still advertises ${field}Id`).not.toHaveProperty(`${field}Id`);

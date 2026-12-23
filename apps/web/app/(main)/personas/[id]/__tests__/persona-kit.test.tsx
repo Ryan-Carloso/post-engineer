@@ -39,7 +39,6 @@ vi.mock('../../../persona/persona-preferences-section', () => ({ PersonaPreferen
 vi.mock('../../../persona/persona-publishing-accounts-section', () => ({
   PersonaPublishingAccountsSection: () => <section data-testid="accounts-section" />,
 }));
-vi.mock('../../../persona/pipeline/persona-pipeline-editor', () => ({ PersonaPipelineEditor: () => <section data-testid="pipeline-section" /> }));
 vi.mock('../../../persona/persona-submit', () => ({
   PersonaSubmit: ({ editId }: { editId: string }) => <button type="button" data-testid="kit-submit">{editId}</button>,
 }));
@@ -81,10 +80,10 @@ describe('PersonaKit', () => {
 
   it('offers one card per area on the hub and loads no area', () => {
     render(<PersonaKit personaId="p-1" />);
-    for (const step of ['pipeline', 'prompts', 'contas', 'resultados', 'identidade', 'personalidade', 'roteiros']) {
+    for (const step of ['prompts', 'contas', 'resultados', 'identidade', 'personalidade', 'roteiros']) {
       expect(screen.getByTestId(`persona-kit-card-${step}`)).toHaveAttribute('href', `/personas/p-1/${step}`);
     }
-    for (const testId of ['pipeline-section', 'kit-prompts', 'identity-section', 'bible-section', 'accounts-section', 'kit-scripts', 'kit-metrics']) {
+    for (const testId of ['kit-prompts', 'identity-section', 'bible-section', 'accounts-section', 'kit-scripts', 'kit-metrics']) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }
     expect(screen.getByTestId('persona-kit-name')).toHaveTextContent('Emma');
@@ -92,7 +91,6 @@ describe('PersonaKit', () => {
   });
 
   it.each([
-    ['pipeline', 'pipeline-section'],
     ['prompts', 'kit-prompts'],
     ['personalidade', 'bible-section'],
     ['roteiros', 'kit-scripts'],
@@ -101,7 +99,6 @@ describe('PersonaKit', () => {
     navigation.segment = step;
     render(<PersonaKit personaId="p-1" />);
     expect(screen.getByTestId(testId)).toBeInTheDocument();
-    expect(screen.queryByTestId('persona-kit-card-pipeline')).not.toBeInTheDocument();
     expect(screen.queryByTestId('kit-submit')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Emma' })).toHaveAttribute('href', '/personas/p-1');
   });

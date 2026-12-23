@@ -7,7 +7,6 @@ export const CreatePersonaRemoteShape = {
   name: CreatePersonaShape.name,
   aiLabel: CreatePersonaShape.aiLabel,
   identityCard: CreatePersonaShape.identityCard,
-  pipelineTemplate: CreatePersonaShape.pipelineTemplate,
   accounts: CreatePersonaShape.accounts,
 };
 

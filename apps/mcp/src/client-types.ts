@@ -3,7 +3,6 @@ import type { ThumbnailWarningCode } from './contracts/thumbnail.js';
 
 export type PublishWarningCode = FirstCommentWarningCode | ThumbnailWarningCode;
 import type { SocialProvider } from './contracts/providers.js';
-import type { PipelineTemplateSlug } from './contracts/persona-pipeline-templates.js';
 import type { IdentityCard } from './contracts/persona-identity-card.js';
 import type { NearDuplicateCopyWarning } from './contracts/schedule-warnings.js';
 
@@ -18,7 +17,6 @@ export interface CreatePersonaInput {
   aiLabel?: boolean;
   avatarPath?: string;
   identityCard?: IdentityCard | null;
-  pipelineTemplate?: PipelineTemplateSlug;
   accounts: Record<string, string[]>;
 }
 
@@ -88,6 +86,7 @@ export interface PublishExistingInput {
   privacyStatus?: 'public' | 'private' | 'unlisted';
   boardId?: string;
   promptVersionId?: string;
+  promptRef?: string;
   thumbnailUploadId?: string;
   scriptId?: string;
   experimentAssignmentId?: string;

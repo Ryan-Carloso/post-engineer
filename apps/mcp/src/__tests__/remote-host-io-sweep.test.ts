@@ -8,7 +8,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { z } from 'zod';
 import { PostEngineerClient } from '../client.js';
 import { createPostEngineerMcpServer } from '../index.js';
-import type { McpTransportKind } from '../tools-prompts.js';
+import type { McpTransportKind } from '../prompt-decision.js';
 
 const { fileReads, httpsRequests } = vi.hoisted(() => ({
   fileReads: [] as string[],
@@ -232,7 +232,7 @@ async function hostIoOf(transport: McpTransportKind, call: ToolCall): Promise<Ho
 describe('remote (http) host I/O sweep', () => {
   it('no offered action reads a host file or fetches a non-public caller URL on http, even with smuggled paths', async () => {
     const actions = await offeredActions('http');
-    expect(actions.length).toBeGreaterThan(25);
+    expect(actions.length).toBeGreaterThan(23);
     const violations: string[] = [];
     let calls = 0;
     for (const { tool, action } of actions) {

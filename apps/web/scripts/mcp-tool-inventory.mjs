@@ -4,8 +4,6 @@ import { join } from 'node:path';
 export const NO_ACTION_TOOLS = [];
 
 export const SPECS_TO_TOOL = {
-  'intent-pipeline.ts:PIPELINE_READ_SPECS': 'pipeline_posts',
-  'intent-pipeline.ts:PIPELINE_WRITE_SPECS': 'pipeline_posts_write',
   'intent-accounts.ts:ACCOUNTS_READ_SPECS': 'accounts',
   'intent-accounts.ts:ACCOUNTS_WRITE_SPECS': 'accounts_write',
   'intent-experiments.ts:READ_SPECS': 'experiments',
@@ -26,10 +24,9 @@ export const SPECS_TO_TOOL = {
   'intent-scripts.ts:SCRIPTS_WRITE_SPECS': 'scripts_write',
   'intent-tool-config.ts:TOOL_CONFIG_READ_SPECS': 'tool_config',
   'intent-tool-config.ts:TOOL_CONFIG_WRITE_SPECS': 'tool_config_write',
-  'tools-prompts.ts:PROMPTS_READ_SPECS': 'prompts',
-  'tools-prompts.ts:PROMPTS_WRITE_SPECS': 'prompts_write',
   'intent-live.ts:LIVE_READ_SPECS': 'live',
   'intent-live.ts:LIVE_WRITE_SPECS': 'live_write',
+  'tools-skills.ts:SKILLS_READ_SPECS': 'skills',
 };
 
 const TOOL_REGISTRATION = /(?:server\.tool\(\s*|registerActionTool\(\s*server\s*,\s*)(['"])([a-z_]+)\1/g;

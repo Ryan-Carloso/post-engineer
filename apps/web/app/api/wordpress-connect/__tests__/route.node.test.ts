@@ -4,7 +4,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetchFailed: vi.fn() }));
-vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
+vi.mock('@/lib/request-auth', () => ({ requireWebSession: vi.fn() }));
 vi.mock('@/lib/token-crypto', () => ({
   encryptTokens: vi.fn(
     (payload: Record<string, unknown>) => `v1.mockcipher.${Buffer.from(JSON.stringify(payload)).toString('base64')}`,
@@ -26,7 +26,7 @@ import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { WordpressConnectResponseSchema } from '@/lib/contracts/accounts';
 import { WordpressError } from '@/lib/errors';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { encryptTokens } from '@/lib/token-crypto';
 import { testWordpressConnection, type WordpressConnectionInfo } from '@/lib/wordpress';
@@ -57,7 +57,7 @@ function mockSupabase(overrides: { user?: null; upsertError?: unknown } = {}) {
     }),
   };
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-  vi.mocked(requireSupabaseSession).mockResolvedValue(
+  vi.mocked(requireWebSession).mockResolvedValue(
     (overrides.user === null
       ? { auth: null, error: null }
       : { auth: { userId: USER_ID, accessToken: 'test-key', isApiKey: false, isOAuth: false }, error: null }) as never,

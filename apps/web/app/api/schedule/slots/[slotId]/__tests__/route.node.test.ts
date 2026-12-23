@@ -1206,7 +1206,7 @@ describe('GET /api/schedule/slots/[slotId]', () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { prompt: unknown };
     expect(GetSlotResponseSchema.safeParse(body).success).toBe(true);
-    expect(body.prompt).toEqual({ slug: 'community-hook', title: 'Community hook', version: 2, source: 'user' });
+    expect(body.prompt).toEqual({ slug: 'community-hook', title: 'Community hook', version: 2, hash: null, source: 'user' });
     expect(session.from).not.toHaveBeenCalledWith('prompt_versions');
     expect(service.from).toHaveBeenCalledWith('prompt_versions');
     expect(
@@ -1619,7 +1619,7 @@ describe('slot id normalization', () => {
       client.calls
         .filter((c) => c.table === 'scheduled_posts' && c.op === 'select')
         .map((c) => c.args),
-    ).toEqual([['id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at']]);
+    ).toEqual([['id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, publish_not_before, prompt_version_id, prompt_ref, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at']]);
     expect(
       client.calls
         .filter((c) => c.table === 'scheduled_posts' && c.op === 'eq')

@@ -37,6 +37,7 @@ export function readySlotRows(ctx: PublishExistingContext, scheduleId: string, s
     scheduleId,
     userId,
     promptVersionId: input.promptVersionId,
+    promptRef: input.promptRef,
     firstComment: input.firstComment,
     youtubeTags: input.tags,
     youtubePrivacy: input.privacyStatus,

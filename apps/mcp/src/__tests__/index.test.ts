@@ -28,8 +28,8 @@ vi.mock('../analytics.js', async (importOriginal) => {
 });
 
 const ACTIONS: Record<string, string[]> = {
-  personas: ['list', 'get', 'get_pipeline'],
-  personas_write: ['create', 'update', 'delete', 'set_pipeline'],
+  personas: ['list', 'get'],
+  personas_write: ['create', 'update', 'delete'],
   persona_media: ['get_card', 'render_prompt'],
   persona_personality: ['get', 'history'],
   persona_personality_write: ['set', 'propose'],
@@ -47,13 +47,10 @@ const ACTIONS: Record<string, string[]> = {
   scripts_write: ['create', 'next', 'release'],
   experiments: ['results', 'tests'],
   experiments_write: ['queue', 'next_variant', 'stop'],
-  prompts: ['list', 'get', 'versions', 'personas'],
-  prompts_write: ['create', 'update', 'delete', 'restore', 'link_personas'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
-  pipeline_posts: ['queue'],
-  pipeline_posts_write: ['enqueue', 'claim', 'submit'],
   live: ['get'],
   live_write: ['create', 'end', 'pairing_code'],
+  skills: ['list', 'get'],
 };
 const EXPECTED_TOOLS = Object.keys(ACTIONS).sort();
 
@@ -78,7 +75,7 @@ function actionsOf(tool: Tool | undefined): string[] {
 }
 
 describe('createPostEngineerMcpServer', () => {
-  it.each(['stdio', 'http'] as const)('registers exactly the 26 intent tools on the %s server', async (transport) => {
+  it.each(['stdio', 'http'] as const)('registers exactly the 23 intent tools on the %s server', async (transport) => {
     expect([...(await listTools(transport)).keys()].sort()).toEqual(EXPECTED_TOOLS);
   });
 

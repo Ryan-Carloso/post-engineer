@@ -257,13 +257,11 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.personaFallback')).not.toBeInTheDocument();
   });
 
-  it('shows only the calendar, with no pipeline tab switcher', () => {
+  it('shows only the calendar, with no tab switcher', () => {
     renderPage();
 
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('posts-tab-pipeline')).not.toBeInTheDocument();
     expect(screen.queryByTestId('posts-tab-calendar')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pipeline-board')).not.toBeInTheDocument();
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
   });
 

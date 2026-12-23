@@ -98,7 +98,7 @@ describe('Onboarding wizard', () => {
     cy.get('[data-testid=onboarding-provider-youtube]').within(() => {
       cy.contains('Conectada').should('be.visible');
     });
-    cy.contains('button', 'Continuar').click();
+    cy.contains('button', 'Próximo passo').click();
 
     cy.contains('Seu primeiro post').should('be.visible');
     cy.contains('button', 'Depois eu faço').click();

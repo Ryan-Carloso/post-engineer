@@ -13,16 +13,6 @@ describe('persona form fields', () => {
     expect(form.get('identityCard')).toBe('null');
   });
 
-  it('create sends pipelineTemplate only when given', () => {
-    const withTemplate = new FormData();
-    appendCreatePersonaFields(withTemplate, { name: 'Ava', accounts: {}, pipelineTemplate: 'default' });
-    expect(withTemplate.get('pipelineTemplate')).toBe('default');
-
-    const withoutTemplate = new FormData();
-    appendCreatePersonaFields(withoutTemplate, { name: 'Ava', accounts: {} });
-    expect(withoutTemplate.has('pipelineTemplate')).toBe(false);
-  });
-
   it('create sends an explicit AI label', () => {
     const form = new FormData();
     appendCreatePersonaFields(form, { name: 'Ava', accounts: {}, aiLabel: true });

@@ -1,4 +1,4 @@
-import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { personaBibleOperationSchemas } from './openapi-persona-bible-schemas.mjs'; import { personaMemoryOperationSchemas } from './openapi-persona-memory-schemas.mjs'; import { thumbnailTagsOperationSchemas } from './openapi-thumbnail-tags-schemas.mjs'; import { experimentTestOperationSchemas } from './openapi-experiment-tests-schemas.mjs'; import { personaPipelineOperationSchemas } from './openapi-persona-pipeline-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { liveOperationSchemas } from './openapi-live-schemas.mjs'; import { NATIVE_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts'; import { MAX_PERSONA_PHOTO_BYTES, PERSONA_PHOTO_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
+import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { personaBibleOperationSchemas } from './openapi-persona-bible-schemas.mjs'; import { personaMemoryOperationSchemas } from './openapi-persona-memory-schemas.mjs'; import { thumbnailTagsOperationSchemas } from './openapi-thumbnail-tags-schemas.mjs'; import { experimentTestOperationSchemas } from './openapi-experiment-tests-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { liveOperationSchemas } from './openapi-live-schemas.mjs'; import { NATIVE_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts'; import { MAX_PERSONA_PHOTO_BYTES, PERSONA_PHOTO_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
 
 const object = (properties, required = []) => ({
   type: 'object',
@@ -28,7 +28,6 @@ const personaFields = { ...personaCardFormFields,
   name: { type: 'string', description: 'Required on create.' },
   photoUploadId: { type: 'string', format: 'uuid', description: 'Optional. The uploadId of a completed persona photo upload (POST /api/persona/photo-upload-url, PUT, then complete). A photo file in the form is refused.' },
   publishingAccounts: { type: 'string', description: 'Create only: JSON object of account ids per provider.' },
-  pipelineTemplate: { type: 'string', enum: ['default'], description: 'Create only: catalog template slug for the saved pipeline written at creation. Optional for older clients; when omitted the legacyPipelineTemplate adapter resolves the default template. New code always sends an explicit choice.' },
 };
 const multipart = 'multipart/form-data';
 const personaIdQuery = [{ name: 'personaId', required: true }];
@@ -284,6 +283,15 @@ export const operationSchemas = {
           format: 'uuid',
           description: 'mode scheduled, YouTube only: the assignmentId from POST /api/experiments/tests/next-variant. It must belong to the running test of this persona and one of the YouTube accounts of the post: 404 unknown, 409 when the test ended or another post already carries it.',
         },
+        promptVersionId: {
+          type: 'string',
+          format: 'uuid',
+          description: 'mode scheduled only: legacy prompt version UUID the post was written from. Never with promptRef.',
+        },
+        promptRef: {
+          type: 'string',
+          description: 'mode scheduled only: skill prompt reference followed (official:<slug>@sha256:<64hex> or local:<slug>@sha256:<64hex>). Never with promptVersionId.',
+        },
         idempotencyKey: {
           type: 'string',
           description: 'Retry with the same key: scheduled replays the schedule, asap replays the recorded posts per account.',
@@ -315,7 +323,7 @@ export const operationSchemas = {
       402: 'BETA_ACCESS_REQUIRED: the account has no active access window; publishing and scheduling are blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 200 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).',
     },
   },
-  ...metricsOperationSchemas({ success, object, anyObject, str }), ...videoOperationSchemas({ success, object, str }), ...promptOperationSchemas({ success, object, str }), ...personaCardOperationSchemas({ success, object, str }), ...personaBibleOperationSchemas({ success, object, str }), ...personaMemoryOperationSchemas({ success, object, str }), ...thumbnailTagsOperationSchemas({ success, object, str }), ...experimentTestOperationSchemas({ success, object, str }), ...personaPipelineOperationSchemas({ success, object, str, int }), ...videoScriptOperationSchemas({ success, object, str }), ...liveOperationSchemas({ success, object, str }),
+  ...metricsOperationSchemas({ success, object, anyObject, str }), ...videoOperationSchemas({ success, object, str }), ...promptOperationSchemas({ success, object, str }), ...personaCardOperationSchemas({ success, object, str }), ...personaBibleOperationSchemas({ success, object, str }), ...personaMemoryOperationSchemas({ success, object, str }), ...thumbnailTagsOperationSchemas({ success, object, str }), ...experimentTestOperationSchemas({ success, object, str }), ...videoScriptOperationSchemas({ success, object, str }), ...liveOperationSchemas({ success, object, str }),
   'GET /api/posts/[id]': {
     response: success({
       slot: anyObject,

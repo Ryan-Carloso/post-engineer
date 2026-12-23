@@ -65,6 +65,11 @@ required and description becomes the escaped post body (paragraphs and line
 breaks converted to HTML). Posting an uploaded video or image to a text-only
 network is rejected with 400.
 
+POST /api/media/publish-existing publishes now (mode "asap") or schedules once
+at publishAt (mode "scheduled", 3h to 30d ahead). A scheduled post may send
+promptRef (official:<slug>@sha256:<64hex> or local:<slug>@sha256:<64hex>) or a
+legacy promptVersionId for experiments; never both.
+
 POST /api/media/publish-existing needs a firstComment (at most 1000
 characters) whenever publishing.providers names a network with a comment API:
 YouTube, Instagram, Bluesky, LinkedIn, Threads or Telegram. Without
@@ -101,8 +106,6 @@ GET    /api/persona/memory                                    list a persona's s
 POST   /api/persona/memory                                    add one memory (learning, decision or note)
 PATCH  /api/persona/memory/{id}                               change a memory (kind, content, pinned)
 DELETE /api/persona/memory/{id}                               delete a memory
-GET    /api/persona/pipeline                                  read a persona's pipeline graph
-PUT    /api/persona/pipeline                                  replace a persona's pipeline graph
 GET    /api/persona/identity-card                             read a persona's identity card
 POST   /api/persona/identity-card                             render the image prompt for a scene from the card
 GET    /api/persona/publishing-accounts                       get persona publishing accounts
@@ -135,24 +138,11 @@ POST   /api/scripts                                           create a video scr
 GET    /api/scripts/{id}                                      read a video script with its image prompt
 POST   /api/scripts/{id}/release                              give an in-production script back
 POST   /api/scripts/claim                                     take the next video script
-POST   /api/pipeline/items                                    enqueue an item on the pipeline start node
-POST   /api/pipeline/claim                                    claim the next pipeline item at a node
-POST   /api/pipeline/submit                                   submit a claimed pipeline item
 GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
 GET    /api/experiments/tests                                 list a persona's A/B tests with their status and result (?personaId=<uuid>)
 POST   /api/experiments/tests                                 queue an A/B test of one variable on one YouTube account of a persona
 POST   /api/experiments/tests/next-variant                    pick the test variant of the next post (null when no test needs it)
 POST   /api/experiments/tests/{id}/stop                       stop a queued or running test; the next queued one starts
-GET    /api/prompts                                           list recipe prompts
-GET    /api/prompts/{slug}                                    get recipe prompt
-POST   /api/prompts                                           create prompt
-PATCH  /api/prompts/{slug}                                    update prompt
-DELETE /api/prompts/{slug}                                    delete prompt
-GET    /api/prompts/{slug}/personas                           list the personas that use your prompt
-PUT    /api/prompts/{slug}/personas                           set the personas that use your prompt
-GET    /api/prompts/{slug}/versions                           list old versions of your prompt
-GET    /api/prompts/{slug}/versions/{version}                 read one old version in full
-POST   /api/prompts/{slug}/versions/{version}/restore         restore an old version as a new one
 POST   /api/live                                              create a live multistream session (YouTube, Facebook, Rumble); returns a pairing code unless every destination fails, never stream keys
 GET    /api/live/{id}                                         get a live session (destination status, links, errors)
 POST   /api/live/{id}/end                                     end a live session everywhere
@@ -161,8 +151,10 @@ POST   /api/live/{id}/pairing                                 mint a fresh singl
 Not in this list: session-only routes (OAuth callbacks, API key management,
 logout, GET /api/health, PUT /api/live/rumble-key), the pairing-code-only
 POST /api/live/pairing/exchange the local runner calls, the public
-GET /api/version, and the owner-only web routes: persona bible rollback
-(POST /api/persona/bible/rollback), the bible proposal review
+GET /api/version, the web-only prompt library routes (GET/POST /api/prompts,
+GET/PATCH/DELETE /api/prompts/{slug}, /api/prompts/{slug}/personas and
+/api/prompts/{slug}/versions), and the owner-only web routes: persona bible
+rollback (POST /api/persona/bible/rollback), the bible proposal review
 (GET /api/persona/bible/proposals, POST /api/persona/bible/proposals/{id}/approve
 and /reject).
 

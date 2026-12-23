@@ -400,6 +400,82 @@ describe('parity verifier: web-only', () => {
   });
 });
 
+describe('parity verifier: web-session-only', () => {
+  const WEB_SESSION_ONLY: Exclusion = { kind: 'web-session-only' };
+
+  it('accepts a requireWebSession handler that no MCP tool maps', () => {
+    const text = `
+      import { requireWebSession } from '@/lib/request-auth';
+      async function postHandler(request: Request) {
+        const { auth, error } = await requireWebSession(request);
+        if (error || !auth) return error ?? routeErrorResponse(401, 'Authentication required.', 'POST /api/x');
+        return NextResponse.json({ ok: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/x', postHandler);
+    `;
+    expect(verify('POST /api/x', WEB_SESSION_ONLY, text)).toEqual([]);
+  });
+
+  it('rejects a handler that still authenticates with requireSupabaseSession(request)', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const { auth, error } = await requireSupabaseSession(request);
+        if (error || !auth) return error;
+        return NextResponse.json({ ok: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/x', postHandler);
+    `;
+    expect(verify('POST /api/x', WEB_SESSION_ONLY, text)).toContainEqual(
+      expect.stringContaining('requireWebSession(request)'),
+    );
+  });
+
+  it('rejects a handler that also calls requireSupabaseSession', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const { auth, error } = await requireWebSession(request);
+        const legacy = await requireSupabaseSession(request);
+        if (error || !auth || legacy.error) return error;
+        return NextResponse.json({ ok: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/x', postHandler);
+    `;
+    expect(verify('POST /api/x', WEB_SESSION_ONLY, text)).toContainEqual(
+      expect.stringContaining('must not call requireSupabaseSession'),
+    );
+  });
+
+  it('rejects a handler that reads bearer credentials in the route', () => {
+    const text = `
+      import { requireWebSession } from '@/lib/request-auth';
+      async function postHandler(request: Request) {
+        const { auth, error } = await requireWebSession(request);
+        if (request.headers.get('authorization') !== null) return NextResponse.json({}, { status: 403 });
+        if (error || !auth) return error;
+        return NextResponse.json({ ok: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/x', postHandler);
+    `;
+    expect(verify('POST /api/x', WEB_SESSION_ONLY, text)).toContainEqual(
+      expect.stringContaining('must not read bearer credentials'),
+    );
+  });
+
+  it('rejects an endpoint that a mapped tool claims', () => {
+    const text = `
+      import { requireWebSession } from '@/lib/request-auth';
+      async function postHandler(request: Request) {
+        const { auth, error } = await requireWebSession(request);
+        if (error || !auth) return error;
+        return NextResponse.json({ ok: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/x', postHandler);
+    `;
+    const errors = verify('POST /api/x', WEB_SESSION_ONLY, text, {}, { 'POST /api/x': ['list_personas'] });
+    expect(errors).toContainEqual(expect.stringContaining('must not be mapped to an MCP tool'));
+  });
+});
+
 describe('parity verifier: pairing-code', () => {
   it('accepts a rate-limited exchange handler with no session or bearer handling', () => {
     const text = `

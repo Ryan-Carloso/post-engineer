@@ -8,7 +8,6 @@ import {
   POINTER_HISTORY,
   POINTER_IMAGES,
   POINTER_PERSONA_ACCOUNTS,
-  POINTER_PIPELINE,
   POINTER_POSTS_SCHEDULES,
   ROUTING_LIFECYCLE,
   SERVER_INSTRUCTIONS,
@@ -92,16 +91,6 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(POINTER_POSTS_SCHEDULES).toContain('use schedules_write');
   });
 
-  it('answers where the persona pipeline lives', () => {
-    expect(SERVER_INSTRUCTIONS).toContain(POINTER_PIPELINE);
-    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: enqueue)');
-    expect(POINTER_PIPELINE).toContain('personas (action: get_pipeline)');
-    expect(POINTER_PIPELINE).toContain('personas_write (action: set_pipeline)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: claim)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: submit)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: queue)');
-  });
-
   it('answers where to rebind persona accounts', () => {
     expect(SERVER_INSTRUCTIONS).toContain(POINTER_PERSONA_ACCOUNTS);
     expect(POINTER_PERSONA_ACCOUNTS).toContain('accounts_write (action: set_persona_publishing)');
@@ -125,14 +114,19 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
   });
 
   describe('prompt test flow', () => {
-    it('routes a test to the versions → promptVersionId → results flow', () => {
-      const get = TESTING_PROMPT_FLOW.indexOf('prompts (action: get)');
-      const pass = TESTING_PROMPT_FLOW.indexOf('promptVersionId');
+    it('routes a test to the skill promptRef → results flow', () => {
+      const pass = TESTING_PROMPT_FLOW.indexOf('promptRef');
       const read = TESTING_PROMPT_FLOW.indexOf('experiments (action: results)');
       expect(SERVER_INSTRUCTIONS).toContain(TESTING_PROMPT_FLOW);
-      expect(get).toBeGreaterThan(-1);
-      expect(pass).toBeGreaterThan(get);
+      expect(pass).toBeGreaterThan(-1);
       expect(read).toBeGreaterThan(pass);
+    });
+
+    it('describes official skills as MCP resources installed by the explicit CLI command', () => {
+      expect(SERVER_INSTRUCTIONS).toContain('skill://official/<slug>');
+      expect(SERVER_INSTRUCTIONS).toContain('npx post-engineer-mcp@latest skills install --client claude|opencode|codex|copilot|cursor');
+      expect(SERVER_INSTRUCTIONS).toContain('User-created skills live only on the local machine');
+      expect(SERVER_INSTRUCTIONS).toContain('skillPath');
     });
 
     it('does not route to an experiments create action', () => {
@@ -166,7 +160,7 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
 
   it('answers the follow-up questions after a test', () => {
     expect(SERVER_INSTRUCTIONS).toContain(TESTING_FOLLOW_UPS);
-    expect(TESTING_FOLLOW_UPS).toContain('prompts_write (action: restore)');
+    expect(TESTING_FOLLOW_UPS).toContain('copy it into a new local skill');
   });
 
   it('points the persona tool at accounts for rebinding publishing accounts', async () => {

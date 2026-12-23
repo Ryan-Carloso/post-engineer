@@ -135,7 +135,7 @@ describe('Post details page', () => {
     cy.contains('button', /Editar primeiro comentário|Edit first comment/).should('not.exist');
     cy.get('#slot-title').scrollIntoView().clear().type('Updated E2E title');
     cy.contains(/Alterações por guardar|Unsaved changes/).should('be.visible');
-    cy.contains('button', /^Salvar$|^Save$/).click();
+    cy.contains('button', /^Salvar alterações$|^Save changes$/).click();
 
     cy.wait('@updateTitle').its('request.body').should('deep.equal', {
       title: 'Updated E2E title',

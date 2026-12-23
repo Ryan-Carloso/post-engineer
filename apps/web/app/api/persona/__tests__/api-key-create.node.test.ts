@@ -29,17 +29,16 @@ interface Calls {
 }
 
 function mockDatabase(
-  rpcErrors: { code: string } | { grant?: { code: string } | null; pipeline?: { code: string } | null } | null = null,
+  rpcErrors: { code: string } | { grant?: { code: string } | null } | null = null,
   deleteError: { code: string } | null = null,
 ): Calls {
   const calls: Calls = { rpc: [], deletedPersonas: [], removedPaths: [], rolledBackTables: [] };
   let createdId = '';
   const grantError = rpcErrors !== null && 'grant' in rpcErrors ? rpcErrors.grant ?? null : rpcErrors;
-  const pipelineError = rpcErrors !== null && 'pipeline' in rpcErrors ? rpcErrors.pipeline ?? null : null;
   const client = {
     rpc: vi.fn(async (fn: string, args: unknown) => {
       calls.rpc.push({ fn, args });
-      const error = fn === 'save_persona_pipeline' ? pipelineError : grantError;
+      const error = grantError;
       return { data: null, error };
     }),
     storage: {
@@ -125,8 +124,8 @@ describe('POST /api/persona with an API key', () => {
     const body = (await response.json()) as { personaId?: string };
 
     expect(response.status).toBe(200);
-    expect(calls.rpc.map((call) => call.fn)).toEqual(['save_persona_pipeline', 'grant_created_persona_to_api_key']);
-    expect(calls.rpc[1]?.args).toEqual({ p_user_id: USER_ID, p_api_key_id: 'key-1', p_persona_id: body.personaId });
+    expect(calls.rpc.map((call) => call.fn)).toEqual(['grant_created_persona_to_api_key']);
+    expect(calls.rpc[0]?.args).toEqual({ p_user_id: USER_ID, p_api_key_id: 'key-1', p_persona_id: body.personaId });
     expect(calls.deletedPersonas).toEqual([]);
   });
 
@@ -140,7 +139,7 @@ describe('POST /api/persona with an API key', () => {
     const response = await POST(createRequest());
 
     expect(response.status).toBe(200);
-    expect(calls.rpc.map((call) => call.fn)).toEqual(['save_persona_pipeline']);
+    expect(calls.rpc).toEqual([]);
   });
 
   it('removes the persona and its photo when the grant fails', async () => {
@@ -189,7 +188,7 @@ describe('POST /api/persona with an API key', () => {
     const response = await POST(createRequest());
 
     expect(response.status).toBe(500);
-    expect(calls.rpc.map((call) => call.fn)).toEqual(['save_persona_pipeline']);
+    expect(calls.rpc).toEqual([]);
     expect(calls.deletedPersonas).toHaveLength(1);
     expect(calls.rolledBackTables).toEqual(['post_metrics', 'schedules']);
   });

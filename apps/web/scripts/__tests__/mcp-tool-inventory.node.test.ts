@@ -45,11 +45,11 @@ describe('mcp tool inventory reader', () => {
   it('reads the actions of tools that spread another spec object', () => {
     const actions = registeredToolActions(root);
 
-    expect(actions.prompts).toEqual(
-      expect.arrayContaining(['list', 'get', 'versions', 'personas']),
+    expect(actions.scripts_write).toEqual(
+      expect.arrayContaining(['create', 'next', 'release']),
     );
-    expect(actions.prompts_write).toEqual(
-      expect.arrayContaining(['create', 'update', 'delete', 'restore', 'link_personas']),
+    expect(actions.experiments_write).toEqual(
+      expect.arrayContaining(['queue', 'next_variant', 'stop']),
     );
     expect(actions.insights).toContain('retention_curve');
     expect(actions.persona_media).toEqual(['get_card', 'render_prompt']);

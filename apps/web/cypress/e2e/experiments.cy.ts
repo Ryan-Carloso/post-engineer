@@ -17,6 +17,7 @@ const COMPARISON = {
           slug: 'calm-hook',
           title: 'Calm hook',
           version: 2,
+          hash: null,
           source: 'user',
           videos: 6,
           views: [400, 900, 1500, 1800, 2100, 2400],
@@ -32,6 +33,7 @@ const COMPARISON = {
           slug: 'story-first-reels',
           title: 'Story first',
           version: 1,
+          hash: null,
           source: 'official',
           videos: 6,
           views: [200, 400, 600, 700, 800, 900],
@@ -80,7 +82,7 @@ describe('experiments page (prompt comparison)', () => {
     cy.contains('Claro').should('be.visible');
     cy.contains('Sem diferença ainda').should('be.visible');
     cy.contains('1,5×').should('be.visible');
-    cy.contains('12 vídeos · mediana de 900 views').should('be.visible');
+    cy.contains('12 vídeos, mediana de 900 views').should('be.visible');
   });
 
   it('switches the window to 28d', () => {

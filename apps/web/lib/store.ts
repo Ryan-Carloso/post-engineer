@@ -16,7 +16,6 @@ import {
   identityCardFormValue,
   sameIdentityCardText,
 } from '@/lib/persona-identity-card-form';
-import { PIPELINE_DEFAULT_SLUG } from '@/lib/contracts/persona-pipeline';
 
 function emptySelection(): Record<SocialProvider, string[]> {
   const selection = {} as Record<SocialProvider, string[]>;
@@ -223,7 +222,6 @@ export const usePersonaStore = create<PersonaFormState>()(
       formData.append('name', s.name.trim());
       formData.append('publishingAccounts', JSON.stringify(s.publishingAccounts));
       formData.append('aiLabel', String(s.aiLabel));
-      formData.append('pipelineTemplate', PIPELINE_DEFAULT_SLUG);
       if (s.photo) formData.append('photo', s.photo);
       const identityCard = identityCardFormValue(s.identityCardDraft, s.identityCardLoaded);
       if (identityCard !== null) formData.append('identityCard', identityCard);

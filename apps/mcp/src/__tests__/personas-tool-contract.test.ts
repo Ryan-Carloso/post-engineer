@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CreatePersonaBodySchema, UpdatePersonaBodySchema } from '../contracts/personas.js';
 import { CreatePersonaSchema, UpdatePersonaSchema } from '../tools.js';
-import { CreatePersonaRemoteSchema } from '../remote-shapes.js';
 import { byAction } from '../action-tool.js';
 import { CreatePersonaShape } from '../persona-create.js';
 
@@ -28,28 +27,16 @@ describe('personas · create: tool vs contract', () => {
     }
   });
 
-  it('both sides accept an optional pipelineTemplate and reject an unknown slug', () => {
-    for (const slug of ['default'] as const) {
-      expect(CreatePersonaSchema.safeParse({ ...validCreateTool, pipelineTemplate: slug }).success).toBe(true);
-      expect(CreatePersonaBodySchema.safeParse({ ...validCreateContract, pipelineTemplate: slug }).success).toBe(true);
-      expect(CreatePersonaRemoteSchema.safeParse({ ...validCreateTool, accounts: undefined, pipelineTemplate: slug }).success).toBe(false);
-      const remote = CreatePersonaRemoteSchema.safeParse({ name: 'Ava', accounts: { youtube: ['a'] }, pipelineTemplate: slug });
-      expect(remote.success).toBe(true);
-      if (remote.success) expect(remote.data.pipelineTemplate).toBe(slug);
-    }
-    for (const unknown of ['bogus', 'auto', 'review-first']) {
-      expect(CreatePersonaSchema.safeParse({ ...validCreateTool, pipelineTemplate: unknown }).success).toBe(false);
-    }
-    expect(CreatePersonaBodySchema.safeParse({ ...validCreateContract, pipelineTemplate: 'bogus' }).success).toBe(false);
-    expect(CreatePersonaSchema.safeParse(validCreateTool).success).toBe(true);
+  it('drops the removed pipelineTemplate field instead of forwarding it', () => {
+    const body = CreatePersonaBodySchema.safeParse({ ...validCreateContract, pipelineTemplate: 'default' });
+    expect(body.success).toBe(true);
+    if (body.success) expect(body.data).not.toHaveProperty('pipelineTemplate');
+    const tool = CreatePersonaSchema.safeParse({ ...validCreateTool, pipelineTemplate: 'default' });
+    expect(tool.success).toBe(true);
+    if (tool.success) expect(tool.data).not.toHaveProperty('pipelineTemplate');
   });
 
-  it('the CreatePersonaShape pipelineTemplate field carries a description', () => {
-    expect(CreatePersonaSchema.shape.pipelineTemplate.description).toBeTruthy();
-    expect(CreatePersonaSchema.shape.pipelineTemplate.description?.toLowerCase()).toContain('pipeline');
-  });
-
-  it('the action handler refuses unknown keys naming tool, action and field, and passes pipelineTemplate through', async () => {
+  it('the action handler refuses unknown keys naming tool, action and field, and accepts a valid create', async () => {
     const seen: unknown[] = [];
     const dispatch = byAction(
       {
@@ -69,9 +56,9 @@ describe('personas · create: tool vs contract', () => {
     expect(refusedText).toContain('bogusField');
     expect(seen).toEqual([]);
 
-    const accepted = await dispatch({ action: 'create', name: 'Ava', accounts: { youtube: ['a'] }, pipelineTemplate: 'default' });
+    const accepted = await dispatch({ action: 'create', name: 'Ava', accounts: { youtube: ['a'] } });
     expect(JSON.stringify(accepted)).toContain('ok');
-    expect(seen[0]).toMatchObject({ pipelineTemplate: 'default' });
+    expect(seen[0]).toMatchObject({ name: 'Ava', accounts: { youtube: ['a'] } });
   });
 
 

@@ -45,7 +45,6 @@ import { userPromptsStrings as userPromptsStringsEn } from './locales/en/user-pr
 import { personaIdentityCardStrings as personaIdentityCardStringsEn } from './locales/en/persona-identity-card';
 import { personaBibleStrings as personaBibleStringsEn } from './locales/en/persona-bible';
 import { personaMemoryStrings as personaMemoryStringsEn } from './locales/en/persona-memory';
-import { personaPipelineStrings as personaPipelineStringsEn } from './locales/en/persona-pipeline';
 import { personaKitStrings as personaKitStringsEn } from './locales/en/persona-kit';
 import { notFoundStrings as notFoundStringsEn } from './locales/en/not-found';
 import { accessStrings as accessStringsEn } from './locales/en/access';
@@ -97,7 +96,6 @@ import { userPromptsStrings as userPromptsStringsPt } from './locales/pt/user-pr
 import { personaIdentityCardStrings as personaIdentityCardStringsPt } from './locales/pt/persona-identity-card';
 import { personaBibleStrings as personaBibleStringsPt } from './locales/pt/persona-bible';
 import { personaMemoryStrings as personaMemoryStringsPt } from './locales/pt/persona-memory';
-import { personaPipelineStrings as personaPipelineStringsPt } from './locales/pt/persona-pipeline';
 import { personaKitStrings as personaKitStringsPt } from './locales/pt/persona-kit';
 import { notFoundStrings as notFoundStringsPt } from './locales/pt/not-found';
 import { accessStrings as accessStringsPt } from './locales/pt/access';
@@ -132,7 +130,6 @@ export const ptDictionary = {
   identityCard: personaIdentityCardStringsPt.identityCard,
   personaBible: personaBibleStringsPt.personaBible,
   personaMemory: personaMemoryStringsPt.personaMemory,
-  personaPipeline: personaPipelineStringsPt.personaPipeline,
   personaKit: personaKitStringsPt.personaKit,
   notFound: notFoundStringsPt.notFound,
   access: accessStringsPt.access,
@@ -167,7 +164,6 @@ export const enDictionary = {
   identityCard: personaIdentityCardStringsEn.identityCard,
   personaBible: personaBibleStringsEn.personaBible,
   personaMemory: personaMemoryStringsEn.personaMemory,
-  personaPipeline: personaPipelineStringsEn.personaPipeline,
   personaKit: personaKitStringsEn.personaKit,
   notFound: notFoundStringsEn.notFound,
   access: accessStringsEn.access,

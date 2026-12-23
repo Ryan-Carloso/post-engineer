@@ -29,16 +29,7 @@ describe('usePersonaStore', () => {
     const formData = usePersonaStore.getState().buildPersonaFormData();
     expect(formData.get('name')).toBe('Ana');
     expect(formData.has('photo')).toBe(false);
-    expect([...formData.keys()].sort()).toEqual(['aiLabel', 'name', 'pipelineTemplate', 'publishingAccounts']);
-  });
-
-  it('sends the default pipeline template explicitly on create', () => {
-    expect(usePersonaStore.getState().buildPersonaFormData().get('pipelineTemplate')).toBe('default');
-  });
-
-  it('buildPersonaEditFormData does not send a pipeline template', () => {
-    const edit = usePersonaStore.getState().buildPersonaEditFormData();
-    expect(edit.has('pipelineTemplate')).toBe(false);
+    expect([...formData.keys()].sort()).toEqual(['aiLabel', 'name', 'publishingAccounts']);
   });
 
   it('buildPersonaFormData and buildPersonaEditFormData send the staged photo', () => {

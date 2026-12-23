@@ -70,10 +70,10 @@
               "expected_behavior": "Return views and engagement for those three posts only, without changing any post."
             },
             {
-              "description": "Create a script from an existing prompt version",
-              "prompt": "Write a script for this topic following the prompt I already have.",
-              "tools_triggered": "prompts, scripts",
-              "expected_behavior": "List the prompts, read the chosen prompt version, and store a script that cites that prompt version id."
+              "description": "Create a script from a local skill",
+              "prompt": "Write a script for this topic following my local skill.",
+              "tools_triggered": "scripts",
+              "expected_behavior": "Follow the local SKILL.md instructions, pass its promptRef or skillPath when creating the script, and store the script linked to the prompt."
             }
           ],
           "negative": [

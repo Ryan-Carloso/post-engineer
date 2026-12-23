@@ -180,16 +180,18 @@ describe('collectPostMetrics', () => {
       engaged_views: null,
       analytics_status: null,
       prompt_version_id: null,
+      prompt_ref: null,
     });
   });
 
   it('tags the event with the prompt version the snapshot carries', async () => {
     const d = deps({
-      saveMetrics: vi.fn(async () => ({ promptVersionId: 'version-7' })),
+      saveMetrics: vi.fn(async () => ({ promptVersionId: 'version-7', promptRef: 'official:test@sha256:0000000000000000000000000000000000000000000000000000000000000000' })),
     });
     await collectPostMetrics(d);
     expect(d.track).toHaveBeenCalledWith('post_metrics_collected', expect.objectContaining({
       prompt_version_id: 'version-7',
+      prompt_ref: 'official:test@sha256:0000000000000000000000000000000000000000000000000000000000000000',
     }));
   });
 
@@ -904,8 +906,8 @@ describe('createPostMetricsStore', () => {
       },
       { onConflict: 'post_id,provider,external_id,metrics_window' },
     );
-    expect(select).toHaveBeenCalledWith('prompt_version_id');
-    expect(tag).toEqual({ promptVersionId: 'version-3' });
+    expect(select).toHaveBeenCalledWith('prompt_version_id, prompt_ref');
+    expect(tag).toEqual({ promptVersionId: 'version-3', promptRef: null });
 
     single.mockResolvedValueOnce({ data: null, error: { message: 'denied' } } as never);
     await expect(

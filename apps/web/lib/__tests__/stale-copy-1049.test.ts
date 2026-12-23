@@ -74,25 +74,10 @@ describe('issue 1049 stale copy is gone', () => {
     });
   }
 
-  it('setupRecipe keys exist with EN/PT parity, including every role instruction', () => {
-    const enKeys = Object.keys(enDictionary.personaPipeline).filter((key) => key.startsWith('setupRecipe'));
-    const ptKeys = Object.keys(ptDictionary.personaPipeline).filter((key) => key.startsWith('setupRecipe'));
-    expect(enKeys.length).toBeGreaterThan(20);
-    expect([...ptKeys].sort()).toEqual([...enKeys].sort());
-    for (const role of ['Ideator', 'Generator', 'Editor', 'Publisher']) {
-      const key = `setupRecipeRoleInstructions${role}` as keyof (typeof enDictionary.personaPipeline);
-      expect(enDictionary.personaPipeline[key]).toBeTruthy();
-      expect(ptDictionary.personaPipeline[key]).toBeTruthy();
-    }
-  });
-
-  it('landing FAQ carries the pipeline entry in EN and PT', () => {
-    expect(enDictionary.landing.faqPipelineQ).toBeTruthy();
-    expect(enDictionary.landing.faqPipelineA).toContain('pipeline');
-    expect(ptDictionary.landing.faqPipelineQ).toBeTruthy();
-    expect(ptDictionary.landing.faqPipelineA).toContain('pipeline');
-    expect(LANDING_FAQ_ENTRIES).toHaveLength(7);
-    expect(LANDING_FAQ_ENTRIES[6]).toEqual({ question: 'faqPipelineQ', answer: 'faqPipelineA' });
+  it('landing FAQ has no removed pipeline entry', () => {
+    expect(enDictionary.landing).not.toHaveProperty('faqPipelineQ');
+    expect(ptDictionary.landing).not.toHaveProperty('faqPipelineQ');
+    expect(LANDING_FAQ_ENTRIES).toHaveLength(6);
   });
 
   it('AGENTS.md carries the exact new sentences and not the old one', () => {
@@ -102,7 +87,6 @@ describe('issue 1049 stale copy is gone', () => {
     );
     expect(agents).not.toContain('human_approval');
     expect(agents).toContain('legacyPromptKind');
-    expect(agents).toContain('legacyPipelineTemplate');
     expect(agents).toContain('2026-12-15');
   });
 });

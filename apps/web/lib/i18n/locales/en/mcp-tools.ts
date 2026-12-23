@@ -1,6 +1,6 @@
 export const mcpToolDescEn = {
-  toolDescPersonas: 'List personas, read one with its accounts, and read its pipeline',
-  toolDescPersonasWrite: 'Create, change and delete a persona, and set its pipeline',
+  toolDescPersonas: 'List personas and read one with its accounts',
+  toolDescPersonasWrite: 'Create, change and delete a persona',
   toolDescPersonaPersonality: 'Who the persona is, as markdown: summary, backstory, audience, tone of voice, catchphrases, what to avoid and content pillars',
   toolDescPersonaPersonalityWrite: 'Write the persona personality markdown or propose a change backed by a test',
   toolDescPersonaMemory: 'Shared memory of a persona: the context pack and the learnings every agent reads',
@@ -20,9 +20,6 @@ export const mcpToolDescEn = {
   toolDescScriptsWrite: 'Write video scripts, and take the next ready one',
   toolDescExperiments: 'Compare your prompts in each account and read the A/B tests of a persona',
   toolDescExperimentsWrite: 'Queue, assign and stop the A/B tests of a persona',
-  toolDescPrompts: 'Read prompts and the versions saved for them',
-  toolDescPromptsWrite: 'Write prompts: create, change, delete, restore a version and link personas',
   toolDescPublishVideo: 'Upload a finished video or image, or write text for Blogger, and publish it now or schedule it; Ghost takes images only',
-  toolDescPipelinePosts: 'The persona pipeline queue: what waits at each node',
-  toolDescPipelinePostsWrite: 'Put work on the queue and hand it in: enqueue, claim and submit',
+  toolDescSkills: 'Read the official Post Engineer skills with their promptRefs',
 } as const;

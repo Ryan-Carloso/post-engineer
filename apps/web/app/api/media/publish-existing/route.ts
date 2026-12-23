@@ -8,7 +8,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/persona-publish-scope';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -19,6 +19,7 @@ import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import { readySlotRows, rollbackSlotInsert } from './slot-media';
 import { rejectInvalidRequest } from './invalid-request';
 import { checkPromptVersion } from '@/lib/prompt-version-check';
+import { checkOfficialPromptRef, legacyPromptVersionId } from '@/lib/prompt-ref-check';
 import { insertScheduleRow } from './schedule-row';
 import { resolvePublishAccounts } from './resolve-accounts';
 import { invalid } from './validation-issues';
@@ -119,9 +120,22 @@ async function promptVersionError(
   userId: string,
   auth: Parameters<typeof checkPromptVersion>[1]['auth'],
 ): Promise<NextResponse | null> {
-  if (input.promptVersionId === undefined) return null;
+  if (input.promptRef !== undefined) {
+    const problem = checkOfficialPromptRef(input.promptRef);
+    if (problem !== null) {
+      return apiErrorResponse(400, problem.message, {
+        route: ROUTE,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'promptRef',
+      });
+    }
+  }
+  const refVersionId = legacyPromptVersionId(input.promptRef);
+  const versionId = input.promptVersionId ?? refVersionId ?? undefined;
+  if (versionId === undefined) return null;
+  const field = input.promptVersionId === undefined ? 'promptRef' : 'promptVersionId';
   const version = await checkPromptVersion(supabase, {
-    versionId: input.promptVersionId,
+    versionId,
     userId,
     auth,
   });
@@ -132,10 +146,10 @@ async function promptVersionError(
     });
   }
   if (version === 'not_found') {
-    return apiErrorResponse(404, 'Unknown promptVersionId: pass the versionId returned with a prompt you can read.', {
+    return apiErrorResponse(404, `Unknown ${field}: pass the versionId returned with a prompt you can read.`, {
       route: ROUTE,
       code: ERROR_CODES.PROMPT_NOT_FOUND,
-      field: 'promptVersionId',
+      field,
     });
   }
   return null;

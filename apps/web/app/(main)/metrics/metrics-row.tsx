@@ -41,7 +41,7 @@ export function MetricsRow({ row, title, subtitle, formatNumber, formatDate, id,
             {t('metrics.tableCollected')} {formatDate(row.collectedAt)}
           </p>
         </div>
-        <div className="max-w-48 shrink-0 text-right sm:max-w-none">
+        <div className="max-w-2/5 shrink-0 text-right sm:max-w-none">
           <p className="text-base font-bold text-ink tabular-nums">
             {row.views === null ? t('metrics.notReported') : formatNumber(row.views)}
           </p>

@@ -495,96 +495,6 @@ export interface Database {
         };
         Relationships: [];
       };
-      persona_pipeline_items: {
-        Row: {
-        id: string;
-        user_id: string;
-        persona_id: string;
-        pipeline_version: number;
-        node_id: string;
-        status: 'ready' | 'claimed' | 'done' | 'failed';
-        claim_expires_at: string | null;
-        output: Json | null;
-        created_at: string;
-        updated_at: string;
-        pipeline_id: string;
-        parent_item_id: string | null;
-        claim_token: string | null;
-        legacy_post_id: string | null;
-        };
-        Insert: {
-        id?: string;
-        user_id: string;
-        persona_id: string;
-        pipeline_version: number;
-        node_id: string;
-        status?: 'ready' | 'claimed' | 'done' | 'failed';
-        claim_expires_at?: string | null;
-        output?: Json | null;
-        created_at?: string;
-        updated_at?: string;
-        pipeline_id: string;
-        parent_item_id?: string | null;
-        claim_token?: string | null;
-        legacy_post_id?: string | null;
-        };
-        Update: {
-        id?: string;
-        user_id?: string;
-        persona_id?: string;
-        pipeline_version?: number;
-        node_id?: string;
-        status?: 'ready' | 'claimed' | 'done' | 'failed';
-        claim_expires_at?: string | null;
-        output?: Json | null;
-        created_at?: string;
-        updated_at?: string;
-        pipeline_id?: string;
-        parent_item_id?: string | null;
-        claim_token?: string | null;
-        legacy_post_id?: string | null;
-        };
-        Relationships: [];
-      };
-      persona_pipelines: {
-        Row: {
-        id: string;
-        user_id: string;
-        persona_id: string;
-        version: number;
-        nodes: Json;
-        edges: Json;
-        created_at: string;
-        slug: string;
-        name: string;
-        is_default: boolean;
-        };
-        Insert: {
-        id?: string;
-        user_id: string;
-        persona_id: string;
-        version: number;
-        nodes: Json;
-        edges: Json;
-        created_at?: string;
-        slug?: string;
-        name?: string;
-        is_default?: boolean;
-        };
-        Update: {
-        id?: string;
-        user_id?: string;
-        persona_id?: string;
-        version?: number;
-        nodes?: Json;
-        edges?: Json;
-        created_at?: string;
-        slug?: string;
-        name?: string;
-        is_default?: boolean;
-        };
-        Relationships: [];
-      };
       persona_prompts: {
         Row: {
         persona_id: string;
@@ -724,6 +634,7 @@ export interface Database {
         analytics_status: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id: string | null;
         age_seconds: number | null;
+        prompt_ref: string | null;
         };
         Insert: {
         id?: string;
@@ -749,6 +660,7 @@ export interface Database {
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
         age_seconds?: number | null;
+        prompt_ref?: string | null;
         };
         Update: {
         id?: string;
@@ -774,6 +686,7 @@ export interface Database {
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
         age_seconds?: number | null;
+        prompt_ref?: string | null;
         };
         Relationships: [];
       };
@@ -1073,6 +986,7 @@ export interface Database {
         dispatch_set_at: string | null;
         dispatch_hops: number;
         experiment_assignment_id: string | null;
+        prompt_ref: string | null;
         schedule_mode: 'native' | 'site';
         };
         Insert: {
@@ -1109,6 +1023,7 @@ export interface Database {
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
         experiment_assignment_id?: string | null;
+        prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
         };
         Update: {
@@ -1145,6 +1060,7 @@ export interface Database {
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
         experiment_assignment_id?: string | null;
+        prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
         };
         Relationships: [];
@@ -1521,6 +1437,7 @@ export interface Database {
         updated_at: string;
         sources: Json;
         sources_verified_at: string | null;
+        prompt_ref: string | null;
         };
         Insert: {
         id?: string;
@@ -1539,6 +1456,7 @@ export interface Database {
         updated_at?: string;
         sources?: Json;
         sources_verified_at?: string | null;
+        prompt_ref?: string | null;
         };
         Update: {
         id?: string;
@@ -1557,6 +1475,7 @@ export interface Database {
         updated_at?: string;
         sources?: Json;
         sources_verified_at?: string | null;
+        prompt_ref?: string | null;
         };
         Relationships: [];
       };

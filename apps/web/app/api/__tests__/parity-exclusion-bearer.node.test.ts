@@ -101,8 +101,9 @@ describe('parity exclusions: bearer callers', () => {
     vi.stubEnv('MONEYPRINT_API_SECRET', 'engine-secret');
   });
 
-  it('has session-only and bearer-rejected exclusions to check', () => {
+  it('has session-only, web-session-only and bearer-rejected exclusions to check', () => {
     expect(byKind('session-only').length).toBeGreaterThan(0);
+    expect(byKind('web-session-only').length).toBeGreaterThan(0);
     expect(byKind('bearer-rejected').length).toBeGreaterThan(0);
   });
 
@@ -139,6 +140,24 @@ describe('parity exclusions: bearer callers', () => {
   it.each(byKind('bearer-rejected'))('%s answers 403 to a valid OAuth token', async (key) => {
     const response = await call(key, OAUTH_JWT);
     expect(verifyAccessToken).toHaveBeenCalled();
+    expect(response.status).toBe(403);
+  });
+
+  it.each(byKind('web-session-only'))('%s answers 403 to a valid API key and never resolves it', async (key) => {
+    const response = await call(key, API_KEY);
+    expect(resolveApiKey).not.toHaveBeenCalled();
+    expect(response.status).toBe(403);
+  });
+
+  it.each(byKind('web-session-only'))('%s answers 403 to a valid API key in x-api-key and never resolves it', async (key) => {
+    const response = await call(key, API_KEY, 'x-api-key');
+    expect(resolveApiKey).not.toHaveBeenCalled();
+    expect(response.status).toBe(403);
+  });
+
+  it.each(byKind('web-session-only'))('%s answers 403 to a valid OAuth token and never verifies it', async (key) => {
+    const response = await call(key, OAUTH_JWT);
+    expect(verifyAccessToken).not.toHaveBeenCalled();
     expect(response.status).toBe(403);
   });
 });

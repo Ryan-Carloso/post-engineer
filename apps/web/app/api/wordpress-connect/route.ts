@@ -8,7 +8,7 @@ import { WordpressConnectBodySchema } from '@/lib/contracts/accounts';
 import { ERROR_CODES, errorMessage, type ErrorCode } from '@/lib/error-codes';
 import { WordpressError } from '@/lib/errors';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { encryptTokens } from '@/lib/token-crypto';
 import { testWordpressConnection } from '@/lib/wordpress';
@@ -100,9 +100,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.wordpressConnect);
   if (limited) return limited;
 
-  const { auth, error: authError } = await requireSupabaseSession(request);
+  const { auth, error: authError } = await requireWebSession(request);
   if (authError || !auth) {
-    return routeErrorResponse(401, 'Authentication required.', ROUTE);
+    return authError ?? routeErrorResponse(401, 'Authentication required.', ROUTE);
   }
 
   const credentials = await readCredentials(request);
