@@ -633,8 +633,8 @@ export interface Database {
         analytics_end_date: string | null;
         analytics_status: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id: string | null;
-        prompt_ref: string | null;
         age_seconds: number | null;
+        prompt_ref: string | null;
         };
         Insert: {
         id?: string;
@@ -659,8 +659,8 @@ export interface Database {
         analytics_end_date?: string | null;
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
-        prompt_ref?: string | null;
         age_seconds?: number | null;
+        prompt_ref?: string | null;
         };
         Update: {
         id?: string;
@@ -685,8 +685,8 @@ export interface Database {
         analytics_end_date?: string | null;
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
-        prompt_ref?: string | null;
         age_seconds?: number | null;
+        prompt_ref?: string | null;
         };
         Relationships: [];
       };
@@ -972,7 +972,6 @@ export interface Database {
         media_content_type: string | null;
         media_claimed_at: string | null;
         prompt_version_id: string | null;
-        prompt_ref: string | null;
         first_comment: string | null;
         youtube_tags: string[] | null;
         youtube_privacy: 'public' | 'private' | 'unlisted' | null;
@@ -987,6 +986,7 @@ export interface Database {
         dispatch_set_at: string | null;
         dispatch_hops: number;
         experiment_assignment_id: string | null;
+        prompt_ref: string | null;
         schedule_mode: 'native' | 'site';
         };
         Insert: {
@@ -1009,7 +1009,6 @@ export interface Database {
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
-        prompt_ref?: string | null;
         first_comment?: string | null;
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
@@ -1024,6 +1023,7 @@ export interface Database {
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
         experiment_assignment_id?: string | null;
+        prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
         };
         Update: {
@@ -1046,7 +1046,6 @@ export interface Database {
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
-        prompt_ref?: string | null;
         first_comment?: string | null;
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
@@ -1061,6 +1060,7 @@ export interface Database {
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
         experiment_assignment_id?: string | null;
+        prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
         };
         Relationships: [];
@@ -1425,7 +1425,6 @@ export interface Database {
         user_id: string;
         persona_id: string;
         prompt_version_id: string | null;
-        prompt_ref: string | null;
         title: string;
         hook: string;
         body: string;
@@ -1438,13 +1437,13 @@ export interface Database {
         updated_at: string;
         sources: Json;
         sources_verified_at: string | null;
+        prompt_ref: string | null;
         };
         Insert: {
         id?: string;
         user_id: string;
         persona_id: string;
         prompt_version_id?: string | null;
-        prompt_ref?: string | null;
         title: string;
         hook: string;
         body: string;
@@ -1457,13 +1456,13 @@ export interface Database {
         updated_at?: string;
         sources?: Json;
         sources_verified_at?: string | null;
+        prompt_ref?: string | null;
         };
         Update: {
         id?: string;
         user_id?: string;
         persona_id?: string;
         prompt_version_id?: string | null;
-        prompt_ref?: string | null;
         title?: string;
         hook?: string;
         body?: string;
@@ -1476,6 +1475,7 @@ export interface Database {
         updated_at?: string;
         sources?: Json;
         sources_verified_at?: string | null;
+        prompt_ref?: string | null;
         };
         Relationships: [];
       };

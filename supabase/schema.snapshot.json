@@ -1727,16 +1727,16 @@
                     "notNull": false
                 },
                 {
-                    "name": "schedule_mode",
-                    "type": "text",
-                    "default": "'native'::text",
-                    "notNull": true
-                },
-                {
                     "name": "prompt_ref",
                     "type": "text",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "schedule_mode",
+                    "type": "text",
+                    "default": "'native'::text",
+                    "notNull": true
                 }
             ],
             "policies": {
