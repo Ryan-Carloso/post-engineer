@@ -50,12 +50,12 @@
 
 ## MCP tools
 
-26 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool only reads or only writes: a name ending in _write changes something.
+24 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool only reads or only writes: a name ending in _write changes something.
 
 - Publishing: `publish_video` (`from_file`, `create_upload`, `complete_upload`, `publish_upload`,
   `publish_existing`): a video or an image you made elsewhere, now or at a scheduled time.
-- Personas: `personas` (`list`, `get`, `get_pipeline`), `personas_write` (`create`, `update`, `delete`,
-  `set_pipeline`). A delete is previewed first, then confirmed with its token.
+- Personas: `personas` (`list`, `get`), `personas_write` (`create`, `update`, `delete`).
+  A delete is previewed first, then confirmed with its token.
 - Persona media and identity: `persona_media` (`get_card`, `render_prompt`), `persona_personality` (`get`,
   `history`), `persona_personality_write` (`set`, `propose`). The personality is who the persona is, as
   markdown sections: tone and content pillars to read before you write for it. `propose` turns a clear test
@@ -79,9 +79,6 @@
   one in the queue.
 - Tool configuration: `tool_config` (`get`), `tool_config_write` (`save`). The saved search tool and
   licensed stock sources; keys are stored encrypted and only presence and the last 4 are ever returned.
-- Pipeline: `pipeline_posts` (`queue`), `pipeline_posts_write` (`enqueue`, `claim`, `submit`). The agent
-  puts a payload on the persona pipeline, takes the next item at a node and hands the finished work back.
-  The graph and the queue are the persona's own pipeline.
 - Live: `live` (`get`), `live_write` (`create`, `end`, `pairing_code`). Go live on YouTube, Facebook
   and Rumble at once; create returns a session id and a pairing code for the local runner, never stream keys.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs`

@@ -12,7 +12,7 @@ export const PROMPT_KINDS = ['script', 'video', 'image', 'general'] as const;
 
 export type PromptKind = (typeof PROMPT_KINDS)[number];
 
-export const PromptKindSchema = z.enum(PROMPT_KINDS);
+const PromptKindSchema = z.enum(PROMPT_KINDS);
 
 export function legacyPromptKind(value: unknown): PromptKind {
   return typeof value === 'string' && (PROMPT_KINDS as readonly string[]).includes(value)
@@ -61,7 +61,7 @@ export const PromptSummarySchema = z.object({
   kind: PromptKindSchema.optional(),
 });
 
-export const PromptDetailSchema = PromptSummarySchema.extend({
+const PromptDetailSchema = PromptSummarySchema.extend({
   prompt: z.string(),
   body: z.string(),
   versionId: z.string().uuid(),
@@ -169,7 +169,7 @@ export const ListPromptVersionsResponseSchema = z.object({
   nextCursor: z.number().int().min(1).nullable(),
 });
 
-export const PromptVersionDetailSchema = z.object({
+const PromptVersionDetailSchema = z.object({
   versionId: z.string().uuid(),
   version: z.number().int().min(1),
   title: z.string(),

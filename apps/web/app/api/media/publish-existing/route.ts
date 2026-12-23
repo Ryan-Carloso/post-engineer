@@ -8,7 +8,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/persona-publish-scope';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';

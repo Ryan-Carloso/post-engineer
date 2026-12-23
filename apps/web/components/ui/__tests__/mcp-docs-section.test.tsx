@@ -83,7 +83,7 @@ describe('McpDocsSection', () => {
     expect(within(tools).getByText('Available tools').closest('summary')).not.toBeNull();
   });
 
-  it('renders the tools grid with the 26 tools and the actions of each', () => {
+  it('renders the tools grid with the 24 tools and the actions of each', () => {
     render(<McpDocsSection />);
 
     const grid = screen.getByTestId('mcp-tools-grid');
@@ -112,15 +112,13 @@ describe('McpDocsSection', () => {
       'experiments_write',
       'prompts',
       'prompts_write',
-      'pipeline_posts',
-      'pipeline_posts_write',
       'live',
       'live_write',
     ]);
     const ACTIONS: Record<string, string> = {
       publish_video: 'from_file · create_upload · complete_upload · publish_upload · publish_existing',
-      personas: 'list · get · get_pipeline',
-      personas_write: 'create · update · delete · set_pipeline',
+      personas: 'list · get',
+      personas_write: 'create · update · delete',
       persona_media: 'get_card · render_prompt',
       persona_personality: 'get · history',
       persona_personality_write: 'set · propose',
@@ -140,8 +138,6 @@ describe('McpDocsSection', () => {
       experiments_write: 'queue · next_variant · stop',
       prompts: 'list · get · versions · personas',
       prompts_write: 'create · update · delete · restore · link_personas',
-      pipeline_posts: 'queue',
-      pipeline_posts_write: 'enqueue · claim · submit',
       live: 'get',
       live_write: 'create · end · pairing_code',
     };
@@ -162,7 +158,6 @@ describe('McpDocsSection', () => {
       'apiKeys.toolDescScripts',
       'apiKeys.toolDescExperiments',
       'apiKeys.toolDescPrompts',
-      'apiKeys.toolDescPipelinePosts',
       'apiKeys.toolDescPersonasWrite',
       'apiKeys.toolDescPersonaPersonalityWrite',
       'apiKeys.toolDescPersonaMemoryWrite',
@@ -171,7 +166,6 @@ describe('McpDocsSection', () => {
       'apiKeys.toolDescSchedulesWrite',
       'apiKeys.toolDescScriptsWrite',
       'apiKeys.toolDescPromptsWrite',
-      'apiKeys.toolDescPipelinePostsWrite',
     ]) {
       expect(within(grid).getByText(descKey)).toBeInTheDocument();
     }

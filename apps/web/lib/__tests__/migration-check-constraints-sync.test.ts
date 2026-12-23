@@ -15,7 +15,6 @@ import { PROMPT_VISIBILITIES } from '@/lib/contracts/prompts';
 import { PROMPT_VERSION_SOURCES } from '@/lib/contracts/experiments';
 import { TOOL_CONFIG_SEARCH_TOOLS, TOOL_CONFIG_STOCK_SOURCES } from '@/lib/tool-config';
 import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
-import { PIPELINE_ITEM_STATUSES } from '@/lib/contracts/persona-pipeline';
 import { PRIVACY_STATUSES } from '@/lib/types';
 import { PERSONA_MEMORY_KINDS } from '@/lib/contracts/persona-memory';
 import { PERSONA_BIBLE_AUTHORS, PERSONA_BIBLE_LAYERS, PERSONA_BIBLE_PROPOSAL_DECIDERS, PERSONA_BIBLE_PROPOSAL_STATUSES } from '@/lib/contracts/persona-bible';
@@ -103,7 +102,6 @@ const EXPECTED: Record<string, readonly string[]> = {
   experiments_thumbnail_tag_check: THUMBNAIL_TAG_KEYS,
   experiment_assignments_arm_check: EXPERIMENT_ARMS,
   video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
-  persona_pipeline_items_status_check: PIPELINE_ITEM_STATUSES,
   social_accounts_provider_check: ACCOUNT_PROVIDERS,
   post_metrics_provider_check: SOCIAL_PROVIDERS,
   post_metrics_daily_provider_check: SOCIAL_PROVIDERS,

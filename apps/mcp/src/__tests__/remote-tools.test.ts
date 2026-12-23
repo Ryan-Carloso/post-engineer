@@ -55,7 +55,7 @@ describe('remote (http) tool surface', () => {
     const tools = await listTools('http');
     const names = tools.map((t) => t.name);
     for (const tool of ['personas', 'publish_video', 'schedules', 'posts']) expect(names).toContain(tool);
-    expect(actionsOf(tools, 'personas')).toEqual(['list', 'get', 'get_pipeline']);
+    expect(actionsOf(tools, 'personas')).toEqual(['list', 'get']);
     expect(actionsOf(tools, 'personas_write')).toEqual(expect.arrayContaining(['create', 'update']));
     expect(actionsOf(tools, 'publish_video')).toEqual(['create_upload', 'complete_upload', 'publish_upload', 'publish_existing']);
   });

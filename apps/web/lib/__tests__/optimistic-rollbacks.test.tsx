@@ -237,19 +237,4 @@ describe('list optimistic updates', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
-  it('pipeline save patches the graph immediately and restores when the server answers failure as a value', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: false }, false, 500));
-    const client = newClient();
-    const seeded = {
-      ok: true,
-      value: { version: 1, pipelineSlug: 'slug', graph: { nodes: [{ id: 'a' }], edges: [] }, counts: {} },
-    };
-    client.setQueryData(['persona-pipeline', 'p1'], seeded);
-    const { useSavePersonaPipelineMutation } = await import('@/lib/persona-pipeline-api');
-    const { result } = renderHook(() => useSavePersonaPipelineMutation('p1'), { wrapper: wrapper(client) });
-
-    result.current.mutate({ nodes: [], edges: [] } as never);
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(client.getQueryData(['persona-pipeline', 'p1'])).toEqual(seeded);
-  });
 });

@@ -264,39 +264,6 @@ html {
   color-scheme: dark;
 }
 
-[data-app-shell="pipeline"] {
-  color-scheme: dark;
-  --background: #070914;
-  --foreground: #e6edf5;
-  --card: #0a0e1a;
-  --card-foreground: #e6edf5;
-  --popover: #0c1122;
-  --popover-foreground: #e6edf5;
-  --secondary: #0f1728;
-  --secondary-foreground: #e6edf5;
-  --muted: #131b2e;
-  --muted-foreground: #9fb0c3;
-  --border: #22304d;
-  --input: #22304d;
-  --ink: #f1f5f9;
-  --ink-soft: #cbd5e1;
-  --muted-text: #93a2b9;
-  --faint: #7d8ba3;
-  --hairline: #161e30;
-  --line: #22304d;
-  --surface: #070914;
-  --sunken: #0c1122;
-  --brand-soft: #351a24;
-  --success-soft: #12301f;
-  --warning-soft: #3a2d0a;
-  --info-soft: #14284a;
-  --destructive-soft: #3b1a17;
-}
-
-body:has([data-app-shell="pipeline"]) [data-whatsapp-float] {
-  display: none;
-}
-
 body {
   background: var(--background);
   color: var(--foreground);

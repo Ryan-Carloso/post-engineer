@@ -10,7 +10,6 @@ function values(overrides: Partial<ParsedPersonaForm['values']> = {}): ParsedPer
     aiLabel: null,
     identityCard: null,
     publishingAccounts: emptyPersonaDefaultAccounts(),
-    pipelineTemplate: 'default',
     ...overrides,
   };
 }

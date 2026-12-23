@@ -8,7 +8,6 @@ import { requireApiKey } from './require-api-key.js';
 import { registerAccountTools } from './intent-accounts.js';
 import { registerContentTools } from './intent-content.js';
 import { registerExperimentTools } from './intent-experiments.js';
-import { registerPipelineTools } from './intent-pipeline.js';
 import { registerLibraryTools } from './intent-library.js';
 import { registerScriptTools } from './intent-scripts.js';
 import { registerPersonaMediaTools, registerPersonaTools } from './intent-personas.js';
@@ -113,7 +112,6 @@ export function createPostEngineerMcpServer(
   registerScriptTools(server, apiClient);
   registerContentTools(server, apiClient, remote);
   registerExperimentTools(server, apiClient);
-  registerPipelineTools(server, apiClient);
 
   return server;
 }

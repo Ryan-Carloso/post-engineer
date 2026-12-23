@@ -48,10 +48,7 @@ it in December 2026. Prices and features change, so check
 
 - **Personas** — one brand or character and its publishing accounts, with an optional identity card for your image prompts.
 - **Persona bible** — tone, values and what to avoid, so every script sounds like the same character.
-- **Video pipelines** — bot roles (ideas, script, generate, edit, schedule) with a queue per step. Your bots make the media.
 - **Metrics and experiments** — views, engagement, YouTube retention and prompt A/B tests per account.
-
-**Pipelines** — every persona is born with a pipeline (`default`). Agents work each step with `pipeline_posts_write` (`claim`, then `submit` with the claim token); `pipeline_posts (action: queue)` shows what waits.
 
 > **Instagram, Threads and Facebook** are not self-serve: Meta has not approved this site for production yet. Ask us on [WhatsApp](https://wa.me/351962248268) and we enable it manually.
 - **Scheduling & publishing** — now or later, with status and retry per account.

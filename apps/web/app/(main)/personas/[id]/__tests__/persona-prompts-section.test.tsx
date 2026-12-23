@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { enDictionary } from '@/lib/i18n';
-import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
 import PersonaPromptsSection from '../persona-prompts-section';
 
 vi.mock('next/link', () => ({
@@ -63,21 +62,6 @@ const COMMUNITY_PROMPT = {
   kind: 'video',
 } as const;
 
-function pipelineBody() {
-  const graph = defaultPersonaPipelineGraph();
-  return {
-    success: true,
-    pipeline: 'default',
-    name: 'Default pipeline',
-    isDefault: true,
-    version: 1,
-    nodes: graph.nodes,
-    edges: graph.edges,
-    counts: {},
-    queue: { ready: 0, claimed: 0, oldestReadyAt: null },
-  };
-}
-
 function renderSection() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -92,7 +76,7 @@ afterEach(() => {
 });
 
 describe('PersonaPromptsSection', () => {
-  it('lists linked prompts with pipeline suggestions and other own prompts, hiding community prompts', async () => {
+  it('lists linked prompts with other own prompts, hiding community prompts', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -103,7 +87,6 @@ describe('PersonaPromptsSection', () => {
         if (path === '/api/prompts') {
           return Response.json({ success: true, prompts: [VIDEO_PROMPT, IMAGE_PROMPT, SCRIPT_PROMPT, COMMUNITY_PROMPT] });
         }
-        if (path.startsWith('/api/persona/pipeline')) return Response.json(pipelineBody());
         throw new Error(`unexpected fetch ${path}`);
       }),
     );
@@ -112,12 +95,6 @@ describe('PersonaPromptsSection', () => {
     const videoCard = await screen.findByTestId('persona-prompt-linked-video-prompt');
     expect(videoCard).toHaveTextContent('Video prompt');
     expect(screen.getByTestId('persona-prompt-kind-video-prompt')).toHaveTextContent('Video');
-    expect(screen.getByTestId('persona-prompt-pipeline-video-prompt')).toHaveTextContent(
-      'Suggested on steps: Video generation, Edit',
-    );
-    expect(screen.getByTestId('persona-prompt-pipeline-image-prompt')).toHaveTextContent(
-      'No current pipeline step matches this kind.',
-    );
     expect(screen.getByTestId('persona-prompt-other-script-prompt')).toBeInTheDocument();
     expect(screen.queryByTestId('persona-prompt-other-community-prompt')).not.toBeInTheDocument();
     expect(screen.getByTestId('persona-prompts-library-link')).toHaveAttribute('href', '/prompts');
@@ -136,7 +113,6 @@ describe('PersonaPromptsSection', () => {
         if (path === '/api/prompts') {
           return Response.json({ success: true, prompts: [COMMUNITY_PROMPT] });
         }
-        if (path.startsWith('/api/persona/pipeline')) return Response.json(pipelineBody());
         throw new Error(`unexpected fetch ${path}`);
       }),
     );
@@ -170,7 +146,6 @@ describe('PersonaPromptsSection', () => {
         if (path === '/api/prompts') {
           return Response.json({ success: true, prompts: [VIDEO_PROMPT, SCRIPT_PROMPT] });
         }
-        if (path.startsWith('/api/persona/pipeline')) return Response.json(pipelineBody());
         if (path.startsWith('/api/prompts/') && path.endsWith('/personas')) {
           const slug = decodeURIComponent(path.slice('/api/prompts/'.length, -'/personas'.length));
           if (init?.method === 'PUT') {
@@ -208,7 +183,6 @@ describe('PersonaPromptsSection', () => {
           if (fail) return Response.json({ success: false }, { status: 500 });
           return Response.json({ success: true, prompts: [] });
         }
-        if (path.startsWith('/api/persona/pipeline')) return Response.json(pipelineBody());
         throw new Error(`unexpected fetch ${path}`);
       }),
     );
@@ -241,7 +215,6 @@ describe('PersonaPromptsSection', () => {
         if (path === '/api/prompts') {
           return Response.json({ success: true, prompts: [VIDEO_PROMPT, SCRIPT_PROMPT] });
         }
-        if (path.startsWith('/api/persona/pipeline')) return Response.json(pipelineBody());
         if (path.startsWith('/api/prompts/') && path.endsWith('/personas')) {
           const slug = decodeURIComponent(path.slice('/api/prompts/'.length, -'/personas'.length));
           if (init?.method === 'PUT') return Response.json({ success: false }, { status: 500 });

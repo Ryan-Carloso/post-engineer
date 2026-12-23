@@ -1,17 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
-import type { PipelineAuth } from '@/lib/pipeline-caller';
-import { pipelineCaller } from '@/lib/pipeline-caller';
+import type { PublishScopeAuth } from '@/lib/publish-scope-auth';
+import { publishScopeCaller } from '@/lib/publish-scope-auth';
 import type { SocialProvider } from '@/lib/providers/registry';
 
-export type LegacyPublishGate =
+export type PublishScopeGate =
   | { ok: true }
   | { ok: false; failure: { status: 400 | 403 | 404 | 500; error: string; code?: string; personaId?: string; field?: string } };
 
-export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string | null): LegacyPublishGate {
+export function resolvePublishScopeGate(auth: PublishScopeAuth, personaId?: string | null): PublishScopeGate {
   if (auth.isApiKey !== true) return { ok: true };
-  const caller = pipelineCaller(auth);
+  const caller = publishScopeCaller(auth);
   if (!caller.ok) {
     const status = caller.failure.status === 403 ? 403 : 500;
     return { ok: false, failure: { status, error: caller.failure.error } };
@@ -43,11 +43,11 @@ export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string 
 
 export async function resolveDirectPublishGate(
   supabase: SupabaseClient,
-  auth: PipelineAuth,
+  auth: PublishScopeAuth,
   provider: SocialProvider,
   accountIds: readonly string[],
-): Promise<LegacyPublishGate> {
-  const gate = resolveLegacyPublishGate(auth);
+): Promise<PublishScopeGate> {
+  const gate = resolvePublishScopeGate(auth);
   if (!gate.ok || auth.isApiKey !== true) return gate;
   if (auth.personaIds === null || auth.personaIds === undefined) return gate;
   if (auth.personaIds.length === 0) {
@@ -111,12 +111,12 @@ export async function resolveDirectPublishGate(
 
 export async function resolvePublishExistingGate(
   supabase: SupabaseClient,
-  auth: PipelineAuth,
+  auth: PublishScopeAuth,
   personaId: string | null,
   providers: readonly SocialProvider[],
   accounts: Record<string, string[] | undefined> | undefined,
-): Promise<LegacyPublishGate> {
-  const gate = resolveLegacyPublishGate(auth, personaId);
+): Promise<PublishScopeGate> {
+  const gate = resolvePublishScopeGate(auth, personaId);
   if (!gate.ok) return gate;
   for (const provider of providers) {
     const accountIds = accounts === undefined ? undefined : accounts[provider];
@@ -132,7 +132,7 @@ export async function resolvePublishExistingGate(
 }
 
 export function gateFailureExtra(
-  failure: Extract<LegacyPublishGate, { ok: false }>['failure'],
+  failure: Extract<PublishScopeGate, { ok: false }>['failure'],
 ): { code?: string; personaId?: string } {
   const extra: { code?: string; personaId?: string } = {};
   if (failure.code !== undefined) extra.code = failure.code;
@@ -146,7 +146,7 @@ export async function validateDirectPersonaBinding(
   personaId: string,
   provider: SocialProvider,
   accountIds: readonly string[],
-): Promise<Extract<LegacyPublishGate, { ok: false }> | null> {
+): Promise<Extract<PublishScopeGate, { ok: false }> | null> {
   let bound;
   try {
     bound = await getPersonaDefaultAccounts(supabase, personaId, userId);

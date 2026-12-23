@@ -5,7 +5,7 @@ const EMPTY_ACCOUNTS = {
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [],
   wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [],
 };
-const STEPS = ['pipeline', 'prompts', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados'] as const;
+const STEPS = ['prompts', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados'] as const;
 
 function mockKit(): void {
   cy.intercept('GET', '/api/persona/list', {
@@ -26,7 +26,6 @@ function mockKit(): void {
   cy.intercept('GET', '/api/persona/identity-card*', { statusCode: 200, body: { success: true, identityCard: null } });
   cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: { version: 1, summary: 'Coach de corrida' }, bibleUpdatedAt: '2026-12-01T10:00:00.000Z' } });
   cy.intercept('GET', '/api/persona/memory*', { statusCode: 200, body: { success: true, memories: [], total: 0 } });
-  cy.intercept('GET', '/api/persona/pipeline*', { statusCode: 404, body: { success: false } });
   cy.intercept('GET', '/api/prompts*', { statusCode: 200, body: { success: true, prompts: [] } });
 }
 

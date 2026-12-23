@@ -293,6 +293,15 @@ describe('OnboardingWizard first visit', () => {
     });
     expect(window.localStorage.getItem(ONBOARDING_WIZARD_SEEN_KEY)).toBe('1');
   });
+
+  it('closes the wizard from the Connect my agent link on the agent step', async () => {
+    const user = userEvent.setup();
+    openAtStep(4);
+    renderWizard();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('link', { name: 'Connect my agent' }));
+    await waitFor(() => expect(useOnboardingWizardStore.getState().isOpen).toBe(false));
+  });
 });
 
 const BLUESKY_ACCOUNT = {
