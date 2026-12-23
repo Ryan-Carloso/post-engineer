@@ -669,14 +669,14 @@
                     "notNull": false
                 },
                 {
-                    "name": "prompt_ref",
-                    "type": "text",
+                    "name": "age_seconds",
+                    "type": "bigint",
                     "default": null,
                     "notNull": false
                 },
                 {
-                    "name": "age_seconds",
-                    "type": "bigint",
+                    "name": "prompt_ref",
+                    "type": "text",
                     "default": null,
                     "notNull": false
                 }
@@ -1147,12 +1147,6 @@
                     "notNull": false
                 },
                 {
-                    "name": "prompt_ref",
-                    "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
                     "name": "title",
                     "type": "text",
                     "default": null,
@@ -1221,6 +1215,12 @@
                 {
                     "name": "sources_verified_at",
                     "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "prompt_ref",
+                    "type": "text",
                     "default": null,
                     "notNull": false
                 }
@@ -1643,12 +1643,6 @@
                     "notNull": false
                 },
                 {
-                    "name": "prompt_ref",
-                    "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
                     "name": "first_comment",
                     "type": "text",
                     "default": null,
@@ -1737,6 +1731,12 @@
                     "type": "text",
                     "default": "'native'::text",
                     "notNull": true
+                },
+                {
+                    "name": "prompt_ref",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {

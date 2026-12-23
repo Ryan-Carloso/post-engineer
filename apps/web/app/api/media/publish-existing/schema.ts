@@ -95,7 +95,7 @@ export interface PublishExistingRequest {
   caption: string | undefined;
   firstComment: string | null;
   promptVersionId: string | undefined;
-  promptRef?: string | undefined;
+  promptRef?: string;
   thumbnailUploadId: string | undefined;
   scriptId?: string | undefined;
   experimentAssignmentId?: string;

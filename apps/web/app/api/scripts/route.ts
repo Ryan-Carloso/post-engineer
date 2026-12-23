@@ -7,6 +7,7 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { checkPromptVersion } from '@/lib/prompt-version-check';
+import type { PromptKeyAuth } from '@/lib/prompt-key-access';
 import { checkOfficialPromptRef, legacyPromptVersionId } from '@/lib/prompt-ref-check';
 import {
   CreateVideoScriptBodySchema,
@@ -81,13 +82,47 @@ async function getHandler(request: Request): Promise<NextResponse> {
   return NextResponse.json({ success: true, scripts, truncated: rows.length > VIDEO_SCRIPT_LIST_LIMIT });
 }
 
-function promptConflict(body: { promptVersionId?: string; promptRef?: string }): NextResponse | null {
-  if (body.promptVersionId === undefined || body.promptRef === undefined) return null;
-  return apiErrorResponse(400, 'Pass promptVersionId or promptRef, not both.', {
-    route: POST_ROUTE,
-    code: ERROR_CODES.VALIDATION_FAILED,
-    field: 'promptRef',
+async function promptAttributionError(
+  supabase: ReturnType<typeof createSupabaseServiceClient>,
+  caller: { userId: string; keyAuth: PromptKeyAuth },
+  input: { promptVersionId?: string; promptRef?: string },
+): Promise<NextResponse | null> {
+  if (input.promptVersionId !== undefined && input.promptRef !== undefined) {
+    return apiErrorResponse(400, 'Pass promptVersionId or promptRef, not both.', {
+      route: POST_ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'promptRef',
+    });
+  }
+  if (input.promptRef !== undefined) {
+    const problem = checkOfficialPromptRef(input.promptRef);
+    if (problem !== null) {
+      return apiErrorResponse(400, problem.message, {
+        route: POST_ROUTE,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'promptRef',
+      });
+    }
+  }
+  const versionId = input.promptVersionId ?? legacyPromptVersionId(input.promptRef) ?? undefined;
+  if (versionId === undefined) return null;
+  const field = input.promptVersionId === undefined ? 'promptRef' : 'promptVersionId';
+  const version = await checkPromptVersion(supabase, {
+    versionId,
+    userId: caller.userId,
+    auth: caller.keyAuth,
   });
+  if (version === 'error') {
+    return apiErrorResponse(500, 'Failed to process the script.', { route: POST_ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
+  }
+  if (version === 'not_found') {
+    return apiErrorResponse(404, `Unknown ${field}: pass the versionId returned with a prompt you can read.`, {
+      route: POST_ROUTE,
+      code: ERROR_CODES.PROMPT_NOT_FOUND,
+      field,
+    });
+  }
+  return null;
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -111,38 +146,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return apiErrorResponse(404, 'Persona not found.', { route: POST_ROUTE, code: ERROR_CODES.PERSONA_NOT_FOUND, field: 'personaId' });
   }
 
-  const conflict = promptConflict(input);
-  if (conflict !== null) return conflict;
-  if (input.promptRef !== undefined) {
-    const problem = checkOfficialPromptRef(input.promptRef);
-    if (problem !== null) {
-      return apiErrorResponse(400, problem.message, {
-        route: POST_ROUTE,
-        code: ERROR_CODES.VALIDATION_FAILED,
-        field: 'promptRef',
-      });
-    }
-  }
-  const refVersionId = legacyPromptVersionId(input.promptRef);
-  const versionId = input.promptVersionId ?? refVersionId ?? undefined;
-  if (versionId !== undefined) {
-    const field = input.promptVersionId === undefined ? 'promptRef' : 'promptVersionId';
-    const version = await checkPromptVersion(supabase, {
-      versionId,
-      userId: caller.userId,
-      auth: caller.keyAuth,
-    });
-    if (version === 'error') {
-      return apiErrorResponse(500, 'Failed to process the script.', { route: POST_ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
-    }
-    if (version === 'not_found') {
-      return apiErrorResponse(404, `Unknown ${field}: pass the versionId returned with a prompt you can read.`, {
-        route: POST_ROUTE,
-        code: ERROR_CODES.PROMPT_NOT_FOUND,
-        field,
-      });
-    }
-  }
+  const promptFailure = await promptAttributionError(supabase, caller, input);
+  if (promptFailure !== null) return promptFailure;
 
   const sourcesCheck = await verifySources(input.sources);
   if (!sourcesCheck.ok) {

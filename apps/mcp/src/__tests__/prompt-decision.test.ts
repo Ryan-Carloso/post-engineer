@@ -158,7 +158,7 @@ describe('publish_existing prompt decision', () => {
   it('rejects promptRef with noPrompt', async () => {
     const result = await handlePublishExisting(publishClient(), publishArgs({ promptRef: PROMPT_REF, noPrompt: true }));
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('both a prompt attribution and noPrompt were given');
+    expect(textOf(result)).toContain('Pass noPrompt or a prompt reference, not both');
   });
 
   it('rejects promptVersionId and promptRef together', async () => {

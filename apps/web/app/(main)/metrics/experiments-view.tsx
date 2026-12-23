@@ -121,29 +121,45 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
           ))}
         </>
       )}
-      {testsQuery.data !== undefined && testsQuery.data.length > 0 && (
+      {(testsQuery.isLoading || testsQuery.isError || (testsQuery.data !== undefined && testsQuery.data.length > 0)) && (
         <Card as="section" padding="lg" className="flex flex-col gap-3" data-testid="experiment-tests">
           <h2 className="text-sm font-semibold text-ink">{t('experiments.abTestsTitle')}</h2>
-          <ul className="flex flex-col divide-y divide-hairline">
-            {testsQuery.data.map((test) => (
-              <li key={test.id} className="flex flex-wrap items-start justify-between gap-2 py-3" data-testid={`experiment-test-${test.id}`}>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink">
-                    {`${test.variable} · ${test.variantA.name} vs ${test.variantB.name}`}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-text">{test.hypothesis}</p>
-                  <p className="mt-1 text-xs text-muted-text">
-                    {`${test.status} · ${test.targetPerVariant} ${t('experiments.abTestsPerVariant')}`}
-                  </p>
-                </div>
-                {test.result !== null && (
-                  <Badge variant={test.result.label === 'clear' ? 'success' : test.result.label === 'indicative' ? 'warning' : 'muted'}>
-                    {t(LABEL_KEYS[test.result.label])}
-                  </Badge>
-                )}
-              </li>
-            ))}
-          </ul>
+          {testsQuery.isLoading && <p className="text-xs text-muted-text">{t('experiments.abTestsLoading')}</p>}
+          {testsQuery.isError && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-destructive">{t('experiments.abTestsLoadError')}</p>
+              <button
+                type="button"
+                onClick={() => { void testsQuery.refetch(); }}
+                disabled={testsQuery.isFetching}
+                className="rounded-xl border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
+              >
+                {t('experiments.retry')}
+              </button>
+            </div>
+          )}
+          {testsQuery.data !== undefined && testsQuery.data.length > 0 && (
+            <ul className="flex flex-col divide-y divide-hairline">
+              {testsQuery.data.map((test) => (
+                <li key={test.id} className="flex flex-wrap items-start justify-between gap-2 py-3" data-testid={`experiment-test-${test.id}`}>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">
+                      {`${test.variable} · ${test.variantA.name} vs ${test.variantB.name}`}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-text">{test.hypothesis}</p>
+                    <p className="mt-1 text-xs text-muted-text">
+                      {`${test.status} · ${test.targetPerVariant} ${t('experiments.abTestsPerVariant')}`}
+                    </p>
+                  </div>
+                  {test.result !== null && (
+                    <Badge variant={test.result.label === 'clear' ? 'success' : test.result.label === 'indicative' ? 'warning' : 'muted'}>
+                      {t(LABEL_KEYS[test.result.label])}
+                    </Badge>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       )}
     </div>
@@ -174,7 +190,7 @@ function AccountCard({ account, accountLabel, formatNumber }: {
       </header>
       <ul className="flex flex-col divide-y divide-hairline">
         {account.prompts.map((prompt) => (
-          <PromptRow key={prompt.versionId ?? 'none'} prompt={prompt} baselineViews={account.baselineViews} formatNumber={formatNumber} />
+          <PromptRow key={prompt.versionId ?? prompt.hash ?? prompt.slug ?? 'none'} prompt={prompt} baselineViews={account.baselineViews} formatNumber={formatNumber} />
         ))}
       </ul>
     </Card>

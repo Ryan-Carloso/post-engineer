@@ -59,6 +59,17 @@ describe('skill directory hashing', () => {
     expect(changed.hash).not.toBe(withScript.hash);
   });
 
+  it('hashes a skill directory the same way however the path is spelled', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pe-skill-path-'));
+    writeFileSync(join(dir, 'SKILL.md'), '---\nname: path-skill\ndescription: local\n---\n\nBody\n');
+    const plain = readLocalSkillFile(join(dir, 'SKILL.md'));
+    const dotted = readLocalSkillFile(`${dir}/./SKILL.md`);
+    const name = dir.split('/').pop() ?? '';
+    const viaParent = readLocalSkillFile(`${dir}/../${name}/SKILL.md`);
+    expect(dotted.hash).toBe(plain.hash);
+    expect(viaParent.hash).toBe(plain.hash);
+  });
+
   it('rejects slugs with consecutive or trailing hyphens', () => {
     expect(() => parseSkillMarkdown('---\nname: bad--slug\n---\n\nBody\n', 'bad--slug')).toThrow();
     expect(() => parseSkillMarkdown('---\nname: bad-\n---\n\nBody\n', 'bad-')).toThrow();
@@ -165,6 +176,24 @@ describe('skills install CLI', () => {
     const forced = await exportLegacySkills({ dir, force: true, apiKey: 'pe_live_x' });
     expect(forced.updated).toEqual(['my-own']);
     expect(readFileSync(file, 'utf8')).not.toContain('local change');
+  });
+
+  it('refuses to export a prompt whose slug cannot be a skill directory', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pe-official-export-bad-'));
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/prompts') {
+        return new Response(JSON.stringify({
+          success: true,
+          prompts: [{ slug: '../escape', title: 'Bad', source: 'own', visibility: 'private', verified: false }],
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        success: true,
+        prompt: { slug: '../escape', title: 'Bad', source: 'own', visibility: 'private', verified: false, prompt: 'x', body: 'x', versionId: '44444444-4444-4444-8444-444444444444', version: 1 },
+      }), { status: 200 });
+    });
+    await expect(exportLegacySkills({ dir, force: false, apiKey: 'pe_live_x' })).rejects.toThrow('cannot be exported as a skill directory');
   });
 
   it('parses list and export commands and requires an API key for export', () => {

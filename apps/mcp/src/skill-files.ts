@@ -52,11 +52,12 @@ function listSkillFiles(dir: string): string[] {
 export function skillDirectoryHash(dir: string, skillFile = join(dir, 'SKILL.md')): string {
   const hash = createHash('sha256');
   hash.update('post-engineer-skill-v1\0');
-  const files = listSkillFiles(dir);
-  if (!files.includes(skillFile)) files.push(skillFile);
-  const sorted = [...new Set(files)].sort((a, b) => relative(dir, a).localeCompare(relative(dir, b)));
-  for (const full of sorted) {
-    const rel = relative(dir, full).split(sep).join('/');
+  const byRelativePath = new Map<string, string>();
+  for (const full of [...listSkillFiles(dir), skillFile]) {
+    byRelativePath.set(relative(dir, full).split(sep).join('/'), full);
+  }
+  const sorted = [...byRelativePath.entries()].sort(([left], [right]) => left.localeCompare(right));
+  for (const [rel, full] of sorted) {
     const raw = readFileSync(full);
     const bytes = rel === 'SKILL.md' ? Buffer.from(normalizeSkillText(raw.toString('utf8')), 'utf8') : raw;
     hash.update(rel);
@@ -89,10 +90,14 @@ function splitFrontmatter(text: string): { frontmatter: string; body: string } {
 }
 
 function frontmatterValue(frontmatter: string, key: string): string | null {
-  const match = frontmatter.match(new RegExp(`^[ \\t]*${key}:[ \\t]*(.+)$`, 'm'));
-  if (match === null) return null;
-  const value = match[1];
-  return value === undefined ? null : value.trim().replace(/^["']|["']$/g, '');
+  for (const line of frontmatter.split('\n')) {
+    const trimmed = line.trimStart();
+    if (!trimmed.startsWith(`${key}:`)) continue;
+    const raw = trimmed.slice(key.length + 1).trim();
+    const unmatched = raw.length >= 2 && ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'")));
+    return unmatched ? raw.slice(1, -1) : raw;
+  }
+  return null;
 }
 
 function validSlug(value: string): string | null {
@@ -109,8 +114,23 @@ function slugFromMarkdown(frontmatter: string, fallback: string): string {
     }
     return fromName;
   }
-  const compact = fallback.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const fromFallback = validSlug(compact.slice(0, 64).replace(/-+$/g, ''));
+  const chars: string[] = [];
+  let lastWasHyphen = true;
+  for (const char of fallback.trim().toLowerCase()) {
+    const isAlphanumeric = (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9');
+    if (isAlphanumeric) {
+      chars.push(char);
+      lastWasHyphen = false;
+    } else if (!lastWasHyphen) {
+      chars.push('-');
+      lastWasHyphen = true;
+    }
+  }
+  let fallbackSlug = chars.join('');
+  while (fallbackSlug.endsWith('-')) fallbackSlug = fallbackSlug.slice(0, -1);
+  fallbackSlug = fallbackSlug.slice(0, 64);
+  while (fallbackSlug.endsWith('-')) fallbackSlug = fallbackSlug.slice(0, -1);
+  const fromFallback = validSlug(fallbackSlug);
   if (fromFallback === null) throw new Error('a SKILL.md needs a valid name in its frontmatter or a valid parent directory slug.');
   return fromFallback;
 }

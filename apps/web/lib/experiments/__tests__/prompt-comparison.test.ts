@@ -21,8 +21,8 @@ const D = '44444444-4444-4444-8444-444444444444';
 const E = '55555555-5555-4555-8555-555555555555';
 
 const VERSIONS: PromptVersionFacts[] = [
-  { versionId: A, slug: 'calm-hook', title: 'Calm hook', version: 2, source: 'user' },
-  { versionId: B, slug: 'story-first-reels', title: 'Story first', version: 1, source: 'official' },
+  { versionId: A, slug: 'calm-hook', title: 'Calm hook', version: 2, hash: null, source: 'user' },
+  { versionId: B, slug: 'story-first-reels', title: 'Story first', version: 1, hash: null, source: 'official' },
 ];
 
 function videos(promptVersionId: string | null, views: number[], accountId = 'yt-1', provider = 'youtube'): ComparedVideo[] {

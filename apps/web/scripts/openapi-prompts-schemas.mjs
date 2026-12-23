@@ -5,6 +5,7 @@ export function promptOperationSchemas({ success, object, str }) {
       slug: { type: 'string', nullable: true },
       title: { type: 'string', nullable: true },
       version: { type: 'integer', nullable: true },
+      hash: { type: 'string', nullable: true, description: 'SHA-256 of the skill directory for content-addressed official/local promptRefs; null for legacy prompt versions and the no-prompt group.' },
       source: { type: 'string', enum: ['official', 'user'], nullable: true },
       videos: { type: 'integer' },
       views: {
@@ -27,7 +28,7 @@ export function promptOperationSchemas({ success, object, str }) {
         required: ['failed', 'attempted'],
       },
     },
-    ['versionId', 'slug', 'title', 'version', 'source', 'videos', 'views', 'medianViews', 'lift', 'pValue', 'label', 'direction', 'publishFailures'],
+    ['versionId', 'slug', 'title', 'version', 'hash', 'source', 'videos', 'views', 'medianViews', 'lift', 'pValue', 'label', 'direction', 'publishFailures'],
   );
   const accountResult = object(
     {

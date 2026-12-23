@@ -190,6 +190,35 @@ describe('ExperimentsView', () => {
   });
 
 
+  it('shows the short prompt hash for content-addressed refs', () => {
+    queryReturns({
+      data: comparison({
+        accounts: [{
+          provider: 'youtube',
+          accountId: 'yt-1',
+          videos: 1,
+          baselineViews: null,
+          prompts: [prompt({ versionId: 'local:calm-hook@sha256:abcdef12', slug: 'calm-hook', hash: 'abcdef12' + '0'.repeat(56), version: null })],
+        }],
+      }),
+    });
+    render(<ExperimentsView personaId="p-1" />);
+    expect(screen.getByText('#abcdef12')).toBeInTheDocument();
+  });
+
+  it('shows the A/B tests loading and error states and retries the query', () => {
+    queryReturns({ data: comparison() });
+    const refetch = vi.fn();
+    vi.mocked(useExperimentTestsQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, isFetching: false, refetch } as never);
+    const { rerender } = render(<ExperimentsView personaId="p-1" />);
+    expect(within(screen.getByTestId('experiment-tests')).getByText('experiments.abTestsLoading')).toBeInTheDocument();
+    vi.mocked(useExperimentTestsQuery).mockReturnValue({ data: undefined, isLoading: false, isError: true, isFetching: false, refetch } as never);
+    rerender(<ExperimentsView personaId="p-1" />);
+    expect(within(screen.getByTestId('experiment-tests')).getByText('experiments.abTestsLoadError')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('experiments.retry'));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
   it('plots each video, draws the median only from five videos, and warns when the sample is short of ten', () => {
     queryReturns({
       data: comparison({

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,16 +54,21 @@ function frontmatterValue(text, key) {
   const normalize = normalized(text);
   const end = normalize.indexOf('\n---', 4);
   const frontmatter = normalize.slice(4, end);
-  const match = frontmatter.match(new RegExp(`^[ \\t]*${key}:[ \\t]*(.+)$`, 'm'));
-  return match === null ? null : (match[1] ?? '').trim();
+  for (const line of frontmatter.split('\n')) {
+    const trimmed = line.trimStart();
+    if (!trimmed.startsWith(`${key}:`)) continue;
+    return trimmed.slice(key.length + 1).trim();
+  }
+  return null;
 }
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+const records = [];
 let drifted = false;
 for (const entry of manifest.skills) {
   const filePath = join(skillsDir, entry.file);
   const skillDir = dirname(filePath);
-  const content = readFileSync(filePath, 'utf8');
+  const content = normalized(readFileSync(filePath, 'utf8'));
   const hash = skillDirectoryHash(skillDir);
   if (entry.hash !== hash) {
     if (check) {
@@ -78,31 +83,46 @@ for (const entry of manifest.skills) {
     console.error(`${entry.file}: manifest slug differs from frontmatter name`);
     drifted = true;
   }
+  records.push({
+    slug: entry.slug,
+    name: entry.name,
+    description: entry.description,
+    version: entry.version,
+    file: entry.file,
+    hash: entry.hash,
+    markdown: content,
+  });
 }
 if (drifted && !check) writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
 const registry = `export interface OfficialSkillRecord {
   slug: string;
-  hash: string;
+  name: string;
+  description: string;
   version: number;
+  file: string;
+  hash: string;
+  markdown: string;
 }
 
-export const OFFICIAL_SKILLS: readonly OfficialSkillRecord[] = ${JSON.stringify(
-  manifest.skills.map((entry) => ({ slug: entry.slug, hash: entry.hash, version: entry.version })),
-  null,
-  2,
-)};
+export const OFFICIAL_SKILLS: readonly OfficialSkillRecord[] = ${JSON.stringify(records, null, 2)};
 
 export function findOfficialSkill(slug: string): OfficialSkillRecord | undefined {
   return OFFICIAL_SKILLS.find((skill) => skill.slug === slug);
 }
 `;
-const currentRegistry = readFileSync(sharedRegistryPath, 'utf8');
+let currentRegistry = null;
+try {
+  currentRegistry = readFileSync(sharedRegistryPath, 'utf8');
+} catch {
+  currentRegistry = null;
+}
 if (currentRegistry !== registry) {
   if (check) {
     console.error('shared/contracts/official-skills.ts is stale');
     drifted = true;
   } else {
+    mkdirSync(dirname(sharedRegistryPath), { recursive: true });
     writeFileSync(sharedRegistryPath, registry);
     drifted = true;
   }

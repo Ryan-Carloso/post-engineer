@@ -123,7 +123,7 @@ async function readFailureMap(
     .eq('user_id', query.userId)
     .gte('slot_at', period.start)
     .lte('slot_at', period.end)
-    .not('prompt_ref', 'is', null)
+    .or('prompt_ref.not.is.null,prompt_version_id.not.is.null')
     .order('slot_at', { ascending: false })
     .order('id', { ascending: true });
   if (schedules !== null) posts = posts.in('schedule_id', [...schedules.keys()]);

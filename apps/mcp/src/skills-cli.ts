@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { GetPromptResponseSchema, ListPromptsResponseSchema } from './contracts/prompts.js';
+import { PROMPT_REF_SLUG_PATTERN } from './contracts/prompt-ref.js';
 import { resolveBaseUrl } from './client-base-url.js';
 import { officialSkills, type OfficialSkill } from './official-skills.js';
 import { readLocalSkillFile } from './skill-files.js';
@@ -183,23 +184,27 @@ export async function exportLegacySkills(options: ExportOptions): Promise<Skills
     const detailRaw = await fetchApiJson(`${baseUrl}/api/prompts/${encodeURIComponent(summary.slug)}`, options.apiKey);
     const detail = GetPromptResponseSchema.safeParse(detailRaw);
     if (!detail.success) throw new Error(`GET /api/prompts/${summary.slug} returned an unexpected shape.`);
-    const markdown = legacySkillMarkdown(detail.data.prompt.slug, detail.data.prompt.title, detail.data.prompt.prompt || detail.data.prompt.body);
-    const target = skillTarget(targetDir, detail.data.prompt.slug);
+    const slug = detail.data.prompt.slug;
+    if (slug.length > 64 || !PROMPT_REF_SLUG_PATTERN.test(slug)) {
+      throw new Error(`prompt ${slug} has a slug that cannot be exported as a skill directory.`);
+    }
+    const markdown = legacySkillMarkdown(slug, detail.data.prompt.title, detail.data.prompt.prompt || detail.data.prompt.body);
+    const target = skillTarget(targetDir, slug);
     if (!existsSync(target)) {
       writeFileAtomic(target, markdown);
-      report.exported.push(detail.data.prompt.slug);
+      report.exported.push(slug);
       continue;
     }
     if (readFileSync(target, 'utf8') === markdown) {
-      report.unchanged.push(detail.data.prompt.slug);
+      report.unchanged.push(slug);
       continue;
     }
     if (!options.force) {
-      report.conflicts.push(detail.data.prompt.slug);
+      report.conflicts.push(slug);
       continue;
     }
     writeFileAtomic(target, markdown);
-    report.updated.push(detail.data.prompt.slug);
+    report.updated.push(slug);
   }
   return report;
 }

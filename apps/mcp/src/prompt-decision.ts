@@ -4,19 +4,19 @@ import { parsePromptRef } from './contracts/prompt-ref.js';
 
 export type McpTransportKind = 'stdio' | 'http';
 
-export interface PromptDecision {
+export type PromptDecision = {
   promptVersionId?: string | undefined;
   promptRef?: string | undefined;
   noPrompt?: boolean | undefined;
   mode?: 'asap' | 'scheduled' | undefined;
-}
+};
 
-interface ResolvedPromptInput {
+type ResolvedPromptInput = {
   promptVersionId?: string | undefined;
   promptRef?: string | undefined;
   noPrompt?: boolean | undefined;
   mode?: 'asap' | 'scheduled' | undefined;
-}
+};
 
 type SkillPathOutcome =
   | { kind: 'ok'; resolved: ResolvedPromptInput }

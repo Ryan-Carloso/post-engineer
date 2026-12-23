@@ -20,7 +20,7 @@ function fakeDb(results: Record<string, { data: unknown; error: unknown }>): { c
   const client = {
     from(table: string) {
       const chain: Record<string, unknown> = {};
-      for (const method of ['select', 'eq', 'in', 'order', 'limit', 'gte', 'lte', 'not']) {
+      for (const method of ['select', 'eq', 'in', 'order', 'limit', 'gte', 'lte', 'not', 'or']) {
         chain[method] = (...args: unknown[]) => {
           calls.push({ table, method, args });
           return chain;
@@ -146,6 +146,9 @@ describe('readPromptComparison', () => {
     expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'gte')?.args).toEqual(['slot_at', period?.start]);
     expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'lte')?.args).toEqual(['slot_at', period?.end]);
     expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'in')?.args).toEqual(['schedule_id', ['s-1']]);
+    expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'or')?.args).toEqual([
+      'prompt_ref.not.is.null,prompt_version_id.not.is.null',
+    ]);
     expect(scoped.calls.find((call) => call.table === 'post_metrics' && call.method === 'in')?.args).toEqual(['persona_id', ['p-1']]);
 
     const open = fakeDb({

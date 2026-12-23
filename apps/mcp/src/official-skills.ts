@@ -1,28 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { PROMPT_REF_SLUG_PATTERN, buildPromptRef } from './contracts/prompt-ref.js';
-import { skillDirectoryHash } from './skill-files.js';
+import { buildPromptRef } from './contracts/prompt-ref.js';
 import { OFFICIAL_SKILLS } from './contracts/official-skills.js';
-
-const SKILLS_ROOT = fileURLToPath(new URL('../skills/', import.meta.url));
-const MANIFEST_URL = new URL('../skills/manifest.json', import.meta.url);
-
-const ManifestEntrySchema = z.object({
-  slug: z.string().regex(PROMPT_REF_SLUG_PATTERN).max(64),
-  name: z.string().min(1),
-  description: z.string().min(1),
-  version: z.number().int().positive(),
-  file: z.string().min(1),
-  hash: z.string().regex(/^[0-9a-f]{64}$/),
-});
-
-const ManifestSchema = z.object({
-  version: z.literal(1),
-  skills: z.array(ManifestEntrySchema),
-});
+import { parseSkillMarkdown } from './skill-files.js';
 
 export interface OfficialSkill {
   slug: string;
@@ -38,15 +17,10 @@ let cachedSkills: readonly OfficialSkill[] | null = null;
 
 export function officialSkills(): readonly OfficialSkill[] {
   if (cachedSkills !== null) return cachedSkills;
-  const manifest = ManifestSchema.parse(JSON.parse(readFileSync(MANIFEST_URL, 'utf8')));
-  const skills = manifest.skills.map((entry): OfficialSkill => {
-    const filePath = `${SKILLS_ROOT}${entry.file}`;
-    const markdown = readFileSync(filePath, 'utf8');
-    const hash = skillDirectoryHash(dirname(filePath), filePath);
-    const expectedRef = buildPromptRef('official', entry.slug, entry.hash);
-    const registry = OFFICIAL_SKILLS.find((skill) => skill.slug === entry.slug);
-    if (hash !== entry.hash || registry === undefined || registry.hash !== entry.hash || registry.version !== entry.version) {
-      throw new Error(`official skill ${entry.slug} is out of sync with skills/manifest.json; run node apps/mcp/scripts/sync-official-skills.mjs && node scripts/sync-contracts.mjs`);
+  const skills = OFFICIAL_SKILLS.map((entry): OfficialSkill => {
+    const parsed = parseSkillMarkdown(entry.markdown, entry.slug);
+    if (parsed.slug !== entry.slug || parsed.hash !== entry.hash) {
+      throw new Error(`official skill ${entry.slug} is out of sync with the bundled manifest; run node apps/mcp/scripts/sync-official-skills.mjs && node scripts/sync-contracts.mjs`);
     }
     return {
       slug: entry.slug,
@@ -54,8 +28,8 @@ export function officialSkills(): readonly OfficialSkill[] {
       description: entry.description,
       version: entry.version,
       hash: entry.hash,
-      promptRef: expectedRef,
-      markdown,
+      promptRef: buildPromptRef('official', entry.slug, entry.hash),
+      markdown: entry.markdown,
     };
   });
   cachedSkills = skills;

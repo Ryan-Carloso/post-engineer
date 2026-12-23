@@ -119,7 +119,9 @@ export const PublishExistingRemoteShape = {
   ...remoteFields,
 };
 
-export const PublishExistingSchema = z.object(PublishExistingShape).strict().superRefine((value, ctx) => {
+type PublishExistingValue = z.infer<z.ZodObject<typeof PublishExistingShape>>;
+
+function refineMedia(value: PublishExistingValue, ctx: z.RefinementCtx): void {
   if (value.mediaKind === 'upload' && value.uploadId === undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['uploadId'], message: 'uploadId is required when mediaKind is upload.' });
   }
@@ -130,6 +132,9 @@ export const PublishExistingSchema = z.object(PublishExistingShape).strict().sup
       message: 'mediaKind image needs imagePath (a local JPEG or PNG). On a remote server, upload the image with create_upload → PUT → complete_upload and publish it as mediaKind upload.',
     });
   }
+}
+
+function refineSchedule(value: PublishExistingValue, ctx: z.RefinementCtx): void {
   if (value.mode === 'scheduled' && value.publishAt === undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['publishAt'], message: 'publishAt is required when mode is scheduled.' });
   }
@@ -139,12 +144,31 @@ export const PublishExistingSchema = z.object(PublishExistingShape).strict().sup
   if (value.mode === 'asap' && value.publishAt !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['publishAt'], message: "publishAt must not be set when mode is asap: asap publishes now. Use mode 'scheduled' to publish later." });
   }
+}
+
+function refinePromptAttribution(value: PublishExistingValue, ctx: z.RefinementCtx): void {
   if (value.mode === 'asap' && value.promptRef !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['promptRef'], message: 'promptRef only applies to scheduled posts: mode asap has no slot to measure.' });
   }
   if (value.mode === 'asap' && value.promptVersionId !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['promptVersionId'], message: 'promptVersionId only applies to scheduled posts: mode asap has no slot to measure.' });
   }
-});
+  if (value.mode === 'asap' && value.skillPath !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['skillPath'], message: 'skillPath only applies to scheduled posts: mode asap has no slot to measure.' });
+  }
+  const namedPrompt = [value.promptRef, value.promptVersionId, value.skillPath].filter((entry) => entry !== undefined).length;
+  if (value.noPrompt === true && namedPrompt > 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['noPrompt'], message: 'Pass noPrompt or a prompt reference, not both.' });
+  }
+}
+
+export const PublishExistingSchema = z
+  .object(PublishExistingShape)
+  .strict()
+  .superRefine((value, ctx) => {
+    refineMedia(value, ctx);
+    refineSchedule(value, ctx);
+    refinePromptAttribution(value, ctx);
+  });
 
 export type PublishExistingArgs = z.infer<typeof PublishExistingSchema>;

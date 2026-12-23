@@ -122,6 +122,14 @@ describe('publish_existing schema', () => {
     expect(PublishExistingSchema.safeParse(args({ firstComment: '   ' })).success).toBe(false);
   });
 
+  it('rejects skillPath in mode asap and noPrompt combined with a prompt reference', () => {
+    expect(PublishExistingSchema.safeParse(args({ mode: 'asap', publishAt: undefined, skillPath: '/tmp/skill/SKILL.md' })).success).toBe(false);
+    const named = args({ promptRef: `local:my-skill@sha256:${'a'.repeat(64)}`, noPrompt: true });
+    const parsed = PublishExistingSchema.safeParse(named);
+    expect(parsed.success).toBe(false);
+    expect(JSON.stringify(parsed.error?.issues)).toContain('Pass noPrompt or a prompt reference, not both.');
+  });
+
   it('requires a personaId uuid', () => {
     const { personaId: _personaId, ...noPersona } = args();
     const missing = PublishExistingSchema.safeParse(noPersona);

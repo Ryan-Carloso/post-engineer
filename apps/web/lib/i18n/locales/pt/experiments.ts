@@ -31,6 +31,8 @@ export const experimentsStrings = {
     above: 'acima da conta',
     below: 'abaixo da conta',
     abTestsTitle: 'Testes A/B no YouTube',
+    abTestsLoading: 'Carregando testes A/B…',
+    abTestsLoadError: 'Não foi possível carregar os testes A/B.',
     abTestsPerVariant: 'posts por variante',
   },
   postPrompt: {
