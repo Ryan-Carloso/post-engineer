@@ -14,6 +14,7 @@ const PROMPT = {
   slug: 'calm-hook',
   title: 'Calm hook',
   version: 2,
+  hash: null,
   source: 'user' as const,
   videos: 2,
   views: [100, 40],

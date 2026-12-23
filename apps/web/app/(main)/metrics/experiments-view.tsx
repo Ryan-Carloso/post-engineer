@@ -13,6 +13,7 @@ import type { PromptComparisonResponse } from '@/lib/contracts/experiments';
 import { METRICS_WINDOWS, type MetricsWindow } from '@/lib/contracts/metrics';
 import { COMPARISON_ROW_LIMIT } from '@/lib/experiments/comparison-limits';
 import { usePromptComparisonQuery } from '@/lib/experiments/comparison-query';
+import { useExperimentTestsQuery } from '@/lib/experiments/tests-query';
 import { MIN_COMPARED_VIDEOS, RECOMMENDED_VIDEOS_PER_PROMPT, sampleSizeTone, type SampleSizeTone } from '@/lib/experiments/prompt-comparison';
 import { PromptViewsPlot } from './experiments-dot-plot';
 import type { TranslationKey } from '@/lib/i18n';
@@ -44,6 +45,12 @@ function labelVariant(prompt: PromptView): 'danger' | 'success' | 'warning' | 'm
   return 'muted';
 }
 
+function resultVariant(label: PromptView['label']): 'success' | 'warning' | 'muted' {
+  if (label === 'clear') return 'success';
+  if (label === 'indicative') return 'warning';
+  return 'muted';
+}
+
 const SAMPLE_TONE: Record<SampleSizeTone, string> = {
   insufficient: 'font-semibold text-destructive',
   short: 'font-semibold text-warning',
@@ -54,6 +61,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
   const { t, locale } = useI18n();
   const [window, setWindow] = useState<MetricsWindow>('7d');
   const query = usePromptComparisonQuery(window, personaId);
+  const testsQuery = useExperimentTestsQuery(personaId);
   const accountsQuery = useSocialAccountsQuery();
   const accountLabels = useMemo(
     () => new Map((accountsQuery.data?.accounts ?? []).map(accountOption).map((account) => [account.id, account.label])),
@@ -119,6 +127,47 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
           ))}
         </>
       )}
+      {(testsQuery.isLoading || testsQuery.isError || (testsQuery.data !== undefined && testsQuery.data.length > 0)) && (
+        <Card as="section" padding="lg" className="flex flex-col gap-3" data-testid="experiment-tests">
+          <h2 className="text-sm font-semibold text-ink">{t('experiments.abTestsTitle')}</h2>
+          {testsQuery.isLoading && <p className="text-xs text-muted-text">{t('experiments.abTestsLoading')}</p>}
+          {testsQuery.isError && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-destructive">{t('experiments.abTestsLoadError')}</p>
+              <button
+                type="button"
+                onClick={() => { void testsQuery.refetch(); }}
+                disabled={testsQuery.isFetching}
+                className="rounded-xl border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-50"
+              >
+                {t('experiments.retry')}
+              </button>
+            </div>
+          )}
+          {testsQuery.data !== undefined && testsQuery.data.length > 0 && (
+            <ul className="flex flex-col divide-y divide-hairline">
+              {testsQuery.data.map((test) => (
+                <li key={test.id} className="flex flex-wrap items-start justify-between gap-2 py-3" data-testid={`experiment-test-${test.id}`}>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">
+                      {`${test.variable} · ${test.variantA.name} vs ${test.variantB.name}`}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-text">{test.hypothesis}</p>
+                    <p className="mt-1 text-xs text-muted-text">
+                      {`${test.status} · ${test.targetPerVariant} ${t('experiments.abTestsPerVariant')}`}
+                    </p>
+                  </div>
+                  {test.result !== null && (
+                    <Badge variant={resultVariant(test.result.label)}>
+                      {t(LABEL_KEYS[test.result.label])}
+                    </Badge>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
     </div>
   );
 }
@@ -147,7 +196,7 @@ function AccountCard({ account, accountLabel, formatNumber }: {
       </header>
       <ul className="flex flex-col divide-y divide-hairline">
         {account.prompts.map((prompt) => (
-          <PromptRow key={prompt.versionId ?? 'none'} prompt={prompt} baselineViews={account.baselineViews} formatNumber={formatNumber} />
+          <PromptRow key={prompt.versionId ?? prompt.hash ?? prompt.slug ?? 'none'} prompt={prompt} baselineViews={account.baselineViews} formatNumber={formatNumber} />
         ))}
       </ul>
     </Card>
@@ -169,6 +218,7 @@ function PromptRow({ prompt, baselineViews, formatNumber }: {
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-text">
             {prompt.slug !== null && <span className="truncate">{prompt.slug}</span>}
             {prompt.version !== null && <span>{t('experiments.version', { version: prompt.version })}</span>}
+            {typeof prompt.hash === 'string' && <span className="font-mono" title={prompt.hash}>{`#${prompt.hash.slice(0, 8)}`}</span>}
             {prompt.source === 'official' && <Badge variant="outline">{t('experiments.official')}</Badge>}
             <span>{t('experiments.videos', { count: prompt.videos })}</span>
           </p>

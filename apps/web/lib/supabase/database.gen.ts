@@ -634,6 +634,7 @@ export interface Database {
         analytics_status: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id: string | null;
         age_seconds: number | null;
+        prompt_ref: string | null;
         };
         Insert: {
         id?: string;
@@ -659,6 +660,7 @@ export interface Database {
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
         age_seconds?: number | null;
+        prompt_ref?: string | null;
         };
         Update: {
         id?: string;
@@ -684,6 +686,7 @@ export interface Database {
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
         age_seconds?: number | null;
+        prompt_ref?: string | null;
         };
         Relationships: [];
       };
@@ -983,6 +986,7 @@ export interface Database {
         dispatch_set_at: string | null;
         dispatch_hops: number;
         experiment_assignment_id: string | null;
+        prompt_ref: string | null;
         schedule_mode: 'native' | 'site';
         };
         Insert: {
@@ -1019,6 +1023,7 @@ export interface Database {
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
         experiment_assignment_id?: string | null;
+        prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
         };
         Update: {
@@ -1055,6 +1060,7 @@ export interface Database {
         dispatch_set_at?: string | null;
         dispatch_hops?: number;
         experiment_assignment_id?: string | null;
+        prompt_ref?: string | null;
         schedule_mode?: 'native' | 'site';
         };
         Relationships: [];
@@ -1431,6 +1437,7 @@ export interface Database {
         updated_at: string;
         sources: Json;
         sources_verified_at: string | null;
+        prompt_ref: string | null;
         };
         Insert: {
         id?: string;
@@ -1449,6 +1456,7 @@ export interface Database {
         updated_at?: string;
         sources?: Json;
         sources_verified_at?: string | null;
+        prompt_ref?: string | null;
         };
         Update: {
         id?: string;
@@ -1467,6 +1475,7 @@ export interface Database {
         updated_at?: string;
         sources?: Json;
         sources_verified_at?: string | null;
+        prompt_ref?: string | null;
         };
         Relationships: [];
       };

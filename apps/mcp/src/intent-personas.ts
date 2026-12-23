@@ -9,7 +9,6 @@ import { personaImageSource } from './image-sources.js';
 import { GetCardShape, RenderPromptShape, handleGetPersonaCard, handleRenderPersonaPrompt } from './persona-card-actions.js';
 import { UpdatePersonaShape, handleUpdatePersona } from './persona-update.js';
 import { PERSONA_REF, personaRefShape, withPersona } from './refs.js';
-import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { CreatePersonaRemoteSchema, CreatePersonaRemoteShape, UpdatePersonaRemoteSchema, UpdatePersonaRemoteShape } from './remote-shapes.js';
 import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import { POINTER_IMAGES, POINTER_PERSONA_ACCOUNTS } from './server-instructions.js';
@@ -61,7 +60,7 @@ async function getPersona(client: PostEngineerClient, args: { personaId: string 
   );
 }
 
-export function registerPersonaTools(server: McpServer, client: PostEngineerClient, session: RecipeSession, remote: boolean): void {
+export function registerPersonaTools(server: McpServer, client: PostEngineerClient, remote: boolean): void {
   const options = personasOptions(remote);
   registerActionTool(
     server,
@@ -73,7 +72,7 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
     PERSONAS_READ_SPECS,
     titled(READ_ONLY_LOCAL, 'Read personas'),
     {
-      list: withRecipeNudge(session, 'personas_list', async () => handleListPersonas(client)),
+      list: () => handleListPersonas(client),
       get: (args) => withPersona(client, args, (resolved) => getPersona(client, resolved)),
     },
     { movedActions: movedTo('personas_write', PERSONAS_WRITE_SPECS) },
@@ -89,7 +88,7 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
     PERSONAS_WRITE_SPECS,
     titled(DESTRUCTIVE, 'Create and manage personas'),
     {
-      create: withRecipeNudge(session, 'personas_create', async (args) => handleCreatePersona(client, remote ? CreatePersonaRemoteSchema.parse(args) : CreatePersonaSchema.parse(args))),
+      create: (args) => handleCreatePersona(client, remote ? CreatePersonaRemoteSchema.parse(args) : CreatePersonaSchema.parse(args)),
       update: (args) => withPersona(client, args, (resolved) => handleUpdatePersona(client, remote ? UpdatePersonaRemoteSchema.parse(resolved) : resolved)),
       delete: (args) => withPersona(client, args, (resolved) => handlePersonaDelete(client, resolved)),
     },

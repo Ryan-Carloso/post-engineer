@@ -249,7 +249,7 @@ describe('GET /api/posts/[id] slot id normalization', () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { slot: { id: string }; prompt: unknown };
     expect(body.slot.id).toBe(SLOT_ID);
-    expect(body.prompt).toEqual({ slug: 'community-hook', title: 'Community hook', version: 2, source: 'user' });
+    expect(body.prompt).toEqual({ slug: 'community-hook', title: 'Community hook', version: 2, hash: null, source: 'user' });
     expect(sessionClient.calls.filter((call) => call.table === 'prompt_versions')).toEqual([]);
     expect(serviceClient.calls.filter((call) => call.table === 'prompt_versions' && call.op === 'eq')).toEqual([
       { table: 'prompt_versions', op: 'eq', args: ['id', versionId] },

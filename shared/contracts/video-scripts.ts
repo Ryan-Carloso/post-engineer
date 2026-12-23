@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { UUID } from './metrics.js';
 import { SceneSchema } from './persona-identity-card.js';
+import { PromptRefSchema } from './prompt-ref.js';
 
 import {
   VIDEO_SCRIPT_BODY_MAX,
@@ -47,6 +48,7 @@ export type VideoScriptSource = z.infer<typeof VideoScriptSourceSchema>;
 export const CreateVideoScriptBodySchema = z.strictObject({
   personaId: id,
   promptVersionId: id.optional(),
+  promptRef: PromptRefSchema.optional(),
   title: boundedText(VIDEO_SCRIPT_TITLE_MAX),
   hook: boundedText(VIDEO_SCRIPT_HOOK_MAX),
   body: boundedText(VIDEO_SCRIPT_BODY_MAX),
@@ -71,6 +73,7 @@ const VideoScriptSchema = z.object({
   id: z.string(),
   personaId: z.string(),
   promptVersionId: z.string().nullable(),
+  promptRef: z.string().nullable().optional(),
   title: z.string(),
   hook: z.string(),
   body: z.string(),

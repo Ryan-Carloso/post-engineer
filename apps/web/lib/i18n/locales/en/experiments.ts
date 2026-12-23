@@ -30,6 +30,10 @@ export const experimentsStrings = {
     labelClear: 'Clear',
     above: 'above the account',
     below: 'below the account',
+    abTestsTitle: 'A/B tests on YouTube',
+    abTestsLoading: 'Loading A/B tests…',
+    abTestsLoadError: 'Could not load the A/B tests.',
+    abTestsPerVariant: 'posts per variant',
   },
   postPrompt: {
     label: 'Prompt',

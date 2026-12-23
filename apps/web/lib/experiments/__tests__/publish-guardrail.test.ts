@@ -15,7 +15,7 @@ const PERIOD = { start: '2026-06-01T12:00:00.000Z', end: '2026-06-08T12:00:00.00
 const INSIDE = '2026-06-02T12:00:00.000Z';
 
 const VERSIONS: PromptVersionFacts[] = [
-  { versionId: A, slug: 'calm-hook', title: 'Calm hook', version: 2, source: 'user' },
+  { versionId: A, slug: 'calm-hook', title: 'Calm hook', version: 2, hash: null, source: 'user' },
 ];
 
 function source(overrides: Partial<FailureSource> = {}): FailureSource {

@@ -5,7 +5,7 @@ const { default: pkg } = await import('../package.json', { with: { type: 'json' 
 
 export const MCP_TOOL_HEADER = 'X-MCP-Tool';
 export const MCP_CALL_ID_HEADER = 'X-MCP-Call-Id';
-export const MCP_ACTION_HEADER = 'X-MCP-Action';
+const MCP_ACTION_HEADER = 'X-MCP-Action';
 export const MCP_VERSION_HEADER = 'X-MCP-Version';
 export const MCP_CALL_REQUEST_HEADER = 'X-MCP-Call-Request';
 
@@ -18,15 +18,8 @@ interface ToolCallContext {
 
 const toolCallContext = new AsyncLocalStorage<ToolCallContext>();
 
-const extraHeadersContext = new AsyncLocalStorage<() => Record<string, string>>();
-
-export function withTelemetryHeaders<TResult>(headers: () => Record<string, string>, run: () => Promise<TResult>): Promise<TResult> {
-  return extraHeadersContext.run(headers, run);
-}
-
 export function mcpTelemetryHeaders(options?: { includeVersion?: boolean }): Record<string, string> {
-  const extras = extraHeadersContext.getStore();
-  const headers: Record<string, string> = { ...(extras === undefined ? {} : extras()) };
+  const headers: Record<string, string> = {};
   if (options?.includeVersion !== false) headers[MCP_VERSION_HEADER] = pkg.version;
   const context = toolCallContext.getStore();
   if (context !== undefined) {

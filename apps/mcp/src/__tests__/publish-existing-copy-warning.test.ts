@@ -134,7 +134,7 @@ describe('publish_existing tool text', () => {
   it('names the similar post on a published post', async () => {
     const response = await handlePublishExisting(
       fakeClient({ ...ASAP_REPLY, warnings: [{ ...COPY_WARNING, similarPost: { id: 'slot-old', title: null, similarity: 0.6 } }] }),
-      args({ mode: 'asap', publishAt: undefined, timezone: undefined }),
+      args({ mode: 'asap', publishAt: undefined }),
     );
     const text = textOf(response);
     expect(response.isError).toBeUndefined();

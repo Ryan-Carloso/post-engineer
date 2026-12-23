@@ -86,6 +86,7 @@ export interface PublishExistingInput {
   privacyStatus?: 'public' | 'private' | 'unlisted';
   boardId?: string;
   promptVersionId?: string;
+  promptRef?: string;
   thumbnailUploadId?: string;
   scriptId?: string;
   experimentAssignmentId?: string;

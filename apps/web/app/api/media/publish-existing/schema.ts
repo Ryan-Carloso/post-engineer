@@ -4,6 +4,7 @@ import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first
 import { IMAGE_PROVIDERS, isCommentProvider, providerSupportsMedia, isTextOnlyProvider, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { ScheduleModeSchema, type ScheduleMode } from '@/lib/contracts/schedule';
 import { isPrivacyStatus } from '@/lib/types';
+import { PromptRefSchema } from '@/lib/contracts/prompt-ref';
 import { resolveTitle } from './request-title';
 import {
   validatePinterestBoard,
@@ -66,6 +67,7 @@ const BodySchema = z
     caption: z.string().optional(),
     firstComment: z.string().nullable().optional(),
     promptVersionId: z.string().regex(UUID_PATTERN, 'promptVersionId must be a UUID.').optional(),
+    promptRef: PromptRefSchema.optional(),
     thumbnailUploadId: z.string().regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID.').optional(),
     scriptId: z.string().regex(UUID_PATTERN, 'scriptId must be a UUID.').optional(),
     experimentAssignmentId: z.string().regex(UUID_PATTERN, 'experimentAssignmentId must be a UUID.').optional(),
@@ -92,6 +94,7 @@ export interface PublishExistingRequest {
   caption: string | undefined;
   firstComment: string | null;
   promptVersionId: string | undefined;
+  promptRef?: string;
   thumbnailUploadId: string | undefined;
   scriptId?: string | undefined;
   experimentAssignmentId?: string;
@@ -200,6 +203,12 @@ function scheduleModeIssues(input: z.infer<typeof BodySchema>): ValidationIssue[
   if (mode === 'asap' && input.promptVersionId !== undefined) {
     issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
   }
+  if (mode === 'asap' && input.promptRef !== undefined) {
+    issues.push(invalid('promptRef only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptRef'));
+  }
+  if (input.promptVersionId !== undefined && input.promptRef !== undefined) {
+    issues.push(invalid('Pass promptVersionId or promptRef, not both.', 'promptRef'));
+  }
   return issues;
 }
 
@@ -277,6 +286,7 @@ export function checkPublishExistingSemantics(
       caption: input.caption,
       firstComment: firstComment.value,
       promptVersionId: input.promptVersionId,
+      promptRef: input.promptRef,
       thumbnailUploadId: input.thumbnailUploadId,
       scriptId: input.scriptId,
       experimentAssignmentId: input.experimentAssignmentId,
