@@ -698,7 +698,7 @@ describe('getSlotPost prompt facts', () => {
     const session = mockSupabase(sessionTables());
     const service = useServiceClient({ data: PUBLIC_PROMPT_OF_ANOTHER_USER, error: null });
     const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
-    expect(detail?.prompt).toEqual({ slug: 'community-hook', title: 'Community hook', version: 2, source: 'user' });
+    expect(detail?.prompt).toEqual({ slug: 'community-hook', title: 'Community hook', version: 2, hash: null, source: 'user' });
     expect(session.from).not.toHaveBeenCalledWith('prompt_versions');
     expect(service.from).toHaveBeenCalledWith('prompt_versions');
     expect(service.chains['prompt_versions'].eq.mock.calls).toEqual([['id', VERSION_ID]]);
@@ -722,7 +722,7 @@ describe('getSlotPost prompt facts', () => {
     const ref = `official:post-engineer-publish@sha256:${'a'.repeat(64)}`;
     const session = mockSupabase(sessionTables({ scheduled_posts: { data: { ...SLOT_ROW, prompt_ref: ref, prompt_version_id: null }, error: null } }));
     const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
-    expect(detail?.prompt).toEqual({ slug: 'post-engineer-publish', title: 'post-engineer-publish', version: null, source: 'official' });
+    expect(detail?.prompt).toEqual({ slug: 'post-engineer-publish', title: 'post-engineer-publish', version: null, hash: 'a'.repeat(64), source: 'official' });
     expect(session.from).not.toHaveBeenCalledWith('prompt_versions');
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
@@ -731,7 +731,7 @@ describe('getSlotPost prompt facts', () => {
     const ref = `local:my-skill@sha256:${'b'.repeat(64)}`;
     const session = mockSupabase(sessionTables({ scheduled_posts: { data: { ...SLOT_ROW, prompt_ref: ref, prompt_version_id: null }, error: null } }));
     const detail = await getSlotPost(session.supabase, 'slot-1', 'user-1', null);
-    expect(detail?.prompt).toEqual({ slug: 'my-skill', title: 'my-skill', version: null, source: 'user' });
+    expect(detail?.prompt).toEqual({ slug: 'my-skill', title: 'my-skill', version: null, hash: 'b'.repeat(64), source: 'user' });
     expect(session.from).not.toHaveBeenCalledWith('prompt_versions');
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });

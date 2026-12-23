@@ -1,20 +1,53 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const skillsDir = join(root, 'skills');
 const manifestPath = join(skillsDir, 'manifest.json');
+const sharedRegistryPath = join(root, '..', '..', 'shared', 'contracts', 'official-skills.ts');
 const check = process.argv.includes('--check');
 
 function normalized(text) {
   return text.replace(/\r\n?/g, '\n');
 }
 
-function contentHash(text) {
-  return createHash('sha256').update(normalized(text), 'utf8').digest('hex');
+function sha256(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function skillFiles(dir) {
+  const files = [];
+  const walk = (current) => {
+    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+      const full = join(current, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (entry.isFile()) files.push(full);
+    }
+  };
+  walk(dir);
+  return files;
+}
+
+function skillDirectoryHash(dir) {
+  const hash = createHash('sha256');
+  hash.update('post-engineer-skill-v1\0');
+  for (const full of skillFiles(dir).sort((a, b) => relative(dir, a).localeCompare(relative(dir, b)))) {
+    const rel = relative(dir, full).split(sep).join('/');
+    const raw = readFileSync(full);
+    const bytes = rel === 'SKILL.md' ? Buffer.from(normalized(raw.toString('utf8')), 'utf8') : raw;
+    hash.update(rel);
+    hash.update('\0');
+    hash.update(sha256(bytes));
+    hash.update('\n');
+  }
+  return hash.digest('hex');
 }
 
 function frontmatterValue(text, key) {
@@ -29,8 +62,9 @@ const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 let drifted = false;
 for (const entry of manifest.skills) {
   const filePath = join(skillsDir, entry.file);
+  const skillDir = dirname(filePath);
   const content = readFileSync(filePath, 'utf8');
-  const hash = contentHash(content);
+  const hash = skillDirectoryHash(skillDir);
   if (entry.hash !== hash) {
     if (check) {
       console.error(`${entry.file}: manifest hash is stale`);
@@ -46,5 +80,32 @@ for (const entry of manifest.skills) {
   }
 }
 if (drifted && !check) writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+const registry = `export interface OfficialSkillRecord {
+  slug: string;
+  hash: string;
+  version: number;
+}
+
+export const OFFICIAL_SKILLS: readonly OfficialSkillRecord[] = ${JSON.stringify(
+  manifest.skills.map((entry) => ({ slug: entry.slug, hash: entry.hash, version: entry.version })),
+  null,
+  2,
+)};
+
+export function findOfficialSkill(slug: string): OfficialSkillRecord | undefined {
+  return OFFICIAL_SKILLS.find((skill) => skill.slug === slug);
+}
+`;
+const currentRegistry = readFileSync(sharedRegistryPath, 'utf8');
+if (currentRegistry !== registry) {
+  if (check) {
+    console.error('shared/contracts/official-skills.ts is stale');
+    drifted = true;
+  } else {
+    writeFileSync(sharedRegistryPath, registry);
+    drifted = true;
+  }
+}
 if (check && drifted) process.exit(1);
 console.log(check ? 'official skills are in sync' : 'official skills synced');

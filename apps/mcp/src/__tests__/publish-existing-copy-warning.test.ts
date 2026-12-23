@@ -77,6 +77,7 @@ function args(overrides: Partial<PublishExistingArgs> = {}): PublishExistingArgs
     title: 'T',
     firstComment: 'First!',
     description: 'D',
+    mode: 'scheduled',
     noPrompt: true,
     publishAt: '2026-12-01T20:00:00',
     timezone: 'UTC',
@@ -133,7 +134,7 @@ describe('publish_existing tool text', () => {
   it('names the similar post on a published post', async () => {
     const response = await handlePublishExisting(
       fakeClient({ ...ASAP_REPLY, warnings: [{ ...COPY_WARNING, similarPost: { id: 'slot-old', title: null, similarity: 0.6 } }] }),
-      args({}),
+      args({ mode: 'asap', publishAt: undefined }),
     );
     const text = textOf(response);
     expect(response.isError).toBeUndefined();

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { GetPromptResponseSchema, ListPromptsResponseSchema } from './contracts/prompts.js';
 import { resolveBaseUrl } from './client-base-url.js';
 import { officialSkills, type OfficialSkill } from './official-skills.js';
-import { parseSkillMarkdown } from './skill-files.js';
+import { readLocalSkillFile } from './skill-files.js';
 
 const MANIFEST_NAME = '.post-engineer-official.json';
 const CLIENT_DIRS: Record<string, readonly string[]> = {
@@ -65,9 +65,9 @@ function writeFileAtomic(path: string, content: string): void {
   renameSync(temporary, path);
 }
 
-function skillHashOf(path: string, slug: string): string | null {
+function skillHashOf(path: string): string | null {
   try {
-    return parseSkillMarkdown(readFileSync(path, 'utf8'), slug).hash;
+    return readLocalSkillFile(path).hash;
   } catch {
     return null;
   }
@@ -89,7 +89,7 @@ function installOneSkill(ctx: InstallContext, skill: OfficialSkill): void {
     ctx.report.installed.push(skill.slug);
     return;
   }
-  const currentHash = skillHashOf(target, skill.slug);
+  const currentHash = skillHashOf(target);
   if (readFileSync(target, 'utf8') === skill.markdown || currentHash === skill.hash) {
     track(ctx, skill.slug, skill);
     ctx.report.unchanged.push(skill.slug);
@@ -109,11 +109,13 @@ function pruneRemoved(ctx: InstallContext, slugs: ReadonlySet<string>): void {
   for (const [slug, tracked] of Object.entries(ctx.manifest.skills)) {
     if (slugs.has(slug)) continue;
     const target = skillTarget(ctx.dir, slug);
-    if (existsSync(target) && skillHashOf(target, slug) === tracked.hash) {
+    if (existsSync(target) && skillHashOf(target) === tracked.hash) {
       unlinkSync(target);
       try {
         rmdirSync(dirname(target));
-      } catch {
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code !== 'ENOTEMPTY' && code !== 'ENOENT') throw error;
       }
       ctx.report.removed.push(slug);
     }
@@ -140,7 +142,7 @@ function listLine(skill: OfficialSkill, dir: string | null): string {
   const head = `${skill.slug} v${skill.version} ${skill.promptRef}`;
   if (dir === null) return head;
   const target = skillTarget(dir, skill.slug);
-  const installed = existsSync(target) && skillHashOf(target, skill.slug) === skill.hash;
+  const installed = existsSync(target) && skillHashOf(target) === skill.hash;
   const status = installed ? 'installed' : 'not installed';
   return `${head} · ${status} (${target})`;
 }

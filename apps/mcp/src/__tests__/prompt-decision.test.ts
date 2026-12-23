@@ -7,10 +7,11 @@ import { NEXT_SCRIPT_TAKEN, handleCreateScript } from '../tools-video-scripts.js
 import { handlePublishExisting } from '../tools-publish-existing.js';
 import type { McpToolResponse } from '../tools-call.js';
 import { parseSkillMarkdown } from '../skill-files.js';
+import { officialSkills } from '../official-skills.js';
 
 const VERSION_ID = '44444444-4444-4444-8444-444444444444';
 const PROMPT_REF = 'local:my-skill@sha256:0000000000000000000000000000000000000000000000000000000000000000';
-const OFFICIAL_REF = 'official:post-engineer-publish@sha256:0000000000000000000000000000000000000000000000000000000000000000';
+const OFFICIAL_REF = officialSkills()[0]?.promptRef ?? 'missing';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 const SCENE = { outfit: { top: 'white shirt' }, lighting: 'soft_daylight' as const, framing: 'waist_up' as const };
 const SOURCES = [{ url: 'https://example.com/study', title: 'Study', excerpt: 'adults who slept seven hours reported' }];
@@ -68,6 +69,7 @@ function publishArgs(overrides: Record<string, unknown> = {}): never {
     title: 'T',
     description: 'D',
     firstComment: 'First!',
+    mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
     timezone: 'UTC',
     ...overrides,
@@ -165,16 +167,25 @@ describe('publish_existing prompt decision', () => {
     expect(textOf(result)).toContain('both promptVersionId and promptRef were given');
   });
 
-  it('rejects mode asap because publish_existing always schedules', async () => {
-    const result = await handlePublishExisting(publishClient(), publishArgs({ mode: 'asap' }));
+  it('rejects prompt attribution in mode asap', async () => {
+    const result = await handlePublishExisting(publishClient(), publishArgs({ mode: 'asap', publishAt: undefined, promptRef: OFFICIAL_REF }));
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('mode');
+    expect(textOf(result)).toContain('mode asap');
   });
 
-  it('rejects a missing publishAt because publish_existing always schedules', async () => {
+  it('rejects a missing publishAt in mode scheduled', async () => {
     const result = await handlePublishExisting(publishClient(), publishArgs({ publishAt: undefined }));
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('publishAt');
+  });
+
+  it('rejects an official promptRef whose hash does not match the bundled skill', async () => {
+    const result = await handlePublishExisting(
+      publishClient(),
+      publishArgs({ promptRef: 'official:post-engineer-publish@sha256:' + '0'.repeat(64) }),
+    );
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('does not match the bundled official skill');
   });
 
   it('uses the promptRef from an official skill metadata directly', async () => {

@@ -26,7 +26,7 @@ function publishDescription(remote: boolean): string {
     `create_upload → complete_upload → publish_upload: a signed video or JPEG/PNG upload (PUT to storage; expires in 15 min), queued to publish now, consumed on publish. ` +
     `${nowOrScheduled} answer at once with a postId due now: nothing is live yet: poll posts (action: get, postId) until published/failed. ` +
     'publish_upload only takes a just-completed create_upload upload; publish_existing takes existing uploads or text and alone schedules or reaches several networks at once. ' +
-    `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'} or text (mediaKind text, Blogger), with optional thumbnailUploadId (JPEG/PNG upload) as YouTube custom thumbnail, to all its accounts' networks at once (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost, Dev.to and Hashnode images only, Blogger text only, YouTube and the other networks take video). publish_existing always schedules once at publishAt (3h-30d ahead) and accepts promptRef for experiments, or skillPath on local stdio. ` +
+    `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'} or text (mediaKind text, Blogger), with optional thumbnailUploadId (JPEG/PNG upload) as YouTube custom thumbnail, to all its accounts' networks at once (images: ${IMAGE_PROVIDERS.join('/')} only; Ghost, Dev.to and Hashnode images only, Blogger text only, YouTube and the other networks take video). publish_existing needs mode: asap publishes now, scheduled publishes once at publishAt (3h-30d ahead, optional scheduleMode native or site); a scheduled post accepts promptRef from a skill (validated against the bundled official manifest; legacy promptVersionId accepted), or skillPath on local stdio to hash a skill directory at use time. ` +
     'YouTube needs title, description, tags and privacyStatus; Rumble, Fanvue, Ghost, WordPress, Blogger, Dev.to and Hashnode title and description (Ghost, Dev.to and Hashnode: one image/post; Blogger: text only, never mixed with media networks); other networks a caption (publish_existing uses description). ' +
     'Publishing needs active access: the first 30 accounts are admitted at signup; without an access window it fails BETA_ACCESS_REQUIRED naming the Discord invite. ' +
     'publish_existing warns NEAR_DUPLICATE_COPY (naming the similar post) on a near-copy title/description; it still publishes. ' +
@@ -45,7 +45,7 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
     'publish_video',
     actionDescription(publishDescription(remote), offeredSpecs(PUBLISH_SPECS, publishOptions), {
       publish_existing:
-        'persona, mediaKind (upload|image|text), title, description, publishAt, uploadId or imagePath, firstComment for comment networks',
+        'persona, mode (asap|scheduled), mediaKind (upload|image|text), title, description, publishAt for scheduled, uploadId or imagePath, firstComment for comment networks',
     }),
     PUBLISH_SPECS,
     titled(DESTRUCTIVE, 'Publish a video'),

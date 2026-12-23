@@ -57,6 +57,7 @@ function refFacts(ref: string): PromptVersionFacts | null {
     slug: parsed.slug,
     title: parsed.slug,
     version: null,
+    hash: parsed.hash,
     source: parsed.kind === 'official' ? 'official' : 'user',
   };
 }
@@ -168,8 +169,8 @@ export async function readPromptComparison(supabase: SupabaseClient, query: Comp
       .select('id, slug, title, version, source')
       .in('id', legacyIds);
     if (versionsError !== null) return { ok: false, cause: versionsError };
-    versions.push(...(data ?? []).flatMap((row: { id: string; slug: string; title: string; version: number; source: string }) =>
-      isSource(row.source) ? [{ versionId: buildLegacyPromptRef(row.id), slug: row.slug, title: row.title, version: row.version, source: row.source }] : [],
+    versions.push(...(data === null ? [] : data).flatMap((row: { id: string; slug: string; title: string; version: number; source: string }) =>
+      isSource(row.source) ? [{ versionId: buildLegacyPromptRef(row.id), slug: row.slug, title: row.title, version: row.version, hash: null, source: row.source }] : [],
     ));
   }
   const accounts = comparePrompts(videos, versions);

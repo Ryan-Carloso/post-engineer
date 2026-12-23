@@ -196,6 +196,7 @@ function PromptRow({ prompt, baselineViews, formatNumber }: {
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-text">
             {prompt.slug !== null && <span className="truncate">{prompt.slug}</span>}
             {prompt.version !== null && <span>{t('experiments.version', { version: prompt.version })}</span>}
+            {typeof prompt.hash === 'string' && <span className="font-mono" title={prompt.hash}>{`#${prompt.hash.slice(0, 8)}`}</span>}
             {prompt.source === 'official' && <Badge variant="outline">{t('experiments.official')}</Badge>}
             <span>{t('experiments.videos', { count: prompt.videos })}</span>
           </p>

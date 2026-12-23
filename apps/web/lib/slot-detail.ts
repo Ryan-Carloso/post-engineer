@@ -33,6 +33,7 @@ export interface PostPromptFacts {
   slug: string;
   title: string;
   version: number | null;
+  hash: string | null;
   source: 'official' | 'user';
 }
 
@@ -244,9 +245,10 @@ export function narrowPostMetrics(value: unknown): PostMetricsWindow[] {
 export function narrowPostPrompt(value: unknown): PostPromptFacts | null {
   if (typeof value !== 'object' || value === null) return null;
   const record = value as Record<string, unknown>;
-  const { slug, title, version, source } = record;
+  const { slug, title, version, hash, source } = record;
   if (typeof slug !== 'string' || typeof title !== 'string') return null;
   if (version !== null && typeof version !== 'number') return null;
+  if (hash !== null && typeof hash !== 'string') return null;
   if (source !== 'official' && source !== 'user') return null;
-  return { slug, title, version, source };
+  return { slug, title, version, hash, source };
 }

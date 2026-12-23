@@ -40,6 +40,7 @@ function prompt(overrides: Partial<PromptView> = {}): PromptView {
     slug: 'calm-hook',
     title: 'Calm hook',
     version: 2,
+    hash: null,
     source: 'user',
     videos: 6,
     views: [9, 1, 4, 2, 8, 7],
@@ -67,7 +68,7 @@ function comparison(overrides: Partial<PromptComparisonResponse> = {}): PromptCo
         prompts: [
           prompt(),
           prompt({ versionId: '22222222-2222-4222-8222-222222222222', slug: 'story-first-reels', title: 'Story first', version: 1, source: 'official', label: 'indicative', direction: 'below', lift: 0.8 }),
-          prompt({ versionId: null, slug: null, title: null, version: null, source: null, videos: 2, views: [3, 6], medianViews: null, lift: null, pValue: null, label: 'insufficient', direction: null }),
+          prompt({ versionId: null, slug: null, title: null, version: null, hash: null, source: null, videos: 2, views: [3, 6], medianViews: null, lift: null, pValue: null, label: 'insufficient', direction: null }),
         ],
       },
     ],

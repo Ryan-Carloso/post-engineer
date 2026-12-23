@@ -59,12 +59,14 @@ describe('readPostPromptFacts', () => {
       slug: 'post-engineer-publish',
       title: 'post-engineer-publish',
       version: null,
+      hash,
       source: 'official',
     });
     expect(await readPostPromptFacts(db.client, `local:my-skill@sha256:${hash}`)).toEqual({
       slug: 'my-skill',
       title: 'my-skill',
       version: null,
+      hash,
       source: 'user',
     });
     expect(db.calls).toEqual([]);
@@ -72,7 +74,7 @@ describe('readPostPromptFacts', () => {
 
   it('reads legacy refs and raw UUIDs from prompt_versions', async () => {
     const db = tableDb({ data: { slug: 'calm', title: 'Calm', version: 3, source: 'user', kind: 'script' }, error: null });
-    expect(await readPostPromptFacts(db.client, `legacy:${VERSION}`)).toEqual({ slug: 'calm', title: 'Calm', version: 3, source: 'user' });
+    expect(await readPostPromptFacts(db.client, `legacy:${VERSION}`)).toEqual({ slug: 'calm', title: 'Calm', version: 3, hash: null, source: 'user' });
     expect(db.calls).toEqual([
       ['from', 'prompt_versions'],
       ['select', 'slug, title, version, source, kind'],

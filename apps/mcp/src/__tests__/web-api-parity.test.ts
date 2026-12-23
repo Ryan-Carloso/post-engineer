@@ -51,7 +51,7 @@ function withTempFiles(value: unknown): unknown {
   return value;
 }
 
-const WEBLESS_TOOLS: Record<string, string> = {};
+const WEBLESS_TOOLS: Record<string, string> = { skills: 'reads the official skills bundled with the MCP package; no web endpoint' };
 
 function collectFiles(dir: string, accept: (name: string) => boolean): string[] {
   const out: string[] = [];

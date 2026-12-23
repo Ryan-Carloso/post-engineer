@@ -26,6 +26,7 @@ export interface PromptVersionFacts {
   slug: string;
   title: string;
   version: number | null;
+  hash: string | null;
   source: PromptVersionSource;
 }
 
@@ -34,6 +35,7 @@ interface PromptResult {
   slug: string | null;
   title: string | null;
   version: number | null;
+  hash: string | null;
   source: PromptVersionSource | null;
   videos: number;
   views: number[];
@@ -118,6 +120,7 @@ function promptResult(
     slug: facts?.slug ?? null,
     title: facts?.title ?? null,
     version: facts?.version ?? null,
+    hash: facts?.hash ?? null,
     source: facts?.source ?? null,
     videos: views.length,
     views: [...views],

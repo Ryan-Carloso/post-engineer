@@ -1,5 +1,6 @@
 import { readLocalSkillFile } from './skill-files.js';
 import { officialSkills } from './official-skills.js';
+import { parsePromptRef } from './contracts/prompt-ref.js';
 
 export type McpTransportKind = 'stdio' | 'http';
 
@@ -21,11 +22,27 @@ type SkillPathOutcome =
   | { kind: 'ok'; resolved: ResolvedPromptInput }
   | { kind: 'error'; message: string };
 
+function officialPromptRefFailure(promptRef: string | undefined): string | null {
+  if (promptRef === undefined) return null;
+  const parsed = parsePromptRef(promptRef);
+  if (parsed?.kind !== 'official' || parsed.slug === null || parsed.hash === null) return null;
+  const skill = officialSkills().find((candidate) => candidate.slug === parsed.slug);
+  if (skill === undefined) {
+    return `unknown official skill "${parsed.slug}": call skills (action: list) for the bundled official skills and their promptRefs.`;
+  }
+  if (skill.hash !== parsed.hash) {
+    return `promptRef hash does not match the bundled official skill "${parsed.slug}" (expected sha256:${skill.hash}).`;
+  }
+  return null;
+}
+
 export function resolveSkillPath(
-  args: { skillPath?: string | undefined; promptRef?: string | undefined; promptVersionId?: string | undefined; noPrompt?: boolean | undefined },
+  args: { skillPath?: string | undefined; promptRef?: string | undefined; promptVersionId?: string | undefined; noPrompt?: boolean | undefined; mode?: 'asap' | 'scheduled' | undefined },
   remote: boolean,
 ): SkillPathOutcome {
   if (args.skillPath === undefined) {
+    const officialFailure = officialPromptRefFailure(args.promptRef);
+    if (officialFailure !== null) return { kind: 'error', message: officialFailure };
     return {
       kind: 'ok',
       resolved: { promptVersionId: args.promptVersionId, promptRef: args.promptRef, noPrompt: args.noPrompt, mode: args.mode },

@@ -10,7 +10,9 @@ export const PromptSection = ({ prompt }: { prompt: PostPromptFacts | null }) =>
   return (
     <DetailSection label={t('postPrompt.label')}>
       <p className="mt-1 text-sm font-semibold text-primary" data-testid="post-prompt">
-        {prompt.version === null ? prompt.title : `${prompt.title} · v${prompt.version}`}
+        {prompt.version === null
+          ? (prompt.hash === null ? prompt.title : `${prompt.title} · #${prompt.hash.slice(0, 8)}`)
+          : `${prompt.title} · v${prompt.version}`}
       </p>
     </DetailSection>
   );

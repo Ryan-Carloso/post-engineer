@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
-export const PROMPT_REF_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const PROMPT_REF_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PROMPT_REF_MAX_LENGTH = 200;
-const PROMPT_REF_PATTERN =
-  /^(?:(?:official|local):[a-z0-9][a-z0-9-]{0,63}@sha256:[0-9a-f]{64}|legacy:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const SLUG_SOURCE = '[a-z0-9]+(?:-[a-z0-9]+)*';
+const PROMPT_REF_PATTERN = new RegExp(
+  `^(?:(?:official|local):${SLUG_SOURCE}@sha256:[0-9a-f]{64}|legacy:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`,
+);
 
 type PromptRefKind = 'official' | 'local' | 'legacy';
 
@@ -17,8 +19,8 @@ interface ParsedPromptRef {
 const FULL_SHA256_HEX = /^[0-9a-f]{64}$/;
 
 export function buildPromptRef(kind: 'official' | 'local', slug: string, sha256Hex: string): string {
-  if (!PROMPT_REF_SLUG_PATTERN.test(slug)) {
-    throw new Error('prompt ref slug must be lowercase letters, digits and hyphens, up to 64 characters.');
+  if (slug.length > 64 || !PROMPT_REF_SLUG_PATTERN.test(slug)) {
+    throw new Error('prompt ref slug must be lowercase letters, digits and single hyphens, up to 64 characters.');
   }
   const hash = sha256Hex.toLowerCase();
   if (!FULL_SHA256_HEX.test(hash)) throw new Error('prompt ref hash must be 64 hex characters.');
@@ -43,7 +45,7 @@ export function parsePromptRef(value: string): ParsedPromptRef | null {
   if (kind !== 'official' && kind !== 'local') return null;
   const slug = value.slice(separator + 1, at);
   const hash = value.slice(at + '@sha256:'.length);
-  if (!PROMPT_REF_SLUG_PATTERN.test(slug)) return null;
+  if (slug.length > 64 || !PROMPT_REF_SLUG_PATTERN.test(slug)) return null;
   if (!FULL_SHA256_HEX.test(hash)) return null;
   return { kind, slug, hash, legacyVersionId: null };
 }

@@ -8,7 +8,7 @@ import { createPostEngineerMcpServer } from '../index.js';
 import type { PostEngineerClient } from '../client.js';
 import { officialManifestUri, officialSkills, officialSkillUri } from '../official-skills.js';
 import { exportLegacySkills, formatSkillsReport, installOfficialSkills, listOfficialSkills, parseSkillsCommand } from '../skills-cli.js';
-import { parseSkillMarkdown } from '../skill-files.js';
+import { parseSkillMarkdown, readLocalSkillFile } from '../skill-files.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -39,6 +39,29 @@ describe('official skills manifest', () => {
     } finally {
       await client.close();
     }
+  });
+});
+
+describe('skill directory hashing', () => {
+  it('changes the promptRef when any file in the skill directory changes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pe-skill-dir-'));
+    const skillDir = join(dir, 'my-skill');
+    mkdirSync(skillDir, { recursive: true });
+    const skillFile = join(skillDir, 'SKILL.md');
+    writeFileSync(skillFile, '---\nname: my-skill\ndescription: local skill\n---\n\nBody\n');
+    const before = readLocalSkillFile(skillFile);
+    writeFileSync(join(skillDir, 'script.py'), 'print("one")\n');
+    const withScript = readLocalSkillFile(skillFile);
+    expect(withScript.hash).not.toBe(before.hash);
+    expect(withScript.promptRef).not.toBe(before.promptRef);
+    writeFileSync(join(skillDir, 'script.py'), 'print("two")\n');
+    const changed = readLocalSkillFile(skillFile);
+    expect(changed.hash).not.toBe(withScript.hash);
+  });
+
+  it('rejects slugs with consecutive or trailing hyphens', () => {
+    expect(() => parseSkillMarkdown('---\nname: bad--slug\n---\n\nBody\n', 'bad--slug')).toThrow();
+    expect(() => parseSkillMarkdown('---\nname: bad-\n---\n\nBody\n', 'bad-')).toThrow();
   });
 });
 

@@ -39,6 +39,7 @@ export async function readPostPromptFacts(db: SupabaseClient | (() => SupabaseCl
       slug: parsed.slug ?? promptRef,
       title: parsed.slug ?? promptRef,
       version: null,
+      hash: parsed.hash,
       source: parsed.kind === 'official' ? 'official' : 'user',
     };
   }
@@ -62,5 +63,5 @@ export async function readPostPromptFacts(db: SupabaseClient | (() => SupabaseCl
   }
   const row = data as { slug: string; title: string; version: number; source: string };
   if (row.source !== 'official' && row.source !== 'user') return null;
-  return { slug: row.slug, title: row.title, version: row.version, source: row.source };
+  return { slug: row.slug, title: row.title, version: row.version, hash: null, source: row.source };
 }

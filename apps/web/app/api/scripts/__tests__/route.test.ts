@@ -256,6 +256,32 @@ describe('POST /api/scripts', () => {
     expect(fake.queries.some((query) => query.table === 'video_scripts')).toBe(false);
   });
 
+  it('refuses an official promptRef that does not match the bundled manifest', async () => {
+    const fake = useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }] } });
+    const unknown = await POST(request('/api/scripts', 'POST', {
+      ...NEW_SCRIPT,
+      promptRef: `official:not-a-skill@sha256:${'a'.repeat(64)}`,
+    }));
+    expect(unknown.status).toBe(400);
+    expect(await json(unknown)).toMatchObject({ field: 'promptRef' });
+    useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }] } });
+    const mismatch = await POST(request('/api/scripts', 'POST', {
+      ...NEW_SCRIPT,
+      promptRef: `official:post-engineer-publish@sha256:${'0'.repeat(64)}`,
+    }));
+    expect(mismatch.status).toBe(400);
+    expect(await json(mismatch)).toMatchObject({ field: 'promptRef' });
+    expect(fake.queries.some((query) => query.table === 'video_scripts')).toBe(false);
+  });
+
+  it('checks ownership of a legacy promptRef UUID and saves nothing when it is not readable', async () => {
+    const fake = useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }], prompt_versions: [{ data: null, error: null }] } });
+    const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, promptRef: `legacy:${VERSION}` }));
+    expect(response.status).toBe(404);
+    expect(await json(response)).toMatchObject({ code: 'PROMPT_NOT_FOUND', field: 'promptRef' });
+    expect(fake.queries.some((query) => query.table === 'video_scripts')).toBe(false);
+  });
+
   it('answers 404 for a prompt version the caller cannot read, and saves nothing', async () => {
     const fake = useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }], prompt_versions: [{ data: null, error: null }] } });
     const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, promptVersionId: VERSION }));

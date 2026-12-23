@@ -26,6 +26,7 @@ export const SPECS_TO_TOOL = {
   'intent-tool-config.ts:TOOL_CONFIG_WRITE_SPECS': 'tool_config_write',
   'intent-live.ts:LIVE_READ_SPECS': 'live',
   'intent-live.ts:LIVE_WRITE_SPECS': 'live_write',
+  'tools-skills.ts:SKILLS_READ_SPECS': 'skills',
 };
 
 const TOOL_REGISTRATION = /(?:server\.tool\(\s*|registerActionTool\(\s*server\s*,\s*)(['"])([a-z_]+)\1/g;

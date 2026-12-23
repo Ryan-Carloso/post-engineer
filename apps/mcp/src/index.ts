@@ -19,6 +19,7 @@ import { parseHttpTransportOptions, serveHttpTransport } from './http-transport.
 import { parseHttpAuthOptions } from './http-auth.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
 import { registerOfficialSkillResources } from './official-skills.js';
+import { registerSkillTools } from './tools-skills.js';
 import { executeSkillsCommand, parseSkillsCommand } from './skills-cli.js';
 import type { McpTransportKind } from './prompt-decision.js';
 
@@ -41,6 +42,7 @@ export function createPostEngineerMcpServer(
   );
   const remote = transport === 'http';
   registerOfficialSkillResources(server);
+  registerSkillTools(server);
   registerPersonaTools(server, apiClient, remote);
   registerPersonaMediaTools(server, apiClient);
   registerPersonaPersonalityTools(server, apiClient);

@@ -68,6 +68,7 @@ describe('buildSlotRows', () => {
       youtubeTags: undefined,
       youtubePrivacy: undefined,
       thumbnailUploadId: undefined,
+      scheduleMode: 'native',
     });
     expect(rows.map((row) => row.prompt_ref)).toEqual(['local:porto@sha256:0000000000000000000000000000000000000000000000000000000000000000', 'local:porto@sha256:0000000000000000000000000000000000000000000000000000000000000000']);
   });

@@ -7,6 +7,7 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { checkPromptVersion } from '@/lib/prompt-version-check';
+import { checkOfficialPromptRef, legacyPromptVersionId } from '@/lib/prompt-ref-check';
 import {
   CreateVideoScriptBodySchema,
   ListVideoScriptsQuerySchema,
@@ -112,9 +113,22 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const conflict = promptConflict(input);
   if (conflict !== null) return conflict;
-  if (input.promptVersionId !== undefined) {
+  if (input.promptRef !== undefined) {
+    const problem = checkOfficialPromptRef(input.promptRef);
+    if (problem !== null) {
+      return apiErrorResponse(400, problem.message, {
+        route: POST_ROUTE,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'promptRef',
+      });
+    }
+  }
+  const refVersionId = legacyPromptVersionId(input.promptRef);
+  const versionId = input.promptVersionId ?? refVersionId ?? undefined;
+  if (versionId !== undefined) {
+    const field = input.promptVersionId === undefined ? 'promptRef' : 'promptVersionId';
     const version = await checkPromptVersion(supabase, {
-      versionId: input.promptVersionId,
+      versionId,
       userId: caller.userId,
       auth: caller.keyAuth,
     });
@@ -122,10 +136,10 @@ async function postHandler(request: Request): Promise<NextResponse> {
       return apiErrorResponse(500, 'Failed to process the script.', { route: POST_ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
     }
     if (version === 'not_found') {
-      return apiErrorResponse(404, 'Unknown promptVersionId: pass the versionId returned with a prompt you can read.', {
+      return apiErrorResponse(404, `Unknown ${field}: pass the versionId returned with a prompt you can read.`, {
         route: POST_ROUTE,
         code: ERROR_CODES.PROMPT_NOT_FOUND,
-        field: 'promptVersionId',
+        field,
       });
     }
   }
