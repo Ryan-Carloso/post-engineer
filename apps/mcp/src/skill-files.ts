@@ -49,7 +49,7 @@ function listSkillFiles(dir: string): string[] {
   return files;
 }
 
-export function skillDirectoryHash(dir: string, skillFile = join(dir, 'SKILL.md')): string {
+function skillDirectoryHash(dir: string, skillFile = join(dir, 'SKILL.md')): string {
   const hash = createHash('sha256');
   hash.update('post-engineer-skill-v1\0');
   const byRelativePath = new Map<string, string>();
