@@ -279,7 +279,7 @@ The same API key works everywhere.
 - `live_write` — Go live on YouTube, Facebook, Rumble and Kick at once. Create returns a session id and a single-use pairing code for the local runner; stream keys never appear in the result. Actions: `create`, `end`, `pairing_code`.
 - `skills` — Read the official Post Engineer skills bundled with the server: list their slugs, versions and promptRefs, or get one skill in full to follow it and attribute the post or script. Actions: `list`, `get`.
 - `pipeline_posts_write` — Work the persona pipeline: enqueue an item, claim the next one at a node and submit it. A missing persona permission returns 403 and nothing moves. Actions: `enqueue`, `claim`, `submit`.
-- Prompts: prompt recipes live in local skill files; official skills are read with `skills` (`list`, `get`) or as MCP resources at `skill://official/<slug>` and managed with `post-engineer-mcp skills install|list|export`.
+- Prompts: prompt recipes live in local skill files; official skills are read with the skills tool or as MCP resources at `skill://official/<slug>` and managed with `post-engineer-mcp skills install|list|export`.
 
 ## More
 

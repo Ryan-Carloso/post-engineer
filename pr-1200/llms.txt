@@ -89,6 +89,6 @@
   The graph and the queue are the persona's own pipeline.
 - Live: `live` (`get`), `live_write` (`create`, `end`, `pairing_code`). Go live on YouTube, Facebook
   and Rumble at once; create returns a session id and a pairing code for the local runner, never stream keys.
-- Prompts: prompt recipes live in local skill files; official skills are read with `skills` (`list`,
-  `get`) or as MCP resources at `skill://official/<slug>` and managed with
+- Prompts: prompt recipes live in local skill files; official skills are read with the skills tool
+  or as MCP resources at `skill://official/<slug>` and managed with
   `post-engineer-mcp skills install|list|export`.

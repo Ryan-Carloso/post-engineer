@@ -4993,6 +4993,11 @@
                                   "type": "integer",
                                   "nullable": true
                                 },
+                                "hash": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "description": "SHA-256 of the skill directory for content-addressed official/local promptRefs; null for legacy prompt versions and the no-prompt group."
+                                },
                                 "source": {
                                   "type": "string",
                                   "enum": [
@@ -5066,6 +5071,7 @@
                                 "slug",
                                 "title",
                                 "version",
+                                "hash",
                                 "source",
                                 "videos",
                                 "views",
