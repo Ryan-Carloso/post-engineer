@@ -5,17 +5,17 @@ import { parsePromptRef } from './contracts/prompt-ref.js';
 export type McpTransportKind = 'stdio' | 'http';
 
 export type PromptDecision = {
-  promptVersionId?: string | undefined;
-  promptRef?: string | undefined;
-  noPrompt?: boolean | undefined;
-  mode?: 'asap' | 'scheduled' | undefined;
+  promptVersionId?: string;
+  promptRef?: string;
+  noPrompt?: boolean;
+  mode?: 'asap' | 'scheduled';
 };
 
 type ResolvedPromptInput = {
-  promptVersionId?: string | undefined;
-  promptRef?: string | undefined;
-  noPrompt?: boolean | undefined;
-  mode?: 'asap' | 'scheduled' | undefined;
+  promptVersionId?: string;
+  promptRef?: string;
+  noPrompt?: boolean;
+  mode?: 'asap' | 'scheduled';
 };
 
 type SkillPathOutcome =
@@ -37,7 +37,7 @@ function officialPromptRefFailure(promptRef: string | undefined): string | null 
 }
 
 export function resolveSkillPath(
-  args: { skillPath?: string | undefined; promptRef?: string | undefined; promptVersionId?: string | undefined; noPrompt?: boolean | undefined; mode?: 'asap' | 'scheduled' | undefined },
+  args: { skillPath?: string; promptRef?: string; promptVersionId?: string; noPrompt?: boolean; mode?: 'asap' | 'scheduled' },
   remote: boolean,
 ): SkillPathOutcome {
   if (args.skillPath === undefined) {

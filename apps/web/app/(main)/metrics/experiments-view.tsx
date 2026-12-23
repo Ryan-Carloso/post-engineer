@@ -45,6 +45,12 @@ function labelVariant(prompt: PromptView): 'danger' | 'success' | 'warning' | 'm
   return 'muted';
 }
 
+function resultVariant(label: PromptView['label']): 'success' | 'warning' | 'muted' {
+  if (label === 'clear') return 'success';
+  if (label === 'indicative') return 'warning';
+  return 'muted';
+}
+
 const SAMPLE_TONE: Record<SampleSizeTone, string> = {
   insufficient: 'font-semibold text-destructive',
   short: 'font-semibold text-warning',
@@ -152,7 +158,7 @@ export function ExperimentsView({ personaId }: { personaId: string }): React.Rea
                     </p>
                   </div>
                   {test.result !== null && (
-                    <Badge variant={test.result.label === 'clear' ? 'success' : test.result.label === 'indicative' ? 'warning' : 'muted'}>
+                    <Badge variant={resultVariant(test.result.label)}>
                       {t(LABEL_KEYS[test.result.label])}
                     </Badge>
                   )}

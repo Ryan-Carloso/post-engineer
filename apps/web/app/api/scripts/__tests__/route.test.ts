@@ -290,6 +290,17 @@ describe('POST /api/scripts', () => {
     expect(fake.queries.some((query) => query.table === 'video_scripts')).toBe(false);
   });
 
+  it('answers 500 when the prompt version lookup fails', async () => {
+    useSupabase({
+      results: {
+        personas: [{ data: { id: PERSONA }, error: null }],
+        prompt_versions: [{ data: null, error: { message: 'down' } }],
+      },
+    });
+    const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, promptVersionId: VERSION }));
+    expect(response.status).toBe(500);
+  });
+
   it('logs and answers 500 when the insert fails', async () => {
     const failure = { message: 'boom' };
     useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }], video_scripts: [{ data: null, error: failure }] } });

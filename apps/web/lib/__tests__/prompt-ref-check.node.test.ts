@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_SKILLS } from '@/lib/contracts/official-skills';
 import { checkOfficialPromptRef, legacyPromptVersionId } from '@/lib/prompt-ref-check';
+import { buildPromptRef } from '@/lib/contracts/prompt-ref';
 
 describe('checkOfficialPromptRef', () => {
   it('accepts a promptRef that matches a bundled official skill', () => {
@@ -34,5 +35,13 @@ describe('legacyPromptVersionId', () => {
     expect(legacyPromptVersionId('legacy:44444444-4444-4444-8444-444444444444')).toBe('44444444-4444-4444-8444-444444444444');
     expect(legacyPromptVersionId(`local:my-skill@sha256:${'a'.repeat(64)}`)).toBeNull();
     expect(legacyPromptVersionId(undefined)).toBeNull();
+  });
+});
+
+describe('buildPromptRef validation', () => {
+  it('rejects invalid slugs and hashes', () => {
+    expect(() => buildPromptRef('local', 'Bad Slug', 'a'.repeat(64))).toThrow('prompt ref slug');
+    expect(() => buildPromptRef('local', 'good-slug', 'not-a-hash')).toThrow('prompt ref hash');
+    expect(buildPromptRef('local', 'good-slug', 'A'.repeat(64))).toBe(`local:good-slug@sha256:${'a'.repeat(64)}`);
   });
 });
