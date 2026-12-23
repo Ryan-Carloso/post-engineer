@@ -157,6 +157,9 @@ function refinePromptAttribution(value: PublishExistingValue, ctx: z.RefinementC
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['skillPath'], message: 'skillPath only applies to scheduled posts: mode asap has no slot to measure.' });
   }
   const namedPrompt = [value.promptRef, value.promptVersionId, value.skillPath].filter((entry) => entry !== undefined).length;
+  if (namedPrompt > 1) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['promptRef'], message: 'Pass one prompt attribution only: promptRef, promptVersionId or skillPath.' });
+  }
   if (value.noPrompt === true && namedPrompt > 0) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['noPrompt'], message: 'Pass noPrompt or a prompt reference, not both.' });
   }

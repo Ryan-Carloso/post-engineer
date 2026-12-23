@@ -84,7 +84,7 @@ export const CreateScriptShape = personaRefShape({
     .string()
     .min(1, 'skillPath is required')
     .optional()
-    .describe('Local stdio only: path to the SKILL.md you followed; the server reads and hashes its bytes to freeze promptRef on the script. Never with promptRef or promptVersionId.'),
+    .describe('Local stdio only: path to the SKILL.md you followed; the server hashes the whole skill directory for promptRef. Never with promptRef or promptVersionId.'),
 });
 
 export const CreateScriptRemoteShape = personaRefShape(SCRIPT_BASE_FIELDS);

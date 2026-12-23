@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
@@ -54,7 +54,13 @@ interface InstallContext {
 function readInstalledManifest(dir: string): InstalledManifest {
   const path = join(dir, MANIFEST_NAME);
   if (!existsSync(path)) return { version: 1, skills: {} };
-  const parsed = InstalledManifestSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')));
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    throw new Error(`${path} is not a valid Post Engineer skills manifest.`);
+  }
+  const parsed = InstalledManifestSchema.safeParse(raw);
   if (!parsed.success) throw new Error(`${path} is not a valid Post Engineer skills manifest.`);
   return parsed.data;
 }
@@ -83,6 +89,7 @@ function track(ctx: InstallContext, slug: string, skill: OfficialSkill): void {
 }
 
 function writeSkillFiles(dir: string, skill: OfficialSkill): void {
+  rmSync(join(dir, skill.slug), { recursive: true, force: true });
   for (const file of skill.files) {
     writeFileAtomic(join(dir, skill.slug, file.path), file.content);
   }
@@ -117,13 +124,7 @@ function pruneRemoved(ctx: InstallContext, slugs: ReadonlySet<string>): void {
     if (slugs.has(slug)) continue;
     const target = skillTarget(ctx.dir, slug);
     if (existsSync(target) && skillHashOf(target) === tracked.hash) {
-      unlinkSync(target);
-      try {
-        rmdirSync(dirname(target));
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code !== 'ENOTEMPTY' && code !== 'ENOENT') throw error;
-      }
+      rmSync(dirname(target), { recursive: true, force: true });
       ctx.report.removed.push(slug);
     }
     delete ctx.manifest.skills[slug];

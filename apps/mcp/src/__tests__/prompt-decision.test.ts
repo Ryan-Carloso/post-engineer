@@ -164,7 +164,7 @@ describe('publish_existing prompt decision', () => {
   it('rejects promptVersionId and promptRef together', async () => {
     const result = await handlePublishExisting(publishClient(), publishArgs({ promptVersionId: VERSION_ID, promptRef: OFFICIAL_REF }));
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('both promptVersionId and promptRef were given');
+    expect(textOf(result)).toContain('Pass one prompt attribution only');
   });
 
   it('rejects prompt attribution in mode asap', async () => {

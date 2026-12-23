@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -114,7 +114,7 @@ describe('skills CLI edge cases', () => {
   it('refuses an invalid installed manifest and prunes removed skills', () => {
     const invalidDir = mkdtempSync(join(tmpdir(), 'pe-skills-invalid-'));
     writeFileSync(join(invalidDir, '.post-engineer-official.json'), '{bad json');
-    expect(() => installOfficialSkills(invalidDir)).toThrow();
+    expect(() => installOfficialSkills(invalidDir)).toThrow('not a valid Post Engineer skills manifest');
 
     const dir = mkdtempSync(join(tmpdir(), 'pe-skills-prune-'));
     const markdown = '---\nname: gone-skill\ndescription: gone\n---\n\nBody\n';
@@ -125,6 +125,7 @@ describe('skills CLI edge cases', () => {
     writeFileSync(join(dir, '.post-engineer-official.json'), JSON.stringify({ version: 1, skills: { 'gone-skill': { hash, version: 1 } } }));
     const report = installOfficialSkills(dir);
     expect(report.removed).toContain('gone-skill');
+    expect(existsSync(join(dir, 'gone-skill'))).toBe(false);
   });
 
   it('treats an unparseable skill file as a conflict and runs CLI commands', async () => {

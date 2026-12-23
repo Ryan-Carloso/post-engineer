@@ -111,8 +111,12 @@ for (const entry of manifest.skills) {
   const files = skillFiles(skillDir)
     .map((full) => {
       const path = relative(skillDir, full).split(sep).join('/');
-      const raw = readFileSync(full, 'utf8');
-      return { path, content: path === 'SKILL.md' ? normalized(raw) : raw };
+      const bytes = readFileSync(full);
+      const text = bytes.toString('utf8');
+      if (path !== 'SKILL.md' && !Buffer.from(text, 'utf8').equals(bytes)) {
+        throw new Error(`${entry.file}: ${path} is not UTF-8 text and cannot be bundled in the text registry`);
+      }
+      return { path, content: path === 'SKILL.md' ? normalized(text) : text };
     })
     .sort((left, right) => byCodePoint(left.path, right.path));
   records.push({
