@@ -60,7 +60,7 @@ export const PublishExistingShape = {
   scheduleMode: z
     .enum(['site'])
     .optional()
-    .describe('scheduled only, optional: scheduled posts always publish from this site at publishAt. Native scheduling is no longer accepted; omit it or send site.'),
+    .describe('scheduled only, optional: always site, uploaded at publishAt; native rejected.'),
   tags: PublishVideoDirectShape.tags.describe('YouTube only: required with mode asap (scheduled derives them from the title).'),
   privacyStatus: PublishVideoDirectShape.privacyStatus.describe('YouTube only: required with mode asap.'),
   boardId: PublishVideoDirectShape.boardId,
