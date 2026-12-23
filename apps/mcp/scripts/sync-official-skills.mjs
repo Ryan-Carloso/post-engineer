@@ -52,12 +52,16 @@ function skillDirectoryHash(dir) {
 
 function frontmatterValue(text, key) {
   const normalize = normalized(text);
+  if (!normalize.startsWith('---\n')) return null;
   const end = normalize.indexOf('\n---', 4);
+  if (end === -1) return null;
   const frontmatter = normalize.slice(4, end);
   for (const line of frontmatter.split('\n')) {
     const trimmed = line.trimStart();
     if (!trimmed.startsWith(`${key}:`)) continue;
-    return trimmed.slice(key.length + 1).trim();
+    const raw = trimmed.slice(key.length + 1).trim();
+    const unmatched = raw.length >= 2 && ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'")));
+    return unmatched ? raw.slice(1, -1) : raw;
   }
   return null;
 }
