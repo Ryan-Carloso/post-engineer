@@ -141,7 +141,7 @@ describe('noticesFromOutcomes', () => {
     expect(upload.userNotices).toEqual([]);
     expect(upload.providerFailures[0]).toMatchObject({
       code: 'upload_limit',
-      requiresUser: false,
+      requiresUser: true,
     });
     expect(upload.providerFailures[0]?.notice).toContain('upload or rate limit');
     expect(upload.providerFailures[0]?.notice).toContain('Automatic retries are finished');
@@ -458,13 +458,21 @@ describe('noticesFromOutcomes', () => {
     expect(kept.providerFailures[0]?.requiresUser).toBe(true);
   });
 
-  it('lists a spent retry without the user-action sentence', () => {
+  it('lists a spent retry with the user-action sentence', () => {
     const { userNotices, providerFailures } = noticesFromOutcomes([
       { provider: 'youtube', accountId: 'chan-1', status: 'failed', code: 'retries_exhausted', requiresUser: false, notice: '' },
     ]);
-    expect(userNotices).toEqual([]);
+    expect(userNotices).toEqual([
+      {
+        provider: 'youtube',
+        accountId: 'chan-1',
+        code: 'retries_exhausted',
+        requiresUser: true,
+        notice: 'YouTube did not publish after 3 attempts.',
+      },
+    ]);
     expect(providerFailures[0]?.notice).toBe('YouTube did not publish after 3 attempts.');
-    expect(providerFailures[0]?.requiresUser).toBe(false);
+    expect(providerFailures[0]?.requiresUser).toBe(true);
   });
 
   it('ignores non-array and non-object input', () => {

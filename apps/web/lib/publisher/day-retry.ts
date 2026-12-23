@@ -19,7 +19,7 @@ export async function scheduleDayRetry(
   if (dayRetryUsed || result.outcomes.length === 0) return false;
   const exhausted = result.outcomes.filter((outcome) => outcome.status === 'failed' && outcome.code === 'retries_exhausted');
   if (exhausted.length === 0) return false;
-  if (result.outcomes.some((outcome) => outcome.status !== 'failed' || outcome.code !== 'retries_exhausted' || outcome.requiresUser)) return false;
+  if (result.outcomes.some((outcome) => outcome.status !== 'failed' || outcome.code !== 'retries_exhausted')) return false;
   const failures = failedOutcomes(result.outcomes);
   const retryAt = new Date(deps.clock().getTime() + DAY_RETRY_DELAY_MS).toISOString();
   for (const outcome of exhausted) {
@@ -29,6 +29,7 @@ export async function scheduleDayRetry(
     outcome.retryAt = retryAt;
     stampRetryEvent(outcome, retryAt);
     outcome.dayRetryUsed = true;
+    outcome.requiresUser = false;
     outcome.notice = null;
   }
   await deps.store.updateSlot(slot.id, {

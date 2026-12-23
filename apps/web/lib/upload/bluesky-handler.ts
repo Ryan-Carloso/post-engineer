@@ -17,6 +17,8 @@ import {
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { sniffPublishMedia } from '@/lib/upload/publish-media-file';
 import { outboundFetch, OUTBOUND_UPLOAD_TIMEOUT_MS } from '@/lib/outbound-fetch';
+import { logger } from '@/lib/logger';
+import { scrubErrorText } from '@/lib/scrub-error-text';
 import {
   publishCallOf,
   remoteAccountResult,
@@ -38,6 +40,8 @@ interface BlueskyAccountResult {
   postId?: string;
   error?: string;
   errorCode?: string;
+  detail?: string;
+  retryAfterSeconds?: number;
   warnings?: FirstCommentWarningCode[];
   pendingRemote?: PendingRemote;
 }
@@ -241,7 +245,31 @@ async function uploadVideoBlob(
   return uploadBody.jobId;
 }
 
-type VideoJobRead = { state: 'processing' } | { state: 'failed' } | { state: 'ready'; blob: unknown };
+const JOB_FAILED_RETRY_AFTER_SECONDS = 2 * 60 * 60;
+
+type VideoJobRead =
+  | { state: 'processing' }
+  | { state: 'failed'; detail?: string }
+  | { state: 'ready'; blob: unknown };
+
+function jobFailureDetail(job: { error?: unknown; message?: unknown } | undefined): string | undefined {
+  const parts = [job?.error, job?.message]
+    .filter((value): value is string => typeof value === 'string' && value.trim() !== '')
+    .map((value) => value.trim());
+  if (parts.length === 0) return undefined;
+  return scrubErrorText(parts.join(': '), 300);
+}
+
+function jobFailedError(detail: string | undefined): BlueskyError {
+  logger.warn('[bluesky] video job failed', {
+    provider: 'bluesky',
+    reason: detail ?? 'JOB_STATE_FAILED without upstream error',
+  });
+  return new BlueskyError('processing_failed', 'Bluesky video processing failed', {
+    ...(detail === undefined ? {} : { detail, cause: detail }),
+    retryAfterSeconds: JOB_FAILED_RETRY_AFTER_SECONDS,
+  });
+}
 
 async function readVideoJob(accessJwt: string, jobId: string): Promise<VideoJobRead> {
   const statusUrl = new URL(`${VIDEO_SERVICE}/xrpc/app.bsky.video.getJobStatus`);
@@ -249,13 +277,22 @@ async function readVideoJob(accessJwt: string, jobId: string): Promise<VideoJobR
   const statusResponse = await outboundFetch(statusUrl, {
     headers: { Authorization: `Bearer ${accessJwt}` },
   });
-  if (!statusResponse.ok) return { state: 'processing' };
+  if (!statusResponse.ok) {
+    logger.warn('[bluesky] video job status poll failed', {
+      provider: 'bluesky',
+      status: statusResponse.status,
+    });
+    return { state: 'processing' };
+  }
   const status = (await statusResponse.json().catch(() => ({}))) as {
-    jobStatus?: { state?: string; blob?: unknown };
+    jobStatus?: { state?: string; blob?: unknown; error?: unknown; message?: unknown };
   };
   const job = status.jobStatus;
   if (job?.blob !== undefined && job.blob !== null) return { state: 'ready', blob: job.blob };
-  if (job?.state === 'JOB_STATE_FAILED') return { state: 'failed' };
+  if (job?.state === 'JOB_STATE_FAILED') {
+    const detail = jobFailureDetail(job);
+    return detail === undefined ? { state: 'failed' } : { state: 'failed', detail };
+  }
   return { state: 'processing' };
 }
 
@@ -265,7 +302,7 @@ async function awaitVideoJob(accessJwt: string, jobId: string): Promise<unknown>
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     const job = await readVideoJob(accessJwt, jobId);
     if (job.state === 'ready') return job.blob;
-    if (job.state === 'failed') throw new Error('Bluesky video processing failed');
+    if (job.state === 'failed') throw jobFailedError(job.detail);
   }
   throw new Error('Bluesky video processing timed out');
 }
@@ -390,7 +427,7 @@ async function publishVideo(args: BlueskyPublishArgs, call: PublishCall | undefi
     create: async () => startVideoJob(await openSession(args), args),
     check: async (jobId) => {
       const job = await readVideoJob((await openSession(args)).accessJwt, jobId);
-      if (job.state === 'failed') throw new Error('Bluesky video processing failed');
+      if (job.state === 'failed') throw jobFailedError(job.detail);
       return job.state === 'ready' ? { state: 'ready', data: job.blob } : { state: 'processing' };
     },
     finish: async (_jobId, blob) => {

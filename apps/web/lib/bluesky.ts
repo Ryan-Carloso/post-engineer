@@ -79,10 +79,19 @@ export class BlueskyError extends Error {
     | 'post_failed'
     | 'unknown';
 
-  constructor(code: BlueskyError['code'], message: string, options?: { cause?: unknown }) {
+  readonly detail?: string;
+  readonly retryAfterSeconds?: number;
+
+  constructor(
+    code: BlueskyError['code'],
+    message: string,
+    options?: { cause?: unknown; detail?: string; retryAfterSeconds?: number },
+  ) {
     super(message);
     this.name = 'BlueskyError';
     this.code = code;
+    if (options?.detail !== undefined && options.detail.trim() !== '') this.detail = options.detail;
+    if (options?.retryAfterSeconds !== undefined) this.retryAfterSeconds = options.retryAfterSeconds;
     if (options?.cause !== undefined) {
       (this as { cause?: unknown }).cause = options.cause;
     }
