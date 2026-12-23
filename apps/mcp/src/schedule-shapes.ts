@@ -36,7 +36,7 @@ export const CancelScheduleShape = {
     .string()
     .min(1, 'scheduleId is empty: pass the id from schedules (action: list)')
     .describe(
-      'The scheduleId to cancel, from schedules (action: list) or from the answer of publish_video (action: publish_existing). Unpublished posts (ready) are removed. A post already publishing or published is not recalled.',
+      'The scheduleId to cancel, from schedules (action: list) or publish_video (action: publish_existing, mode scheduled). Unpublished posts (ready) are removed. A post already publishing or published is not recalled.',
     ),
   confirmToken: z
     .string()
