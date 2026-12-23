@@ -98,6 +98,7 @@ describe('skill file parsing edge cases', () => {
       description: 'quoted desc',
     });
     expect(parseSkillMarkdown('---\nname: ok\n---', 'ok').markdown).toContain('name: ok');
+    expect(parseSkillMarkdown('---\ndescription: x\n  name: nested\n---\nBody', 'parent-dir').slug).toBe('parent-dir');
     expect(() => parseSkillMarkdown('---\nname: Bad Name\n---\nBody', 'bad')).toThrow('frontmatter name');
     expect(() => parseSkillMarkdown('---\ndescription: x\n---\nBody', '---')).toThrow('valid name');
 

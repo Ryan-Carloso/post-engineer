@@ -76,9 +76,8 @@ function frontmatterValue(text, key) {
   if (end === -1) return null;
   const frontmatter = normalize.slice(4, end);
   for (const line of frontmatter.split('\n')) {
-    const trimmed = line.trimStart();
-    if (!trimmed.startsWith(`${key}:`)) continue;
-    const raw = trimmed.slice(key.length + 1).trim();
+    if (!line.startsWith(`${key}:`)) continue;
+    const raw = line.slice(key.length + 1).trim();
     const unmatched = raw.length >= 2 && ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'")));
     return unmatched ? raw.slice(1, -1) : raw;
   }
