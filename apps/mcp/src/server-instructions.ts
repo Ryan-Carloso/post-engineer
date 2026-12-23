@@ -23,10 +23,7 @@ export const POINTER_POSTS_SCHEDULES =
 export const POINTER_HISTORY =
   'posts (action: list) lists posts with their publish status.';
 
-export const POINTER_PIPELINE =
-  'The persona pipeline graph is read with personas (action: get_pipeline) and replaced with personas_write (action: set_pipeline); a persona can hold several named pipelines, so pass `pipeline` when it has more than one. pipeline_posts_write (action: enqueue) puts an item on the start node, pipeline_posts_write (action: claim) takes the next item at a node, pipeline_posts_write (action: submit) moves it forward or fans it out into several items on the next step with the claimToken from claim, and pipeline_posts (action: queue) shows what waits on a pipeline (ready and claimed totals plus the oldest ready timestamp) without claiming it. An item carries text, links and media references. This server never generates media. A missing persona permission returns 403 and the post stays where it is.';
-
-const ROUTING_POINTERS = [POINTER_PERSONA_ACCOUNTS, POINTER_IMAGES, POINTER_POSTS_SCHEDULES, POINTER_HISTORY, POINTER_PIPELINE];
+const ROUTING_POINTERS = [POINTER_PERSONA_ACCOUNTS, POINTER_IMAGES, POINTER_POSTS_SCHEDULES, POINTER_HISTORY];
 
 export const TESTING_WHEN =
   'Keep one small automatic test running on a persona routine (one variable — hook, title, thumbnail or caption — against the current baseline) unless the user said to just publish this one or a test is already running; a one-off "post this" just publishes. Never only repeat the proven formula.';

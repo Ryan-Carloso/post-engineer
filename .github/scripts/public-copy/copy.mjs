@@ -1,7 +1,6 @@
 export const FEATURE_I18N_KEYS = {
   personas: 'featurePersonas',
   'persona-bible': 'featureBible',
-  'video-pipeline': 'featurePipeline',
   metrics: 'featureMetrics',
 };
 
@@ -9,7 +8,6 @@ const README_FEATURES = {
   en: {
     personas: '**Personas** — one brand or character and its publishing accounts, with an optional identity card for your image prompts.',
     'persona-bible': '**Persona bible** — tone, values and what to avoid, so every script sounds like the same character.',
-    'video-pipeline': '**Video pipelines** — bot roles (ideas, script, generate, edit, schedule) with a queue per step. Your bots make the media.',
     metrics: '**Metrics and experiments** — views, engagement, YouTube retention and prompt A/B tests per account.',
   },
 };
@@ -26,15 +24,9 @@ export function assertPublicFeatures(features) {
   if (features.length === 0) throw new Error('PUBLIC_FEATURES must not be empty');
 }
 
-const README_PIPELINES_SECTION = {
-  en: [
-    '**Pipelines** — every persona is born with a pipeline (`default`). Agents work each step with `pipeline_posts_write` (`claim`, then `submit` with the claim token); `pipeline_posts (action: queue)` shows what waits.',
-  ],
-};
-
 export function renderReadmeBlock(locale, features) {
   const lines = features.map((id) => `- ${README_FEATURES[locale][id]}`);
-  return [...lines, '', ...README_PIPELINES_SECTION[locale], '', README_META_NOTE[locale]].join('\n');
+  return [...lines, '', README_META_NOTE[locale]].join('\n');
 }
 
 export function extractBlock(text, locale) {

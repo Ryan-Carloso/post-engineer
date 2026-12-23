@@ -1,53 +1,53 @@
 import { describe, expect, it } from 'vitest';
 import {
   resolveDirectPublishGate,
-  resolveLegacyPublishGate,
+  resolvePublishScopeGate,
   resolvePublishExistingGate,
   validateDirectPersonaBinding,
-} from '@/lib/pipeline-legacy-publish';
+} from '@/lib/persona-publish-scope';
 
 const KEY_ID = 'key-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 
-describe('resolveLegacyPublishGate', () => {
+describe('resolvePublishScopeGate', () => {
   it('lets a web session publish', () => {
-    expect(resolveLegacyPublishGate({ userId: 'user-1' })).toEqual({ ok: true });
+    expect(resolvePublishScopeGate({ userId: 'user-1' })).toEqual({ ok: true });
   });
 
   it('lets a key with a persona scope through the gate', () => {
     expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID] }),
+      resolvePublishScopeGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID] }),
     ).toEqual({ ok: true });
     expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null }),
+      resolvePublishScopeGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null }),
     ).toEqual({ ok: true });
   });
 
   it('rejects an API key call without a key id', () => {
-    expect(resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true })).toEqual({
+    expect(resolvePublishScopeGate({ userId: 'user-1', isApiKey: true })).toEqual({
       ok: false,
       failure: { status: 403, error: 'API key is required.' },
     });
     expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: 7 as unknown as string }),
+      resolvePublishScopeGate({ userId: 'user-1', isApiKey: true, keyId: 7 as unknown as string }),
     ).toEqual({ ok: false, failure: { status: 403, error: 'API key is required.' } });
   });
 
   it('denies a key with an empty persona list', () => {
     expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [] }),
+      resolvePublishScopeGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [] }),
     ).toEqual({ ok: false, failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' } });
   });
 
   it('ignores the key fields on a web session', () => {
-    expect(resolveLegacyPublishGate({ userId: 'user-1', personaIds: [PERSONA_ID] })).toEqual({ ok: true });
+    expect(resolvePublishScopeGate({ userId: 'user-1', personaIds: [PERSONA_ID] })).toEqual({ ok: true });
   });
 });
 
-describe('resolveLegacyPublishGate persona scope', () => {
+describe('resolvePublishScopeGate persona scope', () => {
   it('denies a persona outside the key scope', () => {
     expect(
-      resolveLegacyPublishGate(
+      resolvePublishScopeGate(
         { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID]},
         '22222222-2222-4222-8222-222222222222',
       ),
@@ -64,13 +64,13 @@ describe('resolveLegacyPublishGate persona scope', () => {
 
   it('allows a persona inside the key scope and an unrestricted key', () => {
     expect(
-      resolveLegacyPublishGate(
+      resolvePublishScopeGate(
         { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID]},
         PERSONA_ID,
       ),
     ).toEqual({ ok: true});
     expect(
-      resolveLegacyPublishGate(
+      resolvePublishScopeGate(
         { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null},
         PERSONA_ID,
       ),

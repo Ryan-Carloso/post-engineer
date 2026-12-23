@@ -32,8 +32,8 @@ interface McpToolCard {
 
 const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'publish_video', actions: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'], descKey: 'apiKeys.toolDescPublishVideo', Icon: UploadIcon },
-  { id: 'personas', actions: ['list', 'get', 'get_pipeline'], descKey: 'apiKeys.toolDescPersonas', Icon: SparklesIcon },
-  { id: 'personas_write', actions: ['create', 'update', 'delete', 'set_pipeline'], descKey: 'apiKeys.toolDescPersonasWrite', Icon: SparklesIcon },
+  { id: 'personas', actions: ['list', 'get'], descKey: 'apiKeys.toolDescPersonas', Icon: SparklesIcon },
+  { id: 'personas_write', actions: ['create', 'update', 'delete'], descKey: 'apiKeys.toolDescPersonasWrite', Icon: SparklesIcon },
   { id: 'persona_media', actions: ['get_card', 'render_prompt'], descKey: 'apiKeys.toolDescPersonaMedia', Icon: ImageIcon },
   { id: 'persona_personality', actions: ['get', 'history'], descKey: 'apiKeys.toolDescPersonaPersonality', Icon: SparklesIcon },
   { id: 'persona_personality_write', actions: ['set', 'propose'], descKey: 'apiKeys.toolDescPersonaPersonalityWrite', Icon: SparklesIcon },
@@ -53,8 +53,6 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'experiments_write', actions: ['queue', 'next_variant', 'stop'], descKey: 'apiKeys.toolDescExperimentsWrite', Icon: ComposeIcon },
   { id: 'prompts', actions: ['list', 'get', 'versions', 'personas'], descKey: 'apiKeys.toolDescPrompts', Icon: GlobeIcon },
   { id: 'prompts_write', actions: ['create', 'update', 'delete', 'restore', 'link_personas'], descKey: 'apiKeys.toolDescPromptsWrite', Icon: GlobeIcon },
-  { id: 'pipeline_posts', actions: ['queue'], descKey: 'apiKeys.toolDescPipelinePosts', Icon: ComposeIcon },
-  { id: 'pipeline_posts_write', actions: ['enqueue', 'claim', 'submit'], descKey: 'apiKeys.toolDescPipelinePostsWrite', Icon: ComposeIcon },
   { id: 'live', actions: ['get'], descKey: 'apiKeys.toolDescLive', Icon: GlobeIcon },
   { id: 'live_write', actions: ['create', 'end', 'pairing_code'], descKey: 'apiKeys.toolDescLiveWrite', Icon: GlobeIcon },
 ];

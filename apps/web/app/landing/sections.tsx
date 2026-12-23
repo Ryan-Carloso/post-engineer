@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { BookOpen, ChartBar, Users, Workflow } from 'lucide-react';
+import { BookOpen, ChartBar, Users } from 'lucide-react';
 import { ProviderIcon, PROVIDER_LABEL_KEYS } from '@/components/provider-icon';
 import { useI18n } from '@/lib/i18n/provider';
 import { whatsappUrl } from '@/lib/public-links';
@@ -16,14 +16,12 @@ import { LandingPricing } from './pricing-section';
 const FEATURE_ICONS: Record<PublicFeature, ReactNode> = {
   personas: <Users className="size-5 text-[#6366f1]" />,
   'persona-bible': <BookOpen className="size-5 text-[#6366f1]" />,
-  'video-pipeline': <Workflow className="size-5 text-[#6366f1]" />,
   metrics: <ChartBar className="size-5 text-[#6366f1]" />,
 };
 
 const FEATURE_KEYS = {
   personas: { title: 'featurePersonas', hint: 'featurePersonasHint' },
   'persona-bible': { title: 'featureBible', hint: 'featureBibleHint' },
-  'video-pipeline': { title: 'featurePipeline', hint: 'featurePipelineHint' },
   metrics: { title: 'featureMetrics', hint: 'featureMetricsHint' },
 } as const satisfies Record<PublicFeature, { title: string; hint: string }>;
 

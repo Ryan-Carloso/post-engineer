@@ -36,17 +36,13 @@ function isNavActive(href: string, pathname: string): boolean {
   return onRoute(href, pathname);
 }
 
-const PIPELINE_ROUTE = /^\/personas\/[^/]+\/pipeline$/;
-
 export function AppShell({ children, selfHosted = false }: { children: React.ReactNode; selfHosted?: boolean }) {
-  const pathname = usePathname();
-  const isPipeline = PIPELINE_ROUTE.test(pathname);
   return (
-    <div data-app-shell={isPipeline ? 'pipeline' : undefined} className="flex h-dvh overflow-hidden bg-surface">
+    <div className="flex h-dvh overflow-hidden bg-surface">
       <MainSidebar selfHosted={selfHosted} />
       <main className="min-w-0 flex-1 overflow-y-auto bg-surface">
         <MobileHeader />
-        <div className={isPipeline ? 'w-full' : 'w-full px-4 pt-4 pb-20 sm:px-6 md:px-8 md:pt-8 md:pb-10 lg:px-10'}>
+        <div className="w-full px-4 pt-4 pb-20 sm:px-6 md:px-8 md:pt-8 md:pb-10 lg:px-10">
           {children}
         </div>
       </main>

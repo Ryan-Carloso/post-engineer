@@ -453,7 +453,6 @@ describe('posts (action: list) names the persona and filters by it', () => {
     slot_at: '2026-12-20T10:00:00.000Z',
     schedule_id: scheduleId,
     status,
-    pipeline_status: null,
     title: 't',
     description: null,
     error: null,

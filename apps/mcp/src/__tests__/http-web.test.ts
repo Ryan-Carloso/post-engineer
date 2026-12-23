@@ -69,7 +69,7 @@ describe('handleMcpWebRequest', () => {
 
       expect(httpNames).toEqual(memoryNames);
       expect(stdioNames).toEqual(httpNames);
-      expect(httpNames).toHaveLength(26);
+      expect(httpNames).toHaveLength(24);
       expect(httpNames).toContain('prompts');
       expect(httpNames).toContain('publish_video');
       const actionsOf = (name: string): string[] =>

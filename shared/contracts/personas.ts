@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
-import { PipelineTemplateSlugSchema } from './persona-pipeline-templates.js';
 import { PersonaPublishingAccountsSchema } from './accounts.js';
 import {
   MAX_PERSONA_PHOTO_BYTES,
@@ -58,7 +57,6 @@ export const CreatePersonaBodySchema = z.object({
   name: z.string().trim().min(1),
   aiLabel: z.enum(['true', 'false']).optional(),
   publishingAccounts: z.string().optional(),
-  pipelineTemplate: PipelineTemplateSlugSchema.optional(),
 });
 
 const optionalFormText = <T extends z.ZodType>(schema: T) =>

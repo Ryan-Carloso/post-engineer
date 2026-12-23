@@ -1,22 +1,22 @@
 import { storedPersonaIds } from '@/lib/api-keys';
 
-export interface PipelineCaller {
+export interface PublishScopeCaller {
   userId: string;
   isApiKey: boolean;
   keyId: string | null;
   personaIds: string[] | null;
 }
 
-type PipelineResult<T> = { ok: true; value: T } | { ok: false; failure: { status: number; error: string } };
+type PublishScopeResult<T> = { ok: true; value: T } | { ok: false; failure: { status: number; error: string } };
 
-export interface PipelineAuth {
+export interface PublishScopeAuth {
   userId: string;
   isApiKey?: boolean;
   keyId?: string;
   personaIds?: string[] | null;
 }
 
-export function pipelineCaller(auth: PipelineAuth): PipelineResult<PipelineCaller> {
+export function publishScopeCaller(auth: PublishScopeAuth): PublishScopeResult<PublishScopeCaller> {
   if (auth.isApiKey !== true) {
     return {
       ok: true,

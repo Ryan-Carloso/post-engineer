@@ -4,7 +4,6 @@ export function appendCreatePersonaFields(formData: FormData, input: CreatePerso
   formData.set('name', input.name);
   formData.set('aiLabel', String(input.aiLabel ?? false));
   if (input.identityCard !== undefined) formData.set('identityCard', JSON.stringify(input.identityCard));
-  if (input.pipelineTemplate !== undefined) formData.set('pipelineTemplate', input.pipelineTemplate);
 }
 
 export function appendUpdatePersonaFields(formData: FormData, input: UpdatePersonaInput): void {

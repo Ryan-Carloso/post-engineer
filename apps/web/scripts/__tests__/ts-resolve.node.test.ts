@@ -29,9 +29,9 @@ describe('ts-resolve .js specifier mapping', () => {
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
 
-  it('maps ./endpoint.js from persona-pipeline.ts onto endpoint.ts', async () => {
+  it('maps ./endpoint.js from live.ts onto endpoint.ts', async () => {
     const resolve = await loadResolver();
-    const parentURL = pathToFileURL(join(root, 'shared/contracts/persona-pipeline.ts')).href;
+    const parentURL = pathToFileURL(join(root, 'shared/contracts/live.ts')).href;
     const result = await resolve('./endpoint.js', { parentURL }, noNext);
     expect(result.url).toBe(pathToFileURL(join(root, 'shared/contracts/endpoint.ts')).href);
   });
@@ -48,14 +48,14 @@ describe('ts-resolve .js specifier mapping', () => {
 
   it('still resolves an extensionless specifier onto the .ts sibling', async () => {
     const resolve = await loadResolver();
-    const parentURL = pathToFileURL(join(root, 'shared/contracts/persona-pipeline.ts')).href;
+    const parentURL = pathToFileURL(join(root, 'shared/contracts/live.ts')).href;
     const result = await resolve('./endpoint', { parentURL }, noNext);
     expect(result.url).toBe(pathToFileURL(join(root, 'shared/contracts/endpoint.ts')).href);
   });
 
   it('falls through to nextResolve when no .ts/.tsx sibling exists', async () => {
     const resolve = await loadResolver();
-    const parentURL = pathToFileURL(join(root, 'shared/contracts/persona-pipeline.ts')).href;
+    const parentURL = pathToFileURL(join(root, 'shared/contracts/live.ts')).href;
     await expect(resolve('./no-such-module.js', { parentURL }, noNext)).rejects.toThrow('nextResolve must not run');
   });
 });

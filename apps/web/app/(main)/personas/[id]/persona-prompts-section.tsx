@@ -8,17 +8,11 @@ import { InlineFieldError } from '@/components/ui/form-field';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SpinnerIcon } from '@/lib/ui';
 import { useI18n } from '@/lib/i18n/provider';
-import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
-import type { PersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
-import type { TranslationKey } from '@/lib/i18n';
-import { matchPipelineTemplate } from '@/lib/contracts/persona-pipeline-templates';
-import { usePersonaPipelineQuery } from '@/lib/persona-pipeline-api';
-import { resolveStepRecipeContext } from '@/lib/setup-recipe';
+import { legacyPromptKind } from '@/lib/contracts/prompts';
 import { usePersonaPromptsQuery, useTogglePromptPersonaMutation, useUserPromptsQuery } from '@/lib/use-user-prompts';
 import type { PromptSummary } from '@/lib/user-prompts-types';
 import { PROMPT_KIND_LABEL_KEYS } from '@/app/recipes/components/user-prompt-form';
 import { PromptSourceBadge } from '@/app/recipes/components/prompt-source-badge';
-import { PIPELINE_NODE_LABEL } from '../../persona/pipeline/pipeline-node-meta';
 
 type PromptListing = ReturnType<typeof usePersonaPromptsQuery>['data'];
 
@@ -29,25 +23,6 @@ function listingPrompts(data: PromptListing): PromptSummary[] | null {
 
 function promptDetailHref(slug: string): string {
   return `/recipes/${encodeURIComponent(slug)}`;
-}
-
-type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
-
-function buildSuggestions(graph: PersonaPipelineGraph | null, t: Translate): Map<PromptKind, string[]> {
-  const suggestions = new Map<PromptKind, string[]>();
-  if (graph === null) return suggestions;
-  const templateSlug = matchPipelineTemplate(graph);
-  for (const node of graph.nodes) {
-    const kind = resolveStepRecipeContext(node, templateSlug).promptKind;
-    const label = t(PIPELINE_NODE_LABEL[node.type]);
-    const labels = suggestions.get(kind);
-    if (labels === undefined) {
-      suggestions.set(kind, [label]);
-    } else if (!labels.includes(label)) {
-      labels.push(label);
-    }
-  }
-  return suggestions;
 }
 
 interface PromptBadgesProps {
@@ -90,34 +65,22 @@ function PromptTitle({ prompt }: PromptTitleProps): React.ReactElement {
 
 interface LinkedPromptCardProps {
   prompt: PromptSummary;
-  suggestions: Map<PromptKind, string[]>;
-  pipelineLoaded: boolean;
   pending: boolean;
   onUnlink: () => void;
 }
 
 function LinkedPromptCard({
   prompt,
-  suggestions,
-  pipelineLoaded,
   pending,
   onUnlink,
 }: LinkedPromptCardProps): React.ReactElement {
   const { t } = useI18n();
-  const labels = suggestions.get(legacyPromptKind(prompt.kind));
   return (
     <Card as="li" padding="sm" data-testid={`persona-prompt-linked-${prompt.slug}`} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <PromptTitle prompt={prompt} />
         <PromptBadges prompt={prompt} />
       </div>
-      {pipelineLoaded ? (
-        <p className="text-xs text-muted-text" data-testid={`persona-prompt-pipeline-${prompt.slug}`}>
-          {labels !== undefined && labels.length > 0
-            ? t('userPrompts.personaPromptsPipelineNodes', { nodes: labels.join(', ') })
-            : t('userPrompts.personaPromptsPipelineNone')}
-        </p>
-      ) : null}
       <div>
         <Button
           type="button"
@@ -213,17 +176,12 @@ export default function PersonaPromptsSection({ personaId }: { personaId: string
   const { t } = useI18n();
   const linkedQuery = usePersonaPromptsQuery(personaId);
   const allQuery = useUserPromptsQuery();
-  const pipelineQuery = usePersonaPipelineQuery(personaId);
   const toggle = useTogglePromptPersonaMutation();
 
   const linked = listingPrompts(linkedQuery.data);
   const allOwnLoaded = listingPrompts(allQuery.data);
   const allOwn = allOwnLoaded === null ? null : allOwnLoaded.filter((prompt) => prompt.source === 'own');
   const loading = linkedQuery.isPending || allQuery.isPending;
-
-  const pipelineGraph = pipelineQuery.data?.ok === true ? pipelineQuery.data.value.graph : null;
-  const pipelineLoaded = pipelineGraph !== null;
-  const suggestions = buildSuggestions(pipelineGraph, t);
 
   const pendingSlug = toggle.isPending ? toggle.variables?.prompt.slug : undefined;
   const saveFailed = toggle.isError || (toggle.data !== undefined && !toggle.data.success);
@@ -300,8 +258,6 @@ export default function PersonaPromptsSection({ personaId }: { personaId: string
             <LinkedPromptCard
               key={prompt.slug}
               prompt={prompt}
-              suggestions={suggestions}
-              pipelineLoaded={pipelineLoaded}
               pending={pendingSlug === prompt.slug}
               onUnlink={() => toggleLink(prompt, true)}
             />

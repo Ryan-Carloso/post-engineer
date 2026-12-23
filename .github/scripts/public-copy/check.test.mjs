@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { FILES, checkContents } from './check.mjs';
 import { README_ANCHORS, assertPublicFeatures, renderReadmeBlock } from './copy.mjs';
 
-const FEATURES = ['personas', 'persona-bible', 'video-pipeline', 'metrics'];
+const FEATURES = ['personas', 'persona-bible', 'metrics'];
 const META = ['instagram', 'threads', 'facebook'];
 
 function readme(locale) {
@@ -13,7 +13,7 @@ function readme(locale) {
 
 function cleanFiles() {
   const landingCopy = [
-    'featurePersonas:', 'featureBible:', 'featurePipeline:', 'featureMetrics:', 'metaNote:',
+    'featurePersonas:', 'featureBible:', 'featureMetrics:', 'metaNote:',
   ].join('\n');
   return {
     readmeEn: readme('en'),
@@ -57,9 +57,9 @@ test('hero featuring a Meta provider fails', () => {
 
 test('dropping a public feature from landing copy fails', () => {
   const files = cleanFiles();
-  files.landingPt = files.landingPt.replace('featurePipeline:', 'featurePipelines:');
+  files.landingPt = files.landingPt.replace('featureMetrics:', 'featureMetricsX:');
   const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
-  assert.ok(messages.some((m) => m.includes("'video-pipeline'")));
+  assert.ok(messages.some((m) => m.includes("'metrics'")));
 });
 
 test('empty PUBLIC_FEATURES fails', () => {
@@ -95,20 +95,11 @@ test('comparison counting every provider fails', () => {
   assert.ok(messages.some((m) => m.includes('comparison table must not count SOCIAL_PROVIDERS')));
 });
 
-test('rendered README block carries the Pipelines section', () => {
+test('rendered README block has no removed pipeline section', () => {
   const en = renderReadmeBlock('en', FEATURES);
-  assert.ok(en.includes('**Pipelines**'));
-  assert.ok(en.includes('born with a pipeline'));
-  assert.ok(en.includes('`pipeline_posts_write`'));
-  assert.ok(en.includes('`pipeline_posts (action: queue)`'));
+  assert.ok(!en.includes('**Pipelines**'));
+  assert.ok(!en.includes('pipeline_posts'));
   assert.ok(!en.includes('**Approval mode**'));
-});
-
-test('dropping the Pipelines section from a README fails drift', () => {
-  const files = cleanFiles();
-  files.readmeEn = files.readmeEn.replace('`pipeline_posts_write` (`claim`, then `submit` with the claim token)', '`pipeline_posts`');
-  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
-  assert.ok(messages.some((m) => m.includes('drifts')));
 });
 
 test('generator guard rejects empty PUBLIC_FEATURES', () => {

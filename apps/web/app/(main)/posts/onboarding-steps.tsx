@@ -10,8 +10,6 @@ import { useI18n } from '@/lib/i18n/provider';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
 import { GITHUB_URL } from '@/lib/public-links';
 import { isSocialProvider } from '@/lib/providers/registry';
-import { usePersonasQuery } from '@/lib/api';
-import { personaKitHref } from '@/lib/persona-kit';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
 import { NEW_POST_HREF } from './day-section';
 import { PanelDescription, PanelHeader, PanelTitle } from '@/components/ui/panel';
@@ -124,10 +122,6 @@ export function WizardFirstPostStep() {
 
 export function WizardAgentStep() {
   const { t } = useI18n();
-  const close = useOnboardingWizardStore((s) => s.close);
-  const personasQuery = usePersonasQuery();
-  const firstPersona = personasQuery.data?.[0];
-  const pipelineHref = firstPersona === undefined ? '/personas' : personaKitHref(firstPersona.id, 'pipeline');
   const items = [t('onboarding.step4Can1'), t('onboarding.step4Can2'), t('onboarding.step4Can3')];
   return (
     <>
@@ -144,14 +138,6 @@ export function WizardAgentStep() {
         ))}
       </ul>
       <p className="text-sm leading-5 text-muted-text">{t('onboarding.step4Later')}</p>
-      <Link
-        href={pipelineHref}
-        onClick={close}
-        data-testid="onboarding-pipeline-cta"
-        className="text-sm font-semibold text-ink underline"
-      >
-        {t('onboarding.step4PipelineCta')}
-      </Link>
       <WizardFooter>
         <Button asChild size="lg" className="h-12 w-full text-base">
           <Link href="/recipes" onClick={close} data-testid="onboarding-connect-agent">

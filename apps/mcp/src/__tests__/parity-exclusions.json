@@ -70,9 +70,6 @@
     "GET /api/pinterest-auth/start": {
       "kind": "oauth-redirect"
     },
-    "GET /api/pipeline/items": {
-      "kind": "session-only"
-    },
     "GET /api/threads-auth/callback": {
       "kind": "oauth-redirect"
     },
@@ -142,7 +139,7 @@
     "POST /api/tumblr-connect/select": {
       "kind": "web-only"
     },
-        "POST /api/threespeak-connect": {
+    "POST /api/threespeak-connect": {
       "kind": "web-only"
     },
     "PUT /api/live/rumble-key": {

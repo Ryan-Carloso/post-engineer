@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { pipelineCaller } from '@/lib/pipeline-caller';
+import { publishScopeCaller } from '@/lib/publish-scope-auth';
 
 const KEY_ID = 'key-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 
-describe('pipelineCaller', () => {
+describe('publishScopeCaller', () => {
   it('gives a web session every persona', () => {
-    expect(pipelineCaller({ userId: 'user-1' })).toEqual({
+    expect(publishScopeCaller({ userId: 'user-1' })).toEqual({
       ok: true,
       value: { userId: 'user-1', isApiKey: false, keyId: null, personaIds: null},
     });
@@ -14,7 +14,7 @@ describe('pipelineCaller', () => {
 
   it('carries the persona scope of an API key', () => {
     expect(
-      pipelineCaller({
+      publishScopeCaller({
         userId: 'user-1',
         isApiKey: true,
         keyId: KEY_ID,
@@ -27,12 +27,12 @@ describe('pipelineCaller', () => {
   });
 
   it('fails closed on a key without persona ids instead of reaching every persona', () => {
-    const caller = pipelineCaller({ userId: 'user-1', isApiKey: true, keyId: KEY_ID});
+    const caller = publishScopeCaller({ userId: 'user-1', isApiKey: true, keyId: KEY_ID});
     expect(caller.ok && caller.value.personaIds).toEqual([]);
   });
 
   it('keeps an explicit empty persona list as reaching no persona', () => {
-    const caller = pipelineCaller({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: []});
+    const caller = publishScopeCaller({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: []});
     expect(caller.ok).toBe(true);
     if (!caller.ok) return;
     expect(caller.value.personaIds).toEqual([]);
@@ -41,7 +41,7 @@ describe('pipelineCaller', () => {
   });
 
   it('rejects an API key whose key id is not a string', () => {
-    const rejected = pipelineCaller({ userId: 'user-1', isApiKey: true, keyId: 42 as unknown as string });
+    const rejected = publishScopeCaller({ userId: 'user-1', isApiKey: true, keyId: 42 as unknown as string });
     expect(rejected.ok).toBe(false);
     if (rejected.ok) return;
     expect(rejected.failure.status).toBe(403);
@@ -50,14 +50,14 @@ describe('pipelineCaller', () => {
   });
 
   it('carries several personas through untouched', () => {
-    const caller = pipelineCaller({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID, 'persona-2']});
+    const caller = publishScopeCaller({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID, 'persona-2']});
     expect(caller.ok).toBe(true);
     if (!caller.ok) return;
     expect(caller.value.personaIds).toEqual([PERSONA_ID, 'persona-2']);
   });
 
   it('rejects an API key call without a key id', () => {
-    expect(pipelineCaller({ userId: 'user-1', isApiKey: true })).toEqual({
+    expect(publishScopeCaller({ userId: 'user-1', isApiKey: true })).toEqual({
       ok: false,
       failure: { status: 403, error: 'API key is required.' },
     });

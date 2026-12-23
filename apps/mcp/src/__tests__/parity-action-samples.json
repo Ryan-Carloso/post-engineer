@@ -303,8 +303,7 @@
           "youtube": [
             "UC1"
           ]
-        },
-        "pipelineTemplate": "default"
+        }
       }
     },
     {
@@ -316,8 +315,7 @@
             "UC1"
           ]
         },
-        "avatarPath": "{{tmp:face.png}}",
-        "pipelineTemplate": "default"
+        "avatarPath": "{{tmp:face.png}}"
       }
     }
   ],
@@ -851,179 +849,12 @@
       }
     }
   ],
-  "personas.get_pipeline": [
-    {
-      "args": {
-        "action": "get_pipeline",
-        "persona": "11111111-1111-4111-8111-111111111111",
-        "pipeline": "promo"
-      }
-    }
-  ],
-  "personas_write.set_pipeline": [
-    {
-      "args": {
-        "action": "set_pipeline",
-        "persona": "11111111-1111-4111-8111-111111111111",
-        "pipeline": "promo",
-        "name": "Promo cut",
-        "isDefault": false,
-        "nodes": [
-          {
-            "id": "ideas",
-            "type": "ideas",
-            "position": {
-              "x": 0,
-              "y": 0
-            },
-            "config": {
-              "botRole": "Ideator",
-              "tool": "",
-              "claimLeaseMinutes": 15,
-              "captions": false
-            }
-          },
-          {
-            "id": "review",
-            "type": "review",
-            "position": {
-              "x": 280,
-              "y": 0
-            },
-            "config": {
-              "botRole": "Reviewer",
-              "tool": "",
-              "claimLeaseMinutes": 15,
-              "captions": false,
-              "label": "Hook review",
-              "instructions": "Read the hook and reject anything generic.",
-              "routine": {
-                "kind": "queue"
-              }
-            }
-          },
-          {
-            "id": "grade",
-            "type": "custom",
-            "position": {
-              "x": 560,
-              "y": 0
-            },
-            "config": {
-              "botRole": "Editor",
-              "tool": "",
-              "claimLeaseMinutes": 30,
-              "captions": true,
-              "label": "Colour grade",
-              "instructions": "Match the look of the last video.",
-              "routine": {
-                "kind": "daily",
-                "at": "09:30",
-                "count": 2
-              }
-            }
-          },
-          {
-            "id": "schedule",
-            "type": "schedule",
-            "position": {
-              "x": 840,
-              "y": 0
-            },
-            "config": {
-              "botRole": "Publisher",
-              "tool": "",
-              "claimLeaseMinutes": 15,
-              "captions": false
-            }
-          }
-        ],
-        "edges": [
-          {
-            "id": "ideas-review",
-            "source": "ideas",
-            "target": "review",
-            "kind": "forward"
-          },
-          {
-            "id": "review-grade",
-            "source": "review",
-            "target": "grade",
-            "kind": "forward"
-          },
-          {
-            "id": "grade-schedule",
-            "source": "grade",
-            "target": "schedule",
-            "kind": "forward"
-          }
-        ]
-      }
-    }
-  ],
-  "pipeline_posts.queue": [
-    {
-      "args": {
-        "action": "queue",
-        "persona": "11111111-1111-4111-8111-111111111111",
-        "pipeline": "promo"
-      }
-    }
-  ],
-  "pipeline_posts_write.enqueue": [
-    {
-      "args": {
-        "action": "enqueue",
-        "persona": "11111111-1111-4111-8111-111111111111",
-        "pipeline": "promo",
-        "item": {
-          "text": "Morning routine",
-          "links": [
-            "https://drive.google.com/file/d/1morning/view"
-          ]
-        }
-      }
-    }
-  ],
-  "pipeline_posts_write.claim": [
-    {
-      "args": {
-        "action": "claim",
-        "persona": "11111111-1111-4111-8111-111111111111",
-        "nodeId": "ideas",
-        "pipeline": "promo"
-      }
-    }
-  ],
-  "pipeline_posts_write.submit": [
-    {
-      "args": {
-        "action": "submit",
-        "itemId": "33333333-3333-4333-8333-333333333333",
-        "items": [
-          {
-            "text": "The approved cut"
-          },
-          {
-            "text": "The short cut",
-            "media": [
-              {
-                "url": "https://cdn.example.test/cut.mp4",
-                "kind": "video"
-              }
-            ]
-          }
-        ],
-        "claimToken": "66666666-6666-4666-8666-666666666666"
-      }
-    }
-  ],
   "persona_personality_write.set": [
     {
       "args": {
         "action": "set",
         "persona": "11111111-1111-4111-8111-111111111111",
-        "markdown": "# Personality\n\n## Summary\n\nAna, 29, ex-bancária que ensina finanças sem jargão.\n\n## Catchphrases\n\n- dinheiro parado é dinheiro triste\n",
+        "markdown": "# Personality\n\n## Summary\n\nAna, 29, ex-banc\u00e1ria que ensina finan\u00e7as sem jarg\u00e3o.\n\n## Catchphrases\n\n- dinheiro parado \u00e9 dinheiro triste\n",
         "reason": "Owner asked for a warmer tone"
       }
     }
@@ -1064,7 +895,7 @@
         "action": "add",
         "persona": "11111111-1111-4111-8111-111111111111",
         "kind": "learning",
-        "content": "Hooks com número no início tiveram o dobro de views.",
+        "content": "Hooks com n\u00famero no in\u00edcio tiveram o dobro de views.",
         "source": "claude-code",
         "pinned": true
       }

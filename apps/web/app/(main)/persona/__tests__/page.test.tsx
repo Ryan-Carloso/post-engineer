@@ -166,8 +166,6 @@ describe('app/(main)/persona/page — create', () => {
     expect(screen.queryByText(/voice/i)).toBeNull();
     expect(screen.queryByText(/niche/i)).toBeNull();
     expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByTestId('persona-pipeline')).toBeNull();
-    expect(screen.queryByText('personaPipeline.tabPipeline')).toBeNull();
   });
 
   it('submit without a name shows the name error and creates nothing', async () => {
@@ -265,12 +263,6 @@ describe('app/(main)/persona/page — edit', () => {
     expect(usePersonaStore.getState().storedPhotoUrl).toBe('https://x.test/p.png');
     expect(screen.getByText('personas.editTitle')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'personas.save' })).toBeInTheDocument();
-  });
-
-  it('does not show the pipeline template select when editing', async () => {
-    renderPage();
-    await waitFor(() => expect(usePersonaStore.getState().name).toBe('Ana'));
-    expect(screen.queryByTestId('persona-pipeline-template')).toBeNull();
   });
 
   it('saves through the update mutation, never the create POST', async () => {
