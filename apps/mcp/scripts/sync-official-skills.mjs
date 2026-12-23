@@ -65,6 +65,7 @@ function frontmatterValue(text, key) {
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const records = [];
 let drifted = false;
+let unresolved = false;
 for (const entry of manifest.skills) {
   const filePath = join(skillsDir, entry.file);
   const skillDir = dirname(filePath);
@@ -82,6 +83,7 @@ for (const entry of manifest.skills) {
   if (entry.slug !== frontmatterValue(content, 'name')) {
     console.error(`${entry.file}: manifest slug differs from frontmatter name`);
     drifted = true;
+    unresolved = true;
   }
   records.push({
     slug: entry.slug,
@@ -127,5 +129,5 @@ if (currentRegistry !== registry) {
     drifted = true;
   }
 }
-if (check && drifted) process.exit(1);
+if (unresolved || (check && drifted)) process.exit(1);
 console.log(check ? 'official skills are in sync' : 'official skills synced');
