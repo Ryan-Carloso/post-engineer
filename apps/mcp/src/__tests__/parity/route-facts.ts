@@ -31,6 +31,7 @@ export interface HandlerFacts {
   label: string;
   sessionCallsNoArgs: number;
   sessionCallsWithArgs: number;
+  webSessionCalls: number;
   getUserCalls: number;
   bearerMarkers: string[];
   headersRead: string[];
@@ -78,6 +79,7 @@ function collectFacts(method: string, label: string, nodes: ts.Node[]): HandlerF
     label,
     sessionCallsNoArgs: 0,
     sessionCallsWithArgs: 0,
+    webSessionCalls: 0,
     getUserCalls: 0,
     bearerMarkers: markersIn(nodes),
     headersRead: [],
@@ -95,6 +97,9 @@ function collectFacts(method: string, label: string, nodes: ts.Node[]): HandlerF
       if (name === 'requireSupabaseSession') {
         if (node.arguments.length === 0) facts.sessionCallsNoArgs += 1;
         else facts.sessionCallsWithArgs += 1;
+      }
+      if (name === 'requireWebSession' && node.arguments.length > 0) {
+        facts.webSessionCalls += 1;
       }
       const chain = accessChain(node.expression);
       if (chain !== null && chain.length >= 2) {

@@ -12,6 +12,7 @@ vi.mock('@/lib/request-auth', () => ({
 import { getPostHogServer } from '@/lib/posthog-server';
 import { rememberResolvedSessionUser } from '@/lib/session-user-cache';
 import { requireSupabaseSession } from '@/lib/request-auth';
+import { markWebSessionRejection } from '@/lib/web-session-rejection';
 import { logger } from '@/lib/logger';
 import {
   withApiErrorReporting,
@@ -930,6 +931,15 @@ describe('resolveReportingUserId', () => {
     });
 
     await expect(resolveReportingUserId(getRequest())).resolves.toBeUndefined();
+  });
+
+  it('returns undefined without resolving a bearer credential after a web-session rejection', async () => {
+    const request = getRequest();
+    markWebSessionRejection(request);
+    mockRequireSupabaseSession.mockClear();
+
+    await expect(resolveReportingUserId(request)).resolves.toBeUndefined();
+    expect(mockRequireSupabaseSession).not.toHaveBeenCalled();
   });
 
   it('reuses the user the handler already resolved instead of resolving again', async () => {

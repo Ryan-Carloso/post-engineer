@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
@@ -64,9 +64,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.hashnodeConnect);
   if (limited) return limited;
 
-  const { auth, error: authError } = await requireSupabaseSession(request);
+  const { auth, error: authError } = await requireWebSession(request);
   if (authError || !auth) {
-    return routeErrorResponse(401, 'Authentication required.', ROUTE);
+    return authError ?? routeErrorResponse(401, 'Authentication required.', ROUTE);
   }
 
   const read = await readConnectFields(request, ['pat', 'publication', 'publicationId', 'publicationHost']);

@@ -89,7 +89,7 @@
       "kind": "web-only"
     },
     "POST /api/bluesky-connect": {
-      "kind": "web-only"
+      "kind": "web-session-only"
     },
     "POST /api/mastodon-connect/start": {
       "kind": "web-only"
@@ -98,7 +98,7 @@
       "kind": "oauth-redirect"
     },
     "POST /api/ghost-connect": {
-      "kind": "web-only"
+      "kind": "web-session-only"
     },
     "POST /api/live/pairing/exchange": {
       "kind": "pairing-code"
@@ -107,7 +107,7 @@
       "kind": "session-only"
     },
     "POST /api/wordpress-connect": {
-      "kind": "web-only"
+      "kind": "web-session-only"
     },
     "POST /api/persona/bible/proposals/[id]/approve": {
       "kind": "bearer-rejected"
@@ -119,13 +119,13 @@
       "kind": "bearer-rejected"
     },
     "POST /api/rumble-connect": {
-      "kind": "web-only"
+      "kind": "web-session-only"
     },
     "POST /api/telegram-connect": {
-      "kind": "web-only"
+      "kind": "web-session-only"
     },
     "POST /api/devto-connect": {
-      "kind": "web-only"
+      "kind": "web-session-only"
     },
     "GET /api/tumblr-connect/start": {
       "kind": "oauth-redirect"
@@ -140,13 +140,13 @@
       "kind": "web-only"
     },
     "POST /api/threespeak-connect": {
-      "kind": "web-only"
+      "kind": "web-session-only"
     },
     "PUT /api/live/rumble-key": {
       "kind": "bearer-rejected"
     },
     "POST /api/hashnode-connect": {
-      "kind": "web-only"
+      "kind": "web-session-only"
     },
     "POST /api/hashnode-connect/publications": {
       "kind": "web-only"

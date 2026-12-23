@@ -1,5 +1,4 @@
 import { apiErrorFromResponse } from './errors.js';
-import { redactSecretFromError } from './secret-redaction.js';
 
 import type {
   CreatePersonaInput,
@@ -15,9 +14,6 @@ import { publishVideoDirect } from './client-publish-file.js';
 import type { ResponseOf } from './contracts/endpoint.js';
 import { parseContractResponse } from './contract-response.js';
 import {
-  connectBlueskyAccount as connectBlueskyAccountContract,
-  connectRumbleAccount as connectRumbleAccountContract,
-  connectThreespeakAccount as connectThreespeakAccountContract,
   disconnectAccount as disconnectAccountContract,
   getOAuthConnectUrl as getOAuthConnectUrlContract,
   listSocialAccounts as listSocialAccountsContract,
@@ -161,39 +157,6 @@ export class PostEngineerClient {
       'get OAuth connect URL'
     );
     return parseContractResponse(getOAuthConnectUrlContract, raw);
-  }
-
-  async connectBlueskyAccount(handle: string, appPassword: string): Promise<ResponseOf<typeof connectBlueskyAccountContract>> {
-    const endpoint = '/api/bluesky-connect';
-    try {
-      const raw = await this.request(endpoint, { method: 'POST', headers: this.getHeaders(), body: JSON.stringify({ handle, appPassword }) }, 'connect Bluesky account');
-      return parseContractResponse(connectBlueskyAccountContract, raw);
-    } catch (error) {
-      throw redactSecretFromError(error, appPassword);
-    }
-  }
-
-  async connectThreespeakAccount(username: string, postingKey: string): Promise<ResponseOf<typeof connectThreespeakAccountContract>> {
-    const endpoint = '/api/threespeak-connect';
-    try {
-      const raw = await this.request(endpoint, { method: 'POST', headers: this.getHeaders(), body: JSON.stringify({ username, postingKey }) }, 'connect 3Speak account');
-      return parseContractResponse(connectThreespeakAccountContract, raw);
-    } catch (error) {
-      throw redactSecretFromError(error, postingKey);
-    }
-  }
-
-  async connectRumbleAccount(channelId: string, accessToken: string): Promise<ResponseOf<typeof connectRumbleAccountContract>> {
-    try {
-      const raw = await this.request(
-        '/api/rumble-connect',
-        { method: 'POST', headers: this.getHeaders(), body: JSON.stringify({ channelId, accessToken }) },
-        'connect Rumble account',
-      );
-      return parseContractResponse(connectRumbleAccountContract, raw);
-    } catch (error) {
-      throw redactSecretFromError(error, accessToken);
-    }
   }
 
   async listSchedules(): Promise<ResponseOf<typeof listSchedulesContract>> {

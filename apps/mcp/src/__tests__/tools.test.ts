@@ -1,7 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { connectTelegramAccount } from '../client-telegram.js';
-
-vi.mock('../client-telegram.js', () => ({ connectTelegramAccount: vi.fn() }));
 
 vi.mock('../analytics.js', () => ({
   mcpTelemetryHeaders: () => ({}),
@@ -149,9 +146,6 @@ describe('MCP Tool Handlers', () => {
     getTokenBalance: vi.fn(),
     getVideoStatus: vi.fn(),
     getOAuthConnectUrl: vi.fn(),
-    connectBlueskyAccount: vi.fn(),
-    connectThreespeakAccount: vi.fn(),
-    connectRumbleAccount: vi.fn(),
     request: vi.fn(),
     getHeaders: vi.fn().mockReturnValue({}),
   } as unknown as PostEngineerClient;
@@ -476,10 +470,6 @@ describe('MCP Tool Handlers', () => {
       const text = textOf(response);
       expect(text).toContain('https://post-engineer.com/accounts');
       expect(text).toMatch(/never passes through this conversation/);
-      expect(mockClient.connectBlueskyAccount).not.toHaveBeenCalled();
-      expect(mockClient.connectThreespeakAccount).not.toHaveBeenCalled();
-      expect(mockClient.connectRumbleAccount).not.toHaveBeenCalled();
-      expect(connectTelegramAccount).not.toHaveBeenCalled();
     },
   );
 

@@ -10,6 +10,8 @@ import { getMcpResource, MCP_TOOL_SCOPE } from '@/lib/oauth/config';
 import { noteMcpToolCaller } from '@/lib/mcp-tool-telemetry';
 import { onUserActivity } from '@/lib/dispatch/user-activity';
 import { rememberResolvedSessionUser } from '@/lib/session-user-cache';
+import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
+import { markWebSessionRejection } from '@/lib/web-session-rejection';
 
 interface SupabaseSessionAuth {
   userId: string;
@@ -39,17 +41,39 @@ export type SupabaseSessionAuthResult =
   | { auth: SupabaseSessionAuth; error: null }
   | { auth: null; error: NextResponse };
 
+function rememberWebSession(request: Request | undefined, auth: SupabaseSessionAuth): void {
+  void onUserActivity(auth.userId);
+  if (request !== undefined) {
+    rememberResolvedSessionUser(request, {
+      userId: auth.userId,
+      ...(auth.displayName !== undefined ? { displayName: auth.displayName } : {}),
+    });
+  }
+}
+
 export async function requireSupabaseSession(request?: Request): Promise<SupabaseSessionAuthResult> {
   const result = await resolveSupabaseSession(request);
-  if (result.auth !== null) {
-    void onUserActivity(result.auth.userId);
-    if (request !== undefined) {
-      rememberResolvedSessionUser(request, {
-        userId: result.auth.userId,
-        ...(result.auth.displayName !== undefined ? { displayName: result.auth.displayName } : {}),
-      });
-    }
+  if (result.auth !== null) rememberWebSession(request, result.auth);
+  return result;
+}
+
+export async function requireWebSession(request: Request): Promise<SupabaseSessionAuthResult> {
+  if (request.headers.has('authorization') || request.headers.has('x-api-key')) {
+    markWebSessionRejection(request);
+    return {
+      auth: null,
+      error: NextResponse.json(
+        {
+          success: false,
+          error: errorMessage(ERROR_CODES.BROWSER_SESSION_REQUIRED),
+          code: ERROR_CODES.BROWSER_SESSION_REQUIRED,
+        },
+        { status: 403 },
+      ),
+    };
   }
+  const result = await resolveCookieSupabaseSession();
+  if (result.auth !== null) rememberWebSession(request, result.auth);
   return result;
 }
 
@@ -99,6 +123,10 @@ async function resolveSupabaseSession(request?: Request): Promise<SupabaseSessio
     }
   }
 
+  return resolveCookieSupabaseSession();
+}
+
+async function resolveCookieSupabaseSession(): Promise<SupabaseSessionAuthResult> {
   const supabase = await createSupabaseServerClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const claims = claimsData?.claims;

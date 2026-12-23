@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { connectTelegramAccount } from '../client-telegram.js';
 import { PostEngineerClient } from '../client.js';
 
 describe('PostEngineerClient', () => {
@@ -698,155 +697,13 @@ describe('PostEngineerClient accounts', () => {
     );
   });
 
-  it('connects a Bluesky account with handle + app password', async () => {
-    const mockResponse = { success: true, accountId: 'acc-1', did: 'did:plc:xyz' };
 
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify(mockResponse),
-    });
 
-    const result = await client.connectBlueskyAccount('user.bsky.social', 'app-password-123');
-    expect(global.fetch).toHaveBeenCalledWith(
-      `${baseUrl}/api/bluesky-connect`,
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        }),
-        body: JSON.stringify({ handle: 'user.bsky.social', appPassword: 'app-password-123' }),
-      })
-    );
-    expect(result).toEqual(mockResponse);
-  });
 
-  it('throws a clear error when the Bluesky connect request fails', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false, headers: new Headers(),
-      status: 400,
-      text: async () => 'Invalid handle or app password.',
-    });
 
-    await expect(
-      client.connectBlueskyAccount('user.bsky.social', 'wrong')
-    ).rejects.toThrow(/Failed to connect Bluesky account: 400/);
-  });
 
-  it('connects a 3Speak account with username + posting key', async () => {
-    const mockResponse = { success: true, accountId: 'acc-1', username: 'alice' };
 
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify(mockResponse),
-    });
 
-    const result = await client.connectThreespeakAccount('alice', '5Kposting-key-123');
-    expect(global.fetch).toHaveBeenCalledWith(
-      `${baseUrl}/api/threespeak-connect`,
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({
-          'Content-Type': 'application/json',
-        }),
-        body: JSON.stringify({ username: 'alice', postingKey: '5Kposting-key-123' }),
-      })
-    );
-    expect(result).toEqual(mockResponse);
-  });
-
-  it('throws a clear error when the 3Speak connect request fails', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false, headers: new Headers(),
-      status: 422,
-      text: async () => 'Invalid Hive posting key.',
-    });
-
-    await expect(
-      client.connectThreespeakAccount('alice', 'wrong')
-    ).rejects.toThrow(/Failed to connect 3Speak account: 422/);
-  });
-
-  it('connects a Rumble account with channelId + accessToken', async () => {
-    const mockResponse = { success: true, accountId: 'acc-1', channelId: 'chan-1' };
-
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify(mockResponse),
-    });
-
-    const result = await client.connectRumbleAccount('chan-1', 'a'.repeat(40));
-    expect(global.fetch).toHaveBeenCalledWith(
-      `${baseUrl}/api/rumble-connect`,
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({
-          'Content-Type': 'application/json',
-        }),
-        body: JSON.stringify({ channelId: 'chan-1', accessToken: 'a'.repeat(40) }),
-      })
-    );
-    expect(result).toEqual(mockResponse);
-  });
-
-  it('throws a clear error when the Rumble connect request fails', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false, headers: new Headers(),
-      status: 400,
-      text: async () => 'Rumble access token must be the 40-character token issued by Rumble.',
-    });
-
-    await expect(
-      client.connectRumbleAccount('chan-1', 'wrong')
-    ).rejects.toThrow(/Failed to connect Rumble account: 400/);
-  });
-
-  it('connects a Telegram account with botToken + chatId + chatType', async () => {
-    const mockResponse = {
-      success: true,
-      accountId: 'acc-tg',
-      chatId: '-1001234567890',
-      chatType: 'group',
-      title: 'Maria Group',
-    };
-
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify(mockResponse),
-    });
-
-    const botToken = '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-    const result = await connectTelegramAccount(client, botToken, '-1001234567890', 'group');
-    expect(global.fetch).toHaveBeenCalledWith(
-      `${baseUrl}/api/telegram-connect`,
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({
-          'Content-Type': 'application/json',
-        }),
-        body: JSON.stringify({ botToken, chatId: '-1001234567890', chatType: 'group' }),
-      })
-    );
-    expect(result).toEqual(mockResponse);
-  });
-
-  it('redacts the bot token from a Telegram connect failure', async () => {
-    const botToken = '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false, headers: new Headers(),
-      status: 422,
-      text: async () => `Telegram rejected the bot token ${botToken}.`,
-    });
-
-    const error = await connectTelegramAccount(client, botToken, '-1001234567890', 'channel').catch((e) => e);
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toContain('Failed to connect Telegram account: 422');
-    expect((error as Error).message).not.toContain(botToken);
-  });
 });
 
 describe('PostEngineerClient configuration', () => {
@@ -901,84 +758,10 @@ describe('PostEngineerClient configuration', () => {
     void c;
   });
 
-  it('never echoes the Bluesky app password when the API error body reflects the payload', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false, headers: new Headers(),
-      status: 400,
-      text: async () => `{"error":"invalid appPassword value 'hunter2-secret'"}`,
-    });
 
-    const c = new PostEngineerClient({ apiKey: 'k' });
-    const error = await c.connectBlueskyAccount('user.bsky.social', 'hunter2-secret').catch((e) => e);
 
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).not.toContain('hunter2-secret');
-    expect((error as Error).message).toContain('[redacted]');
-  });
 
-  it('never echoes the percent-encoded Bluesky app password either', async () => {
-    const password = 'p@ss word/123';
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false, headers: new Headers(),
-      status: 400,
-      text: async () => `{"error":"bad value '${encodeURIComponent(password)}'"}`,
-    });
 
-    const c = new PostEngineerClient({ apiKey: 'k' });
-    const error = await c.connectBlueskyAccount('user.bsky.social', password).catch((e) => e);
-
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).not.toContain(encodeURIComponent(password));
-    expect((error as Error).message).toContain('[redacted]');
-  });
-
-  it('never echoes the JSON-escaped Bluesky app password either', async () => {
-    const password = 'p@ss"word\\123';
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false, headers: new Headers(),
-      status: 400,
-      text: async () => `{"error":"bad value '${JSON.stringify(password).slice(1, -1)}'"}`,
-    });
-
-    const c = new PostEngineerClient({ apiKey: 'k' });
-    const error = await c.connectBlueskyAccount('user.bsky.social', password).catch((e) => e);
-
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).not.toContain(JSON.stringify(password).slice(1, -1));
-    expect((error as Error).message).not.toContain(password);
-    expect((error as Error).message).toContain('[redacted]');
-  });
-
-  it('never echoes the 3Speak posting key when the API error body reflects the payload', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false, headers: new Headers(),
-      status: 422,
-      text: async () => `{"error":"invalid postingKey value '5Ksecret-key'"}`,
-    });
-
-    const c = new PostEngineerClient({ apiKey: 'k' });
-    const error = await c.connectThreespeakAccount('alice', '5Ksecret-key').catch((e) => e);
-
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).not.toContain('5Ksecret-key');
-    expect((error as Error).message).toContain('[redacted]');
-  });
-
-  it('never echoes the Rumble access token when the API error body reflects the payload', async () => {
-    const token = 'a'.repeat(40);
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false, headers: new Headers(),
-      status: 400,
-      text: async () => `{"error":"invalid accessToken value '${token}'"}`,
-    });
-
-    const c = new PostEngineerClient({ apiKey: 'k' });
-    const error = await c.connectRumbleAccount('chan-1', token).catch((e) => e);
-
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).not.toContain(token);
-    expect((error as Error).message).toContain('[redacted]');
-  });
 
   it('rejects a malformed accounts 200 instead of listing a partial account', async () => {
     global.fetch = vi.fn().mockResolvedValue({
@@ -1000,17 +783,6 @@ describe('PostEngineerClient configuration', () => {
     await expect(new PostEngineerClient({ apiKey: 'k' }).getOAuthConnectUrl('instagram')).rejects.toThrow('Malformed response from POST /api/account/connect-url');
   });
 
-  it('rejects a malformed Bluesky connect 200', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify({ success: true, accountId: 'acc-1' }),
-    });
-
-    await expect(new PostEngineerClient({ apiKey: 'k' }).connectBlueskyAccount('user.bsky.social', 'app-password-123')).rejects.toThrow(
-      'Malformed response from POST /api/bluesky-connect',
-    );
-  });
 
   it('rejects a malformed disconnect 200', async () => {
     global.fetch = vi.fn().mockResolvedValue({

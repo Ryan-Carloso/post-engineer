@@ -14,6 +14,7 @@ vi.mock('@/lib/account-profile-telemetry', () => ({
 }));
 
 vi.mock('@/lib/request-auth', () => ({
+  requireWebSession: vi.fn(),
   requireSupabaseSession: vi.fn(),
 }));
 
@@ -31,7 +32,7 @@ vi.mock('@/lib/hashnode', async (importOriginal) => ({
 import { NextResponse } from 'next/server';
 import { POST } from '@/app/api/hashnode-connect/route';
 import { POST as listPublications } from '@/app/api/hashnode-connect/publications/route';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireSupabaseSession, requireWebSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { upsertSocialAccount } from '@/lib/social-accounts';
 import { reportProfileFetchFailed, reportProfileFetched } from '@/lib/account-profile-telemetry';
@@ -75,11 +76,11 @@ function publication(overrides: Partial<HashnodePublication> = {}): HashnodePubl
 }
 
 function mockSession(present = true): void {
-  vi.mocked(requireSupabaseSession).mockResolvedValue(
-    (present
-      ? { auth: { userId: USER_ID, accessToken: 'test-key', isApiKey: false, isOAuth: false }, error: null }
-      : { auth: null, error: null }) as never,
-  );
+  const result = (present
+    ? { auth: { userId: USER_ID, accessToken: 'test-key', isApiKey: false, isOAuth: false }, error: null }
+    : { auth: null, error: null }) as never;
+  vi.mocked(requireWebSession).mockResolvedValue(result);
+  vi.mocked(requireSupabaseSession).mockResolvedValue(result);
 }
 
 function formRequest(path: string, fields: Record<string, string>): Request {

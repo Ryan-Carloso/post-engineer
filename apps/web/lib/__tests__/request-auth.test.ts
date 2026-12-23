@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
-import { requireSupabaseSession } from '../request-auth';
+import { requireSupabaseSession, requireWebSession } from '../request-auth';
+import { isWebSessionRejection } from '../web-session-rejection';
 import { peekResolvedSessionUser } from '../session-user-cache';
 import { getMcpResource } from '../oauth/config';
 import * as apiKeysModule from '../api-keys';
@@ -413,5 +414,70 @@ describe('requireSupabaseSession with an x-mcp-version header', () => {
     expect(result.error).toBeNull();
     expect(result.auth?.userId).toBe('user-api-key-123');
     expect(result.auth?.isApiKey).toBe(true);
+  });
+});
+
+describe('requireWebSession', () => {
+  const cookieClient = () => ({
+    auth: {
+      getClaims: vi.fn().mockResolvedValue({ data: { claims: { sub: 'user-cookie-456' } }, error: null }),
+      getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 'cookie-session-token' } }, error: null }),
+    },
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    noteMcpToolCaller.mockClear();
+  });
+
+  it('accepts a signed-in web cookie session', async () => {
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(cookieClient() as unknown as SupabaseClient);
+
+    const request = new Request('https://post-engineer.test/api/wordpress-connect', { method: 'POST' });
+    const result = await requireWebSession(request);
+
+    expect(result.error).toBeNull();
+    expect(result.auth?.userId).toBe('user-cookie-456');
+    expect(result.auth?.accessToken).toBe('cookie-session-token');
+    expect(result.auth?.isApiKey).toBeUndefined();
+    expect(result.auth?.isOAuth).toBeUndefined();
+    expect(isWebSessionRejection(request)).toBe(false);
+  });
+
+  it.each([
+    ['a scoped API key', { authorization: 'Bearer pe_live_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
+    ['an unscoped API key', { authorization: 'Bearer pe_live_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' }],
+    ['an x-api-key header', { 'x-api-key': 'pe_live_cccccccccccccccccccccccccccccccc' }],
+    ['an OAuth JWT', { authorization: 'Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ1c2VyLWlkIn0.signature' }],
+  ])('rejects %s with 403 and never resolves or logs the credential', async (_name, headers) => {
+    const request = new Request('https://post-engineer.test/api/wordpress-connect', {
+      method: 'POST',
+      headers,
+    });
+
+    const result = await requireWebSession(request);
+
+    expect(result.auth).toBeNull();
+    expect(result.error?.status).toBe(403);
+    expect(await result.error?.json()).toMatchObject({ success: false, code: 'BROWSER_SESSION_REQUIRED' });
+    expect(isWebSessionRejection(request)).toBe(true);
+    expect(createSupabaseServiceClient).not.toHaveBeenCalled();
+    expect(createSupabaseServerClient).not.toHaveBeenCalled();
+    expect(noteMcpToolCaller).not.toHaveBeenCalled();
+  });
+
+  it('returns 401 when no web session cookie is present', async () => {
+    vi.mocked(createSupabaseServerClient).mockResolvedValue({
+      auth: {
+        getClaims: vi.fn().mockResolvedValue({ data: null, error: null }),
+        getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
+      },
+    } as unknown as SupabaseClient);
+
+    const request = new Request('https://post-engineer.test/api/wordpress-connect', { method: 'POST' });
+    const result = await requireWebSession(request);
+
+    expect(result.auth).toBeNull();
+    expect(result.error?.status).toBe(401);
   });
 });

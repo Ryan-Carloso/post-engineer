@@ -3,7 +3,7 @@ import { readBody } from '@/lib/contracts-server';
 import { createUserPrompt, getPrompt, listPrompts } from '@/lib/contracts/prompts';
 import { getPost } from '@/lib/contracts/posts';
 import { getPublishFailures, getRetentionCurve, listMetrics } from '@/lib/contracts/metrics';
-import { connectBlueskyAccount, getOAuthConnectUrl, getPersonaPublishingAccounts, listSocialAccounts } from '@/lib/contracts/accounts';
+import { getOAuthConnectUrl, getPersonaPublishingAccounts, listSocialAccounts } from '@/lib/contracts/accounts';
 import { cancelSchedule, deleteSlot, getSlot, listPosts, listSchedules, updateSlotTitle } from '@/lib/contracts/schedule';
 import { createPersona, deletePersona, getPersonaDeletePreview, listPersonas, updatePersona } from '@/lib/contracts/personas';
 import { completeVideoUpload, mintVideoUpload, publishUploadedVideo } from '@/lib/contracts/videos';
@@ -20,7 +20,6 @@ type PublishFailuresResponse = ResponseOf<typeof getPublishFailures>;
 type QueuedPublishResponse = ResponseOf<typeof publishUploadedVideo>;
 type ListAccountsResponse = ResponseOf<typeof listSocialAccounts>;
 type ConnectUrlResponse = ResponseOf<typeof getOAuthConnectUrl>;
-type BlueskyConnectBody = BodyOf<typeof connectBlueskyAccount>;
 type PublishingAccountsResponse = ResponseOf<typeof getPersonaPublishingAccounts>;
 type ListSchedulesResponse = ResponseOf<typeof listSchedules>;
 type CancelScheduleResponse = ResponseOf<typeof cancelSchedule>;
@@ -198,9 +197,6 @@ describe('contracts typecheck', () => {
     const connectUrl: ConnectUrlResponse = { success: true, auth_url: 'https://example.com/oauth' };
     expect(connectUrl.auth_url).toContain('oauth');
     expectTypeOf(connectUrl).exclude<undefined>().not.toHaveProperty('authUrl');
-    const body: BlueskyConnectBody = { handle: 'user.bsky.social', appPassword: 'secret' };
-    expect(body.handle).toBe('user.bsky.social');
-    expectTypeOf(body).exclude<undefined>().not.toHaveProperty('app_password');
     const publishing: PublishingAccountsResponse = {
       success: true,
       defaults: { youtube: ['UC-1'], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [], tumblr: [], ghost: [], wordpress: [], blogger: [], mastodon: [], devto: [], hashnode: [] },
