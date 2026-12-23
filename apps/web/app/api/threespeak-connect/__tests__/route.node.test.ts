@@ -11,7 +11,7 @@ vi.mock('@/lib/supabase/service', () => ({
 vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetchFailed: vi.fn(), reportProfileFetched: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/request-auth', () => ({
-  requireSupabaseSession: vi.fn(),
+  requireWebSession: vi.fn(),
 }));
 
 vi.mock('@/lib/token-crypto', () => ({
@@ -38,7 +38,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 import { POST } from '@/app/api/threespeak-connect/route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { fetchThreespeakProfile, loginToThreespeak, ThreespeakError } from '@/lib/threespeak';
 import { encryptTokens } from '@/lib/token-crypto';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
@@ -86,7 +86,7 @@ function mockSupabase(overrides: { user?: { id: string } | null; upsertError?: u
   };
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-  vi.mocked(requireSupabaseSession).mockResolvedValue(
+  vi.mocked(requireWebSession).mockResolvedValue(
     (overrides.user === null
       ? { auth: null, error: null }
       : {
@@ -114,7 +114,7 @@ function jsonRequest(body: Record<string, string>): Request {
   return new Request('http://localhost/api/threespeak-connect', {
     method: 'POST',
     body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json', authorization: 'Bearer <redacted>' },
+    headers: { 'content-type': 'application/json' },
   });
 }
 
@@ -327,8 +327,8 @@ describe('POST /api/threespeak-connect', () => {
     expect(JSON.stringify(body)).not.toContain('5Ksegredo-123');
   });
 
-  it('MCP flow: API key + JSON connects and associates with the key owner', async () => {
-    const { upserted } = mockSupabase({ isApiKey: true });
+  it('JSON body from a web session connects and associates with the owner', async () => {
+    const { upserted } = mockSupabase();
     vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
 
     const res = await POST(jsonRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
@@ -346,27 +346,24 @@ describe('POST /api/threespeak-connect', () => {
     expect(vi.mocked(createSupabaseServiceClient)).toHaveBeenCalled();
   });
 
-  it('MCP flow: JSON without username/postingKey returns 400', async () => {
-    mockSupabase({ isApiKey: true });
+  it('JSON without username/postingKey returns 400', async () => {
+    mockSupabase();
     const res = await POST(jsonRequest({ username: 'alice' }));
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error?: string };
     expect(JSON.stringify(body)).not.toContain('5Kpostingkey');
   });
 
-  it('OAuth flow: OAuth token + JSON connects via the service client', async () => {
-    const { upserted } = mockSupabase({ isOAuth: true });
-    vi.mocked(loginToThreespeak).mockResolvedValueOnce({ username: 'alice', accessToken: 'jwt-1' });
+  it('returns the 403 error from requireWebSession without processing credentials', async () => {
+    const { NextResponse } = await import('next/server');
+    vi.mocked(requireWebSession).mockResolvedValueOnce({
+      auth: null,
+      error: NextResponse.json({ success: false, code: 'BROWSER_SESSION_REQUIRED' }, { status: 403 }),
+    } as never);
 
     const res = await POST(jsonRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
-    expect(res.status).toBe(200);
-
-    expect(upserted[0]).toMatchObject({
-      user_id: USER_ID,
-      provider: '3speak',
-      provider_account_id: 'alice',
-    });
-    expect(vi.mocked(createSupabaseServiceClient)).toHaveBeenCalled();
-    expect(vi.mocked(createSupabaseServerClient)).not.toHaveBeenCalled();
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: 'BROWSER_SESSION_REQUIRED' });
+    expect(loginToThreespeak).not.toHaveBeenCalled();
   });
 });

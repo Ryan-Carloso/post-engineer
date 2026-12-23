@@ -3,6 +3,7 @@ import { rejectionEventName, successEventName } from './api-telemetry-names';
 import { scrubSecrets } from './scrub';
 import { scrubErrorText } from './publisher/scrub-error';
 import { requireSupabaseSession } from './request-auth';
+import { isWebSessionRejection } from './web-session-rejection';
 import { peekResolvedSessionUser } from './session-user-cache';
 import { recordMcpToolCall } from './mcp-tool-telemetry';
 
@@ -27,6 +28,7 @@ export async function resolveReportingUserId(request: Request): Promise<Reportin
         ? { userId: remembered.userId }
         : { userId: remembered.userId, displayName: remembered.displayName };
     }
+    if (isWebSessionRejection(request)) return undefined;
     const { auth } = await requireSupabaseSession(request);
     if (auth === null) return undefined;
     const userId = asNonEmptyString(auth.userId);

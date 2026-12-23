@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { encryptTokens } from '@/lib/token-crypto';
 import { BlueskyError, loginToBluesky } from '@/lib/bluesky';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -48,9 +48,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.blueskyConnect);
   if (limited) return limited;
 
-  const { auth, error: authError } = await requireSupabaseSession(request);
+  const { auth, error: authError } = await requireWebSession(request);
   if (authError || !auth) {
-    return routeErrorResponse(401, 'Authentication required.', 'POST /api/bluesky-connect');
+    return authError ?? routeErrorResponse(401, 'Authentication required.', 'POST /api/bluesky-connect');
   }
 
   const credentials = await readCredentials(request);

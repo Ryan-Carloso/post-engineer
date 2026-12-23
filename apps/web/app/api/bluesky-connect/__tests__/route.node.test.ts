@@ -9,7 +9,7 @@ vi.mock('@/lib/supabase/service', () => ({
 }));
 
 vi.mock('@/lib/request-auth', () => ({
-  requireSupabaseSession: vi.fn(),
+  requireWebSession: vi.fn(),
 }));
 
 vi.mock('@/lib/token-crypto', () => ({
@@ -42,7 +42,7 @@ import { fetchBlueskyPublicProfile } from '@/lib/bluesky-profile';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { loginToBluesky } from '@/lib/bluesky';
 import { encryptTokens } from '@/lib/token-crypto';
 import { BlueskyConnectResponseSchema } from '@/lib/contracts/accounts';
@@ -81,7 +81,7 @@ function mockSupabase(overrides: { user?: { id: string } | null; upsertError?: u
   };
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-  vi.mocked(requireSupabaseSession).mockResolvedValue(
+  vi.mocked(requireWebSession).mockResolvedValue(
     (overrides.user === null
       ? { auth: null, error: null }
       : {
@@ -109,7 +109,7 @@ function jsonRequest(body: Record<string, string>): Request {
   return new Request('http://localhost/api/bluesky-connect', {
     method: 'POST',
     body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json', authorization: 'Bearer test-key' },
+    headers: { 'content-type': 'application/json' },
   });
 }
 
@@ -237,8 +237,8 @@ describe('POST /api/bluesky-connect', () => {
     expect(JSON.stringify(body)).not.toContain('segredo-123');
   });
 
-  it('MCP flow: API key + JSON connects and associates with the key owner', async () => {
-    const { upserted } = mockSupabase({ isApiKey: true });
+  it('JSON body from a web session connects and associates with the owner', async () => {
+    const { upserted } = mockSupabase();
     vi.mocked(loginToBluesky).mockResolvedValueOnce({ did: 'did:plc:mcp', handle: 'eu.bsky.social' });
 
     const res = await POST(jsonRequest({ handle: 'eu.bsky.social', appPassword: 'app-pass-mcp' }));
@@ -256,27 +256,24 @@ describe('POST /api/bluesky-connect', () => {
     expect(vi.mocked(createSupabaseServiceClient)).toHaveBeenCalled();
   });
 
-  it('MCP flow: JSON without handle/appPassword returns 400', async () => {
-    mockSupabase({ isApiKey: true });
+  it('JSON without handle/appPassword returns 400', async () => {
+    mockSupabase();
     const res = await POST(jsonRequest({ handle: 'eu.bsky.social' }));
     expect(res.status).toBe(400);
     const body = (await res.json()) as { error?: string };
     expect(JSON.stringify(body)).not.toContain('app-pass');
   });
 
-  it('OAuth flow: OAuth token + JSON connects via the service client', async () => {
-    const { upserted } = mockSupabase({ isOAuth: true });
-    vi.mocked(loginToBluesky).mockResolvedValueOnce({ did: 'did:plc:oauth', handle: 'eu.bsky.social' });
+  it('returns the 403 error from requireWebSession without processing credentials', async () => {
+    const { NextResponse } = await import('next/server');
+    vi.mocked(requireWebSession).mockResolvedValueOnce({
+      auth: null,
+      error: NextResponse.json({ success: false, code: 'BROWSER_SESSION_REQUIRED' }, { status: 403 }),
+    } as never);
 
-    const res = await POST(jsonRequest({ handle: 'eu.bsky.social', appPassword: 'app-pass-oauth' }));
-    expect(res.status).toBe(200);
-
-    expect(upserted[0]).toMatchObject({
-      user_id: USER_ID,
-      provider: 'bluesky',
-      provider_account_id: 'did:plc:oauth',
-    });
-    expect(vi.mocked(createSupabaseServiceClient)).toHaveBeenCalled();
-    expect(vi.mocked(createSupabaseServerClient)).not.toHaveBeenCalled();
+    const res = await POST(jsonRequest({ handle: 'eu.bsky.social', appPassword: 'app-pass-mcp' }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: 'BROWSER_SESSION_REQUIRED' });
+    expect(loginToBluesky).not.toHaveBeenCalled();
   });
 });

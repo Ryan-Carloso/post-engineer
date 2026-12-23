@@ -10,7 +10,7 @@ vi.mock('@/lib/account-profile-telemetry', () => ({
 }));
 
 vi.mock('@/lib/request-auth', () => ({
-  requireSupabaseSession: vi.fn(),
+  requireWebSession: vi.fn(),
 }));
 
 vi.mock('@/lib/token-crypto', () => ({
@@ -30,7 +30,7 @@ vi.mock('@/lib/devto', () => ({ getDevtoUser: vi.fn() }));
 import { NextResponse } from 'next/server';
 import { POST } from '@/app/api/devto-connect/route';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { encryptTokens } from '@/lib/token-crypto';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { DevtoError } from '@/lib/errors';
@@ -72,7 +72,7 @@ function mockSupabase(overrides: { user?: null; upsertError?: unknown } = {}) {
     }),
   };
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-  vi.mocked(requireSupabaseSession).mockResolvedValue(
+  vi.mocked(requireWebSession).mockResolvedValue(
     (overrides.user === null
       ? { auth: null, error: null }
       : { auth: { userId: USER_ID, accessToken: 'session-token', isApiKey: false, isOAuth: false }, error: null }) as never,

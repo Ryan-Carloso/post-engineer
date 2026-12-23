@@ -2,16 +2,16 @@ import { describe, it, expect, vi } from 'vitest';
 import type { NextResponse } from 'next/server';
 
 vi.mock('@/lib/request-auth', () => ({
-  requireSupabaseSession: vi.fn(),
+  requireWebSession: vi.fn(),
 }));
 
 import { POST } from '../route';
-import { requireSupabaseSession } from '@/lib/request-auth';
+import { requireWebSession } from '@/lib/request-auth';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 
 describe('POST /api/bluesky-connect rate limiting', () => {
   it('returns 429 after the blueskyConnect profile limit is exhausted', async () => {
-    vi.mocked(requireSupabaseSession).mockResolvedValue({
+    vi.mocked(requireWebSession).mockResolvedValue({
       auth: null,
       error: new Response('auth', { status: 401 }) as unknown as NextResponse,
     });
