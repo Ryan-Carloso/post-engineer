@@ -202,14 +202,14 @@ function providerRulesFailure(providers: Provider[], input: PublishExistingArgs)
   return null;
 }
 
-export async function handlePublishExisting(client: PostEngineerClient, args: PublishExistingArgs): Promise<McpToolResponse> {
+export async function handlePublishExisting(client: PostEngineerClient, args: PublishExistingArgs, remote = false): Promise<McpToolResponse> {
   const parsed = PublishExistingSchema.safeParse(args);
   if (!parsed.success) {
     return failure(parsed.error.issues.map((issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`).join('; '));
   }
   const input = parsed.data;
   const idempotencyKey = input.idempotencyKey ?? randomUUID();
-  const resolvedPrompt = resolveSkillPath(input, false);
+  const resolvedPrompt = resolveSkillPath(input, remote);
   if (resolvedPrompt.kind === 'error') return failure(resolvedPrompt.message);
   const decisionFailure = promptDecisionFailure(resolvedPrompt.resolved);
   if (decisionFailure !== null) return failure(decisionFailure);

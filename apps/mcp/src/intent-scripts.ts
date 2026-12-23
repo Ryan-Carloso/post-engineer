@@ -63,7 +63,7 @@ export function registerScriptTools(server: McpServer, client: PostEngineerClien
     scriptWriteSpecs,
     titled(DESTRUCTIVE, 'Write and take scripts'),
     {
-      create: (args) => handleCreateScript(client, args),
+      create: (args) => handleCreateScript(client, args, remote),
       next: (args) => handleNextScript(client, args),
       release: (args) => handleReleaseScript(client, args),
     },

@@ -211,7 +211,7 @@ export async function getSlotPost(
       : readPersona(supabase, scheduleRow.persona_id),
     promptRef === null
       ? Promise.resolve(null)
-      : readPostPromptFacts(() => createSupabaseServiceClient(), promptRef),
+      : readPostPromptFacts({ legacyOnly: () => createSupabaseServiceClient() }, promptRef),
     readScript(supabase, row, userId, personaScope),
     row.status === 'published'
       ? readPostMetrics(supabase, row.id, userId, personaScope, scheduleRow.persona_id, row.published_at)

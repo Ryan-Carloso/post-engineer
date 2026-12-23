@@ -102,8 +102,9 @@ export const ReleaseScriptShape = { id: SCRIPT_ID, note: NOTE };
 export async function handleCreateScript(
   client: PostEngineerClient,
   args: z.infer<z.ZodObject<typeof CreateScriptShape>>,
+  remote = false,
 ): Promise<McpToolResponse> {
-  const resolved = resolveSkillPath(args, false);
+  const resolved = resolveSkillPath(args, remote);
   if (resolved.kind === 'error') {
     return { content: [{ type: 'text', text: `Error in scripts_write · create: ${resolved.message}` }], isError: true };
   }

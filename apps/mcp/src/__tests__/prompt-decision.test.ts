@@ -188,6 +188,12 @@ describe('publish_existing prompt decision', () => {
     expect(textOf(result)).toContain('does not match the bundled official skill');
   });
 
+  it('rejects skillPath on a remote server', async () => {
+    const result = await handlePublishExisting(publishClient(), publishArgs({ skillPath: '/tmp/skill/SKILL.md' }), true);
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('skillPath is only available on the local stdio server');
+  });
+
   it('uses the promptRef from an official skill metadata directly', async () => {
     const result = await handlePublishExisting(publishClient(), publishArgs({ promptRef: OFFICIAL_REF }));
     expect(textOf(result)).not.toContain('make an explicit prompt decision');

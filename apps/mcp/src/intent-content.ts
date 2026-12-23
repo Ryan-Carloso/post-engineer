@@ -56,7 +56,7 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
       complete_upload: async (args) => handleCompleteVideoUpload(client, args),
       publish_upload: (args) =>
         withPersona(client, args, (resolved) => withAccountIds(client, resolved, (ids) => handlePublishUploadedVideo(client, ids))),
-      publish_existing: (args) => withPersona(client, args, (resolved) => handlePublishExisting(client, resolved)),
+      publish_existing: (args) => withPersona(client, args, (resolved) => handlePublishExisting(client, resolved, remote)),
     },
     publishOptions,
   );
