@@ -52,8 +52,8 @@ local install or API key is needed. The OAuth sign-in reaches every
 persona of the account, including personas created later: it has no
 persona selection. To limit an agent to some personas, use the stdio
 package with an API key that selects them. Every tool carries MCP annotations: the 13 read tools (the bare nouns, plus
-`posts`, `insights`, `experiments` and `persona_media`) carry `readOnlyHint: true`
-with `destructiveHint: false`, and the 11 write tools (the `_write` twins, plus
+`posts`, `insights`, `experiments`, `persona_media` and `skills`) carry `readOnlyHint: true`
+with `destructiveHint: false`, and the 10 write tools (the `_write` twins, plus
 `publish_video`) carry the opposite pair, so annotation-aware clients can
 auto-approve reads and confirm writes. The stdio package above
 remains fully supported for local agents.
@@ -70,21 +70,8 @@ with its `call_request` ordinal.
 No script content, media or credentials are sent. The server itself never
 contacts any analytics service.
 
-To measure whether agents use the recipes, the requests of the recipe-aware
-tools (`prompts (action: list)`, `prompts (action: get)`, `personas_write (action: create)`, `personas (action: list)`,
-`accounts (action: list)`) also carry:
-
-| Header | Value |
-| --- | --- |
-| `X-MCP-Session-Id` | Random id of this server instance (one stdio connection; one request over HTTP, which is stateless) |
-| `X-MCP-Transport` | `stdio` or `http` |
-| `X-MCP-Nudged-By` | The first recipe-aware tool called before the agent listed or fetched a recipe, or `none` |
-| `X-MCP-Recipes-Known` | `true` once the agent listed or fetched a recipe |
-| `X-MCP-Recipe-Fetched` | The last recipe slug `prompts (action: get)` returned, or `none` |
-| `X-MCP-Recipe` | The recipe slug of this call (`prompts (action: get)`'s slug) |
-
-The web API records them as `mcp_tool_called` properties; a slug that is not
-a hub slug is recorded as `unknown`.
+To measure which tools agents use, the requests also carry the calling tool, its
+action and the call id; the web API records them as `mcp_tool_called` properties.
 
 ## Use
 
@@ -133,6 +120,34 @@ OpenCode uses `mcp` instead of `mcpServers`, `command` as one array, and `enviro
 
 If the server was already configured, add only `"timeout": 30000` to its existing entry and restart OpenCode.
 
+### Official skills and local user skills
+
+Official Post Engineer skills ship in the package under `skills/` and can be read
+through the `skills` tool (`list` and `get`) or as MCP resources at
+`skill://official/<slug>`. Install them explicitly into the agent's local skill
+directory when you want the agent to discover them without the MCP surface:
+
+```bash
+npx -y post-engineer-mcp@latest skills install --client claude
+# or: --client opencode|codex|copilot|cursor, or --dir <path>
+npx -y post-engineer-mcp@latest skills list --client claude
+# check installed status, local path and promptRef of every official skill
+```
+
+The install command writes only `post-engineer-*` directories, records full
+skill directory hashes in `.post-engineer-official.json`, updates only files it
+installed unchanged and reports local modifications as conflicts instead of
+overwriting them. It never runs when the MCP server starts. `skills list`
+prints the local path and whether each official skill is installed; without a
+client or `--dir` it lists the official skills, their hashes and `promptRef`s.
+User-created `SKILL.md` directories live only on the user's machine; pass
+`skillPath` on the local stdio server (or its `promptRef`) when creating a
+script or scheduling a post. `skills export --client <client> --dir <path>` (or
+`--client dir --dir <path>`) imports your own legacy web prompts as local
+`SKILL.md` files using `POST_ENGINEER_API_KEY` (and optional
+`POST_ENGINEER_API_URL`); existing files are reported as conflicts unless
+`--force` is given. It never overwrites a local file silently.
+
 ## Local development
 
 ```bash
@@ -165,13 +180,13 @@ Run it before and after a change to tool schemas and put both outputs in the PR.
 
 ## Tools
 
-The server offers **24 tools**, one per intent. Every intent that both reads and writes is split into a read tool and a `<name>_write` twin, so the name and the annotations say what a call can do before you make it: a read tool carries `readOnlyHint: true`, `destructiveHint: false` and the bare noun (`personas`); a write tool carries `readOnlyHint: false`, `destructiveHint: true` and the `_write` suffix (`personas_write`). `publish_video` is the only write tool named after the verb instead of the noun. An agent that may only read can be given the 13 read-only tools and nothing else.
+The server offers **23 tools**, one per intent. Every intent that both reads and writes is split into a read tool and a `<name>_write` twin, so the name and the annotations say what a call can do before you make it: a read tool carries `readOnlyHint: true`, `destructiveHint: false` and the bare noun (`personas`); a write tool carries `readOnlyHint: false`, `destructiveHint: true` and the `_write` suffix (`personas_write`). `publish_video` is the only write tool named after the verb instead of the noun. An agent that may only read can be given the 13 read-only tools and nothing else.
 
 A tool is a complete abstraction of an intent: it takes what you would say ("the persona Maria", "my YouTube channel"), resolves the ids inside the call, and returns only what the agent needs for the next step. The schema is one flat object (an `action` field plus the fields of every action), and each tool's description lists the required fields per action. A tool with a single action runs it without the `action` field. A key the tool does not have, or a field another action takes, is rejected before any request is sent, naming the tool, the action and the field, and saying which actions take it; an action that moved to the twin says which tool offers it now.
 
 | Tool | Actions | What it is for |
 |---|---|---|
-| `publish_video` | `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing` | Publish media you made elsewhere. Every publish action takes `persona` (a name or id) and `accounts` (names or ids from `accounts` `list`), and each account must be bound to that persona. `from_file` sends a local video to storage by signed upload and queues it to publish now; `create_upload` → `complete_upload` → `publish_upload` does the same for a video or a JPEG/PNG (PUT straight to storage, never through this server; the upload expires in 15 minutes). `from_file` and `publish_upload` answer at once with a post id due now: nothing is live yet, so poll `posts` `get` with that id for the per-account results. `publish_existing` publishes a completed `uploadId`, a local `imagePath` (stdio only; over HTTP an image goes through `create_upload` like a video, never as base64) or text with `mediaKind: text` (no media upload, for text-only networks such as Blogger, which publishes the title and description as the blog post) to every network of its accounts in one call, and needs `mode`: `asap`, or `scheduled` once at `publishAt` (3h-30d ahead). Scheduled posts to networks with native scheduling (YouTube, Facebook, Fanvue) take `scheduleMode`: `native` (default) uploads to the network now, `site` holds the post here and uploads at `publishAt` so batch-scheduling does not hit the network upload limit on creation day. `publish_existing` takes an optional `idempotencyKey` and returns the one it used: a retry with the same key replays the original result in both modes. `from_file` and `publish_upload` do not take one, so a timed-out call to either is not safe to retry blindly: check `posts` `list` before publishing again. Images (JPEG/PNG, 8 MB) post to Instagram, Bluesky (1 MB), LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost (one featured image per post), WordPress (as `featured_media` plus a `<figure>`), Mastodon, Dev.to and Hashnode; Ghost, Dev.to and Hashnode take images only (Dev.to: the image is the article's main image, never video), Blogger text only, every other network takes video (WordPress uploads MP4/MOV then embeds it; Mastodon takes one JPEG/PNG image or MP4/MOV video per status). Ghost, Dev.to and Hashnode need title and description: Ghost publishes an HTML post to the connected Ghost site, Dev.to publishes an article (description is the body), and Hashnode publishes to the connected publication (connecting requires both a Personal Access Token pasted in the web app and a publication choice there, and the publication needs an active Hashnode Pro plan; without a publication the account is not connected and cannot publish). Blogger needs title and `mediaKind: text` (description becomes the escaped HTML body, never mixed with media networks); uploading media to it is rejected. A `firstComment` (up to 1000 characters; required on comment networks, checked against the resolved target accounts) is posted as a comment on the new post of YouTube, Instagram, Bluesky, LinkedIn, Threads and Telegram; the other networks skip it, a failed comment never fails the post (the account result carries a `warnings` code) and it cannot be pinned. `schedules_write` `update_slot_title` also edits the `firstComment` of a ready slot; it cannot be cleared, only replaced. |
+| `publish_video` | `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing` | Publish media you made elsewhere. Every publish action takes `persona` (a name or id) and `accounts` (names or ids from `accounts` `list`), and each account must be bound to that persona. `from_file` sends a local video to storage by signed upload and queues it to publish now; `create_upload` → `complete_upload` → `publish_upload` does the same for a video or a JPEG/PNG (PUT straight to storage, never through this server; the upload expires in 15 minutes). `from_file` and `publish_upload` answer at once with a post id due now: nothing is live yet, so poll `posts` `get` with that id for the per-account results. `publish_existing` publishes a completed `uploadId`, a local `imagePath` (stdio only; over HTTP an image goes through `create_upload` like a video, never as base64) or text with `mediaKind: text` (no media upload, for text-only networks such as Blogger, which publishes the title and description as the blog post) to every network of its accounts in one call, and needs `mode`: `asap`, or `scheduled` once at `publishAt` (3h-30d ahead); a scheduled post accepts `promptRef` from a skill (or `skillPath` on local stdio) for experiments, never with `noPrompt: true`. Scheduled posts to networks with native scheduling (YouTube, Facebook, Fanvue) take `scheduleMode`: `native` (default) uploads to the network now, `site` holds the post here and uploads at `publishAt` so batch-scheduling does not hit the network upload limit on creation day. `publish_existing` takes an optional `idempotencyKey` and returns the one it used: a retry with the same key replays the original result in both modes. `from_file` and `publish_upload` do not take one, so a timed-out call to either is not safe to retry blindly: check `posts` `list` before publishing again. Images (JPEG/PNG, 8 MB) post to Instagram, Bluesky (1 MB), LinkedIn, Threads, Facebook, Pinterest, Telegram, Tumblr, Ghost (one featured image per post), WordPress (as `featured_media` plus a `<figure>`), Mastodon, Dev.to and Hashnode; Ghost, Dev.to and Hashnode take images only (Dev.to: the image is the article's main image, never video), Blogger text only, every other network takes video (WordPress uploads MP4/MOV then embeds it; Mastodon takes one JPEG/PNG image or MP4/MOV video per status). Ghost, Dev.to and Hashnode need title and description: Ghost publishes an HTML post to the connected Ghost site, Dev.to publishes an article (description is the body), and Hashnode publishes to the connected publication (connecting requires both a Personal Access Token pasted in the web app and a publication choice there, and the publication needs an active Hashnode Pro plan; without a publication the account is not connected and cannot publish). Blogger needs title and `mediaKind: text` (description becomes the escaped HTML body, never mixed with media networks); uploading media to it is rejected. A `firstComment` (up to 1000 characters; required on comment networks, checked against the resolved target accounts) is posted as a comment on the new post of YouTube, Instagram, Bluesky, LinkedIn, Threads and Telegram; the other networks skip it, a failed comment never fails the post (the account result carries a `warnings` code) and it cannot be pinned. `schedules_write` `update_slot_title` also edits the `firstComment` of a ready slot; it cannot be cleared, only replaced. |
 | `personas` | `list`, `get` | Personas: a name, the publishing accounts they group, an optional photo and an identity card. `list` returns each persona's name and id; `get` reads one in full. Create or change them with `personas_write`. |
 | `personas_write` | `create`, `update`, `delete` | `create` makes a persona from a name and the accounts it publishes to. `delete` previews first and needs the `confirmToken` of that preview to delete. |
 | `persona_media` | `get_card`, `render_prompt` | The identity card and the image prompts rendered from it (see "Identity card"). |
@@ -188,11 +203,10 @@ A tool is a complete abstraction of an intent: it takes what you would say ("the
 | `posts` | `list`, `get` | Published and scheduled posts: `list` shows the recent and upcoming ones, each with `postId`, `publishAt`, `scheduleId` and its media (`media.uploadId` is the completed upload behind an upload post, which `publish_video` `publish_existing` takes); `get` reads one post by `postId` with its status, links, per-account results, native items, metrics and live views. |
 | `insights` | `post_metrics`, `last_day`, `retention_curve`, `publish_failures` | How posts performed: `post_metrics` gives per-network snapshots at 3, 7 and 28 days, `last_day` the latest full day YouTube Analytics reports, `retention_curve` a YouTube retention curve, and `publish_failures` the publish failures of the last 7 or 28 days by network and failure category. |
 | `scripts` | `list`, `get` | Video scripts between a prompt and a video: `list` shows them by status, `get` reads one in full with its `imagePrompt`. Write and review them with `scripts_write`. |
-| `scripts_write` | `create`, `next`, `release` | A writer `create`s a script for one persona (title, hook, body, the `scene`: outfit, style, pose, setting, lighting, framing, and 1-10 `sources`, each a URL with an `excerpt` copied word for word from the page) with the optional `promptVersionId` it followed (omit it, or pass `noPrompt: true`, when no prompt was followed; never both); the server opens every source and refuses the script when an excerpt is not on its page. A saved script is `ready` at once (creating it copies the persona's identity card into the script, so a later persona edit does not change it). A video maker calls `next` to take the oldest ready script with its `imagePrompt`, and no other agent can take the same one; `release` gives a script back to the queue when it is the wrong one or the video cannot be made. |
-| `experiments` | `results`, `tests` | Compares your prompts inside each publishing account: every post scheduled with a `promptVersionId` records its prompt version. Compare any number of prompts by rotating them round-robin on one account (at least 10 posts each; 5 only lift a prompt out of insufficient); the clear/indicative thresholds are corrected for the number of prompts compared. Each result lists the views of its videos and publishFailures (failed/attempted) for that prompt version over the same period. `tests` lists the A/B tests of a persona, newest first, each with its result once finished. |
+| `scripts_write` | `create`, `next`, `release` | A writer `create`s a script for one persona (title, hook, body, the `scene`: outfit, style, pose, setting, lighting, framing, and 1-10 `sources`, each a URL with an `excerpt` copied word for word from the page) with the optional `promptRef` from the skill followed, or `skillPath` on local stdio (legacy `promptVersionId` accepted; pass `noPrompt: true` when no skill was followed; never two); the server opens every source and refuses the script when an excerpt is not on its page. A saved script is `ready` at once (creating it copies the persona's identity card into the script, so a later persona edit does not change it). A video maker calls `next` to take the oldest ready script with its `imagePrompt`, and no other agent can take the same one; `release` gives a script back to the queue when it is the wrong one or the video cannot be made. |
+| `experiments` | `results`, `tests` | Compares your prompts inside each publishing account: every post scheduled with a `promptRef` records that prompt version. Compare any number of prompts by rotating them round-robin on one account (at least 10 posts each; 5 only lift a prompt out of insufficient); the clear/indicative thresholds are corrected for the number of prompts compared. Each result lists the views of its videos and publishFailures (failed/attempted) for that prompt version over the same period. `tests` lists the A/B tests of a persona, newest first, each with its result once finished. |
 | `experiments_write` | `queue`, `next_variant`, `stop` | Automatic A/B tests of a persona on one YouTube publishing account, the only way its personality changes. `queue` adds a test (one variable: `hook` scored on retention, `thumbnail` or `title` scored on views, both on the 7d window; the variants are compared post by post on the raw metric and each also gets its lift against the account median; a hypothesis, variants A and B, 6–20 posts per variant, 10 recommended); one test runs per persona and account and the next queued one starts when it ends. `next_variant` asks the server which variant the next post gets (it alternates A,B,B,A and answers `null` when no test needs the post): make the post that way and pass `assignmentId` as `experimentAssignmentId` on `publish_video` `publish_existing` (mode scheduled, with YouTube among the providers and the post going to the test account). `stop` ends a test. A test finishes by itself once both variants have their posts measured at 7d; a post still unmeasured 10 days after publishing frees its slot, and `next_variant` hands that variant out again. |
-| `prompts` | `list`, `get`, `versions`, `personas` | Reads prompts. `list` (optional `query` words and `source` own or community) and `get` return the account's own prompts (private ones included) and other users' public ones; unverified community prompts are refused on `get` (their body is not delivered to the agent), verified ones run as written. `versions` only reads the account's own history: it lists a prompt's saved texts newest first (a short preview each, plus `currentVersion`; pass `version` to read one in full) and is owner-only. `personas` shows which of your personas use a prompt and which do not; a public prompt never shows who uses it. Write them with `prompts_write`. |
-| `prompts_write` | `create`, `update`, `delete`, `restore`, `link_personas` | Writes the account's own prompts, private by default; only the owner can change one. `restore` makes an old version the current text by writing it as a new version (pass the `currentVersion` from `prompts` `versions` as `expectedCurrentVersion`; the title stays, and experiment results count the new version separately). `visibility` `public` makes a prompt readable by anyone (no review while the product is in beta), `private` keeps it to the account. `link_personas` replaces the set of personas that use a prompt with names or ids; an empty list unlinks every persona. |
+| `skills` | `list`, `get` | Reads the official Post Engineer skills bundled with the server. `list` returns every official skill with its slug, version, description, SHA-256 hash and `promptRef`; `get` returns one skill's full markdown and `promptRef` so the agent can follow it and attribute the post or script. Local user skills are `SKILL.md` directories on the machine: pass `skillPath` on the local stdio server to hash the whole directory at use time. |
 | `live` | `get` | Your live multistream session, read-only: `get` reads the session and each destination status, permalink and error. Stream keys are never returned. |
 | `live_write` | `create`, `end`, `pairing_code` | Go live on YouTube, Facebook, Rumble and Kick at once: `create` creates the YouTube broadcast and Facebook Page live through their APIs, prepares the Rumble static connection and sets the Kick stream title (and `categoryId` when given) through the Kick API, returning only the session id, a single-use pairing code for the local runner and per-destination status — stream keys never appear in the result, the runner downloads the connections with the code. One active live per user; one destination failing does not block the others. `end` closes the YouTube broadcast and Facebook live through their APIs; Rumble and Kick end when the signal stops. `pairing_code` mints a fresh single-use pairing code. |
 
@@ -200,7 +214,7 @@ Actions that read a file from the disk (`publish_video` `from_file`, a local `im
 
 ### Beta access
 
-The first 30 accounts are admitted automatically when they sign up, so an account with an active access window can use every action. While it has none (never admitted, revoked, or an ended grant), the actions that publish or schedule (`publish_video`) fail with `BETA_ACCESS_REQUIRED`, and the error names the Discord invite; reading (posts, insights, experiments, personas, prompts) keeps working.
+The first 30 accounts are admitted automatically when they sign up, so an account with an active access window can use every action. While it has none (never admitted, revoked, or an ended grant), the actions that publish or schedule (`publish_video`) fail with `BETA_ACCESS_REQUIRED`, and the error names the Discord invite; reading (posts, insights, experiments, personas, skills) keeps working.
 
 ### Names instead of ids
 
@@ -246,7 +260,7 @@ Content rules:
 
 ### Measuring the size of `tools/list`
 
-See "Measuring the `tools/list` payload" above. Run it to see the current size of the 24 tools.
+See "Measuring the `tools/list` payload" above. Run it to see the current size of the 23 tools.
 
 ### Breaking change: video generation and tokens are gone
 
@@ -254,7 +268,7 @@ Post Engineer no longer generates video and has no tokens. These tools and actio
 
 ### Breaking change: reading and writing are separate tools
 
-Eight intents used to answer both reads and writes on one tool, so a client could not allow the read half without allowing the write half: `personas`, `persona_personality`, `persona_memory`, `accounts`, `tool_config`, `schedules`, `scripts` and `prompts` each became two tools, the bare name for reading and the `_write` twin for writing. The server now offers **13 read-only tools** and **11 that can change the account**. An action that moved answers `It moved: call <tool> with action <action>.` instead of failing quietly, so a saved prompt that still calls `personas` `create` is told where to go. `publish_video`, `posts`, `insights`, `experiments` and `persona_media` keep the surface they had.
+Seven intents used to answer both reads and writes on one tool, so a client could not allow the read half without allowing the write half: `personas`, `persona_personality`, `persona_memory`, `accounts`, `tool_config`, `schedules` and `scripts` each became two tools, the bare name for reading and the `_write` twin for writing. The server now offers **13 read-only tools** and **10 that can change the account** after the prompt tools moved to local skills (`skills` reads the official skills). An action that moved answers `It moved: call <tool> with action <action>.` instead of failing quietly, so a saved prompt that still calls `personas` `create` is told where to go. `publish_video`, `posts`, `insights`, `experiments` and `persona_media` keep the surface they had.
 
 ### Breaking change: the 56 old tool names are gone
 
@@ -279,32 +293,39 @@ There is no alias for the old names. Saved prompts, recipes and agent configurat
 | `get_experiment_results` | `experiments` `results` |
 | `upload_media`, `check_media` | removed |
 | `get_token_balance`, `list_token_transactions` | removed |
-| `list_prompts`, `get_prompt` | `prompts` `list`, `get` |
-| `prompt_library` (every action) | `prompts` `versions`, `prompts_write` `create`, `update`, `delete`, `restore` |
+| `list_prompts`, `get_prompt` | removed (skills are local; official skills are read with `skills` or `skill://official/<slug>` resources) |
+| `prompt_library` (every action) | removed (user skills live only on the local machine) |
 | `validate_script`, `score_draft` | removed |
 | `publish_video_direct`, `create_video_upload`, `complete_video_upload`, `publish_uploaded_video` | `publish_video` `from_file`, `create_upload`, `complete_upload`, `publish_upload` |
 
-## Prompts
+### Breaking change: the prompt tools are gone
 
-Prompts are served through MCP **tools** only: `prompts (action: list)` lists them
-(slug/title) and `prompts (action: get)` returns one prompt's full text by
-`slug`, with optional persona, account and topic run context. At startup the server
-reads `GET /api/prompts` once and appends the catalog (capped) to the `prompts` tool
-description; only trusted rows appear there (your own prompts and verified prompts —
-unverified community prompts stay listed through `prompts (action: list)` but their
-body is refused on `get`, and they never appear as tool-description text). A failed fetch is logged and startup still succeeds. The list and the text are
-fetched from the web API (`GET /api/prompts`, `GET /api/prompts/{slug}`),
-so a prompt edit reaches every install without a package update. Prompts live
-only in the database (`user_prompts`); there is no prompt text in git. A write
-that follows a prompt (`scripts_write (action: create)`, or a scheduled
-`publish_video (action: publish_existing)`) may pass that prompt's
-`promptVersionId` so experiments can compare prompts; naming neither field is
-recorded as written without a prompt, and passing both is rejected. The
-server's initialize instructions point agents there for topic-shaped requests.
+`prompts` and `prompts_write` are no longer offered over MCP and the server no
+longer fetches `GET /api/prompts` at startup. Official Post Engineer skills are
+bundled with the package under `skills/` and can be read with `skills`
+(`list` and `get`) or as MCP resources at `skill://official/<slug>`; install
+them locally with
+`post-engineer-mcp skills install --client claude|opencode|codex|copilot|cursor`
+(or `--dir <path>`). The CLI writes only `post-engineer-*` skill directories,
+records hashes in `.post-engineer-official.json`, updates only unmodified files,
+and reports conflicts instead of overwriting user edits. It never runs on MCP
+startup.
 
-To add a prompt, create it on https://post-engineer.com/recipes or with
-`prompts_write (action: create)`, and make it public to share it. The MCP
-needs no change.
+User skills live only on the user's machine as `SKILL.md` directories. The MCP
+never scans, stores or lists them on its own; pass `skillPath` on the local
+stdio server to `publish_video` `publish_existing` or `scripts_write` `create`
+and the server reads and hashes the whole normalized skill directory into a
+canonical `promptRef`
+(`local:<slug>@sha256:<64hex>`). Official skills use
+`official:<slug>@sha256:<64hex>` with the same directory hash; the server
+validates official refs against the bundled manifest and legacy refs against
+`prompt_versions` ownership. `promptRef` is frozen on the post or script so a
+later edit does not rewrite an experiment. Legacy `promptVersionId` UUIDs remain
+accepted and are read as `legacy:<uuid>` in experiments. Naming no attribution
+records `noPrompt`; passing two attributions or combining one with `noPrompt` is
+rejected. `publish_existing` still takes `mode`: `asap` publishes now, and
+`scheduled` publishes once at `publishAt` (3h-30d ahead) with optional
+`scheduleMode`; prompt attribution is only accepted on scheduled posts.
 
 ## Links
 

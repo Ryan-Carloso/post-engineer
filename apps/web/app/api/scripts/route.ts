@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { buildLegacyPromptRef } from '@/lib/contracts/prompt-ref';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
@@ -6,6 +7,8 @@ import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { checkPromptVersion } from '@/lib/prompt-version-check';
+import type { PromptKeyAuth } from '@/lib/prompt-key-access';
+import { checkOfficialPromptRef, legacyPromptVersionId } from '@/lib/prompt-ref-check';
 import {
   CreateVideoScriptBodySchema,
   ListVideoScriptsQuerySchema,
@@ -79,6 +82,49 @@ async function getHandler(request: Request): Promise<NextResponse> {
   return NextResponse.json({ success: true, scripts, truncated: rows.length > VIDEO_SCRIPT_LIST_LIMIT });
 }
 
+async function promptAttributionError(
+  supabase: ReturnType<typeof createSupabaseServiceClient>,
+  caller: { userId: string; keyAuth: PromptKeyAuth },
+  input: { promptVersionId?: string; promptRef?: string },
+): Promise<NextResponse | null> {
+  if (input.promptVersionId !== undefined && input.promptRef !== undefined) {
+    return apiErrorResponse(400, 'Pass promptVersionId or promptRef, not both.', {
+      route: POST_ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'promptRef',
+    });
+  }
+  if (input.promptRef !== undefined) {
+    const problem = checkOfficialPromptRef(input.promptRef);
+    if (problem !== null) {
+      return apiErrorResponse(400, problem.message, {
+        route: POST_ROUTE,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'promptRef',
+      });
+    }
+  }
+  const versionId = input.promptVersionId ?? legacyPromptVersionId(input.promptRef) ?? undefined;
+  if (versionId === undefined) return null;
+  const field = input.promptVersionId === undefined ? 'promptRef' : 'promptVersionId';
+  const version = await checkPromptVersion(supabase, {
+    versionId,
+    userId: caller.userId,
+    auth: caller.keyAuth,
+  });
+  if (version === 'error') {
+    return apiErrorResponse(500, 'Failed to process the script.', { route: POST_ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
+  }
+  if (version === 'not_found') {
+    return apiErrorResponse(404, `Unknown ${field}: pass the versionId returned with a prompt you can read.`, {
+      route: POST_ROUTE,
+      code: ERROR_CODES.PROMPT_NOT_FOUND,
+      field,
+    });
+  }
+  return null;
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const authenticated = await authenticateScriptCaller(request, RATE_LIMITS.scriptWrite);
   if (!authenticated.ok) return authenticated.response;
@@ -100,23 +146,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return apiErrorResponse(404, 'Persona not found.', { route: POST_ROUTE, code: ERROR_CODES.PERSONA_NOT_FOUND, field: 'personaId' });
   }
 
-  if (input.promptVersionId !== undefined) {
-    const version = await checkPromptVersion(supabase, {
-      versionId: input.promptVersionId,
-      userId: caller.userId,
-      auth: caller.keyAuth,
-    });
-    if (version === 'error') {
-      return apiErrorResponse(500, 'Failed to process the script.', { route: POST_ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
-    }
-    if (version === 'not_found') {
-      return apiErrorResponse(404, 'Unknown promptVersionId: pass the versionId returned with a prompt you can read.', {
-        route: POST_ROUTE,
-        code: ERROR_CODES.PROMPT_NOT_FOUND,
-        field: 'promptVersionId',
-      });
-    }
-  }
+  const promptFailure = await promptAttributionError(supabase, caller, input);
+  if (promptFailure !== null) return promptFailure;
 
   const sourcesCheck = await verifySources(input.sources);
   if (!sourcesCheck.ok) {
@@ -135,6 +166,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       user_id: caller.userId,
       persona_id: input.personaId,
       prompt_version_id: input.promptVersionId ?? null,
+      prompt_ref: input.promptRef ?? (input.promptVersionId === undefined ? null : buildLegacyPromptRef(input.promptVersionId)),
       title: input.title,
       hook: input.hook,
       body: input.body,

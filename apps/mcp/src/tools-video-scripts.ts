@@ -20,8 +20,9 @@ import {
   VIDEO_SCRIPT_TITLE_MAX,
 } from './contracts/video-scripts.js';
 import { optionalPersonaRefShape, personaRefShape, withOptionalPersona, withPersona } from './refs.js';
-import { promptDecisionFailure } from './prompt-decision.js';
+import { promptDecisionFailure, resolveSkillPath } from './prompt-decision.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
+import { PromptRefSchema } from './contracts/prompt-ref.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,7 +46,7 @@ const SOURCE = z.strictObject({
     ),
 });
 
-export const CreateScriptShape = personaRefShape({
+const SCRIPT_BASE_FIELDS = {
   title: z.string().min(1).max(VIDEO_SCRIPT_TITLE_MAX).describe(`Short name of the video, at most ${VIDEO_SCRIPT_TITLE_MAX} characters.`),
   hook: z.string().min(1).max(VIDEO_SCRIPT_HOOK_MAX).describe(`The opening line that stops the scroll, at most ${VIDEO_SCRIPT_HOOK_MAX} characters.`),
   body: z
@@ -67,12 +68,26 @@ export const CreateScriptShape = personaRefShape({
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
-    .describe('The versionId of the prompt you followed to write this script (prompts (action: get) returns it). Lets the user compare prompts. Optional: omit both promptVersionId and noPrompt to record no prompt; never pass both.'),
+    .describe('Legacy official prompt version UUID; prefer promptRef. Never with promptRef, skillPath or noPrompt.'),
+  promptRef: PromptRefSchema.optional().describe(
+    'Attribution from the skill metadata you followed: official:<slug>@sha256:<64hex> or local:<slug>@sha256:<64hex>. On local stdio use skillPath to hash a SKILL.md at use time instead.',
+  ),
   noPrompt: z
     .boolean()
     .optional()
-    .describe('Optional: pass true when this script was written without a prompt. Omit both fields to record the same; never pass both.'),
+    .describe('Optional: pass true when this script was written without a skill. Omit both fields to record the same; never combine with a prompt attribution.'),
+};
+
+export const CreateScriptShape = personaRefShape({
+  ...SCRIPT_BASE_FIELDS,
+  skillPath: z
+    .string()
+    .min(1, 'skillPath is required')
+    .optional()
+    .describe('Local stdio only: path to the SKILL.md you followed; the server hashes the whole skill directory for promptRef. Never with promptRef or promptVersionId.'),
 });
+
+export const CreateScriptRemoteShape = personaRefShape(SCRIPT_BASE_FIELDS);
 
 export const ListScriptsShape = optionalPersonaRefShape({
   status: z.enum(VIDEO_SCRIPT_STATUSES).optional().describe('Only scripts in this status.'),
@@ -87,16 +102,30 @@ export const ReleaseScriptShape = { id: SCRIPT_ID, note: NOTE };
 export async function handleCreateScript(
   client: PostEngineerClient,
   args: z.infer<z.ZodObject<typeof CreateScriptShape>>,
+  remote = false,
 ): Promise<McpToolResponse> {
-  const failure = await promptDecisionFailure(client, args);
+  const resolved = resolveSkillPath(args, remote);
+  if (resolved.kind === 'error') {
+    return { content: [{ type: 'text', text: `Error in scripts_write · create: ${resolved.message}` }], isError: true };
+  }
+  const failure = promptDecisionFailure(resolved.resolved);
   if (failure !== null) {
     return { content: [{ type: 'text', text: `Error in scripts_write · create: ${failure}` }], isError: true };
   }
-  return withPersona(client, args, ({ personaId, title, hook, body, scene, sources, promptVersionId }) =>
+  return withPersona(client, args, ({ personaId, title, hook, body, scene, sources }) =>
     handleLibraryCall(
       'scripts_write',
       'create',
-      () => createVideoScript(client, { personaId, title, hook, body, scene, sources, promptVersionId }),
+      () => createVideoScript(client, {
+        personaId,
+        title,
+        hook,
+        body,
+        scene,
+        sources,
+        promptVersionId: resolved.resolved.promptVersionId,
+        promptRef: resolved.resolved.promptRef,
+      }),
       'Script saved with its sources checked. It is queued for the next video (scripts_write, action: next)',
     ),
   );

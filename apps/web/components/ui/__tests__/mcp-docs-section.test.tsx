@@ -83,7 +83,7 @@ describe('McpDocsSection', () => {
     expect(within(tools).getByText('Available tools').closest('summary')).not.toBeNull();
   });
 
-  it('renders the tools grid with the 24 tools and the actions of each', () => {
+  it('renders the tools grid with the 23 tools and the actions of each', () => {
     render(<McpDocsSection />);
 
     const grid = screen.getByTestId('mcp-tools-grid');
@@ -110,10 +110,9 @@ describe('McpDocsSection', () => {
       'scripts_write',
       'experiments',
       'experiments_write',
-      'prompts',
-      'prompts_write',
       'live',
       'live_write',
+      'skills',
     ]);
     const ACTIONS: Record<string, string> = {
       publish_video: 'from_file · create_upload · complete_upload · publish_upload · publish_existing',
@@ -136,10 +135,9 @@ describe('McpDocsSection', () => {
       scripts_write: 'create · next · release',
       experiments: 'results · tests',
       experiments_write: 'queue · next_variant · stop',
-      prompts: 'list · get · versions · personas',
-      prompts_write: 'create · update · delete · restore · link_personas',
       live: 'get',
       live_write: 'create · end · pairing_code',
+      skills: 'list · get',
     };
     for (const [tool, actions] of Object.entries(ACTIONS)) {
       const card = [...grid.querySelectorAll('p.font-bold')].find((p) => p.textContent === tool)?.parentElement;
@@ -157,7 +155,6 @@ describe('McpDocsSection', () => {
       'apiKeys.toolDescInsights',
       'apiKeys.toolDescScripts',
       'apiKeys.toolDescExperiments',
-      'apiKeys.toolDescPrompts',
       'apiKeys.toolDescPersonasWrite',
       'apiKeys.toolDescPersonaPersonalityWrite',
       'apiKeys.toolDescPersonaMemoryWrite',
@@ -165,7 +162,6 @@ describe('McpDocsSection', () => {
       'apiKeys.toolDescToolConfigWrite',
       'apiKeys.toolDescSchedulesWrite',
       'apiKeys.toolDescScriptsWrite',
-      'apiKeys.toolDescPromptsWrite',
     ]) {
       expect(within(grid).getByText(descKey)).toBeInTheDocument();
     }

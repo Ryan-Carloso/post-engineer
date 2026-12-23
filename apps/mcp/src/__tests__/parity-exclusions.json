@@ -7,6 +7,9 @@
     "DELETE /api/api-keys/[id]": {
       "kind": "bearer-rejected"
     },
+    "DELETE /api/prompts/[slug]": {
+      "kind": "web-only"
+    },
     "GET /api/api-keys": {
       "kind": "bearer-rejected"
     },
@@ -61,6 +64,9 @@
     "GET /api/linkedin-auth/start": {
       "kind": "oauth-redirect"
     },
+    "GET /api/mastodon-connect/callback": {
+      "kind": "oauth-redirect"
+    },
     "GET /api/persona/bible/proposals": {
       "kind": "bearer-rejected"
     },
@@ -70,10 +76,34 @@
     "GET /api/pinterest-auth/start": {
       "kind": "oauth-redirect"
     },
+    "GET /api/prompts": {
+      "kind": "web-only"
+    },
+    "GET /api/prompts/[slug]": {
+      "kind": "web-only"
+    },
+    "GET /api/prompts/[slug]/personas": {
+      "kind": "web-only"
+    },
+    "GET /api/prompts/[slug]/versions": {
+      "kind": "web-only"
+    },
+    "GET /api/prompts/[slug]/versions/[version]": {
+      "kind": "web-only"
+    },
     "GET /api/threads-auth/callback": {
       "kind": "oauth-redirect"
     },
     "GET /api/threads-auth/start": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/tumblr-connect/blogs": {
+      "kind": "web-only"
+    },
+    "GET /api/tumblr-connect/callback": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/tumblr-connect/start": {
       "kind": "oauth-redirect"
     },
     "GET /api/version": {
@@ -81,6 +111,9 @@
     },
     "PATCH /api/api-keys/[id]": {
       "kind": "bearer-rejected"
+    },
+    "PATCH /api/prompts/[slug]": {
+      "kind": "web-only"
     },
     "POST /api/api-keys": {
       "kind": "bearer-rejected"
@@ -91,14 +124,17 @@
     "POST /api/bluesky-connect": {
       "kind": "web-session-only"
     },
-    "POST /api/mastodon-connect/start": {
-      "kind": "web-only"
-    },
-    "GET /api/mastodon-connect/callback": {
-      "kind": "oauth-redirect"
+    "POST /api/devto-connect": {
+      "kind": "web-session-only"
     },
     "POST /api/ghost-connect": {
       "kind": "web-session-only"
+    },
+    "POST /api/hashnode-connect": {
+      "kind": "web-session-only"
+    },
+    "POST /api/hashnode-connect/publications": {
+      "kind": "web-only"
     },
     "POST /api/live/pairing/exchange": {
       "kind": "pairing-code"
@@ -106,8 +142,8 @@
     "POST /api/logout": {
       "kind": "session-only"
     },
-    "POST /api/wordpress-connect": {
-      "kind": "web-session-only"
+    "POST /api/mastodon-connect/start": {
+      "kind": "web-only"
     },
     "POST /api/persona/bible/proposals/[id]/approve": {
       "kind": "bearer-rejected"
@@ -118,37 +154,31 @@
     "POST /api/persona/bible/rollback": {
       "kind": "bearer-rejected"
     },
+    "POST /api/prompts": {
+      "kind": "web-only"
+    },
+    "POST /api/prompts/[slug]/versions/[version]/restore": {
+      "kind": "web-only"
+    },
     "POST /api/rumble-connect": {
       "kind": "web-session-only"
     },
     "POST /api/telegram-connect": {
       "kind": "web-session-only"
     },
-    "POST /api/devto-connect": {
+    "POST /api/threespeak-connect": {
       "kind": "web-session-only"
-    },
-    "GET /api/tumblr-connect/start": {
-      "kind": "oauth-redirect"
-    },
-    "GET /api/tumblr-connect/callback": {
-      "kind": "oauth-redirect"
-    },
-    "GET /api/tumblr-connect/blogs": {
-      "kind": "web-only"
     },
     "POST /api/tumblr-connect/select": {
       "kind": "web-only"
     },
-    "POST /api/threespeak-connect": {
+    "POST /api/wordpress-connect": {
       "kind": "web-session-only"
     },
     "PUT /api/live/rumble-key": {
       "kind": "bearer-rejected"
     },
-    "POST /api/hashnode-connect": {
-      "kind": "web-session-only"
-    },
-    "POST /api/hashnode-connect/publications": {
+    "PUT /api/prompts/[slug]/personas": {
       "kind": "web-only"
     }
   }

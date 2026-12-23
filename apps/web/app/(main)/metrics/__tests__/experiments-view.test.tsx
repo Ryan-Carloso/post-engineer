@@ -11,6 +11,7 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 vi.mock('@/lib/experiments/comparison-query', () => ({ usePromptComparisonQuery: vi.fn() }));
+vi.mock('@/lib/experiments/tests-query', () => ({ useExperimentTestsQuery: vi.fn() }));
 vi.mock('@/lib/api', () => ({ useSocialAccountsQuery: vi.fn() }));
 vi.mock('@/components/provider-icon', () => ({ ProviderIcon: ({ provider }: { provider: string }) => <span data-testid={`icon-${provider}`} /> }));
 vi.mock('@/components/ui/tabs', () => ({
@@ -28,6 +29,7 @@ vi.mock('@/components/ui/tabs', () => ({
 import { ExperimentsView } from '../experiments-view';
 import { useSocialAccountsQuery } from '@/lib/api';
 import { usePromptComparisonQuery } from '@/lib/experiments/comparison-query';
+import { useExperimentTestsQuery } from '@/lib/experiments/tests-query';
 import type { PromptComparisonResponse } from '@/lib/contracts/experiments';
 
 type PromptView = PromptComparisonResponse['accounts'][number]['prompts'][number];
@@ -38,6 +40,7 @@ function prompt(overrides: Partial<PromptView> = {}): PromptView {
     slug: 'calm-hook',
     title: 'Calm hook',
     version: 2,
+    hash: null,
     source: 'user',
     videos: 6,
     views: [9, 1, 4, 2, 8, 7],
@@ -65,7 +68,7 @@ function comparison(overrides: Partial<PromptComparisonResponse> = {}): PromptCo
         prompts: [
           prompt(),
           prompt({ versionId: '22222222-2222-4222-8222-222222222222', slug: 'story-first-reels', title: 'Story first', version: 1, source: 'official', label: 'indicative', direction: 'below', lift: 0.8 }),
-          prompt({ versionId: null, slug: null, title: null, version: null, source: null, videos: 2, views: [3, 6], medianViews: null, lift: null, pValue: null, label: 'insufficient', direction: null }),
+          prompt({ versionId: null, slug: null, title: null, version: null, hash: null, source: null, videos: 2, views: [3, 6], medianViews: null, lift: null, pValue: null, label: 'insufficient', direction: null }),
         ],
       },
     ],
@@ -81,6 +84,7 @@ function queryReturns(value: Record<string, unknown>): { refetch: ReturnType<typ
 
 beforeEach(() => {
   vi.mocked(usePromptComparisonQuery).mockReset();
+  vi.mocked(useExperimentTestsQuery).mockReturnValue({ data: undefined } as never);
   vi.mocked(useSocialAccountsQuery).mockReturnValue({
     data: { accounts: [{ provider: 'youtube', channelId: 'yt-1', channelName: 'My channel', id: 'row-1' }] },
   } as never);
@@ -142,6 +146,78 @@ describe('ExperimentsView', () => {
     expect(screen.getByText('experiments.empty')).toBeInTheDocument();
   });
 
+  it('lists the persona A/B tests with their status and result label', () => {
+    queryReturns({ data: comparison() });
+    vi.mocked(useExperimentTestsQuery).mockReturnValue({
+      data: [{
+        id: 'exp-1',
+        personaId: 'p-1',
+        provider: 'youtube',
+        accountId: 'yt-1',
+        variable: 'hook',
+        metric: 'retention',
+        hypothesis: 'A direct question beats a statement',
+        variantA: { name: 'Question', description: 'Open with a question' },
+        variantB: { name: 'Statement', description: 'Open with a fact' },
+        thumbnailTag: null,
+        targetPerVariant: 10,
+        status: 'finished',
+        stoppedBy: null,
+        queuePosition: 1,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        startedAt: '2026-12-01T00:00:00.000Z',
+        endedAt: '2026-12-10T00:00:00.000Z',
+        result: {
+          metric: 'retention',
+          window: '7d',
+          pairs: 10,
+          label: 'clear',
+          leader: 'a',
+          pValue: 0.01,
+          difference: 4,
+          arms: {
+            a: { posts: 10, median: 40, lift: 1.2, pValue: 0.01, label: 'clear', direction: 'above' },
+            b: { posts: 10, median: 36, lift: 1.0, pValue: 0.01, label: 'clear', direction: 'below' },
+          },
+        },
+      }],
+    } as never);
+    render(<ExperimentsView personaId="p-1" />);
+    const panel = screen.getByTestId('experiment-tests');
+    expect(within(panel).getByText('hook · Question vs Statement')).toBeInTheDocument();
+    expect(within(panel).getByText('experiments.labelClear')).toBeInTheDocument();
+    expect(within(panel).getByText('finished · 10 experiments.abTestsPerVariant')).toBeInTheDocument();
+  });
+
+
+  it('shows the short prompt hash for content-addressed refs', () => {
+    queryReturns({
+      data: comparison({
+        accounts: [{
+          provider: 'youtube',
+          accountId: 'yt-1',
+          videos: 1,
+          baselineViews: null,
+          prompts: [prompt({ versionId: 'local:calm-hook@sha256:abcdef12', slug: 'calm-hook', hash: 'abcdef12' + '0'.repeat(56), version: null })],
+        }],
+      }),
+    });
+    render(<ExperimentsView personaId="p-1" />);
+    expect(screen.getByText('#abcdef12')).toBeInTheDocument();
+  });
+
+  it('shows the A/B tests loading and error states and retries the query', () => {
+    queryReturns({ data: comparison() });
+    const refetch = vi.fn();
+    vi.mocked(useExperimentTestsQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, isFetching: false, refetch } as never);
+    const { rerender } = render(<ExperimentsView personaId="p-1" />);
+    expect(within(screen.getByTestId('experiment-tests')).getByText('experiments.abTestsLoading')).toBeInTheDocument();
+    vi.mocked(useExperimentTestsQuery).mockReturnValue({ data: undefined, isLoading: false, isError: true, isFetching: false, refetch } as never);
+    rerender(<ExperimentsView personaId="p-1" />);
+    expect(within(screen.getByTestId('experiment-tests')).getByText('experiments.abTestsLoadError')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('experiments.retry'));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
 
   it('plots each video, draws the median only from five videos, and warns when the sample is short of ten', () => {
     queryReturns({

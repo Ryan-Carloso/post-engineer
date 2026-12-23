@@ -64,11 +64,11 @@ describe('generate-llms-full', () => {
   });
 
   it('takes the prompts bullet from llms.txt instead of retyping it', () => {
-    const changed = llms.replace('/daily-news', '/weekly-news');
+    const changed = llms.split('skill://official/<slug>').join('skill://official/weekly-news');
     const output = buildLlmsFull({ llms: changed, apiDocs, toolNames, toolActions });
 
-    expect(output).toContain('`/weekly-news`');
-    expect(output).not.toContain('`/daily-news`');
+    expect(output).toContain('`skill://official/weekly-news`');
+    expect(output).not.toContain('`skill://official/<slug>`');
   });
 
   it('rejects an llms.txt without the tool section or the prompts bullet', () => {

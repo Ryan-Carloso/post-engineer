@@ -20,7 +20,7 @@ function fakeDb(results: Record<string, { data: unknown; error: unknown }>): { c
   const client = {
     from(table: string) {
       const chain: Record<string, unknown> = {};
-      for (const method of ['select', 'eq', 'in', 'order', 'limit', 'gte', 'lte', 'not']) {
+      for (const method of ['select', 'eq', 'in', 'order', 'limit', 'gte', 'lte', 'not', 'or']) {
         chain[method] = (...args: unknown[]) => {
           calls.push({ table, method, args });
           return chain;
@@ -63,7 +63,7 @@ describe('readPromptComparison', () => {
     expect(outcome.value.truncated).toBe(false);
     expect(outcome.value.accounts[0]?.videos).toBe(2);
     expect(outcome.value.accounts[0]?.prompts[0]).toMatchObject({
-      versionId: A,
+      versionId: `legacy:${A}`,
       title: 'Calm hook',
       version: 2,
       videos: 1,
@@ -72,7 +72,7 @@ describe('readPromptComparison', () => {
     });
     expect(outcome.value.accounts[0]?.prompts[1]).toMatchObject({ versionId: null, views: [50] });
     expect(db.calls.filter((call) => call.table === 'post_metrics').map((call) => [call.method, ...call.args])).toEqual([
-      ['select', 'provider, account_id, views, prompt_version_id, collected_at'],
+      ['select', 'provider, account_id, views, prompt_version_id, prompt_ref, collected_at'],
       ['eq', 'user_id', 'user-1'],
       ['eq', 'metrics_window', '28d'],
       ['order', 'collected_at', { ascending: false }],
@@ -116,7 +116,7 @@ describe('readPromptComparison', () => {
       prompt_versions: { data: [{ id: A, slug: 's', title: 'T', version: 1, source: 'legacy' }], error: null },
     });
     const outcome = await readPromptComparison(db.client, { userId: 'user-1', window: '7d', personaIds: null });
-    expect(outcome.ok && outcome.value.accounts[0]?.prompts[0]).toMatchObject({ versionId: A, title: null });
+    expect(outcome.ok && outcome.value.accounts[0]?.prompts[0]).toMatchObject({ versionId: `legacy:${A}`, title: null });
   });
 
   it('counts publish failures of the same period and leaves another persona out of a scoped key', async () => {
@@ -146,6 +146,9 @@ describe('readPromptComparison', () => {
     expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'gte')?.args).toEqual(['slot_at', period?.start]);
     expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'lte')?.args).toEqual(['slot_at', period?.end]);
     expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'in')?.args).toEqual(['schedule_id', ['s-1']]);
+    expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'or')?.args).toEqual([
+      'prompt_ref.not.is.null,prompt_version_id.not.is.null',
+    ]);
     expect(scoped.calls.find((call) => call.table === 'post_metrics' && call.method === 'in')?.args).toEqual(['persona_id', ['p-1']]);
 
     const open = fakeDb({

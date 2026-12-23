@@ -139,12 +139,12 @@ describe('the allowlist is a written decision, not a hiding place', () => {
 
 describe('the scan reads the real registrations', () => {
   it('finds every tool of this MCP server and nothing invented', () => {
-    const files = selectSources(['apps/mcp/src/intent-personas.ts', 'apps/mcp/src/tools-prompts.ts']);
+    const files = selectSources(['apps/mcp/src/intent-personas.ts', 'apps/mcp/src/tools-skills.ts']);
     const tools = files.flatMap((path) => scanSource(join(ROOT, path), path)).filter((finding) => finding.plumbing !== true);
     const names = tools.map((finding) => finding.tool).sort();
     assert.ok(names.includes('personas'), names.join(', '));
     assert.ok(names.includes('personas_write'), names.join(', '));
-    assert.ok(names.includes('prompts_write'), names.join(', '));
+    assert.ok(names.includes('skills'), names.join(', '));
   });
 
   it('sees every tool that takes its plumbing from action-tool.ts', () => {

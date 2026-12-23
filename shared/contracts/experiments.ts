@@ -36,6 +36,7 @@ const PromptResultSchema = z.object({
   slug: z.string().nullable(),
   title: z.string().nullable(),
   version: z.number().nullable(),
+  hash: z.string().nullable(),
   source: z.enum(PROMPT_VERSION_SOURCES).nullable(),
   videos: z.number(),
   views: z.array(z.number()),

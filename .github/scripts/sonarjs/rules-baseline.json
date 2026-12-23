@@ -34,9 +34,6 @@
   "apps/mcp/src/http-auth.ts": {
     "sonarjs/super-linear-regex": 2
   },
-  "apps/mcp/src/prompt-decision.ts": {
-    "sonarjs/no-redundant-optional": 3
-  },
   "apps/mcp/src/refs.ts": {
     "sonarjs/no-nested-template-literals": 1,
     "sonarjs/no-redundant-optional": 1

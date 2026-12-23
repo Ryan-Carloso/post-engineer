@@ -206,12 +206,8 @@ describe('POST /mcp', () => {
 
     const previousApiUrl = process.env.POST_ENGINEER_API_URL;
     vi.stubEnv('POST_ENGINEER_API_URL', APP_URL);
-    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
-      const request = new Request(input, init);
-      expect(request.url).toBe(`${APP_URL}/api/prompts`);
-      expect(request.headers.get('authorization')).toBe(`Bearer ${token}`);
-      expect(request.headers.has('x-mcp-version')).toBe(false);
-      return Response.json({ success: true, prompts: [] });
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      throw new Error('startup and tools/list must not fetch prompts');
     });
     vi.stubGlobal('fetch', fetchMock);
     let init: Response;
@@ -229,11 +225,13 @@ describe('POST /mcp', () => {
     const initResult = (await readSseJson(init)) as { result?: { serverInfo?: { name?: unknown } } };
     expect(initResult.result?.serverInfo?.name).toBe('post-engineer-mcp');
     expect(list.status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
     const listResult = (await readSseJson(list)) as { result?: Record<string, unknown> };
     const names = toolNames(listResult.result ?? {});
-    expect(names).toHaveLength(24);
+    expect(names).toHaveLength(23);
     expect(names).toContain('personas');
+    expect(names).not.toContain('prompts');
+    expect(names).not.toContain('prompts_write');
     expect(names).toContain('scripts');
     expect(names).toContain('tool_config');
     expect(names).not.toContain('check_script');

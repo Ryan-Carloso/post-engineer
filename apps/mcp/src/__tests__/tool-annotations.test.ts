@@ -27,8 +27,8 @@ const READ_ONLY_TOOLS = [
   'tool_config',
   'schedules',
   'scripts',
-  'prompts',
   'live',
+  'skills',
 ];
 
 const DESTRUCTIVE_TOOLS = [
@@ -39,7 +39,6 @@ const DESTRUCTIVE_TOOLS = [
   'schedules_write',
   'tool_config_write',
   'scripts_write',
-  'prompts_write',
   'experiments_write',
   'publish_video',
   'live_write',

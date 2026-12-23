@@ -160,8 +160,7 @@ describe('serveHttpTransport', () => {
 
       expect(httpNames).toEqual(memoryNames);
       expect(stdioNames).toEqual(httpNames);
-      expect(httpNames).toHaveLength(24);
-      expect(httpNames).toContain('prompts');
+      expect(httpNames).toHaveLength(23);
       expect(httpNames).toContain('publish_video');
       const actionsOf = (name: string): string[] =>
         (httpTools.tools.find((tool) => tool.name === name)?.inputSchema.properties as { action?: { enum?: string[] } } | undefined)?.action?.enum ?? [];

@@ -131,9 +131,10 @@ export function verifyExclusion(key: string, exclusion: Exclusion, ctx: VerifyCo
       const tools = ctx.endpointTools[key];
       const unmapped = tools === undefined || tools.length === 0;
       need(unmapped, `web-only endpoint must not be mapped to an MCP tool (mapped to ${(tools ?? []).join(', ')})`);
+      const webPromptCall = ['resolvePromptCaller', 'resolvePromptOwnerSlug', 'resolvePromptManagerSlug'].some((name) => h.calls.has(name));
       need(
-        h.sessionCallsWithArgs > 0,
-        'web-only handler must authenticate with requireSupabaseSession(request) so the web app can call it',
+        h.sessionCallsWithArgs > 0 || webPromptCall,
+        'web-only handler must authenticate with requireSupabaseSession(request) or a web prompt-library helper so the web app can call it',
       );
       break;
     }

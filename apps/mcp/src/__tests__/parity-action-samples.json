@@ -402,119 +402,6 @@
       }
     }
   ],
-  "prompts_write.create": [
-    {
-      "args": {
-        "action": "create",
-        "title": "My prompt",
-        "prompt": "Write the script in three beats.",
-        "visibility": "public",
-        "kind": "script"
-      }
-    }
-  ],
-  "prompts_write.update": [
-    {
-      "args": {
-        "action": "update",
-        "slug": "my-prompt",
-        "title": "My renamed prompt"
-      }
-    }
-  ],
-  "prompts_write.delete": [
-    {
-      "args": {
-        "action": "delete",
-        "slug": "my-prompt"
-      }
-    }
-  ],
-  "prompts.versions": [
-    {
-      "args": {
-        "action": "versions",
-        "slug": "my-prompt",
-        "limit": 10,
-        "before": 5
-      }
-    },
-    {
-      "args": {
-        "action": "versions",
-        "slug": "my-prompt",
-        "version": 2
-      }
-    }
-  ],
-  "prompts_write.restore": [
-    {
-      "args": {
-        "action": "restore",
-        "slug": "my-prompt",
-        "version": 1,
-        "expectedCurrentVersion": 3
-      }
-    }
-  ],
-  "prompts.personas": [
-    {
-      "args": {
-        "action": "personas",
-        "slug": "my-prompt"
-      },
-      "responses": {
-        "GET /api/prompts/my-prompt/personas": {
-          "success": true,
-          "personas": [
-            {
-              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-              "name": "Ana",
-              "linked": true
-            }
-          ]
-        }
-      }
-    }
-  ],
-  "prompts_write.link_personas": [
-    {
-      "args": {
-        "action": "link_personas",
-        "slug": "my-prompt",
-        "personas": [
-          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-        ]
-      },
-      "responses": {
-        "PUT /api/prompts/my-prompt/personas": {
-          "success": true,
-          "personas": [
-            {
-              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-              "name": "Ana",
-              "linked": true
-            }
-          ]
-        }
-      }
-    }
-  ],
-  "prompts.get": [
-    {
-      "args": {
-        "action": "get",
-        "slug": "full-setup"
-      }
-    }
-  ],
-  "prompts.list": [
-    {
-      "args": {
-        "action": "list"
-      }
-    }
-  ],
   "publish_video.complete_upload": [
     {
       "args": {
@@ -579,13 +466,13 @@
         ],
         "title": "T",
         "description": "D",
-        "mode": "scheduled",
         "publishAt": "2026-11-15T20:00:00",
         "timezone": "UTC",
         "uploadId": "22222222-2222-4222-8222-222222222222",
         "noPrompt": true,
         "firstComment": "First!",
-        "persona": "33333333-3333-4333-8333-333333333333"
+        "persona": "33333333-3333-4333-8333-333333333333",
+        "mode": "scheduled"
       },
       "responses": {
         "GET /api/account": {

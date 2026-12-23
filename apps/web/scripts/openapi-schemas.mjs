@@ -283,6 +283,15 @@ export const operationSchemas = {
           format: 'uuid',
           description: 'mode scheduled, YouTube only: the assignmentId from POST /api/experiments/tests/next-variant. It must belong to the running test of this persona and one of the YouTube accounts of the post: 404 unknown, 409 when the test ended or another post already carries it.',
         },
+        promptVersionId: {
+          type: 'string',
+          format: 'uuid',
+          description: 'mode scheduled only: legacy prompt version UUID the post was written from. Never with promptRef.',
+        },
+        promptRef: {
+          type: 'string',
+          description: 'mode scheduled only: skill prompt reference followed (official:<slug>@sha256:<64hex> or local:<slug>@sha256:<64hex>). Never with promptVersionId.',
+        },
         idempotencyKey: {
           type: 'string',
           description: 'Retry with the same key: scheduled replays the schedule, asap replays the recorded posts per account.',

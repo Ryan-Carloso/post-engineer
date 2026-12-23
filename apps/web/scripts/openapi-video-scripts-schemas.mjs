@@ -16,7 +16,8 @@ export function videoScriptOperationSchemas({ success, object, str }) {
   const scriptFields = {
     id: uuid,
     personaId: uuid,
-    promptVersionId: { ...uuid, nullable: true, description: 'The prompt version the script was written from, if given.' },
+    promptVersionId: { ...uuid, nullable: true, description: 'The legacy prompt version the script was written from, if given.' },
+    promptRef: { type: 'string', nullable: true, description: 'The skill prompt reference the script was written from: official:<slug>@sha256:<64hex>, local:<slug>@sha256:<64hex> or legacy:<uuid>.' },
     title: str,
     hook: str,
     body: str,
@@ -52,7 +53,8 @@ export function videoScriptOperationSchemas({ success, object, str }) {
         ...object(
           {
             personaId: uuid,
-            promptVersionId: { ...uuid, description: 'The versionId of the prompt the script was written from.' },
+            promptVersionId: { ...uuid, description: 'Legacy prompt version the script was written from. Never with promptRef.' },
+            promptRef: { type: 'string', description: 'Skill prompt reference followed: official:<slug>@sha256:<64hex> or local:<slug>@sha256:<64hex>. Never with promptVersionId.' },
             title: bounded(VIDEO_SCRIPT_TITLE_MAX),
             hook: bounded(VIDEO_SCRIPT_HOOK_MAX),
             body: bounded(VIDEO_SCRIPT_BODY_MAX),
@@ -63,7 +65,7 @@ export function videoScriptOperationSchemas({ success, object, str }) {
         additionalProperties: false,
       },
       response: success({ script }),
-      extraResponses: { 403: 'personaId is outside the scope of the API key.', 404: 'Unknown persona or promptVersionId.' },
+      extraResponses: { 400: 'promptVersionId and promptRef sent together.', 403: 'personaId is outside the scope of the API key.', 404: 'Unknown persona or promptVersionId.' },
     },
     'GET /api/scripts/[id]': {
       description: 'Reads one script with its image prompt.',

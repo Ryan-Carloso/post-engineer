@@ -64,6 +64,7 @@ export interface MetricsTarget {
 
 interface PromptTag {
   promptVersionId: string | null;
+  promptRef?: string | null;
 }
 
 export interface PostMetricsDeps {
@@ -243,6 +244,7 @@ export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMet
           engaged_views: counters.retention?.engagedViews ?? null,
           analytics_status: counters.retention?.status ?? null,
           prompt_version_id: tag.promptVersionId,
+          prompt_ref: tag.promptRef ?? null,
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -347,10 +349,10 @@ function createMetricsWriters(supabase: SupabaseClient): MetricsWriters {
         },
         { onConflict: 'post_id,provider,external_id,metrics_window' },
       )
-        .select('prompt_version_id')
+        .select('prompt_version_id, prompt_ref')
         .single();
       if (error) throw new Error(`metrics write failed: ${error.message}`);
-      return { promptVersionId: data.prompt_version_id };
+      return { promptVersionId: data.prompt_version_id, promptRef: data.prompt_ref ?? null };
     },
     async markDone(postId, window) {
       const { error } = await supabase

@@ -673,6 +673,12 @@
                     "type": "bigint",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "prompt_ref",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -1211,6 +1217,12 @@
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "prompt_ref",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -1711,6 +1723,12 @@
                 {
                     "name": "experiment_assignment_id",
                     "type": "uuid",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "prompt_ref",
+                    "type": "text",
                     "default": null,
                     "notNull": false
                 },
