@@ -5,8 +5,8 @@ import type { PostPromptFacts } from '@/lib/slot-detail';
 import { DetailSection } from './detail-section';
 
 function promptLabel(prompt: PostPromptFacts): string {
-  if (prompt.version !== null) return `${prompt.title} · v${prompt.version}`;
-  if (prompt.hash !== null) return `${prompt.title} · #${prompt.hash.slice(0, 8)}`;
+  if (prompt.version !== null) return `${prompt.title}, v${prompt.version}`;
+  if (prompt.hash !== null) return `${prompt.title}, #${prompt.hash.slice(0, 8)}`;
   return prompt.title;
 }
 

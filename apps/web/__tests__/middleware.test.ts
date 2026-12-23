@@ -194,30 +194,21 @@ describe('middleware auth redirect', () => {
     expect(warnCalls()).toHaveLength(0);
   });
 
-  it('does not redirect unauthenticated requests for public static assets (logo.png)', async () => {
-    getClaims.mockResolvedValue({
-      data: null,
-      error: authError('AuthSessionMissingError', 400, 'Auth session missing!'),
-    });
+  it.each(['/logo.png', '/openapi.json', '/sitemap.xml'])(
+    'does not redirect unauthenticated requests for public resource %s',
+    async (path) => {
+      getClaims.mockResolvedValue({
+        data: null,
+        error: authError('AuthSessionMissingError', 400, 'Auth session missing!'),
+      });
 
-    const response = await middleware(requestFor('/logo.png'));
+      const response = await middleware(requestFor(path));
 
-    expect(response.status).not.toBe(307);
-    expect(response.headers.get('location')).toBeNull();
-  });
-
-  it('does not redirect unauthenticated requests for the public /openapi.json spec', async () => {
-    getClaims.mockResolvedValue({
-      data: null,
-      error: authError('AuthSessionMissingError', 400, 'Auth session missing!'),
-    });
-
-    const response = await middleware(requestFor('/openapi.json'));
-
-    expect(response.status).not.toBe(307);
-    expect(response.headers.get('location')).toBeNull();
-    expect(getClaims).not.toHaveBeenCalled();
-  });
+      expect(response.status).not.toBe(307);
+      expect(response.headers.get('location')).toBeNull();
+      expect(getClaims).not.toHaveBeenCalled();
+    },
+  );
 
   it('still redirects unauthenticated requests for any other .json path', async () => {
     getClaims.mockResolvedValue({
@@ -233,19 +224,6 @@ describe('middleware auth redirect', () => {
 
   it('excludes /openapi.json from the matcher so the middleware never runs on it', () => {
     expect(config.matcher[0].includes('openapi\\.json$')).toBe(true);
-  });
-
-  it('does not redirect unauthenticated requests for /sitemap.xml', async () => {
-    getClaims.mockResolvedValue({
-      data: null,
-      error: authError('AuthSessionMissingError', 400, 'Auth session missing!'),
-    });
-
-    const response = await middleware(requestFor('/sitemap.xml'));
-
-    expect(response.status).not.toBe(307);
-    expect(response.headers.get('location')).toBeNull();
-    expect(getClaims).not.toHaveBeenCalled();
   });
 
   it('still redirects unauthenticated requests for any other .xml path under an app route', async () => {

@@ -6,6 +6,7 @@ import { logClientError } from '@/lib/client-logger';
 import { stringsForLocale } from '@/lib/i18n/error';
 import type { Locale } from '@/lib/i18n/types';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 const LOG_MESSAGES = {
   global: 'React render error (global-error boundary)',
@@ -42,13 +43,13 @@ export function ErrorScreen({
           </p>
         )}
         <div className="flex items-center gap-3">
-          <button
+          <Button variant="ghost"
             type="button"
             onClick={reset}
             className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
           >
             {strings.retry}
-          </button>
+          </Button>
           <Link href="/" className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent">
             {strings.home}
           </Link>

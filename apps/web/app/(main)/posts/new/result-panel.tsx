@@ -123,7 +123,7 @@ export function ResultPanel({
       <ul className="mt-4 space-y-2">
         {result.publishes.map((provider) => (
           <li key={provider.provider}>
-            <p className="text-xs font-semibold tracking-wide text-muted-text uppercase">
+            <p className="text-xs font-semibold tracking-wide text-muted-text">
               {isSocialProvider(provider.provider)
                 ? PROVIDER_LABELS[provider.provider]
                 : provider.provider}

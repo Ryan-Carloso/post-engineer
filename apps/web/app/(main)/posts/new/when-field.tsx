@@ -11,6 +11,7 @@ import {
 } from '@/lib/schedule-window';
 import { type ComposerMode } from '@/lib/post-composer/compose';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 export function WhenField({
   mode,
   publishAt,
@@ -46,7 +47,7 @@ export function WhenField({
         {(['asap', 'scheduled'] as const).map((option) => {
           const active = mode === option;
           return (
-            <button
+            <Button variant="ghost"
               key={option}
               type="button"
               role="radio"
@@ -61,7 +62,7 @@ export function WhenField({
               )}
             >
               {option === 'asap' ? t('composer.modeAsap') : t('composer.modeScheduled')}
-            </button>
+            </Button>
           );
         })}
       </div>

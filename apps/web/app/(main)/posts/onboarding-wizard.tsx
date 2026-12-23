@@ -88,7 +88,7 @@ function WizardProgress({ step }: { step: number }) {
   const { t } = useI18n();
   return (
     <div className="pr-12">
-      <p className="text-xs font-semibold tracking-[0.14em] text-brand uppercase">
+      <p className="text-xs font-semibold tracking-wide text-brand">
         {t('onboarding.stepOf', { step })}
       </p>
       <div className="mt-2 flex gap-1" aria-hidden>

@@ -68,7 +68,7 @@ export function PostFields({
             <FieldLabel htmlFor="composer-title">
               {t('composer.titleLabel')}
             </FieldLabel>
-            <span className="text-[11px] text-faint tabular-nums">
+            <span className="text-xs text-faint tabular-nums">
               {draft.title.length}/{TITLE_MAX_LENGTH}
             </span>
           </div>
@@ -80,7 +80,6 @@ export function PostFields({
             disabled={disabled}
             onChange={(event) => onChange({ title: event.target.value })}
             className={INPUT_CLASS}
-            placeholder={t('composer.titleLabel')}
           />
           <FieldHint>
             {t('composer.titleHint', { count: TITLE_MAX_LENGTH })}
@@ -93,7 +92,7 @@ export function PostFields({
             <FieldLabel htmlFor="composer-description">
               {t('composer.descriptionLabel')}
             </FieldLabel>
-            <span className="text-[11px] text-faint tabular-nums">
+            <span className="text-xs text-faint tabular-nums">
               {draft.description.length}/{DESCRIPTION_MAX_LENGTH}
             </span>
           </div>

@@ -15,6 +15,7 @@ import VersionBadge from '@/components/ui/version-badge';
 import { shouldSendTelemetry } from '@/lib/posthog-config';
 import { KeyIcon, ProfileIcon } from '@/lib/ui';
 import posthog from 'posthog-js';
+import { Button } from '@/components/ui/button';
 
 function resetBrowserIdentity(): void {
   if (!shouldSendTelemetry()) return;
@@ -31,21 +32,30 @@ interface UserDisplay {
   userName?: string;
 }
 
+function firstString(record: Record<string, unknown>, keys: readonly string[]): string | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string') return value;
+  }
+  return undefined;
+}
+
 function getUserDisplay(metadata: unknown): UserDisplay {
   if (typeof metadata !== 'object' || metadata === null) {
     return {};
   }
   const m = metadata as Record<string, unknown>;
   const avatarUrl = typeof m.avatar_url === 'string' ? m.avatar_url : undefined;
-  const userName =
-    typeof m.name === 'string'
-      ? m.name
-      : typeof m.user_name === 'string'
-        ? m.user_name
-        : typeof m.provider_id === 'string'
-          ? m.provider_id
-          : undefined;
+  const userName = firstString(m, ['name', 'user_name', 'provider_id']);
   return { avatarUrl, userName };
+}
+
+function MobileProfileContent({ avatarUrl, userName }: { avatarUrl?: string; userName?: string }): React.ReactElement {
+  if (avatarUrl) {
+    return <Image src={avatarUrl} alt={userName || 'User'} width={36} height={36} className="size-full object-cover" />;
+  }
+  if (userName) return <span className="text-sm font-semibold">{userName.charAt(0).toUpperCase()}</span>;
+  return <ProfileIcon />;
 }
 
 function AvatarCircle({
@@ -92,19 +102,20 @@ function SignOutButton({ compact = false }: { compact?: boolean }) {
   };
 
   return (
-    <button
+    <Button
+      variant="ghost"
       type="button"
       onClick={handleSignOut}
       title={t('nav.signOut')}
-      className={`flex w-full items-center gap-3.5 rounded-[18px] bg-surface text-left font-semibold leading-snug text-ink transition-colors hover:bg-sunken ${
-        compact ? 'px-3.5 py-1.5 text-sm' : 'px-4 py-3 text-[15px]'
+      className={`flex w-full items-center justify-start gap-3.5 rounded-[18px] bg-surface text-left font-semibold leading-snug text-ink transition-colors hover:bg-sunken ${
+        compact ? 'px-3.5 py-1.5 text-base' : 'px-4 py-3 text-base'
       }`}
     >
       <svg className="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.7} aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0-4-4m4 4H7m6 4v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1" />
       </svg>
       {t('nav.signOut')}
-    </button>
+    </Button>
   );
 }
 
@@ -177,25 +188,26 @@ function SignOutAllButton() {
             <InlineFieldError className="mt-3" data-testid="sign-out-all-error" message={t('account.signOutAllDevicesError')} />
           )}
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button
+            <Button
               ref={cancelButtonRef}
               type="button"
+              variant="outline"
               onClick={() => setConfirming(false)}
               disabled={pending}
               data-testid="sign-out-all-cancel"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-2.5 text-sm font-semibold text-ink-soft transition-colors hover:bg-surface disabled:opacity-50"
+              className="min-h-11 rounded-lg px-5 py-2.5 text-sm font-semibold text-ink-soft"
             >
               {t('account.signOutAllDevicesCancel')}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={handleConfirm}
               disabled={pending}
               data-testid="sign-out-all-confirm"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
+              className="min-h-11 rounded-lg px-5 py-2.5 text-sm font-semibold"
             >
               {t('account.signOutAllDevicesConfirm')}
-            </button>
+            </Button>
           </div>
         </ModalShell>
       )}
@@ -216,19 +228,7 @@ export function MobileProfileLink() {
       aria-label={t('nav.profile')}
       className="ml-auto flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sunken text-muted-text ring-2 ring-card"
     >
-      {avatarUrl ? (
-        <Image
-          src={avatarUrl}
-          alt={userName || 'User'}
-          width={36}
-          height={36}
-          className="size-full object-cover"
-        />
-      ) : userName ? (
-        <span className="text-sm font-semibold">{userName.charAt(0).toUpperCase()}</span>
-      ) : (
-        <ProfileIcon />
-      )}
+      <MobileProfileContent avatarUrl={avatarUrl} userName={userName} />
     </Link>
   );
 }
@@ -273,8 +273,8 @@ export function AccountPanel({
           >
             <AvatarCircle avatarUrl={avatarUrl} userName={userName} className={compact ? 'size-9 text-sm' : 'size-10 text-sm lg:size-12'} />
             <div className="min-w-0 flex-1">
-              <p className={`truncate leading-tight font-semibold tracking-[-0.02em] text-ink ${
-                compact ? 'text-sm' : 'text-[15px] lg:text-[18px]'
+              <p className={`truncate leading-tight font-semibold tracking-tight text-ink ${
+                compact ? 'text-sm' : 'text-base lg:text-lg'
               }`}>
                 {userName || 'GitHub User'}
               </p>
@@ -296,7 +296,7 @@ function ApiKeysRow({ compact = false }: { compact?: boolean }) {
       href="/recipes"
       data-testid="profile-api-keys-link"
       className={`flex w-full items-center gap-3.5 rounded-[18px] bg-surface text-left leading-snug text-muted-text transition-colors hover:bg-sunken hover:text-ink ${
-        compact ? 'px-3.5 py-1.5 text-sm' : 'px-4 py-3 text-[15px]'
+        compact ? 'px-3.5 py-1.5 text-sm' : 'px-4 py-3 text-base'
       }`}
     >
       <span className="shrink-0 [&>svg]:size-5">

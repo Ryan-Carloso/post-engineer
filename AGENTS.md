@@ -46,3 +46,21 @@ Translations live language-first in `apps/web/lib/i18n/locales/{en,pt}/<feature>
 ## GitHub attachments
 
 Never commit issue/PR images to a git branch. Attach them with `gh issue create|edit --attach <file>` or `gh pr create|edit --attach <file>` so they live as GitHub user-attachments. Versioned documentation images belong in `main` with the docs they illustrate. `ui-diff-assets` is the one tool-owned exception.
+
+
+## Design system lint
+
+The web app enforces its design system with custom ESLint rules in `tooling/eslint/rules/` (configured as `error` in `apps/web/eslint.config.mjs`). Every rule and its limitations are documented in `docs/design-system-lint.md`; put a UI change through `pnpm --filter Post-Engineer lint` (or root `pnpm lint`) and add or update `tooling/eslint/__tests__/rules.test.mjs` when changing a rule. Do not suppress rules with eslint-disable (the web config sets `noInlineConfig`), and do not add exceptions to make CI pass: fix the code. Use shared primitives (`Button`, `Card`, `EmptyState`, `INPUT_CLASS`), tokens from `apps/web/app/globals.css`, URL state through `hooks/use-url-state.ts` for tabs/filters, and localized copy in both locales.
+
+## Visual design review (not lintable)
+
+ESLint cannot guarantee these; review them before delivery:
+
+- Minimal, uncluttered interfaces; no decorative slogans, unnecessary subtitles or explanatory copy.
+- Content visible above the fold on a 14-inch laptop; strong visual hierarchy.
+- Proper spacing and proximity; remove unnecessary nested borders.
+- Badges only for genuine status/semantic labels, never ordinary metadata.
+- Empty states offer a CTA only when the user can add the missing data; never render sections with no applicable content.
+- The skeleton/loading treatment matches the content structure (the app uses spinner states).
+- Interactive rows expose a clear interaction indicator.
+- Try three structural alternatives before major redesigns, do visual research (Mobbin or similar), and self-critique/simplify before delivery.

@@ -4,10 +4,11 @@ import { usePersonaListQuery } from '@/lib/api';
 import { DeferredLoading } from '@/components/ui/deferred-loading';
 import { PageHeader } from '@/components/ui/page-header';
 import { useI18n } from '@/lib/i18n/provider';
-import { PlusIcon, SparklesIcon } from '@/lib/ui';
+import { PlusIcon, ProfileIcon } from '@/lib/ui';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PersonasList } from './personas-sections';
 import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 
 export default function PersonasPage() {
   const { t } = useI18n();
@@ -21,14 +22,14 @@ export default function PersonasPage() {
         title={t('personas.loadError')}
         description={t('personas.loadErrorHint')}
         action={(
-          <button
+          <Button variant="ghost"
             type="button"
             disabled={personasQuery.isFetching}
             onClick={() => void personasQuery.refetch()}
             className="inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink disabled:opacity-60"
           >
             {t('personas.tryAgain')}
-          </button>
+          </Button>
         )}
       />
     );
@@ -39,11 +40,11 @@ export default function PersonasPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader variant="accent" icon={<SparklesIcon />} title={t('personas.title')} description={t('personas.subtitle')} />
+      <PageHeader variant="accent" icon={<ProfileIcon />} title={t('personas.title')} description={t('personas.subtitle')} />
       <DeferredLoading loading={loading} label={t('loading.page')}>
         {personas.length === 0 ? (
           <EmptyState
-            icon={SparklesIcon}
+            icon={ProfileIcon}
             titleAs="h2"
             title={t('personas.emptyTitle')}
             description={t('personas.emptyHint')}

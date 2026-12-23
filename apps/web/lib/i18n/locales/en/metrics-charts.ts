@@ -24,7 +24,7 @@ export const metricsChartsStrings = {
     chartsHeatmapCell: '{weekday}, {band}: median {median} {metric}, {count} posts',
     chartsHeatmapCellOne: '{weekday}, {band}: median {median} {metric}, {count} post',
     chartsHeatmapCellEmpty: '{weekday}, {band}: no posts',
-    chartsScatterMedians: 'Median views {views} · median engagement rate {rate}',
+    chartsScatterMedians: 'Median views {views}, median engagement rate {rate}',
     chartsParetoTitle: 'Publish failures by network and cause',
     chartsParetoFailures: 'Failures',
     chartsParetoCumulative: 'Cumulative share',

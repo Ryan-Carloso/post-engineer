@@ -44,6 +44,7 @@ import { NativeAccountsSection } from './native-accounts-section';
 import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
 import { ThumbnailTagsSection } from './thumbnail-tags-section';
 import { isThumbnailTaggable } from '@/lib/contracts/thumbnail-tags';
+import { Button } from '@/components/ui/button';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -254,7 +255,7 @@ export const SlotDetail = ({
     <PostEditor slot={slot} providers={providers} onDone={(saved) => { setEditing(false); if (saved) setEditSaved(true); }} />
   ) : (
     <div className="mt-6" id="post-editor">
-      <h2 className="text-2xl leading-tight font-bold tracking-[-0.02em] text-primary">
+      <h2 className="text-2xl leading-tight font-bold tracking-tight text-primary">
         {slot.title ?? t('posts.unknownTitle')}
       </h2>
       {descriptionNode}
@@ -324,7 +325,7 @@ export const SlotDetail = ({
       {(canEdit || canDelete) && (
         <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-6">
           {canDelete && (
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={handleDelete}
               disabled={deleteSlot.isPending || retrying || editing}
@@ -333,7 +334,7 @@ export const SlotDetail = ({
               }`}
             >
               {armed ? t('posts.deleteConfirm') : t('posts.delete')}
-            </button>
+            </Button>
           )}
         </div>
       )}

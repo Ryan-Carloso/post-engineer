@@ -13,7 +13,8 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
-  SparklesIcon: () => <span data-testid="icon-sparkles" />,
+  INPUT_CLASS: '',
+  ProfileIcon: () => <span data-testid="icon-sparkles" />,
   PlusIcon: () => <span data-testid="icon-plus" />,
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
   TrashIcon: () => <span data-testid="icon-trash" />,

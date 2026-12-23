@@ -6,7 +6,9 @@ import { logClientError } from '@/lib/client-logger';
 import { safeNext } from '@/lib/login-redirect';
 import { useI18n } from '@/lib/i18n/provider';
 import { createSupabaseClient } from '@/lib/supabase/client';
+import { Button } from '@/components/ui/button';
 import { FieldLabel, InlineFieldError } from '@/components/ui/form-field';
+import { INPUT_CLASS } from '@/lib/ui';
 
 export function PasswordLogin(): ReactElement {
   const { t } = useI18n();
@@ -51,7 +53,7 @@ export function PasswordLogin(): ReactElement {
         required
         value={email}
         onChange={(event) => setEmail(event.target.value)}
-        className="w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10"
+        className={INPUT_CLASS}
       />
       <FieldLabel htmlFor={passwordId}>
         {t('login.passwordLabel')}
@@ -63,18 +65,18 @@ export function PasswordLogin(): ReactElement {
         required
         value={password}
         onChange={(event) => setPassword(event.target.value)}
-        className="w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10"
+        className={INPUT_CLASS}
       />
       {error !== null ? (
         <InlineFieldError className="mt-0" message={error} />
       ) : null}
-      <button
+      <Button
         type="submit"
         disabled={pending}
-        className="mt-1 flex w-full items-center justify-center rounded-2xl bg-ink px-4 py-3.5 text-sm font-semibold text-on-ink disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
+        className="mt-1 w-full rounded-2xl px-4 py-3.5 text-sm font-semibold sm:text-base"
       >
         {pending ? t('login.passwordPending') : t('login.passwordButton')}
-      </button>
+      </Button>
     </form>
   );
 }

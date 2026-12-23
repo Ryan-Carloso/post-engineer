@@ -14,7 +14,7 @@ const HOW_STEPS = [
 export function LandingHowItWorks(): ReactNode {
   const { t } = useI18n();
   return (
-    <section id="how" className="scroll-mt-24 bg-linear-to-b from-sunken to-surface py-20">
+    <section id="how" className="scroll-mt-24 bg-surface py-20">
       <div className="mx-auto max-w-6xl px-5">
         <LandingSectionHeading
           eyebrow={t('landing.howBadge')}

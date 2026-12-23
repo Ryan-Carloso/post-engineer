@@ -19,7 +19,7 @@ import {
 import { PageHeader } from '@/components/ui/page-header';
 import { Card } from '@/components/ui/card';
 import { useI18n } from '@/lib/i18n/provider';
-import { SparklesIcon } from '@/lib/ui';
+import { ProfileIcon } from '@/lib/ui';
 
 export default function PersonaPage() {
   return (
@@ -53,7 +53,7 @@ const PersonaPageContent = () => {
     <FormProvider {...methods}>
       <PersonaFormSync />
       <div className="space-y-8">
-        <PageHeader variant="accent" icon={<SparklesIcon />} title={t(editId ? 'personas.editTitle' : 'persona.title')} description={t(editId ? 'personas.editSubtitle' : 'persona.subtitle')} />
+        <PageHeader variant="accent" icon={<ProfileIcon />} title={t(editId ? 'personas.editTitle' : 'persona.title')} description={t(editId ? 'personas.editSubtitle' : 'persona.subtitle')} />
         <div className="space-y-5">
           <Card as="section" className="space-y-6">
             <PersonaNameField />

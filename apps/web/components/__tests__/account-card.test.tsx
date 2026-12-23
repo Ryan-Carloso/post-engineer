@@ -15,6 +15,7 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: '',
   TrashIcon: () => React.createElement('span', { 'data-testid': 'trash-icon' }, '🗑'),
 }));
 
@@ -159,7 +160,7 @@ describe('AccountCard', () => {
       expect(observer.observe).toHaveBeenCalled();
       const before = vi.mocked(reportAccountCardDisplay).mock.calls.length;
       observer.fire();
-      expect(vi.mocked(reportAccountCardDisplay).mock.calls.length).toBe(before + 1);
+      expect(vi.mocked(reportAccountCardDisplay).mock.calls).toHaveLength(before + 1);
     });
 
     it('disconnects the observer when the card unmounts', () => {

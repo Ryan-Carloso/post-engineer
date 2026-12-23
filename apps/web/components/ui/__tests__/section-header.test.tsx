@@ -27,7 +27,7 @@ describe('SectionHeader', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Ao longo do tempo' })).toHaveClass(
       'text-base',
       'font-semibold',
-      'tracking-[-0.02em]',
+      'tracking-tight',
       'text-ink',
     );
     expect(screen.getByText('Últimos 28 dias.')).toHaveClass('mt-1', 'text-xs', 'text-muted-text');

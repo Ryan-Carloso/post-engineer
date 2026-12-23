@@ -73,7 +73,7 @@ const apiKeysI18nPt = {
   keyCreatedTitle: 'Chave criada',
   keyCreatedSubtitle: 'A chave “{name}” está pronta. Copie e guarde em um local seguro.',
   yourKey: 'Sua API key',
-  done: 'Concluir',
+  done: 'Salvei a chave',
   warningCopyOnce: 'Copie agora. Esta chave não poderá ser exibida novamente.',
   createAnother: 'Criar outra chave',
   createError: 'Não foi possível criar a chave. Tente novamente.',
@@ -82,7 +82,7 @@ const apiKeysI18nPt = {
   manageTitle: 'Gerenciar chaves',
   edit: 'Editar',
   editAria: 'Editar a chave {name}',
-  save: 'Salvar',
+  save: 'Salvar chave',
   copyPrompt: 'Copiar prompt',
   promptKeyNote:
     'A sua API key não vai no prompt: coloque-a em POST_ENGINEER_API_KEY e nunca a cole no chat. Você pode revogá-la a qualquer momento.',

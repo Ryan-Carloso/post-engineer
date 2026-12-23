@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
+import { Button } from '@/components/ui/button';
 
 interface TumblrBlogOption {
   blogIdentifier: string;
@@ -122,9 +123,9 @@ function TumblrBlogSelector(): ReactNode {
       <div className="flex flex-col gap-4">
         <p role="alert" className="text-destructive">{t(errorKey)}</p>
         <Link href="/accounts" className="text-sm font-semibold underline">{t('accounts.tumblrSelectReconnect')}</Link>
-        <button type="button" onClick={() => window.close()} className="self-start rounded-lg border border-line px-3 py-2 text-sm">
+        <Button variant="ghost" type="button" onClick={() => window.close()} className="self-start rounded-lg border border-line px-3 py-2 text-sm">
           {t('accounts.tumblrSelectClose')}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -132,9 +133,9 @@ function TumblrBlogSelector(): ReactNode {
     return (
       <div className="flex flex-col gap-4">
         <p role="status" className="text-success">{t('accounts.tumblrSelectConnected')}</p>
-        <button type="button" onClick={() => window.close()} className="self-start rounded-lg border border-line px-3 py-2 text-sm">
+        <Button variant="ghost" type="button" onClick={() => window.close()} className="self-start rounded-lg border border-line px-3 py-2 text-sm">
           {t('accounts.tumblrSelectClose')}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -160,19 +161,19 @@ function TumblrBlogSelector(): ReactNode {
             ) : null}
             <span className="flex min-w-0 flex-col">
               <span className="truncate font-semibold">{blog.blogTitle && blog.blogTitle.trim() !== '' ? blog.blogTitle : blog.blogName}</span>
-              <span className="truncate text-xs text-muted-text">{blog.blogName}{blog.blogUrl ? ` · ${blog.blogUrl}` : ''}</span>
+              <span className="truncate text-xs text-muted-text">{blog.blogName}{blog.blogUrl ? `, ${blog.blogUrl}` : ''}</span>
             </span>
           </label>
         ))}
       </fieldset>
-      <button
+      <Button variant="ghost"
         type="button"
         disabled={selected === null || submitting}
         onClick={() => void confirm()}
         className="self-start rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-on-ink disabled:opacity-50"
       >
         {submitting ? t('accounts.tumblrSelectConnecting') : t('accounts.tumblrSelectConfirm')}
-      </button>
+      </Button>
     </div>
   );
 }

@@ -20,7 +20,7 @@ export const personaMemoryStrings = {
     pin: 'Pin',
     unpin: 'Unpin',
     delete: 'Delete',
-    meta: '{source} · {date}',
+    meta: '{source}, {date}',
     count: '{count} of {max} memories',
     errAdd: 'We could not add the memory. Try again.',
     errChange: 'We could not change the memory. Try again.',

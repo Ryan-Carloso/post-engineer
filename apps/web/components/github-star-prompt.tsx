@@ -125,7 +125,7 @@ export default function GithubStarPrompt(): ReactNode {
         if (!next) dismiss('dismissed');
       }}
     >
-      <DialogContent className="max-w-[calc(100%-2.5rem)] justify-items-center rounded-3xl border-hairline bg-card p-8 text-center sm:max-w-sm sm:rounded-3xl">
+      <DialogContent className="w-[calc(100%-2.5rem)] max-w-sm justify-items-center rounded-3xl border-hairline bg-card p-8 text-center sm:rounded-3xl">
         <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft">
           <Star className="size-6 text-brand" aria-hidden="true" />
         </span>

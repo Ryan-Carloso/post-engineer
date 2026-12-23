@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { TranslationKey } from '@/lib/i18n';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { useI18n } from '@/lib/i18n/provider';
+import { Button } from '@/components/ui/button';
 
 export type TelegramChatKind = 'channel' | 'group';
 
@@ -31,7 +32,7 @@ export function TelegramSetupGuide({
       <p className="text-sm font-medium text-ink-soft">{t('accounts.telegramSetupTitle')}</p>
       <div className="flex gap-2" role="radiogroup" aria-label={t('accounts.telegramSetupTitle')}>
         {(['channel', 'group'] as const).map((value) => (
-          <button
+          <Button variant="ghost"
             key={value}
             type="button"
             role="radio"
@@ -45,7 +46,7 @@ export function TelegramSetupGuide({
             }
           >
             {t(value === 'channel' ? 'accounts.telegramKindChannel' : 'accounts.telegramKindGroup')}
-          </button>
+          </Button>
         ))}
       </div>
       <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-5 text-muted-text">

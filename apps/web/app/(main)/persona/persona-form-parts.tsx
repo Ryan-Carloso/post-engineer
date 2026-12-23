@@ -12,6 +12,8 @@ import { PersonaErrorDialog } from './persona-error-dialog';
 import { PersonaPhotoPicker } from './persona-photo-picker';
 import { FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { AlertIcon, CheckIcon, SpinnerIcon, INPUT_CLASS } from '@/lib/ui';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
 export function usePersonaEditForm(editingPersonaId: string | null) {
   const personasQuery = usePersonaListQuery();
@@ -63,9 +65,11 @@ export const PersonaPageError = ({ onRetry, isRetrying }: PersonaPageErrorProps)
 
   return (
     <main className="flex min-h-[calc(100vh-10rem)] items-center justify-center py-8">
-      <section
+      <Card
+        as="section"
+        padding="none"
         aria-live="polite"
-        className="w-full max-w-xl rounded-2xl border border-destructive/30 bg-card px-6 py-10 text-center shadow-[0_12px_36px_rgba(13,43,69,0.08)] sm:px-10"
+        className="w-full max-w-xl border-destructive/30 px-6 py-10 text-center shadow-md sm:px-10"
       >
         <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive-soft text-destructive">
           <AlertIcon />
@@ -76,16 +80,17 @@ export const PersonaPageError = ({ onRetry, isRetrying }: PersonaPageErrorProps)
         <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-text">
           {t('persona.loadErrorHint')}
         </p>
-        <button
+        <Button
           type="button"
+          variant="ghost"
           disabled={isRetrying}
           onClick={() => void onRetry()}
-          className="mt-7 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-7 min-h-11 gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink hover:bg-accent-hover"
         >
           {isRetrying && <SpinnerIcon />}
           {t('persona.tryAgain')}
-        </button>
-      </section>
+        </Button>
+      </Card>
     </main>
   );
 };

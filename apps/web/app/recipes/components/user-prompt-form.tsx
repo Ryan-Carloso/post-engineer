@@ -133,6 +133,7 @@ export default function UserPromptForm({
         </Button>
         <Button
           type="button"
+          variant="outline"
           onClick={onCancel}
           disabled={pending}
           className="rounded-lg border border-line bg-card px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-ink"

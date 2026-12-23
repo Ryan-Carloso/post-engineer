@@ -7,6 +7,7 @@ import { CheckIcon, PlusIcon, SpinnerIcon } from '@/lib/ui';
 import { usePromptPersonasQuery, useSetPromptPersonasMutation } from '@/lib/use-user-prompts';
 import { cn } from '@/lib/utils';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Button } from '@/components/ui/button';
 
 export default function PromptPersonasSection({ slug }: { slug: string }): React.ReactElement {
   const { t } = useI18n();
@@ -56,7 +57,7 @@ export default function PromptPersonasSection({ slug }: { slug: string }): React
         <ul className="mt-4 flex flex-wrap gap-2">
           {personas.map((persona) => (
             <li key={persona.id}>
-              <button
+              <Button variant="ghost"
                 type="button"
                 aria-pressed={persona.linked}
                 disabled={mutation.isPending}
@@ -73,7 +74,7 @@ export default function PromptPersonasSection({ slug }: { slug: string }): React
                   {persona.linked ? <CheckIcon /> : <PlusIcon />}
                 </span>
                 {persona.name}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

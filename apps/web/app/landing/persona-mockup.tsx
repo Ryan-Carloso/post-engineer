@@ -13,8 +13,8 @@ const PERSONA_SAMPLES: Array<{
   networks: readonly SocialProvider[];
 }> = [
   { name: 'Luna', tone: 'bg-brand', networks: ['fanvue', 'youtube'] },
-  { name: 'Atlas', tone: 'bg-[#6366f1]', networks: ['youtube', 'linkedin'] },
-  { name: 'Nina', tone: 'bg-[#10b981]', networks: ['bluesky', 'pinterest'] },
+  { name: 'Atlas', tone: 'bg-info', networks: ['youtube', 'linkedin'] },
+  { name: 'Nina', tone: 'bg-success', networks: ['bluesky', 'pinterest'] },
 ];
 
 const POST_SAMPLES: Array<{ persona: string; network: string }> = [
@@ -41,7 +41,7 @@ export function PersonaMockup(): ReactNode {
             >
               <div className="flex items-center gap-2">
                 <span
-                  className={`flex size-7 items-center justify-center rounded-full text-[11px] font-bold text-white ${persona.tone}`}
+                  className={`flex size-7 items-center justify-center rounded-full text-xs font-bold text-on-ink ${persona.tone}`}
                 >
                   {persona.name.slice(0, 1)}
                 </span>
@@ -63,12 +63,12 @@ export function PersonaMockup(): ReactNode {
               key={post.persona}
               className="flex items-center gap-2.5 rounded-xl bg-surface px-3 py-2.5 ring-1 ring-hairline"
             >
-              <span className="size-8 shrink-0 rounded-lg bg-linear-to-br from-ink to-[#3b4a66]" />
+              <span className="size-8 shrink-0 rounded-lg bg-ink-soft" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium text-ink">{post.persona}</p>
-                <p className="text-[10px] text-faint">{post.network}</p>
+                <p className="text-xxs text-faint">{post.network}</p>
               </div>
-              <span className="rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[9px] font-semibold text-[#10b981]">
+              <span className="rounded-full bg-success-soft px-2 py-0.5 text-xxs font-semibold text-success">
                 {t('landing.mockScheduled')}
               </span>
             </div>
@@ -77,12 +77,12 @@ export function PersonaMockup(): ReactNode {
       </div>
 
       <div className="absolute -right-2 -bottom-5 z-10 flex items-center gap-2.5 rounded-2xl bg-card px-4 py-3 shadow-[0_12px_32px_rgba(20,32,51,0.14)] ring-1 ring-hairline">
-        <span className="flex size-9 items-center justify-center rounded-full bg-[#ecfdf5]">
-          <CalendarDays className="size-4 text-[#10b981]" />
+        <span className="flex size-9 items-center justify-center rounded-full bg-success-soft">
+          <CalendarDays className="size-4 text-success" />
         </span>
         <div>
-          <p className="text-xs font-bold text-ink">{t('landing.mockScheduled')}</p>
-          <p className="text-[11px] text-faint">{t('landing.mockScheduleHint')}</p>
+          <p className="text-xs font-bold text-ink">{t('landing.mockScheduleTitle')}</p>
+          <p className="text-xs text-faint">{t('landing.mockScheduleHint')}</p>
         </div>
       </div>
     </div>

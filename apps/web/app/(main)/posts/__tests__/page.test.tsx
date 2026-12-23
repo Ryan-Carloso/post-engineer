@@ -46,6 +46,8 @@ const pushMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useRouter: vi.fn(() => ({ push: pushMock, replace: vi.fn() })),
+  usePathname: vi.fn(() => '/posts'),
+  useSearchParams: vi.fn(() => new URLSearchParams()),
 }));
 
 vi.mock('@/lib/logger', () => ({
@@ -53,6 +55,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: '',
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
   ImageIcon: () => <span data-testid="icon-image" />,
 }));
