@@ -20,7 +20,7 @@ describe('official skills manifest', () => {
     expect(skills.length).toBeGreaterThan(0);
     for (const skill of skills) {
       expect(skill.promptRef).toBe(`official:${skill.slug}@sha256:${skill.hash}`);
-      expect(parseSkillMarkdown(skill.markdown, skill.slug).hash).toBe(skill.hash);
+      expect(parseSkillMarkdown(skill.markdown, skill.slug).hash).toBe(skill.contentHash);
     }
     const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient, 'stdio');
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

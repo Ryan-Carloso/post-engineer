@@ -82,16 +82,22 @@ function track(ctx: InstallContext, slug: string, skill: OfficialSkill): void {
   ctx.manifest.skills[slug] = { hash: skill.hash, version: skill.version };
 }
 
+function writeSkillFiles(dir: string, skill: OfficialSkill): void {
+  for (const file of skill.files) {
+    writeFileAtomic(join(dir, skill.slug, file.path), file.content);
+  }
+}
+
 function installOneSkill(ctx: InstallContext, skill: OfficialSkill): void {
   const target = skillTarget(ctx.dir, skill.slug);
   if (!existsSync(target)) {
-    writeFileAtomic(target, skill.markdown);
+    writeSkillFiles(ctx.dir, skill);
     track(ctx, skill.slug, skill);
     ctx.report.installed.push(skill.slug);
     return;
   }
   const currentHash = skillHashOf(target);
-  if (readFileSync(target, 'utf8') === skill.markdown || currentHash === skill.hash) {
+  if (currentHash === skill.hash) {
     track(ctx, skill.slug, skill);
     ctx.report.unchanged.push(skill.slug);
     return;
@@ -101,7 +107,7 @@ function installOneSkill(ctx: InstallContext, skill: OfficialSkill): void {
     ctx.report.conflicts.push(skill.slug);
     return;
   }
-  writeFileAtomic(target, skill.markdown);
+  writeSkillFiles(ctx.dir, skill);
   track(ctx, skill.slug, skill);
   ctx.report.updated.push(skill.slug);
 }

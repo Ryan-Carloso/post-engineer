@@ -10,7 +10,9 @@ export interface OfficialSkill {
   version: number;
   hash: string;
   promptRef: string;
+  contentHash: string;
   markdown: string;
+  files: readonly { path: string; content: string }[];
 }
 
 let cachedSkills: readonly OfficialSkill[] | null = null;
@@ -29,7 +31,9 @@ export function officialSkills(): readonly OfficialSkill[] {
       version: entry.version,
       hash: entry.hash,
       promptRef: buildPromptRef('official', entry.slug, entry.hash),
+      contentHash: entry.contentHash,
       markdown: entry.markdown,
+      files: entry.files,
     };
   });
   cachedSkills = skills;

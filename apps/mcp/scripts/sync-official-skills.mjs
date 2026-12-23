@@ -108,6 +108,13 @@ for (const entry of manifest.skills) {
     drifted = true;
     unresolved = true;
   }
+  const files = skillFiles(skillDir)
+    .map((full) => {
+      const path = relative(skillDir, full).split(sep).join('/');
+      const raw = readFileSync(full, 'utf8');
+      return { path, content: path === 'SKILL.md' ? normalized(raw) : raw };
+    })
+    .sort((left, right) => byCodePoint(left.path, right.path));
   records.push({
     slug: entry.slug,
     name: entry.name,
@@ -117,6 +124,7 @@ for (const entry of manifest.skills) {
     hash: entry.hash,
     contentHash: skillContentHash(content),
     markdown: content,
+    files,
   });
 }
 if (drifted && !check) writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -130,6 +138,7 @@ const registry = `export interface OfficialSkillRecord {
   hash: string;
   contentHash: string;
   markdown: string;
+  files: { path: string; content: string }[];
 }
 
 export const OFFICIAL_SKILLS: readonly OfficialSkillRecord[] = ${JSON.stringify(records, null, 2)};
