@@ -254,7 +254,7 @@ Post Engineer no longer generates video and has no tokens. These tools and actio
 
 ### Breaking change: reading and writing are separate tools
 
-Nine intents used to answer both reads and writes on one tool, so a client could not allow the read half without allowing the write half: `personas`, `persona_personality`, `persona_memory`, `accounts`, `tool_config`, `schedules`, `scripts`, `prompts` each became two tools, the bare name for reading and the `_write` twin for writing. The server now offers **13 read-only tools** and **11 that can change the account**. An action that moved answers `It moved: call <tool> with action <action>.` instead of failing quietly, so a saved prompt that still calls `personas` `create` is told where to go. `publish_video`, `posts`, `insights`, `experiments` and `persona_media` keep the surface they had.
+Eight intents used to answer both reads and writes on one tool, so a client could not allow the read half without allowing the write half: `personas`, `persona_personality`, `persona_memory`, `accounts`, `tool_config`, `schedules`, `scripts` and `prompts` each became two tools, the bare name for reading and the `_write` twin for writing. The server now offers **13 read-only tools** and **11 that can change the account**. An action that moved answers `It moved: call <tool> with action <action>.` instead of failing quietly, so a saved prompt that still calls `personas` `create` is told where to go. `publish_video`, `posts`, `insights`, `experiments` and `persona_media` keep the surface they had.
 
 ### Breaking change: the 56 old tool names are gone
 

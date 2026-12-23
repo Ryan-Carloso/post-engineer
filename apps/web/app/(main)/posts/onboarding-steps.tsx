@@ -122,6 +122,7 @@ export function WizardFirstPostStep() {
 
 export function WizardAgentStep() {
   const { t } = useI18n();
+  const close = useOnboardingWizardStore((s) => s.close);
   const items = [t('onboarding.step4Can1'), t('onboarding.step4Can2'), t('onboarding.step4Can3')];
   return (
     <>
