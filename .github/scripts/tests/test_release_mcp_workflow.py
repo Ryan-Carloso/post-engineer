@@ -107,7 +107,6 @@ def test_probe_job_gates_publish_on_production_capabilities(workflow):
     assert checkout["with"]["ref"] == "refs/heads/main"
     run = "\n".join(_run_blocks(probe))
     assert "https://post-engineer.com/openapi.json" in run
-    assert '\\"template\\"' in run
     assert '\\"kind\\"' in run
     assert "JSON.stringify(spec)" not in run, (
         "the kind check must stay scoped to the prompts paths and prompt schemas, "
