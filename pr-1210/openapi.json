@@ -1664,7 +1664,7 @@
             }
           },
           "402": {
-            "description": "BETA_ACCESS_REQUIRED: the account has no active access window; publishing and scheduling are blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 200 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).",
+            "description": "BETA_ACCESS_REQUIRED: the account has no active access window; publishing and scheduling are blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 1000 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4381,7 +4381,7 @@
             }
           },
           "402": {
-            "description": "BETA_ACCESS_REQUIRED: the account has no active access window; uploading for publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 200 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).",
+            "description": "BETA_ACCESS_REQUIRED: the account has no active access window; uploading for publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 1000 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4745,7 +4745,7 @@
             }
           },
           "402": {
-            "description": "BETA_ACCESS_REQUIRED: the account has no active access window; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 200 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).",
+            "description": "BETA_ACCESS_REQUIRED: the account has no active access window; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 1000 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).",
             "content": {
               "application/json": {
                 "schema": {
