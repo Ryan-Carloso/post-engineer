@@ -107,7 +107,7 @@ vi.mock('@/lib/i18n/provider', () => ({
         'pricing.whatsappHelp': 'Hi, I need help with Post Engineer.',
         'access.communityQuestions': 'Questions? Talk to us',
         'access.communityWhatsapp': 'WhatsApp',
-        'access.communityDiscord': 'Discord',
+        'access.communityWhatsappGroup': 'WhatsApp group',
         'access.communityStar': 'Star on GitHub',
       };
       let out = dict[key] ?? key;

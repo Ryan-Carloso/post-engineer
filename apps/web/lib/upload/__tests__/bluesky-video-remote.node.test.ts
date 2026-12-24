@@ -11,6 +11,8 @@ vi.mock('@atproto/api', () => ({
   },
 }));
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
+const mockLoggerWarn = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/logger', () => ({ logger: { warn: mockLoggerWarn, error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/account-needs-reconnect', () => ({ markAccountNeedsReconnect: vi.fn(async () => undefined) }));
 vi.mock('@/lib/social-accounts', () => ({ getSocialAccountTokens: vi.fn(), touchSocialAccount: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({ __mock: 'service-client' })) }));
@@ -151,7 +153,55 @@ describe('handleBlueskyUpload on the alarm hop', () => {
       accountId: DID,
       success: false,
       error: 'Bluesky video processing failed',
+      retryAfterSeconds: 2 * 60 * 60,
+    });
+    expect(result.results?.[0]?.detail).toBeUndefined();
+    expect(mockLoggerWarn).toHaveBeenCalledWith('[bluesky] video job failed', {
+      provider: 'bluesky',
+      reason: 'JOB_STATE_FAILED without upstream error',
     });
     expect(savedCalls.filter((url) => url.includes('createRecord'))).toHaveLength(0);
+  });
+
+  it('preserves the scrubbed upstream job error as detail and warns with it', async () => {
+    happyPath(
+      () =>
+        new Response(
+          JSON.stringify({
+            jobStatus: {
+              jobId: 'job-1',
+              state: 'JOB_STATE_FAILED',
+              error: 'EncodingFailed',
+              message: 'could not transcode /srv/media/clip.mp4 token=super-secret-value',
+            },
+          }),
+          { status: 200 },
+        ),
+    );
+
+    const result = await handleBlueskyUpload(formData(), 'user-1', publishCall({ remembered: [] }));
+
+    expect(result.results?.[0]?.error).toBe('Bluesky video processing failed');
+    expect(result.results?.[0]?.detail).toBe(
+      'EncodingFailed: could not transcode <path>/clip.mp4 token=[redacted]',
+    );
+    expect(result.results?.[0]?.retryAfterSeconds).toBe(2 * 60 * 60);
+    expect(mockLoggerWarn).toHaveBeenCalledWith('[bluesky] video job failed', {
+      provider: 'bluesky',
+      reason: 'EncodingFailed: could not transcode <path>/clip.mp4 token=[redacted]',
+    });
+  });
+
+  it('logs a non-OK job status poll instead of silently treating it as processing', async () => {
+    happyPath(() => new Response('{}', { status: 503 }));
+    const remembered: PendingRemote[] = [];
+
+    const result = await handleBlueskyUpload(formData(), 'user-1', publishCall({ remembered }));
+
+    expect(result.results?.[0]).toMatchObject({ success: false, errorCode: 'publish_processing' });
+    expect(mockLoggerWarn).toHaveBeenCalledWith('[bluesky] video job status poll failed', {
+      provider: 'bluesky',
+      status: 503,
+    });
   });
 });

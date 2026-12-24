@@ -24,7 +24,7 @@ export default meta;
 
 const LINKS = {
   whatsappUrl: 'https://wa.me/5511999999999',
-  discordUrl: 'https://discord.gg/exemplo',
+  whatsappGroupUrl: 'https://chat.whatsapp.com/exemplo',
   githubUrl: 'https://github.com/Ryan-Carloso/post-engineer',
 };
 

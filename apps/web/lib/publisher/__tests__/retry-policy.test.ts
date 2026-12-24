@@ -16,7 +16,7 @@ describe('decidePublishRetry', () => {
       action: 'fail',
       delaySeconds: null,
       code: 'retries_exhausted',
-      requiresUser: false,
+      requiresUser: true,
       exhausted: true,
     });
   });
@@ -36,7 +36,7 @@ describe('decidePublishRetry', () => {
       action: 'fail',
       delaySeconds: null,
       code: 'upload_limit',
-      requiresUser: false,
+      requiresUser: true,
       exhausted: true,
     });
   });
@@ -81,7 +81,7 @@ describe('decidePublishRetry', () => {
       action: 'fail',
       delaySeconds: null,
       code: 'retries_exhausted',
-      requiresUser: false,
+      requiresUser: true,
       exhausted: true,
     });
   });

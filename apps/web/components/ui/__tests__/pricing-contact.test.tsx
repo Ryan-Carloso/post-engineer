@@ -9,7 +9,7 @@ vi.mock('@/lib/i18n/provider', () => ({
         'landing.pricingContactTitle': 'Talk to us to get tokens',
         'landing.pricingContactText': 'Contact us while in beta.',
         'landing.pricingWhatsappCta': 'Message us on WhatsApp',
-        'landing.pricingDiscordCta': 'Join the Discord',
+        'landing.pricingWhatsappGroupCta': 'Join the WhatsApp group',
         'landing.pricingEmailCta': 'Email us',
         'landing.pricingGithubTitle': 'Open source',
         'landing.pricingGithubText': 'Open source.',
@@ -27,7 +27,7 @@ const SUPPORT_EMAIL_LITERAL = 'madebyryandev@gmail.com';
 const GITHUB_URL_LITERAL = 'https://github.com/Ryan-Carloso/post-engineer';
 
 describe('PricingContactCard', () => {
-  it('links WhatsApp with the beta message, Discord, email and GitHub, and shows no price', () => {
+  it('links WhatsApp with the beta message, the WhatsApp group, email and GitHub, and shows no price', () => {
     const { container } = render(<PricingContactCard />);
     expect(screen.getByTestId('pricing-whatsapp-cta')).toHaveAttribute(
       'href',
@@ -36,8 +36,8 @@ describe('PricingContactCard', () => {
     expect(screen.getByTestId('pricing-whatsapp-cta').textContent).toBe(
       'Message us on WhatsApp ↗',
     );
-    expect(screen.getByTestId('pricing-discord-cta')).toHaveAttribute('href', 'https://discord.gg/ukmCXMCDJ');
-    expect(screen.getByTestId('pricing-discord-cta').textContent).toBe('Join the Discord ↗');
+    expect(screen.getByTestId('pricing-whatsapp-group-cta')).toHaveAttribute('href', 'https://chat.whatsapp.com/IyQlA8LhnQbH3Sno4NI5uG');
+    expect(screen.getByTestId('pricing-whatsapp-group-cta').textContent).toBe('Join the WhatsApp group ↗');
     expect(screen.getByTestId('pricing-email-cta')).toHaveAttribute(
       'href',
       `mailto:${SUPPORT_EMAIL_LITERAL}`,

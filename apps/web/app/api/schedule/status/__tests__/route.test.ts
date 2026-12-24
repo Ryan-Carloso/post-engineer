@@ -648,7 +648,7 @@ describe('GET query contracts', () => {
     expect(body.upcoming[0].providerFailures[0]).toMatchObject({
       code: 'upload_limit',
       status: 'failed',
-      requiresUser: false,
+      requiresUser: true,
     });
     expect(body.upcoming[0].providerFailures[0].notice).toContain('Automatic retries are finished');
   });

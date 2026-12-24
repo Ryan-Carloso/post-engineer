@@ -3,9 +3,9 @@ export const pricingContactStrings = {
   landing: {
     pricingContactTitle: 'Fale com a gente',
     pricingContactText:
-      `Dúvidas ou feedback? Chama a gente no Discord, no WhatsApp ou por email. As ${BETA_SEATS} primeiras contas entram no beta automaticamente.`,
+      `Dúvidas ou feedback? Chama no WhatsApp, entra no grupo WhatsApp ou manda email. As ${BETA_SEATS} primeiras contas entram no beta automaticamente.`,
     pricingWhatsappCta: 'Chamar no WhatsApp',
-    pricingDiscordCta: 'Entrar no Discord',
+    pricingWhatsappGroupCta: 'Entrar no grupo WhatsApp',
     pricingEmailCta: 'Enviar email',
     pricingGithubTitle: 'Open source',
     pricingGithubText: 'O Post Engineer é open source no GitHub.',
