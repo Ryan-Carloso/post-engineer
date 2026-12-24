@@ -167,6 +167,10 @@ describe('publish event properties', () => {
       'rumble:transient',
       'youtube:token_expired',
     ]);
+    const unmatched = partialFailureProperties(makeSlot(), ['youtube', ''], [], []);
+    expect(unmatched.error_code).toBe('transient');
+    expect(unmatched.failed_provider).toBe('youtube');
+    expect(unmatched.failed_provider_errors).toEqual(['youtube:transient', 'unknown:transient']);
     const empty = partialFailureProperties(makeSlot(), [], [], []);
     expect(empty.reason).toBe('partial_failure');
     expect(empty).not.toHaveProperty('error_code');
