@@ -26,7 +26,7 @@ export function heatmapCellKey(count: number): 'metrics.chartsHeatmapCellOne' | 
 
 function heatCellClass(level: number): string {
   if (level < 0) return 'flex min-h-9 flex-col items-center justify-center rounded-md border border-dashed border-line bg-surface px-0.5 py-1 text-center text-muted-text';
-  if (level === 3) return 'flex min-h-9 flex-col items-center justify-center rounded-md px-0.5 py-1 text-center text-ink dark:text-[var(--background)]';
+  if (level === 3) return 'flex min-h-9 flex-col items-center justify-center rounded-md px-0.5 py-1 text-center text-ink dark:text-background';
   return 'flex min-h-9 flex-col items-center justify-center rounded-md px-0.5 py-1 text-center text-ink';
 }
 
@@ -53,7 +53,7 @@ export function MetricsHeatmapCard({ rows, metric, isLoading, isError, truncated
   const weekdayLabel = (weekday: number): string =>
     new Date(2024, 0, 7 + weekday).toLocaleDateString(numberLocale, { weekday: 'short' });
   const bandLabel = (band: number): string =>
-    `${String(band * 3).padStart(2, '0')}–${String(band * 3 + 3).padStart(2, '0')}`;
+    `${band * 3}–${band * 3 + 3}`;
   const metricLabel = t(METRIC_LABEL_KEYS[metric]);
   return (
     <Card as="section" padding="lg" aria-label={t('metrics.chartsHeatmapTitle')}>
@@ -72,13 +72,13 @@ export function MetricsHeatmapCard({ rows, metric, isLoading, isError, truncated
             >
               <span aria-hidden="true" />
               {Array.from({ length: HEATMAP_BANDS }, (_, band) => (
-                <span key={band} className="pb-0.5 text-center text-[10px] font-medium whitespace-nowrap text-muted-text tabular-nums">
+                <span key={band} className="pb-0.5 text-center text-xxs font-medium whitespace-nowrap text-muted-text tabular-nums">
                   {bandLabel(band)}
                 </span>
               ))}
               {HEATMAP_WEEKDAY_ORDER.map((weekday) => (
                 <Fragment key={weekday}>
-                  <span className="flex items-center text-[11px] font-medium whitespace-nowrap text-ink-soft">
+                  <span className="flex items-center text-xs font-medium whitespace-nowrap text-ink-soft">
                     {weekdayLabel(weekday)}
                   </span>
                   {Array.from({ length: HEATMAP_BANDS }, (_, band) => {
@@ -116,11 +116,11 @@ export function MetricsHeatmapCard({ rows, metric, isLoading, isError, truncated
                             }
                         }
                       >
-                        <span className="text-[11px] leading-tight font-semibold tabular-nums">
+                        <span className="text-xs leading-tight font-semibold tabular-nums">
                           {cell === undefined || cell.median === null ? '—' : formatCompact(cell.median)}
                         </span>
                         {cell !== undefined && cell.count > 0 && (
-                          <span className="hidden text-[9px] leading-tight tabular-nums sm:block">n={cell.count}</span>
+                          <span className="hidden text-xxs leading-tight tabular-nums sm:block">n={cell.count}</span>
                         )}
                       </div>
                     );

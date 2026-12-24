@@ -19,7 +19,7 @@ import {
   HistoryIcon,
   ImageIcon,
   KeyIcon,
-  SparklesIcon,
+  ProfileIcon,
   UploadIcon,
 } from '@/lib/ui';
 
@@ -32,13 +32,13 @@ interface McpToolCard {
 
 const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'publish_video', actions: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'], descKey: 'apiKeys.toolDescPublishVideo', Icon: UploadIcon },
-  { id: 'personas', actions: ['list', 'get'], descKey: 'apiKeys.toolDescPersonas', Icon: SparklesIcon },
-  { id: 'personas_write', actions: ['create', 'update', 'delete'], descKey: 'apiKeys.toolDescPersonasWrite', Icon: SparklesIcon },
+  { id: 'personas', actions: ['list', 'get'], descKey: 'apiKeys.toolDescPersonas', Icon: ProfileIcon },
+  { id: 'personas_write', actions: ['create', 'update', 'delete'], descKey: 'apiKeys.toolDescPersonasWrite', Icon: ProfileIcon },
   { id: 'persona_media', actions: ['get_card', 'render_prompt'], descKey: 'apiKeys.toolDescPersonaMedia', Icon: ImageIcon },
-  { id: 'persona_personality', actions: ['get', 'history'], descKey: 'apiKeys.toolDescPersonaPersonality', Icon: SparklesIcon },
-  { id: 'persona_personality_write', actions: ['set', 'propose'], descKey: 'apiKeys.toolDescPersonaPersonalityWrite', Icon: SparklesIcon },
-  { id: 'persona_memory', actions: ['context', 'list'], descKey: 'apiKeys.toolDescPersonaMemory', Icon: SparklesIcon },
-  { id: 'persona_memory_write', actions: ['add', 'update', 'delete'], descKey: 'apiKeys.toolDescPersonaMemoryWrite', Icon: SparklesIcon },
+  { id: 'persona_personality', actions: ['get', 'history'], descKey: 'apiKeys.toolDescPersonaPersonality', Icon: ProfileIcon },
+  { id: 'persona_personality_write', actions: ['set', 'propose'], descKey: 'apiKeys.toolDescPersonaPersonalityWrite', Icon: ProfileIcon },
+  { id: 'persona_memory', actions: ['context', 'list'], descKey: 'apiKeys.toolDescPersonaMemory', Icon: ProfileIcon },
+  { id: 'persona_memory_write', actions: ['add', 'update', 'delete'], descKey: 'apiKeys.toolDescPersonaMemoryWrite', Icon: ProfileIcon },
   { id: 'accounts', actions: ['list', 'get_persona_publishing', 'list_boards'], descKey: 'apiKeys.toolDescAccounts', Icon: AccountsIcon },
   { id: 'accounts_write', actions: ['connect', 'disconnect', 'set_persona_publishing'], descKey: 'apiKeys.toolDescAccountsWrite', Icon: AccountsIcon },
   { id: 'tool_config', actions: ['get'], descKey: 'apiKeys.toolDescToolConfig', Icon: KeyIcon },
@@ -53,7 +53,7 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'experiments_write', actions: ['queue', 'next_variant', 'stop'], descKey: 'apiKeys.toolDescExperimentsWrite', Icon: ComposeIcon },
   { id: 'live', actions: ['get'], descKey: 'apiKeys.toolDescLive', Icon: GlobeIcon },
   { id: 'live_write', actions: ['create', 'end', 'pairing_code'], descKey: 'apiKeys.toolDescLiveWrite', Icon: GlobeIcon },
-  { id: 'skills', actions: ['list', 'get'], descKey: 'apiKeys.toolDescSkills', Icon: SparklesIcon },
+  { id: 'skills', actions: ['list', 'get'], descKey: 'apiKeys.toolDescSkills', Icon: ComposeIcon },
 ];
 
 interface McpAgentOption {
@@ -80,8 +80,9 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
   const helpHref = whatsappUrl(t('apiKeys.docsHelpMessage'));
   const selectedAgent = MCP_AGENT_OPTIONS.find((option) => option.id === agentSetup);
   const setup = selectedAgent?.setup;
-  const promptText =
-    setup?.kind === 'local' ? buildAgentSetupPrompt(locale, setup.promptId) : setup === undefined ? buildInstallPrompt(locale) : '';
+  let promptText = '';
+  if (setup?.kind === 'local') promptText = buildAgentSetupPrompt(locale, setup.promptId);
+  else if (setup === undefined) promptText = buildInstallPrompt(locale);
   const promptTitleKey: TranslationKey = setup === undefined ? 'apiKeys.installPromptTitle' : 'apiKeys.agentSetupPromptTitle';
 
   return (
@@ -93,7 +94,7 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
             {MCP_AGENT_OPTIONS.map((option) => {
               const selected = option.id === agentSetup;
               return (
-                <button
+                <Button variant="ghost"
                   key={option.id}
                   type="button"
                   role="radio"
@@ -107,7 +108,7 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
                 >
                   <AgentIcon id={option.agent} className="size-7 rounded-full border" />
                   {t(option.labelKey)}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -195,10 +196,10 @@ export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: ()
                   <tool.Icon />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate font-mono text-xs font-bold text-ink">{tool.id}</p>
+                  <code className="block truncate font-mono text-xs font-bold text-ink">{tool.id}</code>
                   <p className="mt-0.5 text-xs text-muted-text">{t(tool.descKey)}</p>
                   {tool.actions.length > 0 ? (
-                    <p className="mt-1 font-mono text-[11px] leading-4 text-muted-text/80">{tool.actions.join(' · ')}</p>
+                    <code className="mt-1 block font-mono text-xs leading-4 text-muted-text/80">{tool.actions.join(', ')}</code>
                   ) : null}
                 </div>
               </div>

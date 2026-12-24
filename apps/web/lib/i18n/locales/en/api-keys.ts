@@ -73,7 +73,7 @@ const apiKeysI18nEn = {
   keyCreatedTitle: 'Key created',
   keyCreatedSubtitle: '“{name}” is ready. Copy it and save it somewhere safe.',
   yourKey: 'Your API key',
-  done: 'Done',
+  done: 'I saved the key',
   warningCopyOnce: 'Copy it now. This key cannot be shown again.',
   createAnother: 'Create another key',
   createError: 'Could not create the key. Try again.',
@@ -82,7 +82,7 @@ const apiKeysI18nEn = {
   manageTitle: 'Manage keys',
   edit: 'Edit',
   editAria: 'Edit the key {name}',
-  save: 'Save',
+  save: 'Save key',
   copyPrompt: 'Copy prompt',
   promptKeyNote:
     'Your API key is not in the prompt: put it in POST_ENGINEER_API_KEY and never paste it into the chat. You can revoke it at any time.',

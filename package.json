@@ -12,7 +12,7 @@
     "storybook:web": "pnpm --filter Post-Engineer storybook",
     "build": "node scripts/sync-contracts.mjs && pnpm exec nx build web",
     "test": "pnpm exec nx run-many -t test",
-    "lint": "node .github/scripts/comments/check.mjs && pnpm lint:public-copy && pnpm lint:i18n && pnpm lint:dead-code && pnpm lint:mcp-tool-guard && pnpm exec nx run-many -t lint",
+    "lint": "pnpm test:design-lint && node .github/scripts/comments/check.mjs && pnpm lint:public-copy && pnpm lint:i18n && pnpm lint:dead-code && pnpm lint:mcp-tool-guard && pnpm exec nx run-many -t lint",
     "lint:public-copy": "node .github/scripts/public-copy/check.mjs",
     "lint:comments": "node .github/scripts/comments/check.mjs",
     "lint:comments:fix": "node .github/scripts/comments/check.mjs --fix",
@@ -28,7 +28,8 @@
     "security:audit": "node .github/scripts/audit/verify-accepted.mjs",
     "access": "node apps/web/scripts/access.mjs",
     "lint:i18n": "node .github/scripts/i18n/check.mjs",
-    "check:i18n": "node .github/scripts/i18n/check.mjs"
+    "check:i18n": "node .github/scripts/i18n/check.mjs",
+    "test:design-lint": "node --test tooling/eslint/__tests__/*.test.mjs"
   },
   "devDependencies": {
     "aws4fetch": "1.0.20",

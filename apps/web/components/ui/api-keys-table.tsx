@@ -25,11 +25,12 @@ function KeyActions({
 }): ReactNode {
   const { t } = useI18n();
   if (apiKey.revokedAt) return null;
-  const size = compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs';
+  const size = compact ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-xs';
   return (
     <div className="flex shrink-0 justify-end gap-2">
       <Button
         type="button"
+        variant="outline"
         data-testid={compact ? `edit-key-btn-mobile-${apiKey.id}` : `edit-key-btn-${apiKey.id}`}
         aria-label={t('apiKeys.editAria', { name: apiKey.name })}
         onClick={() => onEdit(apiKey.id)}
@@ -40,6 +41,7 @@ function KeyActions({
       </Button>
       <Button
         type="button"
+        variant="outline"
         data-testid={compact ? `revoke-key-btn-mobile-${apiKey.id}` : `revoke-key-btn-${apiKey.id}`}
         onClick={() => onRevoke(apiKey.id)}
         disabled={busy}
@@ -97,7 +99,7 @@ export default function ApiKeysTable({
               <tr key={key.id} data-testid={`api-key-row-${key.id}`} className="text-sm">
                 <td className="px-4 py-3.5">
                   <span className="block font-semibold text-ink">{key.name}</span>
-                  <span className="mt-0.5 block font-mono text-xs text-faint">{key.keyPrefix}</span>
+                  <code className="mt-0.5 block font-mono text-xs text-faint">{key.keyPrefix}</code>
                 </td>
                 <td className="px-4 py-3.5 text-muted-text" data-testid={`api-key-scope-${key.id}`}>
                   {scopeLabel(key)}
@@ -130,7 +132,7 @@ export default function ApiKeysTable({
                   </Badge>
                 </div>
                 <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-text">
-                  <span className="font-mono">{key.keyPrefix}</span>
+                  <code className="font-mono">{key.keyPrefix}</code>
                   <span>{scopeLabel(key)}</span>
                   <span>
                     {key.lastUsedAt

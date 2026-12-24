@@ -82,7 +82,7 @@ describe('experiments page (prompt comparison)', () => {
     cy.contains('Claro').should('be.visible');
     cy.contains('Sem diferença ainda').should('be.visible');
     cy.contains('1,5×').should('be.visible');
-    cy.contains('12 vídeos · mediana de 900 views').should('be.visible');
+    cy.contains('12 vídeos, mediana de 900 views').should('be.visible');
   });
 
   it('switches the window to 28d', () => {

@@ -77,7 +77,7 @@ export function LandingComparison(): ReactNode {
                       key={`${row.label}-${COMPETITORS[index]?.label ?? 'post-engineer'}`}
                       className={
                         index === 0
-                          ? 'bg-brand-soft px-5 py-3.5 font-semibold text-ink'
+                          ? 'bg-brand-soft px-5 py-3.5 text-ink'
                           : 'px-5 py-3.5 text-ink-soft'
                       }
                     >

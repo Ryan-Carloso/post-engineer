@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import type { MetricsWindow } from '@/lib/contracts/metrics';
 import type { PostDailyMetric, PostMetricsWindow } from '@/lib/slot-detail';
 import type { LiveCountView } from '@/lib/contracts/metrics';
@@ -11,6 +10,7 @@ import type { AccountCardData } from './account-cards';
 import { MetricsRow } from '../../metrics/metrics-row';
 import { LiveCountList } from '../../metrics/live-count-list';
 import { SectionLabel } from '@/components/ui/section-label';
+import { useUrlState } from '@/hooks/use-url-state';
 
 const WINDOW_LABEL_KEY = {
   '3d': 'posts.metricsRange3d',
@@ -61,8 +61,8 @@ const EMPTY_LIVE: LiveCountView[] = [];
 
 const pillClassName = (selected: boolean): string =>
   cn(
-    'flex h-9 items-center justify-center rounded-full text-[13px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-    selected ? 'bg-[#38a8f8] text-black' : 'bg-muted text-primary hover:bg-sunken',
+    'flex h-9 items-center justify-center rounded-full text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+    selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-primary hover:bg-sunken',
   );
 
 const MetricsDayPills = ({
@@ -124,7 +124,9 @@ export function PostMetricsSection({
   live?: LiveCountView[];
 }): React.JSX.Element | null {
   const { t, locale } = useI18n();
-  const [selected, setSelected] = useState<MetricsWindow>('3d');
+  const url = useUrlState();
+  const selectedParam = url.get('metricsWindow');
+  const selected: MetricsWindow = selectedParam === '7d' || selectedParam === '28d' ? selectedParam : '3d';
   const current = windows.find((window) => window.window === selected) ?? windows[0];
   if (current === undefined) return null;
   const accountName = (accountId: string): string | null =>
@@ -173,7 +175,7 @@ export function PostMetricsSection({
         <MetricsDayPills
           windows={windows.map((window) => window.window)}
           selected={current.window}
-          onSelect={setSelected}
+          onSelect={(window) => url.setParam('metricsWindow', window)}
         />
       </div>
       {!anyCollected && chartPoints.length === 0 && (
@@ -206,7 +208,7 @@ export function PostMetricsSection({
                   width={barWidth}
                   height={barHeight}
                   rx="3"
-                  className="fill-[#38a8f8]"
+                  className="fill-chart-1"
                 >
                   <title>{`${formatChartDate(point.date)}: ${formatNumber(point.views)}`}</title>
                 </rect>

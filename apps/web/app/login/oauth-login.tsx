@@ -11,6 +11,7 @@ import {
   shouldShowOAuthDebug,
 } from '@/lib/login-redirect';
 import { useSearchParams } from 'next/navigation';
+import { Button } from '@/components/ui/button';
 
 type OAuthProvider = 'github' | 'google';
 
@@ -73,12 +74,12 @@ export const OAuthLogin = () => {
         onLogin={handleOAuthLogin}
       />
       {debugRedirectTo !== null ? (
-        <p
+        <code
           data-testid="oauth-redirect-debug"
-          className="mt-4 font-mono text-[11px] leading-relaxed break-all text-faint"
+          className="mt-4 block font-mono text-xs leading-relaxed break-all text-faint"
         >
           {t('login.oauthRedirectDebug')}: {debugRedirectTo}
-        </p>
+        </code>
       ) : null}
     </>
   );
@@ -99,15 +100,16 @@ const LoginButton = ({
   const providerLabelKey = provider === 'google' ? 'login.googleButton' : 'login.githubButton';
   const buttonLabel = redirecting ? t('login.redirecting') : t(providerLabelKey);
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
       disabled={disabled}
       onClick={() => onLogin(provider)}
-      className="mt-3 flex w-full items-center justify-center gap-3 rounded-2xl border border-hairline bg-card px-4 py-3.5 text-sm font-semibold text-ink shadow-[0_1px_3px_rgba(20,32,51,0.05)] transition-all first-of-type:mt-0 hover:-translate-y-px hover:border-line hover:shadow-[0_6px_16px_rgba(20,32,51,0.08)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:text-base"
+      className="mt-3 h-auto w-full gap-3 rounded-2xl border-hairline bg-card px-4 py-3.5 text-sm font-semibold text-ink shadow-sm transition-all first-of-type:mt-0 hover:-translate-y-px hover:border-line hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:text-base"
     >
       {provider === 'google' ? <GoogleMark /> : <GithubMark />}
       <span>{buttonLabel}</span>
-    </button>
+    </Button>
   );
 };
 

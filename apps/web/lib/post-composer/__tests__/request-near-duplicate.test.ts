@@ -41,7 +41,7 @@ describe('publishExisting near-duplicate copy warning', () => {
       warnings: [RECONNECT, { code: 'NEAR_DUPLICATE_COPY', similarPost: SIMILAR }],
     });
     const result = await publishExisting(
-      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'UTC', scheduleMode: 'native' } },
+      { ...PLAN, mode: 'scheduled', schedule: { publishAt: '2026-12-02T20:00', timezone: 'UTC', scheduleMode: 'site' } },
       { kind: 'upload', uploadId: 'upload-1' },
       'key-1',
     );

@@ -76,7 +76,10 @@ export function installStorybookApiMocks(): void {
   originalFetch = window.fetch.bind(window);
   const fallback = originalFetch;
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    let url: string;
+    if (typeof input === 'string') url = input;
+    else if (input instanceof URL) url = input.href;
+    else url = input.url;
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const mocked = route(url, method);
     if (mocked !== null) return mocked;

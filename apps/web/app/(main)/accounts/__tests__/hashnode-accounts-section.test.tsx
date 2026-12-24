@@ -144,7 +144,7 @@ describe('HashnodeAccountsSection', () => {
     expect(await screen.findByTestId('hashnode-multiple-publications')).toBeInTheDocument();
     expect(screen.getByTestId('hashnode-connect-button')).toBeDisabled();
     await user.click(screen.getByRole('combobox', { name: 'accounts.hashnodePublicationsLabel' }));
-    await user.click(await screen.findByRole('option', { name: 'Second Blog · second.dev' }));
+    await user.click(await screen.findByRole('option', { name: 'Second Blog, second.dev' }));
     expect(screen.getByTestId('hashnode-connect-button')).toBeEnabled();
     fireEvent.click(screen.getByTestId('hashnode-connect-button'));
     await waitFor(() => expect(refetch).toHaveBeenCalled());

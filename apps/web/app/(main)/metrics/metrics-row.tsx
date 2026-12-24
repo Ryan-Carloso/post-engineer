@@ -37,19 +37,19 @@ export function MetricsRow({ row, title, subtitle, formatNumber, formatDate, id,
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-ink">{title}</p>
           <p className="truncate text-xs text-muted-text">{subtitle}</p>
-          <p className="text-[11px] text-muted-text">
+          <p className="text-xs text-muted-text">
             {t('metrics.tableCollected')} {formatDate(row.collectedAt)}
           </p>
         </div>
-        <div className="max-w-[40%] shrink-0 text-right sm:max-w-none">
+        <div className="max-w-2/5 shrink-0 text-right sm:max-w-none">
           <p className="text-base font-bold text-ink tabular-nums">
             {row.views === null ? t('metrics.notReported') : formatNumber(row.views)}
           </p>
-          <p className="text-[11px] font-medium tracking-wide text-muted-text uppercase">{t('metrics.viewsLabel')}</p>
+          <p className="text-xs font-medium tracking-wide text-muted-text">{t('metrics.viewsLabel')}</p>
           {engagement.length > 0 && (
-            <p className="mt-0.5 text-[11px] text-muted-text tabular-nums">{engagement.join(' · ')}</p>
+            <p className="mt-0.5 text-xs text-muted-text tabular-nums">{engagement.join(', ')}</p>
           )}
-          {note !== undefined && <p className="text-[11px] text-muted-text">{note}</p>}
+          {note !== undefined && <p className="text-xs text-muted-text">{note}</p>}
         </div>
       </div>
       {row.provider === 'youtube' && row.analyticsStatus !== null && <RetentionLine row={row} formatNumber={formatNumber} />}
@@ -95,7 +95,7 @@ function RetentionLine({ row, formatNumber }: Pick<MetricsRowProps, 'row' | 'for
           </button>
         )}
       </div>
-      {row.contentType === 'SHORTS' && <p className="text-[11px] text-muted-text">{t('metrics.curveShortsNote')}</p>}
+      {row.contentType === 'SHORTS' && <p className="text-xs text-muted-text">{t('metrics.curveShortsNote')}</p>}
       {isLongForm && open && <RetentionCurvePanel accountId={row.accountId} videoId={row.externalId} />}
     </div>
   );

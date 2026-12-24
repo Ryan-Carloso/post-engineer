@@ -40,7 +40,7 @@ function textCtx(): PublishExistingContext {
         mode: 'scheduled',
         providers: ['blogger'],
         accounts: { blogger: ['blog-1'] },
-        schedule: { publishAt: '2026-12-01T20:00:00', timezone: 'UTC', scheduleMode: 'native' },
+        schedule: { publishAt: '2026-12-01T20:00:00', timezone: 'UTC', scheduleMode: 'site' },
         pinterestBoardId: null,
       },
       tags: undefined,

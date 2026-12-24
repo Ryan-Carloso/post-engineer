@@ -9,7 +9,7 @@ describe('PageHeader', () => {
     const { container } = render(
       <PageHeader title="Posts" description="Tudo agendado." actions={<button type="button">Novo</button>} className="mb-6" />,
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Posts' })).toHaveClass('text-[26px]', 'text-primary');
+    expect(screen.getByRole('heading', { level: 1, name: 'Posts' })).toHaveClass('text-2xl', 'text-primary');
     expect(screen.getByText('Tudo agendado.')).toHaveClass('text-muted-foreground');
     expect(screen.getByRole('button', { name: 'Novo' })).toBeTruthy();
     expect(container.firstElementChild).toHaveClass('mb-6', 'justify-between');
@@ -20,7 +20,7 @@ describe('PageHeader', () => {
       <PageHeader variant="dark" icon={<svg data-testid="tile-icon" />} title="Contas" description="Ligadas." />,
     );
     expect(container.querySelector('header')).toHaveClass('items-center', 'gap-4', 'py-1');
-    expect(screen.getByRole('heading', { level: 1, name: 'Contas' })).toHaveClass('text-2xl', 'tracking-[-0.035em]');
+    expect(screen.getByRole('heading', { level: 1, name: 'Contas' })).toHaveClass('text-2xl', 'tracking-tighter');
     expect(screen.getByText('Ligadas.')).toHaveClass('text-muted-text', 'lg:text-base');
     expect(screen.getByTestId('tile-icon').parentElement).toHaveClass('size-12', 'rounded-2xl', 'bg-code');
   });
@@ -46,7 +46,7 @@ describe('PageHeader', () => {
   it('renders the simple variant used by the account page', () => {
     const { container } = render(<PageHeader variant="simple" title="Conta" description="Dados." />);
     expect(container.firstElementChild).toHaveClass('mb-6');
-    expect(screen.getByRole('heading', { level: 1, name: 'Conta' })).toHaveClass('text-2xl', 'tracking-[-0.02em]');
-    expect(screen.getByText('Dados.')).toHaveClass('text-[15px]', 'text-muted-text');
+    expect(screen.getByRole('heading', { level: 1, name: 'Conta' })).toHaveClass('text-2xl', 'tracking-tight');
+    expect(screen.getByText('Dados.')).toHaveClass('text-base', 'text-muted-text');
   });
 });

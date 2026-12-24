@@ -56,7 +56,7 @@ export function MetricsParetoCard({ data }: { data: PublishFailuresCardData | un
   const paretoData = failures.bars.map((bar) => ({
     label: bar.provider === null
       ? t('metrics.chartsParetoOther')
-      : `${providerLabel(bar.provider)} · ${t(PARETO_CATEGORY_KEYS[bar.category])}`,
+      : `${providerLabel(bar.provider)}, ${t(PARETO_CATEGORY_KEYS[bar.category])}`,
     count: bar.count,
     cumulativePct: bar.cumulativePct,
   }));

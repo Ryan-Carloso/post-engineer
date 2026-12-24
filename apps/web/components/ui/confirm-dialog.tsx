@@ -3,7 +3,7 @@
 import { useRef, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { SpinnerIcon } from '@/lib/ui';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 type ConfirmDialogTone = 'default' | 'destructive';
 
@@ -19,11 +19,6 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   pending?: boolean;
 }
-
-const CONFIRM_TONE_CLASS: Record<ConfirmDialogTone, string> = {
-  default: 'bg-brand text-white hover:bg-brand-hover',
-  destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive-hover',
-};
 
 export default function ConfirmDialog({
   open,
@@ -68,29 +63,28 @@ export default function ConfirmDialog({
             </p>
           )}
           <div className="mt-5 flex justify-end gap-2">
-            <button
+            <Button
               ref={cancelRef}
               type="button"
+              variant="outline"
               data-testid="confirm-dialog-cancel"
-              className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-muted-text transition-colors hover:border-muted-text hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-lg px-4 py-2 text-sm font-medium text-muted-text"
               disabled={pending}
               onClick={onClose}
             >
               {cancelLabel}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant={tone === 'destructive' ? 'destructive' : 'default'}
               data-testid="confirm-dialog-confirm"
-              className={cn(
-                'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-                CONFIRM_TONE_CLASS[tone],
-              )}
+              className="gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
               disabled={pending}
               onClick={onConfirm}
             >
               {pending ? <span className="[&>svg]:size-4"><SpinnerIcon /></span> : null}
               {confirmLabel}
-            </button>
+            </Button>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

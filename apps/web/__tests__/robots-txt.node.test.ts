@@ -49,6 +49,12 @@ function directiveLines(): Array<{ directive: string; value: string }> {
     });
 }
 
+function applyDirective(group: Group, directive: string, value: string): void {
+  if (directive === 'allow') group.allow.push(value);
+  if (directive === 'disallow') group.disallow.push(value);
+  if (directive === 'crawl-delay') group.crawlDelay.push(value);
+}
+
 function parseGroups(): Group[] {
   const groups: Group[] = [];
   let current: Group | null = null;
@@ -66,9 +72,7 @@ function parseGroups(): Group[] {
     }
     collectingAgents = false;
     if (current === null) throw new Error(`rule before any User-agent: ${directive}`);
-    if (directive === 'allow') current.allow.push(value);
-    if (directive === 'disallow') current.disallow.push(value);
-    if (directive === 'crawl-delay') current.crawlDelay.push(value);
+    applyDirective(current, directive, value);
   }
   return groups;
 }

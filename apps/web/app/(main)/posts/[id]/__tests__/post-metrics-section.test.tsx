@@ -1,4 +1,11 @@
 import '@testing-library/jest-dom/vitest';
+
+const __nav = vi.hoisted(() => ({ search: new URLSearchParams(), replace: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => __nav.search,
+  usePathname: () => '/test',
+  useRouter: () => ({ replace: __nav.replace, push: __nav.push }),
+}));
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
@@ -34,7 +41,7 @@ describe('PostMetricsSection', () => {
     const selected = screen.getByRole('tab', { name: 'posts.metricsRange3d' });
     const unselected = screen.getByRole('tab', { name: 'posts.metricsRange7d' });
     expect(selected.className).toContain('h-9');
-    expect(selected.className).toContain('bg-[#38a8f8]');
+    expect(selected.className).toContain('bg-primary');
     expect(selected.className).toContain('focus:outline-none');
     expect(unselected.className).toContain('h-9');
     expect(unselected.className).toContain('bg-muted');

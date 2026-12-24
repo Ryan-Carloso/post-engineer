@@ -1,4 +1,11 @@
 import '@testing-library/jest-dom/vitest';
+
+const __nav = vi.hoisted(() => ({ search: new URLSearchParams(), replace: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => __nav.search,
+  usePathname: () => '/test',
+  useRouter: () => ({ replace: __nav.replace, push: __nav.push }),
+}));
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -162,7 +169,7 @@ describe('MyPromptsSection', () => {
     fill('Title', 'My prompt');
     fill('Prompt text', 'Write three beats.');
     await fillKind('script');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save prompt' }));
     expect(await screen.findByTestId('user-prompt-my-prompt')).toBeInTheDocument();
     expect(screen.queryByTestId('user-prompt-form')).not.toBeInTheDocument();
     expect(screen.getByTestId('user-prompt-visibility-my-prompt')).toHaveTextContent('Private');
@@ -185,7 +192,7 @@ describe('MyPromptsSection', () => {
     await fillKind('general');
     fireEvent.click(screen.getByLabelText(/Public: anyone can read and copy it/));
     expect(screen.getByRole('note')).toHaveTextContent('Do not put secrets in it');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save prompt' }));
     expect(await screen.findByTestId('user-prompt-visibility-open-one')).toHaveTextContent('Public');
     expect(requests.find((request) => request.method === 'POST')?.body).toMatchObject({ visibility: 'public' });
   });
@@ -194,7 +201,7 @@ describe('MyPromptsSection', () => {
     renderSection();
     await screen.findByText('You have no prompts yet.');
     fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
-    const save = screen.getByRole('button', { name: 'Save' });
+    const save = screen.getByRole('button', { name: 'Save prompt' });
     expect(save).toBeDisabled();
     expect(screen.getByTestId('user-prompt-kind')).toHaveTextContent('Choose kind');
     fill('Title', 'T');
@@ -225,7 +232,7 @@ describe('MyPromptsSection', () => {
     fill('Prompt text', 'P');
     await fillKind('general');
     nextFailure = { status: 409, body: { success: false, error: 'duplicate key value violates', code: 'PROMPT_SLUG_TAKEN' } };
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save prompt' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Another public prompt already uses this prompt address.');
     expect(screen.queryByText(/duplicate key/)).not.toBeInTheDocument();
     expect(screen.getByTestId('user-prompt-form')).toBeInTheDocument();
@@ -240,7 +247,7 @@ describe('MyPromptsSection', () => {
     expect(screen.queryByLabelText(/Slug/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Prompt text/)).toHaveValue('Text of mine');
     fill('Title', 'Renamed');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save prompt' }));
     await waitFor(() => expect(screen.queryByTestId('user-prompt-form')).not.toBeInTheDocument());
     expect(requests.find((request) => request.method === 'PATCH')).toMatchObject({
       path: '/api/prompts/mine',
@@ -378,7 +385,7 @@ describe('MyPromptsSection', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
     await screen.findByTestId('user-prompt-form');
     nextFailure = { status: 429, body: { success: false } };
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save prompt' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests');
     expect(screen.getByTestId('user-prompt-form')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

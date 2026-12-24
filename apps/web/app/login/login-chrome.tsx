@@ -15,55 +15,46 @@ export const LoginHero = () => {
   const { t } = useI18n();
   const features = [
     { titleKey: 'feature1Title' as const, hintKey: 'feature1Hint' as const, icon: <BoltIcon /> },
-    { titleKey: 'feature2Title' as const, hintKey: 'feature2Hint' as const, icon: <CalendarDays className="size-5 text-[#ff6b64]" /> },
-    { titleKey: 'feature3Title' as const, hintKey: 'feature3Hint' as const, icon: <ChartBar className="size-5 text-[#ff6b64]" /> },
+    { titleKey: 'feature2Title' as const, hintKey: 'feature2Hint' as const, icon: <CalendarDays className="size-5 text-brand" /> },
+    { titleKey: 'feature3Title' as const, hintKey: 'feature3Hint' as const, icon: <ChartBar className="size-5 text-brand" /> },
   ];
   return (
-    <aside className="relative hidden w-[52%] flex-col justify-between overflow-hidden bg-[#0d1220] p-12 lg:flex xl:p-16">
-      <div
-        className="opacity-0.16 pointer-events-none absolute -top-40 right-0 size-[480px] rounded-full bg-brand blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute -bottom-52 -left-24 size-[440px] rounded-full bg-[#3b2a7a] opacity-25 blur-3xl"
-        aria-hidden="true"
-      />
-
+    <aside className="relative hidden w-[52%] flex-col justify-between overflow-hidden bg-ink p-12 lg:flex xl:p-16">
       <div className="relative flex items-center gap-2.5">
-        <AppLogo size={40} className="rounded-xl shadow-[0_6px_20px_rgba(255,84,76,0.35)]" />
-        <span className="text-xl font-bold tracking-[-0.02em] text-white">Post Engineer</span>
+        <AppLogo size={40} className="rounded-xl shadow-lg" />
+        <span className="text-xl font-bold tracking-tight text-on-ink">Post Engineer</span>
       </div>
 
       <div className="relative max-w-lg">
-        <span className="inline-flex rounded-full bg-card/[0.07] px-4 py-1.5 text-xs font-semibold text-[#ff8a85] ring-1 ring-white/10">
+        <span className="inline-flex rounded-full bg-card/10 px-4 py-1.5 text-xs font-semibold text-brand ring-1 ring-white/10">
           {t('login.heroBadge')}
         </span>
-        <h1 className="leading-1.1 mt-6 text-[42px] font-extrabold tracking-tight text-white xl:text-5xl">
+        <h1 className="leading-tight mt-6 text-4xl font-extrabold tracking-tight text-on-ink xl:text-5xl">
           {t('login.heroTitle')}{' '}
-          <span className="bg-linear-to-r from-[#ff6b64] to-[#ff8a85] bg-clip-text text-transparent">
+          <span className="text-brand">
             {t('login.heroTitleAccent')}
           </span>
         </h1>
-        <p className="mt-5 text-lg leading-relaxed text-white/60">
+        <p className="mt-5 text-lg leading-relaxed text-on-ink/60">
           {t('login.heroDescription')}
         </p>
 
         <ul className="mt-10 space-y-6">
           {features.map((feature) => (
             <li key={feature.titleKey} className="flex items-center gap-4">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand/15 ring-1 ring-brand/25 [&>svg]:size-5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand/15 text-brand ring-1 ring-brand/25 [&>svg]:size-5">
                 {feature.icon}
               </span>
               <div>
-                <p className="font-semibold text-white">{t(`login.${feature.titleKey}`)}</p>
-                <p className="text-sm text-white/55">{t(`login.${feature.hintKey}`)}</p>
+                <p className="font-semibold text-on-ink">{t(`login.${feature.titleKey}`)}</p>
+                <p className="text-sm text-on-ink/55">{t(`login.${feature.hintKey}`)}</p>
               </div>
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="relative flex items-center gap-2 text-[#ff8a85]">
+      <div className="relative flex items-center gap-2 text-brand">
         <p className="text-lg font-medium italic">{t('login.heroNote')}</p>
       </div>
     </aside>
@@ -91,7 +82,7 @@ export const LoginTopBar = () => {
 };
 
 export const LoginCard = ({ children }: { children: ReactNode }) => (
-  <div className="w-full max-w-md rounded-3xl border border-hairline bg-card p-8 shadow-[0_20px_60px_rgba(20,32,51,0.08)] sm:p-10">
+  <div className="w-full max-w-md rounded-3xl border border-hairline bg-card p-8 shadow-xl sm:p-10">
     {children}
   </div>
 );
@@ -113,8 +104,8 @@ export const LoginCardHeader = () => {
   return (
     <div className="mb-8 text-center">
       <div className="flex items-center justify-center gap-2.5">
-        <AppLogo size={40} className="rounded-xl shadow-[0_8px_20px_rgba(255,84,76,0.35)]" />
-        <span className="text-xl font-bold tracking-[-0.02em] text-ink">Post Engineer</span>
+        <AppLogo size={40} className="rounded-xl shadow-lg" />
+        <span className="text-xl font-bold tracking-tight text-ink">Post Engineer</span>
       </div>
       <h2 className="mt-6 text-3xl font-bold tracking-tight text-ink">
         {t('login.title')}
@@ -137,7 +128,7 @@ export const LoginAuthNotice = () => {
       className={`mb-5 rounded-xl px-4 py-3 text-center text-sm font-medium ${
         cancelled
           ? 'bg-surface text-muted-text ring-1 ring-hairline'
-          : 'bg-brand-soft text-destructive ring-1 ring-[#ffd9d6]'
+          : 'bg-brand-soft text-destructive ring-1 ring-destructive/30'
       }`}
     >
       {t(cancelled ? 'login.cancelled' : 'login.authError')}

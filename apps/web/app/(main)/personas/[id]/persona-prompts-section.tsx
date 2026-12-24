@@ -58,7 +58,7 @@ function PromptTitle({ prompt }: PromptTitleProps): React.ReactElement {
           {prompt.title}
         </Link>
       </h3>
-      <p className="font-mono text-xs text-muted-text">{prompt.slug}</p>
+      <code className="block font-mono text-xs text-muted-text">{prompt.slug}</code>
     </div>
   );
 }

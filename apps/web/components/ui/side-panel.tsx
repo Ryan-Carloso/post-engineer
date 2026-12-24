@@ -29,7 +29,7 @@ export function SidePanel({ open, onClose, title, description, closeLabel, child
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
-            <DrawerTitle className="text-base font-bold tracking-[-0.01em] text-primary">{title}</DrawerTitle>
+            <DrawerTitle className="text-base font-bold tracking-tight text-primary">{title}</DrawerTitle>
             {description !== undefined && (
               <DrawerDescription className="mt-0.5 text-sm font-semibold text-muted-foreground">{description}</DrawerDescription>
             )}

@@ -106,8 +106,9 @@ function FilterSelectField({ label, value, options, onChange }: FilterSelectFiel
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-1.5">
-      <FieldLabel>{label}</FieldLabel>
+      <FieldLabel htmlFor="metrics-filter-provider">{label}</FieldLabel>
       <SelectField
+        id="metrics-filter-provider"
         aria-label={label}
         value={value}
         onValueChange={onChange}
@@ -135,14 +136,14 @@ export function ActiveFilterChips({ filters, onRemove, onClearAll }: ActiveFilte
       {filters.map((filter) => (
         <Badge key={filter.key} variant="secondary" className="gap-1 py-1 pr-1 pl-2.5">
           {filter.label}
-          <button
+          <Button variant="ghost"
             type="button"
             aria-label={t('metrics.filtersRemoveFilter', { label: filter.label })}
             onClick={() => onRemove(filter.key)}
             className="flex size-4 items-center justify-center rounded-full hover:bg-accent"
           >
             <X className="size-3" />
-          </button>
+          </Button>
         </Badge>
       ))}
       <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onClearAll}>

@@ -58,9 +58,9 @@ export const PublishExistingShape = {
     .describe("mode scheduled: when to publish, 3h-30d ahead. Wall-clock in timezone (e.g. \"2026-12-01T20:00:00\"), or with an offset."),
   timezone: z.string().min(1).default('UTC').describe('IANA timezone for a publishAt without an offset. Defaults to UTC.'),
   scheduleMode: z
-    .enum(['native', 'site'])
+    .enum(['site'])
     .optional()
-    .describe("scheduled only: site holds here until publishAt; native (default) uploads now."),
+    .describe('scheduled only, optional: always site, uploaded at publishAt; native rejected.'),
   tags: PublishVideoDirectShape.tags.describe('YouTube only: required with mode asap (scheduled derives them from the title).'),
   privacyStatus: PublishVideoDirectShape.privacyStatus.describe('YouTube only: required with mode asap.'),
   boardId: PublishVideoDirectShape.boardId,

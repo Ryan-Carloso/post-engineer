@@ -14,6 +14,7 @@ import { promptFailureKey } from '@/lib/user-prompts-client';
 import { PromptVersionReadError, promptVersionQueryOptions } from '@/lib/use-user-prompts';
 import { legacyPromptKind, type PromptKind } from '@/lib/contracts/prompts';
 import { PROMPT_KIND_LABEL_KEYS } from './user-prompt-form';
+import { Button } from '@/components/ui/button';
 
 const GRANULARITY_NOTE: Record<TextDiff['granularity'], TranslationKey | null> = {
   word: null,
@@ -139,14 +140,14 @@ export default function PromptVersionCompare({
     <Card ref={panel} data-testid="prompt-version-compare" padding="sm" className="mt-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-ink">{t('userPrompts.compareTitle', { from: pair.from, to: pair.to })}</h3>
-        <button
+        <Button variant="ghost"
           type="button"
           data-testid="prompt-version-compare-close"
           className="rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-ink"
           onClick={onClose}
         >
           {t('userPrompts.compareClose')}
-        </button>
+        </Button>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row">
         {select('prompt-version-compare-from', 'userPrompts.compareFrom', pair.from, (version) => onChange({ ...pair, from: version }))}

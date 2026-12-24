@@ -46,7 +46,7 @@ describe('PostRow layout', () => {
 
     expect(screen.getByText('Viva Leve')).toBeInTheDocument();
     expect(
-      screen.getByText(`${formatDate('2030-06-01T13:05:00.000Z', 'en')} · ${formatTime('2030-06-01T13:05:00.000Z', 'en')}`),
+      screen.getByText(`${formatDate('2030-06-01T13:05:00.000Z', 'en')}, ${formatTime('2030-06-01T13:05:00.000Z', 'en')}`),
     ).toBeInTheDocument();
   });
 

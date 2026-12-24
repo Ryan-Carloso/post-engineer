@@ -254,8 +254,8 @@ export const operationSchemas = {
                 timezone: str,
                 scheduleMode: {
                   type: 'string',
-                  enum: ['native', 'site'],
-                  description: "Networks with native scheduling (youtube, facebook, fanvue) only. 'native' (default) uploads to the network now and lets it publish at publishAt; 'site' holds the post here and uploads at publishAt, so batch-scheduling many posts does not hit the network upload limit on creation day. 400 when no selected network schedules natively.",
+                  enum: ['site'],
+                  description: "Optional. Scheduled posts always publish from this site at publishAt, on every network including youtube, facebook and fanvue. Omit scheduleMode or send 'site'; 'native' is rejected with 400.",
                 },
               },
               ['publishAt', 'timezone'],

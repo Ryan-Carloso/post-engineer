@@ -151,7 +151,7 @@ export function MediaField({
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-ink">{media.file.name}</p>
               <p className="text-xs text-muted-text">
-                {media.kind === 'video' ? t('composer.mediaVideo') : t('composer.mediaImage')} ·{' '}
+                {media.kind === 'video' ? t('composer.mediaVideo') : t('composer.mediaImage')},{' '}
                 {formatFileSize(media.file.size)}
               </p>
             </div>

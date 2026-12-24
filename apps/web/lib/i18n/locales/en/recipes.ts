@@ -3,6 +3,7 @@ export const recipesI18nEn = {
   subtitle:
       'Create your API key, connect your agent over MCP, and start publishing with your account.',
   copyFullPrompt: 'Copy this prompt',
+  copyTitle: 'Full prompt',
   copiedPrompt: 'Copied!',
   copyExplanation:
       'Copying puts the full prompt on your clipboard. Paste it into your agent — Cursor, Claude, Muse, OpenCode, or any agent — and it asks you what it needs, then runs with the Post Engineer MCP server.',

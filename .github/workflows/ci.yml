@@ -155,7 +155,7 @@ jobs:
           bun-version: 1.4.4
 
       - name: Lint
-        run: pnpm dlx oxlint@1.94.0 -c .oxlintrc.json src
+        run: pnpm lint
 
       - name: Typecheck
         run: bun check --no-script -p tsconfig.json --no-pretty && bun check --no-script -p tsconfig.spec.json --no-pretty

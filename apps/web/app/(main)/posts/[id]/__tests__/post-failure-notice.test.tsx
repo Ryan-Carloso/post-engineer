@@ -553,7 +553,7 @@ describe('PostFailureNotice', () => {
       />,
     );
 
-    const details = document.querySelector('[data-post-failure] details p');
+    const details = document.querySelector('[data-post-failure] details code');
     expect(details?.textContent).toBe('slot error\n\nfirst detail\n\nsecond detail');
     expect(screen.getAllByTestId('provider-failure')).toHaveLength(3);
   });

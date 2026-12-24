@@ -4,7 +4,7 @@ export const PASSWORD_GRANT_BACKOFF_CAP_MS = 8000;
 export const PASSWORD_GRANT_RETRY_AFTER_CAP_MS = 30_000;
 export const SESSION_EXPIRY_SKEW_MS = 30_000;
 
-const ERROR_CODE = /^[A-Za-z0-9_]+$/;
+const ERROR_CODE = /^\w+$/;
 const EXPIRES_AT_MS_THRESHOLD = 10_000_000_000;
 
 export type PasswordGrantStep =
@@ -95,11 +95,16 @@ export function supabaseAuthCookieName(supabaseUrl: string): string {
   return `sb-${ref}-auth-token`;
 }
 
+function stripBase64Padding(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '=') end -= 1;
+  return value.slice(0, end);
+}
+
 export function encodeSupabaseSessionCookie(session: unknown): string {
-  const encoded = btoa(JSON.stringify(session))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+  const encoded = stripBase64Padding(
+    btoa(JSON.stringify(session)).replace(/\+/g, '-').replace(/\//g, '_'),
+  );
   return `base64-${encoded}`;
 }
 

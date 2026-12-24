@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError } from '@/components/ui/form-field';
 import type { Locale, TranslationKey } from '@/lib/i18n';
 import { statusKey, statusStyle } from '../status';
+import { Button } from '@/components/ui/button';
 
 export function detailStatusView(
   status: string | undefined,
@@ -86,7 +87,7 @@ export const DispatchNotice = ({ slotId }: { slotId: string }) => {
     >
       <p className="font-semibold">{t('posts.dispatchMissingLabel')}</p>
       <p className="mt-1 text-muted-foreground">{t('posts.dispatchMissingHint')}</p>
-      <button
+      <Button variant="ghost"
         type="button"
         data-testid="dispatch-retry"
         disabled={retry.isPending}
@@ -94,7 +95,7 @@ export const DispatchNotice = ({ slotId }: { slotId: string }) => {
         className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-ink hover:bg-accent-hover disabled:opacity-50"
       >
         {retry.isPending ? t('posts.dispatchRetryPending') : t('posts.dispatchRetry')}
-      </button>
+      </Button>
       {retry.isError && (
         <InlineFieldError data-testid="dispatch-retry-error" message={t('posts.dispatchRetryError')} />
       )}

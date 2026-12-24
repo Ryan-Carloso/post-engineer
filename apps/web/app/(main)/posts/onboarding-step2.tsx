@@ -141,7 +141,7 @@ function ProviderRow({
 }) {
   const { t } = useI18n();
   return (
-    <button
+    <Button variant="ghost"
       type="button"
       data-testid={`onboarding-provider-${provider}`}
       onClick={() => onSelect(provider)}
@@ -162,7 +162,7 @@ function ProviderRow({
       ) : (
         <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
       )}
-    </button>
+    </Button>
   );
 }
 

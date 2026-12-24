@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useUrlState, type UrlState } from '@/hooks/use-url-state';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyPrompt } from '@/lib/use-copy-prompt';
 import { Button } from '@/components/ui/button';
@@ -57,9 +58,27 @@ function KindFilterSelect({
   );
 }
 
+function readPromptKind(url: UrlState): PromptKind | undefined {
+  const kindParam = url.get('kind');
+  return PROMPT_KINDS.find((kind) => kind === kindParam);
+}
+
+function readPromptSearch(url: UrlState): string {
+  const searchParam = url.get('q');
+  return searchParam === null ? '' : searchParam;
+}
+
 export default function MyPromptsSection(): React.ReactElement {
   const { t } = useI18n();
-  const [kindFilter, setKindFilter] = useState<PromptKind | undefined>(undefined);
+  const url = useUrlState();
+  const kindFilter = readPromptKind(url);
+  const search = readPromptSearch(url);
+  const setKindFilter = (kind: PromptKind | undefined): void => {
+    url.setParam('kind', kind ?? null);
+  };
+  const setSearch = (value: string): void => {
+    url.setParam('q', value === '' ? null : value);
+  };
   const query = useUserPromptsQuery(kindFilter);
   const createMutation = useCreatePromptMutation();
   const updateMutation = useUpdatePromptMutation();
@@ -69,7 +88,6 @@ export default function MyPromptsSection(): React.ReactElement {
   const [form, setForm] = useState<FormState | null>(null);
   const [failure, setFailure] = useState<PromptCallFailure | null>(null);
   const [loadingSlug, setLoadingSlug] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
 
   const { listing, displayable, own } = ownListing(query.data, search);
   const searching = search.trim() !== '' || kindFilter !== undefined;
@@ -194,7 +212,6 @@ export default function MyPromptsSection(): React.ReactElement {
           value={search}
           maxLength={PROMPT_SEARCH_MAX_LENGTH}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder={t('userPrompts.searchPlaceholder')}
           aria-label={t('userPrompts.searchPlaceholder')}
           data-testid="user-prompts-search"
           className={INPUT_CLASS}

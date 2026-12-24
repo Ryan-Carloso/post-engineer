@@ -18,7 +18,7 @@ export default function CopyPromptBlock({ prompt }: { prompt: string }) {
       <div className="mt-6 overflow-hidden rounded-xl bg-code shadow-[0_8px_24px_rgba(16,23,40,0.25)]">
         <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3">
           <span className="text-xs font-semibold text-code-text">
-            {t('recipes.copyFullPrompt')}
+            {t('recipes.copyTitle')}
           </span>
           <Button
             type="button"

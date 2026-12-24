@@ -67,7 +67,7 @@ export default function UserPromptDetail({ slug }: { slug: string }): React.Reac
         </span>
       </div>
       <h1 className="mt-3 text-4xl font-black tracking-tight wrap-break-word text-ink sm:text-5xl">{prompt.title}</h1>
-      <p className="mt-2 font-mono text-sm text-muted-text">{prompt.slug}</p>
+      <code className="mt-2 block font-mono text-sm text-muted-text">{prompt.slug}</code>
       {prompt.source === 'community' && !prompt.verified ? (
         <p className="mt-4 max-w-2xl text-sm text-muted-text">{t('userPrompts.communityHint')}</p>
       ) : null}

@@ -1,4 +1,11 @@
 import '@testing-library/jest-dom/vitest';
+
+const __nav = vi.hoisted(() => ({ search: new URLSearchParams(), replace: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => __nav.search,
+  usePathname: () => '/test',
+  useRouter: () => ({ replace: __nav.replace, push: __nav.push }),
+}));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
@@ -184,9 +191,9 @@ describe('ExperimentsView', () => {
     } as never);
     render(<ExperimentsView personaId="p-1" />);
     const panel = screen.getByTestId('experiment-tests');
-    expect(within(panel).getByText('hook · Question vs Statement')).toBeInTheDocument();
+    expect(within(panel).getByText('hook, Question vs Statement')).toBeInTheDocument();
     expect(within(panel).getByText('experiments.labelClear')).toBeInTheDocument();
-    expect(within(panel).getByText('finished · 10 experiments.abTestsPerVariant')).toBeInTheDocument();
+    expect(within(panel).getByText('finished, 10 experiments.abTestsPerVariant')).toBeInTheDocument();
   });
 
 
@@ -304,7 +311,7 @@ describe('ExperimentsView', () => {
     expect(quiet).not.toBeNull();
     expect(within(quiet as HTMLElement).queryByText('experiments.version []')).not.toBeInTheDocument();
     expect((quiet as HTMLElement).querySelector('span.truncate')).toBeNull();
-    expect(screen.getByText('experiments.publishFailures [1, 1]')).toHaveClass('text-xs', 'font-semibold', 'text-destructive');
+    expect(screen.getByText('experiments.publishFailures [1, 1]')).toHaveClass('text-xs', 'text-destructive');
   });
 
   it('shows a localized error with a retry for a failed fetch', () => {

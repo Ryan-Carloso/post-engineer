@@ -104,7 +104,7 @@ describe('MetricsCoverageCard bars', () => {
     expect(screen.getByRole('list', { name: 'metrics.coverageChartLabel' })).toBeInTheDocument();
     expect(screen.getByText('YouTube')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageCollectedShare {"pct":80,"count":10}')).toBeInTheDocument();
-    expect(screen.getAllByText('metrics.truncated {"limit":500}')).toHaveLength(2);
+    expect(screen.getAllByText('metrics.truncated {"limit":500}')).toHaveLength(1);
     expect(screen.queryByText('metrics.coverageListEmpty')).toBeNull();
     expect(screen.queryByText('metrics.coverageChartEmpty')).toBeNull();
 

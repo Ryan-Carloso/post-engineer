@@ -30,7 +30,7 @@ with the database schema provisioned. See
 pnpm test          # vitest run (unit + integration)
 pnpm test:watch    # vitest watch mode
 pnpm test:e2e      # Cypress end-to-end (needs the dev server + E2E_TEST_EMAIL/_PASSWORD)
-pnpm lint          # eslint lib/ app/
+pnpm lint          # eslint . (entire app)
 pnpm lint:fix      # eslint --fix
 pnpm typecheck     # next typegen + tsc --noEmit (strict, no `any`)
 pnpm build         # production build

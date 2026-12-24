@@ -19,7 +19,7 @@ export function CommunityLinks({ whatsappUrl, discordUrl, githubUrl, className }
   const { t } = useI18n();
   return (
     <div data-testid="community-links" className={cn('space-y-2', className)}>
-      <p className="text-[11px] font-semibold tracking-wide text-muted-text uppercase">{t('access.communityQuestions')}</p>
+      <p className="text-xs font-semibold tracking-wide text-muted-text">{t('access.communityQuestions')}</p>
       <div className="grid grid-cols-2 gap-2">
         <a
           href={whatsappUrl}

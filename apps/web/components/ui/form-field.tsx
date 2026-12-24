@@ -40,7 +40,7 @@ export function FieldHint({
   children: ReactNode;
 }) {
   return (
-    <p id={id} className={cn('mt-1 text-[11px] text-muted-text', className)}>
+    <p id={id} className={cn('mt-1 text-xs text-muted-text', className)}>
       {children}
     </p>
   );

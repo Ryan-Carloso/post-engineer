@@ -20,6 +20,7 @@ import {
   type ThumbnailTags,
 } from '@/lib/contracts/thumbnail-tags';
 import { BACKGROUND_LABELS, EXPRESSION_LABELS, FACE_LABELS, FLAG_LABELS, TEXT_LABELS } from './thumbnail-tag-labels';
+import { Button } from '@/components/ui/button';
 
 interface Draft {
   face: ThumbnailTags['face'] | null;
@@ -156,13 +157,13 @@ function ThumbnailTagsForm({
         ))}
       </div>
       <div className="sm:col-span-2">
-        <button
+        <Button variant="ghost"
           type="submit"
           disabled={pending || !ready}
           className="rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
         >
           {pending ? t('posts.thumbnailTagsSaving') : t('posts.thumbnailTagsSave')}
-        </button>
+        </Button>
       </div>
     </form>
   );

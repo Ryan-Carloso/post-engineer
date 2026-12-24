@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 export function LandingEyebrow({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex rounded-full bg-brand-soft px-4 py-1.5 text-xs font-semibold tracking-wide text-destructive uppercase">
+    <span className="inline-flex rounded-full bg-brand-soft px-4 py-1.5 text-xs font-semibold tracking-wide text-destructive">
       {children}
     </span>
   );

@@ -4,6 +4,7 @@ import { usePersonaStore } from '@/lib/store';
 import { useI18n } from '@/lib/i18n/provider';
 import { AlertIcon } from '@/lib/ui';
 import { ModalShell } from '@/components/ui/modal-shell';
+import { Button } from '@/components/ui/button';
 
 const CODE_KEYS = {
   PERSONA_NOT_FOUND: 'persona.errCodeNotFound',
@@ -43,13 +44,13 @@ export const PersonaErrorDialog = () => {
         </div>
       </div>
       <div className="mt-6 flex justify-end">
-        <button
+        <Button variant="ghost"
           type="button"
           onClick={() => usePersonaStore.getState().setResult(null)}
           className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-ink transition-colors hover:bg-accent-hover"
         >
           {t('persona.tryAgain')}
-        </button>
+        </Button>
       </div>
     </ModalShell>
   );

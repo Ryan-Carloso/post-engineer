@@ -42,7 +42,38 @@ function contrast(a: string, b: string): number {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
-const THEME_INVARIANT = new Set(['--harbor-blue', '--signal-coral', '--live-mint']);
+const THEME_INVARIANT = new Set([
+  '--harbor-blue',
+  '--signal-coral',
+  '--live-mint',
+  '--provider-youtube',
+  '--provider-instagram',
+  '--provider-bluesky',
+  '--provider-linkedin',
+  '--provider-facebook',
+  '--provider-pinterest',
+  '--provider-rumble',
+  '--provider-telegram',
+  '--provider-tumblr',
+  '--provider-wordpress',
+  '--provider-blogger',
+  '--provider-mastodon',
+  '--provider-hashnode',
+  '--provider-kick',
+  '--agent-claude',
+  '--agent-openai',
+  '--agent-meta',
+  '--agent-tile',
+  '--whatsapp',
+  '--whatsapp-hover',
+  '--pipeline-ideas',
+  '--pipeline-script',
+  '--pipeline-generate',
+  '--pipeline-review',
+  '--pipeline-edit',
+  '--pipeline-custom',
+  '--pipeline-schedule',
+]);
 
 describe('theme tokens', () => {
   const light = vars(block(':root'));

@@ -133,6 +133,7 @@ vi.mock('@/lib/oauth/mastodon-handler', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: '',
   AccountsIcon: () => <span data-testid="icon-accounts" />,
   KeyIcon: () => <span data-testid="icon-key" />,
   SpinnerIcon: () => <span data-testid="icon-spinner" />,

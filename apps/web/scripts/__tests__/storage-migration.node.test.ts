@@ -16,6 +16,12 @@ interface FakeObject {
   bytes?: number[];
 }
 
+function relativeToPrefix(path: string, prefix: string): string | null {
+  if (prefix === '') return path;
+  if (!path.startsWith(`${prefix}/`)) return null;
+  return path.slice(prefix.length + 1);
+}
+
 function fakeSupabase(buckets: Record<string, Record<string, FakeObject>>, slots: unknown[] = []) {
   const removed: string[] = [];
   const supabase = {
@@ -25,7 +31,7 @@ function fakeSupabase(buckets: Record<string, Record<string, FakeObject>>, slots
           async list(prefix: string, { limit, offset }: { limit: number; offset: number }) {
             const seen = new Map<string, boolean>();
             for (const path of Object.keys(buckets[bucket] ?? {})) {
-              const inside = prefix === '' ? path : path.startsWith(`${prefix}/`) ? path.slice(prefix.length + 1) : null;
+              const inside = relativeToPrefix(path, prefix);
               if (inside === null) continue;
               const [head, ...rest] = inside.split('/');
               seen.set(head, rest.length === 0);

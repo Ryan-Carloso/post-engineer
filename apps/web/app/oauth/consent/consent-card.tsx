@@ -1,6 +1,7 @@
 'use client';
 
 import { OAUTH_PERSONA_SCOPE_NOTICE } from '@/lib/oauth/persona-scope-notice';
+import { Button } from '@/components/ui/button';
 
 export function OAuthConsentCard({
   token,
@@ -45,22 +46,22 @@ export function OAuthConsentCard({
         )}
         <form method="POST" action="/oauth/approve" className="mt-7 flex flex-col gap-3">
           <input type="hidden" name="request" value={token} />
-          <button
+          <Button variant="ghost"
             type="submit"
             name="decision"
             value="approve"
             className="w-full rounded-2xl bg-brand px-4 py-3.5 text-sm font-semibold text-white transition-all hover:-translate-y-px hover:bg-brand-hover sm:text-base"
           >
             Autorizar acesso
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost"
             type="submit"
             name="decision"
             value="deny"
             className="w-full rounded-2xl border border-hairline bg-card px-4 py-3.5 text-sm font-semibold text-ink transition-all hover:border-line sm:text-base"
           >
             Negar
-          </button>
+          </Button>
         </form>
       </div>
     </div>

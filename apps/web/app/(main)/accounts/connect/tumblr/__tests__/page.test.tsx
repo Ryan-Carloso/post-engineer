@@ -135,7 +135,7 @@ describe('TumblrConnectPage', () => {
     expect(radios[0].checked).toBe(true);
     expect(radios[1].checked).toBe(false);
     expect(screen.getByText('Alpha Blog')).toBeInTheDocument();
-    expect(screen.getByText('alpha · https://alpha.tumblr.com')).toBeInTheDocument();
+    expect(screen.getByText('alpha, https://alpha.tumblr.com')).toBeInTheDocument();
     const avatar = screen.getByAltText('alpha');
     expect(avatar).toHaveAttribute('src', AVATAR);
     expect(screen.getAllByText('beta')).toHaveLength(2);

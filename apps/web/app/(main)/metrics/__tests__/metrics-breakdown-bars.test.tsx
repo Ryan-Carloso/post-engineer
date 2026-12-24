@@ -1,4 +1,11 @@
 import '@testing-library/jest-dom/vitest';
+
+const __nav = vi.hoisted(() => ({ search: new URLSearchParams(), replace: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => __nav.search,
+  usePathname: () => '/test',
+  useRouter: () => ({ replace: __nav.replace, push: __nav.push }),
+}));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -85,6 +92,7 @@ vi.mock('@/lib/i18n/provider', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: '',
   AlertIcon: () => null,
   ChartIcon: () => null,
   SpinnerIcon: () => null,

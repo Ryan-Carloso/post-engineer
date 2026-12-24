@@ -29,7 +29,7 @@ Translations live language-first in `apps/web/lib/i18n/locales/{en,pt}/<feature>
 
 ## Reviewer
 
-- OpenCode only (2026-12-14: Mistral/Vibe and Modal removed). Primary `opencode-go/subq-savant-1.4-free` (2026-12-16) with thinking HIGH (`reasoningEffort: "high"`, never lower without the user) via the `OPENCODE_GO_API_KEY` repo secret, endpoint `https://opencode.ai/zen/go/v1`, always chunked when the Go key is present: the diff splits into parallel primary chunks (~25KB target, 1..6, 30m each, 8 tool-call budget) with deterministic verdict merge after one retry per failed chunk — any chunk failure fails the review, never a partial verdict. Race mode with the primary produced 0 bytes and timed out at 20m on small diffs (2026-12-20, stack #1142-#1144, five attempts); never reintroduce a size threshold that routes small PRs to race. The bounded race (480s head start, 20m cap, reserves 12m) runs only without the Go key. Production files full in the model diff, test files summarized; the full diff feeds mechanical checks. Missing Go key (forks get no secrets) logs the secret name and falls back to the free race — never claim a Go review that did not run, never `pull_request_target` for secrets. A normalization test asserts the normalized form exactly, never a substring the raw input contains. The review diff is measured from the merge-base (`fetch-depth: 0`), never two-dot against the moving base tip.
+- OpenCode only (2026-12-14: Mistral/Vibe and Modal removed). Primary `opencode-go/beam-contributor` (2026-12-23, replacing `subq-savant-1.4-free` after it was removed upstream and every review failed model-not-found; Beam is $0 with 1M context, tools, structured output and reasoning-effort control, chosen over the stealth `iceman-contributor-free` which has none of the last two — both are contributor models with `training: true` and no zero data retention, so review diffs may be used for training, accepted by the user 2026-12-23) with thinking HIGH (`reasoningEffort: "high"`, never lower without the user) via the `OPENCODE_GO_API_KEY` repo secret, endpoint `https://opencode.ai/zen/go/v1`, always chunked when the Go key is present: the diff splits into parallel primary chunks (~25KB target, 1..6, 30m each, 8 tool-call budget) with deterministic verdict merge after one retry per failed chunk — any chunk failure fails the review, never a partial verdict. Race mode with the primary produced 0 bytes and timed out at 20m on small diffs (2026-12-20, stack #1142-#1144, five attempts); never reintroduce a size threshold that routes small PRs to race. The bounded race (480s head start, 20m cap, reserves 12m) runs only without the Go key. Production files full in the model diff, test files summarized; the full diff feeds mechanical checks. Missing Go key (forks get no secrets) logs the secret name and falls back to the free race — never claim a Go review that did not run, never `pull_request_target` for secrets. A normalization test asserts the normalized form exactly, never a substring the raw input contains. The review diff is measured from the merge-base (`fetch-depth: 0`), never two-dot against the moving base tip.
 - Every step consuming reviewer output gates on that reviewer's own key (`has_opencode_go_key`), never a shared gate. A validator named for a property asserts every instance of it; substring guards scope to the step block they name, never the whole workflow file.
 
 ## Engineering principles
@@ -46,3 +46,21 @@ Translations live language-first in `apps/web/lib/i18n/locales/{en,pt}/<feature>
 ## GitHub attachments
 
 Never commit issue/PR images to a git branch. Attach them with `gh issue create|edit --attach <file>` or `gh pr create|edit --attach <file>` so they live as GitHub user-attachments. Versioned documentation images belong in `main` with the docs they illustrate. `ui-diff-assets` is the one tool-owned exception.
+
+
+## Design system lint
+
+The web app enforces its design system with custom ESLint rules in `tooling/eslint/rules/` (configured as `error` in `apps/web/eslint.config.mjs`). Every rule and its limitations are documented in `docs/design-system-lint.md`; put a UI change through `pnpm --filter Post-Engineer lint` (or root `pnpm lint`) and add or update `tooling/eslint/__tests__/rules.test.mjs` when changing a rule. Do not suppress rules with eslint-disable (the web config sets `noInlineConfig`), and do not add exceptions to make CI pass: fix the code. Use shared primitives (`Button`, `Card`, `EmptyState`, `INPUT_CLASS`), tokens from `apps/web/app/globals.css`, URL state through `hooks/use-url-state.ts` for tabs/filters, and localized copy in both locales.
+
+## Visual design review (not lintable)
+
+ESLint cannot guarantee these; review them before delivery:
+
+- Minimal, uncluttered interfaces; no decorative slogans, unnecessary subtitles or explanatory copy.
+- Content visible above the fold on a 14-inch laptop; strong visual hierarchy.
+- Proper spacing and proximity; remove unnecessary nested borders.
+- Badges only for genuine status/semantic labels, never ordinary metadata.
+- Empty states offer a CTA only when the user can add the missing data; never render sections with no applicable content.
+- The skeleton/loading treatment matches the content structure (the app uses spinner states).
+- Interactive rows expose a clear interaction indicator.
+- Try three structural alternatives before major redesigns, do visual research (Mobbin or similar), and self-critique/simplify before delivery.

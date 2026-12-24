@@ -43,7 +43,7 @@ describe('PricingContactCard', () => {
       `mailto:${SUPPORT_EMAIL_LITERAL}`,
     );
     expect(screen.getByTestId('pricing-email-cta').textContent).toBe(
-      `Email us · ${SUPPORT_EMAIL_LITERAL}`,
+      `Email us: ${SUPPORT_EMAIL_LITERAL}`,
     );
     expect(screen.getByTestId('pricing-github-cta')).toHaveAttribute(
       'href',

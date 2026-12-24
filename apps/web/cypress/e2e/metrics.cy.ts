@@ -113,7 +113,7 @@ describe('metrics dashboard', () => {
     cy.contains('button', 'Lista').click();
     cy.get('.recharts-wrapper').should('not.exist');
     cy.contains('p', '1.200').scrollIntoView().should('be.visible');
-    cy.contains('YouTube · 21 de out. de 2026').scrollIntoView().should('be.visible');
+    cy.contains('YouTube, 21 de out. de 2026').scrollIntoView().should('be.visible');
     cy.contains('Mostrando só as').scrollIntoView().should('be.visible');
     cy.contains('n/d').scrollIntoView().should('be.visible');
 

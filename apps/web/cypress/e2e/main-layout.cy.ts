@@ -1,3 +1,9 @@
+function stripBase64Padding(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '=') end -= 1;
+  return value.slice(0, end);
+}
+
 function authCookieName(): string {
   const supabaseUrl = Cypress.expose('supabaseUrl') as string | undefined;
   if (typeof supabaseUrl !== 'string' || supabaseUrl.length === 0) {
@@ -37,11 +43,9 @@ function seedUserMetadata(userMetadata: Record<string, unknown>): void {
     const session = JSON.parse(atob(padded)) as Record<string, unknown>;
     const user = session.user as Record<string, unknown>;
     session.user = { ...user, user_metadata: userMetadata };
-    const next = window
-      .btoa(JSON.stringify(session))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
+    const next = stripBase64Padding(
+      window.btoa(JSON.stringify(session)).replace(/\+/g, '-').replace(/\//g, '_'),
+    );
     cy.setCookie(cookieName, `base64-${next}`);
   });
 }

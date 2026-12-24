@@ -5,7 +5,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { useRescheduleSlotMutation } from '@/lib/api-slot-reschedule';
 import type { SlotDetailPayload } from '@/lib/api';
 import { RescheduleEditor } from '../reschedule-editor';
-import { SectionLabel } from '@/components/ui/section-label';
+import { Button } from '@/components/ui/button';
 
 export const RescheduleSection = ({
   slot,
@@ -45,7 +45,6 @@ export const RescheduleSection = ({
 
   return (
     <section className="mt-6">
-      <SectionLabel>{t('posts.reschedule')}</SectionLabel>
       {failed && !editing && <p className="mt-2 text-xs text-muted-foreground">{t('posts.rescheduleFailedHint')}</p>}
       {editing ? (
         <RescheduleEditor
@@ -61,13 +60,13 @@ export const RescheduleSection = ({
           initialError={saveFailed}
         />
       ) : (
-        <button
+        <Button variant="ghost"
           type="button"
           onClick={() => setEditing(true)}
           className="mt-2 rounded-xl border border-input px-4 py-2 text-sm font-semibold text-primary hover:bg-background"
         >
           {t('posts.reschedule')}
-        </button>
+        </Button>
       )}
     </section>
   );

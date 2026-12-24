@@ -7,6 +7,7 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: '',
   ImageIcon: () => <span data-testid="icon-image" />,
 }));
 

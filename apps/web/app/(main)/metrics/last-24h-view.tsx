@@ -11,6 +11,7 @@ import { PROVIDER_LABELS } from '@/lib/account-options';
 import { type Last24hResponse, type Last24hRowView, type MetricsRowView } from '@/lib/metrics/metrics-query';
 import { engagementOf, last24hTotals, skippedCount } from '@/lib/metrics/last-24h-query';
 import { MetricsRow } from './metrics-row';
+import { Button } from '@/components/ui/button';
 
 export interface Last24hViewProps {
   isLoading: boolean;
@@ -53,7 +54,7 @@ function Last24hError({ onRetry, retrying }: { onRetry: () => void; retrying: bo
 
 function RetryButton({ label, onRetry, retrying }: { label: string; onRetry: () => void; retrying: boolean }): React.ReactElement {
   return (
-    <button
+    <Button variant="ghost"
       type="button"
       data-testid="last-24h-retry"
       onClick={onRetry}
@@ -61,7 +62,7 @@ function RetryButton({ label, onRetry, retrying }: { label: string; onRetry: () 
       className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-50"
     >
       {label}
-    </button>
+    </Button>
   );
 }
 
@@ -69,7 +70,7 @@ function Last24hEmpty({ data, filtered, formatDateTime }: Last24hViewProps & { d
   const { t } = useI18n();
   return (
     <Card as="section" padding="lg">
-      <h2 className="mb-2 text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.tableTitle')}</h2>
+      <h2 className="mb-2 text-lg font-semibold tracking-tight text-ink">{t('metrics.tableTitle')}</h2>
       <AsOfLine asOf={data.asOf} formatDateTime={formatDateTime} />
       <EmptyState icon={ChartIcon} description={emptyMessage(t, filtered, skippedCount(data.skipped))} />
       <Last24hNotes data={data} />
@@ -110,7 +111,7 @@ function Last24hResults(props: Last24hViewProps & { data: Last24hResponse }): Re
       </div>
       {partial && <p className="text-xs text-muted-text">{t('metrics.last24hPartial')}</p>}
       <Card as="section" padding="lg">
-        <h2 className="mb-2 text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.tableTitle')}</h2>
+        <h2 className="mb-2 text-lg font-semibold tracking-tight text-ink">{t('metrics.tableTitle')}</h2>
         <AsOfLine asOf={data.asOf} formatDateTime={formatDateTime} />
         <ul className="divide-y divide-hairline">
           {data.rows.map((row) => (
@@ -197,8 +198,8 @@ function Last24hRowItem({
   return (
     <MetricsRow
       row={asMetricsRow(row)}
-      title={`${PROVIDER_LABELS[row.provider]} · ${formatDate(row.publishedAt)}`}
-      subtitle={`${personaLabel(row.personaId)} · ${accountLabel(row.accountId)}`}
+      title={`${PROVIDER_LABELS[row.provider]}, ${formatDate(row.publishedAt)}`}
+      subtitle={`${personaLabel(row.personaId)}, ${accountLabel(row.accountId)}`}
       formatNumber={formatNumber}
       formatDate={formatDate}
       note={t(baselineKey(row.baseline))}

@@ -14,7 +14,7 @@ describe('DetailSection', () => {
     const section = container.querySelector('section');
     expect(section).toHaveAttribute('aria-label', 'Descrição');
     expect(section).toHaveClass('mt-6');
-    expect(screen.getByText('Descrição')).toHaveClass('uppercase', 'text-xs');
+    expect(screen.getByText('Descrição')).toHaveClass('text-xs');
     expect(screen.getByText('Texto')).toBeTruthy();
   });
 

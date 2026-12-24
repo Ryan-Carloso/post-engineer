@@ -111,7 +111,7 @@ export const posts = {
   mediaUnavailable: 'Mídia indisponível',
   descriptionCount: '{count} caracteres',
   editCaption: 'Editar legenda',
-  save: 'Salvar',
+  save: 'Salvar alterações',
   cancel: 'Cancelar',
   delete: 'Apagar',
   deleteConfirm: 'Confirmar exclusão',

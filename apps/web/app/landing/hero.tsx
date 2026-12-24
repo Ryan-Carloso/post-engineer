@@ -12,7 +12,7 @@ const CHECKS = ['check1', 'check2', 'check3'] as const;
 export function LandingHero(): ReactNode {
   const { t } = useI18n();
   return (
-    <section className="relative overflow-hidden bg-linear-to-b from-card to-surface">
+    <section className="relative overflow-hidden bg-surface">
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 lg:grid-cols-2 lg:py-24">
         <div>
           <LandingEyebrow>{t('landing.badge')}</LandingEyebrow>
@@ -25,7 +25,7 @@ export function LandingHero(): ReactNode {
           <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2">
             {CHECKS.map((check) => (
               <li key={check} className="flex items-center gap-1.5 text-sm font-medium text-ink-soft">
-                <span className="flex size-4 items-center justify-center rounded-full bg-[#10b981]">
+                <span className="flex size-4 items-center justify-center rounded-full bg-success">
                   <Check className="size-3 text-white" strokeWidth={3} />
                 </span>
                 {t(`landing.${check}`)}

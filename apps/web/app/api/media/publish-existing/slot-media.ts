@@ -44,7 +44,7 @@ export function readySlotRows(ctx: PublishExistingContext, scheduleId: string, s
     thumbnailUploadId: input.thumbnailUploadId,
     scriptId: input.scriptId,
     experimentAssignmentId: input.experimentAssignmentId,
-    scheduleMode: input.publishing.schedule?.scheduleMode ?? 'native',
+    scheduleMode: input.publishing.schedule?.scheduleMode ?? 'site',
   }).map((row) => ({ ...row, status: 'ready', ...slotMediaColumns(media) }));
 }
 

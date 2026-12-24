@@ -368,7 +368,7 @@ export function PersonaPublishingAccountsSection({ personaId }: { personaId?: st
           key={`wordpress:${account.providerAccountId}`}
           type="wordpress"
           name={account.siteName ?? account.siteUrl}
-          email={`${account.username} · ${account.siteUrl}`}
+          email={`${account.username}, ${account.siteUrl}`}
           thumbnail={account.avatar}
           selected={selection.wordpress.includes(account.providerAccountId)}
           onSelect={() => toggle('wordpress', account.providerAccountId)}

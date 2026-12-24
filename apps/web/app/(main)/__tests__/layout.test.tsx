@@ -35,7 +35,6 @@ vi.mock('@/lib/ui', () => ({
   ProfileIcon: () => <span data-testid="icon-profile" />,
   ChartIcon: () => <span data-testid="icon-chart" />,
   CalendarIcon: () => <span data-testid="icon-calendar" />,
-  SparklesIcon: () => <span data-testid="icon-sparkles" />,
   MicIcon: () => <span data-testid="icon-mic" />,
   INPUT_CLASS: '',
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
@@ -409,7 +408,8 @@ describe('app/(main)/layout — MainLayout', () => {
         const active = link.getAttribute('href') === href;
         expect(link.getAttribute('aria-current')).toBe(active ? 'page' : null);
         expect(link.className).toContain('flex-col');
-        expect(link.className).toContain(active ? 'font-semibold' : 'text-muted-text');
+        expect(link.className).toContain('font-medium');
+        expect(link.className).toContain(active ? 'text-primary' : 'text-muted-text');
       }
 
       const sidebar = screen.getByTestId('nav-brand').closest('aside');

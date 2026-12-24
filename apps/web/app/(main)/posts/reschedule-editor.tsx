@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { parseZonedDateTime, utcToZonedInputValue } from '@/lib/timezone';
+import { Button } from '@/components/ui/button';
 
 export function RescheduleEditor({
   slotId,
@@ -67,21 +68,21 @@ export function RescheduleEditor({
         <InlineFieldError message={t('posts.rescheduleError')} />
       )}
       <div className="mt-2 flex gap-2">
-        <button
+        <Button variant="ghost"
           type="button"
           onClick={handleSave}
           disabled={draft === ''}
           className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-ink hover:bg-accent-hover disabled:opacity-50"
         >
           {t('posts.save')}
-        </button>
-        <button
+        </Button>
+        <Button variant="ghost"
           type="button"
           onClick={onCancel}
           className="rounded-xl border border-input px-4 py-2 text-sm font-semibold text-primary hover:bg-background"
         >
           {t('posts.cancel')}
-        </button>
+        </Button>
       </div>
     </div>
   );

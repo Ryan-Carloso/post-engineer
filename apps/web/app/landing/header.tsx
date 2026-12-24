@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import AppLogo from '@/components/ui/app-logo';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/provider';
 import ThemeSwitcher from '@/components/theme-switcher';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
@@ -28,7 +29,7 @@ export function LandingHeader(): ReactNode {
           className="flex shrink-0 items-center gap-2"
         >
           <AppLogo size={36} className="rounded-xl" />
-          <span className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink">
+          <span className="truncate text-lg font-bold tracking-tight text-ink">
             PostEngineer
           </span>
         </Link>
@@ -37,7 +38,7 @@ export function LandingHeader(): ReactNode {
             <a
               key={link.href}
               href={link.href}
-              className="text-[13px] font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink"
+              className="text-sm font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink"
             >
               {link.label}
             </a>
@@ -50,13 +51,13 @@ export function LandingHeader(): ReactNode {
           </span>
           <Link
             href="/login"
-            className="rounded-xl bg-card px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline transition-colors hover:bg-surface"
+            className="rounded-xl bg-card px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline transition-colors hover:bg-surface"
           >
             {t('landing.signIn')}
           </Link>
           <Link
             href="/login"
-            className="rounded-xl bg-brand px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
+            className="rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
           >
             {t('landing.cta')}
           </Link>
@@ -64,20 +65,22 @@ export function LandingHeader(): ReactNode {
         <div className="flex shrink-0 items-center gap-2 lg:hidden">
           <Link
             href="/login"
-            className="rounded-xl bg-brand px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
+            className="rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
           >
             {t('landing.cta')}
           </Link>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             data-testid="landing-mobile-menu-button"
             aria-expanded={menuOpen}
             aria-label={menuOpen ? t('landing.menuClose') : t('landing.menuOpen')}
             onClick={() => setMenuOpen((open) => !open)}
-            className="flex size-9 items-center justify-center rounded-xl text-ink ring-1 ring-hairline transition-colors hover:bg-surface"
+            className="size-9 min-h-9 rounded-xl text-ink ring-1 ring-hairline hover:bg-surface"
           >
             {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-          </button>
+          </Button>
         </div>
       </div>
       {menuOpen && (

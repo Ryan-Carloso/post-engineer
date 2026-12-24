@@ -89,7 +89,7 @@ export function PromptViewsPlot({
         ))}
       </svg>
       {(medianY !== null || baselineY !== null) && (
-        <p className="flex flex-wrap gap-3 text-[11px] text-muted-text">
+        <p className="flex flex-wrap gap-3 text-xs text-muted-text">
           {medianY !== null && (
             <span className="inline-flex items-center gap-1">
               <span className="inline-block h-0.5 w-4 bg-ink" />

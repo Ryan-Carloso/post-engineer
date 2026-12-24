@@ -119,10 +119,10 @@ describe('scheduleMode', () => {
     return checkPublishExistingSemantics(parsed.value);
   }
 
-  it('defaults a scheduled post to native delivery', () => {
+  it('defaults a scheduled post to site delivery', () => {
     const result = checked(scheduledBody());
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.value.publishing.schedule?.scheduleMode).toBe('native');
+    if (result.ok) expect(result.value.publishing.schedule?.scheduleMode).toBe('site');
   });
 
   it('accepts site delivery for a native network', () => {
@@ -138,7 +138,7 @@ describe('scheduleMode', () => {
     if (result.ok) expect(result.value.publishing.schedule?.scheduleMode).toBe('site');
   });
 
-  it('rejects site delivery when no selected network schedules natively', () => {
+  it('accepts site delivery when no selected network schedules natively', () => {
     const result = checked(scheduledBody({
       publishing: {
         mode: 'scheduled',
@@ -146,10 +146,28 @@ describe('scheduleMode', () => {
         accounts: { instagram: ['ig-1'] },
         schedule: { publishAt: '2026-11-20T18:00:00Z', timezone: 'UTC', scheduleMode: 'site' },
       },
-      firstComment: undefined,
+      firstComment: 'Link in bio',
+    }));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.publishing.schedule?.scheduleMode).toBe('site');
+  });
+
+  it('rejects native delivery for a new scheduled post', () => {
+    const result = checked(scheduledBody({
+      publishing: {
+        mode: 'scheduled',
+        providers: ['youtube'],
+        accounts: { youtube: ['UC1'] },
+        schedule: { publishAt: '2026-11-20T18:00:00Z', timezone: 'UTC', scheduleMode: 'native' },
+      },
     }));
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.issues).toContainEqual(expect.objectContaining({ field: 'publishing.schedule.scheduleMode' }));
+    if (!result.ok) {
+      expect(result.issues).toContainEqual(expect.objectContaining({
+        field: 'publishing.schedule.scheduleMode',
+        message: "publishing.schedule.scheduleMode 'native' is no longer accepted: scheduled posts always publish from this site at publishAt. Omit scheduleMode or send 'site'.",
+      }));
+    }
   });
 
   it('rejects an unknown scheduleMode', () => {

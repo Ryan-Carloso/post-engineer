@@ -55,7 +55,7 @@ export const personaBibleStrings = {
     proposalLayerCore: 'Identity',
     proposalLayerStyle: 'Style',
     proposalTest: 'Test: {hypothesis}',
-    proposalTestResult: 'Result {label} · winner {winner} · {pairs} pairs · A {postsA} / B {postsB} posts · difference {difference}',
+    proposalTestResult: 'Result {label}, winner {winner}, {pairs} pairs, A {postsA} / B {postsB} posts, difference {difference}',
     proposalBefore: 'Now:',
     proposalAfter: 'Proposed:',
     proposalEmpty: '(empty)',

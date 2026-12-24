@@ -22,7 +22,6 @@ describe('LandingSectionHeading', () => {
       'font-semibold',
       'tracking-wide',
       'text-destructive',
-      'uppercase',
     );
     const heading = screen.getByRole('heading', { level: 2, name: 'Porquê o Post Engineer' });
     expect(heading).toHaveClass('text-3xl', 'font-extrabold', 'tracking-tight', 'text-ink', 'sm:text-4xl');
@@ -38,6 +37,6 @@ describe('LandingSectionHeading', () => {
 
   it('renders the standalone eyebrow pill', () => {
     render(<LandingEyebrow>Beta aberto</LandingEyebrow>);
-    expect(screen.getByText('Beta aberto')).toHaveClass('rounded-full', 'bg-brand-soft', 'uppercase');
+    expect(screen.getByText('Beta aberto')).toHaveClass('rounded-full', 'bg-brand-soft');
   });
 });

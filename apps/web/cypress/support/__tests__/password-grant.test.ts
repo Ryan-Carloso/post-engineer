@@ -19,11 +19,16 @@ import {
 
 const NOW_MS = Date.parse('2026-01-01T00:00:00.000Z');
 
+function stripBase64Padding(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '=') end -= 1;
+  return value.slice(0, end);
+}
+
 function jwtWithExp(expSeconds: number): string {
-  const payload = btoa(JSON.stringify({ exp: expSeconds }))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+  const payload = stripBase64Padding(
+    btoa(JSON.stringify({ exp: expSeconds })).replace(/\+/g, '-').replace(/\//g, '_'),
+  );
   return `e30.${payload}.sig`;
 }
 

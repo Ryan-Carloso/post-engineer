@@ -52,7 +52,7 @@ export default function UserPromptRow({
               {prompt.title}
             </Link>
           </h3>
-          <p className="font-mono text-xs text-muted-text">{prompt.slug}</p>
+          <code className="block font-mono text-xs text-muted-text">{prompt.slug}</code>
           <SectionCaption data-testid={`user-prompt-kind-${prompt.slug}`}>
             {t('userPrompts.kindLabel')}: {t(PROMPT_KIND_LABEL_KEYS[legacyPromptKind(prompt.kind)])}
           </SectionCaption>
@@ -60,26 +60,26 @@ export default function UserPromptRow({
         <PromptSourceBadge slug={prompt.slug} source={prompt.source} verified={prompt.verified} isPublic={isPublic} withTestId />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button asChild className={ACTION_CLASS}>
+        <Button asChild variant="outline" className={ACTION_CLASS}>
           <Link href={`/recipes/${encodeURIComponent(prompt.slug)}`} data-testid={`user-prompt-details-${prompt.slug}`}>
             {t('userPrompts.viewDetails')}
           </Link>
         </Button>
-        <Button type="button" onClick={onCopy} disabled={busy} className={ACTION_CLASS}>
+        <Button type="button" variant="outline" onClick={onCopy} disabled={busy} className={ACTION_CLASS}>
           {copied ? t('userPrompts.copied') : t('userPrompts.copy')}
         </Button>
         {onEdit === undefined ? null : (
-          <Button type="button" onClick={onEdit} disabled={busy} className={ACTION_CLASS}>
+          <Button type="button" variant="outline" onClick={onEdit} disabled={busy} className={ACTION_CLASS}>
             {t('userPrompts.edit')}
           </Button>
         )}
         {onToggleVisibility === undefined ? null : (
-          <Button type="button" onClick={onToggleVisibility} disabled={busy} className={ACTION_CLASS}>
+          <Button type="button" variant="outline" onClick={onToggleVisibility} disabled={busy} className={ACTION_CLASS}>
             {t(isPublic ? 'userPrompts.makePrivate' : 'userPrompts.makePublic')}
           </Button>
         )}
         {onDelete === undefined ? null : (
-          <Button type="button" onClick={onDelete} disabled={busy} className={cn(ACTION_CLASS, 'text-destructive')}>
+          <Button type="button" variant="outline" onClick={onDelete} disabled={busy} className={cn(ACTION_CLASS, 'text-destructive')}>
             {t('userPrompts.delete')}
           </Button>
         )}

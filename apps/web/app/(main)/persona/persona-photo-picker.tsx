@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { usePersonaStore } from '@/lib/store';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { ImageIcon, formatFileSize } from '@/lib/ui';
+import { Button } from '@/components/ui/button';
 
 const ALLOWED_PHOTO_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -40,7 +41,7 @@ export const PersonaPhotoPicker = () => {
   };
 
   const shownUrl = preview ?? storedPhotoUrl;
-  const input = <input ref={inputRef} type="file" accept={ACCEPT} onChange={handlePick} className="hidden" />;
+  const input = <input ref={inputRef} type="file" accept={ACCEPT} onChange={handlePick} className="hidden" aria-hidden="true" tabIndex={-1} />;
 
   return (
     <div className="mt-4">
@@ -81,16 +82,17 @@ export const PersonaPhotoPicker = () => {
           ) : null}
         </div>
       ) : (
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => inputRef.current?.click()}
-          className="group flex min-h-40 w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-line bg-card px-6 py-8 text-sm font-medium text-ink-soft transition-colors hover:border-accent/60 hover:bg-destructive-soft/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="group h-auto min-h-40 w-full flex-col gap-3 rounded-xl border-2 border-dashed border-line bg-card px-6 py-8 text-sm font-medium whitespace-normal text-ink-soft hover:border-accent/60 hover:bg-destructive-soft/30"
         >
           <span className="flex size-12 items-center justify-center rounded-full bg-sunken text-muted-text transition-colors group-hover:bg-destructive-soft group-hover:text-accent">
             <ImageIcon />
           </span>
           <span>{t('persona.photoUpload')}</span>
-        </button>
+        </Button>
       )}
       {error ? <InlineFieldError message={error} /> : null}
       <p className="mt-3 text-sm leading-5 text-muted-text">{t('persona.photoHint')}</p>

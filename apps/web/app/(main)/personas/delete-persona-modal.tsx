@@ -9,6 +9,7 @@ import {
   fetchDeletePreview,
   type DeletePreview,
 } from '@/lib/api';
+import { Button } from '@/components/ui/button';
 
 interface DeletePersonaModalProps {
   persona: { id: string; name: string } | null;
@@ -106,7 +107,7 @@ export function DeletePersonaModal({ persona, onClose, onDeleted }: DeletePerson
       {phase === 'loadError' && (
         <div className="mt-4">
           <InlineFieldError className="mt-0" message={t('personas.deleteDialogLoadError')} />
-          <button
+          <Button variant="ghost"
             type="button"
             onClick={() => {
               setPhase('loading');
@@ -116,7 +117,7 @@ export function DeletePersonaModal({ persona, onClose, onDeleted }: DeletePerson
             className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-2.5 text-sm font-semibold text-ink-soft hover:bg-surface"
           >
             {t('personas.tryAgain')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -184,23 +185,23 @@ export function DeletePersonaModal({ persona, onClose, onDeleted }: DeletePerson
       )}
 
       <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <button
+        <Button variant="ghost"
           type="button"
           onClick={onClose}
           disabled={phase === 'deleting'}
           className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-2.5 text-sm font-semibold text-ink-soft transition-colors hover:bg-surface disabled:opacity-50"
         >
           {t('personas.cancel')}
-        </button>
+        </Button>
         {(phase === 'ready' || phase === 'deleting' || phase === 'deleteError') && (
-          <button
+          <Button variant="ghost"
             type="button"
             onClick={handleDelete}
             disabled={!nameMatches || phase === 'deleting'}
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-destructive px-5 py-2.5 text-sm font-semibold text-destructive-foreground transition-colors hover:bg-destructive-hover disabled:opacity-40"
           >
             {t('personas.deleteConfirm')}
-          </button>
+          </Button>
         )}
       </div>
     </ModalShell>
