@@ -240,6 +240,80 @@ def test_go_key_always_reviews_chunked_never_race():
     assert 'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in run
     for threshold in ("120000", "-gt 40", "-gt 1500"):
         assert threshold not in run
-    chunked = run.index(".github/scripts/review-chunked.sh")
-    race = run.index(".github/scripts/review-race.sh")
-    assert chunked < race
+    chunked = run.index("if ! .github/scripts/review-chunked.sh")
+    fallback = run.index("falling back to the free race")
+    assert chunked < fallback
+    assert run.count(".github/scripts/review-race.sh") == 1
+
+
+def run_review_step(tmp_path, chunked_ok, race_ok):
+    scripts = tmp_path / ".github" / "scripts"
+    scripts.mkdir(parents=True)
+    chunked = scripts / "review-chunked.sh"
+    chunked.write_text(
+        "#!/usr/bin/env bash\n"
+        "echo chunked >> calls.txt\n"
+        + (
+            "printf 'No material findings.\\n\\nVerdict: APPROVE\\n' > review.md\n"
+            "printf 'opencode-go/beam-contributor\\n' > attempt-winner.txt\n"
+            if chunked_ok
+            else "echo 'Chunked review failed' >&2\nexit 1\n"
+        )
+    )
+    chunked.chmod(0o755)
+    race = scripts / "review-race.sh"
+    race.write_text(
+        "#!/usr/bin/env bash\n"
+        "echo \"race first=${REVIEW_FIRST_MODEL:-}\" >> calls.txt\n"
+        + (
+            "printf 'No material findings.\\n\\nVerdict: APPROVE\\n' > attempt-winner.md\n"
+            "printf 'race stderr\\n' > attempt-winner.stderr.txt\n"
+            "printf 'opencode/flint-v1.1-free\\n' > attempt-winner.txt\n"
+            if race_ok
+            else "echo 'no model produced a review' >&2\nexit 1\n"
+        )
+    )
+    race.chmod(0o755)
+    output = tmp_path / "output"
+    output.write_text("")
+    result = subprocess.run(
+        ["bash", "-c", step("Run OpenCode review (parallel race)")["run"]],
+        cwd=tmp_path,
+        env=clean_env(
+            OPENCODE_GO_API_KEY=GO_KEY,
+            REVIEW_PRIMARY_MODEL="opencode-go/beam-contributor",
+            REVIEW_MODELS="opencode/flint-v1.1-free",
+            PR_NUMBER="1",
+            PR_TITLE="title",
+            GITHUB_OUTPUT=str(output),
+        ),
+        capture_output=True,
+        text=True,
+    )
+    calls = (tmp_path / "calls.txt").read_text().splitlines() if (tmp_path / "calls.txt").exists() else []
+    return result, calls, output.read_text()
+
+
+def test_beam_success_never_touches_the_free_race(tmp_path):
+    result, calls, output = run_review_step(tmp_path, chunked_ok=True, race_ok=True)
+    assert result.returncode == 0, result.stderr
+    assert calls == ["chunked"]
+    assert "model=opencode-go/beam-contributor" in output
+    assert "REVIEW_FREE=false" in (tmp_path / "review-meta.env").read_text()
+
+
+def test_beam_no_verdict_falls_back_to_the_free_race(tmp_path):
+    result, calls, output = run_review_step(tmp_path, chunked_ok=False, race_ok=True)
+    assert result.returncode == 0, result.stderr
+    assert calls == ["chunked", "race first="]
+    assert "falling back to the free race" in result.stderr
+    assert "model=opencode/flint-v1.1-free" in output
+    assert "REVIEW_FREE=true" in (tmp_path / "review-meta.env").read_text()
+    assert "Verdict: APPROVE" in (tmp_path / "review.md").read_text()
+
+
+def test_beam_and_race_both_failing_fails_the_step(tmp_path):
+    result, calls, _ = run_review_step(tmp_path, chunked_ok=False, race_ok=False)
+    assert result.returncode != 0
+    assert calls == ["chunked", "race first="]
+    assert not (tmp_path / "review-meta.env").exists()

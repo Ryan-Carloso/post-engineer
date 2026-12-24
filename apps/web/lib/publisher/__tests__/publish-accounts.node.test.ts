@@ -434,7 +434,7 @@ describe('publishSlotAccounts', () => {
     const publish = vi.fn<PublishFn>(async () => rejected(401, 'disconnected', 'Account yt-1 not found'));
     const result = await setup(makeSlot(), publish).run();
     expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'disconnected', requiresUser: true });
-    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: 401, message: '', code: 'disconnected' }]);
+    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: 401, message: '', code: 'disconnected', terminal: true, attempts: 1 }]);
     expect(result.firstError).toBe('Account yt-1 not found');
     expect(result.failureReason).toBe('all providers failed: youtube');
     expect(logger.warn).toHaveBeenCalledWith(
@@ -491,7 +491,7 @@ describe('publishSlotAccounts', () => {
     });
     const result = await setup(makeSlot(), publish).run();
     expect(result.outcomes[0]).toMatchObject({ status: 'retrying', code: 'transient' });
-    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: null, message: '', code: 'transient' }]);
+    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: null, message: '', code: 'transient', terminal: false, attempts: 1 }]);
     expect(logger.error).toHaveBeenCalledWith('[publisher] publish call threw', expect.any(Error), {
       slotId: SLOT_ID,
       provider: 'youtube',
@@ -623,7 +623,7 @@ describe('publishSlotAccounts', () => {
     });
     expect(result.failureReason).not.toContain('uploadLimitExceeded');
     expect(result.providerFailures).toEqual([
-      { provider: 'youtube', status: null, message: '', code: 'upload_limit' },
+      { provider: 'youtube', status: null, message: '', code: 'upload_limit', terminal: false, attempts: 1 },
     ]);
 
     const again = vi.fn<PublishFn>(async () =>

@@ -213,7 +213,8 @@ describe('publishSlot', () => {
     expect(store.removeStorageObject).not.toHaveBeenCalled();
     expect(store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
     expect(eventNames(events)).toEqual(['video_publish_started', 'publish_provider_failed', 'video_published', 'video_publish_partial_failure']);
-    expect(events[3]![1]).toMatchObject({ failed_providers: ['youtube'], published_providers: ['bluesky'], reason: 'youtube' });
+    expect(events[1]![1]).toMatchObject({ provider: 'youtube', error_code: 'publish_rejected', terminal: true, attempts: 1 });
+    expect(events[3]![1]).toMatchObject({ failed_providers: ['youtube'], published_providers: ['bluesky'], reason: 'youtube', error_code: 'publish_rejected', failed_provider_errors: ['youtube:publish_rejected'] });
     expect(deps.discord).toHaveBeenCalledWith('⚠️ Partial publish — slot: slot-1 | failed providers: youtube');
     expect(deps.mailPartial).toHaveBeenCalledWith({
       userId: USER_ID,
@@ -235,6 +236,54 @@ describe('publishSlot', () => {
     expect(messages.some((message) => message.startsWith('⚠️ Partial publish'))).toBe(false);
     expect(messages.some((message) => message.includes('reconnect YouTube'))).toBe(true);
     expect(deps.mailPartial).toHaveBeenCalledTimes(1);
+  });
+
+  it('a carried terminal youtube failure classifies the partial, never the retry of a sibling, and is not reported twice', async () => {
+    const carried = {
+      ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 3),
+      status: 'failed',
+      code: 'upload_limit',
+      requiresUser: true,
+      error: 'upload limit reached',
+    };
+    const retryPublish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
+    const first = build(retryPublish);
+    await publishSlot(first.deps, twoProviders({ outcomes: [carried], resumed: true, attempts: 3 }));
+
+    const retryEvent = first.events.find(([name]) => name === 'video_publish_failed');
+    expect(retryEvent?.[1]).toMatchObject({
+      retryable: true,
+      error_code: 'transient',
+      failed_provider: 'bluesky',
+    });
+    const firstProviderFailures = first.events.filter(([name]) => name === 'publish_provider_failed');
+    expect(firstProviderFailures).toHaveLength(1);
+    expect(firstProviderFailures[0]?.[1]).toMatchObject({
+      provider: 'bluesky',
+      error_code: 'transient',
+      terminal: false,
+      attempts: 1,
+    });
+
+    const saved = first.store.updates.at(-1)?.publish_outcomes;
+    const outcomes = (Array.isArray(saved) ? (saved as AccountOutcome[]) : []).map((outcome) =>
+      outcome.provider === 'bluesky' ? { ...outcome, retryAt: '2026-11-27T11:00:00.000Z' } : outcome,
+    );
+    const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'bs-1', success: true, postId: 'p1' }]));
+    const second = build(publish);
+    const published = await publishSlot(second.deps, twoProviders({ outcomes, resumed: true, attempts: 3 }));
+
+    expect(published).toBe(true);
+    expect(second.events.filter(([name]) => name === 'publish_provider_failed')).toEqual([]);
+    const partial = second.events.find(([name]) => name === 'video_publish_partial_failure');
+    expect(partial?.[1]).toMatchObject({
+      failed_providers: ['youtube'],
+      published_providers: ['bluesky'],
+      error_code: 'upload_limit',
+      failed_provider: 'youtube',
+      failed_provider_errors: ['youtube:upload_limit'],
+    });
+    expect(JSON.stringify(second.events)).not.toContain('upload limit reached');
   });
 
   it('every provider failing for good fails the slot once with the failed accounts, keeps the media for a retry and alerts', async () => {
@@ -287,7 +336,7 @@ describe('publishSlot', () => {
         failed_provider: 'youtube',
       }),
     ]);
-    expect(events.some((event) => event[0] === 'publish_provider_failed' && event[1].error_code === 'upload_limit')).toBe(true);
+    expect(events.some((event) => event[0] === 'publish_provider_failed' && event[1].error_code === 'upload_limit' && event[1].terminal === false && event[1].attempts === 1)).toBe(true);
     expect(JSON.stringify(events)).not.toContain('uploadLimitExceeded');
   });
 
