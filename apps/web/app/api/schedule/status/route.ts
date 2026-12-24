@@ -115,11 +115,15 @@ function presentRangeRows(
   capped: { status?: unknown; publish_outcomes?: unknown }[],
   nativeAccounts: Awaited<ReturnType<typeof readNativeAccountsBatch>>,
 ): Record<string, unknown>[] {
-  return capped.map((row, index) => ({
-    ...presentPublishRow({ ...row }),
-    publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
-    nativeAccounts: nativeAccounts[index] ?? [],
-  }));
+  return capped.map((row, index) => {
+    const accounts = nativeAccounts[index];
+    if (accounts === undefined) throw new Error('Native accounts missing for range row.');
+    return {
+      ...presentPublishRow({ ...row }),
+      publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
+      nativeAccounts: accounts,
+    };
+  });
 }
 
 async function rangeResponse(

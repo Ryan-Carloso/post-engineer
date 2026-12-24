@@ -61,5 +61,6 @@ export async function readNativeAccounts(
   outcomes: unknown,
 ): Promise<NativeAccountSummary[]> {
   const [accounts] = await readNativeAccountsBatch(supabase, userId, [outcomes]);
-  return accounts ?? [];
+  if (accounts === undefined) throw new Error('Native accounts missing for post detail.');
+  return accounts;
 }
