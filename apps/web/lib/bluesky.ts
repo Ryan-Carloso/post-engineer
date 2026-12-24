@@ -81,17 +81,19 @@ export class BlueskyError extends Error {
 
   readonly detail?: string;
   readonly retryAfterSeconds?: number;
+  readonly remoteTerminal?: boolean;
 
   constructor(
     code: BlueskyError['code'],
     message: string,
-    options?: { cause?: unknown; detail?: string; retryAfterSeconds?: number },
+    options?: { cause?: unknown; detail?: string; retryAfterSeconds?: number; remoteTerminal?: boolean },
   ) {
     super(message);
     this.name = 'BlueskyError';
     this.code = code;
     if (options?.detail !== undefined && options.detail.trim() !== '') this.detail = options.detail;
     if (options?.retryAfterSeconds !== undefined) this.retryAfterSeconds = options.retryAfterSeconds;
+    if (options?.remoteTerminal === true) this.remoteTerminal = true;
     if (options?.cause !== undefined) {
       (this as { cause?: unknown }).cause = options.cause;
     }

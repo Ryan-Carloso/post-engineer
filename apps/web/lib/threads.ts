@@ -186,7 +186,9 @@ export async function readThreadsContainer(
   if (body.status === 'FINISHED') return 'ready';
   if (body.status === 'PUBLISHED') return 'published';
   if (body.status === 'ERROR' || body.status === 'EXPIRED') {
-    throw new ThreadsError(`THREADS_CONTAINER_FAILED: ${describeFailure(body, 502)}`, 502);
+    throw new ThreadsError(`THREADS_CONTAINER_FAILED: ${describeFailure(body, 502)}`, 502, undefined, undefined, {
+      remoteTerminal: true,
+    });
   }
   return 'processing';
 }

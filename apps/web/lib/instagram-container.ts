@@ -49,7 +49,9 @@ export function throwInstagramApiError(error: unknown, context: string, { log }:
   if (log) {
     logger.error('[instagram] NON-AXIOS ERROR', asError, { context, message: asError.message });
   }
-  throw new InstagramApiError(asError.message, 500, asError);
+  throw new InstagramApiError(asError.message, 500, asError, undefined, undefined, {
+    remoteTerminal: error instanceof InstagramApiError && error.remoteTerminal === true,
+  });
 }
 
 function requestConfig(params: Record<string, unknown>, signal: AbortSignal | undefined): Record<string, unknown> {
@@ -101,7 +103,14 @@ export async function readInstagramContainer(
   if (status === 'FINISHED') return 'ready';
   if (status === 'PUBLISHED') return 'published';
   if (status === 'ERROR' || status === 'EXPIRED') {
-    throw new InstagramApiError(`Instagram media processing failed (creation ${creationId}, status ${status})`, 400);
+    throw new InstagramApiError(
+      `Instagram media processing failed (creation ${creationId}, status ${status})`,
+      400,
+      undefined,
+      undefined,
+      undefined,
+      { remoteTerminal: true },
+    );
   }
   return 'processing';
 }

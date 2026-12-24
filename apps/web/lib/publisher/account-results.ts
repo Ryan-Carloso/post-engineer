@@ -18,9 +18,11 @@ function failure(
   detail?: string,
   idempotencyKey?: string,
   retryAfterSeconds?: number,
+  remoteTerminal?: boolean,
 ): AccountTarget {
   const source: Record<string, unknown> = { error, errorCode };
   if (typeof detail === 'string' && detail !== '') source.detail = detail;
+  if (remoteTerminal === true) source.remoteTerminal = true;
   if (idempotencyKey !== undefined && idempotencyKey !== '') source.idempotencyKey = idempotencyKey;
   if (typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
     source.retryAfterSeconds = retryAfterSeconds;
@@ -42,6 +44,10 @@ function idempotencyKeyOf(result: Record<string, unknown>): string | undefined {
     : undefined;
 }
 
+function remoteTerminalOf(result: Record<string, unknown>): boolean {
+  return result.remoteTerminal === true;
+}
+
 function retryAfterOf(result: Record<string, unknown>): number | undefined {
   const value = result.retryAfterSeconds;
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.ceil(value) : undefined;
@@ -58,6 +64,7 @@ export function interpretResult(result: Record<string, unknown>): AccountTarget 
     detailOf(result),
     idempotencyKeyOf(result),
     retryAfterOf(result),
+    remoteTerminalOf(result),
   );
   if (result.pendingRemote !== undefined) parked.source.pendingRemote = result.pendingRemote;
   return parked;
@@ -81,6 +88,7 @@ function placeholderTarget(results: Record<string, unknown>[]): AccountTarget {
     withError === undefined ? undefined : detailOf(withError),
     withError === undefined ? undefined : idempotencyKeyOf(withError),
     retryAfterSource === undefined ? undefined : retryAfterOf(retryAfterSource),
+    withError === undefined ? undefined : remoteTerminalOf(withError),
   );
 }
 

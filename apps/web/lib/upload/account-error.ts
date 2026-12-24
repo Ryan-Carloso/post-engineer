@@ -56,11 +56,16 @@ function retryAfterOf(error: unknown): number | undefined {
   return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined;
 }
 
+function remoteTerminalOf(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'remoteTerminal' in error && error.remoteTerminal === true;
+}
+
 export interface ClassifiedUploadAccountError {
   error: string;
   errorCode: UploadAccountErrorCode;
   detail?: string;
   retryAfterSeconds?: number;
+  remoteTerminal?: boolean;
 }
 
 export function classifyUploadAccountError(
@@ -73,6 +78,7 @@ export function classifyUploadAccountError(
   const withDetail = {
     ...(detail === undefined ? {} : { detail }),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+    ...(remoteTerminalOf(error) ? { remoteTerminal: true } : {}),
   };
   if (code !== undefined && code !== 'publish_rejected') {
     return { error: message, errorCode: code, ...withDetail };
@@ -95,6 +101,7 @@ export function accountFailure(
   errorCode: UploadAccountErrorCode;
   detail?: string;
   retryAfterSeconds?: number;
+  remoteTerminal?: boolean;
 } {
   return { accountId, success: false, ...classifyUploadAccountError(error, code) };
 }
@@ -115,6 +122,7 @@ export function providerAccountFailure(
   errorCode: UploadAccountErrorCode;
   detail?: string;
   retryAfterSeconds?: number;
+  remoteTerminal?: boolean;
 } {
   const classified = classifyUploadAccountError(error);
   const detail =
@@ -132,6 +140,7 @@ export function providerAccountFailure(
     errorCode: classified.errorCode,
     ...(detail === undefined ? {} : { detail }),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+    ...(classified.remoteTerminal === true ? { remoteTerminal: true } : {}),
   };
 }
 

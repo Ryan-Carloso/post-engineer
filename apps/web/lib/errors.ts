@@ -48,15 +48,19 @@ export class YouTubeApiError extends Error {
 }
 
 export class InstagramApiError extends Error {
+  readonly remoteTerminal?: boolean;
+
   constructor(
     message: string,
     public statusCode: number,
     public instagramError?: Error,
     public providerCode?: number,
-    public providerSubcode?: number
+    public providerSubcode?: number,
+    options?: { remoteTerminal?: boolean }
   ) {
     super(message);
     this.name = 'InstagramApiError';
+    if (options?.remoteTerminal === true) this.remoteTerminal = true;
   }
 }
 
@@ -72,14 +76,18 @@ export class LinkedInError extends Error {
 }
 
 export class ThreadsError extends Error {
+  readonly remoteTerminal?: boolean;
+
   constructor(
     message: string,
     public statusCode: number,
     public providerCode?: number,
-    public providerSubcode?: number
+    public providerSubcode?: number,
+    options?: { remoteTerminal?: boolean }
   ) {
     super(message);
     this.name = 'ThreadsError';
+    if (options?.remoteTerminal === true) this.remoteTerminal = true;
   }
 }
 
@@ -96,16 +104,22 @@ export class FacebookError extends Error {
 }
 
 export class PinterestError extends Error {
-  constructor(message: string, public statusCode: number) {
+  readonly remoteTerminal?: boolean;
+
+  constructor(message: string, public statusCode: number, options?: { remoteTerminal?: boolean }) {
     super(message);
     this.name = 'PinterestError';
+    if (options?.remoteTerminal === true) this.remoteTerminal = true;
   }
 }
 
 export class FanvueError extends Error {
-  constructor(message: string, public statusCode: number) {
+  readonly remoteTerminal?: boolean;
+
+  constructor(message: string, public statusCode: number, options?: { remoteTerminal?: boolean }) {
     super(message);
     this.name = 'FanvueError';
+    if (options?.remoteTerminal === true) this.remoteTerminal = true;
   }
 }
 
