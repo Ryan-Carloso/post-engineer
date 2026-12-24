@@ -44,13 +44,22 @@ async function readAccountLabels(
   return labels;
 }
 
+export async function readNativeAccountsBatch(
+  supabase: SupabaseClient,
+  userId: string,
+  outcomesList: readonly unknown[],
+): Promise<NativeAccountSummary[][]> {
+  const statesList = outcomesList.map((outcomes) => nativeAccountStates(outcomes));
+  if (statesList.every((states) => states.length === 0)) return statesList.map(() => []);
+  const labels = await readAccountLabels(supabase, userId);
+  return statesList.map((states) => summarizeNativeAccounts(states, labels));
+}
+
 export async function readNativeAccounts(
   supabase: SupabaseClient,
   userId: string,
   outcomes: unknown,
 ): Promise<NativeAccountSummary[]> {
-  const states = nativeAccountStates(outcomes);
-  if (states.length === 0) return [];
-  const labels = await readAccountLabels(supabase, userId);
-  return summarizeNativeAccounts(states, labels);
+  const [accounts] = await readNativeAccountsBatch(supabase, userId, [outcomes]);
+  return accounts ?? [];
 }

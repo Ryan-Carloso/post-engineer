@@ -8,7 +8,7 @@ import { PostThumbnailTagsSchema } from './thumbnail-tags.js';
 
 const NATIVE_STATUSES = ['scheduled', 'out_of_sync', 'confirmed', 'cancelled', 'unknown'] as const;
 
-const NativeAccountSchema = z.object({
+export const NativeAccountSchema = z.object({
   provider: z.enum(NATIVE_PROVIDERS),
   accountId: z.string(),
   accountLabel: z.string(),
@@ -19,7 +19,7 @@ const NativeAccountSchema = z.object({
   canResync: z.boolean(),
 });
 
-const PublishLinkSchema = z.object({
+export const PublishLinkSchema = z.object({
   provider: z.enum(SOCIAL_PROVIDERS),
   url: z.string(),
   accountId: z.string().optional(),

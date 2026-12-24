@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
 import { NATIVE_PROVIDERS } from './contracts/providers.js';
+import { MACHINE_RANGE_MAX_SLOTS, MACHINE_RANGE_MAX_SPAN_DAYS } from './contracts/schedule.js';
 
 export const ListSchedulesShape = {
   persona: z
@@ -23,13 +24,29 @@ export const ListPostsShape = {
     .optional()
     .describe('Only the posts of this persona, by name or id. Every row also names its own persona, so the answer explains itself without this filter.'),
   limit: z.number().int().min(1).max(500).default(20).describe('Max number of upcoming and past posts to return (each list). Default 20, max 500. Ignored when from/to are given.'),
-  from: isoInstant('from').optional().describe('Range mode (with to): start of the window, inclusive. Returns every post of any status whose publishAt is in [from, to) as one list of posts, plus truncated=true when the cap was hit. At most 62 days.'),
+  from: isoInstant('from').optional().describe(`Range mode (with to): [from, to) publishAt window, any status, one request. Max ${MACHINE_RANGE_MAX_SPAN_DAYS} days, cap ${MACHINE_RANGE_MAX_SLOTS} posts, truncated=true past the cap.`),
   to: isoInstant('to').optional().describe('Range mode (with from): end of the window, exclusive.'),
 };
 
-export const ListPostsSchema = z.object(ListPostsShape).refine((value) => (value.from === undefined) === (value.to === undefined), {
-  message: 'from and to must be provided together.',
-});
+export const ListPostsSchema = z
+  .object(ListPostsShape)
+  .refine((value) => (value.from === undefined) === (value.to === undefined), {
+    message: 'from and to must be provided together.',
+  })
+  .refine(
+    (value) =>
+      value.from === undefined || value.to === undefined || Date.parse(value.from) < Date.parse(value.to),
+    { message: 'from must be before to.' },
+  )
+  .refine(
+    (value) =>
+      value.from === undefined ||
+      value.to === undefined ||
+      Date.parse(value.to) - Date.parse(value.from) <= MACHINE_RANGE_MAX_SPAN_DAYS * 86_400_000,
+    {
+      message: `The range cannot exceed ${MACHINE_RANGE_MAX_SPAN_DAYS} days: narrow from/to to at most ${MACHINE_RANGE_MAX_SPAN_DAYS} days (one request returns at most ${MACHINE_RANGE_MAX_SLOTS} posts).`,
+    },
+  );
 
 export const CancelScheduleShape = {
   scheduleId: z

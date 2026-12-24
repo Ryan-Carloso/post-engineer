@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MACHINE_RANGE_MAX_SPAN_DAYS,
   parseCancelScheduleQuery,
   parseStatusLimit,
   parseStatusRange,
@@ -45,18 +46,18 @@ describe('list posts range: tool schema vs the shared contract', () => {
     { from: '2026-11-01', to: '2026-12-01', toolAccepts: false, contractKind: 'error' },
     { from: '2026-11-01T00:00:00+0300', to: TO, toolAccepts: false, contractKind: 'error' },
     { from: '2026-11-01T00:00:00.123456Z', to: TO, toolAccepts: false, contractKind: 'error' },
-    { from: FROM, to: FROM, toolAccepts: true, contractKind: 'error' },
-    { from: TO, to: FROM, toolAccepts: true, contractKind: 'error' },
-    { from: FROM, to: '2027-02-01T00:00:00-03:00', toolAccepts: true, contractKind: 'error' },
-    { from: FROM, to: '2027-01-02T00:00:00-03:00', toolAccepts: true, contractKind: 'range' },
-    { from: FROM, to: '2027-01-03T00:00:00-03:00', toolAccepts: true, contractKind: 'error' },
+    { from: FROM, to: FROM, toolAccepts: false, contractKind: 'error' },
+    { from: TO, to: FROM, toolAccepts: false, contractKind: 'error' },
+    { from: FROM, to: '2027-02-01T00:00:00-03:00', toolAccepts: false, contractKind: 'error' },
+    { from: FROM, to: '2026-12-02T00:00:00-03:00', toolAccepts: false, contractKind: 'error' },
+    { from: FROM, to: '2026-12-01T00:00:00.001-03:00', toolAccepts: false, contractKind: 'error' },
   ])('from $from to $to: tool accepts $toolAccepts, contract kind $contractKind', ({ from, to, toolAccepts, contractKind }) => {
     const args: Record<string, string> = {};
     if (from !== undefined) args.from = from;
     if (to !== undefined) args.to = to;
     expect(ListPostsSchema.safeParse(args).success).toBe(toolAccepts);
     const params = new URLSearchParams(args);
-    expect(parseStatusRange(params).kind).toBe(contractKind);
+    expect(parseStatusRange(params, MACHINE_RANGE_MAX_SPAN_DAYS).kind).toBe(contractKind);
   });
 
   it('the together-refine message matches the contract message', () => {
@@ -69,6 +70,17 @@ describe('list posts range: tool schema vs the shared contract', () => {
       kind: 'error',
       message: 'from and to must be provided together.',
     });
+  });
+
+  it('the tool rejects a range over 30 days with a clear message', () => {
+    const toolIssue = ListPostsSchema.safeParse({ from: FROM, to: '2026-12-02T00:00:00-03:00' });
+    expect(toolIssue.success).toBe(false);
+    if (!toolIssue.success) {
+      expect(toolIssue.error.issues.map((issue) => issue.message)).toContain(
+        'The range cannot exceed 30 days: narrow from/to to at most 30 days (one request returns at most 200 posts).',
+      );
+    }
+    expect(ListPostsSchema.safeParse({ from: FROM, to: TO }).success).toBe(true);
   });
 
   it('the contract normalizes the range bounds to ISO strings', () => {

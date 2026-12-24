@@ -1114,8 +1114,10 @@ describe('GET range mode', () => {
       lt: vi.fn().mockReturnThis(),
       order: vi.fn().mockReturnThis(),
       limit: vi.fn(async () => ({ data: rows, error })),
+      then: (resolve: (value: unknown) => void) =>
+        resolve({ data: [{ provider_account_id: 'yt-1', account_name: 'Channel One' }], error: null }),
     };
-    return { from: vi.fn(() => chain), chain };
+    return { from: vi.fn((_table: string) => chain), chain };
   }
 
   beforeEach(() => {
@@ -1245,6 +1247,77 @@ describe('GET range mode', () => {
 
     expect(response.status).toBe(200);
     expect(client.postsChain.in).toHaveBeenCalledWith('schedule_id', ['s1']);
+  });
+
+  it.each([
+    ['api key', { userId: USER_ID, accessToken: 'pe_k', isApiKey: true }],
+    ['oauth', { userId: USER_ID, accessToken: 'oauth', isOAuth: true }],
+  ])('rejects a machine range over 30 days for %s callers', async (_name, auth) => {
+    const client = mockRangeClient([]);
+    mockAuthSession(auth, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const response = await GET(new Request('https://example.com/api/schedule/status?from=2026-11-01T00:00:00.000Z&to=2026-12-02T00:00:00.000Z'));
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toBe('The range cannot exceed 30 days.');
+    expect(body.field).toBe('range');
+    expect(client.chain.limit).not.toHaveBeenCalled();
+  });
+
+  it('accepts a machine range of exactly 30 days', async () => {
+    const client = mockRangeClient([]);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const response = await GET(new Request(url));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, slots: [], truncated: false });
+  });
+
+  it('caps a machine range at 200 slots with truncated=true', async () => {
+    const rows = Array.from({ length: 201 }, (_, i) => ({
+      id: `p${i}`, slot_at: '2026-11-02T10:00:00Z', status: 'published', title: null, schedule_id: 's1',
+      error: null, published_at: null }));
+    const client = mockRangeClient(rows);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const body = await (await GET(new Request(url))).json();
+    expect(client.chain.limit).toHaveBeenCalledWith(201);
+    expect(body.slots).toHaveLength(200);
+    expect(body.truncated).toBe(true);
+  });
+
+  it('still serves a 42-day browser calendar range', async () => {
+    const client = mockRangeClient([]);
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+    const response = await GET(new Request('https://example.com/api/schedule/status?from=2026-11-01T00:00:00.000Z&to=2026-12-13T00:00:00.000Z'));
+    expect(response.status).toBe(200);
+    expect(client.chain.limit).toHaveBeenCalledWith(1001);
+  });
+
+  it('adds publishLinks and nativeAccounts to range rows in one labels query', async () => {
+    const native = { network: 'youtube', remoteId: 'vid-1', publishAt: '2026-11-02T10:00:00.000Z', syncedVersion: 1, status: 'scheduled', remoteUrl: 'https://www.youtube.com/watch?v=vid-1' };
+    const rows = [
+      { id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'published', title: 'A', schedule_id: 's1', error: null, published_at: '2026-11-02T10:00:00Z',
+        publish_outcomes: [{ provider: 'youtube', accountId: 'yt-1', status: 'published', videoUrl: 'https://www.youtube.com/watch?v=vid-1', native }] },
+      { id: 'b', slot_at: '2026-11-03T10:00:00Z', status: 'ready', title: 'B', schedule_id: 's1', error: null, published_at: null,
+        publish_outcomes: [{ provider: 'youtube', accountId: 'yt-1', status: 'published', videoUrl: 'https://www.youtube.com/watch?v=vid-2', native }] },
+    ];
+    const client = mockRangeClient(rows);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_k', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const response = await GET(new Request(url));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(ListPostsInRangeResponseSchema.safeParse(body).success).toBe(true);
+    expect(body.slots[0].publishLinks).toEqual([{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=vid-1', accountId: 'yt-1' }]);
+    expect(body.slots[0].nativeAccounts).toEqual([{
+      provider: 'youtube', accountId: 'yt-1', accountLabel: 'Channel One', status: 'scheduled',
+      publishAt: '2026-11-02T10:00:00.000Z', remoteUrl: 'https://www.youtube.com/watch?v=vid-1',
+      outOfSyncReason: null, canResync: false,
+    }]);
+    expect(body.slots[1].publishLinks).toEqual([]);
+    expect(body.slots[1].nativeAccounts).toHaveLength(1);
+    expect(client.from.mock.calls.filter((call) => call[0] === 'social_accounts')).toHaveLength(1);
   });
 
   it('returns empty slots for a scoped key with no allowed schedules', async () => {
