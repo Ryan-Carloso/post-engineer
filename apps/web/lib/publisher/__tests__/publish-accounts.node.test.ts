@@ -293,7 +293,7 @@ describe('publishSlotAccounts', () => {
     expect(result.newUserNotices).toEqual([]);
   });
 
-  it('three transient failures exhaust the account without the user sentence', async () => {
+  it('three transient failures exhaust the account with the user sentence', async () => {
     const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: false, error: 'busy', errorCode: 'transient' }]));
     let slot = makeSlot();
     let result = await setup(slot, publish).run();
@@ -306,9 +306,9 @@ describe('publishSlotAccounts', () => {
 
     slot = makeSlot({ outcomes: [{ ...result.outcomes[0]!, retryAt: '2026-11-27T11:00:00.000Z' }], resumed: true });
     result = await setup(slot, publish).run();
-    expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'retries_exhausted', requiresUser: false, attempts: 3 });
+    expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'retries_exhausted', requiresUser: true, attempts: 3 });
     expect(result.anyRetrying).toBe(false);
-    expect(result.newUserNotices).toEqual([]);
+    expect(result.newUserNotices).toEqual(['YouTube did not publish after 3 attempts.']);
     expect(result.failureReason).toBe('all providers failed: youtube');
   });
 

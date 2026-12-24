@@ -45,12 +45,13 @@ function detailOf(error: unknown): string | undefined {
     && !(error instanceof BloggerError)
     && !(error instanceof HashnodeError)
     && !(error instanceof ThreespeakError)
+    && !(error instanceof BlueskyError)
   ) return undefined;
   return typeof error.detail === 'string' && error.detail.trim() !== '' ? error.detail : undefined;
 }
 
 function retryAfterOf(error: unknown): number | undefined {
-  if (!(error instanceof GhostError) && !(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof DevtoError) && !(error instanceof HashnodeError)) return undefined;
+  if (!(error instanceof GhostError) && !(error instanceof WordpressError) && !(error instanceof BloggerError) && !(error instanceof DevtoError) && !(error instanceof HashnodeError) && !(error instanceof BlueskyError)) return undefined;
   const seconds = error.retryAfterSeconds;
   return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined;
 }

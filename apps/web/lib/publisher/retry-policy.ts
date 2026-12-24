@@ -28,7 +28,8 @@ export function failureDisposition(errorCode: string | null): FailureDisposition
   if (USER_CODES.includes(code) || code === 'publish_unknown' || code === 'endpoint_unavailable') {
     return { code, requiresUser: true, retry: 'none' };
   }
-  if (code === 'publish_rejected' || code === 'publish_in_progress' || code === 'retries_exhausted') {
+  if (code === 'retries_exhausted') return { code, requiresUser: true, retry: 'none' };
+  if (code === 'publish_rejected' || code === 'publish_in_progress') {
     return { code, requiresUser: false, retry: 'none' };
   }
   return { code: 'transient', requiresUser: false, retry: 'backoff' };
@@ -84,7 +85,7 @@ export function decidePublishRetry(
   const delay = retryDelay(disposition, attempts, retryAfterSeconds ?? undefined);
   if (delay === null) {
     const code = disposition.retry === 'later' ? 'upload_limit' : 'retries_exhausted';
-    return { action: 'fail', delaySeconds: null, code, requiresUser: false, exhausted: true };
+    return { action: 'fail', delaySeconds: null, code, requiresUser: true, exhausted: true };
   }
   return {
     action: disposition.retry === 'later' ? 'later' : 'backoff',
