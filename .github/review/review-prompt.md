@@ -15,7 +15,10 @@ You are reviewing a post-engineer pull request. Attached:
   relevant to the files changed.
 
 You have read-only tools (read, grep, glob, list). **Use them.** The diff
-alone is not enough:
+alone is not enough. Tool calls use repo-relative paths only, never
+absolute paths, and read whole files: never pass `offset` or `limit` to
+the read tool. Do not open `.github/review/` files from disk — this prompt
+is your message and the checklist is attached.
 
 1. Open every changed production file in full, not just the hunks.
 2. For every function whose behaviour or return shape changed, grep for its
