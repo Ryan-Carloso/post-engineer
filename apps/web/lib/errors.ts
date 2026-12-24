@@ -49,14 +49,9 @@ export class YouTubeApiError extends Error {
 
 export class InstagramApiError extends Error {
   readonly remoteTerminal?: boolean;
-
   constructor(
-    message: string,
-    public statusCode: number,
-    public instagramError?: Error,
-    public providerCode?: number,
-    public providerSubcode?: number,
-    options?: { remoteTerminal?: boolean }
+    message: string, public statusCode: number, public instagramError?: Error,
+    public providerCode?: number, public providerSubcode?: number, options?: { remoteTerminal?: boolean },
   ) {
     super(message);
     this.name = 'InstagramApiError';
@@ -77,13 +72,9 @@ export class LinkedInError extends Error {
 
 export class ThreadsError extends Error {
   readonly remoteTerminal?: boolean;
-
   constructor(
-    message: string,
-    public statusCode: number,
-    public providerCode?: number,
-    public providerSubcode?: number,
-    options?: { remoteTerminal?: boolean }
+    message: string, public statusCode: number, public providerCode?: number,
+    public providerSubcode?: number, options?: { remoteTerminal?: boolean },
   ) {
     super(message);
     this.name = 'ThreadsError';
@@ -105,7 +96,6 @@ export class FacebookError extends Error {
 
 export class PinterestError extends Error {
   readonly remoteTerminal?: boolean;
-
   constructor(message: string, public statusCode: number, options?: { remoteTerminal?: boolean }) {
     super(message);
     this.name = 'PinterestError';
@@ -115,7 +105,6 @@ export class PinterestError extends Error {
 
 export class FanvueError extends Error {
   readonly remoteTerminal?: boolean;
-
   constructor(message: string, public statusCode: number, options?: { remoteTerminal?: boolean }) {
     super(message);
     this.name = 'FanvueError';
