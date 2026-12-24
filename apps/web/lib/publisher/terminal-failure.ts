@@ -3,7 +3,8 @@ import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
 
 function failedKey(outcome: AccountOutcome): string {
-  return [outcome.provider, outcome.accountId, outcome.video, outcome.code ?? ''].join('\u0000');
+  const code = outcome.code === null ? '' : outcome.code;
+  return [outcome.provider, outcome.accountId, outcome.video, code].join('\u0000');
 }
 
 export function snapshotFailedOutcomes(outcomes: readonly AccountOutcome[]): Set<string> {
