@@ -1197,3 +1197,60 @@ describe('failedOutcomes', () => {
     expect(JSON.stringify(failure)).not.toContain('<html>');
   });
 });
+
+describe('terminal publish failures become exceptions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('a partial publish reports the terminal provider as one exception', async () => {
+    const publish = vi
+      .fn<PublishFn>()
+      .mockResolvedValueOnce(rejected(400, 'publish_rejected', 'bad media'))
+      .mockResolvedValueOnce(completed([{ accountId: 'bs-1', success: true, postId: 'p1' }]));
+    const { deps } = build(publish);
+    await publishSlot(deps, twoProviders());
+
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[publisher] terminal publish failure',
+      expect.objectContaining({ name: 'TerminalPublishFailure', message: 'terminal publish failure: youtube+publish_rejected' }),
+      expect.objectContaining({ slotId: SLOT_ID, provider: 'youtube', error_code: 'publish_rejected', fingerprint: 'publish:youtube:publish_rejected' }),
+    );
+  });
+
+  it('an intermediate retry stays a warning, never an exception', async () => {
+    const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
+    const { deps } = build(publish);
+    await publishSlot(deps, makeSlot());
+
+    expect(logger.error).not.toHaveBeenCalledWith('[publisher] terminal publish failure', expect.anything(), expect.anything());
+    expect(logger.warn).toHaveBeenCalledWith('[publisher] provider publish rejected', expect.objectContaining({ provider: 'youtube' }));
+  });
+
+  it('exhausted retries parked for the 24 hour day retry report no exception yet', async () => {
+    const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
+    const { deps } = build(publish);
+    const prior = { ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 2), retryAt: NOW.toISOString() };
+    await publishSlot(deps, makeSlot({ attempts: 2, outcomes: [prior], resumed: true }));
+
+    expect(logger.error).not.toHaveBeenCalledWith('[publisher] terminal publish failure', expect.anything(), expect.anything());
+  });
+
+  it('a failure after the day retry reports retries_exhausted as an exception', async () => {
+    const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
+    const { deps } = build(publish);
+    const prior = {
+      ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 2),
+      retryAt: NOW.toISOString(),
+      dayRetryUsed: true,
+    };
+    await publishSlot(deps, makeSlot({ attempts: 3, outcomes: [prior], resumed: true }));
+
+    expect(logger.error).toHaveBeenCalledWith(
+      '[publisher] terminal publish failure',
+      expect.objectContaining({ message: 'terminal publish failure: youtube+retries_exhausted' }),
+      expect.objectContaining({ provider: 'youtube', error_code: 'retries_exhausted' }),
+    );
+  });
+});
