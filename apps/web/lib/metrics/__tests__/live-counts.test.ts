@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { FacebookError } from '@/lib/errors';
 import {
   dispatchRefresh,
   LIVE_MAX_POSTS,
@@ -40,7 +41,7 @@ function makeDeps(options: { claimed?: (targets: LiveTarget[]) => string[]; read
       saved.push({ ...target, ...counters, fetchedAt: at.toISOString() } as LiveReading);
     }),
     now: options.clock ?? (() => new Date('2026-12-11T00:00:00.000Z')),
-    logger: { warn: vi.fn() },
+    logger: { warn: vi.fn(), info: vi.fn() },
   };
 }
 
@@ -75,6 +76,22 @@ describe('readLiveCounts', () => {
     expect(live).toHaveLength(1);
     expect(live[0]).toMatchObject({ postId: 'a', views: null, fetchedAt: null, viewsPerDay: null });
     expect(deps.logger.warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ provider: 'youtube' }));
+  });
+
+  it('logs permanently unavailable Facebook insights at info level, not as a warning', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new FacebookError(
+      'FACEBOOK_INSIGHTS_FAILED: (#200) read_insights permission missing',
+      400,
+      200,
+    ));
+    const live = await readLiveCounts(deps, 'user-1', [post('a', 'facebook', '111')]);
+    expect(live[0]).toMatchObject({ postId: 'a', views: null, fetchedAt: null });
+    expect(deps.logger.info).toHaveBeenCalledWith('[metrics-live] live count skipped: insights not available for this post/account', {
+      postId: 'a',
+      provider: 'facebook',
+    });
+    expect(deps.logger.warn).not.toHaveBeenCalled();
   });
 
   it('does not read when no post has a measurable target', async () => {

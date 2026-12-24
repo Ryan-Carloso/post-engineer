@@ -182,6 +182,58 @@ export function postAgeSeconds(publishedAt: string | null, at: Date): number | n
   return Math.max(0, Math.round((at.getTime() - published) / 1000));
 }
 
+function recordSnapshotFailure(
+  error: unknown,
+  post: DuePost,
+  target: MetricsTarget,
+  report: PostMetricsReport,
+): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const kind = classifySnapshotFailure(error);
+  const { status, metaCode } = snapshotFailureDetails(error);
+  if (kind === 'account_gone') {
+    logger.info('[post-metrics] snapshot skipped: account gone', {
+      postId: post.id,
+      provider: target.provider,
+      accountId: target.accountId,
+    });
+    return false;
+  }
+  if (kind === 'insights_unavailable') {
+    logger.info('[post-metrics] snapshot skipped: insights not available for this post/account', {
+      postId: post.id,
+      provider: target.provider,
+      accountId: target.accountId,
+      status,
+      metaCode,
+    });
+    return false;
+  }
+  if (kind === 'media_gone') {
+    logger.warn('[post-metrics] snapshot skipped', {
+      postId: post.id,
+      provider: target.provider,
+      externalId: target.externalId,
+      accountId: target.accountId,
+      status,
+      metaCode,
+    });
+    return false;
+  }
+  logger.warn(
+    kind === 'token_dead' ? '[post-metrics] snapshot failed: token dead' : '[post-metrics] snapshot failed',
+    {
+      postId: post.id,
+      provider: target.provider,
+      error: message,
+      status,
+      metaCode,
+    },
+  );
+  report.errors.push(`${post.id}/${target.provider}: snapshot failed`);
+  return true;
+}
+
 export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMetricsReport> {
   const startedAt = deps.now();
   const report: PostMetricsReport = { checked: 0, recorded: 0, errors: [], truncated: false };
@@ -247,45 +299,7 @@ export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMet
           prompt_ref: tag.promptRef ?? null,
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const kind = classifySnapshotFailure(error);
-        const { status, metaCode } = snapshotFailureDetails(error);
-        if (kind === 'account_gone') {
-          logger.info('[post-metrics] snapshot skipped: account gone', {
-            postId: post.id,
-            provider: target.provider,
-            accountId: target.accountId,
-          });
-        } else if (kind === 'token_dead') {
-          logger.warn('[post-metrics] snapshot failed: token dead', {
-            postId: post.id,
-            provider: target.provider,
-            error: message,
-            status,
-            metaCode,
-          });
-          report.errors.push(`${post.id}/${target.provider}: snapshot failed`);
-          failed = true;
-        } else if (kind === 'media_gone') {
-          logger.warn('[post-metrics] snapshot skipped', {
-            postId: post.id,
-            provider: target.provider,
-            externalId: target.externalId,
-            accountId: target.accountId,
-            status,
-            metaCode,
-          });
-        } else {
-          logger.warn('[post-metrics] snapshot failed', {
-            postId: post.id,
-            provider: target.provider,
-            error: message,
-            status,
-            metaCode,
-          });
-          report.errors.push(`${post.id}/${target.provider}: snapshot failed`);
-          failed = true;
-        }
+        if (recordSnapshotFailure(error, post, target, report)) failed = true;
       }
     }
     if (!failed && !missingAnalyticsScope) {

@@ -13,7 +13,7 @@ import { REOPEN_ROWS_LIMIT } from '../post-metrics-reopen';
 import { logger } from '@/lib/logger';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
 import { ANALYTICS_STATUSES } from '../metrics-query';
-import { InstagramApiError } from '@/lib/errors';
+import { FacebookError, InstagramApiError } from '@/lib/errors';
 
 const COUNTERS = { views: 1200, likes: 80, comments: 9, saves: null };
 const NO_PROMPT = { promptVersionId: null };
@@ -422,6 +422,31 @@ describe('collectPostMetrics', () => {
       status: 400,
       metaCode: 100,
     });
+    expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
+  });
+
+  it('skips permanently unavailable Facebook insights once and closes the window', async () => {
+    const unavailable = new FacebookError(
+      'FACEBOOK_INSIGHTS_FAILED: (#200) read_insights permission missing',
+      400,
+      200,
+    );
+    const d = deps({
+      listDuePosts: vi.fn(async () => [duePost({ publishOutcomes: [{ provider: 'facebook', status: 'published', accountId: '111', postId: 'v1' }] })]),
+      fetchCounters: vi.fn(async () => { throw unavailable; }),
+    });
+    const report = await collectPostMetrics(d);
+
+    expect(report.recorded).toBe(0);
+    expect(report.errors).toEqual([]);
+    expect(logger.info).toHaveBeenCalledWith('[post-metrics] snapshot skipped: insights not available for this post/account', {
+      postId: 'post-1',
+      provider: 'facebook',
+      accountId: '111',
+      status: 400,
+      metaCode: 200,
+    });
+    expect(logger.warn).not.toHaveBeenCalled();
     expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
   });
 

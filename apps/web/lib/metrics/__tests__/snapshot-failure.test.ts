@@ -56,6 +56,26 @@ describe('classifySnapshotFailure', () => {
     expect(classifySnapshotFailure(null)).toBe('transient');
   });
 
+  it('maps the permanent Facebook insights errors to insights_unavailable', () => {
+    expect(classifySnapshotFailure(new FacebookError(
+      'FACEBOOK_INSIGHTS_FAILED: (#100) Tried accessing nonexisting field (video_insights) on node type (Video)',
+      400,
+      100,
+    ))).toBe('insights_unavailable');
+    expect(classifySnapshotFailure(new FacebookError(
+      'FACEBOOK_INSIGHTS_FAILED: (#200) read_insights permission missing',
+      400,
+      200,
+    ))).toBe('insights_unavailable');
+  });
+
+  it('keeps other Facebook 100 and 200 errors and lookalike providers transient', () => {
+    expect(classifySnapshotFailure(new FacebookError('FACEBOOK_INSIGHTS_FAILED: (#100) Invalid parameter', 400, 100))).toBe('transient');
+    expect(classifySnapshotFailure(new FacebookError('FACEBOOK_INSIGHTS_FAILED: (#200) pages_read_engagement permission missing', 400, 200))).toBe('transient');
+    expect(classifySnapshotFailure(new InstagramApiError('(#200) read_insights permission missing', 400, undefined, 200))).toBe('transient');
+    expect(classifySnapshotFailure(new FacebookError('FACEBOOK_INSIGHTS_FAILED: rate limited', 429))).toBe('transient');
+  });
+
   it('treats Facebook and Threads 100/33 as media_gone and 190 as token_dead', () => {
     expect(classifySnapshotFailure(new FacebookError('gone', 400, 100, 33))).toBe('media_gone');
     expect(classifySnapshotFailure(new ThreadsError('gone', 400, 100, 33))).toBe('media_gone');

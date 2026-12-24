@@ -1,6 +1,7 @@
 import type { SocialProvider } from '@/lib/providers/registry';
 import type { LiveCountView } from './metrics-query';
 import { metricsTargets, type MetricsCounters, type MetricsTarget } from './post-metrics';
+import { classifySnapshotFailure } from './snapshot-failure';
 
 export const METRICS_REFRESH_MIN_AGE_MS = 60 * 60 * 1000;
 export const LIVE_MAX_POSTS = 50;
@@ -40,6 +41,7 @@ export interface LiveFilter {
 
 export interface LiveLogger {
   warn(message: string, metadata?: Record<string, unknown>): unknown;
+  info(message: string, metadata?: Record<string, unknown>): unknown;
 }
 
 export interface LiveCountsDeps {
@@ -133,6 +135,13 @@ async function refreshOne(deps: LiveCountsDeps, userId: string, target: LiveTarg
     const counters = await deps.fetchCounters(userId, resolved);
     await deps.save(userId, { ...target, accountId: resolved.accountId }, counters, deps.now());
   } catch (error) {
+    if (classifySnapshotFailure(error) === 'insights_unavailable') {
+      deps.logger.info('[metrics-live] live count skipped: insights not available for this post/account', {
+        postId: target.postId,
+        provider: target.provider,
+      });
+      return;
+    }
     deps.logger.warn('[metrics-live] live count not read', {
       postId: target.postId,
       provider: target.provider,
