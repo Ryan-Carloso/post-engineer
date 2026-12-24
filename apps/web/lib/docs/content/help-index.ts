@@ -9,8 +9,8 @@ export const helpIndex: DocPage = {
     pt: 'Guias para usar o Post Engineer: primeiros passos e contas conectadas.',
     en: 'Guides for using Post Engineer: first steps and connected accounts.',
   },
-  updatedAt: '2026-12-13',
-  contentHash: '44899c558e9e03efc71a0e5e2672c7ed8ce3b025e060fa593d0bfd993c34da01',
+  updatedAt: '2026-12-24',
+  contentHash: 'bae44341b596dbb1d5af8a3a52a97d52195bacc168714a7f807fc2a06e80de35',
   blocks: [
     {
       kind: 'paragraph',

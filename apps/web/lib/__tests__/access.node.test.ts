@@ -68,12 +68,12 @@ describe('assertAccessActive', () => {
     expect(result).toBeNull();
   });
 
-  it('blocks an account that reached the 200 monthly cap', async () => {
-    const fake = fakeClient({ accessUntil: '2099-01-01T00:00:00.000Z', monthlyPosts: 500 });
+  it('blocks an account that reached the 1000 monthly cap', async () => {
+    const fake = fakeClient({ accessUntil: '2099-01-01T00:00:00.000Z', monthlyPosts: 1200 });
     const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
     expect(result?.status).toBe(402);
     const body = (await result?.json()) as Record<string, unknown>;
-    expect(body).toMatchObject({ code: 'MONTHLY_POST_LIMIT_REACHED', limit: 200, published: 500 });
+    expect(body).toMatchObject({ code: 'MONTHLY_POST_LIMIT_REACHED', limit: 1000, published: 1200 });
     expect(fake.rpc).toHaveBeenCalledWith('monthly_published_posts', { p_user_id: 'user-1' });
   });
 

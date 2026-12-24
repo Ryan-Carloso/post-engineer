@@ -14,7 +14,7 @@ Post Engineer is open source under the Apache License, Version 2.0 (see
 - Connect YouTube / Instagram / LinkedIn / Threads / Facebook Pages / Bluesky / 3Speak / Rumble / Fanvue / Pinterest / Telegram / Tumblr / Ghost / WordPress / Blogger / Mastodon / Dev.to / Hashnode accounts. Tumblr connects one blog per account: after authorizing, choose the blog on the blog-selection screen. Blogger needs the blog picked in the web app popup after Google sign-in (one connected account per blog). Ghost connects with its Admin API URL and key in the web app. Dev.to connects with a personal API key in the web app (Dev.to Settings → Extensions). Hashnode requires both a Personal Access Token and a publication choice in the web app: paste the token there, then pick a publication (the publication needs an active Hashnode Pro plan); without a publication the account is not connected and cannot publish. Mastodon connects per instance in the web app: enter your instance host and authorize there.
 - Upload finished videos and images, publish them now or schedule them.
 - Measure the posts and compare prompts.
-- Publishing is free in the beta: the first 30 accounts are admitted automatically when they sign up, up to 200 posts per month. Once the 30 seats are taken, scheduling and publishing are blocked (reading stays); join the Discord for the next seat.
+- Publishing is free in the beta: the first 30 accounts are admitted automatically when they sign up, up to 1000 posts per month. Once the 30 seats are taken, scheduling and publishing are blocked (reading stays); join the Discord for the next seat.
 
 ### Images in tool results
 
