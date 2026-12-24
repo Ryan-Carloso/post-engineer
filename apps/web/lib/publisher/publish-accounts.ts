@@ -36,6 +36,7 @@ export interface ProviderFailure {
   code: string;
   terminal: boolean;
   attempts: number;
+  detail?: string;
 }
 
 export interface AccountPublishResult {

@@ -246,8 +246,10 @@ export function failOutcome(
   now: Date,
   detail?: string | null,
   retryAfterSeconds?: number | null,
+  remoteTerminal?: boolean,
 ): void {
   delete outcome.uploadState;
+  if (remoteTerminal === true) delete outcome.pendingRemote;
   if (typeof detail === 'string' && detail.trim() !== '') {
     outcome.detail = scrubErrorText(detail, 300);
   } else {

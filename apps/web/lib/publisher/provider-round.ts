@@ -18,7 +18,7 @@ import type { ProviderMediaKind } from '@/lib/contracts/providers';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { publishedLateNotice } from '@/lib/publish-user-notice';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
-import { notePublishRejection } from '@/lib/publisher/provider-round-failure';
+import { notePublishRejection, publishFailureMeta } from '@/lib/publisher/provider-round-failure';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 import type { AccountPublishResult, NativeUploadTarget, PersistOutcomes, PublishFn, PublishWait, SlotMedia } from '@/lib/publisher/publish-accounts';
@@ -120,6 +120,7 @@ function finishOutcome(
     context.now,
     typeof source.detail === 'string' ? source.detail : null,
     typeof source.retryAfterSeconds === 'number' ? source.retryAfterSeconds : undefined,
+    source.remoteTerminal === true,
   );
   if (typeof source.detail === 'string' && source.detail !== '') {
     outcome.detail = scrubErrorText(source.detail, 500);
@@ -375,8 +376,18 @@ async function noteCallFailure(
     return;
   }
   const message = errorMessageOf(error);
-  for (const outcome of started) failOutcome(outcome, message, null, round.clock());
-  round.result.providerFailures.push({ provider, status: null, message: '', code: started[0]?.code ?? 'transient', ...providerFailureState(started) });
+  const meta = publishFailureMeta(error);
+  for (const outcome of started) {
+    failOutcome(outcome, message, null, round.clock(), meta.detail, meta.retryAfterSeconds, meta.remoteTerminal);
+  }
+  round.result.providerFailures.push({
+    provider,
+    status: null,
+    message: '',
+    code: started[0]?.code ?? 'transient',
+    ...providerFailureState(started),
+    ...(meta.detail === null || meta.detail.trim() === '' ? {} : { detail: meta.detail }),
+  });
   round.noteError(message);
   logger.error('[publisher] publish call threw', error, { slotId: round.slot.id, provider });
   await round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
@@ -465,7 +476,14 @@ function noteSettledFailures(round: ProviderRound, provider: string, started: Ac
     if (code === null || code === '' || PARKED_CODES.has(code)) continue;
     const message = outcome.error;
     if (message === null || message === '') continue;
-    round.result.providerFailures.push({ provider, status: null, message: '', code, ...providerFailureState([outcome]) });
+    round.result.providerFailures.push({
+      provider,
+      status: null,
+      message: '',
+      code,
+      ...providerFailureState([outcome]),
+      ...(typeof outcome.detail === 'string' && outcome.detail.trim() !== '' ? { detail: outcome.detail } : {}),
+    });
   }
 }
 

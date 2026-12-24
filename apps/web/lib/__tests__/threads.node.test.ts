@@ -134,7 +134,10 @@ describe('publishThreadsMedia', () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse({ id: 'c1' }))
       .mockResolvedValueOnce(jsonResponse({ status: 'ERROR', error_message: 'bad codec' }));
-    await expect(publishThreadsMedia(input)).rejects.toThrow('THREADS_CONTAINER_FAILED: bad codec');
+    await expect(publishThreadsMedia(input)).rejects.toMatchObject({
+      message: 'THREADS_CONTAINER_FAILED: bad codec',
+      remoteTerminal: true,
+    });
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 

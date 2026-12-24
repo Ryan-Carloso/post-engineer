@@ -42,6 +42,7 @@ interface BlueskyAccountResult {
   errorCode?: string;
   detail?: string;
   retryAfterSeconds?: number;
+  remoteTerminal?: boolean;
   warnings?: FirstCommentWarningCode[];
   pendingRemote?: PendingRemote;
 }
@@ -268,6 +269,7 @@ function jobFailedError(detail: string | undefined): BlueskyError {
   return new BlueskyError('processing_failed', 'Bluesky video processing failed', {
     ...(detail === undefined ? {} : { detail, cause: detail }),
     retryAfterSeconds: JOB_FAILED_RETRY_AFTER_SECONDS,
+    remoteTerminal: true,
   });
 }
 

@@ -22,6 +22,19 @@ describe('interpretResult', () => {
     });
   });
 
+  it('carries a definitively dead remote marker and ignores anything but true', () => {
+    expect(
+      interpretResult({ success: false, error: 'job failed', errorCode: 'transient', remoteTerminal: true }),
+    ).toEqual({
+      kind: 'failed',
+      source: { error: 'job failed', errorCode: 'transient', remoteTerminal: true },
+    });
+    for (const remoteTerminal of [false, 'true', 1, null]) {
+      const target = interpretResult({ success: false, error: 'x', errorCode: 'transient', remoteTerminal });
+      expect(target.source).not.toHaveProperty('remoteTerminal');
+    }
+  });
+
   it('carries a positive Retry-After on the failed source and ignores unusable values', () => {
     expect(
       interpretResult({ success: false, error: 'slow down', errorCode: 'upload_limit', retryAfterSeconds: 120 }),

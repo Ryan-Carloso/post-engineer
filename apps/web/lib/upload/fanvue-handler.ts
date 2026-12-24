@@ -158,6 +158,7 @@ async function postWhenFanvueMediaReady(
         throw new FanvueError(
           `FANVUE_UPLOAD_FAILED: media processing failed (${media.errorReason ?? 'unknown'})`,
           502,
+          { remoteTerminal: true },
         );
       }
       return media.status === 'ready' ? { state: 'ready', data: null } : { state: 'processing' };

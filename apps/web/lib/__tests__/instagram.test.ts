@@ -531,7 +531,7 @@ describe('InstagramService', () => {
         const service = new InstagramService();
         await expect(
           service.publishMedia('user', 'tok', 'cap', 'https://example.com/vid.mp4', true),
-        ).rejects.toThrow(InstagramApiError);
+        ).rejects.toMatchObject({ name: 'InstagramApiError', remoteTerminal: true });
       });
     });
 

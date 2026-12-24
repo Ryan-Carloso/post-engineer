@@ -144,7 +144,12 @@ describe('handleFanvueUpload on the alarm hop', () => {
 
     const result = await handleFanvueUpload(formData(), 'user-1', publishCall({ remembered: [] }));
 
-    expect(result.results[0]).toMatchObject({ accountId: 'fan-9', success: false, errorCode: 'transient' });
+    expect(result.results[0]).toMatchObject({
+      accountId: 'fan-9',
+      success: false,
+      errorCode: 'transient',
+      remoteTerminal: true,
+    });
     expect(result.results[0]!.error).toContain('unsupported_format');
     expect(createFanvuePost).not.toHaveBeenCalled();
   });

@@ -1,6 +1,6 @@
 import { trackApiEvent, trackApiEventAs } from '@/lib/analytics';
 import type { ProviderFailure } from '@/lib/publisher/publish-accounts';
-import { nonEmptyErrorReason } from '@/lib/publisher/scrub-error';
+import { nonEmptyErrorReason, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublishSlot } from '@/lib/publisher/types';
 
 export function trackPublishEvent(event: string, properties: Record<string, unknown>): void {
@@ -55,6 +55,9 @@ export function providerFailedProperties(slot: PublishSlot, failure: ProviderFai
     attempts,
   };
   if (failure.code !== '') properties.error_code = failure.code;
+  if (typeof failure.detail === 'string' && failure.detail.trim() !== '') {
+    properties.detail = scrubErrorText(failure.detail, 300);
+  }
   return properties;
 }
 

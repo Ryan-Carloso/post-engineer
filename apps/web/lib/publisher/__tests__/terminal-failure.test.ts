@@ -34,7 +34,7 @@ describe('terminal publish failure reporting', () => {
     vi.clearAllMocks();
   });
 
-  it('reports one exception per provider and code, classified only, never upstream text', () => {
+  it('reports one exception per provider and code with the scrubbed detail, never the raw upstream text', () => {
     reportTerminalProviderFailures('slot-1', [
       outcome(),
       outcome({ accountId: 'yt-2' }),
@@ -53,6 +53,7 @@ describe('terminal publish failure reporting', () => {
         $exception_fingerprint: 'publish:youtube:upload_limit',
         requiresUser: false,
         attempts: 3,
+        detail: 'detail with Bearer [redacted]',
       },
     );
     expect(logger.error).toHaveBeenCalledWith(

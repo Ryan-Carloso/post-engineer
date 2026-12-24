@@ -121,12 +121,17 @@ describe('handlePinterestUpload on the alarm hop', () => {
 
   it('fails the account when the network reports the media processing failed', async () => {
     vi.mocked(readPinterestMedia).mockRejectedValue(
-      new PinterestError('PINTEREST_MEDIA_FAILED: media processing failed', 502),
+      new PinterestError('PINTEREST_MEDIA_FAILED: media processing failed', 502, { remoteTerminal: true }),
     );
 
     const result = await handlePinterestUpload(formData(), 'user-1', publishCall({ remembered: [] }));
 
-    expect(result.results[0]).toMatchObject({ accountId: 'user-9', success: false, errorCode: 'transient' });
+    expect(result.results[0]).toMatchObject({
+      accountId: 'user-9',
+      success: false,
+      errorCode: 'transient',
+      remoteTerminal: true,
+    });
     expect(createPinterestVideoPin).not.toHaveBeenCalled();
   });
 });

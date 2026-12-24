@@ -288,7 +288,7 @@ export async function readPinterestMedia(
   const status = readOptionalString(media, 'status');
   if (status === 'succeeded') return 'ready';
   if (status === 'failed') {
-    throw new PinterestError('PINTEREST_MEDIA_FAILED: media processing failed', 502);
+    throw new PinterestError('PINTEREST_MEDIA_FAILED: media processing failed', 502, { remoteTerminal: true });
   }
   return 'processing';
 }

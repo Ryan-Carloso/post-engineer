@@ -154,6 +154,7 @@ describe('handleBlueskyUpload on the alarm hop', () => {
       success: false,
       error: 'Bluesky video processing failed',
       retryAfterSeconds: 2 * 60 * 60,
+      remoteTerminal: true,
     });
     expect(result.results?.[0]?.detail).toBeUndefined();
     expect(mockLoggerWarn).toHaveBeenCalledWith('[bluesky] video job failed', {

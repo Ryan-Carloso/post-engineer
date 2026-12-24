@@ -290,7 +290,7 @@ describe('publishPinterestVideo', () => {
       .mockResolvedValueOnce(jsonResponse({ media_id: 'm-1', status: 'failed' }));
     await expect(
       publishPinterestVideo({ accessToken: 'at-1', boardId: 'b1', video, filename: 'clip.mp4', contentType: 'video/mp4', sleep: async () => {} }),
-    ).rejects.toThrow('media processing failed');
+    ).rejects.toMatchObject({ message: expect.stringContaining('media processing failed'), remoteTerminal: true });
   });
 
   it('times out when the poll budget runs out', async () => {

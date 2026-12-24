@@ -537,6 +537,14 @@ describe('parked work across failures', () => {
     expect(outcome.pendingRemote).toEqual(remote);
   });
 
+  it('drops a definitively dead remote job while retrying so the next attempt creates a fresh one', () => {
+    const outcome = { ...blankOutcome('bluesky', 'did-1', 'clip.mp4', 2), pendingRemote: remote };
+    failOutcome(outcome, 'Bluesky video processing failed', 'transient', now, 'Failed to process video', 7200, true);
+    expect(outcome.status).toBe('retrying');
+    expect(outcome.pendingRemote).toBeUndefined();
+    expect(outcome.detail).toBe('Failed to process video');
+  });
+
   it('drops the pending container once the failure is final', () => {
     const outcome = { ...blankOutcome('instagram', 'ig-1', 'clip.mp4', 1), pendingRemote: remote };
     failOutcome(outcome, 'rejected', 'publish_rejected', now);

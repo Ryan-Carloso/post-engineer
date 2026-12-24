@@ -375,7 +375,14 @@ export class InstagramService {
         const status = (response.data as { status_code?: string }).status_code;
         if (status === 'FINISHED') return;
         if (status === 'ERROR') {
-          throw new InstagramApiError(`Instagram media processing failed (creation ${creationId}, attempt ${attempt})`, 400);
+          throw new InstagramApiError(
+            `Instagram media processing failed (creation ${creationId}, attempt ${attempt})`,
+            400,
+            undefined,
+            undefined,
+            undefined,
+            { remoteTerminal: true },
+          );
         }
       } catch (error) {
         this.pollFailure(error, creationId, attempt);
