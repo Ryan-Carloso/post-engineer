@@ -105,7 +105,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'posts',
     actionDescription(
-      `Your published and scheduled posts, read-only. list: the posts with their status and links, each with postId, publishAt, scheduleId and media (media.uploadId is the upload publish_video (action: publish_existing) takes). get: one post by postId, with publish results, native items, metrics, live views and its media or thumbnail as an image. Change a post with schedules_write.`,
+      `Published and scheduled posts, read-only. list: status and links, each with postId, publishAt, scheduleId and media (media.uploadId is the upload publish_video (action: publish_existing) takes); with from/to, one request reads a window of at most 30 days, capped at 200 posts. get: one post by postId, with publish results, native items, metrics, live views and media or thumbnail as an image. Change a post with schedules_write.`,
       POSTS_SPECS,
     ),
     POSTS_SPECS,

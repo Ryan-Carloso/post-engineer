@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { FIRST_COMMENT_MAX_LENGTH } from './first-comment.js';
 import {
+  NativeAccountSchema,
+  PublishLinkSchema,
   PublishProviderFailureSchema,
   PublishUserNoticeSchema,
   SlotDetailSchema,
@@ -128,6 +130,8 @@ export function parseStatusPersonaId(params: URLSearchParams): PersonaParseResul
 
 export const RANGE_MAX_SPAN_DAYS = 62;
 export const RANGE_MAX_SLOTS = 1000;
+export const MACHINE_RANGE_MAX_SPAN_DAYS = 30;
+export const MACHINE_RANGE_MAX_SLOTS = 200;
 export const RANGE_STATUSES = SLOT_STATUSES;
 
 type RangeParseResult =
@@ -144,7 +148,7 @@ function parseInstant(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function parseStatusRange(params: URLSearchParams): RangeParseResult {
+export function parseStatusRange(params: URLSearchParams, maxSpanDays: number = RANGE_MAX_SPAN_DAYS): RangeParseResult {
   const from = params.get('from');
   const to = params.get('to');
   if (from === null && to === null) return { kind: 'none' };
@@ -165,8 +169,8 @@ export function parseStatusRange(params: URLSearchParams): RangeParseResult {
   if (fromDate.getTime() >= toDate.getTime()) {
     return { kind: 'error', message: 'from must be before to.' };
   }
-  if (toDate.getTime() - fromDate.getTime() > RANGE_MAX_SPAN_DAYS * 86_400_000) {
-    return { kind: 'error', message: `The range cannot exceed ${RANGE_MAX_SPAN_DAYS} days.` };
+  if (toDate.getTime() - fromDate.getTime() > maxSpanDays * 86_400_000) {
+    return { kind: 'error', message: `The range cannot exceed ${maxSpanDays} days.` };
   }
   return { kind: 'range', from: fromDate.toISOString(), to: toDate.toISOString() };
 }
@@ -190,6 +194,8 @@ const StatusSlotSchema = z.object({
   providerFailures: z.array(PublishProviderFailureSchema).optional(),
   nextRetryAt: z.string().optional(),
   retryNotice: z.string().optional(),
+  publishLinks: z.array(PublishLinkSchema).optional(),
+  nativeAccounts: z.array(NativeAccountSchema).optional(),
 });
 
 export const ListPostsResponseSchema = z.object({

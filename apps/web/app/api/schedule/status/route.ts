@@ -11,13 +11,17 @@ import { resolveSlotMediaBatch } from '@/lib/post-detail-media';
 
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import {
+  MACHINE_RANGE_MAX_SLOTS,
+  MACHINE_RANGE_MAX_SPAN_DAYS,
   parseStatusLimit,
   parseStatusPersonaId,
   parseStatusRange,
   RANGE_MAX_SLOTS,
   RANGE_STATUSES,
 } from '@/lib/contracts/schedule';
-import { mergeBySlotAt, presentPublishRows, PUBLISHING_OUTCOME_OR_FILTER } from '@/lib/publish-user-notice';
+import { mergeBySlotAt, presentPublishRow, presentPublishRows, PUBLISHING_OUTCOME_OR_FILTER } from '@/lib/publish-user-notice';
+import { resolvePublishLinks } from '@/lib/publish-links';
+import { readNativeAccountsBatch } from '@/lib/post-detail-native';
 import { postUrlFor } from '@/lib/post-url';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
@@ -101,6 +105,72 @@ async function visibleSchedules(
   return { kind: 'only', scheduleIds };
 }
 
+function machineRangeError(params: URLSearchParams, isMachine: boolean, rangeKind: string): string | null {
+  if (!isMachine || rangeKind !== 'range') return null;
+  const machineRange = parseStatusRange(params, MACHINE_RANGE_MAX_SPAN_DAYS);
+  return machineRange.kind === 'error' ? machineRange.message : null;
+}
+
+function presentRangeRows(
+  capped: { status?: unknown; publish_outcomes?: unknown }[],
+  nativeAccounts: Awaited<ReturnType<typeof readNativeAccountsBatch>>,
+): Record<string, unknown>[] {
+  return capped.map((row, index) => {
+    const accounts = nativeAccounts[index];
+    if (accounts === undefined) throw new Error('Native accounts missing for range row.');
+    return {
+      ...presentPublishRow({ ...row }),
+      publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
+      nativeAccounts: accounts,
+    };
+  });
+}
+
+async function rangeResponse(
+  supabase: SupabaseClient,
+  userId: string,
+  isMachine: boolean,
+  scheduleIds: string[] | null,
+  range: { from: string; to: string },
+): Promise<NextResponse> {
+  let rangeQuery = supabase
+    .from('scheduled_posts')
+    .select(RESULT_SELECT)
+    .eq('user_id', userId)
+    .in('status', [...RANGE_STATUSES])
+    .gte('slot_at', range.from)
+    .lt('slot_at', range.to)
+    .order('slot_at', { ascending: true })
+    .order('id', { ascending: true });
+  if (scheduleIds) rangeQuery = rangeQuery.in('schedule_id', scheduleIds);
+  const maxSlots = isMachine ? MACHINE_RANGE_MAX_SLOTS : RANGE_MAX_SLOTS;
+  const { data, error } = await rangeQuery.limit(maxSlots + 1);
+  if (error) {
+    logger.error('[api/schedule/status] range query failed', error);
+    return apiErrorResponse(500, 'Failed to load schedule status.', {
+      route: 'GET /api/schedule/status',
+      code: 'INTERNAL_ERROR',
+    });
+  }
+  const rows = data ?? [];
+  const truncated = rows.length > maxSlots;
+  const capped = rows.slice(0, maxSlots);
+  const nativeAccounts = await readNativeAccountsBatch(
+    supabase,
+    userId,
+    capped.map((row: { publish_outcomes?: unknown }) => row.publish_outcomes),
+  );
+  const presented = presentRangeRows(capped, nativeAccounts);
+  const slots = withPostUrl(
+    await withMedia(
+      presented,
+      () => (isMachine ? supabase : createSupabaseServiceClient()),
+      userId,
+    ),
+  );
+  return NextResponse.json({ success: true, slots, truncated });
+}
+
 async function getHandler(request: Request): Promise<NextResponse> {
   const params = new URL(request.url).searchParams;
   const range = parseStatusRange(params);
@@ -113,12 +183,14 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
+  const isMachine = auth.isApiKey === true || auth.isOAuth === true;
+  const machineError = machineRangeError(params, isMachine, range.kind);
+  if (machineError !== null) {
+    return apiErrorResponse(400, machineError, { route: 'GET /api/schedule/status', field: 'range' });
+  }
   const limited = await applyRateLimit(request, profileForCaller(auth, CALLER_RATE_LIMITS.scheduleStatus), auth.userId);
   if (limited) return limited;
-  const supabase =
-    auth.isApiKey === true || auth.isOAuth === true
-      ? createSupabaseServiceClient()
-      : await createSupabaseServerClient();
+  const supabase = isMachine ? createSupabaseServiceClient() : await createSupabaseServerClient();
   const userId = auth.userId;
 
   const visible = await visibleSchedules(
@@ -141,34 +213,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
 
   if (range.kind === 'range') {
-    let rangeQuery = supabase
-      .from('scheduled_posts')
-      .select(RESULT_SELECT)
-      .eq('user_id', userId)
-      .in('status', [...RANGE_STATUSES])
-      .gte('slot_at', range.from)
-      .lt('slot_at', range.to)
-      .order('slot_at', { ascending: true })
-      .order('id', { ascending: true });
-    if (scheduleIds) rangeQuery = rangeQuery.in('schedule_id', scheduleIds);
-    const { data, error } = await rangeQuery.limit(RANGE_MAX_SLOTS + 1);
-    if (error) {
-      logger.error('[api/schedule/status] range query failed', error);
-      return apiErrorResponse(500, 'Failed to load schedule status.', {
-        route: 'GET /api/schedule/status',
-        code: 'INTERNAL_ERROR',
-      });
-    }
-    const rows = data ?? [];
-    const truncated = rows.length > RANGE_MAX_SLOTS;
-    const slots = withPostUrl(
-      await withMedia(
-        presentPublishRows(rows.slice(0, RANGE_MAX_SLOTS)),
-        () => (auth.isApiKey === true || auth.isOAuth === true ? supabase : createSupabaseServiceClient()),
-        userId,
-      ),
-    );
-    return NextResponse.json({ success: true, slots, truncated });
+    return rangeResponse(supabase, userId, isMachine, scheduleIds, range);
   }
 
   const limit = parseStatusLimit(
@@ -230,7 +275,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     });
   }
   const serviceOf = () =>
-    auth.isApiKey === true || auth.isOAuth === true ? supabase : createSupabaseServiceClient();
+    isMachine ? supabase : createSupabaseServiceClient();
   const upcomingEnriched = withPostUrl(
     await withMedia(
       mergeBySlotAt(
