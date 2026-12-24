@@ -13,7 +13,7 @@ export interface PublishUserNotice {
   notice: string;
 }
 
-const TERMINAL_USER_ACTION_CODES = ['publish_unknown'] as const;
+const TERMINAL_USER_ACTION_CODES = ['publish_unknown', 'retries_exhausted'] as const;
 type TerminalUserActionCode = (typeof TERMINAL_USER_ACTION_CODES)[number];
 
 function isUserActionCode(code: string): code is PublishUserNoticeCode {
@@ -204,7 +204,8 @@ function failureNotice(provider: string, code: string, stored: string, exhausted
   return providerFailureNotice(provider, code, exhausted);
 }
 
-function presentedRequiresUser(code: string, stored: unknown): boolean {
+function presentedRequiresUser(code: string, stored: unknown, status: unknown): boolean {
+  if (status === 'failed' && (code === 'retries_exhausted' || code === 'upload_limit')) return true;
   if (code === 'publish_unknown') return true;
   if (code === 'content_rejected') return true;
   if (code === 'endpoint_unavailable') return true;
@@ -266,7 +267,7 @@ function presentedFailure(row: Record<string, unknown>, now: Date): PresentedFai
     : failureNotice(provider, code, textOf(row.notice), row.status === 'failed');
   const warning = nextRetryAt === null ? null : retryWarningNotice(nextRetryAt, now);
   const notice = scrubSecretValues(warning === null ? baseNotice : `${baseNotice} ${warning}`);
-  const requiresUser = presentedRequiresUser(code, row.requiresUser);
+  const requiresUser = presentedRequiresUser(code, row.requiresUser, row.status);
   const userNotice =
     requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
   const rawDetail = textOf(row.detail) !== '' ? textOf(row.detail) : textOf(row.error);

@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
-import { DISCORD_INVITE_URL } from '@/lib/public-links';
+import { WHATSAPP_GROUP_URL } from '@/lib/public-links';
 import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -96,6 +96,6 @@ export async function assertAccessActive(
   return apiErrorResponse(402, errorMessage(ERROR_CODES.BETA_ACCESS_REQUIRED), {
     route: options.route,
     code: ERROR_CODES.BETA_ACCESS_REQUIRED,
-    extra: { contactUrl: DISCORD_INVITE_URL, accessEndedAt: window.accessUntil },
+    extra: { contactUrl: WHATSAPP_GROUP_URL, accessEndedAt: window.accessUntil },
   });
 }

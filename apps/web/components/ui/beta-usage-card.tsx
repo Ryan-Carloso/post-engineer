@@ -15,7 +15,7 @@ export type BetaUsageState =
 export interface BetaUsageCardProps {
   state: BetaUsageState;
   whatsappUrl: string;
-  discordUrl: string;
+  whatsappGroupUrl: string;
   githubUrl: string;
 }
 
@@ -87,14 +87,14 @@ function WaitingNotice() {
   );
 }
 
-export function BetaUsageCard({ state, whatsappUrl, discordUrl, githubUrl }: BetaUsageCardProps) {
+export function BetaUsageCard({ state, whatsappUrl, whatsappGroupUrl, githubUrl }: BetaUsageCardProps) {
   return (
     <Card as="section" data-testid="beta-usage-card" padding="sm">
       {state.kind === 'admitted' && <AdmittedUsage published={state.published} limit={state.limit} resetsAt={state.resetsAt} />}
       {state.kind === 'waiting' && <WaitingNotice />}
       <CommunityLinks
         whatsappUrl={whatsappUrl}
-        discordUrl={discordUrl}
+        whatsappGroupUrl={whatsappGroupUrl}
         githubUrl={githubUrl}
         className="mt-3 border-t border-hairline pt-3"
       />

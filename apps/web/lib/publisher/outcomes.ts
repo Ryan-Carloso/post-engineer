@@ -155,12 +155,11 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   const code = outcome.code === 'upload_limit' ? 'upload_limit' : 'retries_exhausted';
   outcome.status = 'failed';
   outcome.code = code;
-  outcome.requiresUser = false;
+  outcome.requiresUser = true;
   outcome.notice = actionSentence(outcome.provider, code, code === 'upload_limit');
   outcome.retryAt = null;
   delete outcome.nextEventAt;
   delete outcome.pendingRemote;
-  delete outcome.detail;
   delete outcome.retryAfterSeconds;
 }
 
@@ -223,15 +222,13 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     if (!pendingOutcome(outcome)) continue;
     outcome.status = 'failed';
     outcome.code = 'retries_exhausted';
-    outcome.requiresUser = false;
+    outcome.requiresUser = true;
     outcome.notice = actionSentence(outcome.provider, 'retries_exhausted');
     outcome.error = scrubErrorText(message, 200);
     outcome.retryAt = null;
     delete outcome.nextEventAt;
     delete outcome.pendingRemote;
     delete outcome.uploadState;
-    delete outcome.retryAfterSeconds;
-    delete outcome.detail;
     delete outcome.retryAfterSeconds;
   }
 }

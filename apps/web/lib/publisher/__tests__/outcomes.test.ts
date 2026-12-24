@@ -108,8 +108,19 @@ describe('failOutcome', () => {
   it('a transient failure at the cap is exhausted with the attempt count in the notice', () => {
     const item = outcome({ attempts: 3 });
     failOutcome(item, 'upstream 503', 'transient', NOW);
-    expect(item).toMatchObject({ status: 'failed', code: 'retries_exhausted', requiresUser: false, retryAt: null });
+    expect(item).toMatchObject({ status: 'failed', code: 'retries_exhausted', requiresUser: true, retryAt: null });
     expect(item.notice).toBe('YouTube did not publish after 3 attempts.');
+  });
+
+  it('keeps the provider detail when retries are exhausted', () => {
+    const item = outcome({ attempts: 3 });
+    failOutcome(item, 'Bluesky video processing failed', 'transient', NOW, 'EncodingFailed: bad codec');
+    expect(item).toMatchObject({
+      status: 'failed',
+      code: 'retries_exhausted',
+      requiresUser: true,
+      detail: 'EncodingFailed: bad codec',
+    });
   });
 
   it('uses a positive Retry-After for the retry time and ignores unusable values', () => {
@@ -124,7 +135,7 @@ describe('failOutcome', () => {
 
     const spent = outcome({ attempts: 3 });
     failOutcome(spent, 'slow down', 'upload_limit', NOW, null, 180);
-    expect(spent).toMatchObject({ status: 'failed', code: 'upload_limit', requiresUser: false, retryAt: null });
+    expect(spent).toMatchObject({ status: 'failed', code: 'upload_limit', requiresUser: true, retryAt: null });
   });
 
   it('a user code fails at once with the user notice', () => {
@@ -149,7 +160,7 @@ describe('failOutcome', () => {
 
     const spent = outcome({ attempts: 3 });
     failOutcome(spent, 'uploadLimitExceeded', 'upload_limit', NOW);
-    expect(spent).toMatchObject({ status: 'failed', code: 'upload_limit', requiresUser: false, retryAt: null });
+    expect(spent).toMatchObject({ status: 'failed', code: 'upload_limit', requiresUser: true, retryAt: null });
     expect(spent.notice).toContain('upload or rate limit');
     expect(spent.notice).toContain('Automatic retries are finished');
     expect(waiting.notice).toBeNull();
@@ -423,7 +434,7 @@ describe('nextEventAt stamping for retry waits', () => {
     const pending = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z', detail: 'old detail' });
     failPendingOutcomes([pending], 'hops spent');
     expect(pending).not.toHaveProperty('nextEventAt');
-    expect(pending).not.toHaveProperty('detail');
+    expect(pending.detail).toBe('old detail');
     expect(pending.error).toBe('hops spent');
   });
 });
@@ -432,7 +443,7 @@ describe('exhaustOutcome and publishOutcome', () => {
   it('exhaust is terminal without user copy', () => {
     const item = outcome({ attempts: 3 });
     exhaustOutcome(item);
-    expect(item).toMatchObject({ status: 'failed', code: 'retries_exhausted', requiresUser: false });
+    expect(item).toMatchObject({ status: 'failed', code: 'retries_exhausted', requiresUser: true });
     expect(isTerminal(item)).toBe(true);
   });
 

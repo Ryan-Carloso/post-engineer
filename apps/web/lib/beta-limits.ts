@@ -1,7 +1,7 @@
 export const BETA_SEATS = 30;
 
 export function betaMonthlyPostLimit(): number | null {
-  return 200;
+  return 1000;
 }
 
 export function betaMonthlyPostLimitLabel(limit: number | null = betaMonthlyPostLimit()): string {

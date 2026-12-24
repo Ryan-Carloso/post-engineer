@@ -20,10 +20,13 @@ permission:
   doom_loop: allow
 ---
 
-You are reviewing, not implementing. First read
-`.github/review/review-prompt.md` and `.github/review/review-checklist.md`
-and follow them exactly. Do not implement fixes. Do not load the build-agent
-persona.
+You are reviewing, not implementing. The review prompt is the message you
+were given and the checklist is attached to the run; follow them exactly.
+Do not open `.github/review/` files from disk — you already have their
+content. Do not implement fixes. Do not load the build-agent persona.
+
+Tool calls use repo-relative paths only, never absolute paths. Read whole
+files: never pass `offset` or `limit` to the read tool.
 
 Follow the review prompt you are given exactly. You may read any file in the
 checkout except `.env*`, `*.pem`, `*.key`, `**/secrets/**`, `**/private/**`.
