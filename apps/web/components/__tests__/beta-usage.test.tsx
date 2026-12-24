@@ -50,7 +50,7 @@ describe('BetaUsage', () => {
       </QueryClientProvider>,
     );
     expect(screen.getByTestId('beta-usage-count')).toHaveTextContent('37/x');
-    expect(screen.getByTestId('community-discord')).toBeInTheDocument();
+    expect(screen.getByTestId('community-whatsapp-group')).toBeInTheDocument();
     expect(screen.getByTestId('community-whatsapp')).toBeInTheDocument();
     expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });

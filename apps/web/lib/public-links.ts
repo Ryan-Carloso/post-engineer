@@ -2,7 +2,7 @@ export const SITE_URL = 'https://post-engineer.com';
 
 export const GITHUB_URL = 'https://github.com/Ryan-Carloso/post-engineer';
 
-export const DISCORD_INVITE_URL = 'https://discord.gg/ukmCXMCDJ';
+export const WHATSAPP_GROUP_URL = 'https://chat.whatsapp.com/IyQlA8LhnQbH3Sno4NI5uG';
 
 export const WHATSAPP_NUMBER = '351962248268';
 

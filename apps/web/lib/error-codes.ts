@@ -1,4 +1,4 @@
-import { DISCORD_INVITE_URL } from '@/lib/public-links';
+import { WHATSAPP_GROUP_URL } from '@/lib/public-links';
 
 export const ERROR_CODES = {
   PERSONA_NOT_FOUND: 'PERSONA_NOT_FOUND',
@@ -127,7 +127,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PERSONA_NO_BOUND_ACCOUNTS: 'This persona has no accounts bound. Bind at least one account before scheduling.',
   SCHEDULE_OUT_OF_RANGE: 'Publishing must be scheduled between {minHours} hours and {maxDays} days from now.',
   VALIDATION_FAILED: 'Request validation failed.',
-  BETA_ACCESS_REQUIRED: `This account has no active access window, so it cannot publish yet. Request access on the Discord: ${DISCORD_INVITE_URL}`,
+  BETA_ACCESS_REQUIRED: `This account has no active access window, so it cannot publish yet. Request access in the WhatsApp group: ${WHATSAPP_GROUP_URL}`,
   MONTHLY_POST_LIMIT_REACHED: 'This account published its {limit} beta posts for this month. Publishing reopens on the first day of next month (UTC).',
   SLOT_EXPIRED: 'The scheduled time for this post has passed. Move it to a new time.',
   SLOT_NOT_RETRYABLE: 'Only a failed or partly failed post can be retried.',

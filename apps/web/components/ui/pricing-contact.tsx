@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
-import { DISCORD_INVITE_URL, GITHUB_URL, whatsappUrl } from '@/lib/public-links';
+import { WHATSAPP_GROUP_URL, GITHUB_URL, whatsappUrl } from '@/lib/public-links';
 
 export const SUPPORT_EMAIL = 'madebyryandev@gmail.com';
 
@@ -31,13 +31,13 @@ export function PricingContactCard(): ReactNode {
             {t('landing.pricingWhatsappCta')} ↗
           </a>
           <a
-            href={DISCORD_INVITE_URL}
+            href={WHATSAPP_GROUP_URL}
             target="_blank"
             rel="noreferrer"
-            data-testid="pricing-discord-cta"
+            data-testid="pricing-whatsapp-group-cta"
             className="inline-flex items-center justify-center rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white hover:bg-brand-hover"
           >
-            {t('landing.pricingDiscordCta')} ↗
+            {t('landing.pricingWhatsappGroupCta')} ↗
           </a>
           <a
             href={`mailto:${SUPPORT_EMAIL}`}

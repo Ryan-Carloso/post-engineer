@@ -20,14 +20,14 @@ vi.mock('@/lib/i18n/provider', () => ({
 
 import { BetaUsageCard, type BetaUsageState } from '../beta-usage-card';
 
-const DISCORD = 'https://discord.gg/test';
+const WHATSAPP_GROUP = 'https://chat.whatsapp.com/test';
 const GITHUB = 'https://github.com/test/test';
 const WHATSAPP = 'https://wa.me/000';
 const RESET = new Date('2026-12-01T00:00:00.000Z');
 
 function renderCard(state: BetaUsageState, locale: 'en' | 'pt' = 'en') {
   localeRef.current = locale;
-  return render(<BetaUsageCard state={state} whatsappUrl={WHATSAPP} discordUrl={DISCORD} githubUrl={GITHUB} />);
+  return render(<BetaUsageCard state={state} whatsappUrl={WHATSAPP} whatsappGroupUrl={WHATSAPP_GROUP} githubUrl={GITHUB} />);
 }
 
 describe('BetaUsageCard', () => {
@@ -87,20 +87,20 @@ describe('BetaUsageCard', () => {
     expect(screen.getByTestId('beta-usage-count')).toHaveTextContent('37/x');
     expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('37 of x posts this month');
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(screen.getByTestId('community-discord')).toBeInTheDocument();
+    expect(screen.getByTestId('community-whatsapp-group')).toBeInTheDocument();
     expect(screen.getByTestId('community-whatsapp')).toBeInTheDocument();
     expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });
 
 
-  it('sends questions to WhatsApp or Discord and asks for a GitHub star, each in a new tab', () => {
+  it('sends questions to WhatsApp or the WhatsApp group and asks for a GitHub star, each in a new tab', () => {
     renderCard({ kind: 'admitted', published: 0, limit: 200, resetsAt: RESET }, 'pt');
     expect(screen.getByTestId('community-links')).toHaveTextContent('Dúvidas? Fale com a gente');
     expect(screen.getByTestId('community-whatsapp')).toHaveAttribute('href', WHATSAPP);
-    expect(screen.getByTestId('community-discord')).toHaveAttribute('href', DISCORD);
+    expect(screen.getByTestId('community-whatsapp-group')).toHaveAttribute('href', WHATSAPP_GROUP);
     expect(screen.getByTestId('community-github-star')).toHaveAttribute('href', GITHUB);
     expect(screen.getByTestId('community-github-star')).toHaveTextContent('Dar estrela no GitHub');
-    for (const id of ['community-whatsapp', 'community-discord', 'community-github-star']) {
+    for (const id of ['community-whatsapp', 'community-whatsapp-group', 'community-github-star']) {
       expect(screen.getByTestId(id)).toHaveAttribute('target', '_blank');
       expect(screen.getByTestId(id)).toHaveAttribute('rel', 'noreferrer');
     }

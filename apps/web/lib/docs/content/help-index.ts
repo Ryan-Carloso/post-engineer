@@ -15,8 +15,8 @@ export const helpIndex: DocPage = {
     {
       kind: 'paragraph',
       text: {
-        pt: `Estes guias explicam como usar o Post Engineer: criar sua persona, enviar sua mídia e ligar suas contas para publicar. O beta é grátis: as ${BETA_SEATS} primeiras contas entram no cadastro, com até ${betaMonthlyPostLimitLabel()} posts por mês; depois disso, peça uma vaga no Discord.`,
-        en: `These guides explain how to use Post Engineer: create your persona, upload your media and connect your accounts to publish. The beta is free: the first ${BETA_SEATS} accounts get in at signup, with up to ${betaMonthlyPostLimitLabel()} posts per month; after that, ask for a seat on Discord.`,
+        pt: `Estes guias explicam como usar o Post Engineer: criar sua persona, enviar sua mídia e ligar suas contas para publicar. O beta é grátis: as ${BETA_SEATS} primeiras contas entram no cadastro, com até ${betaMonthlyPostLimitLabel()} posts por mês; depois disso, peça uma vaga no grupo WhatsApp.`,
+        en: `These guides explain how to use Post Engineer: create your persona, upload your media and connect your accounts to publish. The beta is free: the first ${BETA_SEATS} accounts get in at signup, with up to ${betaMonthlyPostLimitLabel()} posts per month; after that, ask for a seat in the WhatsApp group.`,
       },
     },
     {
