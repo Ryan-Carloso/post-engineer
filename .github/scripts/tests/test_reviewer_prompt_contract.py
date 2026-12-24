@@ -39,4 +39,21 @@ def test_prompt_requires_relative_single_argument_reads():
 def test_chunk_retry_reinforces_the_tool_call_contract():
     text = CHUNKED.read_text()
     assert "Do not open .github/review/" in text
-    assert "repo-relative paths only" in text
+    assert "no tools are available on this retry" in text
+    assert "do not attempt any tool call" in text
+
+
+def test_retry_agent_has_no_tools_to_poison():
+    text = (ROOT / ".opencode" / "agent" / "reviewer-notools.md").read_text()
+    frontmatter = text.split("---", 2)[1]
+    assert "mode: primary" in frontmatter
+    for tool in ("read", "grep", "glob", "edit", "bash", "task"):
+        assert f"  {tool}: deny" in frontmatter
+    assert "Do not call any tool" in text
+    assert "attached" in text
+
+
+def test_chunk_retry_uses_the_no_tools_agent():
+    text = CHUNKED.read_text()
+    assert "reviewer-notools" in text
+    assert "no tools are available on this retry" in text

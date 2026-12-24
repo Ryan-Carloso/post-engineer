@@ -41,25 +41,49 @@ export function publishTrackingContext(slot: PublishSlot): Record<string, unknow
 }
 
 export function providerFailedProperties(slot: PublishSlot, failure: ProviderFailure): Record<string, unknown> {
+  const provider = failure.provider === '' ? 'unknown' : failure.provider;
+  const statusCode = failure.status;
+  const reason = failure.code !== '' ? failure.code : 'Error';
+  const terminal = failure.terminal;
+  const attempts = failure.attempts;
   const properties: Record<string, unknown> = {
     ...publishTrackingContext(slot),
-    provider: failure.provider === '' ? 'unknown' : failure.provider,
-    status_code: failure.status,
-    reason: failure.code !== undefined && failure.code !== '' ? failure.code : 'Error',
+    provider,
+    status_code: statusCode,
+    reason,
+    terminal,
+    attempts,
   };
-  if (failure.code !== undefined && failure.code !== '') properties.error_code = failure.code;
+  if (failure.code !== '') properties.error_code = failure.code;
   return properties;
 }
 
+interface ClassifiedOutcome {
+  status: string;
+  code: string | null;
+  provider: string;
+}
+
+function classifiedCode(outcome: ClassifiedOutcome): string {
+  return outcome.code === null || outcome.code === '' ? 'transient' : outcome.code;
+}
+
+function classifiedProvider(outcome: ClassifiedOutcome): string {
+  return outcome.provider === '' ? 'unknown' : outcome.provider;
+}
+
 export function classifiedFailureFields(
-  outcomes: readonly { status: string; code: string | null; provider: string }[],
+  outcomes: readonly ClassifiedOutcome[],
+  retryable = false,
 ): Record<string, unknown> {
-  const first = outcomes.find((outcome) => outcome.status === 'failed' || outcome.status === 'retrying');
+  const preferred = retryable ? 'retrying' : 'failed';
+  const first =
+    outcomes.find((outcome) => outcome.status === preferred) ??
+    outcomes.find((outcome) => outcome.status === 'failed' || outcome.status === 'retrying');
   if (first === undefined) return {};
-  return {
-    error_code: first.code === null || first.code === '' ? 'transient' : first.code,
-    failed_provider: first.provider === '' ? 'unknown' : first.provider,
-  };
+  const errorCode = classifiedCode(first);
+  const failedProvider = classifiedProvider(first);
+  return { error_code: errorCode, failed_provider: failedProvider };
 }
 
 export function publishFailedProperties(
@@ -78,12 +102,34 @@ export function partialFailureProperties(
   slot: PublishSlot,
   failedProviders: string[],
   publishedProviders: string[],
+  outcomes: readonly ClassifiedOutcome[],
 ): Record<string, unknown> {
   const why = failedProviders.join(',') || 'partial_failure';
-  return {
+  const reason = nonEmptyErrorReason(why, 'partial_failure', 200);
+  const failed = outcomes.filter(
+    (outcome) =>
+      (outcome.status === 'failed' || outcome.status === 'retrying') && failedProviders.includes(outcome.provider),
+  );
+  const failedProviderErrors = [
+    ...new Set(failed.map((outcome) => `${classifiedProvider(outcome)}:${classifiedCode(outcome)}`)),
+  ];
+  const properties: Record<string, unknown> = {
     ...publishTrackingContext(slot),
     failed_providers: failedProviders,
     published_providers: publishedProviders,
-    reason: nonEmptyErrorReason(why, 'partial_failure', 200),
+    reason,
+    failed_provider_errors: failedProviderErrors,
   };
+  const first = failed[0];
+  if (first !== undefined) {
+    properties.error_code = classifiedCode(first);
+    properties.failed_provider = classifiedProvider(first);
+  } else if (failedProviders.length > 0) {
+    properties.error_code = 'transient';
+    properties.failed_provider = failedProviders[0] === '' ? 'unknown' : failedProviders[0];
+    properties.failed_provider_errors = failedProviders.map(
+      (provider) => `${provider === '' ? 'unknown' : provider}:transient`,
+    );
+  }
+  return properties;
 }

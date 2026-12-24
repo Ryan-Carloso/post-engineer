@@ -249,7 +249,10 @@ def test_chunked_script_retries_failed_chunk_once_with_tighter_budget(tmp_path):
     assert (work / "review.md").read_text().rstrip().endswith("Verdict: APPROVE")
     captured = capture.read_text()
     assert "Retry: the previous attempt produced no Verdict line." in captured
-    assert "at most 3 tool calls" in captured
+    assert "at most 0 tool calls" in captured
+    assert "no tools are available on this retry" in captured
+    assert captured.count("--agent reviewer-notools") == 3
+    assert captured.count("--agent reviewer ") == 3
 
 
 def test_merge_conflicting_verdicts_request_changes_wins():

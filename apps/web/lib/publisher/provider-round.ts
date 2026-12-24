@@ -9,7 +9,7 @@ import { alarmDue, applyNativeUpload, nativePlanOf, slotAtOf, type NativePlan } 
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { isScheduledNative } from '@/lib/publisher/native-events';
 import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
-import { blankOutcome, continueOutcome, exhaustOutcome, failOutcome, indexOutcomes, isDue, isTerminal, leaseIso, outcomeKey, priorAttempts, processingOutcome, publishOutcome, uploadPendingOutcome, upsertOutcome } from '@/lib/publisher/outcomes';
+import { blankOutcome, continueOutcome, exhaustOutcome, failOutcome, indexOutcomes, isDue, isTerminal, leaseIso, outcomeKey, priorAttempts, processingOutcome, providerFailureState, publishOutcome, uploadPendingOutcome, upsertOutcome } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, publishMediaChoice, type ProviderPlan } from '@/lib/publisher/plan';
 import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { mastodonIdempotencyKey } from '@/lib/mastodon';
@@ -376,7 +376,7 @@ async function noteCallFailure(
   }
   const message = errorMessageOf(error);
   for (const outcome of started) failOutcome(outcome, message, null, round.clock());
-  round.result.providerFailures.push({ provider, status: null, message: '', code: started[0]?.code ?? 'transient' });
+  round.result.providerFailures.push({ provider, status: null, message: '', code: started[0]?.code ?? 'transient', ...providerFailureState(started) });
   round.noteError(message);
   logger.error('[publisher] publish call threw', error, { slotId: round.slot.id, provider });
   await round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
@@ -465,7 +465,7 @@ function noteSettledFailures(round: ProviderRound, provider: string, started: Ac
     if (code === null || code === '' || PARKED_CODES.has(code)) continue;
     const message = outcome.error;
     if (message === null || message === '') continue;
-    round.result.providerFailures.push({ provider, status: null, message: '', code });
+    round.result.providerFailures.push({ provider, status: null, message: '', code, ...providerFailureState([outcome]) });
   }
 }
 

@@ -25,7 +25,7 @@ echo "Reviewing $count chunk(s) in parallel with $model (timeout $limit each)."
 pids=()
 
 run_chunk() {
-  local i="$1" tag="$2" extra="$3" lim="$4" budget="$5"
+  local i="$1" tag="$2" extra="$3" lim="$4" budget="$5" agent="$6"
   {
     cat "$prompt_file"
     echo
@@ -51,7 +51,7 @@ run_chunk() {
     XDG_CACHE_HOME="$work_root/opencode-chunk-$i$tag/cache" \
     XDG_STATE_HOME="$work_root/opencode-chunk-$i$tag/state" \
     timeout "$lim" opencode run \
-      --agent reviewer \
+      --agent "$agent" \
       --model "$model" \
       --file "chunk-$i.diff" \
       --file "$context_file" \
@@ -85,7 +85,7 @@ collect_chunk() {
 }
 
 for i in $(seq 0 $((count - 1))); do
-  run_chunk "$i" "" "" "$limit" "8"
+  run_chunk "$i" "" "" "$limit" "8" "reviewer"
 done
 
 failed=0
@@ -101,7 +101,7 @@ if [ "${#retry_chunks[@]}" -gt 0 ]; then
   echo "Retrying ${#retry_chunks[@]} chunk(s) once with a tighter budget." >&2
   pids=()
   for i in "${retry_chunks[@]}"; do
-    run_chunk "$i" "-retry" "Retry: the previous attempt produced no Verdict line. Do not open .github/review/ files; the prompt is this message and the checklist is attached. Tool calls use repo-relative paths only, never absolute paths, and read whole files with no offset or limit. Write only the findings (if any) and the Verdict line." "15m" "3"
+    run_chunk "$i" "-retry" "Retry: the previous attempt produced no Verdict line. Do not open .github/review/ files; the prompt is this message and the checklist is attached. This retry overrides every tool instruction above: no tools are available on this retry, so do not attempt any tool call. Review only the attached chunk diff, context and checklist, quote diff lines verbatim, and write only the findings (if any) and the Verdict line." "15m" "0" "reviewer-notools"
   done
   retry_index=0
   for i in "${retry_chunks[@]}"; do
