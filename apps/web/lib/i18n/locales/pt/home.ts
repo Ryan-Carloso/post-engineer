@@ -72,7 +72,7 @@ export const landing = {
   faqFanvueQ: 'Dá para publicar no Fanvue?',
   faqFanvueA: 'Sim. Hoje o post vai para os assinantes do personagem; escolher outro público ainda não está disponível.',
   faqBetaQ: 'Como funciona o beta?',
-  faqBetaA: `As ${BETA_SEATS} primeiras contas entram de graça e publicam até ${betaMonthlyPostLimitLabel()} posts por mês. Quando as vagas acabarem, entre no Discord para a próxima.`,
+  faqBetaA: `As ${BETA_SEATS} primeiras contas entram de graça e publicam até ${betaMonthlyPostLimitLabel()} posts por mês. Quando as vagas acabarem, entre no grupo WhatsApp para a próxima.`,
   faqPlatformsQ: 'Quais plataformas são suportadas?',
   faqPlatformsA: 'YouTube, LinkedIn, Bluesky, Pinterest, Telegram, 3Speak, Rumble, Ghost, WordPress, Blogger, Hashnode e Fanvue conectam hoje. Instagram, Threads e Páginas do Facebook ainda não são self-serve: a Meta não nos aprovou para produção, então chame no WhatsApp que habilitamos manualmente.',
   faqOpenSourceQ: 'É open source?',

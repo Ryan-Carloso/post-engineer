@@ -7,10 +7,10 @@ export const accessStrings = {
     usageLimitReached: 'Monthly limit reached. Publishing reopens on {date}.',
     usageProgressLabel: 'Posts published this month',
     betaFullBadge: 'Beta full',
-    betaFullText: `All ${BETA_SEATS} beta seats are taken. Join the Discord to get the next free seat.`,
+    betaFullText: `All ${BETA_SEATS} beta seats are taken. Join the WhatsApp group to get the next free seat.`,
     communityQuestions: 'Questions? Talk to us',
     communityWhatsapp: 'WhatsApp',
-    communityDiscord: 'Discord',
+    communityWhatsappGroup: 'WhatsApp group',
     communityStar: 'Star on GitHub',
   },
 };

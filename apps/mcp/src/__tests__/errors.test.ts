@@ -112,17 +112,17 @@ describe('BETA_ACCESS_REQUIRED responses', () => {
   }
 
   it('names the contact link the API returns', async () => {
-    const error = await apiErrorFromResponse(betaResponse({ contactUrl: 'https://discord.gg/test' }), 'publish existing media');
+    const error = await apiErrorFromResponse(betaResponse({ contactUrl: 'https://chat.whatsapp.com/test' }), 'publish existing media');
     expect(error.code).toBe('BETA_ACCESS_REQUIRED');
     expect(error.status).toBe(402);
     expect(error.message).toBe(
-      'Failed to publish existing media: 402 [code=BETA_ACCESS_REQUIRED] This account has no active access window: scheduling and publishing are blocked, reading your data still works. Request access on the Post Engineer Discord: https://discord.gg/test',
+      'Failed to publish existing media: 402 [code=BETA_ACCESS_REQUIRED] This account has no active access window: scheduling and publishing are blocked, reading your data still works. Request access in the Post Engineer WhatsApp group: https://chat.whatsapp.com/test',
     );
   });
 
   it('drops a contact link that is not https', async () => {
     const error = await apiErrorFromResponse(betaResponse({ contactUrl: 'javascript:alert(1)' }), 'publish existing media');
-    expect(error.message).toContain('Request access on the Post Engineer Discord.');
+    expect(error.message).toContain('Request access in the Post Engineer WhatsApp group.');
     expect(error.message).not.toContain('javascript');
   });
 

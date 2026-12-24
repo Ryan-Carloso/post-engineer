@@ -12,7 +12,7 @@ import { assertAccessActive, assertMonthlyPostLimit } from '../access';
 import { logger } from '@/lib/logger';
 
 const NOW = new Date('2026-11-20T12:00:00.000Z');
-const DISCORD = 'https://discord.gg/ukmCXMCDJ';
+const WHATSAPP_GROUP = 'https://chat.whatsapp.com/IyQlA8LhnQbH3Sno4NI5uG';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface FakeOptions {
@@ -110,7 +110,7 @@ describe('assertAccessActive', () => {
     );
   });
 
-  it('answers 402 BETA_ACCESS_REQUIRED with the Discord link for an account with no active access window', async () => {
+  it('answers 402 BETA_ACCESS_REQUIRED with the WhatsApp group link for an account with no active access window', async () => {
     const fake = fakeClient({ accessUntil: '2026-11-20T12:00:00.000Z' });
     const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
     expect(result?.status).toBe(402);
@@ -118,10 +118,10 @@ describe('assertAccessActive', () => {
     expect(body).toMatchObject({
       success: false,
       code: 'BETA_ACCESS_REQUIRED',
-      contactUrl: DISCORD,
+      contactUrl: WHATSAPP_GROUP,
       accessEndedAt: '2026-11-20T12:00:00.000Z',
     });
-    expect(String(body.error)).toContain(DISCORD);
+    expect(String(body.error)).toContain(WHATSAPP_GROUP);
   });
 
   it('blocks with a 500 when the profile cannot be created', async () => {
