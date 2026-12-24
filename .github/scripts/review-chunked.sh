@@ -101,7 +101,7 @@ if [ "${#retry_chunks[@]}" -gt 0 ]; then
   echo "Retrying ${#retry_chunks[@]} chunk(s) once with a tighter budget." >&2
   pids=()
   for i in "${retry_chunks[@]}"; do
-    run_chunk "$i" "-retry" "Retry: the previous attempt produced no Verdict line. Write only the findings (if any) and the Verdict line." "15m" "3"
+    run_chunk "$i" "-retry" "Retry: the previous attempt produced no Verdict line. Do not open .github/review/ files; the prompt is this message and the checklist is attached. Tool calls use repo-relative paths only, never absolute paths, and read whole files with no offset or limit. Write only the findings (if any) and the Verdict line." "15m" "3"
   done
   retry_index=0
   for i in "${retry_chunks[@]}"; do
