@@ -240,7 +240,7 @@ async function keepForRetry(
     publishFailedProperties(slot, result.failureReason, {
       retryable: true,
       attempts: result.maxAttempts,
-      ...classifiedFailureFields(result.outcomes),
+      ...classifiedFailureFields(result.outcomes, true),
     }),
   );
 }
@@ -288,7 +288,7 @@ async function finishPublished(
   if (result.failedProviders.length > 0) {
     deps.track(
       'video_publish_partial_failure',
-      partialFailureProperties(slot, result.failedProviders, result.publishedProviders),
+      partialFailureProperties(slot, result.failedProviders, result.publishedProviders, result.outcomes),
     );
     if (result.nonUserFailedProviders.length > 0) {
       await runAfterResponse('discord partial', () => deps.discord(partialPublishMessage(slot.id, result.nonUserFailedProviders)));
@@ -316,7 +316,7 @@ async function continueSlot(
     publishFailedProperties(slot, result.failureReason, {
       retryable: true,
       attempts: result.maxAttempts,
-      ...classifiedFailureFields(result.outcomes),
+      ...classifiedFailureFields(result.outcomes, true),
     }),
   );
 }
@@ -414,7 +414,7 @@ async function publishResolvedSlot(
     publishFailedProperties(slot, result.failureReason, {
       retryable: false,
       attempts: result.maxAttempts,
-      ...classifiedFailureFields(result.outcomes),
+      ...classifiedFailureFields(result.outcomes, false),
     }),
   );
   await runAfterResponse('discord failed', () => deps.discord(slotFailedMessage(personaName, title, reason)));

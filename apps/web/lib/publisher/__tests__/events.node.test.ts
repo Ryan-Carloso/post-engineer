@@ -73,14 +73,30 @@ describe('publish event properties', () => {
       status: 401,
       message: 'denied by upstream',
       code: 'token_expired',
+      terminal: true,
+      attempts: 3,
     });
-    expect(properties).toMatchObject({ provider: 'youtube', status_code: 401, reason: 'token_expired', error_code: 'token_expired' });
+    expect(properties).toMatchObject({
+      provider: 'youtube',
+      status_code: 401,
+      reason: 'token_expired',
+      error_code: 'token_expired',
+      terminal: true,
+      attempts: 3,
+    });
     expect(JSON.stringify(properties)).not.toContain('denied');
-    const uncoded = providerFailedProperties(makeSlot(), { provider: 'youtube', status: 503, message: 'upstream body', code: '' });
-    expect(uncoded).toMatchObject({ provider: 'youtube', status_code: 503, reason: 'Error' });
+    const uncoded = providerFailedProperties(makeSlot(), {
+      provider: 'youtube',
+      status: 503,
+      message: 'upstream body',
+      code: '',
+      terminal: false,
+      attempts: 1,
+    });
+    expect(uncoded).toMatchObject({ provider: 'youtube', status_code: 503, reason: 'Error', terminal: false, attempts: 1 });
     expect(JSON.stringify(uncoded)).not.toContain('upstream body');
-    const empty = providerFailedProperties(makeSlot(), { provider: '', status: null, message: '', code: '' });
-    expect(empty).toMatchObject({ provider: 'unknown', status_code: null, reason: 'Error' });
+    const empty = providerFailedProperties(makeSlot(), { provider: '', status: null, message: '', code: '', terminal: false, attempts: 0 });
+    expect(empty).toMatchObject({ provider: 'unknown', status_code: null, reason: 'Error', terminal: false, attempts: 0 });
   });
 
   it('sends only the classified code and provider, never the provider text, and treats a missing code as transient', () => {
@@ -98,6 +114,26 @@ describe('publish event properties', () => {
     });
   });
 
+  it('a retryable event classifies the retrying outcome, never a carried terminal failure', () => {
+    const outcomes = [
+      { status: 'failed', code: 'upload_limit', provider: 'youtube' },
+      { status: 'retrying', code: 'transient', provider: 'instagram' },
+      { status: 'retrying', code: 'provider_unavailable', provider: 'threads' },
+    ];
+    expect(classifiedFailureFields(outcomes, true)).toEqual({
+      error_code: 'transient',
+      failed_provider: 'instagram',
+    });
+    expect(classifiedFailureFields(outcomes, false)).toEqual({
+      error_code: 'upload_limit',
+      failed_provider: 'youtube',
+    });
+    expect(classifiedFailureFields([{ status: 'failed', code: 'upload_limit', provider: 'youtube' }], true)).toEqual({
+      error_code: 'upload_limit',
+      failed_provider: 'youtube',
+    });
+  });
+
   it('a publish failure keeps its extra fields and falls back to Error', () => {
     expect(publishFailedProperties(makeSlot(), '', { retryable: true, attempts: 2 })).toMatchObject({
       reason: 'Error',
@@ -106,13 +142,34 @@ describe('publish event properties', () => {
     });
   });
 
-  it('a partial failure names the failed providers, never the provider text', () => {
-    expect(partialFailureProperties(makeSlot(), ['youtube'], ['bluesky'])).toMatchObject({
+  it('a partial failure names the failed providers and their classified codes, never the provider text', () => {
+    const carried = [
+      { status: 'failed', code: 'upload_limit', provider: 'youtube' },
+      { status: 'published', code: null, provider: 'bluesky' },
+    ];
+    expect(partialFailureProperties(makeSlot(), ['youtube'], ['bluesky'], carried)).toMatchObject({
       failed_providers: ['youtube'],
       published_providers: ['bluesky'],
       reason: 'youtube',
+      error_code: 'upload_limit',
+      failed_provider: 'youtube',
+      failed_provider_errors: ['youtube:upload_limit'],
     });
-    expect(partialFailureProperties(makeSlot(), ['youtube', 'rumble'], []).reason).toBe('youtube,rumble');
-    expect(partialFailureProperties(makeSlot(), [], []).reason).toBe('partial_failure');
+    const several = partialFailureProperties(makeSlot(), ['youtube', 'rumble'], [], [
+      { status: 'failed', code: 'upload_limit', provider: 'youtube' },
+      { status: 'failed', code: null, provider: 'rumble' },
+      { status: 'failed', code: 'token_expired', provider: 'youtube' },
+    ]);
+    expect(several.reason).toBe('youtube,rumble');
+    expect(several.error_code).toBe('upload_limit');
+    expect(several.failed_provider_errors).toEqual([
+      'youtube:upload_limit',
+      'rumble:transient',
+      'youtube:token_expired',
+    ]);
+    const empty = partialFailureProperties(makeSlot(), [], [], []);
+    expect(empty.reason).toBe('partial_failure');
+    expect(empty).not.toHaveProperty('error_code');
+    expect(empty.failed_provider_errors).toEqual([]);
   });
 });

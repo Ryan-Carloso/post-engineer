@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger';
 import type { PublishContentRejected } from '@/lib/upload/publish-content';
-import { failOutcome } from '@/lib/publisher/outcomes';
+import { failOutcome, providerFailureState } from '@/lib/publisher/outcomes';
 import { diagnosticOf } from '@/lib/publisher/scrub-error';
 import type { AccountOutcome } from '@/lib/publisher/types';
 import type { ProviderRound } from '@/lib/publisher/provider-round';
@@ -34,7 +34,7 @@ export function notePublishRejection(
   for (const outcome of started) {
     failOutcome(outcome, publishResult.error, publishResult.errorCode, now, detail, retryAfterSeconds);
   }
-  round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode });
+  round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode, ...providerFailureState(started) });
   round.noteError(publishResult.error);
   logger.warn('[publisher] provider publish rejected', {
     slotId: round.slot.id,
