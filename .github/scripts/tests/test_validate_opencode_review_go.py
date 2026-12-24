@@ -27,7 +27,7 @@ def test_the_committed_workflow_passes():
     [
         ('echo "::add-mask::${OPENCODE_GO_API_KEY}"', "true", "masks every provider secret in logs"),
         ('echo "::add-mask::${OPENCODE_ZEN_API_KEY}"', "true", "masks every provider secret in logs"),
-        ('key_var = "OPENCODE_GO_API_KEY"', 'key_var = "OPENROUTER_API_KEY"', "providers map to their own key variable"),
+        ('"https://opencode.ai/zen/go/v1", "OPENCODE_GO_API_KEY"', '"https://opencode.ai/zen/go/v1", "OPENROUTER_API_KEY"', "providers map to their own key variable"),
         ('"OPENCODE_GO_API_KEY"):', '):', "scrubs every provider secret from review.md"),
         ("REVIEW_PRIMARY_MODEL: opencode-go/beam-contributor", "REVIEW_PRIMARY_MODEL: modal/qwen4-35b", "the primary model gets a bounded head start"),
         ('export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"', "true", "opencode go primary gets the head start only with its own key"),

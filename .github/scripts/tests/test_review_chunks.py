@@ -292,6 +292,47 @@ def test_chunked_script_single_chunk_writes_review_and_winner(tmp_path):
     assert (work / "attempt-winner.txt").read_text().strip() == "model"
 
 
+def test_chunked_script_second_tool_free_retry_recovers_empty_output(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    root = Path(__file__).resolve().parents[3]
+    work = tmp_path / "work"
+    (work / ".github/scripts").mkdir(parents=True)
+    shutil.copy(root / ".github/scripts/review-chunked.sh", work / ".github/scripts/")
+    shutil.copy(root / ".github/scripts/review-chunks.py", work / ".github/scripts/")
+    (work / "pr.diff").write_text(file_diff("small.ts", 200))
+    (work / "prompt.md").write_text("review")
+    (work / "context.md").write_text("context")
+    (work / "checklist.md").write_text("checklist")
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    state = tmp_path / "state"
+    state.mkdir()
+    capture = tmp_path / "capture.txt"
+    (stub / "opencode").write_text(
+        "#!/usr/bin/env bash\n"
+        "printf '%s\\n' \"$*\" >> \"$STUB_CAPTURE\"\n"
+        "count=$(cat \"$STUB_STATE/count\" 2>/dev/null || echo 0)\n"
+        "count=$((count + 1)); echo \"$count\" > \"$STUB_STATE/count\"\n"
+        "if [ \"$count\" -lt 3 ]; then exit 0; fi\n"
+        "echo 'No material findings.'; echo; echo 'Verdict: APPROVE'\n"
+    )
+    (stub / "opencode").chmod(0o755)
+    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}", STUB_CAPTURE=str(capture), STUB_STATE=str(state))
+    result = subprocess.run(
+        ["bash", ".github/scripts/review-chunked.sh", "model", "title",
+         "prompt.md", "pr.diff", "context.md", "checklist.md"],
+        cwd=work, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Verdict: APPROVE" in (work / "review.md").read_text()
+    captured = capture.read_text()
+    assert captured.count("--agent reviewer-notools") == 2
+    assert "returned empty output" in captured
+
+
 def test_chunked_script_empty_diff_approves_without_model(tmp_path):
     import os
     import shutil

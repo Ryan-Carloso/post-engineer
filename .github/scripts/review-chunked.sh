@@ -24,10 +24,13 @@ echo "Reviewing $count chunk(s) in parallel with $model (timeout $limit each)."
 
 pids=()
 
+notools_prompt="$(dirname "$prompt_file")/review-prompt-notools.md"
+[ -f "$notools_prompt" ] || notools_prompt="$prompt_file"
+
 run_chunk() {
-  local i="$1" tag="$2" extra="$3" lim="$4" budget="$5" agent="$6"
+  local i="$1" tag="$2" extra="$3" lim="$4" budget="$5" agent="$6" prompt="${7:-$prompt_file}"
   {
-    cat "$prompt_file"
+    cat "$prompt"
     echo
     echo "This is chunk $((i + 1)) of $count of a large diff, split by file."
     echo "Review only the files in the attached chunk diff; the other chunks"
@@ -97,21 +100,30 @@ for i in $(seq 0 $((count - 1))); do
   fi
 done
 
-if [ "${#retry_chunks[@]}" -gt 0 ]; then
-  echo "Retrying ${#retry_chunks[@]} chunk(s) once with a tighter budget." >&2
+for attempt in 1 2; do
+  [ "${#retry_chunks[@]}" -gt 0 ] || break
+  echo "Retrying ${#retry_chunks[@]} chunk(s) tool-free (attempt $attempt) with a tighter budget." >&2
+  if [ "$attempt" -eq 1 ]; then
+    extra="Retry: the previous attempt produced no Verdict line. Do not open .github/review/ files; the prompt is this message and the checklist is attached. This retry overrides every tool instruction above: no tools are available on this retry, so do not attempt any tool call. Review only the attached chunk diff, context and checklist, quote diff lines verbatim, and write only the findings (if any) and the Verdict line."
+  else
+    extra="Second retry: the previous tool-free attempt returned empty output with no Verdict line. Do not open .github/review/ files; no tools are available on this retry, so do not attempt any tool call. Write the review as plain text now, from the attached chunk diff, context and checklist only: findings first (if any), quote diff lines verbatim, and always end with exactly one Verdict line."
+  fi
   pids=()
   for i in "${retry_chunks[@]}"; do
-    run_chunk "$i" "-retry" "Retry: the previous attempt produced no Verdict line. Do not open .github/review/ files; the prompt is this message and the checklist is attached. This retry overrides every tool instruction above: no tools are available on this retry, so do not attempt any tool call. Review only the attached chunk diff, context and checklist, quote diff lines verbatim, and write only the findings (if any) and the Verdict line." "15m" "0" "reviewer-notools"
+    run_chunk "$i" "-retry$attempt" "$extra" "15m" "0" "reviewer-notools" "$notools_prompt"
   done
+  still_failed=()
   retry_index=0
   for i in "${retry_chunks[@]}"; do
     wait "${pids[$retry_index]}" || true
     retry_index=$((retry_index + 1))
     if ! collect_chunk "$i"; then
-      failed=1
+      still_failed+=("$i")
     fi
   done
-fi
+  retry_chunks=("${still_failed[@]+"${still_failed[@]}"}")
+done
+[ "${#retry_chunks[@]}" -eq 0 ] || failed=1
 
 if [ "$failed" -ne 0 ]; then
   echo "Chunked review failed; no partial verdict will be posted." >&2
