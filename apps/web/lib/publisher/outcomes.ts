@@ -34,6 +34,12 @@ export function outcomeKey(provider: string, accountId: string, video: string): 
   return `${provider}\u0000${accountId}\u0000${video}`;
 }
 
+export function providerFailureState(outcomes: readonly AccountOutcome[]): { terminal: boolean; attempts: number } {
+  const terminal = outcomes.length > 0 && outcomes.every((outcome) => outcome.status === 'failed');
+  const attempts = outcomes.reduce((max, outcome) => Math.max(max, attemptsOf(outcome)), 0);
+  return { terminal, attempts };
+}
+
 export function leaseIso(now: Date, leaseSeconds: number): string {
   return new Date(now.getTime() + leaseSeconds * 1000).toISOString();
 }
