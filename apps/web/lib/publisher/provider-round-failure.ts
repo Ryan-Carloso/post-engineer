@@ -38,7 +38,14 @@ export function notePublishRejection(
   for (const outcome of started) {
     failOutcome(outcome, publishResult.error, publishResult.errorCode, now, detail, retryAfterSeconds, remoteTerminal);
   }
-  round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode, ...providerFailureState(started) });
+  round.result.providerFailures.push({
+    provider,
+    status: publishResult.status,
+    message: '',
+    code: publishResult.errorCode,
+    ...providerFailureState(started),
+    ...(detail === null || detail.trim() === '' ? {} : { detail }),
+  });
   round.noteError(publishResult.error);
   logger.warn('[publisher] provider publish rejected', {
     slotId: round.slot.id,

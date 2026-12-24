@@ -37,6 +37,10 @@ export function reportTerminalProviderFailures(slotId: string, outcomes: readonl
     const fingerprint = `publish:${provider}:${code}`;
     if (reported.has(fingerprint)) continue;
     reported.add(fingerprint);
+    const detail =
+      typeof outcome.detail === 'string' && outcome.detail.trim() !== ''
+        ? scrubErrorText(outcome.detail, 300)
+        : undefined;
     logger.error('[publisher] terminal publish failure', terminalError(`terminal publish failure: ${provider}+${code}`), {
       slotId,
       provider,
@@ -45,6 +49,7 @@ export function reportTerminalProviderFailures(slotId: string, outcomes: readonl
       $exception_fingerprint: fingerprint,
       requiresUser: outcome.requiresUser,
       attempts: attemptsOf(outcome),
+      ...(detail === undefined ? {} : { detail }),
     });
   }
 }

@@ -67,24 +67,27 @@ describe('publish event properties', () => {
     expect(publishTrackingContext(slot)).toEqual({ slotId: 'slot-1' });
   });
 
-  it('a provider failure carries the status and the classified code, never the provider text', () => {
+  it('a provider failure carries the status, the classified code and only the scrubbed detail, never the message', () => {
     const properties = providerFailedProperties(makeSlot(), {
-      provider: 'youtube',
-      status: 401,
+      provider: 'bluesky',
+      status: null,
       message: 'denied by upstream',
-      code: 'token_expired',
+      code: 'retries_exhausted',
       terminal: true,
       attempts: 3,
+      detail: 'video processing error: Failed to process video token=secret-token-value',
     });
     expect(properties).toMatchObject({
-      provider: 'youtube',
-      status_code: 401,
-      reason: 'token_expired',
-      error_code: 'token_expired',
+      provider: 'bluesky',
+      status_code: null,
+      reason: 'retries_exhausted',
+      error_code: 'retries_exhausted',
       terminal: true,
       attempts: 3,
+      detail: 'video processing error: Failed to process video token=[redacted]',
     });
     expect(JSON.stringify(properties)).not.toContain('denied');
+    expect(JSON.stringify(properties)).not.toContain('secret-token-value');
     const uncoded = providerFailedProperties(makeSlot(), {
       provider: 'youtube',
       status: 503,
@@ -97,6 +100,8 @@ describe('publish event properties', () => {
     expect(JSON.stringify(uncoded)).not.toContain('upstream body');
     const empty = providerFailedProperties(makeSlot(), { provider: '', status: null, message: '', code: '', terminal: false, attempts: 0 });
     expect(empty).toMatchObject({ provider: 'unknown', status_code: null, reason: 'Error', terminal: false, attempts: 0 });
+    expect(empty).not.toHaveProperty('detail');
+    expect(uncoded).not.toHaveProperty('detail');
   });
 
   it('sends only the classified code and provider, never the provider text, and treats a missing code as transient', () => {
