@@ -1,6 +1,6 @@
 import { withCallSignal } from '@/lib/call-signal';
 import { FacebookError } from '@/lib/errors';
-import { readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
+import { isPermanentFacebookInsightsError, readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
 
 export const FACEBOOK_TEXT_MAX_CHARS = 63206;
 export const FACEBOOK_VIDEO_MAX_BYTES = 4 * 1024 * 1024 * 1024;
@@ -290,6 +290,19 @@ function readSummaryTotal(body: JsonRecord, key: string): number | null {
   return summary === null ? null : readOptionalCount(summary, 'total_count');
 }
 
+async function fetchFacebookViewsBody(pageAccessToken: string, id: string): Promise<JsonRecord | null> {
+  try {
+    return await facebookFetch(
+      'FACEBOOK_INSIGHTS_FAILED',
+      graphUrl(`${id}/video_insights`, { metric: 'total_video_views' }),
+      bearer(pageAccessToken),
+    );
+  } catch (error) {
+    if (!isPermanentFacebookInsightsError(error)) throw error;
+    return null;
+  }
+}
+
 export async function getFacebookVideoInsights(
   pageAccessToken: string,
   videoId: string,
@@ -297,12 +310,8 @@ export async function getFacebookVideoInsights(
   const insights: Record<string, number> = {};
   const id = encodeURIComponent(videoId);
 
-  const viewsBody = await facebookFetch(
-    'FACEBOOK_INSIGHTS_FAILED',
-    graphUrl(`${id}/video_insights`, { metric: 'total_video_views' }),
-    bearer(pageAccessToken),
-  );
-  const entries: unknown[] = Array.isArray(viewsBody.data) ? viewsBody.data : [];
+  const viewsBody = await fetchFacebookViewsBody(pageAccessToken, id);
+  const entries: unknown[] = viewsBody !== null && Array.isArray(viewsBody.data) ? viewsBody.data : [];
   for (const entry of entries) {
     if (!isRecord(entry)) continue;
     const name = readOptionalString(entry, 'name');

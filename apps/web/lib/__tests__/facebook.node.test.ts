@@ -361,5 +361,28 @@ describe('getFacebookVideoInsights', () => {
   it('throws on an HTTP error so the collector retries on the next run', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ error: { message: 'rate limited' } }, 429));
     await expect(getFacebookVideoInsights('ptok', 'vid-1')).rejects.toThrow('FACEBOOK_INSIGHTS_FAILED: rate limited');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('still returns likes and comments when video_insights does not exist for the post', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: { message: '(#100) Tried accessing nonexisting field (video_insights) on node type (Video)', code: 100 } }, 400))
+      .mockResolvedValueOnce(jsonResponse({ likes: { summary: { total_count: 9 } }, comments: { summary: { total_count: 2 } } }));
+    await expect(getFacebookVideoInsights('ptok', 'vid-1')).resolves.toEqual({ likes: 9, comments: 2 });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('still returns likes and comments when read_insights permission is missing', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: { message: '(#200) read_insights permission missing', code: 200 } }, 400))
+      .mockResolvedValueOnce(jsonResponse({ likes: { summary: { total_count: 4 } }, comments: { summary: { total_count: 1 } } }));
+    await expect(getFacebookVideoInsights('ptok', 'vid-1')).resolves.toEqual({ likes: 4, comments: 1 });
+  });
+
+  it('throws the summary failure when views are permanently unavailable and summaries fail transiently', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: { message: '(#200) read_insights permission missing', code: 200 } }, 400))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'rate limited' } }, 429));
+    await expect(getFacebookVideoInsights('ptok', 'vid-1')).rejects.toThrow('FACEBOOK_INSIGHTS_FAILED: rate limited');
   });
 });

@@ -13,3 +13,14 @@ export function readMetaErrorSubcode(body: unknown): number | undefined {
   const subcode = (error as Record<string, unknown>).error_subcode;
   return typeof subcode === 'number' && Number.isFinite(subcode) ? subcode : undefined;
 }
+
+export function isPermanentFacebookInsightsError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const record = error as Record<string, unknown>;
+  if (record.name !== 'FacebookError' || typeof record.message !== 'string') return false;
+  if (record.providerCode === 100) {
+    return record.message.includes('video_insights') && /nonexist/i.test(record.message);
+  }
+  if (record.providerCode === 200) return record.message.includes('read_insights');
+  return false;
+}

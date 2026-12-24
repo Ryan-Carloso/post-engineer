@@ -1,7 +1,8 @@
 import { httpStatusOf, isUnauthorizedError } from '../account-break';
 import { AccountNotFoundError, AuthError } from '../errors';
+import { isPermanentFacebookInsightsError } from '../meta-error-code';
 
-export type SnapshotFailureKind = 'account_gone' | 'token_dead' | 'media_gone' | 'transient';
+export type SnapshotFailureKind = 'account_gone' | 'token_dead' | 'media_gone' | 'insights_unavailable' | 'transient';
 
 function numericField(error: unknown, key: string): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
@@ -21,6 +22,7 @@ export function classifySnapshotFailure(error: unknown): SnapshotFailureKind {
   if (numericField(error, 'providerCode') === 100 && numericField(error, 'providerSubcode') === 33) {
     return 'media_gone';
   }
+  if (isPermanentFacebookInsightsError(error)) return 'insights_unavailable';
   return 'transient';
 }
 
