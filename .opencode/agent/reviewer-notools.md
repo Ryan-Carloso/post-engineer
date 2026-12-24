@@ -7,6 +7,7 @@ permission:
   read: deny
   grep: deny
   glob: deny
+  list: deny
   edit: deny
   bash: deny
   task: deny

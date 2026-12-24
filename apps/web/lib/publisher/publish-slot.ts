@@ -18,6 +18,7 @@ import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { providerFailureNotice } from '@/lib/publish-user-notice';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
+import { newlyFailedOutcomes, reportTerminalProviderFailures, reportTerminalSlotFailure, snapshotFailedOutcomes } from '@/lib/publisher/terminal-failure';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishFailedMail, PublishFailure, PublishPartialMail, PublishRetryingMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
@@ -47,6 +48,7 @@ interface FailOptions {
   attempts?: number;
   emitFailedEvent?: boolean;
   outcomes?: AccountOutcome[];
+  terminalOutcomes?: AccountOutcome[];
 }
 
 export function failedOutcomes(outcomes: AccountOutcome[] | undefined): PublishFailure[] {
@@ -67,6 +69,12 @@ export async function failSlotPermanently(
 ): Promise<void> {
   if (options.emitFailedEvent !== false) {
     deps.track('video_publish_failed', publishFailedProperties(slot, error, { retryable: false }));
+  }
+  const terminalOutcomes = options.terminalOutcomes ?? options.outcomes;
+  if (terminalOutcomes !== undefined && terminalOutcomes.some((outcome) => outcome.status === 'failed')) {
+    reportTerminalProviderFailures(slot.id, terminalOutcomes);
+  } else if (options.terminalOutcomes === undefined) {
+    reportTerminalSlotFailure(slot.id, error);
   }
   const reason = scrubErrorText(error, 200);
   const fields: Record<string, unknown> = { status: SLOT_FAILED, error: reason, publish_not_before: null };
@@ -325,15 +333,18 @@ async function continueOrFail(
   deps: PublishSlotDeps,
   slot: PublishSlot,
   result: AccountPublishResult,
+  before: ReadonlySet<string>,
 ): Promise<void> {
   if (dispatchHopsExhausted(slot)) {
     failPendingOutcomes(result.outcomes, DISPATCH_HOPS_EXHAUSTED_MESSAGE);
     await failSlotPermanently(deps, slot, DISPATCH_HOPS_EXHAUSTED_MESSAGE, {
       attempts: result.maxAttempts,
       outcomes: result.outcomes,
+      terminalOutcomes: newlyFailedOutcomes(before, result.outcomes),
     });
     return;
   }
+  reportTerminalProviderFailures(slot.id, newlyFailedOutcomes(before, result.outcomes));
   await continueSlot(deps, slot, result);
 }
 
@@ -355,6 +366,7 @@ async function publishResolvedSlot(
 
   const dayRetryUsed = slot.outcomes.some((outcome) => outcome.dayRetryUsed === true && outcome.status !== 'published');
   const syncDispatch = deps.syncDispatch;
+  const before = snapshotFailedOutcomes(slot.outcomes);
   const result = await publishSlotAccounts({
     slot,
     media,
@@ -377,27 +389,34 @@ async function publishResolvedSlot(
 
   await reportAccountResults(deps, slot, result);
 
-  if (result.expired) return false;
+  if (result.expired) {
+    reportTerminalProviderFailures(slot.id, newlyFailedOutcomes(before, result.outcomes));
+    return false;
+  }
   if (result.budgetExhausted) {
-    await continueOrFail(deps, slot, result);
+    await continueOrFail(deps, slot, result, before);
     return false;
   }
   if (result.anyRetrying) {
+    reportTerminalProviderFailures(slot.id, newlyFailedOutcomes(before, result.outcomes));
     await keepForRetry(deps, slot, result);
     return false;
   }
 
   if (nativeWaiting(result.outcomes)) {
+    reportTerminalProviderFailures(slot.id, newlyFailedOutcomes(before, result.outcomes));
     await holdSlot(deps, slot, result, soonestEvent(result.outcomes, slot.slotAt ?? null, clock()));
     return false;
   }
 
   if (result.outcomes.some(isSeededOutcome)) {
+    reportTerminalProviderFailures(slot.id, newlyFailedOutcomes(before, result.outcomes));
     await waitForPublishTime(deps, slot, result);
     return false;
   }
 
   if (result.anyPublished) {
+    reportTerminalProviderFailures(slot.id, newlyFailedOutcomes(before, result.outcomes));
     await finishPublished(deps, slot, result, thumbnail, { title, description, personaName });
     return true;
   }
@@ -408,6 +427,7 @@ async function publishResolvedSlot(
     attempts: result.maxAttempts,
     emitFailedEvent: false,
     outcomes: result.outcomes,
+    terminalOutcomes: newlyFailedOutcomes(before, result.outcomes),
   });
   deps.track(
     'video_publish_failed',

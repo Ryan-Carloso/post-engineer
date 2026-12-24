@@ -50,7 +50,7 @@ describe('readYouTubeSeries', () => {
       }),
       resolveTarget: vi.fn(async (_userId, target) => target),
       now: () => new Date('2026-12-11T00:00:00.000Z'),
-      logger: { warn: vi.fn() },
+      logger: { warn: vi.fn(), info: vi.fn() },
     };
     const result = await readYouTubeSeries(deps, 'user-1', [post('a'), post('b')]);
     expect(deps.fetchSeries).toHaveBeenCalledTimes(1);
@@ -75,7 +75,7 @@ describe('readYouTubeSeries', () => {
       saveSeries: vi.fn(async () => undefined),
       resolveTarget: vi.fn(async (_userId, target) => target),
       now: () => new Date('2026-12-11T00:00:00.000Z'),
-      logger: { warn: vi.fn() },
+      logger: { warn: vi.fn(), info: vi.fn() },
     };
     const scheduled: Array<() => Promise<void>> = [];
     const result = await readYouTubeSeries(deps, 'user-1', [post('a')], { accountId: null }, {

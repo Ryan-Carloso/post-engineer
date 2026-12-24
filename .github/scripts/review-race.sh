@@ -26,7 +26,7 @@ start_attempt() {
     XDG_CACHE_HOME="$work_root/opencode-$prefix-$i/cache" \
     XDG_STATE_HOME="$work_root/opencode-$prefix-$i/state" \
     setsid timeout "$limit" opencode run \
-      --agent reviewer \
+      --agent reviewer-notools \
       --model "$model" \
       "${file_args[@]}" \
       --title "$title" \
