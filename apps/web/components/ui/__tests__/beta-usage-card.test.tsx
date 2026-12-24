@@ -98,6 +98,8 @@ describe('BetaUsageCard', () => {
     expect(screen.getByTestId('community-links')).toHaveTextContent('Dúvidas? Fale com a gente');
     expect(screen.getByTestId('community-whatsapp')).toHaveAttribute('href', WHATSAPP);
     expect(screen.getByTestId('community-whatsapp-group')).toHaveAttribute('href', WHATSAPP_GROUP);
+    expect(screen.getByTestId('community-whatsapp-group')).toHaveTextContent('Grupo WhatsApp');
+    expect(screen.getByTestId('community-whatsapp-group')).toHaveClass('border', 'border-line', 'bg-card');
     expect(screen.getByTestId('community-github-star')).toHaveAttribute('href', GITHUB);
     expect(screen.getByTestId('community-github-star')).toHaveTextContent('Dar estrela no GitHub');
     for (const id of ['community-whatsapp', 'community-whatsapp-group', 'community-github-star']) {
