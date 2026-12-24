@@ -9,7 +9,7 @@ each post. Run it from the web dashboard, the API, or let your AI agent do it
 through MCP. Post Engineer does not generate media.
 
 [post-engineer.com](https://post-engineer.com) is in free beta:
-the first 30 accounts get in automatically, with up to 200 posts per month.
+the first 30 accounts get in automatically, with up to 1000 posts per month.
 Open source under [Apache 2.0](LICENSE).
 
 ## Automated A/B testing

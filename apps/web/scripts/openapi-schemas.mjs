@@ -320,7 +320,7 @@ export const operationSchemas = {
       410: 'The video upload expired before publishing. Mint a new one.',
       413: 'The finished video is over the 200 MB limit.',
       502: 'The video service is unavailable.',
-      402: 'BETA_ACCESS_REQUIRED: the account has no active access window; publishing and scheduling are blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 200 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).',
+      402: 'BETA_ACCESS_REQUIRED: the account has no active access window; publishing and scheduling are blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). The beta allows 1000 posts per month, so this code returns once the account reaches it (limit, published, resetsAt).',
     },
   },
   ...metricsOperationSchemas({ success, object, anyObject, str }), ...videoOperationSchemas({ success, object, str }), ...promptOperationSchemas({ success, object, str }), ...personaCardOperationSchemas({ success, object, str }), ...personaBibleOperationSchemas({ success, object, str }), ...personaMemoryOperationSchemas({ success, object, str }), ...thumbnailTagsOperationSchemas({ success, object, str }), ...experimentTestOperationSchemas({ success, object, str }), ...videoScriptOperationSchemas({ success, object, str }), ...liveOperationSchemas({ success, object, str }),

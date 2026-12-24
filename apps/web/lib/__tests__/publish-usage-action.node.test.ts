@@ -33,7 +33,7 @@ describe('readPublishUsage', () => {
   it('returns the access window, the month count and the beta limit of the signed-in user', async () => {
     await expect(readPublishUsage()).resolves.toEqual({
       success: true,
-      usage: { accessUntil: '2099-01-01T00:00:00+00:00', publishedThisMonth: 37, monthlyLimit: 200 },
+      usage: { accessUntil: '2099-01-01T00:00:00+00:00', publishedThisMonth: 37, monthlyLimit: 1000 },
     });
     expect(readAccessWindow).toHaveBeenCalledWith(serviceClient, 'user-1');
     expect(readMonthlyPublishedPosts).toHaveBeenCalledWith(serviceClient, 'user-1');
@@ -51,7 +51,7 @@ describe('readPublishUsage', () => {
     vi.stubEnv('SELF_HOSTED', 'false');
     await expect(readPublishUsage()).resolves.toMatchObject({
       success: true,
-      usage: { monthlyLimit: 200 },
+      usage: { monthlyLimit: 1000 },
     });
   });
 
