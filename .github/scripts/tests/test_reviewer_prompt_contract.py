@@ -47,7 +47,7 @@ def test_retry_agent_has_no_tools_to_poison():
     text = (ROOT / ".opencode" / "agent" / "reviewer-notools.md").read_text()
     frontmatter = text.split("---", 2)[1]
     assert "mode: primary" in frontmatter
-    for tool in ("read", "grep", "glob", "edit", "bash", "task"):
+    for tool in ("read", "grep", "glob", "list", "edit", "bash", "task"):
         assert f"  {tool}: deny" in frontmatter
     assert "Do not call any tool" in text
     assert "attached" in text
@@ -57,3 +57,24 @@ def test_chunk_retry_uses_the_no_tools_agent():
     text = CHUNKED.read_text()
     assert "reviewer-notools" in text
     assert "no tools are available on this retry" in text
+
+
+def test_agent_and_prompt_make_one_tool_call_at_a_time():
+    assert "one tool call at a time" in AGENT.read_text()
+    assert "one tool call at a time" in PROMPT.read_text()
+
+
+def test_no_tools_prompt_has_no_tool_instructions():
+    text = (ROOT / ".github" / "review" / "review-prompt-notools.md").read_text()
+    assert "Write the entire review in English." in text
+    assert "Verdict: APPROVE | REQUEST_CHANGES" in text
+    assert "No material findings." in text
+    assert "verbatim" in text
+    for phrase in ("Use them", "Open every", "grep for", "read tool"):
+        assert phrase not in text
+
+
+def test_chunk_retry_gets_a_second_varied_attempt():
+    text = CHUNKED.read_text()
+    assert "returned empty output" in text
+    assert "review-prompt-notools.md" in text

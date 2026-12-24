@@ -73,6 +73,12 @@ def test_go_provider_reads_its_key_from_env(tmp_path):
     }
     assert providers["opencode-go"]["models"]["beam-contributor"] == {
         "name": "beam-contributor",
+        "reasoning": True,
+        "tool_call": True,
+        "temperature": True,
+        "interleaved": {"field": "reasoning_content"},
+        "modalities": {"input": ["text"], "output": ["text"]},
+        "limit": {"context": 1048576, "output": 131072},
         "options": {"reasoningEffort": "high"},
     }
 
@@ -90,7 +96,7 @@ def test_go_provider_is_left_out_without_its_key(tmp_path):
 def test_other_providers_keep_their_own_key_next_to_go(tmp_path):
     providers = configure(
         tmp_path,
-        REVIEW_MODELS="opencode-go/beam-contributor,openrouter/a/b,opencode/c",
+        REVIEW_MODELS="opencode-go/beam-contributor,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free,opencode/deepseek-v4.1-flash-free",
         REVIEW_PRIMARY_MODEL="opencode-go/beam-contributor",
         OPENCODE_GO_API_KEY=GO_KEY,
         OPENROUTER_API_KEY="x",
@@ -99,9 +105,15 @@ def test_other_providers_keep_their_own_key_next_to_go(tmp_path):
     assert {name: p["options"]["apiKey"] for name, p in providers.items()} == {
         "opencode-go": "{env:OPENCODE_GO_API_KEY}",
         "openrouter": "{env:OPENROUTER_API_KEY}",
-        "opencode": "{env:OPENCODE_ZEN_API_KEY}",
     }
-    assert providers["openrouter"]["models"]["a/b"] == {"name": "a/b"}
+    assert providers["openrouter"]["models"]["nvidia/nemotron-3-ultra-550b-a55b:free"] == {
+        "name": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "reasoning": True,
+        "tool_call": True,
+        "temperature": True,
+        "modalities": {"input": ["text"], "output": ["text"]},
+        "limit": {"context": 1000000, "output": 65536},
+    }
 
 
 @pytest.mark.parametrize(
@@ -195,10 +207,12 @@ def test_no_head_start_and_no_go_claim_when_key_is_missing():
 
 
 def test_no_mistral_or_modal_reviewer_remains():
+    import re
+
     text = WORKFLOW.read_text().lower()
     assert "mistral" not in text
     assert "vibe" not in text
-    assert "modal" not in text
+    assert re.search(r"\bmodal\b", text) is None
 
 
 def test_the_review_is_a_single_race_with_no_second_pass():

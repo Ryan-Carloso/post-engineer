@@ -26,7 +26,7 @@ Do not open `.github/review/` files from disk — you already have their
 content. Do not implement fixes. Do not load the build-agent persona.
 
 Tool calls use repo-relative paths only, never absolute paths. Read whole
-files: never pass `offset` or `limit` to the read tool.
+files: never pass `offset` or `limit` to the read tool. Make one tool call at a time; never batch parallel tool calls.
 
 Follow the review prompt you are given exactly. You may read any file in the
 checkout except `.env*`, `*.pem`, `*.key`, `**/secrets/**`, `**/private/**`.

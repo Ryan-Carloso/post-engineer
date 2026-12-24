@@ -4,7 +4,7 @@ Run: python3 .github/scripts/validate-opencode-review.py
 
 Guards the design decisions of the OpenCode review workflow:
 - direct `opencode run` (no --standalone flag), no third-party wrapper
-- static model chain in REVIEW_MODELS: OpenCode free models on the Zen endpoint
+- static model chain in REVIEW_MODELS: OpenCode free models via the built-in provider (never redefined as openai-compatible), configured models declare full capabilities
 - the job always runs; the OpenCode Go primary runs only when
   OPENCODE_GO_API_KEY is set and its absence is logged, never faked
 - the primary model is never beaten by a reserve
@@ -88,19 +88,16 @@ def main() -> int:
     )
     check(
         "providers map to their own key variable",
-        '''if base_url == "https://opencode.ai/zen/go/v1":
-                  key_var = "OPENCODE_GO_API_KEY"''' in text
-        and '''elif base_url == "https://opencode.ai/zen/v1":
-                  key_var = "OPENCODE_ZEN_API_KEY"''' in text
-        and '''else:
-                  key_var = "OPENROUTER_API_KEY"''' in text,
+        '"opencode-go": ("OpenCode Go", "https://opencode.ai/zen/go/v1", "OPENCODE_GO_API_KEY")' in text
+        and '"openrouter": ("OpenRouter", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY")' in text,
         "each provider must map to its own key variable",
     )
-    check("OpenCode Zen endpoint configured", "https://opencode.ai/zen/v1" in text)
+    check("built-in opencode provider is not redefined", '"opencode": (' not in text and "https://opencode.ai/zen/v1" not in text, "free-tier models only run inside OpenCode; a generic openai-compatible redefinition gets Invalid credential")
+    check("review models declare their capabilities", all(s in text for s in ('"reasoning": True', '"tool_call": True', '"interleaved": {"field": "reasoning_content"}', '"limit": {"context": 1048576, "output": 131072}')), "undeclared capabilities resolve unavailable: reasoning_content drops from tool history and the output limit is 0")
     check("OpenCode Go endpoint configured", "https://opencode.ai/zen/go/v1" in text)
     check(
         "no Mistral or Modal reviewer remains",
-        not any(x in text.lower() for x in ("mistral", "vibe", "modal")),
+        not any(x in text.lower() for x in ("mistral", "vibe")) and re.search(r"\bmodal\b", text.lower()) is None,
         "the reviewer is OpenCode Go primary plus the free race",
     )
     check(
@@ -206,7 +203,7 @@ def main() -> int:
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
     )
-    required_minutes = 30 + 15 + 12 + 5
+    required_minutes = 30 + 15 + 15 + 12 + 5
     timeout_match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", text, re.M)
     timeout_minutes = int(timeout_match.group(1)) if timeout_match else 0
     check(
@@ -253,6 +250,7 @@ def main() -> int:
     english = "Write the entire review in English."
     for name in (
         "review-prompt.md",
+        "review-prompt-notools.md",
         "review-checklist.md",
         "review-instructions.md",
     ):
@@ -429,7 +427,7 @@ def main() -> int:
         "pytest .github/scripts/tests" in ci_path.read_text(),
         "the review-workflows job must run the script unit tests",
     )
-    check("review runs with the reviewer agent", "--agent reviewer" in race)
+    check("free race runs tool-free with the no-tools prompt", "--agent reviewer-notools" in race and "review-race.sh .github/review/review-prompt-notools.md" in text)
     check(
         "project config and root AGENTS.md are not loaded",
         "OPENCODE_DISABLE_PROJECT_CONFIG=1" in text,
@@ -485,7 +483,7 @@ def main() -> int:
     )
     notools = (root / ".opencode" / "agent" / "reviewer-notools.md").read_text()
     notools_fm = notools.split("---", 2)[1]
-    check("retry reviewer is primary with every read tool denied", re.search(r"^mode:\s*primary\s*$", notools_fm, re.M) is not None and all(re.search(rf"^  {t}:\s*deny\s*$", notools_fm, re.M) is not None for t in ("read", "grep", "glob", "edit", "bash", "task")) and "Do not call any tool" in notools, "Beam leaks tool-call markup into read paths and the chunk dies with no verdict; the retry must have no tool surface to poison")
+    check("retry reviewer is primary with every read tool denied", re.search(r"^mode:\s*primary\s*$", notools_fm, re.M) is not None and all(re.search(rf"^  {t}:\s*deny\s*$", notools_fm, re.M) is not None for t in ("read", "grep", "glob", "list", "edit", "bash", "task")) and "Do not call any tool" in notools, "Beam leaks tool-call markup into read paths and the chunk dies with no verdict; the retry must have no tool surface to poison")
     check("both reviewer agents are installed and asserted loaded", 'cp .opencode/agent/reviewer-notools.md "$cfg/agent/reviewer-notools.md"' in text and "grep -E '^reviewer-notools \\(primary\\)$' agent-list.txt" in text)
     check("free race fallback runs only after the chunked primary fails", "if ! .github/scripts/review-chunked.sh" in race_step and race_step.index("if ! .github/scripts/review-chunked.sh") < race_step.index("falling back to the free race") and "unset REVIEW_FIRST_MODEL" in race_step and race_step.count(".github/scripts/review-race.sh") == 1, "a reserve verdict must never replace a Beam verdict that exists, and the fallback race must not re-run Beam as its first model")
     print()
