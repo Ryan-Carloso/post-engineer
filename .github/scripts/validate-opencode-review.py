@@ -8,7 +8,7 @@ Guards the design decisions of the OpenCode review workflow:
 - the job always runs; the OpenCode Go primary runs only when
   OPENCODE_GO_API_KEY is set and its absence is logged, never faked
 - the primary model is never beaten by a reserve
-- Go primary always reviews in parallel chunks (race produced 0 bytes/timeout); race only without Go key
+- Go primary always reviews in parallel chunks (race produced 0 bytes/timeout); the free race runs only without the Go key or after the chunked primary (tool-free chunk retry included) produced no verdict at all
 - both keys masked in logs and scrubbed from review.md before the comment
   is posted
 - a new PR comment per push, never updated in place (header carries head SHA)
@@ -72,7 +72,7 @@ def main() -> int:
             line for line in text.splitlines() if not line.lstrip().startswith("#")
         )
         and text.count(".github/scripts/review-race.sh .github/review/") == 1
-        and "--agent reviewer" in chunked
+        and '"reviewer"' in chunked and '"reviewer-notools"' in chunked
         and "< /dev/null" in chunked
         and "Falling back to default agent" in chunked,
         "every opencode invocation must go through a guarded script",
@@ -195,7 +195,7 @@ def main() -> int:
           and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in race_section
           and all(v not in race_section for v in ("diff_bytes", "diff_lines", "diff_files"))
           and "--target-bytes 25000 --max-chunks 6" in chunked and "limit=30m" in chunked and "limit=12m" not in chunked and "at most $budget tool calls" in chunked and "Retry: the previous attempt produced no Verdict line" in chunked
-          and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
+          and "no partial verdict will be posted" in chunked and '"reviewer-notools"' in chunked and "no tools are available on this retry" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
     check("test diffs are summarized before the model diff is measured or reviewed",
           "python3 .github/scripts/review-model-diff.py pr.diff > pr.diff.model" in text
@@ -206,12 +206,7 @@ def main() -> int:
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
     )
-    attempt_minutes = 12
-    primary_minutes = 20
-    head_start_minutes = 8
-    overhead_minutes = 5
-    race_minutes = max(primary_minutes, head_start_minutes + attempt_minutes)
-    required_minutes = race_minutes + overhead_minutes
+    required_minutes = 30 + 15 + 12 + 5
     timeout_match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", text, re.M)
     timeout_minutes = int(timeout_match.group(1)) if timeout_match else 0
     check(
@@ -488,6 +483,11 @@ def main() -> int:
         re.search(r"^  edit:\s*deny\s*$", agent_text, re.M) is not None
         and re.search(r"^  bash:\s*deny\s*$", agent_text, re.M) is not None,
     )
+    notools = (root / ".opencode" / "agent" / "reviewer-notools.md").read_text()
+    notools_fm = notools.split("---", 2)[1]
+    check("retry reviewer is primary with every read tool denied", re.search(r"^mode:\s*primary\s*$", notools_fm, re.M) is not None and all(re.search(rf"^  {t}:\s*deny\s*$", notools_fm, re.M) is not None for t in ("read", "grep", "glob", "edit", "bash", "task")) and "Do not call any tool" in notools, "Beam leaks tool-call markup into read paths and the chunk dies with no verdict; the retry must have no tool surface to poison")
+    check("both reviewer agents are installed and asserted loaded", 'cp .opencode/agent/reviewer-notools.md "$cfg/agent/reviewer-notools.md"' in text and "grep -E '^reviewer-notools \\(primary\\)$' agent-list.txt" in text)
+    check("free race fallback runs only after the chunked primary fails", "if ! .github/scripts/review-chunked.sh" in race_step and race_step.index("if ! .github/scripts/review-chunked.sh") < race_step.index("falling back to the free race") and "unset REVIEW_FIRST_MODEL" in race_step and race_step.count(".github/scripts/review-race.sh") == 1, "a reserve verdict must never replace a Beam verdict that exists, and the fallback race must not re-run Beam as its first model")
     print()
     if FAILURES:
         print(f"{len(FAILURES)} check(s) failed.")

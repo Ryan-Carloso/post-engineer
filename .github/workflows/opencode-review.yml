@@ -15,7 +15,7 @@ env:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 70
     permissions:
       contents: read
       pull-requests: write
@@ -111,6 +111,7 @@ jobs:
           cfg="${RUNNER_TEMP}/opencode-review"
           mkdir -p "$cfg/agent"
           cp .opencode/agent/reviewer.md "$cfg/agent/reviewer.md"
+          cp .opencode/agent/reviewer-notools.md "$cfg/agent/reviewer-notools.md"
           export REVIEW_CONFIG="${cfg}/opencode.json"
           python3 <<'EOF'
           import json, os
@@ -197,6 +198,7 @@ jobs:
           set -euo pipefail
           opencode agent list | tee agent-list.txt
           grep -E '^reviewer \(primary\)$' agent-list.txt
+          grep -E '^reviewer-notools \(primary\)$' agent-list.txt
 
       - name: Collect PR diff
         if: steps.check.outputs.has_key == 'true'
@@ -317,17 +319,24 @@ jobs:
           else
             echo "OPENCODE_GO_API_KEY secret is not set; racing free models only. No OpenCode Go review will be claimed." >&2
           fi
-          if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
-            .github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL" \
-              "PR #$PR_NUMBER review" .github/review/review-prompt.md \
-              pr.diff pr-context.md .github/review/review-checklist.md
-          else
+          run_free_race() {
+            unset REVIEW_FIRST_MODEL
             .github/scripts/review-race.sh .github/review/review-prompt.md \
               "PR #$PR_NUMBER review" attempt "$REVIEW_MODELS" \
               pr.diff pr-context.md .github/review/review-checklist.md
             cp attempt-winner.md review-raw.md
             cp attempt-winner.stderr.txt review-stderr.txt
             cp review-raw.md review.md
+          }
+          if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
+            if ! .github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL" \
+              "PR #$PR_NUMBER review" .github/review/review-prompt.md \
+              pr.diff pr-context.md .github/review/review-checklist.md; then
+              echo "Beam chunked review produced no verdict; falling back to the free race. The posted comment names the model that produced the verdict." >&2
+              run_free_race
+            fi
+          else
+            run_free_race
           fi
           chosen=$(cat attempt-winner.txt)
           free=false
