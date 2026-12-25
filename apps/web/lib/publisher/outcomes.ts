@@ -4,7 +4,7 @@ import { nativeConfirmAt, nativeEventTimes, type NativeState } from '@/lib/nativ
 import { MAX_DISPATCH_HOPS, MAX_PUBLISH_ATTEMPTS, PUBLISH_IN_PROGRESS_DELAYS_SECONDS } from '@/lib/publisher/constants';
 import { nextRemoteCheckAt, PUBLISH_PROCESSING_CODE, type PendingRemote } from '@/lib/upload/remote-work';
 import type { ResumableUploadState } from '@/lib/upload/resumable/hop';
-import { providerFailureNotice, uploadLimitNotice } from '@/lib/publish-user-notice';
+import { providerFailureNotice, rcQuotaNotice, uploadLimitNotice } from '@/lib/publish-user-notice';
 import { decidePublishRetry, failureDisposition, nextDelaySeconds } from '@/lib/publisher/retry-policy';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
@@ -111,6 +111,7 @@ function actionSentence(provider: string, code: string, exhausted = false): stri
   const notice = userNotice(provider, code);
   if (notice !== null) return notice;
   if (code === 'upload_limit') return uploadLimitNotice(provider, exhausted);
+  if (code === 'rc_quota') return rcQuotaNotice(provider);
   return providerFailureNotice(provider, code);
 }
 
@@ -150,7 +151,7 @@ export function priorAttempts(
 export function isDue(outcome: AccountOutcome | undefined, now: Date): boolean {
   if (outcome === undefined) return true;
   if (outcome.status !== 'retrying') return !isTerminal(outcome);
-  if (attemptsOf(outcome) >= MAX_PUBLISH_ATTEMPTS) return true;
+  if (outcome.code !== 'rc_quota' && attemptsOf(outcome) >= MAX_PUBLISH_ATTEMPTS) return true;
   if (outcome.retryAt === null || outcome.retryAt === '') return true;
   const wake = Date.parse(outcome.retryAt);
   if (Number.isNaN(wake)) return true;
@@ -158,6 +159,7 @@ export function isDue(outcome: AccountOutcome | undefined, now: Date): boolean {
 }
 
 export function exhaustOutcome(outcome: AccountOutcome): void {
+  if (outcome.code === 'rc_quota') return;
   const code = outcome.code === 'upload_limit' ? 'upload_limit' : 'retries_exhausted';
   outcome.status = 'failed';
   outcome.code = code;
@@ -239,6 +241,16 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
   }
 }
 
+export function rcQuotaJitterSeconds(accountId: string, video: string): number {
+  const key = `${accountId}\u0000${video}`;
+  let hash = 2166136261;
+  for (let index = 0; index < key.length; index += 1) {
+    hash ^= key.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % (2 * 60 * 60 + 1);
+}
+
 export function failOutcome(
   outcome: AccountOutcome,
   message: string,
@@ -301,7 +313,9 @@ export function failOutcome(
   outcome.code = decision.code;
   outcome.requiresUser = false;
   outcome.notice = null;
-  const retryAt = new Date(now.getTime() + decision.delaySeconds * 1000).toISOString();
+  if (decision.code === 'rc_quota') outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
+  const jitterSeconds = decision.code === 'rc_quota' ? rcQuotaJitterSeconds(outcome.accountId, outcome.video) : 0;
+  const retryAt = new Date(now.getTime() + (decision.delaySeconds + jitterSeconds) * 1000).toISOString();
   outcome.retryAt = retryAt;
   stampRetryEvent(outcome, retryAt);
 }

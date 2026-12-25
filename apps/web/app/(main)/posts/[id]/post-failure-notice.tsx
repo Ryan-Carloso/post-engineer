@@ -147,7 +147,7 @@ function providerUnavailableKey(
   return provider === 'wordpress' ? 'posts.failureProviderUnavailable' : 'posts.failureProviderUnavailableGeneric';
 }
 
-type FailureCopyKey = 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound' | 'posts.failureEndpointUnavailable';
+type FailureCopyKey = 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept' | 'posts.failureSuspended' | 'posts.failureScopes' | 'posts.failureSiteUrl' | 'posts.failurePermissionDenied' | 'posts.failureProviderUnavailable' | 'posts.failureProviderUnavailableGeneric' | 'posts.failureRetryAt' | 'posts.failurePlanRequired' | 'posts.failurePublicationPermission' | 'posts.failurePublicationNotFound' | 'posts.failureEndpointUnavailable' | 'posts.failureRcQuota';
 
 const SIMPLE_FAILURE_KEYS: Readonly<Record<string, FailureCopyKey>> = {
   published_late: 'posts.publishedLate',
@@ -175,6 +175,7 @@ export function failureCopy(
     const finished = failure.status !== 'retrying';
     return `${t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider })}${retryLine}`;
   }
+  if (failure.code === 'rc_quota') return `${t('posts.failureRcQuota', { provider })}${retryLine}`;
   if (failure.code === 'retries_exhausted') return `${t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS })}${retryLine}`;
   if (failure.code === 'provider_unavailable') return t(providerUnavailableKey(failure.provider), { provider });
   return t(SIMPLE_FAILURE_KEYS[failure.code] ?? 'posts.failureUnknown', { provider });

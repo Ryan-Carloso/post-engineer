@@ -19,6 +19,7 @@ export type UploadAccountErrorCode =
   | UserAccountErrorCode
   | 'transient'
   | 'upload_limit'
+  | 'rc_quota'
   | 'content_rejected'
   | 'publish_rejected'
   | 'publish_in_progress'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PUBLISH_ATTEMPTS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
+import { MAX_PUBLISH_ATTEMPTS, RC_QUOTA_RETRY_DELAY_SECONDS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
 import { decidePublishRetry, failureDisposition } from '@/lib/publisher/retry-policy';
 
 describe('decidePublishRetry', () => {
@@ -182,6 +182,20 @@ describe('decidePublishRetry', () => {
       delaySeconds: 30000,
       code: 'transient',
     });
+  });
+
+  it('parks an RC quota failure for a day and never exhausts it by attempts', () => {
+    expect(failureDisposition('rc_quota')).toEqual({ code: 'rc_quota', requiresUser: false, retry: 'later' });
+    for (const attempts of [1, MAX_PUBLISH_ATTEMPTS, 99]) {
+      expect(decidePublishRetry('rc_quota', attempts)).toEqual({
+        action: 'later',
+        delaySeconds: RC_QUOTA_RETRY_DELAY_SECONDS,
+        code: 'rc_quota',
+        requiresUser: false,
+        exhausted: false,
+      });
+    }
+    expect(RC_QUOTA_RETRY_DELAY_SECONDS).toBe(24 * 60 * 60);
   });
 
   it('does not retry an unknown rejection, and still treats a missing code as transient', () => {

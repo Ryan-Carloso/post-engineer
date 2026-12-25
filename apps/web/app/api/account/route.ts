@@ -16,6 +16,55 @@ import { listAccountBoundPersonaIds } from '@/lib/persona-publishing-accounts';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller, RATE_LIMITS } from '@/lib/rate-limit';
 
+function parkedRcQuotaAccountIds(rows: unknown[]): Set<string> {
+  const parked = new Set<string>();
+  for (const row of rows) {
+    const outcomes = (row as { publish_outcomes?: unknown }).publish_outcomes;
+    if (!Array.isArray(outcomes)) continue;
+    for (const outcome of outcomes) {
+      if (typeof outcome !== 'object' || outcome === null) continue;
+      const fields = outcome as Record<string, unknown>;
+      if (fields.provider === '3speak' && fields.code === 'rc_quota' && fields.status === 'retrying'
+        && typeof fields.accountId === 'string') {
+        parked.add(fields.accountId);
+      }
+    }
+  }
+  return parked;
+}
+
+async function markRcQuotaPaused(
+  supabase: Parameters<typeof listSocialAccounts>[0],
+  userId: string,
+  accounts: PublicAccountItem[],
+): Promise<void> {
+  if (!accounts.some((account) => account.provider === '3speak')) return;
+  try {
+    const { data, error } = await supabase
+      .from('scheduled_posts')
+      .select('publish_outcomes')
+      .eq('user_id', userId)
+      .eq('status', 'publishing')
+      .filter('publish_outcomes', 'cs', '[{"code":"rc_quota","status":"retrying"}]');
+    if (error !== null || !Array.isArray(data)) {
+      logger.warn('[ACCOUNT] RC quota paused lookup failed, listing accounts without the badge', {
+        reason: error?.message ?? 'unexpected response',
+      });
+      return;
+    }
+    const parked = parkedRcQuotaAccountIds(data);
+    for (const account of accounts) {
+      if (account.provider === '3speak' && parked.has(account.providerAccountId)) {
+        account.pausedReason = 'rc_quota';
+      }
+    }
+  } catch (error) {
+    logger.warn('[ACCOUNT] RC quota paused lookup failed, listing accounts without the badge', {
+      reason: error instanceof Error ? error.name : 'Error',
+    });
+  }
+}
+
 function accountStatus(record: SocialAccountRecord, now: Date, failedRecordIds: ReadonlySet<string>): 'ok' | 'error' {
   const broken = failedRecordIds.has(record.id) || credentialFailureHeld(record, now) || record.needsReconnect === true;
   return broken ? 'error' : 'ok';
@@ -111,6 +160,8 @@ async function getHandler(request: Request) {
         logger.error('[ACCOUNT] Dropped a row with an unknown provider', undefined, { recordId: effectiveRecord.id, provider: effectiveRecord.provider });
       }
     }
+
+    await markRcQuotaPaused(supabase, userId, accounts);
 
     return NextResponse.json({
       authenticated: true,
