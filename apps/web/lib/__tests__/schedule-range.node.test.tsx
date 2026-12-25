@@ -31,7 +31,7 @@ describe('fetchScheduleRange', () => {
     const result = await fetchScheduleRange('2030-06-01T03:00:00.000Z', '2030-07-01T03:00:00.000Z');
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/schedule/status?from=2030-06-01T03%3A00%3A00.000Z&to=2030-07-01T03%3A00%3A00.000Z',
+      '/api/schedule/status?from=2030-06-01T03%3A00%3A00.000Z&to=2030-07-01T03%3A00%3A00.000Z&mediaUrls=false',
     );
     expect(result.truncated).toBe(true);
     expect(result.slots).toMatchObject([{ id: 'a', scheduleId: 's1', slotAt: '2030-06-05T12:00:00Z', status: 'awaiting' }]);

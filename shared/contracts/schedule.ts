@@ -128,6 +128,15 @@ export function parseStatusPersonaId(params: URLSearchParams): PersonaParseResul
   return { kind: 'persona', personaId: personaId.toLowerCase() };
 }
 
+type MediaUrlsParseResult = { kind: 'media'; signed: boolean } | { kind: 'error'; message: string };
+
+export function parseStatusMediaUrls(params: URLSearchParams): MediaUrlsParseResult {
+  const mediaUrls = params.get('mediaUrls');
+  if (mediaUrls === null || mediaUrls === 'true') return { kind: 'media', signed: true };
+  if (mediaUrls === 'false') return { kind: 'media', signed: false };
+  return { kind: 'error', message: 'mediaUrls must be true or false.' };
+}
+
 export const RANGE_MAX_SPAN_DAYS = 62;
 export const RANGE_MAX_SLOTS = 1000;
 export const MACHINE_RANGE_MAX_SPAN_DAYS = 30;

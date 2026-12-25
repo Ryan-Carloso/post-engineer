@@ -17,7 +17,7 @@ interface RangePayload {
 }
 
 export async function fetchScheduleRange(from: string, to: string): Promise<ScheduleRange> {
-  const params = new URLSearchParams({ from, to });
+  const params = new URLSearchParams({ from, to, mediaUrls: 'false' });
   const response = await fetch(`/api/schedule/status?${params.toString()}`);
   const data: RangePayload | null = await response.json().catch(() => null);
   if (!response.ok || !data?.success || !Array.isArray(data.slots)) {
