@@ -33,7 +33,7 @@ export function PostWhopRevenue({ personaId, postId }: { personaId: string | nul
   return (
     <section aria-label={t('persona.whopTitle')} className="space-y-2">
       <h2 className="text-base font-semibold">{t('persona.whopRevenue')}</h2>
-      {sales.byCurrency !== undefined && sales.byCurrency.length > 0 ? (
+      {Array.isArray(sales.byCurrency) && sales.byCurrency.length > 0 ? (
         <ul className="text-sm">
           {sales.byCurrency.map((row) => (
             <li key={row.currency}>

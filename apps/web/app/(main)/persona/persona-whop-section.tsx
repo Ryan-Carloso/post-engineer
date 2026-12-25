@@ -157,7 +157,7 @@ export function PersonaWhopSection({ personaId }: { personaId?: string }) {
           <p className="text-xs text-muted-foreground">{t('persona.whopDisconnectHint')}</p>
           <div>
             <h3 className="text-sm font-medium">{t('persona.whopRevenue')}</h3>
-            {sales?.byCurrency !== undefined && sales.byCurrency.length > 0 ? (
+            {Array.isArray(sales?.byCurrency) && sales.byCurrency.length > 0 ? (
               <ul className="text-sm">
                 {sales.byCurrency.map((row) => (
                   <li key={row.currency}>
