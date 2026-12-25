@@ -18,6 +18,7 @@ import {
 } from '@/lib/videos/signed-upload';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { refreshExpiringSocialTokens } from '@/lib/social-token-refresh';
+import { WhopService } from '@/lib/whop/whop-service';
 import { createTokenRefreshDeps } from '@/lib/social-token-refresh-deps';
 import {
   getSchedulerLastSuccess,
@@ -77,6 +78,12 @@ async function runSocialTokenRefreshTick(): Promise<void> {
   await flushPostHog();
 }
 
+async function runWhopReconciliationTick(): Promise<void> {
+  const report = await new WhopService().reconcile();
+  logger.info('[scheduler/whop-reconciliation] completed', { ...report });
+  await flushPostHog();
+}
+
 const SCHEDULER_TICK_MS = 60 * 1000;
 
 export const SCHEDULER_JOBS: SchedulerJob[] = [
@@ -103,6 +110,14 @@ export const SCHEDULER_JOBS: SchedulerJob[] = [
     successEvent: 'video_upload_sweep',
     routeLabel: 'internal:video-upload-sweep',
     run: runVideoUploadSweepTick,
+  },
+  {
+    name: 'whop-reconciliation',
+    dueAfterMs: 24 * 60 * 60 * 1000,
+    leaseTtlSeconds: 30 * 60,
+    successEvent: 'whop_reconciliation_run',
+    routeLabel: 'internal:whop-reconciliation',
+    run: runWhopReconciliationTick,
   },
   {
     name: 'social-token-refresh',

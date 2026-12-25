@@ -74,6 +74,16 @@ export const RATE_LIMITS = {
   bloggerSelect: { name: 'blogger-select', limit: 10, windowMs: 60_000 },
   mastodonCallback: { name: 'mastodon-callback', limit: 30, windowMs: 60_000 },
   mastodonConnect: { name: 'mastodon-connect', limit: 10, windowMs: 60_000 },
+  whopConnect: { name: 'whop-connect', limit: 10, windowMs: 60_000 },
+  whopCallback: { name: 'whop-callback', limit: 30, windowMs: 60_000 },
+  whopDisconnect: { name: 'whop-disconnect', limit: 10, windowMs: 60_000 },
+  whopStatus: { name: 'whop-status', limit: 60, windowMs: 60_000 },
+  whopPickVariant: { name: 'whop-pick-variant', limit: 20, windowMs: 60_000 },
+  whopProductRead: { name: 'whop-product-read', limit: 60, windowMs: 60_000 },
+  whopProductCreate: { name: 'whop-product-create', limit: 10, windowMs: 60_000 },
+  whopCheckoutCreate: { name: 'whop-checkout-create', limit: 30, windowMs: 60_000 },
+  whopSalesRead: { name: 'whop-sales-read', limit: 60, windowMs: 60_000 },
+  whopWebhook: { name: 'whop-webhook', limit: 300, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitProfile>;
 
 export interface CallerRateLimitProfiles {

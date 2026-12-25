@@ -1,0 +1,489 @@
+import 'server-only';
+
+import crypto from 'crypto';
+import { decryptJson, encryptJson } from '@/lib/token-crypto';
+import { decryptWhopTokens, encryptWhopTokens, refreshInFlight } from './whop-tokens';
+import { logger } from '@/lib/logger';
+import {
+  classifyBillingReason,
+  disputeLedgerAmount,
+  extractWhopEvent,
+  negateDecimalString,
+  refundLedgerAmount,
+  slugifyProductTitle,
+  type WhopEventData,
+} from './whop-core';
+import {
+  buildWhopAuthorizeUrl,
+  exchangeWhopCode,
+  refreshWhopTokens,
+  revokeWhopToken,
+  whopApi,
+} from './whop-client';
+import { WhopStore, type WhopConnectionRow } from './whop-store';
+import { summarizeSales, validateVariantInput, type VariantInput } from './whop-sales';
+
+export { summarizeSales, validateVariantInput };
+export type { VariantInput };
+
+export { WhopServiceError } from './whop-errors';
+import { WhopServiceError } from './whop-errors';
+
+export class WhopService {
+  private readonly store: WhopStore;
+
+  constructor(store: WhopStore = new WhopStore()) {
+    this.store = store;
+  }
+
+  async startConnect(ownerId: string, personaId: string, businessId: string): Promise<string> {
+    if (!/^biz_[A-Za-z0-9]+$/.test(businessId)) {
+      throw new WhopServiceError('VALIDATION_FAILED', 'businessId must be a Whop business id (biz_...).', 400);
+    }
+    const personaOwner = await this.store.personaOwner(personaId);
+    if (personaOwner !== ownerId) throw new WhopServiceError('PERSONA_NOT_FOUND', 'Persona not found.', 404);
+    const existing = await this.store.connectionForBusiness(businessId);
+    if (existing !== null && existing.persona_id !== personaId) {
+      throw new WhopServiceError('WHOP_BUSINESS_ALREADY_CONNECTED', 'This Whop business is already connected.', 409);
+    }
+    const state = crypto.randomBytes(32).toString('base64url');
+    const codeVerifier = crypto.randomBytes(32).toString('base64url');
+    await this.store.saveOAuthState({
+      state_hash: crypto.createHash('sha256').update(state).digest('hex'),
+      owner_id: ownerId,
+      persona_id: personaId,
+      encrypted_code_verifier: encryptJson({ verifier: codeVerifier, business_id: businessId }),
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    return buildWhopAuthorizeUrl({ businessId, state, codeVerifier });
+  }
+
+  async completeConnect(code: string, state: string): Promise<WhopConnectionRow> {
+    const stateHash = crypto.createHash('sha256').update(state).digest('hex');
+    const row = await this.store.consumeOAuthState(stateHash);
+    if (row === null || new Date(row.expires_at).getTime() < Date.now()) {
+      throw new WhopServiceError('WHOP_OAUTH_STATE_INVALID', 'Whop connect state is invalid or expired.', 400);
+    }
+    const payload = decryptJson(row.encrypted_code_verifier);
+    const verifier = payload.verifier;
+    const businessId = payload.business_id;
+    if (typeof verifier !== 'string' || typeof businessId !== 'string') {
+      throw new WhopServiceError('WHOP_OAUTH_STATE_INVALID', 'Whop connect state is invalid.', 400);
+    }
+    const existing = await this.store.connectionForBusiness(businessId);
+    if (existing !== null && existing.persona_id !== row.persona_id) {
+      throw new WhopServiceError('WHOP_BUSINESS_ALREADY_CONNECTED', 'This Whop business is already connected.', 409);
+    }
+    const tokens = await exchangeWhopCode(code, verifier, businessId);
+    const account = await whopApi(tokens.accessToken, 'GET', `/accounts/${businessId}`);
+    const businessName = typeof account.title === 'string' ? account.title : typeof account.name === 'string' ? account.name : null;
+    const previous = await this.store.connectionForPersona(row.persona_id);
+    return this.store.upsertConnection({
+      owner_id: row.owner_id,
+      persona_id: row.persona_id,
+      business_id: businessId,
+      business_name: businessName,
+      encrypted_tokens: encryptWhopTokens(tokens),
+      status: 'connected',
+      picked_variant_id: previous?.business_id === businessId ? previous.picked_variant_id : null,
+      picked_product_id: previous?.business_id === businessId ? previous.picked_product_id : null,
+      reconnect_count: (previous?.reconnect_count ?? 0) + (previous === null ? 0 : 1),
+      updated_at: new Date().toISOString(),
+    });
+  }
+
+  async disconnect(ownerId: string, personaId: string): Promise<void> {
+    const connection = await this.requireConnection(ownerId, personaId);
+    if (connection.encrypted_tokens !== null) {
+      try {
+        await revokeWhopToken(decryptWhopTokens(connection.encrypted_tokens).refreshToken);
+      } catch {
+        logger.warn('[whop] revoke failed during disconnect; local tokens deleted anyway', {
+          personaId,
+        });
+      }
+    }
+    await this.store.deleteConnection(personaId);
+  }
+
+  async status(ownerId: string, personaId: string) {
+    const personaOwner = await this.store.personaOwner(personaId);
+    if (personaOwner !== ownerId) throw new WhopServiceError('PERSONA_NOT_FOUND', 'Persona not found.', 404);
+    const connection = await this.store.connectionForPersona(personaId);
+    if (connection === null) return { connected: false as const };
+    return {
+      connected: true as const,
+      businessId: connection.business_id,
+      businessName: connection.business_name,
+      status: connection.status,
+      pickedVariantId: connection.picked_variant_id,
+      pickedProductId: connection.picked_product_id,
+    };
+  }
+
+  async requireConnection(ownerId: string, personaId: string): Promise<WhopConnectionRow> {
+    const personaOwner = await this.store.personaOwner(personaId);
+    if (personaOwner !== ownerId) throw new WhopServiceError('PERSONA_NOT_FOUND', 'Persona not found.', 404);
+    const connection = await this.store.connectionForPersona(personaId);
+    if (connection === null) {
+      throw new WhopServiceError('WHOP_NOT_CONNECTED', 'This persona has no Whop business connected.', 409);
+    }
+    return connection;
+  }
+
+  async accessToken(connection: WhopConnectionRow): Promise<string> {
+    if (connection.encrypted_tokens === null || connection.status === 'needs_reconnect') {
+      throw new WhopServiceError('WHOP_NEEDS_RECONNECT', 'Whop connection needs reconnect.', 409);
+    }
+    const tokens = decryptWhopTokens(connection.encrypted_tokens);
+    if (tokens.expiresAt > Date.now() + 60_000) return tokens.accessToken;
+    const inFlight = refreshInFlight.get(connection.persona_id);
+    if (inFlight !== undefined) return inFlight;
+    const encryptedBefore = connection.encrypted_tokens;
+    const refresh = (async () => {
+      try {
+        const next = await refreshWhopTokens(tokens.refreshToken, connection.business_id);
+        const rotated = await this.store.rotateTokensCas(connection.persona_id, encryptedBefore, encryptWhopTokens(next));
+        if (!rotated) {
+          const current = await this.store.connectionForPersona(connection.persona_id);
+          if (current?.encrypted_tokens) return decryptWhopTokens(current.encrypted_tokens).accessToken;
+          throw new WhopServiceError('WHOP_NEEDS_RECONNECT', 'Whop connection needs reconnect.', 409);
+        }
+        return next.accessToken;
+      } catch (error) {
+        await this.store.markNeedsReconnect(connection.persona_id);
+        throw error instanceof WhopServiceError
+          ? error
+          : new WhopServiceError('WHOP_NEEDS_RECONNECT', 'Whop connection needs reconnect.', 409);
+      } finally {
+        refreshInFlight.delete(connection.persona_id);
+      }
+    })();
+    refreshInFlight.set(connection.persona_id, refresh);
+    return refresh;
+  }
+
+  async listProducts(ownerId: string, personaId: string) {
+    const connection = await this.requireConnection(ownerId, personaId);
+    const token = await this.accessToken(connection);
+    const payload = await whopApi(token, 'GET', `/products?account_id=${encodeURIComponent(connection.business_id)}&first=50`);
+    const rows = Array.isArray(payload.data) ? payload.data : [];
+    return {
+      businessId: connection.business_id,
+      status: connection.status,
+      pickedVariantId: connection.picked_variant_id,
+      products: rows.map((row) => {
+        const record = row as Record<string, unknown>;
+        return {
+          productId: typeof record.id === 'string' ? record.id : null,
+          title: typeof record.title === 'string' ? record.title : null,
+          visibility: typeof record.visibility === 'string' ? record.visibility : null,
+        };
+      }),
+    };
+  }
+
+  async createProduct(input: {
+    ownerId: string;
+    personaId: string;
+    title: string;
+    description?: string;
+    variants: VariantInput[];
+    createdByKeyId?: string;
+  }) {
+    if (input.title.trim().length === 0 || input.title.length > 80) {
+      throw new WhopServiceError('VALIDATION_FAILED', 'title must be 1 to 80 characters.', 400);
+    }
+    if (input.variants.length === 0 || input.variants.length > 10) {
+      throw new WhopServiceError('VALIDATION_FAILED', 'variants must contain 1 to 10 pricing variants.', 400);
+    }
+    for (const variant of input.variants) validateVariantInput(variant);
+    const connection = await this.requireConnection(input.ownerId, input.personaId);
+    const token = await this.accessToken(connection);
+    const slug = slugifyProductTitle(input.title);
+    let intent = await this.store.intentFor(input.personaId, slug);
+    if (intent === null) {
+      intent = await this.store.insertIntent({
+        owner_id: input.ownerId,
+        persona_id: input.personaId,
+        business_id: connection.business_id,
+        slug,
+        idempotency_key: crypto.randomUUID(),
+        title: input.title,
+        currency: input.variants[0].currency,
+        billing_shape: input.variants,
+        created_by_key_id: input.createdByKeyId ?? null,
+      });
+    }
+    let productId = intent.product_id;
+    if (productId === null) {
+      const product = await whopApi(
+        token,
+        'POST',
+        '/products',
+        {
+          account_id: connection.business_id,
+          title: input.title,
+          ...(input.description === undefined ? {} : { description: input.description.slice(0, 1500) }),
+          visibility: 'visible',
+          metadata: { persona_id: input.personaId, post_engineer_slug: slug },
+        },
+        `${intent.idempotency_key}-product`,
+      );
+      productId = typeof product.id === 'string' ? product.id : null;
+      if (productId === null) throw new WhopServiceError('WHOP_CREATE_FAILED', 'Whop did not return a product id.', 502);
+      await this.store.updateIntent(intent.id, { product_id: productId, status: 'product_created' });
+    }
+    const existingVariantIds = Array.isArray(intent.variant_ids)
+      ? intent.variant_ids.filter((value): value is string => typeof value === 'string')
+      : [];
+    const variantIds = [...existingVariantIds];
+    for (let index = variantIds.length; index < input.variants.length; index += 1) {
+      const variant = input.variants[index];
+      const created = await whopApi(
+        token,
+        'POST',
+        '/variants',
+        {
+          account_id: connection.business_id,
+          product_id: productId,
+          ...(variant.title === undefined ? {} : { title: variant.title }),
+          currency: variant.currency,
+          billing_type: variant.renewalPrice === undefined ? 'one_time' : 'renewal',
+          initial_price: Number(variant.initialPrice),
+          ...(variant.renewalPrice === undefined ? {} : { renewal_price: Number(variant.renewalPrice) }),
+          ...(variant.billingPeriodDays === undefined ? {} : { billing_period: variant.billingPeriodDays }),
+          ...(variant.trialPeriodDays === undefined ? {} : { trial_period_days: variant.trialPeriodDays }),
+          visibility: 'visible',
+          metadata: { persona_id: input.personaId },
+        },
+        `${intent.idempotency_key}-variant-${index}`,
+      );
+      const variantId = typeof created.id === 'string' ? created.id : null;
+      if (variantId === null) throw new WhopServiceError('WHOP_CREATE_FAILED', 'Whop did not return a variant id.', 502);
+      variantIds.push(variantId);
+      await this.store.updateIntent(intent.id, { variant_ids: variantIds, status: 'product_created' });
+    }
+    await this.store.updateIntent(intent.id, { variant_ids: variantIds, status: 'completed' });
+    return {
+      productId,
+      variantIds,
+      businessId: connection.business_id,
+      nextStep: 'The user must pick one variant in the Post Engineer UI before tracked checkout links can be created.',
+    };
+  }
+
+  async createCheckoutLink(input: { ownerId: string; personaId: string; postId: string; variantId: string }) {
+    const connection = await this.requireConnection(input.ownerId, input.personaId);
+    if (connection.picked_variant_id === null) {
+      throw new WhopServiceError('WHOP_VARIANT_NOT_PICKED', 'Pick a Whop variant in the UI first.', 409);
+    }
+    if (input.variantId !== connection.picked_variant_id) {
+      throw new WhopServiceError('WHOP_VARIANT_NOT_PICKED', 'variantId is not the picked variant for this persona.', 409);
+    }
+    const post = await this.store.postOwnerAndPersona(input.postId);
+    if (post === null || post.ownerId !== input.ownerId || post.personaId !== input.personaId) {
+      throw new WhopServiceError('POST_NOT_FOUND', 'Post not found for this persona.', 404);
+    }
+    const existing = await this.store.linkForPostVariant(input.postId, input.variantId);
+    if (existing !== null) {
+      return { checkoutConfigurationId: existing.checkout_configuration_id, url: existing.url, variantId: existing.variant_id };
+    }
+    const token = await this.accessToken(connection);
+    const created = await whopApi(
+      token,
+      'POST',
+      '/checkout_configurations',
+      {
+        account_id: connection.business_id,
+        variant_id: input.variantId,
+        metadata: { post_id: input.postId, persona_id: input.personaId },
+      },
+      `checkout-${input.postId}-${input.variantId}`,
+    );
+    const checkoutId = typeof created.id === 'string' ? created.id : null;
+    const url =
+      typeof created.purchase_url === 'string'
+        ? created.purchase_url
+        : typeof created.url === 'string'
+          ? created.url
+          : checkoutId === null
+            ? null
+            : `https://whop.com/checkout/${checkoutId}`;
+    if (checkoutId === null || url === null) {
+      throw new WhopServiceError('WHOP_CREATE_FAILED', 'Whop did not return a checkout configuration.', 502);
+    }
+    const link = await this.store.insertLink({
+      owner_id: input.ownerId,
+      persona_id: input.personaId,
+      business_id: connection.business_id,
+      variant_id: input.variantId,
+      post_id: input.postId,
+      checkout_configuration_id: checkoutId,
+      url,
+    });
+    return { checkoutConfigurationId: link.checkout_configuration_id, url: link.url, variantId: link.variant_id };
+  }
+
+  async sales(input: { ownerId: string; personaIds: string[]; postId?: string; days: number }) {
+    const days = Math.min(Math.max(input.days, 1), 90);
+    const rows = await this.store.salesRows({
+      personaIds: input.personaIds,
+      postId: input.postId,
+      sinceIso: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString(),
+      limit: 500,
+    });
+    return summarizeSales(rows, days);
+  }
+
+  async processWebhookEvent(payload: unknown): Promise<void> {
+    const event = extractWhopEvent(payload);
+    if (event.businessId === null || event.eventType === '') return;
+    if (event.eventType.startsWith('payment.')) return this.processPayment(event);
+    if (event.eventType.startsWith('refund.')) return this.processAdjustment(event, 'refund');
+    if (event.eventType.startsWith('dispute.')) return this.processAdjustment(event, 'dispute');
+    if (event.eventType.startsWith('membership.')) return this.processMembership(event);
+  }
+
+  private async attributionFor(event: WhopEventData) {
+    if (event.checkoutConfigurationId !== null) {
+      const link = await this.store.linkForCheckout(event.checkoutConfigurationId);
+      if (link !== null && link.business_id === event.businessId) {
+        const connection = await this.store.connectionForPersona(link.persona_id);
+        const credited = connection !== null && connection.business_id === event.businessId;
+        return { ownerId: link.owner_id, personaId: link.persona_id, postId: link.post_id, credited };
+      }
+      return null;
+    }
+    if (event.membershipId !== null) {
+      const origin = await this.store.ledgerForMembership(event.membershipId);
+      if (origin !== null && origin.owner_id !== null && origin.persona_id !== null && origin.post_id !== null) {
+        return { ownerId: origin.owner_id, personaId: origin.persona_id, postId: origin.post_id, credited: true };
+      }
+    }
+    return null;
+  }
+
+  private async processPayment(event: WhopEventData): Promise<void> {
+    if (event.paymentId === null) return;
+    const attribution = await this.attributionFor(event);
+    const succeeded = event.eventType === 'payment.succeeded';
+    const kind = succeeded
+      ? attribution === null
+        ? 'uncredited'
+        : classifyBillingReason(event.billingReason)
+      : event.eventType === 'payment.failed'
+        ? 'failed_payment'
+        : 'pending_payment';
+    const credited = succeeded && attribution !== null && attribution.credited && kind !== 'uncredited';
+    const inserted = await this.store.insertLedger({
+      owner_id: attribution?.ownerId ?? null,
+      persona_id: attribution?.personaId ?? null,
+      business_id: event.businessId,
+      post_id: attribution?.postId ?? null,
+      payment_id: event.paymentId,
+      membership_id: event.membershipId,
+      checkout_configuration_id: event.checkoutConfigurationId,
+      event_type: event.eventType,
+      kind,
+      billing_reason: event.billingReason,
+      status: event.status,
+      amount: succeeded ? (event.amount ?? '0.00') : '0.00',
+      currency: event.currency,
+      credited,
+    });
+    if (inserted && credited && attribution !== null) {
+      await this.store.applyPendingAdjustments(event.paymentId, attribution.ownerId, attribution.personaId, attribution.postId);
+    }
+  }
+
+  private async processMembership(event: WhopEventData): Promise<void> {
+    if (event.membershipId === null) return;
+    const attribution = await this.attributionFor(event);
+    if (attribution === null) return;
+    await this.store.insertLedger({
+      owner_id: attribution.ownerId,
+      persona_id: attribution.personaId,
+      business_id: event.businessId,
+      post_id: attribution.postId,
+      membership_id: event.membershipId,
+      checkout_configuration_id: event.checkoutConfigurationId,
+      event_type: event.eventType,
+      kind: 'trial_started',
+      status: event.status,
+      amount: '0.00',
+      currency: event.currency,
+      credited: attribution.credited,
+    });
+  }
+
+  private async processAdjustment(event: WhopEventData, adjustmentKind: 'refund' | 'dispute'): Promise<void> {
+    const origin = event.paymentId === null ? null : await this.store.ledgerForPayment(event.paymentId);
+    const pending = origin === null;
+    const amount = event.amount ?? '0.00';
+    const status = event.status ?? 'unknown';
+    const signed =
+      adjustmentKind === 'refund' ? refundLedgerAmount(status, amount) : disputeLedgerAmount(status, amount);
+    await this.store.insertLedger({
+      owner_id: origin?.owner_id ?? null,
+      persona_id: origin?.persona_id ?? null,
+      business_id: event.businessId,
+      post_id: origin?.post_id ?? null,
+      payment_id: event.paymentId,
+      membership_id: event.membershipId,
+      event_type: event.eventType,
+      kind: adjustmentKind,
+      status,
+      refund_id: event.refundId,
+      dispute_id: event.disputeId,
+      amount: signed,
+      currency: event.currency,
+      credited: origin?.credited ?? false,
+      pending_adjustment: pending,
+    });
+    if (adjustmentKind === 'dispute' && event.disputeFeeCharged && event.disputeFee !== null) {
+      await this.store.insertLedger({
+        owner_id: origin?.owner_id ?? null,
+        persona_id: origin?.persona_id ?? null,
+        business_id: event.businessId,
+        post_id: origin?.post_id ?? null,
+        payment_id: event.paymentId,
+        event_type: event.eventType,
+        kind: 'dispute_fee',
+        status,
+        dispute_id: event.disputeId,
+        amount: negateDecimalString(event.disputeFee),
+        currency: event.currency,
+        credited: origin?.credited ?? false,
+        pending_adjustment: pending,
+      });
+    }
+  }
+
+  async reconcile(): Promise<{ connections: number; backfilled: number }> {
+    const connections = await this.store.allConnections();
+    let backfilled = 0;
+    for (const connection of connections) {
+      try {
+        const token = await this.accessToken(connection);
+        const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const payload = await whopApi(
+          token,
+          'GET',
+          `/payments?account_id=${encodeURIComponent(connection.business_id)}&created_after=${encodeURIComponent(since)}&first=100`,
+        );
+        const rows = Array.isArray(payload.data) ? payload.data : [];
+        for (const row of rows) {
+          await this.processWebhookEvent({ type: 'payment.succeeded', account_id: connection.business_id, data: row });
+          backfilled += 1;
+        }
+      } catch (error) {
+        logger.error('[whop] reconciliation failed for a connection', error, {
+          personaId: connection.persona_id,
+        });
+      }
+    }
+    return { connections: connections.length, backfilled };
+  }
+}
+
