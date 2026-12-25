@@ -156,3 +156,41 @@ describe('PersonaWhopSection actions', () => {
     expect(await screen.findByText('persona.whopError')).toBeInTheDocument();
   });
 });
+
+describe('PersonaWhopSection exact rendering', () => {
+  it('renders exact labels, hints and placeholders when disconnected', async () => {
+    stubFetch(() => ({ connected: false }));
+    render(<PersonaWhopSection personaId="persona-1" />);
+    expect(await screen.findByText('persona.whopTitle')).toBeInTheDocument();
+    expect(screen.getByText('persona.whopHint')).toBeInTheDocument();
+    expect(screen.getByText('persona.whopBusinessId')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('biz_...')).toHaveValue('');
+    expect(screen.queryByText('persona.whopError')).not.toBeInTheDocument();
+    expect(screen.queryByText('persona.whopRevenue')).not.toBeInTheDocument();
+    expect(screen.queryByText('persona.whopDisconnect')).not.toBeInTheDocument();
+  });
+
+  it('renders exact connected labels without reconnect warning', async () => {
+    stubFetch((url) =>
+      url.includes('/sales')
+        ? { byCurrency: [] }
+        : { connected: true, businessId: 'biz_1', businessName: 'Shop', status: 'connected', pickedVariantId: 'plan_1' },
+    );
+    render(<PersonaWhopSection personaId="persona-1" />);
+    expect(await screen.findByText('persona.whopConnected:Shop')).toBeInTheDocument();
+    expect(screen.getByText('persona.whopPickedVariant:plan_1')).toBeInTheDocument();
+    expect(screen.getByText('persona.whopVariantId')).toBeInTheDocument();
+    expect(screen.getByText('persona.whopDisconnectHint')).toBeInTheDocument();
+    expect(screen.getByText('persona.whopRevenue')).toBeInTheDocument();
+    expect(screen.getByText('persona.whopNoSales')).toBeInTheDocument();
+    expect(screen.queryByText('persona.whopNeedsReconnect')).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('biz_...')).not.toBeInTheDocument();
+  });
+
+  it('post revenue exact labels and null byCurrency does not crash', async () => {
+    stubFetch(() => ({ byCurrency: null }));
+    render(<PostWhopRevenue personaId="persona-1" postId="post-1" />);
+    expect(await screen.findByText('persona.whopNoSales')).toBeInTheDocument();
+    expect(screen.getByText('persona.whopRevenue')).toBeInTheDocument();
+  });
+});

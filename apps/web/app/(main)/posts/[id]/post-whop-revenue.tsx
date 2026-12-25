@@ -9,7 +9,9 @@ interface PostSales {
 
 export function PostWhopRevenue({ personaId, postId }: { personaId: string | null; postId: string }) {
   const { t } = useI18n();
-  const [sales, setSales] = useState<PostSales | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; sales: PostSales | null } | null>(null);
+  const salesKey = `${personaId ?? ''}:${postId}`;
+  const sales = loaded !== null && loaded.key === salesKey ? loaded.sales : null;
 
   useEffect(() => {
     if (personaId === null) return;
@@ -19,15 +21,15 @@ export function PostWhopRevenue({ personaId, postId }: { personaId: string | nul
     })
       .then(async (response) => (response.ok ? ((await response.json()) as PostSales) : null))
       .then((payload) => {
-        if (!cancelled) setSales(payload);
+        if (!cancelled) setLoaded({ key: salesKey, sales: payload });
       })
       .catch(() => {
-        if (!cancelled) setSales(null);
+        if (!cancelled) setLoaded({ key: salesKey, sales: null });
       });
     return () => {
       cancelled = true;
     };
-  }, [personaId, postId]);
+  }, [personaId, postId, salesKey]);
 
   if (personaId === null || sales === null) return null;
   return (

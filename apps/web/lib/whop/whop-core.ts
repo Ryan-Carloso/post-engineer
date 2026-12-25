@@ -124,6 +124,7 @@ export function verifyWhopWebhookSignature(input: {
   rawBody: string;
   nowSeconds: number;
 }): boolean {
+  if (!/^\d+$/.test(input.timestamp)) return false;
   const timestamp = Number(input.timestamp);
   if (!Number.isInteger(timestamp) || Math.abs(input.nowSeconds - timestamp) > 300) return false;
   const expected = crypto
@@ -179,7 +180,7 @@ export function extractWhopEvent(payload: unknown): WhopEventData {
   const total = data.total ?? data.amount;
   let amount: string | null;
   if (isDispute && typeof data.amount === 'number' && Number.isFinite(data.amount)) {
-    amount = formatScaledDecimal(BigInt(Math.round(data.amount)) * 10000n);
+    amount = moneyAmount({ amount: data.amount.toFixed(4) });
   } else if (isDispute) {
     amount = moneyAmount(data.amount);
   } else {
