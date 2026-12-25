@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { PARKED_RETRY_POLL_INTERVAL_MS, PUBLISHING_POLL_INTERVAL_MS, postDetailPollInterval } from '../polling';
 
 function jsonResponse(data: unknown, ok = true, status = 200): Response {
   return {
@@ -159,5 +160,33 @@ describe('useRetrySlotMutation', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(client.getQueryData<{ slot: { status: string } }>(['post-detail', 'slot-1'])?.slot.status).toBe('ready');
+  });
+
+  it('refetches a parked post at once after a manual retry and polls it every 15 seconds again', async () => {
+    const detail = (status: string, retry: string | null): Response =>
+      jsonResponse({ success: true, slot: { id: 'slot-1', status, retry }, schedule: { id: 's1' } });
+    let retried = false;
+    const requests: string[] = [];
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      const method = init?.method ?? 'GET';
+      requests.push(method);
+      if (method === 'POST') {
+        retried = true;
+        return jsonResponse({ success: true, status: 'ready' });
+      }
+      return retried ? detail('publishing', null) : detail('publishing', 'available');
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { useRetrySlotMutation } = await import('@/lib/api-slot-retry');
+    const { usePostDetailQuery } = await import('@/lib/api');
+    const { result } = renderHook(() => ({ post: usePostDetailQuery('slot-1'), retry: useRetrySlotMutation() }), {
+      wrapper: wrapper(client),
+    });
+    await waitFor(() => expect(postDetailPollInterval(result.current.post.data)).toBe(PARKED_RETRY_POLL_INTERVAL_MS));
+
+    result.current.retry.mutate('slot-1');
+
+    await waitFor(() => expect(requests).toEqual(['GET', 'POST', 'GET']));
+    await waitFor(() => expect(postDetailPollInterval(result.current.post.data)).toBe(PUBLISHING_POLL_INTERVAL_MS));
   });
 });
