@@ -4,11 +4,13 @@ import {
   DUE_SOON_WINDOW_MS,
   MAX_TIMER_DELAY_MS,
   MEDIA_URL_REFRESH_INTERVAL_MS,
+  PARKED_RETRY_POLL_INTERVAL_MS,
   PUBLISHING_POLL_INTERVAL_MS,
   postDetailPollInterval,
   scheduleRangePollInterval,
   scheduleStatusPollInterval,
 } from '../polling';
+import { slotRetryState } from '../publisher/media-retention';
 
 const NOW = Date.parse('2030-06-01T12:00:00.000Z');
 const iso = (offsetMs: number): string => new Date(NOW + offsetMs).toISOString();
@@ -97,5 +99,32 @@ describe('postDetailPollInterval', () => {
     expect(postDetailPollInterval({
       slot: { status: 'published', customThumbnailUrl: null, media: { url: null } },
     }, NOW)).toBe(false);
+  });
+
+  it.each(['available', 'media_expired'] as const)('slows to 5 minutes while parked for a far retry (%s)', (retry) => {
+    expect(PARKED_RETRY_POLL_INTERVAL_MS).toBe(5 * 60_000);
+    expect(postDetailPollInterval({ slot: { status: 'publishing', retry } }, NOW)).toBe(PARKED_RETRY_POLL_INTERVAL_MS);
+    expect(postDetailPollInterval({
+      slot: { status: 'publishing', retry, media: { url: 'https://signed.test/video.mp4' } },
+    }, NOW)).toBe(PARKED_RETRY_POLL_INTERVAL_MS);
+  });
+
+  it.each([null, undefined])('keeps 15 seconds while publishing with retry %s', (retry) => {
+    expect(postDetailPollInterval({ slot: { status: 'publishing', retry } }, NOW)).toBe(PUBLISHING_POLL_INTERVAL_MS);
+  });
+
+  it('keeps 15 seconds while one account is parked and another is still uploading', () => {
+    const retryAt = iso(6 * 60 * 60_000);
+    const parked = { status: 'retrying', code: 'upload_limit', retryAt };
+    const intervalFor = (outcomes: unknown[]): number | false => postDetailPollInterval({
+      slot: { status: 'publishing', retry: slotRetryState('publishing', outcomes, iso(24 * 60 * 60_000), new Date(NOW), retryAt) },
+    }, NOW);
+    expect(intervalFor([parked, { status: 'published' }])).toBe(PARKED_RETRY_POLL_INTERVAL_MS);
+    expect(intervalFor([parked, { status: 'retrying', code: 'transient', retryAt: null }])).toBe(PUBLISHING_POLL_INTERVAL_MS);
+  });
+
+  it('leaves a parked slot to the schedule list interval', () => {
+    const parked = { status: 'publishing', slotAt: iso(0), retry: 'available' as const };
+    expect(scheduleStatusPollInterval({ upcoming: [parked] }, NOW)).toBe(ACTIVE_POLL_INTERVAL_MS);
   });
 });
