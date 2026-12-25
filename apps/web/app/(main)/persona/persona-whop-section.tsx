@@ -55,6 +55,8 @@ export function PersonaWhopSection({ personaId }: { personaId?: string }) {
         if (next.connected) {
           const salesPayload = await whopFetch(`/api/whop/sales?personaId=${personaId}&days=30`);
           if (!cancelled) setSales(salesPayload as unknown as WhopSales);
+        } else if (!cancelled) {
+          setSales(null);
         }
       })
       .catch(() => {

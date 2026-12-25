@@ -103,3 +103,16 @@ describe('whop sales validation', () => {
     expect(once.billing_type).toBe('one_time');
   });
 });
+
+describe('whop token payload guard', () => {
+  it('corrupt token payload surfaces needs_reconnect, not TypeError', async () => {
+    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    const { encryptJson } = await import('@/lib/token-crypto');
+    const { decryptWhopTokens, encryptWhopTokens } = await import('@/lib/whop/whop-tokens');
+    expect(() => decryptWhopTokens(encryptJson({ access_token: 42 } as never))).toThrow('needs reconnect');
+    const roundTrip = decryptWhopTokens(
+      encryptWhopTokens({ accessToken: 'a', refreshToken: 'r', expiresAt: 123 }),
+    );
+    expect(roundTrip).toEqual({ accessToken: 'a', refreshToken: 'r', expiresAt: 123 });
+  });
+});
