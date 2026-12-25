@@ -299,7 +299,7 @@ describe('whop webhook kinds', () => {
         linkForCheckout: async () => ({ owner_id: 'owner-1', persona_id: 'persona-1', post_id: 'post-1', business_id: 'biz_1' }),
         connectionForPersona: async () => connection(),
         ledgerForMembership: async () => null,
-        ledgerForPayment: async () => ({ owner_id: 'owner-1', persona_id: 'persona-1', post_id: 'post-1', credited: true }),
+        ledgerForPayment: async () => ({ owner_id: 'owner-1', persona_id: 'persona-1', post_id: 'post-1', business_id: 'biz_1', credited: true }),
         insertLedger: async (row: Record<string, unknown>) => {
           inserted.push(row);
           return true;

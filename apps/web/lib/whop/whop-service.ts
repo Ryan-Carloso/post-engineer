@@ -408,7 +408,8 @@ export class WhopService {
   }
 
   private async processAdjustment(event: WhopEventData, adjustmentKind: 'refund' | 'dispute'): Promise<void> {
-    const origin = event.paymentId === null ? null : await this.store.ledgerForPayment(event.paymentId);
+    const originRaw = event.paymentId === null ? null : await this.store.ledgerForPayment(event.paymentId);
+    const origin = originRaw !== null && originRaw.business_id === event.businessId ? originRaw : null;
     const pending = origin === null;
     const amount = event.amount ?? '0.00';
     const status = event.status ?? 'unknown';
