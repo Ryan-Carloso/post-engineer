@@ -60,8 +60,12 @@ function parseLcov(text, records) {
         const previous = current.branches.get(key);
         if (previous === undefined) {
           current.branches.set(key, taken);
-        } else if (previous !== '-' && taken !== '-') {
-          current.branches.set(key, previous + taken);
+        } else if (previous === '-' && taken === '-') {
+          current.branches.set(key, '-');
+        } else {
+          const previousHits = previous === '-' ? 0 : previous;
+          const takenHits = taken === '-' ? 0 : taken;
+          current.branches.set(key, previousHits + takenHits);
         }
       }
     }

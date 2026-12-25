@@ -42,6 +42,18 @@ describe('mergeLcov', () => {
     ].join('\n'));
   });
 
+  it('merges numeric branch hits with not-reached markers from either shard', () => {
+    const merged = mergeLcov([
+      'SF:a.ts\nBRDA:1,0,0,-\nBRDA:1,0,1,2\nBRDA:1,0,2,-\nend_of_record\n',
+      'SF:a.ts\nBRDA:1,0,0,3\nBRDA:1,0,1,-\nBRDA:1,0,2,-\nend_of_record\n',
+    ]);
+    assert.ok(merged.includes('BRDA:1,0,0,3'));
+    assert.ok(merged.includes('BRDA:1,0,1,2'));
+    assert.ok(merged.includes('BRDA:1,0,2,-'));
+    assert.ok(merged.includes('BRF:3'));
+    assert.ok(merged.includes('BRH:2'));
+  });
+
   it('keeps files that only one shard covered and sorts them by path', () => {
     const merged = mergeLcov([
       'SF:b.ts\nDA:3,1\nend_of_record\n',
