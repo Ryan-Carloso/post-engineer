@@ -58,7 +58,7 @@ export function failedOutcomes(outcomes: AccountOutcome[] | undefined): PublishF
       provider: outcome.provider,
       accountId: outcome.accountId,
       reason: outcome.notice ? outcome.notice : providerFailureNotice(outcome.provider, outcome.code ?? '', true),
-      ...(outcome.code == null ? {} : { code: outcome.code }),
+      ...(typeof outcome.code === 'string' ? { code: outcome.code } : {}),
       requiresUser: outcome.requiresUser,
     }));
 }
