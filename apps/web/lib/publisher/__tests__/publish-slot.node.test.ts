@@ -1262,6 +1262,7 @@ describe('failedOutcomes', () => {
     ]);
     expect(failedOutcomes(undefined)).toEqual([]);
     expect(failedOutcomes([{ ...failed, error: null }])[0]!.reason).toBe('YouTube did not publish.');
+    expect(failedOutcomes([{ ...failed, code: null }])[0]).not.toHaveProperty('code');
     const noticed = { ...failed, code: 'upload_limit', notice: 'YouTube hit an upload limit.', error: 'HTTP 400: uploadLimitExceeded' };
     expect(failedOutcomes([noticed])[0]!.reason).toBe('YouTube hit an upload limit.');
   });
