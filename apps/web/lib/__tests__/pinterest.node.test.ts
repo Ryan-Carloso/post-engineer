@@ -13,6 +13,7 @@ import {
   fetchPinterestUserProfile,
   publishPinterestVideo,
   refreshPinterestAccessToken,
+  refreshPinterestTokenFromPayload,
 } from '@/lib/pinterest';
 import { PinterestError } from '@/lib/errors';
 
@@ -395,5 +396,29 @@ describe('Pinterest limits', () => {
     expect(PINTEREST_DESCRIPTION_MAX_CHARS).toBe(800);
     expect(PINTEREST_VIDEO_MAX_BYTES).toBe(2 * 1024 * 1024 * 1024);
     expect(PINTEREST_UPLOAD_TIMEOUT_MS).toBe(10 * 60_000);
+  });
+});
+
+describe('refreshPinterestTokenFromPayload', () => {
+  it('exchanges the stored refresh token and returns the rotated pair', async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ access_token: 'at-2', refresh_token: 'rt-2', expires_in: 2592000 }),
+    );
+    const result = await refreshPinterestTokenFromPayload({ access_token: 'at-1', refresh_token: 'rt-1' });
+    expect(result).toEqual({ accessToken: 'at-2', refreshToken: 'rt-2', expiresInSeconds: 2592000 });
+  });
+
+  it('keeps the stored refresh token when Pinterest does not rotate it', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ access_token: 'at-2', expires_in: 2592000 }));
+    const result = await refreshPinterestTokenFromPayload({ refresh_token: 'rt-1' });
+    expect(result).toEqual({ accessToken: 'at-2', expiresInSeconds: 2592000 });
+    expect(result).not.toHaveProperty('refreshToken');
+  });
+
+  it('fails 401 when no refresh token is stored, without calling Pinterest', async () => {
+    await expect(refreshPinterestTokenFromPayload({ access_token: 'at-1' })).rejects.toMatchObject({
+      statusCode: 401,
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });

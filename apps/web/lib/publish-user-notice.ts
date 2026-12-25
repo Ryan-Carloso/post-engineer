@@ -96,6 +96,14 @@ export function uploadLimitNotice(provider: string, exhausted: boolean): string 
   return `${base} Automatic retries are finished; schedule the post again later.`;
 }
 
+export function rcQuotaNotice(provider: string): string {
+  const label = providerLabel(provider);
+  return (
+    `${label} did not publish because the Hive account does not have enough RC mana right now. ` +
+    'RC mana regenerates on its own, so this post will resume automatically; powering up HIVE is optional and no action is needed.'
+  );
+}
+
 export function publishedLateNotice(provider: string): string {
   const label = providerLabel(provider);
   return (
@@ -143,6 +151,7 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
   const label = providerLabel(provider);
   if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
   if (code === 'upload_limit') return uploadLimitNotice(provider, exhausted);
+  if (code === 'rc_quota') return rcQuotaNotice(provider);
   if (code === 'published_late') return publishedLateNotice(provider);
   if (code === 'access_lapsed_kept') {
     return (
@@ -199,12 +208,13 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
 }
 
 function failureNotice(provider: string, code: string, stored: string, exhausted = false): string {
-  if (code === 'upload_limit') return providerFailureNotice(provider, code, exhausted);
+  if (code === 'upload_limit' || code === 'rc_quota') return providerFailureNotice(provider, code, exhausted);
   if (stored) return stored;
   return providerFailureNotice(provider, code, exhausted);
 }
 
 function presentedRequiresUser(code: string, stored: unknown, status: unknown): boolean {
+  if (code === 'rc_quota') return false;
   if (status === 'failed' && (code === 'retries_exhausted' || code === 'upload_limit')) return true;
   if (code === 'publish_unknown') return true;
   if (code === 'content_rejected') return true;
@@ -255,7 +265,7 @@ interface PresentedFailure {
 }
 
 function presentedFailure(row: Record<string, unknown>, now: Date): PresentedFailure | null {
-  const retryingUploadLimit = row.status === 'retrying' && row.code === 'upload_limit';
+  const retryingUploadLimit = row.status === 'retrying' && (row.code === 'upload_limit' || row.code === 'rc_quota');
   const retryingDayRetry = row.status === 'retrying' && row.dayRetryUsed === true;
   if (row.status !== 'failed' && !retryingUploadLimit && !retryingDayRetry) return null;
   const provider = textOf(row.provider);
@@ -323,7 +333,7 @@ export function presentPublishRow(row: Record<string, unknown>, now: Date = new 
 export const USER_NOTICE_OUTCOME_FILTER = JSON.stringify([{ requiresUser: true }]);
 
 export const PUBLISHING_OUTCOME_OR_FILTER =
-  `publish_outcomes.cs.${USER_NOTICE_OUTCOME_FILTER},publish_outcomes.cs.[{"code":"upload_limit"}]`;
+  `publish_outcomes.cs.${USER_NOTICE_OUTCOME_FILTER},publish_outcomes.cs.[{"code":"upload_limit"}],publish_outcomes.cs.[{"code":"rc_quota"}]`;
 
 function slotAtOf(row: Record<string, unknown>): string {
   return textOf(row.slot_at);

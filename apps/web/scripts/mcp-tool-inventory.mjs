@@ -24,6 +24,8 @@ export const SPECS_TO_TOOL = {
   'intent-scripts.ts:SCRIPTS_WRITE_SPECS': 'scripts_write',
   'intent-tool-config.ts:TOOL_CONFIG_READ_SPECS': 'tool_config',
   'intent-tool-config.ts:TOOL_CONFIG_WRITE_SPECS': 'tool_config_write',
+  'intent-commerce.ts:COMMERCE_READ_SPECS': 'commerce',
+  'intent-commerce.ts:COMMERCE_WRITE_SPECS': 'commerce_write',
   'intent-live.ts:LIVE_READ_SPECS': 'live',
   'intent-live.ts:LIVE_WRITE_SPECS': 'live_write',
   'tools-skills.ts:SKILLS_READ_SPECS': 'skills',

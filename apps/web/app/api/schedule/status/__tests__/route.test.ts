@@ -533,7 +533,7 @@ describe('GET query contracts', () => {
     expect(client.chain.contains).not.toHaveBeenCalled();
     expect(client.chain.or).toHaveBeenCalledTimes(1);
     expect(client.chain.or).toHaveBeenCalledWith(
-      'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}]',
+      'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}],publish_outcomes.cs.[{"code":"rc_quota"}]',
     );
   });
 
@@ -856,6 +856,63 @@ describe('GET query contracts', () => {
     }
     const selects = client.chain.select.mock.calls.map((call) => String(call[0]));
     expect(selects.filter((select) => select.includes('media_ref')).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('looks up upcoming and recent uploads together, and a failed lookup only nulls its own list', async () => {
+    const upcomingRef = '11111111-1111-4111-8111-111111111111';
+    const recentRef = '22222222-2222-4222-8222-222222222222';
+    const uploadRow = (id: string, status: string, mediaRef: string) => ({
+      id,
+      slot_at: '2026-09-25T10:00:00Z',
+      status,
+      title: id,
+      schedule_id: 's1',
+      error: null,
+      published_at: null,
+      media_kind: 'upload',
+      media_ref: mediaRef,
+      media_content_type: 'video/mp4',
+      media_expires_at: '2999-01-01T00:00:00Z',
+    });
+    const client = mockPostsClient(
+      [uploadRow('up-1', 'ready', upcomingRef)],
+      [uploadRow('re-1', 'failed', recentRef)],
+    );
+    let markRecentStarted = () => {};
+    const recentStarted = new Promise<void>((resolve) => {
+      markRecentStarted = resolve;
+    });
+    const lookupError = { data: null, error: { message: 'lookup down' } };
+    const uploadsIn = vi.fn(async (_column: string, ids: string[]) => {
+      if (ids.includes(recentRef)) {
+        markRecentStarted();
+        return {
+          data: [{ id: recentRef, storage_path: 'user-1/direct-uploads/overlap-recent.mp4', user_id: USER_ID, status: 'ready' }],
+          error: null,
+        };
+      }
+      await recentStarted;
+      return lookupError;
+    });
+    const uploadsChain = { in: uploadsIn, eq: () => ({ maybeSingle: async () => lookupError }) };
+    const mediaClient = {
+      from: (table: string) => (table === 'video_uploads' ? { select: () => uploadsChain } : client.from()),
+      storage: {
+        from: () => ({
+          createSignedUrl: async () => ({ data: { signedUrl: 'https://example.com/signed.mp4' }, error: null }),
+        }),
+      },
+    };
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(mediaClient as never);
+
+    const response = await GET(new Request('https://example.com/api/schedule/status'));
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(uploadsIn.mock.calls.map(([, ids]) => ids)).toEqual([[upcomingRef], [recentRef]]);
+    expect(body.upcoming[0].media).toMatchObject({ url: null, uploadId: upcomingRef });
+    expect(body.recent[0].media).toMatchObject({ url: 'https://example.com/signed.mp4', uploadId: recentRef });
   });
 
 });

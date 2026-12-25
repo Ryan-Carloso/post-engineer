@@ -26,6 +26,7 @@ const THREESPEAK_BENEFICIARIES = [
 const HIVE_RPC_NODES = ['https://api.hive.blog', 'https://api.deathwing.me', 'https://anyx.io'];
 const HIVE_AUTHORITY_ERROR =
   /missing posting authority|missing required posting authority|missing required authority|missing authority|not authorized|invalid signature|unknown key|irrelevant signature|verify authority/i;
+const HIVE_RC_QUOTA_ERROR = /\bhas_mana\b|not enough RC mana/i;
 const TRANSACTION_EXPIRATION_MS = 60_000;
 
 class HiveRpcError extends Error {
@@ -299,6 +300,12 @@ function hiveFailureDetail(error: HiveRpcError): string {
 }
 
 function broadcastFailure(error: HiveRpcError): ThreespeakError {
+  if (HIVE_RC_QUOTA_ERROR.test(error.message)) {
+    return new ThreespeakError('rc_quota', 'Hive RC mana is insufficient for this post.', {
+      cause: error,
+      detail: hiveFailureDetail(error),
+    });
+  }
   if (HIVE_AUTHORITY_ERROR.test(error.message)) {
     return new ThreespeakError('invalid_credentials', 'Hive rejected the posting key.', {
       cause: error,

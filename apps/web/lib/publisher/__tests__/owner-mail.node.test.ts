@@ -17,13 +17,33 @@ import {
 
 const ENV = { apiKey: 'resend-key', from: '"Post Engineer <hi@example.com>"', appUrl: 'https://app.example.com/' };
 
-function build(options: { claim?: boolean | 'error'; email?: string | null; accounts?: unknown; response?: { ok: boolean; status?: number } } = {}) {
-  const rpc = vi.fn(async (fn: string) => {
-    if (fn === 'claim_owner_alert') {
-      return options.claim === 'error' ? { data: null, error: { message: 'rpc down' } } : { data: options.claim ?? true, error: null };
-    }
-    return { data: null, error: null };
-  });
+interface BuildOptions {
+  claim?: boolean | 'error';
+  email?: string | null;
+  accounts?: unknown;
+  response?: { ok: boolean; status?: number };
+  budget?: string | null | 'error';
+  causeClaim?: boolean | 'error' | ((key: string) => boolean | 'error');
+  suppressed?: string[];
+}
+
+function rpcResult(options: BuildOptions, fn: string, args: Record<string, unknown>) {
+  if (fn === 'claim_owner_alert_budget') {
+    if (options.budget === 'error') return { data: null, error: { message: 'budget rpc down' } };
+    return { data: options.budget === undefined ? 'budget:nonactionable:test-1' : options.budget, error: null };
+  }
+  if (fn === 'list_owner_alert_suppressed') return { data: options.suppressed ?? [], error: null };
+  if (fn !== 'claim_owner_alert') return { data: null, error: null };
+  const key = String(args.p_dedup_key ?? '');
+  if (key.startsWith('publish-cause:')) {
+    const claim = typeof options.causeClaim === 'function' ? options.causeClaim(key) : (options.causeClaim ?? true);
+    return claim === 'error' ? { data: null, error: { message: 'cause rpc down' } } : { data: claim, error: null };
+  }
+  return options.claim === 'error' ? { data: null, error: { message: 'rpc down' } } : { data: options.claim ?? true, error: null };
+}
+
+function build(options: BuildOptions = {}) {
+  const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => rpcResult(options, fn, args));
   const getUserById = vi.fn(
     async (): Promise<{ data: { user: { email?: string | null } | null } | null; error: unknown }> => ({
       data: { user: { email: options.email === undefined ? 'owner@example.com' : options.email } },
@@ -179,6 +199,8 @@ describe('notifyPublishFailed', () => {
     const { deps, rpc } = build();
     rpc.mockImplementation(async (fn: string) => {
       if (fn === 'claim_owner_alert') return { data: true, error: null };
+      if (fn === 'claim_owner_alert_budget') return { data: 'budget:nonactionable:test-1', error: null };
+      if (fn === 'list_owner_alert_suppressed') return { data: [], error: null };
       throw new Error('release down');
     });
     deps.fetch = vi.fn(async () => {
@@ -190,9 +212,12 @@ describe('notifyPublishFailed', () => {
 
   it('logs a release rpc error', async () => {
     const { deps, rpc } = build({ email: null });
-    rpc.mockImplementation(async (fn: string) =>
-      fn === 'claim_owner_alert' ? { data: true, error: null } : { data: null, error: { message: 'cannot release' } },
-    );
+    rpc.mockImplementation(async (fn: string) => {
+      if (fn === 'claim_owner_alert') return { data: true, error: null };
+      if (fn === 'claim_owner_alert_budget') return { data: 'budget:nonactionable:test-1', error: null };
+      if (fn === 'list_owner_alert_suppressed') return { data: [], error: null };
+      return { data: null, error: { message: 'cannot release' } };
+    });
     await notifyPublishFailed(FAILED, deps);
     expect(logger.error).toHaveBeenCalledWith('[OWNER_ALERT] release failed', expect.objectContaining({ message: 'cannot release' }));
   });
@@ -323,7 +348,7 @@ describe('notifyPublishRetrying', () => {
     resetOwnerMailWarningForTests();
   });
 
-  it('says the retry happens on its own in 24 hours and a second failure emails again', async () => {
+  it('says the retry happens on its own at the scheduled time, without promising another email', async () => {
     const { deps, rpc, fetchMock } = build();
     await notifyPublishRetrying(
       { ...FAILED, retryAt: '2026-12-15T12:00:00.000Z' },
@@ -336,9 +361,8 @@ describe('notifyPublishRetrying', () => {
     });
     const body = sentBody(fetchMock);
     expect(body.subject).toBe('A post failed and will retry on its own');
-    expect(body.text).toContain('We will retry automatically in 24 hours, at 2026-12-15T12:00:00.000Z.');
-    expect(body.text).toContain('You do not need to do anything.');
-    expect(body.text).toContain('If it fails again, we will email you again.');
+    expect(body.text).toContain('We will retry automatically at 2026-12-15T12:00:00.000Z. You do not need to do anything.');
+    expect(body.text).not.toContain('email you again');
     expect(body.text).toContain('YouTube — Maya Channel — token revoked');
   });
 
@@ -365,5 +389,147 @@ describe('notifyPublishFailed attempt dedup', () => {
       p_dedup_key: 'publish:slot-1:4',
       p_window_days: null,
     });
+  });
+});
+
+describe('publish failure email caps', () => {
+  const RC = { provider: '3speak', accountId: 'projeto-europa', reason: 'RC mana regenerates on its own.', code: 'rc_quota', requiresUser: false };
+  const LIMIT = { provider: 'youtube', accountId: 'yt-1', reason: 'upload limit', code: 'upload_limit', requiresUser: false };
+  const TOKEN = { provider: 'youtube', accountId: 'yt-1', reason: 'reconnect YouTube', code: 'token_expired', requiresUser: true };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetOwnerMailWarningForTests();
+  });
+
+  it('suppresses a second email for the same account, platform and cause inside the window', async () => {
+    const { deps, rpc, fetchMock } = build({ causeClaim: false });
+    await notifyPublishRetrying({ ...FAILED, failures: [RC], retryAt: '2026-12-26T12:00:00.000Z' }, deps);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith('claim_owner_alert', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'publish-cause:3speak:projeto-europa:rc_quota',
+      p_window_days: 5,
+    });
+    expect(rpc).toHaveBeenCalledWith('record_owner_alert_suppressed', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'suppressed:3speak:projeto-europa:rc_quota',
+    });
+    expect(rpc).toHaveBeenCalledWith('release_owner_alert', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'budget:nonactionable:test-1',
+    });
+  });
+
+  it('lets a different cause through the per-cause cap', async () => {
+    const { deps, fetchMock } = build({ causeClaim: (key) => key.endsWith(':upload_limit') });
+    await notifyPublishFailed({ ...FAILED, failures: [LIMIT] }, deps);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentBody(fetchMock).text).toContain('YouTube — Maya Channel — upload limit');
+  });
+
+  it('suppresses non-actionable mail when the user budget is spent and records the cause', async () => {
+    const { deps, rpc, fetchMock } = build({ budget: null });
+    await notifyPublishRetrying({ ...FAILED, failures: [RC], retryAt: '2026-12-26T12:00:00.000Z' }, deps);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith('record_owner_alert_suppressed', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'suppressed:3speak:projeto-europa:rc_quota',
+    });
+    expect(rpc).not.toHaveBeenCalledWith('claim_owner_alert', expect.objectContaining({ p_window_days: 5 }));
+  });
+
+  it('never lets the budget silence an actionable failure', async () => {
+    const { deps, rpc, fetchMock } = build({ budget: null });
+    await notifyPublishFailed({ ...FAILED, failures: [TOKEN] }, deps);
+    expect(rpc).not.toHaveBeenCalledWith('claim_owner_alert_budget', expect.anything());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('filters capped causes out of a mixed email and lists them as still failing', async () => {
+    const { deps, fetchMock } = build({ causeClaim: (key) => !key.endsWith(':rc_quota') });
+    await notifyPublishFailed({ ...FAILED, failures: [TOKEN, RC] }, deps);
+    const { text } = sentBody(fetchMock);
+    expect(text).toContain('YouTube — Maya Channel — reconnect YouTube');
+    expect(text).toContain('Also still failing (not emailed again):');
+    expect(text).toContain('3Speak — projeto-europa — 3Speak did not publish because the Hive account does not have enough RC mana');
+  });
+
+  it('lists previously suppressed causes in the next allowed email and clears them after it sends', async () => {
+    const { deps, rpc, fetchMock } = build({ suppressed: ['suppressed:3speak:projeto-europa:rc_quota'] });
+    await notifyPublishFailed({ ...FAILED, failures: [TOKEN] }, deps);
+    const { text } = sentBody(fetchMock);
+    expect(text).toContain('Also still failing (not emailed again):');
+    expect(text).toContain('3Speak — projeto-europa');
+    expect(rpc).toHaveBeenCalledWith('clear_owner_alert_suppressed', {
+      p_user_id: 'user-1',
+      p_keys: ['suppressed:3speak:projeto-europa:rc_quota'],
+    });
+  });
+
+  it('keeps previously suppressed causes when the send fails and releases the claims', async () => {
+    const { deps, rpc } = build({
+      suppressed: ['suppressed:3speak:projeto-europa:rc_quota'],
+      response: { ok: false, status: 422 },
+    });
+    await notifyPublishFailed({ ...FAILED, failures: [LIMIT] }, deps);
+    expect(rpc).not.toHaveBeenCalledWith('clear_owner_alert_suppressed', expect.anything());
+    expect(rpc).toHaveBeenCalledWith('release_owner_alert', { p_user_id: 'user-1', p_dedup_key: 'budget:nonactionable:test-1' });
+    expect(rpc).toHaveBeenCalledWith('release_owner_alert', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'publish-cause:youtube:yt-1:upload_limit',
+    });
+  });
+
+  it('fails open for an actionable failure when a cause claim errors', async () => {
+    const { deps, fetchMock } = build({ causeClaim: 'error' });
+    await notifyPublishFailed({ ...FAILED, failures: [TOKEN] }, deps);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentBody(fetchMock).text).toContain('reconnect YouTube');
+  });
+
+  it('fails closed for a non-actionable failure when the budget claim errors', async () => {
+    const { deps, rpc, fetchMock } = build({ budget: 'error' });
+    await notifyPublishRetrying({ ...FAILED, failures: [RC], retryAt: '2026-12-26T12:00:00.000Z' }, deps);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith('record_owner_alert_suppressed', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'suppressed:3speak:projeto-europa:rc_quota',
+    });
+  });
+
+  it('fails closed for a non-actionable failure when its cause claim errors', async () => {
+    const { deps, rpc, fetchMock } = build({ causeClaim: 'error' });
+    await notifyPublishFailed({ ...FAILED, failures: [LIMIT] }, deps);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith('record_owner_alert_suppressed', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'suppressed:youtube:yt-1:upload_limit',
+    });
+    expect(rpc).toHaveBeenCalledWith('release_owner_alert', { p_user_id: 'user-1', p_dedup_key: 'budget:nonactionable:test-1' });
+  });
+
+  it('records the cause as suppressed when the slot dedup claim denies the email', async () => {
+    const { deps, rpc, fetchMock } = build({ claim: false });
+    await notifyPublishFailed({ ...FAILED, failures: [LIMIT] }, deps);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith('record_owner_alert_suppressed', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'suppressed:youtube:yt-1:upload_limit',
+    });
+    expect(rpc).toHaveBeenCalledWith('release_owner_alert', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'publish-cause:youtube:yt-1:upload_limit',
+    });
+  });
+
+  it('dedups repeated failures for the same provider, account and cause', async () => {
+    const { deps, rpc, fetchMock } = build();
+    await notifyPublishFailed({ ...FAILED, failures: [LIMIT, LIMIT] }, deps);
+    const causeClaims = rpc.mock.calls.filter(
+      ([fn, args]) => fn === 'claim_owner_alert' && String(args.p_dedup_key).startsWith('publish-cause:'),
+    );
+    expect(causeClaims).toHaveLength(1);
+    expect(sentBody(fetchMock).text.match(/upload limit/g)).toHaveLength(1);
   });
 });

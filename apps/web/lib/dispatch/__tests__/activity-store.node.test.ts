@@ -84,7 +84,7 @@ describe('createActivityHookStore', () => {
       { id: 'acct-4', expiresAt: '2029-12-20T00:00:00.000Z', provider: 'blogger' },
     ]);
     expect(fake.called('social_accounts', 'eq')).toEqual([['user_id', USER], ['needs_reconnect', false]]);
-    expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['instagram', 'threads', 'tumblr', 'blogger']]]);
+    expect(fake.called('social_accounts', 'in')).toEqual([['provider', ['youtube', 'instagram', 'threads', 'facebook', 'pinterest', 'fanvue', 'tumblr', 'blogger']]]);
     expect(fake.called('social_accounts', 'not')).toEqual([['token_expires_at', 'is', null]]);
     expect(fake.called('social_accounts', 'limit')).toEqual([[ACTIVITY_MAX_ACCOUNTS]]);
   });

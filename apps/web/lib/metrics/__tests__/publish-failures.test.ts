@@ -413,4 +413,62 @@ describe('fetchPublishFailures', () => {
     });
     await expect(fetchPublishFailures(client, 'user-1', query(), NOW)).rejects.toThrow('boom');
   });
+
+  function deferredClient() {
+    const deferred = () => {
+      let resolve: (value: { data: unknown; error: unknown }) => void = () => undefined;
+      const promise = new Promise<{ data: unknown; error: unknown }>((settle) => { resolve = settle; });
+      return { promise, resolve };
+    };
+    const pending = { failed: deferred(), published: deferred() };
+    const started: string[] = [];
+    const scheduleLookups: unknown[] = [];
+    const from = vi.fn((table: string) => {
+      let status: 'failed' | 'published' = 'failed';
+      const builder: Record<string, unknown> = {};
+      for (const method of ['select', 'gte', 'order']) builder[method] = () => builder;
+      builder.eq = (column: string, value: string) => {
+        if (column === 'status') status = value === 'published' ? 'published' : 'failed';
+        return builder;
+      };
+      builder.in = (_column: string, ids: unknown) => { scheduleLookups.push(ids); return builder; };
+      builder.limit = () => {
+        if (table === 'schedules') return Promise.resolve({ data: [], error: null });
+        started.push(status);
+        return pending[status].promise;
+      };
+      return builder;
+    });
+    return { client: { from } as unknown as SupabaseClient, pending, started, scheduleLookups };
+  }
+
+  it('overlaps the failed and published queries and merges failed first', async () => {
+    const { client, pending, started, scheduleLookups } = deferredClient();
+    const pareto = fetchPublishFailures(client, 'user-1', query(), NOW);
+    await vi.waitFor(() => expect(started).toEqual(['failed', 'published']));
+    pending.published.resolve({
+      data: [
+        postRecord({ id: 'shared', schedule_id: 'sched-published', status: 'published', publish_outcomes: [] }),
+        postRecord({ id: 'post-2', schedule_id: 'sched-2', status: 'published' }),
+      ],
+      error: null,
+    });
+    await pending.published.promise;
+    pending.failed.resolve({ data: [postRecord({ id: 'shared' })], error: null });
+    const result = await pareto;
+    expect(scheduleLookups).toEqual([['sched-1', 'sched-2']]);
+    expect(result.total).toBe(2);
+  });
+
+  it('surfaces the failed-status error even when the published query fails sooner', async () => {
+    const { client, pending, started } = deferredClient();
+    const rejection = expect(fetchPublishFailures(client, 'user-1', query(), NOW)).rejects.toThrow(
+      'publish failures lookup failed: failed boom',
+    );
+    await vi.waitFor(() => expect(started).toEqual(['failed', 'published']));
+    pending.published.resolve({ data: null, error: { message: 'published boom' } });
+    await pending.published.promise;
+    pending.failed.resolve({ data: null, error: { message: 'failed boom' } });
+    await rejection;
+  });
 });

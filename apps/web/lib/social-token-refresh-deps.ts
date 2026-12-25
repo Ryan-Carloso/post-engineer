@@ -11,6 +11,10 @@ import { createTokenRefreshStore } from '@/lib/social-token-refresh-store';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { refreshThreadsToken } from '@/lib/threads';
 import { refreshBloggerTokenFromPayload } from '@/lib/blogger';
+import { refreshFacebookTokenFromPayload } from '@/lib/facebook';
+import { refreshFanvueTokenFromPayload } from '@/lib/fanvue';
+import { refreshPinterestTokenFromPayload } from '@/lib/pinterest';
+import { refreshYoutubeTokenFromPayload } from '@/lib/youtube';
 import { refreshTumblrTokenFromPayload } from '@/lib/tumblr';
 import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
 
@@ -18,6 +22,7 @@ export function createTokenRefreshDeps(now: () => Date = () => new Date()): Toke
   return {
     store: createTokenRefreshStore(createSupabaseServiceClient()),
     refreshers: {
+      youtube: async (tokens) => refreshYoutubeTokenFromPayload(tokens),
       instagram: async (tokens) => {
         const accessToken = typeof tokens.access_token === 'string' ? tokens.access_token : '';
         const token = await new InstagramService().refreshLongLivedToken(accessToken);
@@ -28,6 +33,9 @@ export function createTokenRefreshDeps(now: () => Date = () => new Date()): Toke
         const token = await refreshThreadsToken(accessToken);
         return { accessToken: token.access_token, expiresInSeconds: token.expires_in };
       },
+      facebook: async (tokens, candidate) => refreshFacebookTokenFromPayload(tokens, candidate.providerAccountId),
+      pinterest: async (tokens) => refreshPinterestTokenFromPayload(tokens),
+      fanvue: async (tokens) => refreshFanvueTokenFromPayload(tokens),
       blogger: async (tokens) => refreshBloggerTokenFromPayload(tokens),
       tumblr: async (tokens) => refreshTumblrTokenFromPayload(tokens),
     },

@@ -53,6 +53,9 @@ descriptions live here, not in `.env.example`.
 | `KICK_CLIENT_SECRET` | Per network: Kick. Required to go live there. |
 | `KICK_REDIRECT_URI` | Per network: Kick. Production OAuth callback URL. |
 | `KICK_REDIRECT_URI_LOCAL` | Per network: Kick. Local OAuth callback URL. |
+| `WHOP_CLIENT_ID` | Whop thin layer: OAuth app client id for Connect Whop. Required to connect a Whop business. |
+| `WHOP_CLIENT_SECRET` | Whop thin layer: OAuth app client secret. Required to connect a Whop business. |
+| `WHOP_WEBHOOK_SECRET` | Whop thin layer: webhook signing secret (ws_...) for sale events. Required to receive revenue webhooks. |
 | `TUMBLR_CLIENT_ID` | Per network: Tumblr. Required to connect a blog. |
 | `TUMBLR_CLIENT_SECRET` | Per network: Tumblr. Required to connect a blog. |
 | `TUMBLR_REDIRECT_URI` | Per network: Tumblr. Production OAuth callback URL. |

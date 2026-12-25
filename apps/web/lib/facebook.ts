@@ -109,33 +109,73 @@ export function buildFacebookAuthorizationUrl(state: string, redirectUriOverride
   return `${FACEBOOK_DIALOG_URL}?${params.toString()}`;
 }
 
-export async function exchangeFacebookCodeForToken(
-  code: string,
-  redirectUriOverride?: string,
-): Promise<string> {
-  const clientId = requireEnv('FACEBOOK_CLIENT_ID');
-  const clientSecret = requireEnv('FACEBOOK_CLIENT_SECRET');
-  const shortLived = await facebookFetch(
-    'FACEBOOK_TOKEN_FAILED',
-    graphUrl('oauth/access_token'),
-    formPost({
-      client_id: clientId,
-      client_secret: clientSecret,
-      redirect_uri: redirectUriOverride ?? requireEnv('FACEBOOK_REDIRECT_URI'),
-      code,
-    }),
-  );
+export interface FacebookUserToken {
+  accessToken: string;
+  expiresInSeconds: number;
+}
+
+function readUserToken(body: JsonRecord): FacebookUserToken {
+  const accessToken = requireAccessToken('FACEBOOK_TOKEN_FAILED', body);
+  const expiresIn = body.expires_in;
+  if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+    throw new FacebookError('FACEBOOK_TOKEN_FAILED: missing expires_in', 502);
+  }
+  return { accessToken, expiresInSeconds: expiresIn };
+}
+
+async function exchangeForLongLivedUserToken(tokenToExchange: string): Promise<FacebookUserToken> {
   const longLived = await facebookFetch(
     'FACEBOOK_TOKEN_FAILED',
     graphUrl('oauth/access_token'),
     formPost({
       grant_type: 'fb_exchange_token',
-      client_id: clientId,
-      client_secret: clientSecret,
-      fb_exchange_token: requireAccessToken('FACEBOOK_TOKEN_FAILED', shortLived),
+      client_id: requireEnv('FACEBOOK_CLIENT_ID'),
+      client_secret: requireEnv('FACEBOOK_CLIENT_SECRET'),
+      fb_exchange_token: tokenToExchange,
     }),
   );
-  return requireAccessToken('FACEBOOK_TOKEN_FAILED', longLived);
+  return readUserToken(longLived);
+}
+
+export async function exchangeFacebookCodeForToken(
+  code: string,
+  redirectUriOverride?: string,
+): Promise<FacebookUserToken> {
+  const shortLived = await facebookFetch(
+    'FACEBOOK_TOKEN_FAILED',
+    graphUrl('oauth/access_token'),
+    formPost({
+      client_id: requireEnv('FACEBOOK_CLIENT_ID'),
+      client_secret: requireEnv('FACEBOOK_CLIENT_SECRET'),
+      redirect_uri: redirectUriOverride ?? requireEnv('FACEBOOK_REDIRECT_URI'),
+      code,
+    }),
+  );
+  return exchangeForLongLivedUserToken(requireAccessToken('FACEBOOK_TOKEN_FAILED', shortLived));
+}
+
+export async function refreshFacebookTokenFromPayload(
+  tokens: { access_token?: unknown; refresh_token?: unknown },
+  providerAccountId: string,
+): Promise<{ accessToken: string; refreshToken: string; expiresInSeconds: number }> {
+  const storedUserToken = typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '';
+  if (storedUserToken === '') {
+    throw new FacebookError('FACEBOOK_TOKEN_FAILED: refresh token is missing. Reconnect the Page.', 401);
+  }
+  const userToken = await exchangeForLongLivedUserToken(storedUserToken);
+  const pages = await fetchFacebookPages(userToken.accessToken);
+  const page = pages.find((candidate) => candidate.id === providerAccountId);
+  if (page === undefined) {
+    throw new FacebookError(
+      `FACEBOOK_TOKEN_FAILED: Page ${providerAccountId} is no longer managed by this Facebook account. Reconnect the Page.`,
+      401,
+    );
+  }
+  return {
+    accessToken: page.pageAccessToken,
+    refreshToken: userToken.accessToken,
+    expiresInSeconds: userToken.expiresInSeconds,
+  };
 }
 
 export interface FacebookPageProfile {

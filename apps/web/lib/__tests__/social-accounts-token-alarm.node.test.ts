@@ -85,10 +85,10 @@ describe('token refresh alarm on connect and disconnect', () => {
   });
 
   it('arms nothing for a provider whose token is not refreshed', async () => {
-    h.serviceFrom.mockReturnValueOnce(upsertChain('youtube'));
+    h.serviceFrom.mockReturnValueOnce(upsertChain('linkedin'));
     await upsertSocialAccount({} as never, {
       userId: 'u1',
-      provider: 'youtube',
+      provider: 'linkedin',
       providerAccountId: 'acc-1',
       tokens: { access_token: 'tok' },
     });

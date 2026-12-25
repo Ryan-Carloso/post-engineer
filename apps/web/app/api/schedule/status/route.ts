@@ -275,8 +275,8 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
   const serviceOf = () =>
     isMachine ? supabase : createSupabaseServiceClient();
-  const upcomingEnriched = withPostUrl(
-    await withMedia(
+  const [upcomingMedia, recentMedia] = await Promise.all([
+    withMedia(
       mergeBySlotAt(
         presentPublishRows(publishing.data),
         presentPublishRows(upcoming.data ?? []),
@@ -285,15 +285,13 @@ async function getHandler(request: Request): Promise<NextResponse> {
       serviceOf,
       userId,
     ),
-  );
-  const recentEnriched = withPostUrl(
-    await withMedia(presentPublishRows(recent.data), serviceOf, userId),
-  );
+    withMedia(presentPublishRows(recent.data), serviceOf, userId),
+  ]);
 
   return NextResponse.json({
     success: true,
-    upcoming: upcomingEnriched,
-    recent: recentEnriched,
+    upcoming: withPostUrl(upcomingMedia),
+    recent: withPostUrl(recentMedia),
     hasAnyPost: (anyPost.data?.length ?? 0) > 0,
     ...publishingField(publishingAny.data),
   });

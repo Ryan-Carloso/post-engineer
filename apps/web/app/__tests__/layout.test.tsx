@@ -84,6 +84,19 @@ describe('root layout metadata icons', () => {
       expect(existsSync(join(publicDir, href.slice(1))), `${href} does not exist under public/`).toBe(true);
     }
   });
+
+  it('ships brand assets at their declared pixel sizes', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const publicDir = join(findRepoRoot(import.meta.url), 'apps', 'web', 'public');
+    const dimensions = (file: string): [number, number] => {
+      const png = readFileSync(join(publicDir, file));
+      return [png.readUInt32BE(16), png.readUInt32BE(20)];
+    };
+    expect(dimensions('logo.png')).toEqual([512, 512]);
+    expect(dimensions('icon-128.png')).toEqual([128, 128]);
+    expect(dimensions('apple-icon.png')).toEqual([180, 180]);
+  });
 });
 
 describe('root layout theme setup', () => {

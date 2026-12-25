@@ -125,4 +125,47 @@ describe('loadPlanAccountLimits', () => {
     expect(limits['tumblr:shared']?.maxTextChars).toBe(5);
     expect(Object.keys(limits)).toHaveLength(2);
   });
+
+  type QueryResult = { data: unknown[] | null; error: { message: string } | null };
+
+  function deferredClient(): { client: SupabaseClient; pending: Map<string, (result: QueryResult) => void> } {
+    const pending = new Map<string, (result: QueryResult) => void>();
+    const from = () => {
+      let provider = '';
+      const chain = {
+        select: () => chain,
+        eq(column: string, value: string) {
+          if (column === 'provider') provider = value;
+          return chain;
+        },
+        in: () => new Promise<QueryResult>((resolve) => pending.set(provider, resolve)),
+      };
+      return chain;
+    };
+    return { client: { from } as unknown as SupabaseClient, pending };
+  }
+
+  const twoProviders = makeSchedule({
+    providers: ['instagram', 'tumblr'],
+    accountIds: { ...emptyAccountIds(), instagram: ['ig-1'], tumblr: ['tb-1'] },
+  });
+
+  it('starts every provider load before any of them resolves', async () => {
+    const { client, pending } = deferredClient();
+    const loading = loadPlanAccountLimits(client, 'user-1', twoProviders);
+    expect([...pending.keys()]).toEqual(['instagram', 'tumblr']);
+    pending.get('tumblr')?.({ data: [], error: null });
+    pending.get('instagram')?.({ data: [], error: null });
+    expect(await loading).toEqual({ 'instagram:ig-1': DEFAULTS, 'tumblr:tb-1': DEFAULTS });
+  });
+
+  it('throws the first provider error in schedule order even when a later one fails first', async () => {
+    const { client, pending } = deferredClient();
+    const loading = loadPlanAccountLimits(client, 'user-1', twoProviders);
+    const rejected = expect(loading).rejects.toThrow('Failed to load instagram account limits: first');
+    pending.get('tumblr')?.({ data: null, error: { message: 'second' } });
+    await Promise.resolve();
+    pending.get('instagram')?.({ data: null, error: { message: 'first' } });
+    await rejected;
+  });
 });

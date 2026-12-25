@@ -48,8 +48,42 @@ export function isAccountProvider(value: unknown): value is AccountProvider {
 }
 
 export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
-export const TOKEN_REFRESH_PROVIDERS = ['instagram', 'threads', 'tumblr', 'blogger'] as const satisfies readonly SocialProvider[];
-export type TokenRefreshProvider = (typeof TOKEN_REFRESH_PROVIDERS)[number];
+
+type ProviderTokenRenewal = 'refresh-token' | 'session-refresh' | 'stored-credential';
+export const PROVIDER_TOKEN_RENEWAL = {
+  youtube: 'refresh-token',
+  instagram: 'refresh-token',
+  bluesky: 'session-refresh',
+  linkedin: 'refresh-token',
+  threads: 'refresh-token',
+  facebook: 'refresh-token',
+  pinterest: 'refresh-token',
+  '3speak': 'stored-credential',
+  rumble: 'stored-credential',
+  fanvue: 'refresh-token',
+  telegram: 'stored-credential',
+  tumblr: 'refresh-token',
+  ghost: 'stored-credential',
+  wordpress: 'stored-credential',
+  blogger: 'refresh-token',
+  mastodon: 'stored-credential',
+  devto: 'stored-credential',
+  hashnode: 'stored-credential',
+  kick: 'refresh-token',
+} as const satisfies Record<AccountProvider, ProviderTokenRenewal>;
+
+export const TOKEN_REFRESH_PENDING_PROVIDERS = ['linkedin'] as const satisfies readonly SocialProvider[];
+const TOKEN_REFRESH_ON_USE_PROVIDERS = ['kick'] as const satisfies readonly AccountProvider[];
+type RefreshTokenProvider = {
+  [Provider in SocialProvider]: (typeof PROVIDER_TOKEN_RENEWAL)[Provider] extends 'refresh-token' ? Provider : never;
+}[SocialProvider];
+export type TokenRefreshProvider = Exclude<RefreshTokenProvider, (typeof TOKEN_REFRESH_PENDING_PROVIDERS)[number]>;
+export const TOKEN_REFRESH_PROVIDERS: readonly TokenRefreshProvider[] = SOCIAL_PROVIDERS.filter(
+  (provider): provider is TokenRefreshProvider =>
+    PROVIDER_TOKEN_RENEWAL[provider] === 'refresh-token' &&
+    !(TOKEN_REFRESH_PENDING_PROVIDERS as readonly string[]).includes(provider) &&
+    !(TOKEN_REFRESH_ON_USE_PROVIDERS as readonly string[]).includes(provider),
+);
 
 export const NATIVE_PROVIDERS = ['youtube', 'facebook', 'fanvue'] as const satisfies readonly SocialProvider[];
 

@@ -1,4 +1,4 @@
-import { MAX_PUBLISH_ATTEMPTS, MAX_RETRY_AFTER_SECONDS, PUBLISH_RETRY_DELAY_SECONDS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
+import { MAX_PUBLISH_ATTEMPTS, MAX_RETRY_AFTER_SECONDS, PUBLISH_RETRY_DELAY_SECONDS, RC_QUOTA_RETRY_DELAY_SECONDS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
 
 const USER_CODES: readonly string[] = [
   'email_not_verified',
@@ -23,7 +23,7 @@ export interface FailureDisposition {
 
 export function failureDisposition(errorCode: string | null): FailureDisposition {
   const code = errorCode === null ? '' : errorCode.trim();
-  if (code === 'upload_limit') return { code, requiresUser: false, retry: 'later' };
+  if (code === 'upload_limit' || code === 'rc_quota') return { code, requiresUser: false, retry: 'later' };
   if (code === 'content_rejected') return { code, requiresUser: true, retry: 'none' };
   if (USER_CODES.includes(code) || code === 'publish_unknown' || code === 'endpoint_unavailable') {
     return { code, requiresUser: true, retry: 'none' };
@@ -73,6 +73,15 @@ export function decidePublishRetry(
   retryAfterSeconds?: number | null,
 ): PublishRetryDecision {
   const disposition = failureDisposition(errorCode);
+  if (disposition.code === 'rc_quota') {
+    return {
+      action: 'later',
+      delaySeconds: RC_QUOTA_RETRY_DELAY_SECONDS,
+      code: disposition.code,
+      requiresUser: false,
+      exhausted: false,
+    };
+  }
   if (disposition.retry === 'none') {
     return {
       action: 'fail',

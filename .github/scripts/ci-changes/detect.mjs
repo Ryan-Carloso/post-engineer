@@ -8,6 +8,7 @@ const CYPRESS_PREFIXES = [
   '.github/actions/local-supabase/',
   'scripts/dev/',
   '.github/scripts/ci-changes/',
+  '.github/scripts/cypress-e2e/',
   'supabase/migrations/',
 ];
 

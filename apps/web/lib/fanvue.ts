@@ -121,6 +121,21 @@ export async function refreshFanvueAccessToken(refreshToken: string): Promise<Fa
   return exchangeToken({ grant_type: 'refresh_token', refresh_token: refreshToken });
 }
 
+export async function refreshFanvueTokenFromPayload(
+  tokens: { access_token?: unknown; refresh_token?: unknown },
+): Promise<{ accessToken: string; refreshToken?: string; expiresInSeconds: number }> {
+  const refreshToken = typeof tokens.refresh_token === 'string' ? tokens.refresh_token : '';
+  if (refreshToken === '') {
+    throw new FanvueError('FANVUE_TOKEN_FAILED: refresh token is missing. Reconnect the account.', 401);
+  }
+  const refreshed = await refreshFanvueAccessToken(refreshToken);
+  return {
+    accessToken: refreshed.access_token,
+    ...(typeof refreshed.refresh_token === 'string' && refreshed.refresh_token !== '' ? { refreshToken: refreshed.refresh_token } : {}),
+    expiresInSeconds: refreshed.expires_in,
+  };
+}
+
 export interface FanvueUserProfile {
   uuid: string;
   username: string | null;

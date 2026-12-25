@@ -10,6 +10,7 @@ export const TRANSIENT_HTTP_STATUSES: ReadonlySet<number> = new Set([408, 500, 5
 
 const SPECIFIC_UPGRADE: ReadonlySet<UploadAccountErrorCode> = new Set([
   'upload_limit',
+  'rc_quota',
   'content_rejected',
   'token_expired',
   'token_missing',
@@ -297,6 +298,7 @@ function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof MastodonError) return mastodonErrorCode(error);
   if (error instanceof DevtoError) return DEVTO_ERROR_CODES[error.code];
   if (error instanceof HashnodeError) return hashnodeErrorCode(error);
+  if (error instanceof ThreespeakError && error.code === 'rc_quota') return 'rc_quota';
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
   if (isMetaInvalidToken(error)) return 'token_expired';

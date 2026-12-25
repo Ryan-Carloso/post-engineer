@@ -11,7 +11,7 @@ import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { loadSlotMastodonLimits } from '@/lib/publisher/publish-slot-limits';
-import { validateBoundPlan } from '@/lib/publisher/publish-slot-plan';
+import { validateBoundPlan, type LoadedUpload } from '@/lib/publisher/publish-slot-plan';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { publishSlotAccounts, type AccountPublishResult, type PublishFn, type PublishWait, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
@@ -58,6 +58,8 @@ export function failedOutcomes(outcomes: AccountOutcome[] | undefined): PublishF
       provider: outcome.provider,
       accountId: outcome.accountId,
       reason: outcome.notice ? outcome.notice : providerFailureNotice(outcome.provider, outcome.code ?? '', true),
+      ...(typeof outcome.code === 'string' ? { code: outcome.code } : {}),
+      requiresUser: outcome.requiresUser,
     }));
 }
 
@@ -120,7 +122,7 @@ async function ensureSlotReadyToPublish(
   slot: PublishSlot,
   description: string,
   now: Date,
-): Promise<{ ok: true; mastodonLimits: MastodonTextLimitsByAccount; accountLimits: Record<string, AccountPublishLimits> } | { ok: false }> {
+): Promise<{ ok: true; mastodonLimits: MastodonTextLimitsByAccount; accountLimits: Record<string, AccountPublishLimits>; upload: LoadedUpload } | { ok: false }> {
   const limitsLoad = await loadSlotMastodonLimits(deps.store, slot, now);
   if (limitsLoad.status === 'deferred') return { ok: false };
   if (limitsLoad.status === 'failure') {
@@ -138,7 +140,7 @@ async function ensureSlotReadyToPublish(
     await failSlotPermanently(deps, slot, plan.failure, plan.attempts === undefined ? {} : { attempts: plan.attempts });
     return { ok: false };
   }
-  return { ok: true, mastodonLimits: limitsLoad.limits, accountLimits: plan.accountLimits };
+  return { ok: true, mastodonLimits: limitsLoad.limits, accountLimits: plan.accountLimits, upload: plan.upload };
 }
 
 function trackPublishStarted(deps: PublishSlotDeps, slot: PublishSlot, now: Date): void {
@@ -173,6 +175,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
     slot,
     now,
     slot.resumed,
+    ready.upload,
   );
   if (resolved === null) return false;
   try {
@@ -237,18 +240,48 @@ async function waitForPublishTime(
   });
 }
 
+function rcQuotaParkedKey(outcome: AccountOutcome): string {
+  return `${outcome.provider}\u0000${outcome.accountId}\u0000${outcome.video}`;
+}
+
+function parkedRcQuotaOutcomes(outcomes: AccountOutcome[]): AccountOutcome[] {
+  return outcomes.filter((outcome) => outcome.status === 'retrying' && outcome.code === 'rc_quota');
+}
+
 async function keepForRetry(
   deps: PublishSlotDeps,
   slot: PublishSlot,
   result: Awaited<ReturnType<typeof publishSlotAccounts>>,
+  parkedBefore: ReadonlySet<string>,
 ): Promise<void> {
   await holdSlot(deps, slot, result, soonestRetry(result.outcomes, deps.clock()));
+  await keepMediaForRetry(deps, slot.id);
   deps.track(
     'video_publish_failed',
     publishFailedProperties(slot, result.failureReason, {
       retryable: true,
       attempts: result.maxAttempts,
       ...classifiedFailureFields(result.outcomes, true),
+    }),
+  );
+  const parked = parkedRcQuotaOutcomes(result.outcomes).filter((outcome) => !parkedBefore.has(rcQuotaParkedKey(outcome)));
+  if (parked.length === 0) return;
+  const retryAt = soonestRetry(parked, deps.clock());
+  await runAfterResponse('owner retry mail', () =>
+    deps.mailRetrying({
+      userId: slot.userId,
+      slotId: slot.id,
+      title: slot.title === null ? '' : slot.title,
+      reason: providerFailureNotice(parked[0]?.provider ?? '3speak', 'rc_quota'),
+      persona: slot.schedule.personaName,
+      failures: parked.map((outcome) => ({
+        provider: outcome.provider,
+        accountId: outcome.accountId,
+        reason: providerFailureNotice(outcome.provider, 'rc_quota'),
+        code: 'rc_quota',
+        requiresUser: false,
+      })),
+      retryAt,
     }),
   );
 }
@@ -367,6 +400,7 @@ async function publishResolvedSlot(
   const dayRetryUsed = slot.outcomes.some((outcome) => outcome.dayRetryUsed === true && outcome.status !== 'published');
   const syncDispatch = deps.syncDispatch;
   const before = snapshotFailedOutcomes(slot.outcomes);
+  const parkedBefore = new Set(parkedRcQuotaOutcomes(slot.outcomes).map(rcQuotaParkedKey));
   const result = await publishSlotAccounts({
     slot,
     media,
@@ -399,7 +433,7 @@ async function publishResolvedSlot(
   }
   if (result.anyRetrying) {
     reportTerminalProviderFailures(slot.id, newlyFailedOutcomes(before, result.outcomes));
-    await keepForRetry(deps, slot, result);
+    await keepForRetry(deps, slot, result, parkedBefore);
     return false;
   }
 
