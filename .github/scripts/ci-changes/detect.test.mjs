@@ -25,6 +25,7 @@ const CYPRESS_PATHS = [
   '.github/actions/local-supabase/action.yml',
   'scripts/dev/supabase-stack.mjs',
   '.github/scripts/ci-changes/detect.mjs',
+  '.github/scripts/cypress-e2e/shard.mjs',
   'supabase/migrations/001_new.sql',
   'supabase/config.toml',
 ];
