@@ -348,7 +348,7 @@ export class WhopService {
     }
     if (event.membershipId !== null) {
       const origin = await this.store.ledgerForMembership(event.membershipId);
-      if (origin !== null && origin.owner_id !== null && origin.persona_id !== null && origin.post_id !== null) {
+      if (origin !== null && origin.business_id === event.businessId && origin.owner_id !== null && origin.persona_id !== null && origin.post_id !== null) {
         return { ownerId: origin.owner_id, personaId: origin.persona_id, postId: origin.post_id, credited: true };
       }
     }

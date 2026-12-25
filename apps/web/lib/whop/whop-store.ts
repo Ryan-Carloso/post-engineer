@@ -248,6 +248,7 @@ export class WhopStore {
     sinceIso: string;
     limit: number;
   }): Promise<WhopLedgerRow[]> {
+    if (input.personaIds.length === 0) return [];
     let query = this.supabase
       .from('whop_ledger')
       .select(LEDGER_COLUMNS)

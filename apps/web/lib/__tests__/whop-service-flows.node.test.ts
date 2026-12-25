@@ -1,0 +1,375 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { encryptJson } from '@/lib/token-crypto';
+import { WhopService } from '@/lib/whop/whop-service';
+import { encryptWhopTokens } from '@/lib/whop/whop-tokens';
+import type { WhopStore } from '@/lib/whop/whop-store';
+
+function fakeStore(overrides: Record<string, unknown>): WhopStore {
+  return overrides as unknown as WhopStore;
+}
+
+function connection(overrides: Record<string, unknown> = {}) {
+  return {
+    owner_id: 'owner-1',
+    persona_id: 'persona-1',
+    business_id: 'biz_1',
+    business_name: 'CheckTheFilings',
+    encrypted_tokens: encryptWhopTokens({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      expiresAt: Date.now() + 3_600_000,
+    }),
+    status: 'connected',
+    picked_variant_id: 'plan_1',
+    picked_product_id: 'prod_1',
+    reconnect_count: 0,
+    ...overrides,
+  };
+}
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), { status, headers: { 'content-type': 'application/json' } });
+}
+
+beforeEach(() => {
+  process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+  process.env.WHOP_CLIENT_ID = 'client-1';
+  process.env.WHOP_CLIENT_SECRET = 'secret-1';
+  process.env.WHOP_WEBHOOK_SECRET = 'ws_test';
+  process.env.NEXT_PUBLIC_APP_URL = 'https://post-engineer.com';
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('whop connect flow', () => {
+  it('starts connect with PKCE and rejects bad business or foreign persona', async () => {
+    const saved: Record<string, unknown>[] = [];
+    const service = new WhopService(
+      fakeStore({
+        personaOwner: async () => 'owner-1',
+        connectionForBusiness: async () => null,
+        saveOAuthState: async (row: Record<string, unknown>) => saved.push(row),
+      }),
+    );
+    const url = await service.startConnect('owner-1', 'persona-1', 'biz_1');
+    expect(url).toContain('https://api.whop.com/oauth/authorize?');
+    expect(url).toContain('company_id=biz_1');
+    expect(url).toContain('code_challenge_method=S256');
+    expect(saved).toHaveLength(1);
+    await expect(service.startConnect('owner-1', 'persona-1', 'nope')).rejects.toThrow('biz_');
+    await expect(service.startConnect('other', 'persona-1', 'biz_1')).rejects.toThrow('Persona not found');
+  });
+
+  it('rejects a business already connected to another persona', async () => {
+    const service = new WhopService(
+      fakeStore({
+        personaOwner: async () => 'owner-1',
+        connectionForBusiness: async () => ({ persona_id: 'persona-2' }),
+      }),
+    );
+    await expect(service.startConnect('owner-1', 'persona-1', 'biz_1')).rejects.toThrow('already connected');
+  });
+
+  it('completes connect, exchanges code and keeps picked variant on reconnect', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes('/oauth/token')) {
+        return jsonResponse({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 });
+      }
+      return jsonResponse({ title: 'CheckTheFilings' });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const upserted: Record<string, unknown>[] = [];
+    const service = new WhopService(
+      fakeStore({
+        consumeOAuthState: async () => ({
+          owner_id: 'owner-1',
+          persona_id: 'persona-1',
+          encrypted_code_verifier: encryptJson({ verifier: 'verifier-1', business_id: 'biz_1' }),
+          expires_at: new Date(Date.now() + 60_000).toISOString(),
+        }),
+        connectionForBusiness: async () => null,
+        connectionForPersona: async () => connection(),
+        upsertConnection: async (row: Record<string, unknown>) => {
+          upserted.push(row);
+          return row;
+        },
+      }),
+    );
+    const row = await service.completeConnect('code-1', 'state-1');
+    expect(row).toMatchObject({ business_id: 'biz_1', business_name: 'CheckTheFilings', picked_variant_id: 'plan_1', reconnect_count: 1 });
+    expect(upserted[0].encrypted_tokens).not.toContain('refresh-2');
+  });
+
+  it('rejects expired or unknown connect state', async () => {
+    const service = new WhopService(fakeStore({ consumeOAuthState: async () => null }));
+    await expect(service.completeConnect('code', 'state')).rejects.toThrow('invalid or expired');
+  });
+});
+
+describe('whop status and disconnect', () => {
+  it('reports disconnected and connected status', async () => {
+    const empty = new WhopService(
+      fakeStore({ personaOwner: async () => 'owner-1', connectionForPersona: async () => null }),
+    );
+    await expect(empty.status('owner-1', 'persona-1')).resolves.toEqual({ connected: false });
+    const full = new WhopService(
+      fakeStore({ personaOwner: async () => 'owner-1', connectionForPersona: async () => connection() }),
+    );
+    await expect(full.status('owner-1', 'persona-1')).resolves.toMatchObject({
+      connected: true,
+      businessId: 'biz_1',
+      pickedVariantId: 'plan_1',
+    });
+    await expect(full.status('other', 'persona-1')).rejects.toThrow('Persona not found');
+  });
+
+  it('disconnect revokes best-effort and always deletes locally', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({}, 500)));
+    const deleted: string[] = [];
+    const service = new WhopService(
+      fakeStore({
+        personaOwner: async () => 'owner-1',
+        connectionForPersona: async () => connection(),
+        deleteConnection: async (personaId: string) => deleted.push(personaId),
+      }),
+    );
+    await service.disconnect('owner-1', 'persona-1');
+    expect(deleted).toEqual(['persona-1']);
+  });
+});
+
+describe('whop token refresh', () => {
+  it('returns fresh token without refresh and rejects needs_reconnect', async () => {
+    const service = new WhopService(fakeStore({}));
+    await expect(service.accessToken(connection() as never)).resolves.toBe('access-1');
+    await expect(
+      service.accessToken(connection({ status: 'needs_reconnect' }) as never),
+    ).rejects.toThrow('needs reconnect');
+  });
+
+  it('refreshes expired token with CAS rotation', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ access_token: 'access-9', refresh_token: 'refresh-9', expires_in: 3600 })),
+    );
+    const rotated: unknown[] = [];
+    const service = new WhopService(
+      fakeStore({
+        rotateTokensCas: async (...args: unknown[]) => {
+          rotated.push(args);
+          return true;
+        },
+      }),
+    );
+    const expired = connection({
+      encrypted_tokens: encryptWhopTokens({ accessToken: 'old', refreshToken: 'refresh-1', expiresAt: Date.now() - 1000 }),
+    });
+    await expect(service.accessToken(expired as never)).resolves.toBe('access-9');
+    expect(rotated).toHaveLength(1);
+  });
+
+  it('marks needs_reconnect when refresh fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({}, 401)));
+    const marked: string[] = [];
+    const service = new WhopService(
+      fakeStore({ markNeedsReconnect: async (personaId: string) => marked.push(personaId) }),
+    );
+    const expired = connection({
+      persona_id: 'persona-refresh-fail',
+      encrypted_tokens: encryptWhopTokens({ accessToken: 'old', refreshToken: 'refresh-1', expiresAt: Date.now() - 1000 }),
+    });
+    await expect(service.accessToken(expired as never)).rejects.toThrow('needs reconnect');
+    expect(marked).toEqual(['persona-refresh-fail']);
+  });
+});
+
+describe('whop products and checkout links', () => {
+  it('lists products of the connected business', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ data: [{ id: 'prod_1', title: 'Alerts', visibility: 'visible' }] })),
+    );
+    const service = new WhopService(
+      fakeStore({ personaOwner: async () => 'owner-1', connectionForPersona: async () => connection() }),
+    );
+    await expect(service.listProducts('owner-1', 'persona-1')).resolves.toMatchObject({
+      businessId: 'biz_1',
+      products: [{ productId: 'prod_1', title: 'Alerts' }],
+    });
+  });
+
+  it('creates product and variant directly with idempotency keys', async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        if (url.endsWith('/products')) return jsonResponse({ id: 'prod_9' });
+        return jsonResponse({ id: 'plan_9' });
+      }),
+    );
+    const updates: Record<string, unknown>[] = [];
+    const service = new WhopService(
+      fakeStore({
+        personaOwner: async () => 'owner-1',
+        connectionForPersona: async () => connection(),
+        intentFor: async () => null,
+        insertIntent: async (row: Record<string, unknown>) => ({ id: 'intent-1', product_id: null, variant_ids: [], ...row }),
+        updateIntent: async (_id: string, patch: Record<string, unknown>) => updates.push(patch),
+      }),
+    );
+    const created = await service.createProduct({
+      ownerId: 'owner-1',
+      personaId: 'persona-1',
+      title: 'CheckTheFilings Alerts',
+      variants: [{ currency: 'usd', initialPrice: '9.00', renewalPrice: '9.00', billingPeriodDays: 30, trialPeriodDays: 7 }],
+    });
+    expect(created).toMatchObject({ productId: 'prod_9', variantIds: ['plan_9'] });
+    expect(calls).toHaveLength(2);
+    expect(JSON.stringify(calls.map((call) => call.init.headers))).toContain('Idempotency-Key');
+    expect(updates.at(-1)).toMatchObject({ status: 'completed' });
+  });
+
+  it('resumes an existing intent without recreating the product', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ id: 'plan_9' })));
+    const service = new WhopService(
+      fakeStore({
+        personaOwner: async () => 'owner-1',
+        connectionForPersona: async () => connection(),
+        intentFor: async () => ({ id: 'intent-1', idempotency_key: 'key-1', product_id: 'prod_9', variant_ids: [] }),
+        updateIntent: async () => undefined,
+      }),
+    );
+    const created = await service.createProduct({
+      ownerId: 'owner-1',
+      personaId: 'persona-1',
+      title: 'CheckTheFilings Alerts',
+      variants: [{ currency: 'usd', initialPrice: '9.00' }],
+    });
+    expect(created.variantIds).toEqual(['plan_9']);
+  });
+
+  it('creates tracked checkout link only for the picked variant and own post', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ id: 'ch_9', purchase_url: 'https://whop.com/checkout/ch_9' })),
+    );
+    const service = new WhopService(
+      fakeStore({
+        personaOwner: async () => 'owner-1',
+        connectionForPersona: async () => connection(),
+        postOwnerAndPersona: async () => ({ ownerId: 'owner-1', personaId: 'persona-1' }),
+        linkForPostVariant: async () => null,
+        insertLink: async (row: Record<string, unknown>) => row,
+      }),
+    );
+    await expect(
+      service.createCheckoutLink({ ownerId: 'owner-1', personaId: 'persona-1', postId: 'post-1', variantId: 'plan_1' }),
+    ).resolves.toMatchObject({ checkoutConfigurationId: 'ch_9', url: 'https://whop.com/checkout/ch_9' });
+    await expect(
+      service.createCheckoutLink({ ownerId: 'owner-1', personaId: 'persona-1', postId: 'post-1', variantId: 'plan_2' }),
+    ).rejects.toThrow('not the picked variant');
+  });
+
+  it('returns existing checkout link without a new Whop call', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({}));
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new WhopService(
+      fakeStore({
+        personaOwner: async () => 'owner-1',
+        connectionForPersona: async () => connection(),
+        postOwnerAndPersona: async () => ({ ownerId: 'owner-1', personaId: 'persona-1' }),
+        linkForPostVariant: async () => ({ checkout_configuration_id: 'ch_1', url: 'https://whop.com/checkout/ch_1', variant_id: 'plan_1' }),
+      }),
+    );
+    await expect(
+      service.createCheckoutLink({ ownerId: 'owner-1', personaId: 'persona-1', postId: 'post-1', variantId: 'plan_1' }),
+    ).resolves.toMatchObject({ checkoutConfigurationId: 'ch_1' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('whop webhook kinds', () => {
+  function ledgerService(extra: Record<string, unknown> = {}) {
+    const inserted: Record<string, unknown>[] = [];
+    const service = new WhopService(
+      fakeStore({
+        linkForCheckout: async () => ({ owner_id: 'owner-1', persona_id: 'persona-1', post_id: 'post-1', business_id: 'biz_1' }),
+        connectionForPersona: async () => connection(),
+        ledgerForMembership: async () => null,
+        ledgerForPayment: async () => ({ owner_id: 'owner-1', persona_id: 'persona-1', post_id: 'post-1', credited: true }),
+        insertLedger: async (row: Record<string, unknown>) => {
+          inserted.push(row);
+          return true;
+        },
+        applyPendingAdjustments: async () => undefined,
+        ...extra,
+      }),
+    );
+    return { service, inserted };
+  }
+
+  it('classifies renewal, failed and pending payments', async () => {
+    const { service, inserted } = ledgerService();
+    const base = { account_id: 'biz_1', data: { id: 'pay_1', checkout_configuration_id: 'ch_1', total: { amount: '9.00', currency: 'usd' } } };
+    await service.processWebhookEvent({ ...base, type: 'payment.succeeded', data: { ...base.data, billing_reason: 'subscription_cycle' } });
+    await service.processWebhookEvent({ ...base, type: 'payment.failed', data: { ...base.data, id: 'pay_2' } });
+    await service.processWebhookEvent({ ...base, type: 'payment.pending', data: { ...base.data, id: 'pay_3' } });
+    expect(inserted.map((row) => row.kind)).toEqual(['renewal', 'failed_payment', 'pending_payment']);
+  });
+
+  it('records trial membership and dispute with fee row', async () => {
+    const { service, inserted } = ledgerService();
+    await service.processWebhookEvent({
+      type: 'membership.created',
+      account_id: 'biz_1',
+      data: { id: 'mem_1', checkout_configuration_id: 'ch_1', status: 'trialing' },
+    });
+    await service.processWebhookEvent({
+      type: 'dispute.updated',
+      account_id: 'biz_1',
+      data: {
+        id: 'dp_1',
+        payment_id: 'pay_1',
+        status: 'lost',
+        amount: 9,
+        currency: 'usd',
+        fee: { amount: '15.00', currency: 'usd' },
+        fee_charged: true,
+      },
+    });
+    expect(inserted.map((row) => row.kind)).toEqual(['trial_started', 'dispute', 'dispute_fee']);
+    expect(inserted[1].amount).toBe('-9.00');
+    expect(inserted[2].amount).toBe('-15.00');
+  });
+
+  it('sales clamps days and delegates to the store', async () => {
+    const service = new WhopService(fakeStore({ salesRows: async () => [] }));
+    await expect(service.sales({ ownerId: 'owner-1', personaIds: ['persona-1'], days: 999 })).resolves.toMatchObject({ days: 90 });
+  });
+
+  it('reconcile backfills recent payments and survives one bad connection', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          data: [
+            {
+              id: 'pay_1',
+              checkout_configuration_id: 'ch_1',
+              billing_reason: 'subscription_create',
+              total: { amount: '9.00', currency: 'usd' },
+            },
+          ],
+        }),
+      ),
+    );
+    const { service, inserted } = ledgerService({
+      allConnections: async () => [connection(), connection({ persona_id: 'persona-2', status: 'needs_reconnect' })],
+    });
+    await expect(service.reconcile()).resolves.toEqual({ connections: 2, backfilled: 1 });
+    expect(inserted[0]).toMatchObject({ kind: 'new_sale', credited: true });
+  });
+});
