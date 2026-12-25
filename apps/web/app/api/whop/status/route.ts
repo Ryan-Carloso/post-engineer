@@ -15,7 +15,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const personaId = scopedPersona(auth, parsed.data, ROUTE);
   if (personaId instanceof NextResponse) return personaId;
   try {
-    return NextResponse.json({ success: true, ...(await whopService.status(auth.userId, personaId)) });
+    return NextResponse.json({ success: true, ...(await whopService().status(auth.userId, personaId)) });
   } catch (error) {
     return whopErrorResponse(error, ROUTE);
   }

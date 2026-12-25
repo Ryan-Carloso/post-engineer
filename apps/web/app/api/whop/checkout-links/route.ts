@@ -23,7 +23,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const personaId = scopedPersona(auth, body.personaId, ROUTE);
   if (personaId instanceof NextResponse) return personaId;
   try {
-    const link = await whopService.createCheckoutLink({
+    const link = await whopService().createCheckoutLink({
       ownerId: auth.userId,
       personaId,
       postId: body.postId,

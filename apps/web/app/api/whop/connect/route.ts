@@ -17,7 +17,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const body = await parseWhopBody(request, BodySchema, ROUTE);
   if (body instanceof NextResponse) return body;
   try {
-    const authorizeUrl = await whopService.startConnect(auth.userId, body.personaId, body.businessId);
+    const authorizeUrl = await whopService().startConnect(auth.userId, body.personaId, body.businessId);
     return NextResponse.json({ success: true, authorizeUrl });
   } catch (error) {
     return whopErrorResponse(error, ROUTE);

@@ -26,8 +26,8 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const personaId = scopedPersona(auth, parsed.data.personaId, ROUTE);
   if (personaId instanceof NextResponse) return personaId;
   try {
-    const status = await whopService.status(auth.userId, personaId);
-    const sales = await whopService.sales({
+    const status = await whopService().status(auth.userId, personaId);
+    const sales = await whopService().sales({
       ownerId: auth.userId,
       personaIds: [personaId],
       postId: parsed.data.postId,

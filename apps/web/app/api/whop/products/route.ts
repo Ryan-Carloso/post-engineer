@@ -37,7 +37,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const personaId = scopedPersona(auth, parsed.data, GET_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
   try {
-    return NextResponse.json({ success: true, ...(await whopService.listProducts(auth.userId, personaId)) });
+    return NextResponse.json({ success: true, ...(await whopService().listProducts(auth.userId, personaId)) });
   } catch (error) {
     return whopErrorResponse(error, GET_ROUTE);
   }
@@ -53,7 +53,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const personaId = scopedPersona(auth, body.personaId, POST_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
   try {
-    const created = await whopService.createProduct({
+    const created = await whopService().createProduct({
       ownerId: auth.userId,
       personaId,
       title: body.title,

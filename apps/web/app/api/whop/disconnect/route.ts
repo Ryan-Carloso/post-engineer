@@ -17,7 +17,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const body = await parseWhopBody(request, BodySchema, ROUTE);
   if (body instanceof NextResponse) return body;
   try {
-    await whopService.disconnect(auth.userId, body.personaId);
+    await whopService().disconnect(auth.userId, body.personaId);
     return NextResponse.json({ success: true });
   } catch (error) {
     return whopErrorResponse(error, ROUTE);

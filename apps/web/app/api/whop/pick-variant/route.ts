@@ -24,7 +24,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const body = await parseWhopBody(request, BodySchema, ROUTE);
   if (body instanceof NextResponse) return body;
   try {
-    await whopService.requireConnection(auth.userId, body.personaId);
+    await whopService().requireConnection(auth.userId, body.personaId);
     await new WhopStore().pickVariant(body.personaId, body.variantId, body.productId ?? null);
     return NextResponse.json({ success: true, pickedVariantId: body.variantId });
   } catch (error) {

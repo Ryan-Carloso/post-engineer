@@ -9,7 +9,12 @@ import { personaRouteSession, type PersonaRouteAuth } from '@/lib/persona-route-
 import { WhopServiceError } from './whop-errors';
 import { WhopService } from './whop-service';
 
-export const whopService = new WhopService();
+let whopServiceInstance: WhopService | null = null;
+
+export function whopService(): WhopService {
+  whopServiceInstance ??= new WhopService();
+  return whopServiceInstance;
+}
 
 export async function whopCaller(request: Request, route: string): Promise<PersonaRouteAuth | NextResponse> {
   return personaRouteSession(request, route);
