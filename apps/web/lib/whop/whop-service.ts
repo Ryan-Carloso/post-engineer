@@ -318,8 +318,9 @@ export class WhopService {
 
   async sales(input: { ownerId: string; personaIds: string[]; postId?: string; days: number }) {
     const days = Math.min(Math.max(input.days, 1), 90);
+    const ownedPersonaIds = await this.store.personaIdsOwnedBy(input.ownerId, input.personaIds);
     const rows = await this.store.salesRows({
-      personaIds: input.personaIds,
+      personaIds: ownedPersonaIds,
       postId: input.postId,
       sinceIso: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString(),
       limit: 500,
@@ -349,7 +350,7 @@ export class WhopService {
     if (event.membershipId !== null) {
       const origin = await this.store.ledgerForMembership(event.membershipId);
       if (origin !== null && origin.business_id === event.businessId && origin.owner_id !== null && origin.persona_id !== null && origin.post_id !== null) {
-        return { ownerId: origin.owner_id, personaId: origin.persona_id, postId: origin.post_id, credited: true };
+        return { ownerId: origin.owner_id, personaId: origin.persona_id, postId: origin.post_id, credited: origin.credited };
       }
     }
     return null;
@@ -463,6 +464,8 @@ export class WhopService {
         );
         const rows = Array.isArray(payload.data) ? payload.data : [];
         for (const row of rows) {
+          const status = (row as Record<string, unknown>).status;
+          if (typeof status === 'string' && status !== 'succeeded' && status !== 'paid') continue;
           await this.processWebhookEvent({ type: 'payment.succeeded', account_id: connection.business_id, data: row });
           backfilled += 1;
         }

@@ -163,7 +163,8 @@ describe('whop core edges', () => {
     const crypto = await import('node:crypto');
     const body = '{}';
     const timestamp = '1000000000';
-    const signature = `v1,${crypto.createHmac('sha256', 'ws_test').update(`wh_1.${timestamp}.${body}`).digest('base64')}`;
+    const digest = crypto.createHmac('sha256', 'ws_test').update('wh_1.' + timestamp + '.' + body).digest('base64');
+    const signature = 'v1,' + digest;
     expect(
       core.verifyWhopWebhookSignature({
         secret: 'ws_test',

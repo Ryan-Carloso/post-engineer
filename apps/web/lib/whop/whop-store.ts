@@ -42,6 +42,17 @@ export class WhopStore {
     return data?.user_id ?? null;
   }
 
+  async personaIdsOwnedBy(ownerId: string, personaIds: string[]): Promise<string[]> {
+    if (personaIds.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('personas')
+      .select('id')
+      .eq('user_id', ownerId)
+      .in('id', personaIds);
+    if (error) throw error;
+    return (data === null ? [] : data).map((row) => row.id);
+  }
+
   async postOwnerAndPersona(postId: string): Promise<{ ownerId: string; personaId: string | null } | null> {
     const { data, error } = await this.supabase
       .from('scheduled_posts')

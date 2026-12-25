@@ -346,7 +346,7 @@ describe('whop webhook kinds', () => {
   });
 
   it('sales clamps days and delegates to the store', async () => {
-    const service = new WhopService(fakeStore({ salesRows: async () => [] }));
+    const service = new WhopService(fakeStore({ personaIdsOwnedBy: async (_owner: string, ids: string[]) => ids, salesRows: async () => [] }));
     await expect(service.sales({ ownerId: 'owner-1', personaIds: ['persona-1'], days: 999 })).resolves.toMatchObject({ days: 90 });
   });
 
@@ -356,8 +356,10 @@ describe('whop webhook kinds', () => {
       vi.fn(async () =>
         jsonResponse({
           data: [
+            { id: 'pay_failed', status: 'failed', total: { amount: '9.00', currency: 'usd' } },
             {
               id: 'pay_1',
+              status: 'succeeded',
               checkout_configuration_id: 'ch_1',
               billing_reason: 'subscription_create',
               total: { amount: '9.00', currency: 'usd' },

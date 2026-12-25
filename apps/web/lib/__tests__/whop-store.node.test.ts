@@ -135,6 +135,15 @@ describe('whop store', () => {
   });
 });
 
+describe('whop store persona ownership scope', () => {
+  it('returns only personas owned by the owner', async () => {
+    const { client } = fakeSupabase([ok([{ id: 'persona-1' }])]);
+    const store = new WhopStore(client);
+    await expect(store.personaIdsOwnedBy('owner-1', ['persona-1', 'persona-2'])).resolves.toEqual(['persona-1']);
+    await expect(store.personaIdsOwnedBy('owner-1', [])).resolves.toEqual([]);
+  });
+});
+
 describe('whop store empty sales scope', () => {
   it('returns no rows without querying when personaIds is empty', async () => {
     const { client, calls } = fakeSupabase([]);
