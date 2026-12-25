@@ -1,6 +1,5 @@
 export const persona = {
   title: 'Create persona',
-  subtitle: 'Group the accounts a persona publishes to and give it a photo and an identity card.',
   photoLabel: 'Persona photo',
   photoUpload: 'Upload photo',
   photoCurrent: 'Current photo',
@@ -11,6 +10,7 @@ export const persona = {
   namePlaceholder: 'e.g. Ana Voyeur',
   submit: 'Create persona',
   submitting: 'Creating…',
+  moreOptions: 'Identity, memory and personality (optional)',
   submitHint: 'The persona becomes available for your posts.',
   result: 'Result',
   created: 'Persona created!',

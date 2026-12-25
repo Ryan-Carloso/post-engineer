@@ -88,7 +88,7 @@ describe('I18nProvider', () => {
         <span data-testid="locale">{locale}</span>
         <span data-testid="brand">{t('nav.brand')}</span>
         <span data-testid="connected">
-          {t('accounts.accountsConnected', { count: 3 })}
+          {t('accounts.accountsWithIssues', { count: 3 })}
         </span>
         <button type="button" onClick={() => setLocale('en')}>
           switch
@@ -110,7 +110,7 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('locale').textContent).toBe('pt');
     expect(screen.getByTestId('brand').textContent).toBe('Post Engineer');
     expect(screen.getByTestId('connected').textContent).toBe(
-      ptDictionary.accounts.accountsConnected.replace('{count}', '3'),
+      ptDictionary.accounts.accountsWithIssues.replace('{count}', '3'),
     );
   });
 
@@ -138,7 +138,7 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('locale').textContent).toBe('en');
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe('en');
     expect(screen.getByTestId('connected').textContent).toBe(
-      enDictionary.accounts.accountsConnected.replace('{count}', '3'),
+      enDictionary.accounts.accountsWithIssues.replace('{count}', '3'),
     );
   });
 

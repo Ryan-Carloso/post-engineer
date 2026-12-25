@@ -5,6 +5,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { CheckIcon, PlusIcon, SpinnerIcon } from '@/lib/ui';
 import { usePromptPersonasQuery, useSetPromptPersonasMutation } from '@/lib/use-user-prompts';
+import { RollingNumber } from '@/components/motion/rolling-number';
 import { cn } from '@/lib/utils';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Button } from '@/components/ui/button';
@@ -34,7 +35,7 @@ export default function PromptPersonasSection({ slug }: { slug: string }): React
         actions={
           linkedCount > 0 ? (
             <span data-testid="prompt-personas-count" className="text-xs font-semibold text-muted-text">
-              {linkedCount}
+              <RollingNumber value={String(linkedCount)} amount={linkedCount} pulse />
             </span>
           ) : null
         }
@@ -64,7 +65,7 @@ export default function PromptPersonasSection({ slug }: { slug: string }): React
                 onClick={() => toggle(persona.id)}
                 data-testid={`prompt-persona-${persona.id}`}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-60',
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-100',
                   persona.linked
                     ? 'border-brand bg-brand/10 text-ink'
                     : 'border-hairline bg-card text-ink-soft hover:border-brand/40 hover:text-ink',

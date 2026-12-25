@@ -386,18 +386,21 @@ function LifeWindowTotals({ model }: { model: PerformanceModel }): React.ReactEl
       <StatTile
         label={model.t('metrics.statMeasurements')}
         value={model.formatNumber(model.summary.measurements)}
+        amount={model.summary.measurements}
         hint={trendText(model.tiles.measurements.trend, model.t) ?? model.t('metrics.statMeasurementsHint')}
         series={model.tiles.measurements.points}
       />
       <StatTile
         label={model.t('metrics.statTotalViews')}
         value={model.formatNumber(model.summary.views)}
+        amount={model.summary.views}
         hint={trendText(model.tiles.views.trend, model.t)}
         series={model.tiles.views.points}
       />
       <StatTile
         label={model.t('metrics.statEngagement')}
         value={model.formatNumber(model.summary.engagement)}
+        amount={model.summary.engagement}
         hint={trendText(model.tiles.engagement.trend, model.t) ?? model.t('metrics.statEngagementHint')}
         series={model.tiles.engagement.points}
       />

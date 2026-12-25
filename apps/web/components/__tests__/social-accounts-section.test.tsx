@@ -2,28 +2,30 @@ import '@testing-library/jest-dom/vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { I18nProvider } from '@/lib/i18n/provider';
 import SocialAccountsSection from '@/components/ui/social-accounts-section';
 
 function renderSection(overrides: Partial<React.ComponentProps<typeof SocialAccountsSection>> = {}): void {
   render(
-    <SocialAccountsSection
-      icon={<span data-testid="network-icon" />}
-      label="YouTube"
-      description="Publish videos"
-      connectedLabel="2 accounts connected"
-      count={2}
-      accounts={[<div key="account">Channel Alpha</div>]}
-      isLoading={false}
-      loadError={null}
-      connectLabel="+ Connect another account"
-      connectError={null}
-      connectDisabled={false}
-      loadingLabel="Loading accounts"
-      retryLabel="Try again"
-      onConnect={vi.fn()}
-      onRetry={vi.fn()}
-      {...overrides}
-    />,
+    <I18nProvider>
+      <SocialAccountsSection
+        icon={<span data-testid="network-icon" />}
+        label="YouTube"
+        description="Publish videos"
+        count={2}
+        accounts={[<div key="account">Channel Alpha</div>]}
+        isLoading={false}
+        loadError={null}
+        connectLabel="+ Connect another account"
+        connectError={null}
+        connectDisabled={false}
+        loadingLabel="Loading accounts"
+        retryLabel="Try again"
+        onConnect={vi.fn()}
+        onRetry={vi.fn()}
+        {...overrides}
+      />
+    </I18nProvider>,
   );
 }
 
@@ -46,6 +48,15 @@ describe('SocialAccountsSection', () => {
 
 
 
+
+  it('explains the network only while it has no account', () => {
+    renderSection();
+    expect(screen.getByText('Channel Alpha')).toBeInTheDocument();
+    expect(screen.queryByText('Publish videos')).not.toBeInTheDocument();
+
+    renderSection({ label: 'Bluesky', description: 'Publish posts', count: 0, accounts: [] });
+    expect(screen.getByText('Publish posts')).toBeInTheDocument();
+  });
 
   it('disables the connect button without a spinner when the network is not configured', () => {
     const onConnect = vi.fn();

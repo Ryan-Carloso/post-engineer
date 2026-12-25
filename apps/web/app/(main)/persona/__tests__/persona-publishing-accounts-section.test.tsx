@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/i18n/provider', async () => {
@@ -223,7 +223,6 @@ describe('PersonaPublishingAccountsSection', () => {
     render(<PersonaPublishingAccountsSection personaId={PERSONA_ID} />);
     await screen.findAllByTestId('account-card-select');
 
-    expect(screen.getByText('3Speak')).toBeInTheDocument();
     expect(screen.getByText('bob')).toBeInTheDocument();
     expect(reportAccountCardDisplay).toHaveBeenCalledWith(expect.objectContaining({
       provider: '3speak',
@@ -419,18 +418,17 @@ describe('PersonaPublishingAccountsSection', () => {
     expect(fetchMock).toHaveBeenCalledWith(DEFAULTS_URL);
   });
 
-  it('shows a per-provider "none connected" hint with a link to /accounts', async () => {
+  it('names the networks without an account once, next to one link to /accounts', async () => {
     mockFetchOnce(serverDefaults);
     render(<PersonaPublishingAccountsSection personaId={PERSONA_ID} />);
     await screen.findAllByTestId('account-card-select');
 
-    expect(screen.getByText('No LinkedIn accounts connected.')).toBeInTheDocument();
-    expect(screen.getByText('No Threads accounts connected.')).toBeInTheDocument();
-    expect(screen.getByText('No Facebook accounts connected.')).toBeInTheDocument();
-    expect(screen.getByText('No Rumble accounts connected.')).toBeInTheDocument();
-    for (const link of screen.getAllByRole('link', { name: 'Connect accounts' })) {
-      expect(link).toHaveAttribute('href', '/accounts');
-    }
+    const missing = within(screen.getByTestId('persona-missing-networks'));
+    const names = missing.getAllByRole('listitem').map((item) => item.getAttribute('title'));
+    expect(names).toEqual(expect.arrayContaining(['LinkedIn', 'Threads', 'Facebook', 'Rumble']));
+    expect(names).not.toContain('YouTube');
+    expect(screen.getAllByRole('link', { name: 'Connect accounts' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Connect accounts' })).toHaveAttribute('href', '/accounts');
   });
 
   it('refetches the defaults when the personaId changes', async () => {

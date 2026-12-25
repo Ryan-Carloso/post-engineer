@@ -10,7 +10,6 @@ import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS, accountOption, type AccountOption } from '@/lib/account-options';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select';
-import { FieldLabel } from '@/components/ui/form-field';
 import { cn } from '@/lib/utils';
 import { resolveSlotAccounts } from './post-card';
 import { PostRow } from './post-row';
@@ -149,11 +148,10 @@ export function usePostFilters(joins: PostJoins): PostFilters {
 }
 
 const TRIGGER_CLASS =
-  'h-10 w-full rounded-xl border-input bg-card px-3 text-sm font-medium text-primary sm:w-48';
+  'h-9 w-full rounded-lg border-input bg-card px-3 text-sm font-medium text-primary sm:w-44';
 const SELECT_DISABLED_CLASS = 'border-line bg-sunken/90 text-muted-foreground saturate-50';
 const SELECT_CHEVRON_HIDDEN_CLASS = '[&>svg]:hidden';
 const SELECT_ACTIVE_CLASS = 'border-primary bg-info-soft ring-1 ring-primary';
-const FILTER_FIELD_CLASS = 'flex min-w-0 flex-col gap-1';
 
 export function PostFiltersBar({
   filters,
@@ -169,80 +167,71 @@ export function PostFiltersBar({
   return (
     <div
       className={cn(
-        'mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:flex sm:flex-wrap sm:items-end',
+        'mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center',
         unavailable && 'pointer-events-none',
       )}
       aria-disabled={unavailable ? true : undefined}
     >
-      <div className={FILTER_FIELD_CLASS}>
-        <FieldLabel htmlFor="posts-filter-provider">{t('posts.filterProvider')}</FieldLabel>
-        <SelectField
-          id="posts-filter-provider"
-          aria-label={t('posts.filterProvider')}
-          value={filters.provider}
-          disabled={inert}
-          onValueChange={(value) => {
-            const next = SOCIAL_PROVIDERS.find((item) => item === value) ?? 'all';
-            filters.setProvider(next);
-          }}
-          options={[
-            { value: 'all', label: t('posts.allProviders') },
-            ...SOCIAL_PROVIDERS.map((item) => ({ value: item, label: PROVIDER_LABELS[item] })),
-          ]}
-          className={cn(
-            TRIGGER_CLASS,
-            filters.provider !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
-            inert && SELECT_DISABLED_CLASS,
-            inert && SELECT_CHEVRON_HIDDEN_CLASS,
-          )}
-        />
-      </div>
-      <div className={FILTER_FIELD_CLASS}>
-        <FieldLabel htmlFor="posts-filter-persona">{t('posts.filterPersona')}</FieldLabel>
-        <SelectField
-          id="posts-filter-persona"
-          aria-label={t('posts.filterPersona')}
-          value={filters.persona}
-          disabled={inert}
-          onValueChange={filters.setPersona}
-          options={[
-            { value: 'all', label: t('posts.allPersonas') },
-            ...filters.personas.map((item) => ({ value: item.id, label: item.name })),
-            { value: POSTS_NO_PERSONA, label: t('posts.noPersona') },
-          ]}
-          className={cn(
-            TRIGGER_CLASS,
-            filters.persona !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
-            inert && SELECT_DISABLED_CLASS,
-            inert && SELECT_CHEVRON_HIDDEN_CLASS,
-          )}
-        />
-      </div>
-      <div className={cn(FILTER_FIELD_CLASS, 'col-span-2 sm:col-span-1')}>
-        <FieldLabel htmlFor="posts-filter-status">{t('posts.filterStatus')}</FieldLabel>
-        <SelectField
-          id="posts-filter-status"
-          aria-label={t('posts.filterStatus')}
-          value={filters.status}
-          disabled={inert}
-          onValueChange={(value) => {
-            const next = POST_STATUS_FILTER_ORDER.find((item) => item === value) ?? 'all';
-            filters.setStatus(next);
-          }}
-          options={[
-            { value: 'all', label: t('posts.allStatuses') },
-            ...POST_STATUS_FILTER_ORDER.map((item) => ({ value: item, label: t(CALENDAR_GROUP_KEY[item]) })),
-          ]}
-          className={cn(
-            TRIGGER_CLASS,
-            filters.status !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
-            inert && SELECT_DISABLED_CLASS,
-            inert && SELECT_CHEVRON_HIDDEN_CLASS,
-          )}
-        />
-      </div>
+      <SelectField
+        id="posts-filter-provider"
+        aria-label={t('posts.filterProvider')}
+        value={filters.provider}
+        disabled={inert}
+        onValueChange={(value) => {
+          const next = SOCIAL_PROVIDERS.find((item) => item === value) ?? 'all';
+          filters.setProvider(next);
+        }}
+        options={[
+          { value: 'all', label: t('posts.allProviders') },
+          ...SOCIAL_PROVIDERS.map((item) => ({ value: item, label: PROVIDER_LABELS[item] })),
+        ]}
+        className={cn(
+          TRIGGER_CLASS,
+          filters.provider !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
+          inert && SELECT_DISABLED_CLASS,
+          inert && SELECT_CHEVRON_HIDDEN_CLASS,
+        )}
+      />
+      <SelectField
+        id="posts-filter-persona"
+        aria-label={t('posts.filterPersona')}
+        value={filters.persona}
+        disabled={inert}
+        onValueChange={filters.setPersona}
+        options={[
+          { value: 'all', label: t('posts.allPersonas') },
+          ...filters.personas.map((item) => ({ value: item.id, label: item.name })),
+          { value: POSTS_NO_PERSONA, label: t('posts.noPersona') },
+        ]}
+        className={cn(
+          TRIGGER_CLASS,
+          filters.persona !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
+          inert && SELECT_DISABLED_CLASS,
+          inert && SELECT_CHEVRON_HIDDEN_CLASS,
+        )}
+      />
+      <SelectField
+        id="posts-filter-status"
+        aria-label={t('posts.filterStatus')}
+        value={filters.status}
+        disabled={inert}
+        onValueChange={(value) => {
+          const next = POST_STATUS_FILTER_ORDER.find((item) => item === value) ?? 'all';
+          filters.setStatus(next);
+        }}
+        options={[
+          { value: 'all', label: t('posts.allStatuses') },
+          ...POST_STATUS_FILTER_ORDER.map((item) => ({ value: item, label: t(CALENDAR_GROUP_KEY[item]) })),
+        ]}
+        className={cn(
+          TRIGGER_CLASS,
+          filters.status !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
+          inert && SELECT_DISABLED_CLASS,
+          inert && SELECT_CHEVRON_HIDDEN_CLASS,
+        )}
+      />
       {filters.hasActiveFilter && (
-        <Button type="button" variant="ghost" className="col-span-2 h-10 gap-1.5 justify-self-start text-primary hover:bg-sunken hover:text-primary" onClick={filters.clear}>
+        <Button type="button" variant="ghost" className="h-9 gap-1.5 justify-self-start text-primary hover:bg-sunken hover:text-primary" onClick={filters.clear}>
           <FilterX aria-hidden />
           {t('posts.clearFilters')}
         </Button>

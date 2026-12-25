@@ -1,7 +1,6 @@
 import { mcpToolDescPt } from './mcp-tools';
 
 const apiKeysBasePt = {
-  title: 'API Keys',
   createSuccess: 'Chave criada com sucesso!',
   copied: 'Copiado!',
   copyKey: 'Copiar chave',
@@ -47,13 +46,11 @@ const apiKeysBasePt = {
   agentSetupHintOpencode: 'Cole numa sessão do OpenCode. Ele configura o opencode.json.',
   agentSetupHintOtherLocal: 'Cole em qualquer agente que aceite servidores MCP locais.',
   toolsTitle: 'Tools disponíveis',
-  toolsSubtitle: 'Estas são as tools que seu agente de IA recebe acesso após conectar.',
   
   
 } as const;
 
 const apiKeysI18nPt = {
-  subtitle: 'Crie e gerencie chaves para seus agentes.',
   nameOptionalLabel: 'Nome da chave (opcional)',
   defaultKeyName: 'Meu agente',
   personasLabel: 'Personas que esta chave pode usar',

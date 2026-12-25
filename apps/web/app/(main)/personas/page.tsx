@@ -39,8 +39,18 @@ export default function PersonasPage() {
   const personas = personasQuery.data ?? [];
 
   return (
-    <div className="space-y-8">
-      <PageHeader variant="accent" icon={<ProfileIcon />} title={t('personas.title')} description={t('personas.subtitle')} />
+    <div className="space-y-5">
+      <PageHeader
+        title={t('personas.title')}
+        actions={personas.length === 0 ? undefined : (
+          <Button asChild size="sm">
+            <Link href="/persona">
+              <PlusIcon />
+              {t('personas.createNew')}
+            </Link>
+          </Button>
+        )}
+      />
       <DeferredLoading loading={loading} label={t('loading.page')}>
         {personas.length === 0 ? (
           <EmptyState

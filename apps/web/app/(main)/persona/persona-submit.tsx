@@ -13,7 +13,7 @@ import { HttpStatusError, surfaceAppErrorMessage } from '@/lib/errors';
 import { localizeIdentityCardResult, validateIdentityCardText } from '@/lib/persona-identity-card-form';
 import { PERSONA_IDENTITY_CARD_QUERY_KEY } from '@/lib/persona-identity-card-api';
 import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts } from '@/lib/persona-publishing-accounts';
-import { SpinnerIcon } from '@/lib/ui';
+import { ProgressCheck } from '@/components/motion/progress-check';
 import { personaIdFromPath, personaKitHref } from '@/lib/persona-kit';
 import { queueGithubStarPrompt } from '@/components/github-star-prompt';
 import { Button } from '@/components/ui/button';
@@ -140,6 +140,7 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
   const [isPending, setIsPending] = useState(false);
   const accountsLoaded = usePersonaStore((s) => s.publishingAccountsLoaded);
   const loadedAccounts = usePersonaStore((s) => s.loadedPublishingAccounts);
+  const saved = usePersonaStore((s) => s.result?.success === true);
 
   const editingPersonaId = resolveEditingPersonaId(pathname, editId);
   const isEditing = Boolean(editingPersonaId);
@@ -193,11 +194,14 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
       >
         {isPending ? (
           <>
-            <SpinnerIcon />
+            <ProgressCheck state="pending" />
             {t(isEditing ? 'personas.saving' : 'persona.submitting')}
           </>
         ) : (
-          t(isEditing ? 'personas.save' : 'persona.submit')
+          <>
+            {saved ? <ProgressCheck state="done" /> : null}
+            {t(isEditing ? 'personas.save' : 'persona.submit')}
+          </>
         )}
       </Button>
       <p className="mt-3 text-center text-sm leading-5 text-muted-text">

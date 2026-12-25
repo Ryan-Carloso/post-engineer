@@ -16,12 +16,11 @@ vi.mock('@/lib/i18n/provider', () => ({
 }));
 
 vi.mock('@/components/ui/account-panel', () => ({
-  AccountPanel: () => <div data-testid="account-panel" />,
   MobileProfileLink: () => <div />,
 }));
 
-vi.mock('@/components/ui/version-badge', () => ({
-  default: () => <span data-testid="version-badge">BETA</span>,
+vi.mock('@/components/ui/account-menu', () => ({
+  AccountMenu: () => <div data-testid="account-menu-trigger" />,
 }));
 
 vi.mock('@/components/beta-usage', () => ({
@@ -58,7 +57,7 @@ describe('AppShell sidebar scroll', () => {
     const scrollers = aside?.querySelectorAll('[class*="overflow-y-auto"]');
     expect(scrollers).toHaveLength(1);
     const scroller = scrollers?.[0];
-    expect(scroller).toHaveClass('[scrollbar-width:none]', '[&::-webkit-scrollbar]:hidden');
+    expect(scroller).toHaveClass('scrollbar-none');
     expect(scroller?.querySelector('nav')).not.toBeNull();
     expect(scroller?.querySelector('[data-sidebar-footer]')).not.toBeNull();
   });

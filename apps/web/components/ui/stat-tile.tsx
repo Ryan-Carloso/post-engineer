@@ -1,4 +1,5 @@
 import { Card } from './card';
+import { RollingNumber } from '@/components/motion/rolling-number';
 import { cn } from '@/lib/utils';
 
 const SPARKLINE_WIDTH = 100;
@@ -35,11 +36,13 @@ function sparklinePaths(values: readonly number[]): { line: string; area: string
 export function StatTile({
   label,
   value,
+  amount = null,
   hint,
   series,
 }: {
   label: string;
   value: string;
+  amount?: number | null;
   hint?: string;
   series?: readonly number[];
 }): React.ReactElement {
@@ -47,7 +50,7 @@ export function StatTile({
   return (
     <Card padding="sm">
       <p className="text-xs font-semibold text-muted-text">{label}</p>
-      <p className="mt-1 truncate text-2xl font-bold tracking-tight text-ink">{value}</p>
+      <p className="mt-1 truncate text-2xl font-bold tracking-tight text-ink"><RollingNumber value={value} amount={amount} /></p>
       {sparkline !== null && (
         <svg
           aria-hidden="true"

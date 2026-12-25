@@ -1,6 +1,5 @@
 export const personas = {
   title: 'Personas',
-  subtitle: 'As identidades que seus posts podem usar.',
   emptyTitle: 'Você ainda não tem personas',
   emptyHint: 'Crie sua primeira persona para agrupar as contas em que ela publica.',
   createFirst: 'Criar primeira persona',
@@ -27,7 +26,6 @@ export const personas = {
   loadErrorHint: 'Verifique sua conexão e tente novamente.',
   tryAgain: 'Tentar novamente',
   editTitle: 'Editar persona',
-  editSubtitle: 'Só o que você alterar será atualizado.',
   notFound: 'Persona não encontrada.',
   save: 'Salvar alterações',
   saving: 'Salvando…',

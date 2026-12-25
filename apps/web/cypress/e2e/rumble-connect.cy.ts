@@ -13,7 +13,7 @@ describe('Rumble — conectar conta na página de contas', () => {
     cy.visit('/accounts');
     cy.wait(accountsConnected ? '@getAccountsRumble' : '@getAccounts');
     cy.contains('section', 'Rumble').within(() => {
-      cy.contains('button', label).click();
+      cy.get(`button[aria-label="${label}"]`).click();
     });
     cy.get('[role="dialog"]').should('be.visible');
   }
@@ -81,7 +81,7 @@ describe('Rumble — conectar conta na página de contas', () => {
     cy.wait('@getAccounts');
 
     cy.contains('section', 'Rumble').within(() => {
-      cy.contains('button', 'Conectar uma conta').click();
+      cy.get('button[aria-label="Conectar uma conta"]').click();
     });
     cy.get('[role="dialog"]').should('be.visible');
 

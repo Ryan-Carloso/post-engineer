@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/provider';
 import { SelectField } from '@/components/ui/select';
 import { DashedNotice } from '@/components/ui/note';
-import { FieldHint, FieldLabel } from '@/components/ui/form-field';
+import { FieldLabel } from '@/components/ui/form-field';
 import { Card } from '@/components/ui/card';
 import type { PersonaRecord } from '@/lib/persona-record';
 import { personaKitHref } from '@/lib/persona-kit';
@@ -48,7 +48,6 @@ export function PersonaField({
         ]}
         className="mt-1.5"
       />
-      <FieldHint>{t('composer.personaHint')}</FieldHint>
       {error ? (
         <DashedNotice className="mt-2">
           <p role="alert" data-testid="composer-persona-error" className="text-xs font-medium text-destructive">

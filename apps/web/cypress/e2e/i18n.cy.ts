@@ -36,6 +36,7 @@ describe('i18n — troca de idioma via UI', () => {
   });
 
   it('persiste o idioma escolhido no localStorage entre visitas', () => {
+    cy.get('[data-testid=account-menu-trigger]').click();
     cy.contains('button', 'EN').click();
     cy.contains('a', 'Networks').should('be.visible');
 
@@ -65,6 +66,7 @@ describe('i18n — troca de idioma via UI', () => {
 
     cy.contains('h1', 'Redes conectadas').should('be.visible');
 
+    cy.get('[data-testid=account-menu-trigger]').click();
     cy.contains('button', 'EN').click();
     cy.contains('h1', 'Connected networks').scrollIntoView().should('be.visible');
   });

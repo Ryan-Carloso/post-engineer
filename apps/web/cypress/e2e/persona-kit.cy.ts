@@ -40,8 +40,8 @@ function visitKit(path: string): void {
   cy.get('[data-testid="persona-kit"]', { timeout: 15_000 }).should('contain', 'Emma Kit');
 }
 
-function card(name: (typeof STEPS)[number]): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy.get(`[data-testid="persona-kit-card-${name}"]`);
+function tab(name: (typeof STEPS)[number]): Cypress.Chainable<JQuery<HTMLElement>> {
+  return cy.get(`[data-testid="persona-kit-tab-${name}"]`);
 }
 
 for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 900 }]) {
@@ -52,24 +52,21 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
       mockKit();
     });
 
-    it('opens on a hub and goes into one area at a time without horizontal scroll', () => {
+    it('opens on results and switches areas through the tabs without horizontal scroll', () => {
       visitKit(`/personas/${PERSONA_ID}`);
       cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
-      for (const name of STEPS) card(name).should('be.visible');
+      for (const name of STEPS) tab(name).scrollIntoView().should('be.visible');
+      tab('resultados').should('have.attr', 'aria-current', 'page');
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
       });
-      card('personalidade').click();
+      tab('personalidade').click();
       cy.get('[data-testid="persona-bible-markdown"]').should('have.value', '# Personality\n\n## Summary\n\nCoach de corrida\n');
-      cy.get('[data-testid="persona-kit"] header a').click();
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
-      card('prompts').click();
+      tab('prompts').click();
       cy.get('[data-testid="persona-prompts-section"]').should('be.visible');
       cy.get('[data-testid="persona-prompts-linked-empty"]').should('be.visible');
       cy.get('[data-testid="persona-prompts-library-link"]').should('have.attr', 'href', '/prompts');
-      cy.get('[data-testid="persona-kit"] header a').click();
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}`);
-      card('identidade').click();
+      tab('identidade').click();
       cy.get('#persona-name').should('have.value', 'Emma Kit');
     });
 

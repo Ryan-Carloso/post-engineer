@@ -1,6 +1,7 @@
 export const personaKitStrings = {
   personaKit: {
     back: 'Personas',
+    tabsLabel: 'Áreas da persona',
     stepIdentidade: 'Identidade',
     stepPersonalidade: 'Personalidade',
     stepRoteiros: 'Roteiros',
@@ -11,12 +12,7 @@ export const personaKitStrings = {
     needsAccount: 'Escolha pelo menos uma conta na área Contas antes de salvar.',
     goToContas: 'Ir para Contas',
     goToIdentidade: 'Ir para Identidade',
-    descContas: 'As redes onde publica.',
-    descResultados: 'Métricas das publicações.',
-    descIdentidade: 'Nome, foto, ficha e memória.',
-    descPersonalidade: 'Voz, público e pilares.',
-    descRoteiros: 'Roteiros desta persona.',
-    descPrompts: 'Prompts desta persona.',
+    identityCardToggle: 'Cartão de identidade (avançado)',
     notFound: 'Persona não encontrada.',
   },
 };

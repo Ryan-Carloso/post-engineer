@@ -8,12 +8,10 @@ import { CALENDAR_GROUP_KEY, POST_STATUS_FILTER_ORDER } from './status';
 export function CalendarLegend() {
   const { t } = useI18n();
   return (
-    <ul aria-label={t('posts.calendarLegend')} className="mb-2 flex flex-wrap gap-x-3 gap-y-1 px-1">
+    <ul aria-label={t('posts.calendarLegend')} className="flex flex-wrap gap-x-3 gap-y-1 px-1">
       {POST_STATUS_FILTER_ORDER.map((group) => (
         <li key={group} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span aria-hidden className="flex h-3.5 w-5 overflow-hidden rounded-sm bg-card">
-            <span className={cn('w-1 shrink-0', CALENDAR_GROUP_BAR_CLASS[group])} />
-          </span>
+          <span aria-hidden className={cn('size-2 rounded-full', CALENDAR_GROUP_BAR_CLASS[group])} />
           {t(CALENDAR_GROUP_KEY[group])}
         </li>
       ))}

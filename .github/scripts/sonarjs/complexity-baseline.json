@@ -20,7 +20,7 @@
   "apps/web/app/api/schedule/status/route.ts": 17,
   "apps/web/app/api/telegram-connect/route.ts": 23,
   "apps/web/app/oauth/token/route.ts": 27,
-  "apps/web/app/recipes/components/my-prompts-section.tsx": 20,
+  "apps/web/app/recipes/components/my-prompts-section.tsx": 19,
   "apps/web/app/recipes/components/prompt-version-history.tsx": 23,
   "apps/web/app/recipes/components/prompt-version-row.tsx": 17,
   "apps/web/lib/__tests__/definer-function-grants.node.test.ts": 18,

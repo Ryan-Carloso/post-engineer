@@ -27,7 +27,7 @@ function stubPrompts() {
 describe('Setup page and prompt detail', () => {
   it('shows the API key and MCP setup steps to a visitor', () => {
     visitEnglish('/recipes');
-    cy.contains('h1', 'API and MCP setup').should('be.visible');
+    cy.contains('h1', 'Connect your agent').should('be.visible');
     cy.contains('h2', 'Create your API key').should('be.visible');
     cy.contains('h2', 'Send the setup prompt to your agent').should('be.visible');
     cy.get('[data-testid="public-prompts-section"]').should('not.exist');
@@ -36,7 +36,7 @@ describe('Setup page and prompt detail', () => {
 
   it('shows a Portuguese visitor the setup steps', () => {
     cy.visit('/recipes');
-    cy.contains('h1', 'Setup da API e MCP').should('be.visible');
+    cy.contains('h1', 'Conecte seu agente').should('be.visible');
     cy.contains('h2', 'Crie sua API key').should('be.visible');
     cy.contains('h2', 'Mande o prompt de setup ao seu agente').should('be.visible');
   });

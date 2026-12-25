@@ -1,6 +1,5 @@
 export const posts = {
   title: 'Publicações',
-  subtitle: 'Calendário com os posts de todas as contas. Selecione um dia para ver os posts.',
   filterProvider: 'Rede',
   allProviders: 'Todas as redes',
   filterPersona: 'Persona',
@@ -30,7 +29,6 @@ export const posts = {
   metricsTotalViews: '{count} visualizações',
   detailsCardTitle: 'Detalhes',
   personaRow: 'Persona',
-  stateRow: 'Estado',
   openPublishedPost: 'Abrir publicação',
   openOnProvider: 'Ver no {provider}',
   publishedEmbedTitle: 'Publicação original no {provider}',
@@ -113,7 +111,7 @@ export const posts = {
   editCaption: 'Editar legenda',
   save: 'Salvar alterações',
   cancel: 'Cancelar',
-  delete: 'Apagar',
+  delete: 'Segure para apagar',
   deleteConfirm: 'Confirmar exclusão',
   reschedule: 'Remarcar',
   rescheduleHint: 'Escolha um novo horário de publicação no fuso horário do agendamento — pelo menos 3 horas à frente e dentro de 30 dias.',

@@ -281,8 +281,8 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Viva Leve' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Upcoming topic' })).toBeInTheDocument();
+    expect(screen.getByTestId('detail-rail')).toHaveTextContent('Viva Leve');
     expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
 
     await user.click(screen.getByTestId('detail-header-edit'));
@@ -638,12 +638,11 @@ describe('PostDetailPage', () => {
   it('shows the error and allows deleting a failed slot after confirmation', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
-    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<DetailPage />);
 
     expect(screen.getByText('Upload failed')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'posts.delete' }));
-    await user.click(screen.getByRole('button', { name: 'posts.deleteConfirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'posts.delete' }));
 
     const mutate = vi.mocked(useDeleteSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
     expect(mutate).toHaveBeenCalledWith('r2', expect.anything());
@@ -799,11 +798,10 @@ describe('PostDetailPage', () => {
   it('redirects back to /posts after a successful deletion', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
-    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.delete' }));
-    await user.click(screen.getByRole('button', { name: 'posts.deleteConfirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'posts.delete' }));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/posts'));
   });
@@ -841,7 +839,7 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
-  it('lays out title, description and first comment under the media, rail cards on the side', () => {
+  it('lays out the description and first comment under the media, rail cards on the side', () => {
     mockQueries({
       slot: slotPayload({ id: 'r1', status: 'published', publishedAt: '2020-01-01T10:05:00.000Z', firstComment: 'Link in bio' }),
     });
@@ -849,7 +847,7 @@ describe('PostDetailPage', () => {
     render(<DetailPage />);
 
     const main = screen.getByTestId('detail-main-column');
-    expect(main).toHaveTextContent('Upcoming topic');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Upcoming topic');
     expect(main).toHaveTextContent('Line one');
     expect(main).toHaveTextContent('Link in bio');
     expect(screen.getByTestId('detail-rail')).toBeInTheDocument();

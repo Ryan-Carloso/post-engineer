@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 const PERSONA = { id: 'p-1', name: 'Emma', createdAt: '2026-01-01', photoUrl: 'https://cdn/emma.png' };
@@ -78,12 +78,15 @@ describe('PersonaKit', () => {
     form.errors = {};
   });
 
-  it('offers one card per area on the hub and loads no area', () => {
+  it('opens on the results with one tab per area', () => {
     render(<PersonaKit personaId="p-1" />);
-    for (const step of ['prompts', 'contas', 'resultados', 'identidade', 'personalidade', 'roteiros']) {
-      expect(screen.getByTestId(`persona-kit-card-${step}`)).toHaveAttribute('href', `/personas/p-1/${step}`);
-    }
-    for (const testId of ['kit-prompts', 'identity-section', 'bible-section', 'accounts-section', 'kit-scripts', 'kit-metrics']) {
+    const tabs = within(screen.getByRole('navigation', { name: 'personaKit.tabsLabel' })).getAllByRole('link');
+    expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(
+      ['resultados', 'prompts', 'roteiros', 'contas', 'identidade', 'personalidade'].map((step) => `/personas/p-1/${step}`),
+    );
+    expect(screen.getByTestId('persona-kit-tab-resultados')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('kit-metrics')).toBeInTheDocument();
+    for (const testId of ['kit-prompts', 'identity-section', 'bible-section', 'accounts-section', 'kit-scripts']) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }
     expect(screen.getByTestId('persona-kit-name')).toHaveTextContent('Emma');
@@ -95,17 +98,21 @@ describe('PersonaKit', () => {
     ['personalidade', 'bible-section'],
     ['roteiros', 'kit-scripts'],
     ['resultados', 'kit-metrics'],
-  ])('shows only the %s area, with a way back to the hub', (step, testId) => {
+  ])('shows only the %s area and marks its tab', (step, testId) => {
     navigation.segment = step;
     render(<PersonaKit personaId="p-1" />);
     expect(screen.getByTestId(testId)).toBeInTheDocument();
     expect(screen.queryByTestId('kit-submit')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Emma' })).toHaveAttribute('href', '/personas/p-1');
+    const current = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.dataset.testid)).toEqual([`persona-kit-tab-${step}`]);
   });
 
   it('keeps the persona form mounted but shows only the current form area', () => {
     navigation.segment = 'identidade';
     render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId('identity-section').closest('[hidden]')).toBeNull();
+    expect(screen.getByTestId('identity-section')).not.toBeVisible();
+    fireEvent.click(screen.getByText('personaKit.identityCardToggle'));
     expect(screen.getByTestId('identity-section')).toBeVisible();
     expect(screen.getByTestId('accounts-section')).not.toBeVisible();
     expect(screen.getByTestId('kit-submit')).toHaveTextContent('p-1');

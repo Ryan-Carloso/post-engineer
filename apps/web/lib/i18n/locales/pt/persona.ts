@@ -1,6 +1,5 @@
 export const persona = {
   title: 'Criar persona',
-  subtitle: 'Agrupe as contas em que a persona publica e dê a ela uma foto e um cartão de identidade.',
   photoLabel: 'Foto da persona',
   photoUpload: 'Enviar foto',
   photoCurrent: 'Foto atual',
@@ -11,6 +10,7 @@ export const persona = {
   namePlaceholder: 'Ex.: Ana Voyeur',
   submit: 'Criar persona',
   submitting: 'Criando…',
+  moreOptions: 'Identidade, memória e personalidade (opcional)',
   submitHint: 'A persona fica disponível para as suas publicações.',
   result: 'Resultado',
   created: 'Persona criada!',

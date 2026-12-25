@@ -334,7 +334,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     const { container, rerender } = render(<AccountsPage />, { wrapper: createWrapper() });
     vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
     rerender(<AccountsPage />);
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(19);
+    expect(screen.getAllByRole('button', { name: 'accounts.connectFirst' })).toHaveLength(19);
     expect(container.querySelector('.animate-fade-in main')).not.toBeNull();
   });
 
@@ -355,7 +355,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(19);
+    expect(screen.getAllByRole('button', { name: 'accounts.connectFirst' })).toHaveLength(19);
   });
 
   it('shows YouTube accounts list when authenticated with accounts', () => {
@@ -365,7 +365,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     });
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('My Channel')).toBeTruthy();
-    expect(screen.getByText('accounts.connectAnother')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'accounts.connectAnother' })).toBeInTheDocument();
     expect(screen.queryByTestId('account-card-remove')).not.toBeInTheDocument();
   });
 
@@ -379,17 +379,20 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(screen.queryByTestId('account-card-remove')).not.toBeInTheDocument();
   });
 
-  it('shows account count in section dividers', () => {
-    vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({
-      data: { authenticated: true, accounts: [
-        { provider: 'youtube', recordId: 'r1', channelId: 'ch1', channelName: 'Ch1', connectedAt: 0, lastUsed: 0 },
-        { provider: 'youtube', recordId: 'r2', channelId: 'ch2', channelName: 'Ch2', connectedAt: 0, lastUsed: 0 },
-      ] },
+  it('lists the connected networks first and the others under their own heading', () => {
+    vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({
+      data: { authenticated: true, accounts: [{ provider: 'telegram', recordId: 't1', providerAccountId: '1', connectedAt: 0, lastUsed: 0 }] },
       isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
     });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    const countBadges = screen.getAllByText('(2)');
-    expect(countBadges.length).toBeGreaterThanOrEqual(1);
+    const { container } = render(<AccountsPage />, { wrapper: createWrapper() });
+    const labels = Array.from(container.querySelectorAll('main > *'), (node) => node.textContent);
+    expect(labels[0]).toContain('accounts.telegramLabel');
+    expect(labels[1]).toBe('accounts.availableTitle');
+    expect(labels[2]).toContain('accounts.youtubeLabel');
+    expect(labels).toHaveLength(20);
   });
 
   it('YouTube connect button calls startOAuth', async () => {
@@ -1320,7 +1323,6 @@ describe('Dev.to accounts section', () => {
     });
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('accounts.devtoLabel')).toBeTruthy();
-    expect(screen.getByText('accounts.devtoDescription')).toBeTruthy();
     const cards = screen.getAllByTestId('account-card').filter((el) => el.getAttribute('data-provider') === 'devto');
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveTextContent('@alice');

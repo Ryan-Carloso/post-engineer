@@ -1,6 +1,5 @@
 export const personas = {
   title: 'Personas',
-  subtitle: 'The identities your posts can use.',
   emptyTitle: "You don't have any personas yet",
   emptyHint: 'Create your first persona to group the accounts it publishes to.',
   createFirst: 'Create first persona',
@@ -27,7 +26,6 @@ export const personas = {
   loadErrorHint: 'Check your connection and try again.',
   tryAgain: 'Try again',
   editTitle: 'Edit persona',
-  editSubtitle: 'Only what you change will be updated.',
   notFound: 'Persona not found.',
   save: 'Save changes',
   saving: 'Saving…',

@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import type { AccountCardData } from './account-cards';
 import { MetricsRow } from '../../metrics/metrics-row';
 import { LiveCountList } from '../../metrics/live-count-list';
+import { SlidingHighlight } from '@/components/motion/sliding-highlight';
 import { SectionLabel } from '@/components/ui/section-label';
 import { useUrlState } from '@/hooks/use-url-state';
 
@@ -61,8 +62,8 @@ const EMPTY_LIVE: LiveCountView[] = [];
 
 const pillClassName = (selected: boolean): string =>
   cn(
-    'flex h-9 items-center justify-center rounded-full text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-    selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-primary hover:bg-sunken',
+    'relative flex h-9 items-center justify-center rounded-full text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+    selected ? 'text-primary-foreground' : 'bg-muted text-primary hover:bg-sunken',
   );
 
 const MetricsDayPills = ({
@@ -77,11 +78,14 @@ const MetricsDayPills = ({
   const { t } = useI18n();
   return (
     <div
-      className="grid grid-cols-3 gap-1.5"
+      className="relative grid grid-cols-3 gap-1.5"
       role={onSelect === undefined ? undefined : 'tablist'}
       aria-label={onSelect === undefined ? undefined : t('posts.metricsWindows')}
       aria-hidden={onSelect === undefined ? true : undefined}
     >
+      {onSelect === undefined ? null : (
+        <SlidingHighlight activeSelector="[aria-selected='true']" className="rounded-full bg-primary" />
+      )}
       {windows.map((window) =>
         onSelect === undefined ? (
           <span key={window} className={pillClassName(window === selected)}>

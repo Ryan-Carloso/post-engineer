@@ -27,7 +27,6 @@ vi.mock('@/lib/api', () => ({
 
 vi.mock('@/lib/ui', () => ({
   AccountsIcon: () => <span data-testid="icon-accounts" />,
-  BoltIcon: () => <span data-testid="icon-bolt" />,
   KeyIcon: () => <span data-testid="icon-key" />,
   GlobeIcon: () => <span data-testid="icon-globe" />,
   CoinsIcon: () => <span data-testid="icon-coins" />,
@@ -45,6 +44,8 @@ vi.mock('@/lib/ui', () => ({
   ImageIcon: () => <span data-testid="icon-image" />,
   UploadIcon: () => <span data-testid="icon-upload" />,
   ExternalLinkIcon: () => <span data-testid="icon-external" />,
+  WhatsAppIcon: () => <span data-testid="icon-whatsapp" />,
+  GitHubIcon: () => <span data-testid="icon-github" />,
   formatCount: (v: string) => v ?? '0',
   formatFileSize: (v: number) => `${v} B`,
 }));
@@ -142,6 +143,13 @@ function createWrapper() {
   return Wrapper;
 }
 
+function signedIn(metadata: Record<string, string>): void {
+  vi.mocked(useSessionQuery).mockReturnValue({
+    data: { id: 'u1', email: 'test@example.com', user_metadata: metadata },
+    isLoading: false,
+  } as never);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
@@ -160,20 +168,21 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(screen.getByTestId('nav-brand')).toBeInTheDocument();
   });
 
-  it('renders the sidebar tabs in order: Posts, Networks, Personas, Prompts, Setup', () => {
+  it('renders the sidebar tabs in order: Posts, Personas, Networks, Prompts, Agent', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
     const sidebar = screen.getByTestId('nav-brand').closest('aside');
     const nav = within(sidebar as HTMLElement).getByRole('navigation');
-    const titles = within(nav)
+    const labels = within(nav)
       .getAllByRole('link')
-      .map((link) => link.getAttribute('title'));
-    expect(titles).toEqual(['nav.posts', 'nav.accounts', 'nav.persona', 'nav.prompts', 'nav.setup']);
+      .map((link) => link.textContent);
+    expect(labels).toEqual(['nav.posts', 'nav.persona', 'nav.accounts', 'nav.prompts', 'nav.setup']);
   });
 
   it('support link uses the shared support email, not a hardcoded copy', () => {
+    signedIn({ name: 'User' });
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const sidebar = screen.getByTestId('nav-brand').closest('aside');
-    const supportLinks = within(sidebar as HTMLElement).getAllByText('footer.support');
+    fireEvent.click(screen.getByTestId('account-menu-trigger'));
+    const supportLinks = within(screen.getByTestId('account-menu')).getAllByText('footer.support');
     expect(supportLinks.length).toBeGreaterThan(0);
     for (const link of supportLinks) {
       expect(link.closest('a')).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
@@ -184,7 +193,7 @@ describe('app/(main)/layout — MainLayout', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
     const sidebar = screen.getByTestId('nav-brand').closest('aside');
     const firstTab = within(sidebar as HTMLElement).getAllByRole('link')[0];
-    expect(firstTab).toHaveAttribute('title', 'nav.posts');
+    expect(firstTab).toHaveTextContent('nav.posts');
     expect(firstTab).toHaveAttribute('href', '/posts');
   });
 
@@ -217,7 +226,7 @@ describe('app/(main)/layout — MainLayout', () => {
     const footer = document.querySelector('[data-sidebar-footer]');
     expect(footer).not.toBeNull();
     expect(within(footer as HTMLElement).queryByTestId('profile-api-keys-link')).not.toBeInTheDocument();
-    expect(screen.getAllByTitle('nav.setup').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('nav.setup')).toHaveLength(2);
   });
 
 
@@ -257,7 +266,7 @@ describe('app/(main)/layout — MainLayout', () => {
       isLoading: false,
     } as never);
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const sidebarImg = within(screen.getByTestId('profile-user-link')).getByRole('img', { name: 'A' });
+    const sidebarImg = within(screen.getByTestId('account-menu-trigger')).getByRole('img', { name: 'A' });
     expect(sidebarImg).toHaveAttribute('src', 'https://example.com/avatar.png');
     const headerImg = within(screen.getByTestId('mobile-profile-link')).getByRole('img', { name: 'A' });
     expect(headerImg).toHaveAttribute('src', 'https://example.com/avatar.png');
@@ -266,8 +275,10 @@ describe('app/(main)/layout — MainLayout', () => {
 
 
 
-  it('switches locale when PT/EN buttons clicked', () => {
+  it('switches locale from the account menu', () => {
+    signedIn({ name: 'User' });
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTestId('account-menu-trigger'));
     const ptBtn = screen.getByText('PT');
     const enBtn = screen.getByText('EN');
     fireEvent.click(enBtn);
@@ -318,13 +329,13 @@ describe('app/(main)/layout — MainLayout', () => {
     vi.mocked(usePathname).mockReturnValue('/personas/11111111-1111-4111-8111-111111111111/resultados');
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
     const [sidebarLink, bottomLink] = screen.getAllByText('nav.persona').map((label) => label.closest('a'));
-    expect(sidebarLink?.className).toContain('bg-brand-soft');
+    expect(sidebarLink).toHaveAttribute('aria-current', 'page');
     expect(bottomLink).toHaveAttribute('aria-current', 'page');
     const [sidebarPosts, bottomPosts] = screen.getAllByText('nav.posts').map((label) => label.closest('a'));
-    expect(sidebarPosts?.className).not.toContain('bg-brand-soft');
+    expect(sidebarPosts).not.toHaveAttribute('aria-current');
     expect(bottomPosts).not.toHaveAttribute('aria-current');
     const [sidebarAccounts, bottomAccounts] = screen.getAllByText('nav.accounts').map((label) => label.closest('a'));
-    expect(sidebarAccounts?.className).not.toContain('bg-brand-soft');
+    expect(sidebarAccounts).not.toHaveAttribute('aria-current');
     expect(bottomAccounts).not.toHaveAttribute('aria-current');
   });
 
@@ -358,12 +369,12 @@ describe('app/(main)/layout — MainLayout', () => {
     const getMobileNav = () => screen.getByRole('navigation', { name: 'nav.primaryNavigation' });
 
 
-    it('renders tab links in order: Posts, Personas, Networks, Prompts, Setup', () => {
+    it('renders tab links in order: Posts, Personas, Networks, Prompts, Agent', () => {
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
       const labels = within(getMobileNav())
         .getAllByRole('link')
         .map((link) => link.textContent);
-      expect(labels).toEqual(['nav.posts', 'nav.persona', 'nav.accounts', 'nav.promptsShort', 'nav.setupShort']);
+      expect(labels).toEqual(['nav.posts', 'nav.persona', 'nav.accounts', 'nav.prompts', 'nav.setup']);
     });
 
 
@@ -388,7 +399,7 @@ describe('app/(main)/layout — MainLayout', () => {
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
       expect(within(getMobileNav()).getByText('nav.persona').closest('a')).toHaveAttribute('aria-current', 'page');
       const sidebar = within(screen.getByTestId('nav-brand').closest('aside') as HTMLElement);
-      expect(sidebar.getByTitle('nav.persona').className).toContain('bg-brand-soft');
+      expect(sidebar.getByText('nav.persona').closest('a')).toHaveAttribute('aria-current', 'page');
       expect(screen.queryByText('nav.metrics')).toBeNull();
     });
 
@@ -414,12 +425,12 @@ describe('app/(main)/layout — MainLayout', () => {
 
       const sidebar = screen.getByTestId('nav-brand').closest('aside');
       const sidebarLinks = within(within(sidebar as HTMLElement).getByRole('navigation')).getAllByRole('link');
-      const activeSidebar = sidebarLinks.filter((link) => link.className.includes('bg-brand-soft'));
+      const activeSidebar = sidebarLinks.filter((link) => link.getAttribute('aria-current') === 'page');
       expect(activeSidebar.map((link) => link.getAttribute('href'))).toEqual([href]);
       for (const link of sidebarLinks) {
         const active = activeSidebar.includes(link);
         const iconSpan = link.querySelector('span');
-        expect(link.className).toContain(active ? 'bg-brand-soft' : 'hover:bg-surface');
+        expect(link.className).toContain(active ? 'text-ink' : 'hover:bg-sunken');
         expect(iconSpan?.className).toContain('shrink-0');
         expect(iconSpan?.className).toContain(active ? 'text-brand' : 'group-hover:text-ink');
       }
@@ -464,12 +475,13 @@ describe('mobile header profile area', () => {
     expect(within(link).getByText('H')).toBeInTheDocument();
   });
 
-  it('sidebar user block links to /account', () => {
+  it('sidebar account menu links to /account', () => {
     mockSessionUser({
       id: 'user-1',
       user_metadata: { name: 'Sidebar User' },
     });
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTestId('account-menu-trigger'));
     expect(screen.getByTestId('profile-user-link')).toHaveAttribute('href', '/account');
   });
 });

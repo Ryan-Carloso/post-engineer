@@ -9,6 +9,8 @@ export const PERSONA_KIT_STEPS = [
 
 export type PersonaKitStep = (typeof PERSONA_KIT_STEPS)[number];
 
+export const PERSONA_KIT_HOME: PersonaKitStep = 'resultados';
+
 export function isPersonaKitStep(value: unknown): value is PersonaKitStep {
   return typeof value === 'string' && (PERSONA_KIT_STEPS as readonly string[]).includes(value);
 }

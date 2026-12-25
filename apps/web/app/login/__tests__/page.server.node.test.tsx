@@ -11,7 +11,6 @@ vi.mock('@/lib/supabase/client', () => ({
 
 vi.mock('@/lib/ui', () => ({
   INPUT_CLASS: '',
-  BoltIcon: () => <span data-testid="icon-bolt" />,
 }));
 
 vi.mock('@/lib/i18n/provider', () => {

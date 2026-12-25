@@ -443,7 +443,6 @@ describe('PostsPage', () => {
     const accountEmpty = screen.getByText('posts.accountEmptyTitle').closest('[data-empty-state]');
     expect(within(accountEmpty as HTMLElement).getByRole('link', { name: 'posts.newPostAction' })).toBeInTheDocument();
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
-    expect(screen.getByText('posts.subtitle')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('posts.calendarMonthHeading');
     expect(screen.queryByText(/posts\.group(Published|Failed|Scheduled):/)).not.toBeInTheDocument();
     for (const select of screen.getAllByRole('combobox')) expect(select).toBeDisabled();
@@ -461,7 +460,7 @@ describe('PostsPage', () => {
     expect(within(monthEmpty as HTMLElement).getByRole('link', { name: 'posts.newPostAction' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('posts.calendarMonthHeading');
     expect(screen.queryByText('posts.calendarDayHeading')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.calendarGoToToday' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'posts.calendarGoToToday' })).not.toBeInTheDocument();
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
     expect(screen.queryByText(/posts\.group(Published|Failed|Scheduled):/)).not.toBeInTheDocument();
   });
@@ -478,7 +477,6 @@ describe('PostsPage', () => {
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
     for (const select of screen.getAllByRole('combobox')) expect(select).toBeDisabled();
     expect(screen.queryByText('posts.calendarDayHeading')).not.toBeInTheDocument();
-    expect(screen.getByText('posts.subtitle')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('posts.calendarMonthHeading');
   });
 
@@ -771,7 +769,6 @@ describe('PostsPage', () => {
   });
 
   it('moves "today" past midnight without a reload', async () => {
-    const user = userEvent.setup();
     const { rerenderPage } = renderPage();
     const todayButton = () => document.querySelector('[data-date="2030-06-01"] button');
     expect(todayButton()?.getAttribute('aria-label')).toBe('Saturday, June 1');
@@ -785,7 +782,6 @@ describe('PostsPage', () => {
     expect(nextTodayButton()?.getAttribute('aria-label')).toBe('Sunday, June 2');
     expect(nextTodayButton()?.className.split(/\s+/)).toContain('bg-primary');
     expect(todayButton()?.className.split(/\s+/)).not.toContain('bg-primary');
-    await user.click(screen.getByRole('button', { name: 'posts.calendarGoToToday' }));
     await openDay('Sunday, June 2');
     expect(screen.getByText('posts.calendarDayNone')).toBeInTheDocument();
     expect(dayPanelCardText('Upcoming topic')).toBeUndefined();
@@ -1026,7 +1022,7 @@ describe('PostsPage calendar view', () => {
     await closeDayPanel();
     await user.click(screen.getByRole('button', { name: 'posts.calendarGoToToday' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.calendarGoToToday' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'posts.calendarGoToToday' })).not.toBeInTheDocument();
   });
 
   it('reads the visible 6-week grid as one range', () => {
@@ -1354,18 +1350,26 @@ describe('PostsPage on a phone', () => {
 });
 
 describe('PostsPage calendar date hints', () => {
-  it('marks the Today control pressed while today is the selected day', () => {
+  it('offers no Today control while today is the selected day', () => {
     renderPage();
-    const today = screen.getByRole('button', { name: 'posts.calendarGoToToday' });
-    expect(today.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'posts.calendarGoToToday' })).not.toBeInTheDocument();
   });
 
-  it('marks the Today control unpressed after another day is picked', async () => {
+  it('offers the first steps only while the account is empty', () => {
+    const { unmount } = renderPage();
+    expect(screen.queryByTestId('onboarding-reopen-button')).not.toBeInTheDocument();
+    unmount();
+    mockQueries({ schedules: [], range: [] });
+    renderPage();
+    expect(screen.getByTestId('onboarding-reopen-button')).toBeInTheDocument();
+  });
+
+  it('offers the Today control after another day is picked', async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Sunday, June 2' }));
-    const today = screen.getByRole('button', { name: 'posts.calendarGoToToday' });
-    expect(today.getAttribute('aria-pressed')).toBe('false');
+    await closeDayPanel();
+    expect(screen.getByRole('button', { name: 'posts.calendarGoToToday' })).toBeInTheDocument();
   });
 
   it('shows the unknown-title fallback on a slot chip with no title', () => {

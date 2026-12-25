@@ -24,16 +24,17 @@ describe('Beta usage in the sidebar', () => {
   });
 
   it('shows the admitted account its month post count against the limit, with no banner', () => {
-    cy.get('aside [data-testid="beta-usage-card"]').should('be.visible').and('contain.text', 'Beta grátis');
+    cy.get('aside [data-testid="beta-usage-card"]').should('be.visible').and('contain.text', 'Posts no beta grátis');
     cy.get('aside [data-testid="beta-usage-count"]').invoke('text').should('match', /^\d+\/1000$/);
     cy.get('aside [role="progressbar"]').should('be.visible');
     cy.get('[data-testid="access-inactive-card"]').should('not.exist');
   });
 
-  it('sends questions to WhatsApp or the WhatsApp group and asks for a GitHub star from the sidebar', () => {
-    cy.get('aside [data-testid="community-whatsapp"]').should('have.attr', 'href').and('include', 'https://wa.me/351962248268');
-    cy.get('aside [data-testid="community-whatsapp-group"]').should('have.attr', 'href', WHATSAPP_GROUP_URL).and('have.attr', 'target', '_blank');
-    cy.get('aside [data-testid="community-github-star"]')
+  it('sends questions to WhatsApp or the WhatsApp group and asks for a GitHub star from the account menu', () => {
+    cy.get('[data-testid=account-menu-trigger]', { timeout: 10_000 }).scrollIntoView().click();
+    cy.get('[data-testid="account-menu"] [data-testid="community-whatsapp"]').should('have.attr', 'href').and('include', 'https://wa.me/351962248268');
+    cy.get('[data-testid="account-menu"] [data-testid="community-whatsapp-group"]').should('have.attr', 'href', WHATSAPP_GROUP_URL).and('have.attr', 'target', '_blank');
+    cy.get('[data-testid="account-menu"] [data-testid="community-github-star"]')
       .should('have.attr', 'href', GITHUB_URL)
       .and('contain.text', 'Dar estrela no GitHub');
   });

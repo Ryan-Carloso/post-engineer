@@ -16,8 +16,6 @@ import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
 import ApiKeysTable from '@/components/ui/api-keys-table';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { KeyIcon } from '@/lib/ui';
-import { SectionHeader } from '@/components/ui/section-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingCenter } from '@/components/ui/loading-center';
 import { Card } from '@/components/ui/card';
@@ -48,24 +46,12 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
 
   return (
     <Card as="section" variant="clipped" padding="none">
-      <div className="flex min-w-0 items-center gap-3.5 p-4 lg:p-6">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card shadow-[0_4px_12px_rgba(16,23,40,0.06)]">
-          <KeyIcon />
-        </span>
-        <SectionHeader
-          size="lg"
-          title={t('apiKeys.title')}
-          description={t('apiKeys.subtitle')}
-          className="min-w-0"
-        />
-      </div>
-      <div className="p-4 pt-0 lg:p-6 lg:pt-0">
+      <div className="p-4 lg:p-6">
         {created === null ? (
           <Button
             type="button"
             data-testid="open-create-api-key"
             onClick={() => setDialog('create')}
-            className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-on-ink"
           >
             {t('apiKeys.openCreate')}
           </Button>

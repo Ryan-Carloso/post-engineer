@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useI18n } from '@/lib/i18n/provider';
-import { AccountPanel, MobileProfileLink } from '@/components/ui/account-panel';
-import { LegalLinks } from '@/components/ui/legal-links';
-import VersionBadge from '@/components/ui/version-badge';
+import { AccountMenu } from '@/components/ui/account-menu';
+import { MobileProfileLink } from '@/components/ui/account-panel';
+import { SlidingHighlight } from '@/components/motion/sliding-highlight';
 import AppLogo from '@/components/ui/app-logo';
 import { BetaUsage } from '@/components/beta-usage';
 import {
@@ -15,13 +15,21 @@ import {
   KeyIcon,
   ProfileIcon,
 } from '@/lib/ui';
+import { cn } from '@/lib/utils';
 
 interface NavItem {
   href: string;
   labelKey: 'nav.accounts' | 'nav.persona' | 'nav.posts' | 'nav.prompts' | 'nav.setup';
-  hintKey: 'nav.accountsHint' | 'nav.personaHint' | 'nav.postsHint' | 'nav.promptsHint' | 'nav.setupHint';
   icon: () => React.JSX.Element;
 }
+
+const NAV_ITEMS: readonly NavItem[] = [
+  { href: '/posts', labelKey: 'nav.posts', icon: CalendarIcon },
+  { href: '/personas', labelKey: 'nav.persona', icon: ProfileIcon },
+  { href: '/accounts', labelKey: 'nav.accounts', icon: AccountsIcon },
+  { href: '/prompts', labelKey: 'nav.prompts', icon: ComposeIcon },
+  { href: '/recipes', labelKey: 'nav.setup', icon: KeyIcon },
+];
 
 function onRoute(route: string, pathname: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`);
@@ -55,45 +63,24 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
   const pathname = usePathname();
   const { t } = useI18n();
 
-  const navItems: Array<NavItem> = [
-    { href: '/posts', labelKey: 'nav.posts', hintKey: 'nav.postsHint', icon: CalendarIcon },
-    { href: '/accounts', labelKey: 'nav.accounts', hintKey: 'nav.accountsHint', icon: AccountsIcon },
-    { href: '/personas', labelKey: 'nav.persona', hintKey: 'nav.personaHint', icon: ProfileIcon },
-    { href: '/prompts', labelKey: 'nav.prompts', hintKey: 'nav.promptsHint', icon: ComposeIcon },
-    { href: '/recipes', labelKey: 'nav.setup', hintKey: 'nav.setupHint', icon: KeyIcon },
-  ];
-
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[clamp(260px,22vw,320px)] shrink-0 flex-col overflow-hidden border-r border-hairline bg-card shadow-[8px_0_28px_rgba(20,32,51,0.03)] md:flex">
-      <div
-        data-testid="nav-brand"
-        aria-label={t('nav.brand')}
-        className="flex shrink-0 items-center gap-3 px-5 pt-6 pb-4 text-left lg:px-6"
-      >
-        <span className="shrink-0">
-          <AppLogo size={40} className="shadow-[0_10px_24px_rgba(20,32,51,0.18)] lg:size-[44px]" />
-        </span>
-        <div className="hidden min-w-0 md:block">
-          <p className="text-xl leading-tight font-bold tracking-tight text-ink">{t('nav.brand')}</p>
-          <p className="text-sm leading-snug text-muted-text lg:text-sm">{t('nav.brandSubtitle')}</p>
-        </div>
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-hidden border-r border-line bg-card md:flex">
+      <div data-testid="nav-brand" className="flex shrink-0 items-center gap-2.5 px-5 pt-5 pb-3">
+        <AppLogo size={32} className="rounded-lg" />
+        <p className="text-base font-bold tracking-tight text-ink">{t('nav.brand')}</p>
       </div>
 
-      <div data-sidebar-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <nav className="flex-1 space-y-1.5 px-3.5 py-4 lg:px-4 lg:py-6">
-          {navItems.map((item) => (
-            <SidebarTab
-              key={item.href}
-              item={item}
-              isActive={isNavActive(item.href, pathname)}
-            />
+      <div data-sidebar-scroll className="flex min-h-0 flex-1 scrollbar-none flex-col overflow-y-auto">
+        <nav className="relative flex-1 space-y-1 p-3">
+          <SlidingHighlight activeSelector="[aria-current='page']" className="rounded-xl bg-brand-soft" />
+          {NAV_ITEMS.map((item) => (
+            <SidebarTab key={item.href} item={item} isActive={isNavActive(item.href, pathname)} />
           ))}
         </nav>
 
-        <div data-sidebar-footer className="shrink-0 border-t border-hairline bg-card px-4 py-3 lg:px-5">
-          {selfHosted ? null : <div className="mb-3"><BetaUsage /></div>}
-          <AccountPanel hideSidebarApiKeysRow compact />
-          <div className="mt-3"><LegalLinks className="flex-wrap gap-x-3 gap-y-1 px-1" /></div>
+        <div data-sidebar-footer className="shrink-0 space-y-3 px-3 pb-3">
+          {selfHosted ? null : <BetaUsage />}
+          <AccountMenu />
         </div>
       </div>
     </aside>
@@ -106,17 +93,16 @@ const SidebarTab = ({ item, isActive }: { item: NavItem; isActive: boolean }) =>
   return (
     <Link
       href={item.href}
-      title={t(item.labelKey)}
-      className={`group relative flex items-center gap-3 rounded-[20px] px-4 transition-colors lg:gap-4 lg:rounded-[20px] lg:px-5 ${
-        isActive
-          ? 'bg-brand-soft text-ink'
-          : 'text-muted-text hover:bg-surface hover:text-ink'
-      } py-2.5`}
+      aria-current={isActive ? 'page' : undefined}
+      className={cn(
+        'group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-base font-medium transition-colors',
+        isActive ? 'text-ink' : 'text-muted-text hover:bg-sunken hover:text-ink',
+      )}
     >
-      <span className={`shrink-0 [&>svg]:size-6 lg:[&>svg]:size-7 ${isActive ? 'text-brand' : 'text-muted-text group-hover:text-ink'}`}>
+      <span className={cn('shrink-0 [&>svg]:size-5', isActive ? 'text-brand' : 'text-muted-text group-hover:text-ink')}>
         <Icon />
       </span>
-      <span className="hidden min-w-0 text-base leading-snug font-medium tracking-tight md:block lg:text-lg">{t(item.labelKey)}</span>
+      {t(item.labelKey)}
     </Link>
   );
 };
@@ -124,11 +110,10 @@ const SidebarTab = ({ item, isActive }: { item: NavItem; isActive: boolean }) =>
 const MobileHeader = () => {
   const { t } = useI18n();
   return (
-    <header data-testid="mobile-header" className="flex items-center border-b border-line bg-card/90 px-5 py-4 shadow-[0_2px_12px_rgba(13,43,69,0.04)] backdrop-blur md:hidden">
+    <header data-testid="mobile-header" className="flex items-center border-b border-line bg-card/90 px-4 py-2.5 backdrop-blur md:hidden">
       <div className="flex min-w-0 items-center gap-2.5">
         <AppLogo size={28} className="rounded-lg" />
         <span className="truncate text-sm font-bold text-primary">{t('nav.brand')}</span>
-        <VersionBadge />
       </div>
       <MobileProfileLink />
     </header>
@@ -141,22 +126,9 @@ const MobileNavigation = () => {
   const { t } = useI18n();
   const pathname = usePathname();
 
-  const tabs: Array<{
-    href: string;
-    labelKey: NavItem['labelKey'];
-    shortLabelKey?: 'nav.promptsShort' | 'nav.setupShort';
-    icon: () => React.JSX.Element;
-  }> = [
-    { href: '/posts', labelKey: 'nav.posts', icon: CalendarIcon },
-    { href: '/personas', labelKey: 'nav.persona', icon: ProfileIcon },
-    { href: '/accounts', labelKey: 'nav.accounts', icon: AccountsIcon },
-    { href: '/prompts', labelKey: 'nav.prompts', shortLabelKey: 'nav.promptsShort', icon: ComposeIcon },
-    { href: '/recipes', labelKey: 'nav.setup', shortLabelKey: 'nav.setupShort', icon: KeyIcon },
-  ];
-
   return (
     <nav aria-label={t('nav.primaryNavigation')} className="fixed inset-x-0 bottom-0 z-30 flex items-start justify-around border-t border-line bg-card/95 px-1 pt-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-      {tabs.map((tab) => {
+      {NAV_ITEMS.map((tab) => {
         const Icon = tab.icon;
         const isActive = isNavActive(tab.href, pathname);
         return (
@@ -169,7 +141,7 @@ const MobileNavigation = () => {
             <span className="[&>svg]:size-5">
               <Icon />
             </span>
-            <span className="whitespace-nowrap">{t(tab.shortLabelKey ?? tab.labelKey)}</span>
+            <span className="whitespace-nowrap">{t(tab.labelKey)}</span>
           </Link>
         );
       })}

@@ -83,6 +83,19 @@ function shouldAskHasAnyPost(state: {
   );
 }
 
+function PostsPageActions({ isAccountEmpty }: { isAccountEmpty: boolean }) {
+  return (
+    <>
+      {isAccountEmpty ? <OnboardingWizardButton testId="onboarding-reopen-button" /> : null}
+      <NewPostButton testId="new-post-button" />
+    </>
+  );
+}
+
+function awayFromToday(showsTodayMonth: boolean, selectedKey: string | null, todayKey: string): boolean {
+  return !showsTodayMonth || (selectedKey !== null && selectedKey !== todayKey);
+}
+
 function monthIsEmptyFor(joinsLoading: boolean, monthPostCount: number): boolean {
   return !joinsLoading && monthPostCount === 0;
 }
@@ -282,12 +295,9 @@ export default function PostsPage() {
     <div>
       <PageHeader
         title={t('posts.title')}
-        description={t(isError ? 'posts.subtitleLoadError' : 'posts.subtitle')}
+        description={isError ? t('posts.subtitleLoadError') : undefined}
         actions={
-          <>
-            <NewPostButton testId="new-post-button" />
-            <OnboardingWizardButton testId="onboarding-reopen-button" />
-          </>
+          <PostsPageActions isAccountEmpty={isAccountEmpty} />
         }
       />
       <PostFiltersBar
@@ -296,7 +306,7 @@ export default function PostsPage() {
         unavailable={isError}
       />
 
-      <div className="mt-4 sm:mt-6">
+      <div className="mt-3">
         <div className="min-w-0 flex-1">
           <DeferredLoading loading={rangeQuery.isLoading} label={t('posts.loadingPosts')}>
             <div className="flex flex-col">
@@ -339,7 +349,7 @@ export default function PostsPage() {
                     locale={locale}
                     loading={rangeQuery.isFetching}
                     muted={isAccountEmpty}
-                    todayPressed={!isAccountEmpty && selectedKey === todayKey}
+                    showGoToToday={awayFromToday(showsTodayMonth, selectedKey, todayKey)}
                     onDateChange={handleCalendarDateChange}
                     onSelectDay={handlePickDay}
                     onMonthNavigate={handleMonthNavigate}

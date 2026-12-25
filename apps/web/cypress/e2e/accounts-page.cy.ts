@@ -117,7 +117,7 @@ describe('Accounts — UI', () => {
 
     cy.contains('Canal Alpha').should('be.visible');
     cy.contains('@meu.perfil').should('be.visible');
-    cy.contains('button', '+ Conectar outra conta').should('be.visible');
+    cy.get('button[aria-label="+ Conectar outra conta"]').first().scrollIntoView().should('be.visible');
   });
 
   it('mostra a inicial quando o thumbnail da conta retorna 403', () => {
@@ -162,7 +162,7 @@ describe('Accounts — UI', () => {
     cy.visit('/accounts');
     cy.wait('@getAccounts');
 
-    cy.contains('button', 'Conectar uma conta').first().click();
+    cy.get('button[aria-label="Conectar uma conta"]').first().click();
     cy.contains('Não foi possível iniciar o OAuth.').should('be.visible');
   });
 

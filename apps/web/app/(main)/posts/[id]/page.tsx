@@ -44,7 +44,7 @@ import { NativeAccountsSection } from './native-accounts-section';
 import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
 import { ThumbnailTagsSection } from './thumbnail-tags-section';
 import { isThumbnailTaggable } from '@/lib/contracts/thumbnail-tags';
-import { Button } from '@/components/ui/button';
+import { HoldButton } from '@/components/motion/hold-button';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -104,7 +104,7 @@ export default function PostDetailPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <DetailHeader
-        title={personaName}
+        title={slot?.title ?? t('posts.unknownTitle')}
         canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
         statusLabel={statusView.label}
         statusStyle={statusView.style}
@@ -127,7 +127,6 @@ export default function PostDetailPage() {
           providers={slotDetail.schedule.providers}
           nativeAccounts={slotDetail.nativeAccounts}
           personaName={personaName}
-          statusLabel={statusView.label}
           detailId={id}
         />
       )}
@@ -150,7 +149,6 @@ export const SlotDetail = ({
   providers = EMPTY_PROVIDERS,
   nativeAccounts = EMPTY_NATIVE_ACCOUNTS,
   personaName = '',
-  statusLabel = '',
   detailId,
 }: {
   slot: SlotDetailPayload['slot'];
@@ -167,7 +165,6 @@ export const SlotDetail = ({
   providers?: readonly string[];
   nativeAccounts?: SlotDetailPayload['nativeAccounts'];
   personaName?: string;
-  statusLabel?: string;
   detailId?: string;
 }) => {
   const { t } = useI18n();
@@ -175,7 +172,6 @@ export const SlotDetail = ({
   const deleteSlot = useDeleteSlotMutation();
   const [editing, setEditing] = useState(false);
   const [editSaved, setEditSaved] = useState(false);
-  const [armed, setArmed] = useState(false);
   const retrying = useIsMutating({ mutationKey: RETRY_SLOT_MUTATION_KEY }) > 0;
 
   useEffect(() => {
@@ -199,10 +195,6 @@ export const SlotDetail = ({
   const mutationErrorDetail = mutationErrorCopy?.detail ?? null;
 
   const handleDelete = (): void => {
-    if (!armed) {
-      setArmed(true);
-      return;
-    }
     deleteSlot.mutate(slot.id, { onSuccess: () => router.push('/posts') });
   };
 
@@ -255,9 +247,6 @@ export const SlotDetail = ({
     <PostEditor slot={slot} providers={providers} onDone={(saved) => { setEditing(false); if (saved) setEditSaved(true); }} />
   ) : (
     <div className="mt-6" id="post-editor">
-      <h2 className="text-2xl leading-tight font-bold tracking-tight text-primary">
-        {slot.title ?? t('posts.unknownTitle')}
-      </h2>
       {descriptionNode}
       {firstCommentNode}
     </div>
@@ -270,7 +259,6 @@ export const SlotDetail = ({
       <SectionLabel>{t('posts.detailsCardTitle')}</SectionLabel>
       <dl className="mt-3 space-y-3 text-sm">
         <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">{t('posts.personaRow')}</dt><dd className="font-bold text-primary">{personaName}</dd></div>
-        <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">{t('posts.stateRow')}</dt><dd className="font-bold text-primary">{statusLabel}</dd></div>
       </dl>
       {scheduleNode}
       {rescheduleNode}
@@ -283,11 +271,11 @@ export const SlotDetail = ({
     <section aria-label={t('posts.detailsTitle')} className="mt-6">
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0" data-testid="detail-main-column">
-          {mediaNode}
-          {isThumbnailTaggable(providers, publishLinks.map((link) => link.provider)) && <ThumbnailTagsSection postId={slot.id} detailId={detailId ?? slot.id} stored={slot.thumbnailTags ?? null} />}
           {dispatchNode}
           {(!editing || slot.status === 'expired') && failureNode}
+          {mediaNode}
           {captionNode}
+          {isThumbnailTaggable(providers, publishLinks.map((link) => link.provider)) && <ThumbnailTagsSection postId={slot.id} detailId={detailId ?? slot.id} stored={slot.thumbnailTags ?? null} />}
         </div>
         <aside className="min-w-0 space-y-4" data-testid="detail-rail">
           <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{accountsNode}</div>
@@ -325,16 +313,14 @@ export const SlotDetail = ({
       {(canEdit || canDelete) && (
         <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-6">
           {canDelete && (
-            <Button variant="ghost"
-              type="button"
-              onClick={handleDelete}
+            <HoldButton
+              onHold={handleDelete}
+              confirmMessage={t('posts.deleteConfirm')}
               disabled={deleteSlot.isPending || retrying || editing}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-50 ${
-                armed ? 'bg-destructive-hover' : 'bg-destructive hover:bg-destructive-hover'
-              }`}
+              className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-destructive hover:text-destructive"
             >
-              {armed ? t('posts.deleteConfirm') : t('posts.delete')}
-            </Button>
+              {t('posts.delete')}
+            </HoldButton>
           )}
         </div>
       )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { INPUT_CLASS, SpinnerIcon } from '@/lib/ui';
+import { INPUT_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
@@ -37,11 +37,13 @@ import { IDENTITY_CARD_MAX_BYTES } from '@/lib/contracts/persona-identity-card';
 import { FieldHint, FieldLabel, InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select';
 import { SectionHeader } from '@/components/ui/section-header';
-import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { MEMORY_KIND_LABELS, PersonaMemoryItem } from './persona-memory-item';
 import { PersonaBibleHistory } from './persona-bible-history';
 import { PersonaBibleProposals } from './persona-bible-proposals';
 import { Button } from '@/components/ui/button';
+import { ProgressCheck } from '@/components/motion/progress-check';
+import { useDeleteCollapse } from '@/hooks/use-delete-collapse';
 
 interface PersonaSectionProps {
   testId: string;
@@ -84,7 +86,7 @@ function PersonaSection({ testId, errorField, label, title, description, header,
   );
 }
 
-function SectionAction({ pending, disabled, testId, label, onClick }: { pending: boolean; disabled: boolean; testId: string; label: string; onClick: () => void }) {
+function SectionAction({ pending, done = false, disabled, testId, label, onClick }: { pending: boolean; done?: boolean; disabled: boolean; testId: string; label: string; onClick: () => void }) {
   return (
     <Button
       type="button"
@@ -94,7 +96,7 @@ function SectionAction({ pending, disabled, testId, label, onClick }: { pending:
       data-testid={testId}
       className="min-h-10 gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-ink hover:bg-accent-hover"
     >
-      {pending ? <SpinnerIcon /> : null}
+      {pending || done ? <ProgressCheck state={pending ? 'pending' : 'done'} /> : null}
       {label}
     </Button>
   );
@@ -203,6 +205,7 @@ function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatu
       <div className="flex flex-wrap items-center gap-3">
         <SectionAction
           pending={mutation.isPending}
+          done={status.kind === 'saved'}
           disabled={disabled}
           testId="persona-bible-save"
           label={t(mutation.isPending ? 'personaBible.saving' : 'personaBible.save')}
@@ -220,18 +223,6 @@ function PersonaBibleMarkdownEditor({ stored, mutation, writing, status, onStatu
     </>
   );
 }
-
-const MEMORY_KIND_LABELS: Record<PersonaMemoryKind, TranslationKey> = {
-  learning: 'personaMemory.kindLearning',
-  decision: 'personaMemory.kindDecision',
-  note: 'personaMemory.kindNote',
-};
-
-const MEMORY_KIND_BADGE_VARIANTS: Record<PersonaMemoryKind, 'success' | 'accent' | 'muted'> = {
-  learning: 'success',
-  decision: 'accent',
-  note: 'muted',
-};
 
 export function PersonaMemorySection({ personaId }: { personaId: string | null }) {
   const { t } = useI18n();
@@ -260,6 +251,10 @@ function memoryErrorMessage(error: Error, fallback: TranslationKey, t: ReturnTyp
     if (error.status === 400 && error.detail !== null) return t('personaMemory.errInvalid', { detail: error.detail });
   }
   return t(fallback);
+}
+
+function memoryId(memory: PersonaMemory): string {
+  return memory.id;
 }
 
 function PersonaMemoryBody({ personaId, list }: { personaId: string; list: PersonaMemoryList }) {
@@ -293,6 +288,8 @@ function PersonaMemoryBody({ personaId, list }: { personaId: string; list: Perso
       onError: (failure) => setError(memoryErrorMessage(failure, 'personaMemory.errChange', t)),
     });
   };
+
+  const { rows, listRef } = useDeleteCollapse<PersonaMemory, HTMLUListElement>(list.memories, memoryId);
 
   return (
     <>
@@ -347,15 +344,16 @@ function PersonaMemoryBody({ personaId, list }: { personaId: string; list: Perso
         </div>
       </div>
       {error !== null ? <InlineFieldError message={error} /> : null}
-      {list.memories.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="text-sm text-muted-text" data-testid="persona-memory-empty">{t('personaMemory.empty')}</p>
       ) : (
-        <ul className="space-y-2" data-testid="persona-memory-list">
-          {list.memories.map((memory) => (
+        <ul ref={listRef} className="space-y-2" data-testid="persona-memory-list">
+          {rows.map(({ item: memory, leaving }) => (
             <PersonaMemoryItem
               key={memory.id}
               memory={memory}
               busy={change.isPending}
+              leaving={leaving}
               onPin={() => handleChange(memory, 'pin')}
               onDelete={() => handleChange(memory, 'delete')}
             />
@@ -363,48 +361,6 @@ function PersonaMemoryBody({ personaId, list }: { personaId: string; list: Perso
         </ul>
       )}
     </>
-  );
-}
-
-interface PersonaMemoryItemProps {
-  memory: PersonaMemory;
-  busy: boolean;
-  onPin: () => void;
-  onDelete: () => void;
-}
-
-function PersonaMemoryItem({ memory, busy, onPin, onDelete }: PersonaMemoryItemProps) {
-  const { t, locale } = useI18n();
-  const date = new Date(memory.createdAt).toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'en-US');
-  return (
-    <li className="rounded-xl border border-line p-3" data-testid={`persona-memory-item-${memory.id}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={MEMORY_KIND_BADGE_VARIANTS[memory.kind]}>{t(MEMORY_KIND_LABELS[memory.kind])}</Badge>
-        {memory.pinned ? <span className="text-xs font-semibold text-accent">{t('personaMemory.pinned')}</span> : null}
-        <span className="text-xs text-muted-text">{t('personaMemory.meta', { source: memory.source, date })}</span>
-      </div>
-      <p className="mt-2 text-sm leading-5 whitespace-pre-line text-ink">{memory.content}</p>
-      <div className="mt-2 flex gap-4">
-        <button
-          type="button"
-          onClick={onPin}
-          disabled={busy}
-          data-testid={`persona-memory-pin-${memory.id}`}
-          className="text-xs font-semibold text-accent underline-offset-2 hover:underline disabled:opacity-60"
-        >
-          {t(memory.pinned ? 'personaMemory.unpin' : 'personaMemory.pin')}
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={busy}
-          data-testid={`persona-memory-delete-${memory.id}`}
-          className="text-xs font-semibold text-destructive underline-offset-2 hover:underline disabled:opacity-60"
-        >
-          {t('personaMemory.delete')}
-        </button>
-      </div>
-    </li>
   );
 }
 

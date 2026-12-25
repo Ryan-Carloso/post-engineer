@@ -6,16 +6,20 @@ import { ModalShell } from '@/components/ui/modal-shell';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LogOut, MonitorSmartphone } from 'lucide-react';
 import { useSessionQuery } from '@/lib/api';
 import { useMounted } from '@/hooks/use-mounted';
 import { useI18n } from '@/lib/i18n/provider';
 import { LocaleSwitcher } from '@/components/ui/locale-switcher';
 import VersionBadge from '@/components/ui/version-badge';
 import { shouldSendTelemetry } from '@/lib/posthog-config';
-import { KeyIcon, ProfileIcon } from '@/lib/ui';
+import { ProfileIcon } from '@/lib/ui';
 import posthog from 'posthog-js';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { CommunityLinks } from '@/components/ui/community-links';
+import { LegalLinks } from '@/components/ui/legal-links';
 
 function resetBrowserIdentity(): void {
   if (!shouldSendTelemetry()) return;
@@ -40,7 +44,7 @@ function firstString(record: Record<string, unknown>, keys: readonly string[]): 
   return undefined;
 }
 
-function getUserDisplay(metadata: unknown): UserDisplay {
+export function getUserDisplay(metadata: unknown): UserDisplay {
   if (typeof metadata !== 'object' || metadata === null) {
     return {};
   }
@@ -58,7 +62,7 @@ function MobileProfileContent({ avatarUrl, userName }: { avatarUrl?: string; use
   return <ProfileIcon />;
 }
 
-function AvatarCircle({
+export function AvatarCircle({
   avatarUrl,
   userName,
   className,
@@ -89,7 +93,7 @@ function AvatarCircle({
   );
 }
 
-function SignOutButton({ compact = false }: { compact?: boolean }) {
+export function SignOutButton() {
   const router = useRouter();
   const { t } = useI18n();
 
@@ -107,13 +111,9 @@ function SignOutButton({ compact = false }: { compact?: boolean }) {
       type="button"
       onClick={handleSignOut}
       title={t('nav.signOut')}
-      className={`flex w-full items-center justify-start gap-3.5 rounded-[18px] bg-surface text-left font-semibold leading-snug text-ink transition-colors hover:bg-sunken ${
-        compact ? 'px-3.5 py-1.5 text-base' : 'px-4 py-3 text-base'
-      }`}
+      className="min-h-10 w-full justify-start gap-2.5 rounded-lg px-3 text-sm font-medium text-ink hover:bg-sunken"
     >
-      <svg className="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.7} aria-hidden="true">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0-4-4m4 4H7m6 4v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1" />
-      </svg>
+      <LogOut aria-hidden />
       {t('nav.signOut')}
     </Button>
   );
@@ -154,21 +154,20 @@ function SignOutAllButton() {
 
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={() => {
           setFailed(false);
           setConfirming(true);
         }}
         title={t('account.signOutAllDevices')}
         data-testid="sign-out-all-button"
-        className="w-full px-4 py-1 text-left text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-ink hover:underline"
+        className="min-h-10 w-full justify-start gap-2.5 rounded-lg px-3 text-sm font-medium text-ink hover:bg-sunken"
       >
-        <svg className="size-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.7} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.36 6.36-.7-.7M6.34 6.34l-.7-.7m12.72 0-.7.7M6.34 17.66l-.7.7M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />
-        </svg>
+        <MonitorSmartphone aria-hidden />
         {t('account.signOutAllDevices')}
-      </button>
+      </Button>
       {confirming && (
         <ModalShell
           role="alertdialog"
@@ -233,15 +232,7 @@ export function MobileProfileLink() {
   );
 }
 
-export function AccountPanel({
-  showVersionBadge = false,
-  hideSidebarApiKeysRow = false,
-  compact = false,
-}: {
-  showVersionBadge?: boolean;
-  hideSidebarApiKeysRow?: boolean;
-  compact?: boolean;
-}) {
+export function AccountPanel() {
   const { t } = useI18n();
   const sessionQuery = useSessionQuery();
   const mounted = useMounted();
@@ -249,60 +240,37 @@ export function AccountPanel({
   const { avatarUrl, userName } = getUserDisplay(user?.user_metadata);
 
   return (
-    <div className={compact ? 'space-y-2' : 'space-y-3'}>
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1"><LocaleSwitcher className="justify-center md:justify-start" buttonClassName="flex-1 md:flex-none" /></div>
-        <ThemeSwitcher className="shrink-0" />
-      </div>
-      {showVersionBadge && (
-        <div className="flex items-center justify-between rounded-[28px] border border-hairline bg-surface px-5 py-3">
-          <span className="text-sm font-medium text-muted-text">{t('account.version')}</span>
-          <VersionBadge />
-        </div>
-      )}
+    <div className="space-y-4">
       {user && mounted && (
-        <div className={compact ? 'space-y-1.5 pb-0.5' : 'space-y-3 pb-0.5'}>
-          <Link
-            href="/account"
-            data-testid="profile-user-link"
-            data-ui-diff-mask=""
-            aria-label={t('nav.profile')}
-            className={`flex items-center gap-3 border-t border-hairline px-1 ${
-              compact ? 'pt-3' : 'pt-4 lg:pt-5'
-            }`}
-          >
-            <AvatarCircle avatarUrl={avatarUrl} userName={userName} className={compact ? 'size-9 text-sm' : 'size-10 text-sm lg:size-12'} />
-            <div className="min-w-0 flex-1">
-              <p className={`truncate leading-tight font-semibold tracking-tight text-ink ${
-                compact ? 'text-sm' : 'text-base lg:text-lg'
-              }`}>
-                {userName || 'GitHub User'}
-              </p>
-            </div>
-          </Link>
-          {!hideSidebarApiKeysRow && <ApiKeysRow compact={compact} />}
-          <SignOutButton compact={compact} />
-          {!compact && <SignOutAllButton />}
-        </div>
+        <Card data-testid="profile-user-card" data-ui-diff-mask="" padding="sm" className="flex items-center gap-3">
+          <AvatarCircle avatarUrl={avatarUrl} userName={userName} className="size-12 text-base" />
+          <p className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-ink">{userName ?? t('account.unnamed')}</p>
+        </Card>
       )}
+      <Card padding="none" className="divide-y divide-hairline px-4">
+        <PreferenceRow label={t('account.language')}><LocaleSwitcher /></PreferenceRow>
+        <PreferenceRow label={t('theme.label')}><ThemeSwitcher /></PreferenceRow>
+        <PreferenceRow label={t('account.version')}><VersionBadge /></PreferenceRow>
+      </Card>
+      <Card padding="none" className="p-2">
+        <CommunityLinks />
+      </Card>
+      {user && mounted && (
+        <Card padding="none" className="p-2">
+          <SignOutButton />
+          <SignOutAllButton />
+        </Card>
+      )}
+      <LegalLinks className="flex-wrap gap-x-4 gap-y-2 px-2" />
     </div>
   );
 }
 
-function ApiKeysRow({ compact = false }: { compact?: boolean }) {
-  const { t } = useI18n();
+function PreferenceRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Link
-      href="/recipes"
-      data-testid="profile-api-keys-link"
-      className={`flex w-full items-center gap-3.5 rounded-[18px] bg-surface text-left leading-snug text-muted-text transition-colors hover:bg-sunken hover:text-ink ${
-        compact ? 'px-3.5 py-1.5 text-sm' : 'px-4 py-3 text-base'
-      }`}
-    >
-      <span className="shrink-0 [&>svg]:size-5">
-        <KeyIcon />
-      </span>
-      {t('nav.setup')}
-    </Link>
+    <div className="flex min-h-14 items-center justify-between gap-4 py-2">
+      <span className="text-sm font-medium text-ink">{label}</span>
+      {children}
+    </div>
   );
 }

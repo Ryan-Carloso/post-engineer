@@ -161,14 +161,14 @@ describe('Account area — desktop sidebar footer', () => {
     cy.get('aside nav').first().contains('a', 'API Keys').should('not.exist');
   });
 
-  it('user block links to /account', () => {
+  it('account menu links to /account', () => {
     visitHomeAsReturningUser();
 
-    cy.get('[data-testid=profile-user-link]', { timeout: 10_000 })
+    cy.get('[data-testid=account-menu-trigger]', { timeout: 10_000 })
       .scrollIntoView()
-      .should('be.visible')
-      .and('have.attr', 'href', '/account')
-      .and('contain', 'Cypress');
+      .should('contain', 'Cypress')
+      .click();
+    cy.get('[data-testid=profile-user-link]').should('be.visible').and('have.attr', 'href', '/account');
 
     cy.get('[data-testid=profile-user-link]').click();
     cy.url().should('include', '/account');

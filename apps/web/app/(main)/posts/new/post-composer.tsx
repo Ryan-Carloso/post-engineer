@@ -19,10 +19,12 @@ import { PostFields } from './post-fields';
 import { ResultPanel } from './result-panel';
 import { WhenField } from './when-field';
 import { usePinterestBoardsQuery } from './boards';
+import { usePersonaSuggestion } from './use-persona-suggestion';
 import {
-  preselectedAccounts,
+  personaDraftPatch,
   pruneAccounts,
   pruneDisconnectedAccounts,
+  suggestPersona,
 } from './composer-accounts';
 import { serverIssues } from '@/lib/post-composer/server-issues';
 import {
@@ -90,6 +92,14 @@ export function PostComposer() {
     () => new Set(accounts.map((account) => `${account.provider}\0${account.id}`)),
     [accounts],
   );
+
+  const suggestPersonaAgain = usePersonaSuggestion({
+    personas: personasQuery.data,
+    accounts: accountsQuery.data,
+    onSuggest: (persona) => {
+      setDraft((current) => suggestPersona(current, persona, connectedAccountIds));
+    },
+  });
 
   const selectedPersona = personas.find((persona) => persona.id === draft.personaId);
   const boundAccounts = useMemo<PersonaDefaultAccounts | null>(() => {
@@ -249,24 +259,8 @@ export function PostComposer() {
   const onChangePersona = useCallback(
     (personaId: string | null) => {
       clearFeedback();
-      setDraft((current) => {
-        const persona = personas.find((candidate) => candidate.id === personaId);
-        return {
-          ...current,
-          personaId,
-          pinterestBoardId: '',
-          accounts:
-            persona === undefined
-              ? {}
-              : pruneDisconnectedAccounts(
-                preselectedAccounts(
-                  persona.boundAccounts ?? emptyPersonaDefaultAccounts(),
-                  current.mediaKind,
-                ),
-                connectedAccountIds,
-              ),
-        };
-      });
+      const persona = personas.find((candidate) => candidate.id === personaId);
+      setDraft((current) => ({ ...current, ...personaDraftPatch(persona, current.mediaKind, connectedAccountIds) }));
     },
     [clearFeedback, connectedAccountIds, personas],
   );
@@ -351,6 +345,7 @@ export function PostComposer() {
     idempotencyKeyRef.current = null;
     setTimezoneTouched(false);
     setPublishAtTouched(false);
+    suggestPersonaAgain();
     setDraft(() => {
       const timezone = browserTimezone();
       return {
@@ -378,7 +373,7 @@ export function PostComposer() {
             {t('composer.back')}
           </Link>
         </Button>
-        <PageHeader title={t('composer.title')} description={t('composer.subtitle')} />
+        <PageHeader title={t('composer.title')} />
       </div>
 
       {status.kind === 'done' ? (
@@ -393,16 +388,17 @@ export function PostComposer() {
           noValidate
         >
           <div className="flex min-w-0 flex-col gap-5">
-            <MediaField
-              media={media}
-              textMode={draft.mediaKind === 'text'}
-              issue={issueFor('media')}
-              error={fileError}
+            <PersonaField
+              personas={personas}
+              loading={personasQuery.isLoading}
+              value={draft.personaId}
+              boundCount={boundAccounts === null ? null : totalBoundAccounts(boundAccounts)}
               disabled={busy}
-              onSelect={onSelectFile}
-              onRemove={onRemoveFile}
-              onSelectText={onSelectTextMode}
-              onClearText={onClearTextMode}
+              error={personasQuery.isError}
+              onRetry={() => {
+                void personasQuery.refetch();
+              }}
+              onChange={onChangePersona}
             />
             <AccountField
               accounts={visibleAccounts}
@@ -414,6 +410,17 @@ export function PostComposer() {
               disabled={busy}
               onToggle={onToggleAccount}
               emptyReason={emptyReason}
+            />
+            <MediaField
+              media={media}
+              textMode={draft.mediaKind === 'text'}
+              issue={issueFor('media')}
+              error={fileError}
+              disabled={busy}
+              onSelect={onSelectFile}
+              onRemove={onRemoveFile}
+              onSelectText={onSelectTextMode}
+              onClearText={onClearTextMode}
             />
             <PostFields
               draft={draft}
@@ -429,18 +436,6 @@ export function PostComposer() {
           </div>
 
           <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
-            <PersonaField
-              personas={personas}
-              loading={personasQuery.isLoading}
-              value={draft.personaId}
-              boundCount={boundAccounts === null ? null : totalBoundAccounts(boundAccounts)}
-              disabled={busy}
-              error={personasQuery.isError}
-              onRetry={() => {
-                void personasQuery.refetch();
-              }}
-              onChange={onChangePersona}
-            />
             <WhenField
               mode={draft.mode}
               publishAt={draft.publishAt}

@@ -189,20 +189,22 @@ export function ThumbnailTagsSection({
   const [formKey, setFormKey] = useState(storedKey);
   if (!save.isPending && formKey !== storedKey) setFormKey(storedKey);
   return (
-    <section aria-label={t('posts.thumbnailTagsTitle')} className="mt-6">
-      <SectionLabel as="h2">{t('posts.thumbnailTagsTitle')}</SectionLabel>
-      <FieldHint>{t('posts.thumbnailTagsHint')}</FieldHint>
-      <p className="mt-2 text-sm text-muted-foreground" data-testid="thumbnail-tags-source">
-        {t(sourceNote(stored))}
-      </p>
-      <ThumbnailTagsForm
-        key={formKey}
-        postId={postId}
-        stored={stored}
-        pending={save.isPending}
-        onSave={(tags) => save.mutate(tags)}
-      />
-      {save.isError && <InlineFieldError message={t('posts.thumbnailTagsError')} />}
-    </section>
+    <details className="mt-6 border-t border-hairline pt-4">
+      <SectionLabel as="summary" className="cursor-pointer">{t('posts.thumbnailTagsTitle')}</SectionLabel>
+      <section aria-label={t('posts.thumbnailTagsTitle')}>
+        <FieldHint className="mt-2">{t('posts.thumbnailTagsHint')}</FieldHint>
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="thumbnail-tags-source">
+          {t(sourceNote(stored))}
+        </p>
+        <ThumbnailTagsForm
+          key={formKey}
+          postId={postId}
+          stored={stored}
+          pending={save.isPending}
+          onSave={(tags) => save.mutate(tags)}
+        />
+        {save.isError && <InlineFieldError message={t('posts.thumbnailTagsError')} />}
+      </section>
+    </details>
   );
 }

@@ -8,7 +8,7 @@ import { AccountsHeader } from './accounts-header';
 export function AccountsFrame({ children }: { children: ReactNode }): ReactNode {
   const { t } = useI18n();
   return (
-    <div className="mx-auto flex w-full max-w-375 flex-col gap-5 lg:gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <AccountsHeader />
       <MetaNotice testId="meta-restricted-notice" title={t('accounts.metaRestrictedTitle')} message={t('accounts.metaRestrictedHint')} />
       {children}

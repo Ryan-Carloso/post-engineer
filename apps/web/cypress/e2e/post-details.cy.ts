@@ -144,11 +144,10 @@ describe('Post details page', () => {
     cy.get('[data-testid="edit-success"]').should('contain.text', 'Editado com sucesso');
   });
 
-  it('deletes the post after confirmation and goes back to the list', () => {
+  it('deletes the post after holding the button and goes back to the list', () => {
     cy.intercept('DELETE', '/api/schedule/slots/*', { success: true }).as('deleteSlot');
 
-    cy.contains('button', /Apagar|Delete/).click();
-    cy.contains('button', /Confirmar exclusão|Confirm deletion/).click();
+    cy.contains('button', /Apagar|Delete/).trigger('pointerdown', { button: 0 });
 
     cy.wait('@deleteSlot');
     cy.url().should('match', /\/posts$/);

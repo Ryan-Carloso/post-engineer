@@ -165,18 +165,11 @@ function NoteDemo({ title, message, tone, size, dismissible }: NoteArgs) {
 export const PageHeaderStory: StoryObj = {
   name: 'PageHeader',
   render: () => (
-    <div className="space-y-8">
-      {(['plain', 'dark', 'accent', 'simple'] as const).map((variant) => (
-        <PageHeader
-          key={variant}
-          variant={variant}
-          icon={<Inbox />}
-          title="Posts"
-          description="Tudo que está agendado, em revisão ou publicado."
-          actions={<Button>Novo post</Button>}
-        />
-      ))}
-    </div>
+    <PageHeader
+      title="Posts"
+      description="Tudo que está agendado, em revisão ou publicado."
+      actions={<Button>Novo post</Button>}
+    />
   ),
 };
 

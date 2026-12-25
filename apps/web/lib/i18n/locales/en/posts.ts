@@ -1,6 +1,5 @@
 export const posts = {
   title: 'Posts',
-  subtitle: 'Calendar of posts across all accounts. Select a day to see its posts.',
   filterProvider: 'Network',
   allProviders: 'All networks',
   filterPersona: 'Persona',
@@ -30,7 +29,6 @@ export const posts = {
   metricsTotalViews: '{count} views',
   detailsCardTitle: 'Details',
   personaRow: 'Persona',
-  stateRow: 'State',
   openPublishedPost: 'Open post',
   openOnProvider: 'View on {provider}',
   publishedEmbedTitle: 'Original post on {provider}',
@@ -113,7 +111,7 @@ export const posts = {
   editCaption: 'Edit caption',
   save: 'Save changes',
   cancel: 'Cancel',
-  delete: 'Delete',
+  delete: 'Hold to delete',
   deleteConfirm: 'Confirm deletion',
   reschedule: 'Reschedule',
   rescheduleHint: 'Choose a new publish time in the schedule timezone — at least 3 hours ahead and within 30 days.',

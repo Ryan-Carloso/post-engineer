@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { useRefreshAccountProfilesMutation } from '@/lib/account-profile-refresh';
 import { useI18n } from '@/lib/i18n/provider';
-import { AccountsIcon } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 type RefreshStatus = 'idle' | 'pending' | 'done' | 'error';
@@ -45,10 +44,7 @@ export function AccountsHeader(): React.ReactElement {
   );
   return (
     <PageHeader
-      variant="dark"
-      icon={<AccountsIcon />}
       title={t('accounts.title')}
-      description={t('accounts.subtitle')}
       actions={refreshColumn}
     />
   );

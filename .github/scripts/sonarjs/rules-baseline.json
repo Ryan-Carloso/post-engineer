@@ -65,9 +65,6 @@
   "apps/web/app/(main)/persona/persona-publishing-accounts-section.tsx": {
     "sonarjs/no-nested-conditional": 1
   },
-  "apps/web/app/(main)/persona/persona-submit.tsx": {
-    "sonarjs/no-nested-conditional": 1
-  },
   "apps/web/app/(main)/personas/delete-persona-modal.tsx": {
     "sonarjs/no-duplicated-branches": 1
   },

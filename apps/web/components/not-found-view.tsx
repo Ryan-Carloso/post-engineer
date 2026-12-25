@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { PROVIDER_LABEL_KEYS } from '@/components/provider-icon';
 import AppLogo from '@/components/ui/app-logo';
+import { CopyIcon } from '@/components/motion/copy-icon';
+import { DecodeText } from '@/components/motion/decode-text';
 import { Button } from '@/components/ui/button';
 import { InlineFieldError } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +37,7 @@ export function NotFoundView({ signedIn: signedInProp }: { signedIn?: boolean })
         <AppLogo size={48} />
         <Badge variant="brand">404</Badge>
       </div>
-      <h1 className="text-2xl font-semibold text-balance text-ink sm:text-3xl">{t('notFound.title')}</h1>
+      <h1 className="text-2xl font-semibold text-balance text-ink sm:text-3xl"><DecodeText text={t('notFound.title')} /></h1>
       <p className="max-w-xl text-sm leading-6 text-muted-text">
         {t(signedIn ? 'notFound.descriptionSignedIn' : 'notFound.description')}
       </p>
@@ -84,6 +86,7 @@ export function NotFoundView({ signedIn: signedInProp }: { signedIn?: boolean })
         >{prompt}</pre>
         <div className="flex flex-col items-start gap-2">
           <Button type="button" variant="outline" onClick={() => copy(prompt)}>
+            <CopyIcon copied={copied} />
             <span aria-live="polite">{copied ? t('notFound.copied') : t('notFound.copyForAgent')}</span>
           </Button>
           {failed ? (

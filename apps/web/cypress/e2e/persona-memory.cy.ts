@@ -151,7 +151,7 @@ describe('Persona — shared memory', () => {
     cy.get('[data-testid="persona-memory-pin-pinned-1"]').should('contain.text', 'Desafixar').click();
     cy.wait('@patchMemory').then(() => expect(state.patches).to.deep.equal([{ id: 'pinned-1', body: { pinned: false } }]));
     cy.get('[data-testid="persona-memory-pin-pinned-1"]').should('contain.text', 'Fixar');
-    cy.get('[data-testid="persona-memory-delete-pinned-1"]').click();
+    cy.get('[data-testid="persona-memory-delete-pinned-1"]').trigger('pointerdown', { button: 0 });
     cy.wait('@deleteMemory').then(() => expect(state.deletes).to.deep.equal(['pinned-1']));
     cy.get('[data-testid="persona-memory-empty"]').scrollIntoView().should('be.visible');
   });

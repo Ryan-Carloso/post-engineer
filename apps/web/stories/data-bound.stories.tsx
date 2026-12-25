@@ -104,19 +104,12 @@ function WithMockSession({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-type PanelArgs = { compact: boolean; showVersionBadge: boolean; hideSidebarApiKeysRow: boolean };
-export const AccountPanelStory: StoryObj<PanelArgs> = {
+export const AccountPanelStory: StoryObj = {
   name: 'AccountPanel (sessão mock)',
-  args: { compact: false, showVersionBadge: true, hideSidebarApiKeysRow: false },
-  argTypes: {
-    compact: { control: 'boolean' },
-    showVersionBadge: { control: 'boolean' },
-    hideSidebarApiKeysRow: { control: 'boolean' },
-  },
-  render: ({ compact, showVersionBadge, hideSidebarApiKeysRow }) => (
+  render: () => (
     <WithMockSession>
       <div style={{ maxWidth: 360 }}>
-        <AccountPanel compact={compact} showVersionBadge={showVersionBadge} hideSidebarApiKeysRow={hideSidebarApiKeysRow} />
+        <AccountPanel />
       </div>
     </WithMockSession>
   ),

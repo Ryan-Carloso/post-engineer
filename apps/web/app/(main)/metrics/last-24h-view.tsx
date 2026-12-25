@@ -96,16 +96,18 @@ function Last24hResults(props: Last24hViewProps & { data: Last24hResponse }): Re
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label={t('metrics.statVideos')} value={formatNumber(totals.videos)} hint={t('metrics.statVideosHint')} />
+        <StatTile label={t('metrics.statVideos')} value={formatNumber(totals.videos)} amount={totals.videos} hint={t('metrics.statVideosHint')} />
         <StatTile
           label={t('metrics.statMeasurements')}
           value={formatNumber(totals.measurements)}
+          amount={totals.measurements}
           hint={t('metrics.statMeasurementsHint')}
         />
-        <StatTile label={t('metrics.statTotalViews')} value={shownTotal(totals.views, formatNumber, t('metrics.notReported'))} />
+        <StatTile label={t('metrics.statTotalViews')} value={shownTotal(totals.views, formatNumber, t('metrics.notReported'))} amount={totals.views} />
         <StatTile
           label={t('metrics.statEngagement')}
           value={shownTotal(totals.engagement, formatNumber, t('metrics.notReported'))}
+          amount={totals.engagement}
           hint={totals.engagement === null ? undefined : t('metrics.statEngagementHint')}
         />
       </div>

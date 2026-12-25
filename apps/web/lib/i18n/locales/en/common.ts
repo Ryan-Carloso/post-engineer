@@ -1,17 +1,13 @@
 export const nav = {
   brand: 'Post Engineer',
-  brandSubtitle: 'Schedule and publish to every network',
   accounts: 'Networks',
-  accountsHint: 'Connect and manage networks',
   create: 'Create post',
   createHint: 'Publish content',
   persona: 'Personas',
-  personaHint: 'Accounts and identity',
   debug: 'Debug',
   debugHint: 'Validation tools',
   signOut: 'Sign out',
   posts: 'Posts',
-  postsHint: 'Posts calendar',
   primaryNavigation: 'Primary navigation',
   profile: 'Profile',
 } as const;

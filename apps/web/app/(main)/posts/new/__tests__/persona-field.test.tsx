@@ -46,10 +46,9 @@ function renderField(overrides: Partial<Parameters<typeof PersonaField>[0]> = {}
 }
 
 describe('PersonaField', () => {
-  it('renders the label, hint and the none option as the current value', () => {
+  it('renders the label and the none option as the current value', () => {
     renderField();
     expect(screen.getByText('composer.personaLabel')).toBeInTheDocument();
-    expect(screen.getByText('composer.personaHint')).toBeInTheDocument();
     expect(screen.getByLabelText('composer.personaLabel')).toHaveTextContent('composer.personaNone');
   });
 

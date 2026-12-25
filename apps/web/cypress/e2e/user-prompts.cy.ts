@@ -79,7 +79,8 @@ describe('Your prompts on the prompts page', () => {
 
     visitEnglish('/prompts');
     cy.wait('@listPrompts');
-    cy.get('[data-testid="user-prompt-mine"]').scrollIntoView().contains('button', 'Make public').click();
+    cy.get('[data-testid="user-prompt-menu-mine"]').scrollIntoView().click();
+    cy.contains('[role="menuitem"]', 'Make public').click();
     cy.wait('@makePublic').its('request.body').should('deep.equal', { visibility: 'public' });
     cy.get('[data-testid="user-prompt-visibility-mine"]').should('contain', 'Public');
   });

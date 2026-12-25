@@ -59,6 +59,7 @@ function visitEdit(): void {
     }
   });
   cy.get('#persona-name', { timeout: 15_000 }).should('have.value', 'Maya Card');
+  cy.contains('summary', 'Cartão de identidade').scrollIntoView().click();
 }
 
 function description(): Cypress.Chainable<JQuery<HTMLTextAreaElement>> {

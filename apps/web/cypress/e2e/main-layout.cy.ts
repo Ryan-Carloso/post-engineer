@@ -87,12 +87,10 @@ describe('Main Layout — Sidebar', () => {
     cy.wait('@getAccounts');
 
     cy.contains('a', 'Redes')
-      .should('have.attr', 'class')
-      .and('contain', 'bg-brand-soft');
+      .should('have.attr', 'aria-current', 'page');
 
     cy.contains('a', 'Publicações')
-      .should('have.attr', 'class')
-      .and('not.contain', 'bg-brand-soft');
+      .should('not.have.attr', 'aria-current');
   });
 
   it('exibe o avatar do utilizador no rodapé da sidebar', () => {
@@ -114,7 +112,8 @@ describe('Main Layout — Sidebar', () => {
 
     cy.intercept('POST', '**/auth/v1/logout*', { statusCode: 204 });
 
-    cy.get('button[title="Sair"]').click();
+    cy.get('[data-testid=account-menu-trigger]').click();
+    cy.get('[data-testid=account-menu] button[title="Sair"]').click();
     cy.url().should('match', /\/login$/);
   });
 
@@ -253,7 +252,7 @@ describe('Main Layout — Sidebar user name fallbacks', () => {
   it('exibe nome padrão quando o user_metadata está vazio', () => {
     seedUserMetadata({});
     visitHomeAsReturningUser();
-    cy.contains('p', 'GitHub User', { timeout: 10_000 }).scrollIntoView().should('be.visible');
+    cy.contains('p', 'Sua conta', { timeout: 10_000 }).scrollIntoView().should('be.visible');
   });
 });
 

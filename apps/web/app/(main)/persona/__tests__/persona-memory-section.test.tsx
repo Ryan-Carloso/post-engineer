@@ -126,6 +126,7 @@ describe('PersonaMemorySection', () => {
   });
 
   it('pins, unpins and deletes by id', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     stubFetch((call) => (call.method === 'GET' ? undefined : Response.json({ success: true, memory: PINNED, id: PINNED.id })));
     renderSection(PERSONA_ID);
     await screen.findByText('Never talk politics.');
@@ -143,6 +144,7 @@ describe('PersonaMemorySection', () => {
   });
 
   it('explains a failed change', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     stubFetch((call) => (call.method === 'DELETE' ? Response.json({ success: false }, { status: 500 }) : undefined));
     renderSection(PERSONA_ID);
     await screen.findByText('Never talk politics.');
