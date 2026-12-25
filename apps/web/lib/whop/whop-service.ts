@@ -12,6 +12,7 @@ import {
   refundLedgerAmount,
   slugifyProductTitle,
   type WhopEventData,
+  type WhopLedgerKind,
 } from './whop-core';
 import {
   buildWhopAuthorizeUrl,
@@ -23,10 +24,9 @@ import {
 import { WhopStore, type WhopConnectionRow } from './whop-store';
 import { summarizeSales, validateCreateProductInput, variantRequestBody, type VariantInput } from './whop-sales';
 
-export { summarizeSales, validateVariantInput, validateCreateProductInput } from './whop-sales';
+export { summarizeSales, validateVariantInput } from './whop-sales';
 export type { VariantInput };
 
-export { WhopServiceError } from './whop-errors';
 import { WhopServiceError } from './whop-errors';
 
 export class WhopService {
@@ -359,7 +359,7 @@ export class WhopService {
     if (event.paymentId === null) return;
     const attribution = await this.attributionFor(event);
     const succeeded = event.eventType === 'payment.succeeded';
-    let kind: string;
+    let kind: WhopLedgerKind;
     if (succeeded && attribution === null) kind = 'uncredited';
     else if (succeeded) kind = classifyBillingReason(event.billingReason);
     else if (event.eventType === 'payment.failed') kind = 'failed_payment';

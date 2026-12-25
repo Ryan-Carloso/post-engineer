@@ -8,7 +8,7 @@ export interface WhopTokens {
   expiresAt: number;
 }
 
-export class WhopApiError extends Error {
+class WhopApiError extends Error {
   readonly status: number;
 
   constructor(status: number) {
@@ -28,7 +28,7 @@ export function whopConfig(): { clientId: string; clientSecret: string; webhookS
   return { clientId, clientSecret, webhookSecret };
 }
 
-export function whopRedirectUri(): string {
+function whopRedirectUri(): string {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
   if (!appUrl) throw new Error('NEXT_PUBLIC_APP_URL is not defined');
   return `${appUrl.replace(/\/$/, '')}/api/whop-auth/callback`;

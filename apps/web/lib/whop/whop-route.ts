@@ -34,9 +34,11 @@ export async function parseWhopBody<T extends z.ZodType>(
   const body: unknown = await request.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    return apiErrorResponse(400, parsed.error.issues[0]?.message ?? 'Invalid request body.', {
+    const issue = parsed.error.issues[0];
+    return apiErrorResponse(400, issue === undefined ? 'Invalid request body.' : `${issue.path.join('.')}: ${issue.message}`, {
       route,
       code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'body',
     });
   }
   return parsed.data;
@@ -44,7 +46,20 @@ export async function parseWhopBody<T extends z.ZodType>(
 
 export function whopErrorResponse(error: unknown, route: string): NextResponse {
   if (error instanceof WhopServiceError) {
-    return apiErrorResponse(error.status, error.message, { route, code: error.code });
+    switch (error.status) {
+      case 400:
+        return apiErrorResponse(400, error.message, { route, code: error.code, field: 'personaId' });
+      case 403:
+        return apiErrorResponse(403, error.message, { route, code: error.code, field: 'personaId' });
+      case 404:
+        return apiErrorResponse(404, error.message, { route, code: error.code, field: 'personaId' });
+      case 409:
+        return apiErrorResponse(409, error.message, { route, code: error.code, field: 'personaId' });
+      case 503:
+        return apiErrorResponse(503, error.message, { route, code: error.code, field: 'personaId' });
+      default:
+        return apiErrorResponse(502, error.message, { route, code: error.code, field: 'personaId' });
+    }
   }
   return apiErrorResponse(502, 'Whop request failed. Please retry.', { route, code: 'WHOP_UPSTREAM_FAILED', cause: error });
 }

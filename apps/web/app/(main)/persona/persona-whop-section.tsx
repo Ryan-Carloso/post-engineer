@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useI18n } from '@/lib/i18n/provider';
@@ -28,29 +27,43 @@ async function whopFetch(path: string, init?: RequestInit): Promise<Record<strin
 
 export function PersonaWhopSection({ personaId }: { personaId?: string }) {
   const { t } = useI18n();
-  const queryClient = useQueryClient();
   const [businessId, setBusinessId] = useState('');
   const [variantId, setVariantId] = useState('');
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<WhopStatus | null>(null);
+  const [sales, setSales] = useState<WhopSales | null>(null);
 
-  const statusQuery = useQuery({
-    queryKey: ['whop-status', personaId],
-    enabled: personaId !== undefined,
-    queryFn: async () => (await whopFetch(`/api/whop/status?personaId=${personaId}`)) as unknown as WhopStatus,
-  });
-  const status = statusQuery.data ?? null;
-  const salesQuery = useQuery({
-    queryKey: ['whop-sales', personaId],
-    enabled: personaId !== undefined && status?.connected === true,
-    queryFn: async () =>
-      (await whopFetch(`/api/whop/sales?personaId=${personaId}&days=30`)) as unknown as WhopSales,
-  });
-  const sales = salesQuery.data ?? null;
   const reload = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: ['whop-status', personaId] });
-    await queryClient.invalidateQueries({ queryKey: ['whop-sales', personaId] });
-  }, [personaId, queryClient]);
+    if (personaId === undefined) return;
+    const next = (await whopFetch(`/api/whop/status?personaId=${personaId}`)) as unknown as WhopStatus;
+    setStatus(next);
+    if (next.connected) {
+      setSales((await whopFetch(`/api/whop/sales?personaId=${personaId}&days=30`)) as unknown as WhopSales);
+    } else {
+      setSales(null);
+    }
+  }, [personaId]);
+
+  useEffect(() => {
+    if (personaId === undefined) return;
+    let cancelled = false;
+    void whopFetch(`/api/whop/status?personaId=${personaId}`)
+      .then(async (payload) => {
+        const next = payload as unknown as WhopStatus;
+        if (!cancelled) setStatus(next);
+        if (next.connected) {
+          const salesPayload = await whopFetch(`/api/whop/sales?personaId=${personaId}&days=30`);
+          if (!cancelled) setSales(salesPayload as unknown as WhopSales);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [personaId]);
 
   if (personaId === undefined) return null;
 
@@ -89,7 +102,7 @@ export function PersonaWhopSection({ personaId }: { personaId?: string }) {
       {status?.connected ? (
         <div className="space-y-3">
           <p className="text-sm">
-            {t('persona.whopConnected', { business: status.businessName ?? status.businessId ?? '' })}
+            {t('persona.whopConnected', { business: status.businessName ?? status.businessId ?? 'Whop' })}
           </p>
           {status.status === 'needs_reconnect' ? (
             <p className="text-sm text-destructive">{t('persona.whopNeedsReconnect')}</p>

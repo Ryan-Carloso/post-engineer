@@ -30,6 +30,7 @@ const ANONYMOUS_ROUTES = new Set([
   'internal/publish-slot/route.ts',
   'internal/refresh-token/route.ts',
   'live/pairing/exchange/route.ts',
+  'whop/webhook/route.ts',
 ]);
 
 function collectRouteFiles(dir: string): string[] {

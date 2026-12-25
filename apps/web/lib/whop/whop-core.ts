@@ -16,6 +16,21 @@ export const WHOP_OAUTH_SCOPES = [
   'company:basic:read',
 ] as const;
 
+export const WHOP_CONNECTION_STATUSES = ['connected', 'needs_reconnect'] as const;
+export const WHOP_CREATION_INTENT_STATUSES = ['started', 'product_created', 'completed'] as const;
+export const WHOP_LEDGER_KINDS = [
+  'new_sale',
+  'renewal',
+  'adjustment',
+  'trial_started',
+  'refund',
+  'dispute',
+  'dispute_fee',
+  'uncredited',
+  'pending_payment',
+  'failed_payment',
+] as const;
+
 export type WhopLedgerKind =
   | 'new_sale'
   | 'renewal'
@@ -28,15 +43,15 @@ export type WhopLedgerKind =
   | 'pending_payment'
   | 'failed_payment';
 
-export function parseDecimalToScaled(value: string): bigint {
+function parseDecimalToScaled(value: string): bigint {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim());
   if (match === null) throw new Error('Invalid decimal amount');
-  const fraction = (match[3] ?? '').padEnd(4, '0').slice(0, 4);
+  const fraction = (match[3] === undefined ? '' : match[3]).padEnd(4, '0').slice(0, 4);
   const scaled = BigInt(match[2]) * 10000n + BigInt(fraction === '' ? '0' : fraction);
   return match[1] === '-' ? -scaled : scaled;
 }
 
-export function formatScaledDecimal(scaled: bigint): string {
+function formatScaledDecimal(scaled: bigint): string {
   const negative = scaled < 0n;
   const absolute = negative ? -scaled : scaled;
   const whole = absolute / 10000n;
@@ -65,7 +80,7 @@ export function moneyAmount(value: unknown): string | null {
   return null;
 }
 
-export function moneyCurrency(value: unknown, fallback: string): string {
+function moneyCurrency(value: unknown, fallback: string): string {
   if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
     const currency = (value as Record<string, unknown>).currency;
     if (typeof currency === 'string' && currency.length === 3) return currency.toLowerCase();
@@ -155,7 +170,7 @@ function stringOf(value: unknown): string | null {
 export function extractWhopEvent(payload: unknown): WhopEventData {
   const envelope = recordOf(payload);
   const data = recordOf(envelope.data);
-  const eventType = stringOf(envelope.type) ?? stringOf(envelope.event_type) ?? stringOf(envelope.event) ?? '';
+  const eventType = stringOf(envelope.type) ?? stringOf(envelope.event_type) ?? stringOf(envelope.event) ?? 'unknown';
   const businessId =
     stringOf(envelope.account_id) ?? stringOf(envelope.company_id) ?? stringOf(data.account_id) ?? stringOf(data.company_id);
   const metadata = recordOf(data.metadata);

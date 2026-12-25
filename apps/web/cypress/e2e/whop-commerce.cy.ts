@@ -57,3 +57,5 @@ describe('Whop commerce on the persona', () => {
     cy.screenshot('whop-persona-section');
   });
 });
+
+export {};

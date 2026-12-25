@@ -171,6 +171,7 @@ redefines `public.admit_beta_seat()` so every local profile is entitled
 | 165 | `migrations/165_drop-pipeline.sql` | Removes the unused per-persona pipeline: drops `persona_pipeline_items`, `persona_pipelines` and the RPCs `save_persona_pipeline`, `enqueue_pipeline_item`, `claim_next_pipeline_item`, `submit_pipeline_item` and `pipeline_item_counts`. Idempotent. |
 | 166 | `migrations/166_schedule-mode-site-default.sql` | Scheduled posts always publish from this site: `scheduled_posts.schedule_mode` now defaults to `site`. Existing `native` rows keep publishing through the network. Idempotent. |
 | 167 | `migrations/167_monthly-post-limit-1000.sql` | Raises the free beta monthly post cap from 200 to 1000: replaces `claim_publish_slot` and `claim_next_publish_slot` (keeping the 160 provider payload columns, 30 s statement timeout and service-role-only grants) so both claim entries enforce 1000 and answer `monthly_post_limit: 1000`. Idempotent. |
+| 168 | `migrations/168_whop-thin-layer.sql` | Whop thin layer: connections (one persona to one Whop business, encrypted OAuth tokens), OAuth states, product creation intents, tracked checkout links, the revenue ledger and webhook event dedupe. RLS on, service-role only. Idempotent. |
 
 ## Schema snapshot
 

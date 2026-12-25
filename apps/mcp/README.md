@@ -53,7 +53,7 @@ persona of the account, including personas created later: it has no
 persona selection. To limit an agent to some personas, use the stdio
 package with an API key that selects them. Every tool carries MCP annotations: the 14 read tools (the bare nouns, plus
 `posts`, `insights`, `experiments`, `persona_media` and `skills`) carry `readOnlyHint: true`
-with `destructiveHint: false`, and the 10 write tools (the `_write` twins, plus
+with `destructiveHint: false`, and the 11 write tools (the `_write` twins, plus
 `publish_video`) carry the opposite pair, so annotation-aware clients can
 auto-approve reads and confirm writes. The stdio package above
 remains fully supported for local agents.
