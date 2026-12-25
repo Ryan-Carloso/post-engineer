@@ -161,4 +161,71 @@ describe('seedNativeSlot', () => {
     expect(await seedNativeSlots([SLOT_ID, SLOT_ID])).toEqual(['seeded']);
     expect(slot.publish_outcomes).toHaveLength(2);
   });
+
+  function batchHarness(count: number, failOn?: string) {
+    const slots = Array.from({ length: count }, (_, index) =>
+      slotRow({ id: uuid(100 + index), schedule_id: uuid(200 + index), media_ref: uuid(300 + index) }));
+    const tables = {
+      scheduled_posts: slots,
+      schedules: slots.map((slot) => schedule({ id: slot.schedule_id })),
+      video_uploads: slots.map((slot): Row => ({ id: slot.media_ref, status: 'ready' })),
+    };
+    const db = fakeSupabase({ tables, rpc: () => ({ data: null, error: { message: 'no rpc expected' } }), failOn });
+    client.current = db.client;
+    return { slots, tables, db, ids: slots.map((slot) => String(slot.id)) };
+  }
+
+  it('reads a batch with one request per table, however many slots it has', async () => {
+    const { slots, db, ids } = batchHarness(20);
+    slots.forEach((slot) => { slot.status = 'awaiting_approval'; });
+
+    expect(await seedNativeSlots(ids)).toEqual(ids.map(() => 'unchanged'));
+    expect([...db.reads].sort()).toEqual(['scheduled_posts', 'schedules', 'video_uploads']);
+  });
+
+  it('keeps an outcome that lands between the batch read and the write', async () => {
+    const { slots, db, ids } = batchHarness(2);
+    const landed = { provider: 'instagram', accountId: 'ig-9', video: 'a.mp4', status: 'published' };
+    const from = db.client.from;
+    let slotReads = 0;
+    db.client.from = (table: string) => {
+      if (table === 'scheduled_posts' && ++slotReads === 2) Object.assign(slots[0] ?? {}, { publish_outcomes: [landed] });
+      return from(table);
+    };
+
+    expect(await seedNativeSlots(ids)).toEqual(['seeded', 'seeded']);
+    expect(slots[0]?.publish_outcomes).toHaveLength(3);
+    expect(slots[0]?.publish_outcomes).toContainEqual(landed);
+  });
+
+  it('fails only the slot whose row is malformed', async () => {
+    const { slots, ids } = batchHarness(3);
+    Object.assign(slots[1] ?? {}, { slot_at: null });
+
+    expect(await seedNativeSlots(ids)).toEqual(['seeded', 'failed', 'seeded']);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('[native]'), expect.objectContaining({ slotId: ids[1] }));
+  });
+
+  it.each(['scheduled_posts', 'schedules', 'video_uploads'])('reports every slot failed when the %s batch read fails', async (table) => {
+    const { slots, ids } = batchHarness(3, table);
+
+    expect(await seedNativeSlots(ids)).toEqual(['failed', 'failed', 'failed']);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('[native]'), {
+      slotId: ids.join(','),
+      error: expect.stringContaining(`${table} is down`),
+    });
+    expect(slots.every((slot) => Array.isArray(slot.publish_outcomes) && slot.publish_outcomes.length === 0)).toBe(true);
+  });
+
+  it('treats missing rows as the single-slot path does', async () => {
+    const { tables, ids } = batchHarness(4);
+    tables.scheduled_posts.splice(0, 1);
+    tables.schedules.splice(1, 1);
+    tables.video_uploads.splice(2, 1);
+
+    const batch = await seedNativeSlots(ids);
+    expect(batch).toEqual(['missing', 'unchanged', 'unchanged', 'seeded']);
+    expect(await Promise.all(ids.slice(0, 3).map(seedNativeSlot))).toEqual(batch.slice(0, 3));
+  });
 });
