@@ -926,6 +926,23 @@ describe('Facebook Pages accounts section', () => {
     expect(within(cards[1]).getByText('bob')).toBeTruthy();
   });
 
+  it('shows the RC regenerating badge only on a paused 3Speak account', () => {
+    vi.mocked(useThreespeakAccountsQuery, { partial: true }).mockReturnValue({
+      data: {
+        authenticated: true,
+        accounts: [
+          { provider: '3speak', recordId: 'r1', providerAccountId: 'projeto-europa', accountName: 'Projeto Europa', connectedAt: 0, lastUsed: 0, pausedReason: 'rc_quota' },
+          { provider: '3speak', recordId: 'r2', providerAccountId: 'alice', accountName: 'Alice', connectedAt: 0, lastUsed: 0 },
+        ],
+      },
+      isLoading: false,
+    });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    const badges = screen.getAllByTestId('threespeak-rc-quota-badge');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]).toHaveTextContent('accounts.threespeakRcQuotaPaused');
+  });
+
   it('disconnects a 3Speak account using its Hive username', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: true });
     vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);

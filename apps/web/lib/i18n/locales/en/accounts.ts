@@ -87,6 +87,7 @@ export const accountsI18nEn = {
   threespeakSecurityHint:
       'Your posting key is stored encrypted. Never paste your owner, active, or master password — only the posting key.',
   threespeakDisconnect: 'Disconnect',
+  threespeakRcQuotaPaused: 'Paused — RC regenerating, resumes on its own',
   linkedinLabel: 'LinkedIn',
   linkedinDescription: 'Publish videos to your profile and managed pages.',
   linkedinConnectTitle: 'Connect your LinkedIn account',

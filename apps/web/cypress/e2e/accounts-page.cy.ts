@@ -21,6 +21,35 @@ describe('Accounts — UI', () => {
     cy.get('button[aria-label="Conectar uma conta"]').should('have.length', 19);
   });
 
+  it('mostra o badge de RC a regenerar numa conta 3Speak pausada', () => {
+    cy.intercept('GET', '/api/account', {
+      statusCode: 200,
+      body: {
+        authenticated: true,
+        accounts: [
+          {
+            provider: '3speak',
+            recordId: 'acc-3s-1',
+            providerAccountId: 'projeto-europa',
+            accountName: 'Projeto Europa',
+            connectedAt: 1_700_000_000_000,
+            lastUsed: 1_700_000_000_000,
+            pausedReason: 'rc_quota',
+          },
+        ],
+        message: 'ok',
+      },
+    }).as('getAccounts');
+
+    cy.visit('/accounts');
+    cy.wait('@getAccounts');
+
+    cy.get('[data-testid="threespeak-rc-quota-badge"]')
+      .scrollIntoView()
+      .should('be.visible')
+      .and('contain.text', 'Pausado — RC a regenerar, retoma sozinho');
+  });
+
   it('conecta um site WordPress pelo diálogo de Application Password', () => {
     cy.intercept('GET', '/api/account', {
       statusCode: 200,
