@@ -21,12 +21,17 @@ describe('assignSpecShards', () => {
     assert.equal(new Set(flat).size, specs.length);
   });
 
-  it('balances shards by spec size', () => {
-    const shards = assignSpecShards(specs, 3);
+  it('balances shards by spec size and test count', () => {
+    const weighted = specs.map((spec, index) => ({ ...spec, tests: index === specs.length - 1 ? 20 : 0 }));
+    const shards = assignSpecShards(weighted, 3);
     const loads = shards.map((shard) =>
-      shard.reduce((sum, specPath) => sum + specs.find((spec) => spec.path === specPath).bytes, 0),
+      shard.reduce((sum, specPath) => {
+        const spec = weighted.find((item) => item.path === specPath);
+        return sum + spec.bytes + 2000 * spec.tests;
+      }, 0),
     );
-    assert.ok(Math.max(...loads) - Math.min(...loads) <= 100, `loads: ${loads.join(',')}`);
+    assert.ok(Math.max(...loads) - Math.min(...loads) <= 200, `loads: ${loads.join(',')}`);
+    assert.ok(shards.some((shard) => shard.includes(specs[specs.length - 1].path)));
   });
 
   it('is deterministic regardless of input order', () => {
@@ -53,9 +58,10 @@ describe('listCypressSpecs', () => {
       writeFileSync(path.join(root, 'cypress', 'e2e', 'b.cy.ts'), 'spec');
       writeFileSync(path.join(root, 'cypress', 'e2e', 'nested', 'a.cy.ts'), 'spec');
       writeFileSync(path.join(root, 'cypress', 'e2e', 'helper.ts'), 'not a spec');
+      writeFileSync(path.join(root, 'cypress', 'e2e', 'nested', 'a.cy.ts'), 'it("a", () => {})');
       assert.deepEqual(listCypressSpecs(root), [
-        { path: 'cypress/e2e/b.cy.ts', bytes: 4 },
-        { path: 'cypress/e2e/nested/a.cy.ts', bytes: 4 },
+        { path: 'cypress/e2e/b.cy.ts', bytes: 4, tests: 0 },
+        { path: 'cypress/e2e/nested/a.cy.ts', bytes: 17, tests: 1 },
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });

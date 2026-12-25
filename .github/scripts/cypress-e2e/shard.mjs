@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -10,9 +10,11 @@ export function listCypressSpecs(root) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.isFile() && entry.name.endsWith('.cy.ts')) {
+        const contents = readFileSync(full, 'utf8');
         specs.push({
           path: path.relative(root, full).split(path.sep).join('/'),
           bytes: statSync(full).size,
+          tests: (contents.match(/\bit\s*\(/g) ?? []).length,
         });
       }
     }
@@ -27,14 +29,15 @@ export function assignSpecShards(specs, total) {
     throw new Error(`total shards must be a positive integer (got ${String(total)})`);
   }
   const bins = Array.from({ length: total }, () => ({ bytes: 0, specs: [] }));
-  const ordered = [...specs].sort((left, right) => right.bytes - left.bytes || left.path.localeCompare(right.path));
+  const weight = (spec) => Math.max(0, spec.bytes) + 2000 * Math.max(0, spec.tests ?? 0);
+  const ordered = [...specs].sort((left, right) => weight(right) - weight(left) || left.path.localeCompare(right.path));
   for (const spec of ordered) {
     let target = bins[0];
     for (const bin of bins) {
       if (bin.bytes < target.bytes) target = bin;
     }
     target.specs.push(spec.path);
-    target.bytes += Math.max(0, spec.bytes);
+    target.bytes += weight(spec);
   }
   return bins.map((bin) => bin.specs.sort((left, right) => left.localeCompare(right)));
 }
