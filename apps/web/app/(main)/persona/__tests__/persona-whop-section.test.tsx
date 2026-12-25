@@ -48,12 +48,12 @@ describe('PersonaWhopSection', () => {
       url.includes('/sales')
         ? { byCurrency: [{ currency: 'usd', gross: '27.00', newSales: 3, renewals: 1 }] }
         : {
-            connected: true,
-            businessId: 'biz_1',
-            businessName: 'CheckTheFilings',
-            status: 'connected',
-            pickedVariantId: 'plan_1',
-          },
+          connected: true,
+          businessId: 'biz_1',
+          businessName: 'CheckTheFilings',
+          status: 'connected',
+          pickedVariantId: 'plan_1',
+        },
     );
     render(<PersonaWhopSection personaId="persona-1" />);
     expect(await screen.findByText('persona.whopConnected:CheckTheFilings')).toBeInTheDocument();
