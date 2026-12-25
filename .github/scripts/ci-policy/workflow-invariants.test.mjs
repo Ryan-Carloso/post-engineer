@@ -146,6 +146,7 @@ describe('workflow hygiene', () => {
     assert.ok(lint.includes('pnpm exec eslint . --cache --cache-location .eslintcache'));
     assert.match(lint, /name: Save ESLint cache\n\s+if: always\(\) && hashFiles\('apps\/web\/\.eslintcache'\) != ''/);
     assert.match(lint, /uses: actions\/cache\/save@[^\n]+\n\s+with:\n\s+path: apps\/web\/\.eslintcache/);
+    assert.ok(readFileSync(path.join(REPOSITORY_ROOT, '.gitignore'), 'utf8').includes('apps/web/.eslintcache'));
   });
 
   it('declares permissions at the workflow level or on every job', () => {
