@@ -322,7 +322,7 @@ describe('PostsPage', () => {
     renderPage();
 
     const selects = screen.getAllByRole('combobox');
-    await user.click(selects[0]);
+    await user.click(selects[1]);
     await user.click(screen.getByRole('option', { name: 'LinkedIn' }));
 
     expect(screen.getByText('posts.filterMonthEmptyTitle')).toBeInTheDocument();
@@ -368,7 +368,7 @@ describe('PostsPage', () => {
     await closeDayPanel();
 
     const selects = screen.getAllByRole('combobox');
-    await user.click(selects[0]);
+    await user.click(selects[1]);
     await user.click(screen.getByRole('option', { name: 'Instagram' }));
 
     await openDay('Saturday, June 1');
@@ -385,13 +385,13 @@ describe('PostsPage', () => {
     expect(screen.queryByRole('button', { name: 'posts.clearFilters' })).not.toBeInTheDocument();
 
     const selects = screen.getAllByRole('combobox');
-    await user.click(selects[0]);
+    await user.click(selects[1]);
     await user.click(screen.getByRole('option', { name: 'YouTube' }));
-    expect(selects[0].className.split(/\s+/)).toContain('border-primary');
-    expect(selects[1].className.split(/\s+/)).not.toContain('border-primary');
+    expect(selects[1].className.split(/\s+/)).toContain('border-primary');
+    expect(selects[0].className.split(/\s+/)).not.toContain('border-primary');
     expect(screen.getAllByRole('button', { name: 'posts.clearFilters' })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'posts.clearFilters' }));
-    expect(selects[0]).toHaveTextContent('posts.allProviders');
+    expect(selects[1]).toHaveTextContent('posts.allProviders');
     await openDay('Saturday, June 1');
     expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'posts.clearFilters' })).not.toBeInTheDocument();
@@ -402,7 +402,7 @@ describe('PostsPage', () => {
     renderPage();
 
     const selects = screen.getAllByRole('combobox');
-    await user.click(selects[1]);
+    await user.click(selects[0]);
     await user.click(screen.getByRole('option', { name: 'Viva Leve' }));
 
     await openDay('Saturday, June 1');
@@ -417,7 +417,7 @@ describe('PostsPage', () => {
     renderPage();
 
     const selects = screen.getAllByRole('combobox');
-    await user.click(selects[1]);
+    await user.click(selects[0]);
     await user.click(screen.getByRole('option', { name: 'Viva Leve' }));
 
     await waitFor(() => {
@@ -1055,7 +1055,7 @@ describe('PostsPage calendar view', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getAllByRole('combobox')[0]);
+    await user.click(screen.getAllByRole('combobox')[1]);
     await user.click(screen.getByRole('option', { name: 'LinkedIn' }));
 
     expect(document.querySelectorAll('[data-event-id]')).toHaveLength(0);

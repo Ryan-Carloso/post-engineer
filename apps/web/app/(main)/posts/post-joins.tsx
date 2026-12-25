@@ -173,6 +173,25 @@ export function PostFiltersBar({
       aria-disabled={unavailable ? true : undefined}
     >
       <SelectField
+        id="posts-filter-persona"
+        aria-label={t('posts.filterPersona')}
+        value={filters.persona}
+        disabled={inert}
+        onValueChange={filters.setPersona}
+        options={[
+          { value: 'all', label: t('posts.allPersonas') },
+          ...filters.personas.map((item) => ({ value: item.id, label: item.name })),
+          { value: POSTS_NO_PERSONA, label: t('posts.noPersona') },
+        ]}
+        className={cn(
+          TRIGGER_CLASS,
+          'col-span-2',
+          filters.persona !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
+          inert && SELECT_DISABLED_CLASS,
+          inert && SELECT_CHEVRON_HIDDEN_CLASS,
+        )}
+      />
+      <SelectField
         id="posts-filter-provider"
         aria-label={t('posts.filterProvider')}
         value={filters.provider}
@@ -188,24 +207,6 @@ export function PostFiltersBar({
         className={cn(
           TRIGGER_CLASS,
           filters.provider !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
-          inert && SELECT_DISABLED_CLASS,
-          inert && SELECT_CHEVRON_HIDDEN_CLASS,
-        )}
-      />
-      <SelectField
-        id="posts-filter-persona"
-        aria-label={t('posts.filterPersona')}
-        value={filters.persona}
-        disabled={inert}
-        onValueChange={filters.setPersona}
-        options={[
-          { value: 'all', label: t('posts.allPersonas') },
-          ...filters.personas.map((item) => ({ value: item.id, label: item.name })),
-          { value: POSTS_NO_PERSONA, label: t('posts.noPersona') },
-        ]}
-        className={cn(
-          TRIGGER_CLASS,
-          filters.persona !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
           inert && SELECT_DISABLED_CLASS,
           inert && SELECT_CHEVRON_HIDDEN_CLASS,
         )}
