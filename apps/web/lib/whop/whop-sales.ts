@@ -25,10 +25,11 @@ export function validateVariantInput(variant: VariantInput): void {
       throw new WhopServiceError('VALIDATION_FAILED', 'paid price must be at least 1.00 in its currency.', 400);
     }
   }
-  if (variant.renewalPrice !== undefined) {
-    if (variant.billingPeriodDays === undefined || variant.billingPeriodDays < 1 || variant.billingPeriodDays > 1095) {
-      throw new WhopServiceError('VALIDATION_FAILED', 'billingPeriodDays is required for renewal pricing.', 400);
-    }
+  if (variant.billingPeriodDays !== undefined && (variant.billingPeriodDays < 1 || variant.billingPeriodDays > 1095)) {
+    throw new WhopServiceError('VALIDATION_FAILED', 'billingPeriodDays must be between 1 and 1095.', 400);
+  }
+  if (variant.renewalPrice !== undefined && variant.billingPeriodDays === undefined) {
+    throw new WhopServiceError('VALIDATION_FAILED', 'billingPeriodDays is required for renewal pricing.', 400);
   }
   if (variant.trialPeriodDays !== undefined && (variant.trialPeriodDays < 0 || variant.trialPeriodDays > 365)) {
     throw new WhopServiceError('VALIDATION_FAILED', 'trialPeriodDays must be between 0 and 365.', 400);
