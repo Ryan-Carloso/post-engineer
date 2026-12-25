@@ -366,5 +366,35 @@
       "tool": "persona_personality_write",
       "action": "propose"
     }
+  ],
+  "GET /api/whop/status": [
+    {
+      "tool": "commerce",
+      "action": "status"
+    }
+  ],
+  "GET /api/whop/products": [
+    {
+      "tool": "commerce",
+      "action": "products"
+    }
+  ],
+  "GET /api/whop/sales": [
+    {
+      "tool": "commerce",
+      "action": "sales"
+    }
+  ],
+  "POST /api/whop/products": [
+    {
+      "tool": "commerce_write",
+      "action": "create_product"
+    }
+  ],
+  "POST /api/whop/checkout-links": [
+    {
+      "tool": "commerce_write",
+      "action": "checkout_link"
+    }
   ]
 }

@@ -15,6 +15,7 @@ import { registerPersonaPersonalityTools } from './intent-persona-personality.js
 import { registerPersonaMemoryTools } from './intent-persona-memory.js';
 import { registerToolConfigTools } from './intent-tool-config.js';
 import { registerLiveTools } from './intent-live.js';
+import { registerCommerceTools } from './intent-commerce.js';
 import { parseHttpTransportOptions, serveHttpTransport } from './http-transport.js';
 import { parseHttpAuthOptions } from './http-auth.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
@@ -50,6 +51,7 @@ export function createPostEngineerMcpServer(
   registerAccountTools(server, apiClient);
   registerToolConfigTools(server, apiClient);
   registerLiveTools(server, apiClient);
+  registerCommerceTools(server, apiClient);
   registerLibraryTools(server, apiClient);
   registerScriptTools(server, apiClient, remote);
   registerContentTools(server, apiClient, remote);

@@ -28,6 +28,7 @@ const READ_ONLY_TOOLS = [
   'schedules',
   'scripts',
   'live',
+  'commerce',
   'skills',
 ];
 
@@ -42,6 +43,7 @@ const DESTRUCTIVE_TOOLS = [
   'experiments_write',
   'publish_video',
   'live_write',
+  'commerce_write',
 ];
 
 describe('tool annotations over HTTP tools/list', () => {

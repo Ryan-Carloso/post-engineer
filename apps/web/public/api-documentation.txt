@@ -143,6 +143,11 @@ GET    /api/experiments/tests                                 list a persona's A
 POST   /api/experiments/tests                                 queue an A/B test of one variable on one YouTube account of a persona
 POST   /api/experiments/tests/next-variant                    pick the test variant of the next post (null when no test needs it)
 POST   /api/experiments/tests/{id}/stop                       stop a queued or running test; the next queued one starts
+GET    /api/whop/status                            Whop connection status for one persona (connect and variant picking are UI-only)
+GET    /api/whop/products                          products and pricing variants of the connected Whop business
+POST   /api/whop/products                                     create and publish a Whop product with pricing variants, no draft
+POST   /api/whop/checkout-links                               tracked Whop checkout link for one post with the picked variant
+GET    /api/whop/sales               Whop revenue per persona or post, gross before Whop fees and taxes
 POST   /api/live                                              create a live multistream session (YouTube, Facebook, Rumble); returns a pairing code unless every destination fails, never stream keys
 GET    /api/live/{id}                                         get a live session (destination status, links, errors)
 POST   /api/live/{id}/end                                     end a live session everywhere

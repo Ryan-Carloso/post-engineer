@@ -1,7 +1,8 @@
 {
   "opsPublic": [
     "GET /api/coverage",
-    "GET /api/version"
+    "GET /api/version",
+    "POST /api/whop/webhook"
   ],
   "exclusions": {
     "DELETE /api/api-keys/[id]": {
@@ -180,6 +181,21 @@
     },
     "PUT /api/prompts/[slug]/personas": {
       "kind": "web-only"
+    },
+    "POST /api/whop/connect": {
+      "kind": "web-session-only"
+    },
+    "POST /api/whop/disconnect": {
+      "kind": "web-session-only"
+    },
+    "POST /api/whop/pick-variant": {
+      "kind": "web-session-only"
+    },
+    "POST /api/whop/webhook": {
+      "kind": "ops-public"
+    },
+    "GET /api/whop-auth/callback": {
+      "kind": "oauth-redirect"
     }
   }
 }

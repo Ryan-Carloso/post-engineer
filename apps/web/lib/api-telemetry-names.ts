@@ -130,6 +130,16 @@ export function successEventName(route: string): string | undefined {
   return API_TELEMETRY_NAMES[route];
 }
 
+table['GET /api/whop-auth/callback'] = 'whop_oauth_completed';
+table['GET /api/whop/products'] = 'whop_products_listed';
+table['GET /api/whop/sales'] = 'whop_sales_fetched';
+table['GET /api/whop/status'] = 'whop_status_fetched';
+table['POST /api/whop/checkout-links'] = 'whop_checkout_link_created';
+table['POST /api/whop/connect'] = 'whop_connect_started';
+table['POST /api/whop/disconnect'] = 'whop_disconnected';
+table['POST /api/whop/pick-variant'] = 'whop_variant_picked';
+table['POST /api/whop/products'] = 'whop_product_created';
+table['POST /api/whop/webhook'] = 'whop_webhook_received';
 export function rejectionEventName(route: string): string | undefined {
   const base = successEventName(route);
   return base === undefined ? undefined : `${base}_rejected`;
