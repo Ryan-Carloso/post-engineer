@@ -49,6 +49,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (!fresh) return NextResponse.json({ success: true, duplicate: true });
   try {
     await whopService().processWebhookEvent(payload);
+    await store.markWebhookProcessed(webhookId);
   } catch (error) {
     logger.error('[whop] webhook processing failed', error, { eventType: event.eventType });
     return NextResponse.json({ success: false, error: 'Webhook processing failed.' }, { status: 500 });

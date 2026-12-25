@@ -110,6 +110,10 @@ describe('whop store', () => {
       ok([{ id: 'ledger-1', amount: '9.00' }]),
       ok(null),
       { data: null, error: { code: '23505', message: 'duplicate' } },
+      ok({ success: true }),
+      { data: null, error: { code: '23505', message: 'duplicate' } },
+      ok({ success: false }),
+      ok(null),
     ]);
     const store = new WhopStore(client);
     await expect(store.ledgerForMembership('mem_1')).resolves.toMatchObject({ id: 'ledger-1' });
@@ -120,6 +124,8 @@ describe('whop store', () => {
     ).resolves.toHaveLength(1);
     await expect(store.recordWebhookEvent('wh_1', 'payment.succeeded', 'biz_1')).resolves.toBe(true);
     await expect(store.recordWebhookEvent('wh_1', 'payment.succeeded', 'biz_1')).resolves.toBe(false);
+    await expect(store.recordWebhookEvent('wh_2', 'payment.succeeded', 'biz_1')).resolves.toBe(true);
+    await store.markWebhookProcessed('wh_2');
   });
 
   it('throws supabase errors instead of masking them', async () => {

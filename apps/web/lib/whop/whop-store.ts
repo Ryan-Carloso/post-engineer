@@ -82,13 +82,13 @@ export class WhopStore {
   async connectionsForOwner(ownerId: string): Promise<WhopConnectionRow[]> {
     const { data, error } = await this.supabase.from('whop_connections').select('*').eq('owner_id', ownerId);
     if (error) throw error;
-    return data;
+    return data ?? [];
   }
 
   async allConnections(): Promise<WhopConnectionRow[]> {
     const { data, error } = await this.supabase.from('whop_connections').select('*').eq('status', 'connected');
     if (error) throw error;
-    return data;
+    return data ?? [];
   }
 
   async upsertConnection(row: Database['public']['Tables']['whop_connections']['Insert']): Promise<WhopConnectionRow> {
@@ -109,7 +109,7 @@ export class WhopStore {
       .eq('encrypted_tokens', previousEncrypted)
       .select('id');
     if (error) throw error;
-    return data.length === 1;
+    return (data?.length ?? 0) === 1;
   }
 
   async markNeedsReconnect(personaId: string): Promise<void> {
@@ -259,15 +259,29 @@ export class WhopStore {
     if (input.postId !== undefined) query = query.eq('post_id', input.postId);
     const { data, error } = await query;
     if (error) throw error;
-    return data as WhopLedgerRow[];
+    return (data ?? []) as WhopLedgerRow[];
   }
 
   async recordWebhookEvent(webhookId: string, eventType: string, businessId: string | null): Promise<boolean> {
     const { error } = await this.supabase
       .from('whop_webhook_events')
-      .insert({ webhook_id: webhookId, event_type: eventType, business_id: businessId });
+      .insert({ webhook_id: webhookId, event_type: eventType, business_id: businessId, success: false });
     if (error === null) return true;
-    if (error.code === '23505') return false;
-    throw error;
+    if (error.code !== '23505') throw error;
+    const { data, error: readError } = await this.supabase
+      .from('whop_webhook_events')
+      .select('success')
+      .eq('webhook_id', webhookId)
+      .maybeSingle();
+    if (readError) throw readError;
+    return data?.success !== true;
+  }
+
+  async markWebhookProcessed(webhookId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('whop_webhook_events')
+      .update({ success: true })
+      .eq('webhook_id', webhookId);
+    if (error) throw error;
   }
 }

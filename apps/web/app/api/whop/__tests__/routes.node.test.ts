@@ -12,8 +12,14 @@ const h = vi.hoisted(() => ({
     createCheckoutLink: vi.fn(async () => ({ checkoutConfigurationId: 'ch_1', url: 'https://whop.com/checkout/ch_1' })),
     sales: vi.fn(async () => ({ days: 30, byCurrency: [], byPost: [] })),
     processWebhookEvent: vi.fn(async () => undefined),
+    startConnect: vi.fn(async () => 'https://api.whop.com/oauth/authorize?x=1'),
+    disconnect: vi.fn(async () => undefined),
+    requireConnection: vi.fn(async () => ({ business_id: 'biz_1' })),
+    completeConnect: vi.fn(async () => ({ owner_id: 'owner-1', business_id: 'biz_1' })),
   },
   recordWebhookEvent: vi.fn(async () => true),
+  markWebhookProcessed: vi.fn(async () => undefined),
+  pickVariant: vi.fn(async () => undefined),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -26,12 +32,19 @@ vi.mock('@/lib/rate-limit', () => ({
     whopCheckoutCreate: {},
     whopSalesRead: {},
     whopWebhook: {},
+    whopCallback: {},
+    whopPickVariant: {},
+    whopDisconnect: {},
+    whopConnect: {},
   },
 }));
 vi.mock('@/lib/api-error-reporting', () => ({
   withApiErrorReporting: (_route: string, handler: unknown) => handler,
   resolveReportingUserId: vi.fn(),
   markApiErrorReported: vi.fn(),
+}));
+vi.mock('@/lib/request-auth', () => ({
+  requireWebSession: vi.fn(async () => ({ auth: { userId: 'owner-1' }, error: null })),
 }));
 vi.mock('@/lib/persona-route-auth', () => ({
   personaRouteSession: vi.fn(async () => h.auth),
@@ -44,11 +57,17 @@ vi.mock('@/lib/whop/whop-service', () => ({
     createCheckoutLink = h.service.createCheckoutLink;
     sales = h.service.sales;
     processWebhookEvent = h.service.processWebhookEvent;
+    startConnect = h.service.startConnect;
+    disconnect = h.service.disconnect;
+    requireConnection = h.service.requireConnection;
+    completeConnect = h.service.completeConnect;
   },
 }));
 vi.mock('@/lib/whop/whop-store', () => ({
   WhopStore: class {
     recordWebhookEvent = h.recordWebhookEvent;
+    markWebhookProcessed = h.markWebhookProcessed;
+    pickVariant = h.pickVariant;
   },
 }));
 vi.mock('@/lib/logger', () => ({
@@ -60,6 +79,10 @@ import { GET as productsGet, POST as productsPost } from '../products/route';
 import { POST as checkoutPost } from '../checkout-links/route';
 import { GET as salesGet } from '../sales/route';
 import { POST as webhookPost } from '../webhook/route';
+import { POST as connectPost } from '../connect/route';
+import { POST as disconnectPost } from '../disconnect/route';
+import { POST as pickVariantPost } from '../pick-variant/route';
+import { GET as callbackGet } from '../../whop-auth/callback/route';
 
 function jsonRequest(url: string, body: unknown): Request {
   return new Request(url, {
@@ -129,6 +152,29 @@ describe('whop routes', () => {
     const response = await salesGet(new Request(`https://x.test/api/whop/sales?personaId=${PERSONA}&days=30`));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({ success: true, connection: { connected: true } });
+  });
+
+  it('connect, disconnect and pick-variant are web-session routes', async () => {
+    const connect = await connectPost(
+      jsonRequest('https://x.test/api/whop/connect', { personaId: PERSONA, businessId: 'biz_1' }),
+    );
+    expect(connect.status).toBe(200);
+    await expect(connect.json()).resolves.toMatchObject({ authorizeUrl: expect.stringContaining('oauth/authorize') });
+    const disconnect = await disconnectPost(jsonRequest('https://x.test/api/whop/disconnect', { personaId: PERSONA }));
+    expect(disconnect.status).toBe(200);
+    const pick = await pickVariantPost(
+      jsonRequest('https://x.test/api/whop/pick-variant', { personaId: PERSONA, variantId: 'plan_1', productId: 'prod_1' }),
+    );
+    expect(pick.status).toBe(200);
+    expect(h.pickVariant).toHaveBeenCalledWith(PERSONA, 'plan_1', 'prod_1');
+  });
+
+  it('callback completes connect for the session owner only', async () => {
+    const ok = await callbackGet(new Request('https://x.test/api/whop-auth/callback?code=c&state=s'));
+    expect(ok.status).toBe(200);
+    expect(await ok.text()).toContain('whop-oauth-success');
+    const missing = await callbackGet(new Request('https://x.test/api/whop-auth/callback'));
+    expect(await missing.text()).toContain('whop-oauth-error');
   });
 
   it('webhook rejects missing signature headers', async () => {
