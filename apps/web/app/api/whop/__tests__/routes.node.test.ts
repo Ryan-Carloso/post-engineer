@@ -262,3 +262,80 @@ describe('whop route schema boundaries', () => {
     ).toBe(400);
   });
 });
+
+describe('whop route exact bodies', () => {
+  it('exact success and error bodies', async () => {
+    const status = await statusGet(new Request(`https://x.test/api/whop/status?personaId=${PERSONA}`));
+    await expect(status.json()).resolves.toEqual({ success: true, connected: true, businessId: 'biz_1' });
+    const badStatus = await statusGet(new Request('https://x.test/api/whop/status?personaId=nope'));
+    expect(badStatus.status).toBe(400);
+    await expect(badStatus.json()).resolves.toEqual({ success: false, error: 'personaId is required.' });
+    const badProducts = await productsGet(new Request('https://x.test/api/whop/products'));
+    expect(badProducts.status).toBe(400);
+    await expect(badProducts.json()).resolves.toEqual({ success: false, error: 'personaId is required.' });
+    const badSales = await salesGet(new Request('https://x.test/api/whop/sales'));
+    expect(badSales.status).toBe(400);
+    await expect(badSales.json()).resolves.toEqual({ success: false, error: 'personaId is required.' });
+    const disconnect = await disconnectPost(jsonRequest('https://x.test/api/whop/disconnect', { personaId: PERSONA }));
+    expect(disconnect.status).toBe(200);
+    await expect(disconnect.json()).resolves.toEqual({ success: true });
+    expect(h.service.disconnect).toHaveBeenCalledWith('owner-1', PERSONA);
+    const pick = await pickVariantPost(
+      jsonRequest('https://x.test/api/whop/pick-variant', { personaId: PERSONA, variantId: 'plan_7', productId: 'prod_7' }),
+    );
+    expect(pick.status).toBe(200);
+    await expect(pick.json()).resolves.toEqual({ success: true, pickedVariantId: 'plan_7' });
+    expect(h.pickVariant).toHaveBeenCalledWith(PERSONA, 'plan_7', 'prod_7');
+    const connect = await connectPost(
+      jsonRequest('https://x.test/api/whop/connect', { personaId: PERSONA, businessId: 'biz_2' }),
+    );
+    expect(connect.status).toBe(200);
+    await expect(connect.json()).resolves.toEqual({
+      success: true,
+      authorizeUrl: 'https://api.whop.com/oauth/authorize?x=1',
+    });
+    expect(h.service.startConnect).toHaveBeenCalledWith('owner-1', PERSONA, 'biz_2');
+  });
+
+  it('sales defaults to 30 days and passes post filter', async () => {
+    const res = await salesGet(new Request(`https://x.test/api/whop/sales?personaId=${PERSONA}&postId=${POST}`));
+    expect(res.status).toBe(200);
+    expect(h.service.sales).toHaveBeenCalledWith({ ownerId: 'owner-1', personaIds: [PERSONA], postId: POST, days: 30 });
+    await expect(res.json()).resolves.toEqual({
+      success: true,
+      connection: { connected: true, businessId: 'biz_1' },
+      days: 30,
+      byCurrency: [],
+      byPost: [],
+    });
+  });
+
+  it('webhook rejects each missing signature header', async () => {
+    for (const headers of [
+      {},
+      { 'webhook-id': 'msg_1' },
+      { 'webhook-id': 'msg_1', 'webhook-timestamp': '1700000000' },
+      { 'webhook-timestamp': '1700000000', 'webhook-signature': 'v1,abc' },
+    ]) {
+      const res = await webhookPost(
+        new Request('https://x.test/api/whop/webhook', { method: 'POST', headers, body: '{}' }),
+      );
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toEqual({ success: false, error: 'Missing webhook signature headers.' });
+    }
+    expect(h.service.processWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it('callback without code or state renders error popup', async () => {
+    for (const url of [
+      'https://x.test/api/whop-auth/callback',
+      'https://x.test/api/whop-auth/callback?code=abc',
+      'https://x.test/api/whop-auth/callback?state=xyz',
+    ]) {
+      const res = await callbackGet(new Request(url));
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain('error');
+    }
+    expect(h.service.completeConnect).not.toHaveBeenCalled();
+  });
+});
