@@ -132,3 +132,47 @@ describe('whop webhook signature', () => {
     ).toBe(false);
   });
 });
+
+describe('whop core edges', () => {
+  it('slugifies, negates and rejects invalid decimals', async () => {
+    const core = await import('@/lib/whop/whop-core');
+    expect(core.slugifyProductTitle('CheckTheFilings Alerts! 2026')).toBe('checkthefilings-alerts-2026');
+    expect(core.negateDecimalString('9.00')).toBe('-9.00');
+    expect(core.negateDecimalString('-9.00')).toBe('9.00');
+    expect(() => core.sumDecimalStrings(['not-a-number'])).toThrow();
+    expect(core.pkceChallenge('verifier')).toHaveLength(43);
+  });
+
+  it('extracts legacy company_id envelope and dispute whole units', async () => {
+    const core = await import('@/lib/whop/whop-core');
+    const event = core.extractWhopEvent({
+      event_type: 'dispute.updated',
+      company_id: 'biz_legacy',
+      data: { id: 'dp_1', payment_id: 'pay_1', status: 'lost', amount: 9, currency: 'eur' },
+    });
+    expect(event.businessId).toBe('biz_legacy');
+    expect(event.amount).toBe('9.00');
+    expect(event.currency).toBe('eur');
+    const empty = core.extractWhopEvent(null);
+    expect(empty.businessId).toBeNull();
+    expect(empty.eventType).toBe('unknown');
+  });
+
+  it('rejects stale webhook timestamps', async () => {
+    const core = await import('@/lib/whop/whop-core');
+    const crypto = await import('node:crypto');
+    const body = '{}';
+    const timestamp = '1000000000';
+    const signature = `v1,${crypto.createHmac('sha256', 'ws_test').update(`wh_1.${timestamp}.${body}`).digest('base64')}`;
+    expect(
+      core.verifyWhopWebhookSignature({
+        secret: 'ws_test',
+        webhookId: 'wh_1',
+        timestamp,
+        signatureHeader: signature,
+        rawBody: body,
+        nowSeconds: 1_000_100_000,
+      }),
+    ).toBe(false);
+  });
+});
