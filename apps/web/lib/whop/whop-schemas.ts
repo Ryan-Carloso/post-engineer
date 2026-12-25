@@ -20,3 +20,29 @@ export const CreateProductBodySchema = z
     variants: z.array(VariantSchema).min(1).max(10),
   })
   .strict();
+
+export const CheckoutLinkBodySchema = z
+  .object({
+    personaId: personaIdSchema,
+    postId: z.string().uuid(),
+    variantId: z.string().regex(/^plan_[A-Za-z0-9]+$/),
+  })
+  .strict();
+
+export const ConnectBodySchema = z.object({ personaId: personaIdSchema, businessId: z.string().min(1).max(100) }).strict();
+
+export const DisconnectBodySchema = z.object({ personaId: personaIdSchema }).strict();
+
+export const PickVariantBodySchema = z
+  .object({
+    personaId: personaIdSchema,
+    variantId: z.string().regex(/^plan_[A-Za-z0-9]+$/),
+    productId: z.string().min(1).max(100).optional(),
+  })
+  .strict();
+
+export const SalesQuerySchema = z.object({
+  personaId: personaIdSchema,
+  postId: z.string().uuid().optional(),
+  days: z.coerce.number().int().min(1).max(90).optional(),
+});

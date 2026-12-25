@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
-import { z } from 'zod';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireWebSession } from '@/lib/request-auth';
-import { parseWhopBody, personaIdSchema, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
+import { parseWhopBody, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
+import { ConnectBodySchema } from '@/lib/whop/whop-schemas';
 
 const ROUTE = 'POST /api/whop/connect';
-const BodySchema = z.object({ personaId: personaIdSchema, businessId: z.string().min(1).max(100) }).strict();
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const session = await requireWebSession(request);
@@ -14,7 +13,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const auth = session.auth;
   const limited = await applyRateLimit(request, RATE_LIMITS.whopConnect, auth.userId);
   if (limited) return limited;
-  const body = await parseWhopBody(request, BodySchema, ROUTE);
+  const body = await parseWhopBody(request, ConnectBodySchema, ROUTE);
   if (body instanceof NextResponse) return body;
   try {
     const authorizeUrl = await whopService().startConnect(auth.userId, body.personaId, body.businessId);

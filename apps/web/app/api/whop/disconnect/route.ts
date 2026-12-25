@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
-import { z } from 'zod';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireWebSession } from '@/lib/request-auth';
-import { parseWhopBody, personaIdSchema, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
+import { parseWhopBody, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
+import { DisconnectBodySchema } from '@/lib/whop/whop-schemas';
 
 const ROUTE = 'POST /api/whop/disconnect';
-const BodySchema = z.object({ personaId: personaIdSchema }).strict();
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const session = await requireWebSession(request);
@@ -14,7 +13,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const auth = session.auth;
   const limited = await applyRateLimit(request, RATE_LIMITS.whopDisconnect, auth.userId);
   if (limited) return limited;
-  const body = await parseWhopBody(request, BodySchema, ROUTE);
+  const body = await parseWhopBody(request, DisconnectBodySchema, ROUTE);
   if (body instanceof NextResponse) return body;
   try {
     await whopService().disconnect(auth.userId, body.personaId);

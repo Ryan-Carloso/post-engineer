@@ -1,15 +1,10 @@
 import { NextResponse } from 'next/server';
-import { z } from 'zod';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { personaIdSchema, scopedPersona, whopCaller, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
+import { scopedPersona, whopCaller, whopErrorResponse, whopService } from '@/lib/whop/whop-route';
+import { SalesQuerySchema } from '@/lib/whop/whop-schemas';
 
 const ROUTE = 'GET /api/whop/sales';
-const QuerySchema = z.object({
-  personaId: personaIdSchema,
-  postId: z.string().uuid().optional(),
-  days: z.coerce.number().int().min(1).max(90).optional(),
-});
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const auth = await whopCaller(request, ROUTE);
@@ -17,7 +12,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.whopSalesRead, auth.userId);
   if (limited) return limited;
   const params = new URL(request.url).searchParams;
-  const parsed = QuerySchema.safeParse({
+  const parsed = SalesQuerySchema.safeParse({
     personaId: params.get('personaId') ?? undefined,
     postId: params.get('postId') ?? undefined,
     days: params.get('days') ?? undefined,

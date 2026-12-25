@@ -323,6 +323,7 @@ export class WhopService {
   async sales(input: { ownerId: string; personaIds: string[]; postId?: string; days: number }) {
     const days = Math.min(Math.max(input.days, 1), 90);
     const ownedPersonaIds = await this.store.personaIdsOwnedBy(input.ownerId, input.personaIds);
+    if (ownedPersonaIds.length === 0) return summarizeSales([], days);
     const rows = await this.store.salesRows({
       personaIds: ownedPersonaIds,
       postId: input.postId,
