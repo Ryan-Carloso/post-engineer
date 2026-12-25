@@ -17,21 +17,18 @@ import { isUuid } from '@/lib/schedule-slot-id';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 const SLOT_COLUMNS = 'id, schedule_id, status, slot_at, media_kind, media_ref, publish_outcomes, youtube_privacy, schedule_mode';
-const SCHEDULE_COLUMNS = ['providers', ...Object.values(SCHEDULE_ACCOUNT_COLUMNS)].join(', ');
+const UPLOAD_COLUMNS = 'id, status';
+const SCHEDULE_COLUMNS = ['id', 'providers', ...Object.values(SCHEDULE_ACCOUNT_COLUMNS)].join(', ');
 const STORED_UPLOAD_STATUS = 'ready';
 
-interface SlotRow {
-  schedule_id: unknown;
-  status: unknown;
-  slot_at: unknown;
-  media_kind: unknown;
-  media_ref: unknown;
-  publish_outcomes: unknown;
-  youtube_privacy: unknown;
-  schedule_mode: unknown;
+type Row = Record<string, unknown>;
+
+interface TargetReads {
+  upload(id: string): Promise<Row | null>;
+  schedule(id: string): Promise<Row | null>;
 }
 
-function isRow(value: unknown): value is Record<string, unknown> {
+function isRow(value: unknown): value is Row {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -43,7 +40,7 @@ function outcomeRows(raw: unknown): unknown[] {
   return Array.isArray(raw) ? raw : [];
 }
 
-function accountsOf(schedule: Record<string, unknown>): SeedAccount[] {
+function accountsOf(schedule: Row): SeedAccount[] {
   const accounts: SeedAccount[] = [];
   for (const provider of SOCIAL_PROVIDERS) {
     const raw = schedule[SCHEDULE_ACCOUNT_COLUMNS[provider]];
@@ -55,55 +52,95 @@ function accountsOf(schedule: Record<string, unknown>): SeedAccount[] {
   return accounts;
 }
 
-async function uploadStored(supabase: SupabaseClient, mediaKind: string | null, mediaRef: string | null): Promise<boolean> {
-  if (mediaKind !== 'upload' || mediaRef === null) return true;
-  if (!isUuid(mediaRef)) return false;
-  const { data, error } = await supabase.from('video_uploads').select('status').eq('id', mediaRef).maybeSingle();
-  if (error) throw new Error(`video_uploads status read failed: ${error.message}`);
-  return isRow(data) && data.status === STORED_UPLOAD_STATUS;
+function uploadIdOf(slot: Row): string | null {
+  const mediaRef = text(slot.media_ref);
+  return slot.media_kind === 'upload' && mediaRef !== null && isUuid(mediaRef) ? mediaRef : null;
 }
 
-async function readSlotRow(supabase: SupabaseClient, slotId: string): Promise<SlotRow | null> {
-  const { data, error } = await supabase.from('scheduled_posts').select(SLOT_COLUMNS).eq('id', slotId).maybeSingle();
-  if (error) throw new Error(`scheduled_posts seed read failed: ${error.message}`);
-  return isRow(data) ? (data as SlotRow) : null;
+async function uploadStored(slot: Row, reads: TargetReads): Promise<boolean> {
+  if (slot.media_kind !== 'upload' || text(slot.media_ref) === null) return true;
+  const uploadId = uploadIdOf(slot);
+  if (uploadId === null) return false;
+  const upload = await reads.upload(uploadId);
+  return upload !== null && upload.status === STORED_UPLOAD_STATUS;
 }
 
-async function readAccounts(supabase: SupabaseClient, scheduleId: string): Promise<SeedAccount[]> {
-  const { data, error } = await supabase.from('schedules').select(SCHEDULE_COLUMNS).eq('id', scheduleId).maybeSingle();
-  if (error) throw new Error(`schedules seed read failed: ${error.message}`);
-  return isRow(data) ? accountsOf(data) : [];
+async function targetOf(row: Row, reads: TargetReads): Promise<SeedableTarget> {
+  const scheduleId = text(row.schedule_id);
+  if (scheduleId === null || text(row.slot_at) === null) {
+    throw new Error('scheduled_posts seed read returned a row without a schedule or a slot time');
+  }
+  const mediaStored = await uploadStored(row, reads);
+  const schedule = await reads.schedule(scheduleId);
+  return {
+    slot: {
+      status: text(row.status),
+      slotAt: String(row.slot_at),
+      mediaKind: text(row.media_kind),
+      mediaStored,
+      outcomes: outcomeRows(row.publish_outcomes),
+      privacy: text(row.youtube_privacy),
+      scheduleMode: isScheduleMode(row.schedule_mode) ? row.schedule_mode : null,
+    },
+    accounts: schedule === null ? [] : accountsOf(schedule),
+  };
+}
+
+async function readRow(supabase: SupabaseClient, table: string, columns: string, id: string): Promise<Row | null> {
+  const { data, error } = await supabase.from(table).select(columns).eq('id', id).maybeSingle();
+  if (error) throw new Error(`${table} seed read failed: ${error.message}`);
+  return isRow(data) ? data : null;
+}
+
+async function readRows(supabase: SupabaseClient, table: string, columns: string, ids: readonly (string | null)[]): Promise<Map<string, Row>> {
+  const unique = [...new Set(ids.filter((id) => id !== null))];
+  const rows = new Map<string, Row>();
+  if (unique.length === 0) return rows;
+  const { data, error } = await supabase.from(table).select(columns).in('id', unique);
+  if (error) throw new Error(`${table} seed batch read failed: ${error.message}`);
+  if (!Array.isArray(data)) throw new Error(`${table} seed batch read returned no list`);
+  for (const row of data as unknown[]) {
+    if (isRow(row) && typeof row.id === 'string') rows.set(row.id, row);
+  }
+  return rows;
 }
 
 export function createNativeSeedStore(supabase: SupabaseClient): NativeSeedStore {
   return {
     async readTarget(slotId): Promise<SeedableTarget | null> {
-      const row = await readSlotRow(supabase, slotId);
+      const row = await readRow(supabase, 'scheduled_posts', SLOT_COLUMNS, slotId);
       if (row === null) return null;
-      const scheduleId = text(row.schedule_id);
-      if (scheduleId === null || text(row.slot_at) === null) {
-        throw new Error('scheduled_posts seed read returned a row without a schedule or a slot time');
-      }
-      const mediaKind = text(row.media_kind);
-      return {
-        slot: {
-          status: text(row.status),
-          slotAt: String(row.slot_at),
-          mediaKind,
-          mediaStored: await uploadStored(supabase, mediaKind, text(row.media_ref)),
-          outcomes: outcomeRows(row.publish_outcomes),
-          privacy: text(row.youtube_privacy),
-          scheduleMode: isScheduleMode(row.schedule_mode) ? row.schedule_mode : null,
-        },
-        accounts: await readAccounts(supabase, scheduleId),
-      };
+      return targetOf(row, {
+        upload: (id) => readRow(supabase, 'video_uploads', UPLOAD_COLUMNS, id),
+        schedule: (id) => readRow(supabase, 'schedules', SCHEDULE_COLUMNS, id),
+      });
     },
     async appendOutcomes(slotId, appended) {
-      const row = await readSlotRow(supabase, slotId);
+      const row = await readRow(supabase, 'scheduled_posts', SLOT_COLUMNS, slotId);
       if (row === null) return;
       const outcomes = [...outcomeRows(row.publish_outcomes), ...appended];
       const { error } = await supabase.from('scheduled_posts').update({ publish_outcomes: outcomes }).eq('id', slotId);
       if (error) throw new Error(`scheduled_posts outcome seed failed: ${error.message}`);
+    },
+  };
+}
+
+async function createBatchSeedStore(supabase: SupabaseClient, slotIds: readonly string[]): Promise<NativeSeedStore> {
+  const slots = await readRows(supabase, 'scheduled_posts', SLOT_COLUMNS, slotIds);
+  const rows = [...slots.values()];
+  const [uploads, schedules] = await Promise.all([
+    readRows(supabase, 'video_uploads', UPLOAD_COLUMNS, rows.map(uploadIdOf)),
+    readRows(supabase, 'schedules', SCHEDULE_COLUMNS, rows.map((row) => text(row.schedule_id))),
+  ]);
+  const reads: TargetReads = {
+    upload: async (id) => uploads.get(id) ?? null,
+    schedule: async (id) => schedules.get(id) ?? null,
+  };
+  return {
+    ...createNativeSeedStore(supabase),
+    async readTarget(slotId) {
+      const row = slots.get(slotId);
+      return row === undefined ? null : targetOf(row, reads);
     },
   };
 }
@@ -135,7 +172,7 @@ export async function seedNativeSlots(slotIds: readonly string[]): Promise<SeedS
   if (unique.length === 0) return [];
   let deps: NativeSeedDeps;
   try {
-    deps = seedDeps();
+    deps = { store: await createBatchSeedStore(createSupabaseServiceClient(), unique), clock: () => new Date() };
   } catch (error) {
     seedFailed(unique.join(','), error);
     return unique.map(() => 'failed');

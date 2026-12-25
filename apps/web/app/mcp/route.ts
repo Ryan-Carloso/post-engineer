@@ -79,6 +79,8 @@ async function handleMcpRequest(request: Request): Promise<Response> {
       return NextResponse.json({ error: 'Forbidden: non-app origin' }, { status: 403 });
     }
 
+    if (request.headers.get('authorization') === null) return unauthorizedResponse(resource, false);
+
     const preAuthLimited = await applyRateLimit(request, RATE_LIMITS.mcpRemotePreAuth);
     if (preAuthLimited !== null) return preAuthLimited;
 
