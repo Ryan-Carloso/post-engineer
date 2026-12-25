@@ -64,7 +64,7 @@ const PersonaPageContent = () => {
           <PersonaMemorySection key={`memory-${editingPersonaId ?? 'new'}`} personaId={editingPersonaId} />
           <PersonaPreferencesSection />
           <PersonaPublishingAccountsSection personaId={editingPersonaId ?? undefined} />
-          <PersonaWhopSection personaId={editingPersonaId ?? undefined} />
+          <PersonaWhopSection key={editingPersonaId ?? "none"} personaId={editingPersonaId ?? undefined} />
           <PersonaSubmit editId={editId} />
           <PersonaFeedback />
         </div>

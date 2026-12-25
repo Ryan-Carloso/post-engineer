@@ -470,8 +470,10 @@ export class WhopService {
         );
         const rows = Array.isArray(payload.data) ? payload.data : [];
         for (const row of rows) {
-          const status = (row as Record<string, unknown>).status;
+          const record = row as Record<string, unknown>;
+          const status = record.status;
           if (typeof status === 'string' && status !== 'succeeded' && status !== 'paid') continue;
+          if (typeof record.id !== 'string' || record.id.length === 0) continue;
           await this.processWebhookEvent({ type: 'payment.succeeded', account_id: connection.business_id, data: row });
           backfilled += 1;
         }

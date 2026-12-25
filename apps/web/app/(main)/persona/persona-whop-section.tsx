@@ -82,17 +82,25 @@ export function PersonaWhopSection({ personaId }: { personaId?: string }) {
     }
   };
 
-  const connect = () =>
-    run(async () => {
-      const payload = await whopFetch('/api/whop/connect', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ personaId, businessId: businessId.trim() }),
-      });
-      const authorizeUrl = payload.authorizeUrl;
-      if (typeof authorizeUrl !== 'string') throw new Error('missing authorize url');
-      window.open(authorizeUrl, 'whop-oauth', 'width=560,height=720');
+  const connect = () => {
+    const popup = window.open('', 'whop-oauth', 'width=560,height=720');
+    return run(async () => {
+      try {
+        const payload = await whopFetch('/api/whop/connect', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ personaId, businessId: businessId.trim() }),
+        });
+        const authorizeUrl = payload.authorizeUrl;
+        if (typeof authorizeUrl !== 'string') throw new Error('missing authorize url');
+        if (popup) popup.location.href = authorizeUrl;
+        else window.open(authorizeUrl, 'whop-oauth', 'width=560,height=720');
+      } catch (connectError) {
+        popup?.close();
+        throw connectError;
+      }
     });
+  };
 
   return (
     <Card as="section" className="space-y-4">

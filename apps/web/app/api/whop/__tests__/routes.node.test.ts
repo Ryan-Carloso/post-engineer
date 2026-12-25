@@ -316,7 +316,7 @@ describe('whop route exact bodies', () => {
       { 'webhook-id': 'msg_1' },
       { 'webhook-id': 'msg_1', 'webhook-timestamp': '1700000000' },
       { 'webhook-timestamp': '1700000000', 'webhook-signature': 'v1,abc' },
-    ]) {
+    ] as Array<Record<string, string>>) {
       const res = await webhookPost(
         new Request('https://x.test/api/whop/webhook', { method: 'POST', headers, body: '{}' }),
       );

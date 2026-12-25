@@ -113,7 +113,7 @@ function PersonaKitArea({ personaId, step }: { personaId: string; step: PersonaK
       </div>
       <div hidden={step !== 'contas'} className="space-y-5">
         <PersonaPublishingAccountsSection personaId={personaId} />
-        <PersonaWhopSection personaId={personaId} />
+        <PersonaWhopSection key={personaId} personaId={personaId} />
       </div>
       <PersonaKitSave personaId={personaId} step={step} />
     </>

@@ -222,16 +222,19 @@ describe('PersonaWhopSection fetch contract', () => {
     expect(screen.queryByText(/whopPickedVariant/)).not.toBeInTheDocument();
   });
 
-  it('shows error when authorize url is missing and never opens popup', async () => {
+  it('shows error when authorize url is missing and closes popup', async () => {
     stubFetch((url) => (url.includes('/connect') ? { success: true } : { connected: false }));
-    const open = vi.fn();
+    const popup = { location: { href: '' }, close: vi.fn() };
+    const open = vi.fn(() => popup);
     vi.stubGlobal('open', open);
     render(<PersonaWhopSection personaId="persona-1" />);
     const input = await screen.findByPlaceholderText('biz_...');
     fireEvent.change(input, { target: { value: ' biz_1 ' } });
     fireEvent.click(screen.getByText('persona.whopConnect'));
     expect(await screen.findByText('persona.whopError')).toBeInTheDocument();
-    expect(open).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledWith('', 'whop-oauth', 'width=560,height=720');
+    expect(popup.close).toHaveBeenCalled();
+    expect(popup.location.href).toBe('');
   });
 
   it('post revenue fetches exact encoded url and hides stale persona', async () => {
