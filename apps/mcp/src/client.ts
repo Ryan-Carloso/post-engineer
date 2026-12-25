@@ -7,6 +7,7 @@ import type {
   PublishVideoDirectInput,
   UpdatePersonaInput,
 } from './client-types.js';
+import type { SchedulePageQuery } from './schedule-page.js';
 import { requirePublishingAccounts } from './require-publishing-accounts.js';
 import { resolveBaseUrl } from './client-base-url.js';
 import { appendCreatePersonaFields, appendUpdatePersonaFields } from './persona-form-fields.js';
@@ -159,9 +160,14 @@ export class PostEngineerClient {
     return parseContractResponse(getOAuthConnectUrlContract, raw);
   }
 
-  async listSchedules(): Promise<ResponseOf<typeof listSchedulesContract>> {
+  async listSchedules(page?: SchedulePageQuery): Promise<ResponseOf<typeof listSchedulesContract>> {
+    const params = new URLSearchParams();
+    for (const [name, value] of Object.entries(page ?? {})) {
+      if (value !== undefined) params.set(name, String(value));
+    }
+    const search = params.size === 0 ? '' : `?${params.toString()}`;
     const raw = await this.request(
-      '/api/schedule',
+      `/api/schedule${search}`,
       { method: 'GET', headers: this.getHeaders() },
       'list schedules'
     );

@@ -1,14 +1,16 @@
 import { z } from 'zod';
 import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
 import { NATIVE_PROVIDERS } from './contracts/providers.js';
-import { MACHINE_RANGE_MAX_SLOTS, MACHINE_RANGE_MAX_SPAN_DAYS } from './contracts/schedule.js';
+import { MACHINE_RANGE_MAX_SLOTS, MACHINE_RANGE_MAX_SPAN_DAYS, SCHEDULE_LIST_MAX_LIMIT } from './contracts/schedule.js';
 
 export const ListSchedulesShape = {
   persona: z
     .string()
     .min(1)
     .optional()
-    .describe('Only the schedules of this persona, by name or id. Every row also names its persona, so the answer explains itself without this filter.'),
+    .describe('One persona, by name or id.'),
+  limit: z.number().int().min(1).max(SCHEDULE_LIST_MAX_LIMIT).default(20).describe('Default 20.'),
+  before: z.string().optional().describe('Previous nextBefore.'),
 };
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;

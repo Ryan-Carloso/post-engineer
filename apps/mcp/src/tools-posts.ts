@@ -280,7 +280,7 @@ function rowsOf(listing: Record<string, unknown>): PostRow[] {
   }
   return rows;
 }
-function resolveWantedPersona(
+export function resolveWantedPersona(
   wanted: string,
   personas: ReadonlyMap<string, string>,
   listingError: unknown = null,

@@ -66,7 +66,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'schedules',
     actionDescription(
-      `Your schedules, read-only. list: the recurring rules (days, hour window, posts per day, accounts, persona) with scheduleId and schedulesTotal; the posts it queued are posts (action: list). get_slot: one post, by postId, with its status and user notices. Change a post with schedules_write.`,
+      `Your schedules, read-only. list: the rules (days, hours, posts per day, accounts, persona), newest first; schedulesTotal counts all. Their posts: posts (action: list). get_slot: one post, status and user notices. Change a post with schedules_write.`,
       SCHEDULE_READ_SPECS,
     ),
     SCHEDULE_READ_SPECS,
