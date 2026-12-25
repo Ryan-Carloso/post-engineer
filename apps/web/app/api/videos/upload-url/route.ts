@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
-import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { withApiErrorReporting, resolveReportingUserId, attachApiErrorProperties } from '@/lib/api-error-reporting';
+import { scrubSecrets } from '@/lib/scrub';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -81,7 +82,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       input,
       new Date(),
     );
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       uploadId: minted.uploadId,
       signedUrl: minted.signedUrl,
@@ -90,6 +91,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
       expiresAt: minted.expiresAt,
       maxBytes: minted.maxBytes,
     });
+    attachApiErrorProperties(response, scrubSecrets({ upload_id: minted.uploadId }));
+    return response;
   } catch (error) {
     if (error instanceof VideoUploadError) {
       return apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code });

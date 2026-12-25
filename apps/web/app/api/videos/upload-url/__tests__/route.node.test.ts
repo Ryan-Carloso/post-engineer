@@ -8,8 +8,14 @@ vi.mock('@/lib/rate-limit', () => ({
   applyRateLimit: vi.fn(async () => null),
   RATE_LIMITS: { signedVideoUpload: {}, publishById: {} },
 }));
+const posthogMock = vi.hoisted(() => ({
+  capture: vi.fn(),
+  captureAs: vi.fn(),
+  captureException: vi.fn(),
+  captureExceptionAs: vi.fn(),
+}));
 vi.mock('@/lib/posthog-server', () => ({
-  getPostHogServer: vi.fn(() => ({ capture: vi.fn(), captureAs: vi.fn() })),
+  getPostHogServer: vi.fn(() => posthogMock),
 }));
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn(), generateLogId: vi.fn(() => 'log-1') },
@@ -82,6 +88,21 @@ describe('POST /api/videos/upload-url', () => {
     expect(MintVideoUploadResponseSchema.safeParse(payload).success).toBe(true);
     expect(payload.signedUrl).toContain('token=');
     expect(vi.mocked(mintVideoUpload).mock.calls[0]?.[2]).toBe('user-uuid-1');
+  });
+
+  it('attaches the returned upload_id to the success event and nothing else', async () => {
+    const response = await POST(jsonRequest({ contentType: 'video/mp4', sizeBytes: 123 }));
+    expect(response.status).toBe(200);
+    const payload = (await response.json()) as Record<string, unknown>;
+    await vi.waitFor(() => expect(posthogMock.captureAs).toHaveBeenCalledTimes(1));
+    expect(posthogMock.captureAs).toHaveBeenCalledWith('user-uuid-1', 'video_upload_signed_url_created', {
+      route: 'POST /api/videos/upload-url',
+      status: 200,
+      userId: 'user-uuid-1',
+      upload_id: payload.uploadId,
+    });
+    expect(payload.uploadId).toBe('11111111-1111-4111-8111-111111111111');
+    expect(posthogMock.capture).not.toHaveBeenCalled();
   });
 
   it('rejects unauthenticated callers before minting', async () => {
