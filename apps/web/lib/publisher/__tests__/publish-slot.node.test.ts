@@ -692,6 +692,23 @@ describe('publishSlot', () => {
     expect(store.updates.at(-1)).toMatchObject({ status: 'published' });
   });
 
+  it('reads the upload row once per round, and again on the next round', async () => {
+    const { deps, store } = build(publishedOk());
+    expect(await publishSlot(deps, makeSlot())).toBe(true);
+    expect(store.getVideoUpload).toHaveBeenCalledTimes(1);
+    expect(store.claimVideoUpload).toHaveBeenCalledWith(UPLOAD_ID, NOW);
+
+    await publishSlot(deps, makeSlot());
+    expect(store.getVideoUpload).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails a slot whose upload row is gone after a single read', async () => {
+    const { deps, store } = build(publishedOk(), { getVideoUpload: vi.fn(async () => null) });
+    expect(await publishSlot(deps, makeSlot())).toBe(false);
+    expect(store.getVideoUpload).toHaveBeenCalledTimes(1);
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload not found' });
+  });
+
   it('fails the plan when the upload facts exceed an account media limit', async () => {
     const { deps, store } = build(publishedOk(), {
       getVideoUpload: vi.fn(async () => readyUpload({ size_bytes: 101 })),
