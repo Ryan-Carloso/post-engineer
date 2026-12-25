@@ -23,6 +23,7 @@ import {
 import { deleteSlotErrorCopy } from '@/lib/delete-slot-error';
 import { ScriptSection } from './script-section';
 import { PostMetricsSection } from './post-metrics-section';
+import { PostWhopRevenue } from './post-whop-revenue';
 import { PostEditor } from './post-editor';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
@@ -127,6 +128,7 @@ export default function PostDetailPage() {
           providers={slotDetail.schedule.providers}
           nativeAccounts={slotDetail.nativeAccounts}
           personaName={personaName}
+          personaId={slotDetail.schedule.personaId}
           detailId={id}
         />
       )}
@@ -149,6 +151,7 @@ export const SlotDetail = ({
   providers = EMPTY_PROVIDERS,
   nativeAccounts = EMPTY_NATIVE_ACCOUNTS,
   personaName = '',
+  personaId = null,
   detailId,
 }: {
   slot: SlotDetailPayload['slot'];
@@ -165,6 +168,7 @@ export const SlotDetail = ({
   providers?: readonly string[];
   nativeAccounts?: SlotDetailPayload['nativeAccounts'];
   personaName?: string;
+  personaId?: string | null;
   detailId?: string;
 }) => {
   const { t } = useI18n();
@@ -281,6 +285,11 @@ export const SlotDetail = ({
           <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{accountsNode}</div>
           {metricsNode !== null && (
             <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{metricsNode}</div>
+          )}
+          {slot.status === 'published' && (
+            <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">
+              <PostWhopRevenue personaId={personaId} postId={slot.id} />
+            </div>
           )}
           {actionsNode !== null && (
             <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{actionsNode}</div>

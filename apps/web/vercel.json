@@ -1,5 +1,6 @@
 {
   "framework": "nextjs",
+  "regions": ["cdg1"],
   "git": {
     "deploymentEnabled": {
       "main": true,

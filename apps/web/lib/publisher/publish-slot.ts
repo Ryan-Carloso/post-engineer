@@ -11,7 +11,7 @@ import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
 import { loadSlotMastodonLimits } from '@/lib/publisher/publish-slot-limits';
-import { validateBoundPlan } from '@/lib/publisher/publish-slot-plan';
+import { validateBoundPlan, type LoadedUpload } from '@/lib/publisher/publish-slot-plan';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { publishSlotAccounts, type AccountPublishResult, type PublishFn, type PublishWait, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
@@ -122,7 +122,7 @@ async function ensureSlotReadyToPublish(
   slot: PublishSlot,
   description: string,
   now: Date,
-): Promise<{ ok: true; mastodonLimits: MastodonTextLimitsByAccount; accountLimits: Record<string, AccountPublishLimits> } | { ok: false }> {
+): Promise<{ ok: true; mastodonLimits: MastodonTextLimitsByAccount; accountLimits: Record<string, AccountPublishLimits>; upload: LoadedUpload } | { ok: false }> {
   const limitsLoad = await loadSlotMastodonLimits(deps.store, slot, now);
   if (limitsLoad.status === 'deferred') return { ok: false };
   if (limitsLoad.status === 'failure') {
@@ -140,7 +140,7 @@ async function ensureSlotReadyToPublish(
     await failSlotPermanently(deps, slot, plan.failure, plan.attempts === undefined ? {} : { attempts: plan.attempts });
     return { ok: false };
   }
-  return { ok: true, mastodonLimits: limitsLoad.limits, accountLimits: plan.accountLimits };
+  return { ok: true, mastodonLimits: limitsLoad.limits, accountLimits: plan.accountLimits, upload: plan.upload };
 }
 
 function trackPublishStarted(deps: PublishSlotDeps, slot: PublishSlot, now: Date): void {
@@ -175,6 +175,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
     slot,
     now,
     slot.resumed,
+    ready.upload,
   );
   if (resolved === null) return false;
   try {

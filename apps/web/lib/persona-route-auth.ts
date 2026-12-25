@@ -12,6 +12,7 @@ export interface PersonaRouteAuth {
   isApiKey?: boolean;
   isOAuth?: boolean;
   personaIds?: string[] | null;
+  keyId?: string;
 }
 
 export function personaValidationError(route: string, message: string, field: string): NextResponse {

@@ -1518,6 +1518,258 @@ export interface Database {
         };
         Relationships: [];
       };
+      whop_checkout_links: {
+        Row: {
+        id: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        variant_id: string;
+        post_id: string;
+        checkout_configuration_id: string;
+        url: string;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        variant_id: string;
+        post_id: string;
+        checkout_configuration_id: string;
+        url: string;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        owner_id?: string;
+        persona_id?: string;
+        business_id?: string;
+        variant_id?: string;
+        post_id?: string;
+        checkout_configuration_id?: string;
+        url?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_connections: {
+        Row: {
+        id: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        business_name: string | null;
+        encrypted_tokens: string | null;
+        status: 'connected' | 'needs_reconnect';
+        picked_variant_id: string | null;
+        picked_product_id: string | null;
+        reconnect_count: number;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        id?: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        business_name?: string | null;
+        encrypted_tokens?: string | null;
+        status?: 'connected' | 'needs_reconnect';
+        picked_variant_id?: string | null;
+        picked_product_id?: string | null;
+        reconnect_count?: number;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        id?: string;
+        owner_id?: string;
+        persona_id?: string;
+        business_id?: string;
+        business_name?: string | null;
+        encrypted_tokens?: string | null;
+        status?: 'connected' | 'needs_reconnect';
+        picked_variant_id?: string | null;
+        picked_product_id?: string | null;
+        reconnect_count?: number;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_creation_intents: {
+        Row: {
+        id: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        slug: string;
+        idempotency_key: string;
+        product_id: string | null;
+        variant_ids: Json;
+        status: 'started' | 'product_created' | 'completed';
+        title: string;
+        currency: string;
+        billing_shape: Json;
+        created_by_key_id: string | null;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        id?: string;
+        owner_id: string;
+        persona_id: string;
+        business_id: string;
+        slug: string;
+        idempotency_key: string;
+        product_id?: string | null;
+        variant_ids?: Json;
+        status?: 'started' | 'product_created' | 'completed';
+        title: string;
+        currency: string;
+        billing_shape: Json;
+        created_by_key_id?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        id?: string;
+        owner_id?: string;
+        persona_id?: string;
+        business_id?: string;
+        slug?: string;
+        idempotency_key?: string;
+        product_id?: string | null;
+        variant_ids?: Json;
+        status?: 'started' | 'product_created' | 'completed';
+        title?: string;
+        currency?: string;
+        billing_shape?: Json;
+        created_by_key_id?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_ledger: {
+        Row: {
+        id: string;
+        owner_id: string | null;
+        persona_id: string | null;
+        business_id: string | null;
+        post_id: string | null;
+        payment_id: string | null;
+        membership_id: string | null;
+        checkout_configuration_id: string | null;
+        event_type: string;
+        kind: 'new_sale' | 'renewal' | 'adjustment' | 'trial_started' | 'refund' | 'dispute' | 'dispute_fee' | 'uncredited' | 'pending_payment' | 'failed_payment';
+        billing_reason: string | null;
+        status: string | null;
+        refund_id: string | null;
+        dispute_id: string | null;
+        amount: number;
+        currency: string;
+        credited: boolean;
+        pending_adjustment: boolean;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        owner_id?: string | null;
+        persona_id?: string | null;
+        business_id?: string | null;
+        post_id?: string | null;
+        payment_id?: string | null;
+        membership_id?: string | null;
+        checkout_configuration_id?: string | null;
+        event_type: string;
+        kind: 'new_sale' | 'renewal' | 'adjustment' | 'trial_started' | 'refund' | 'dispute' | 'dispute_fee' | 'uncredited' | 'pending_payment' | 'failed_payment';
+        billing_reason?: string | null;
+        status?: string | null;
+        refund_id?: string | null;
+        dispute_id?: string | null;
+        amount?: number;
+        currency?: string;
+        credited?: boolean;
+        pending_adjustment?: boolean;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        owner_id?: string | null;
+        persona_id?: string | null;
+        business_id?: string | null;
+        post_id?: string | null;
+        payment_id?: string | null;
+        membership_id?: string | null;
+        checkout_configuration_id?: string | null;
+        event_type?: string;
+        kind?: 'new_sale' | 'renewal' | 'adjustment' | 'trial_started' | 'refund' | 'dispute' | 'dispute_fee' | 'uncredited' | 'pending_payment' | 'failed_payment';
+        billing_reason?: string | null;
+        status?: string | null;
+        refund_id?: string | null;
+        dispute_id?: string | null;
+        amount?: number;
+        currency?: string;
+        credited?: boolean;
+        pending_adjustment?: boolean;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_oauth_states: {
+        Row: {
+        state_hash: string;
+        owner_id: string;
+        persona_id: string;
+        encrypted_code_verifier: string;
+        expires_at: string;
+        created_at: string;
+        };
+        Insert: {
+        state_hash: string;
+        owner_id: string;
+        persona_id: string;
+        encrypted_code_verifier: string;
+        expires_at: string;
+        created_at?: string;
+        };
+        Update: {
+        state_hash?: string;
+        owner_id?: string;
+        persona_id?: string;
+        encrypted_code_verifier?: string;
+        expires_at?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      whop_webhook_events: {
+        Row: {
+        webhook_id: string;
+        event_type: string;
+        business_id: string | null;
+        success: boolean;
+        received_at: string;
+        };
+        Insert: {
+        webhook_id: string;
+        event_type: string;
+        business_id?: string | null;
+        success?: boolean;
+        received_at?: string;
+        };
+        Update: {
+        webhook_id?: string;
+        event_type?: string;
+        business_id?: string | null;
+        success?: boolean;
+        received_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     // RPC signatures are not in the snapshot yet: any RPC name with named args.

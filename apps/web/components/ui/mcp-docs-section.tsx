@@ -54,6 +54,8 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'experiments_write', actions: ['queue', 'next_variant', 'stop'], descKey: 'apiKeys.toolDescExperimentsWrite', Icon: ComposeIcon },
   { id: 'live', actions: ['get'], descKey: 'apiKeys.toolDescLive', Icon: GlobeIcon },
   { id: 'live_write', actions: ['create', 'end', 'pairing_code'], descKey: 'apiKeys.toolDescLiveWrite', Icon: GlobeIcon },
+  { id: 'commerce', actions: ['status', 'products', 'sales'], descKey: 'apiKeys.toolDescCommerce', Icon: GlobeIcon },
+  { id: 'commerce_write', actions: ['create_product', 'checkout_link'], descKey: 'apiKeys.toolDescCommerceWrite', Icon: GlobeIcon },
   { id: 'skills', actions: ['list', 'get'], descKey: 'apiKeys.toolDescSkills', Icon: ComposeIcon },
 ];
 

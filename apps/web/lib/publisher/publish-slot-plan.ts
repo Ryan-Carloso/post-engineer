@@ -2,7 +2,7 @@ import { logger } from '@/lib/logger';
 import { BINDING_RETRY_DELAY_SECONDS, MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import type { AccountPublishLimits } from '@/lib/publisher/account-limits';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
-import type { PublisherStore } from '@/lib/publisher/store-types';
+import type { PublisherStore, VideoUploadRecord } from '@/lib/publisher/store-types';
 import type { PublishSlot } from '@/lib/publisher/types';
 import { PublishPlanError, publishMediaChoice, validatePublishPlan } from '@/lib/publisher/plan';
 import type { MastodonTextLimitsByAccount } from '@/lib/publisher/mastodon-limits';
@@ -18,10 +18,13 @@ interface PlanFailure {
   attempts?: number;
 }
 
+export type LoadedUpload = VideoUploadRecord | null | undefined;
+
+type PlanStop = { status: 'deferred' } | ({ status: 'failed' } & PlanFailure);
+
 export type PlanCheck =
-  | { status: 'ok'; accountLimits: Record<string, AccountPublishLimits> }
-  | { status: 'deferred' }
-  | ({ status: 'failed' } & PlanFailure);
+  | { status: 'ok'; accountLimits: Record<string, AccountPublishLimits>; upload: LoadedUpload }
+  | PlanStop;
 
 interface ReadFailureCopy {
   logMessage: string;
@@ -34,7 +37,7 @@ async function deferOnReadFailure(
   error: unknown,
   now: Date,
   copy: ReadFailureCopy,
-): Promise<PlanCheck> {
+): Promise<PlanStop> {
   const reason = scrubErrorText(errorMessageOf(error), 200);
   const attempts = slot.attempts + 1;
   if (attempts > MAX_PUBLISH_ATTEMPTS) {
@@ -61,7 +64,7 @@ function bindingReadFailed(
   slot: PublishSlot,
   error: unknown,
   now: Date,
-): Promise<PlanCheck> {
+): Promise<PlanStop> {
   return deferOnReadFailure(deps, slot, error, now, {
     logMessage: 'binding read failed',
     failureDescription: "the persona's bound accounts",
@@ -73,25 +76,24 @@ function uploadFactsReadFailed(
   slot: PublishSlot,
   error: unknown,
   now: Date,
-): Promise<PlanCheck> {
+): Promise<PlanStop> {
   return deferOnReadFailure(deps, slot, error, now, {
     logMessage: 'upload media facts read failed',
     failureDescription: 'the upload media facts',
   });
 }
 
-async function loadSlotUploadFacts(deps: PlanDeps, slot: PublishSlot): Promise<UploadMediaFacts | null> {
-  if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') return null;
-  if (slot.mediaRef === null) return null;
+async function loadSlotUpload(deps: PlanDeps, slot: PublishSlot): Promise<LoadedUpload> {
+  if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') return undefined;
+  if (slot.mediaRef === null) return undefined;
   const mediaRef = slot.mediaRef.trim();
   if (!isUuid(mediaRef)) {
     if (slot.mediaKind === 'upload') {
       logger.warn('[publisher] slot media ref is not an upload id; upload facts skipped', { slotId: slot.id, mediaRef });
     }
-    return null;
+    return undefined;
   }
-  const upload = await deps.store.getVideoUpload(mediaRef);
-  return upload === null ? null : uploadMediaFactsFromRow(upload);
+  return deps.store.getVideoUpload(mediaRef);
 }
 
 async function validateMediaPlan(
@@ -107,23 +109,24 @@ async function validateMediaPlan(
   },
   now: Date,
   mastodonLimits: MastodonTextLimitsByAccount = {},
-): Promise<PlanCheck | null> {
-  let uploadFacts: UploadMediaFacts | null = null;
+): Promise<PlanStop | { status: 'ok'; upload: LoadedUpload }> {
+  let upload: LoadedUpload;
   try {
-    uploadFacts = await loadSlotUploadFacts(deps, slot);
+    upload = await loadSlotUpload(deps, slot);
   } catch (error) {
     return uploadFactsReadFailed(deps, slot, error, now);
   }
+  const uploadFacts: UploadMediaFacts | null = upload ? uploadMediaFactsFromRow(upload) : null;
   const media = planMediaFromFields({
     mediaKind: slot.mediaKind,
     mediaRef: slot.mediaRef,
     mediaContentType: uploadFacts?.contentType ?? slot.mediaContentType,
     mediaSizeBytes: uploadFacts?.sizeBytes ?? null,
   });
-  if (media === null) return null;
+  if (media === null) return { status: 'ok', upload };
   try {
     validatePublishPlan(slot.schedule, title, description, bound, { ...planOptions, media }, publishMediaChoice(slot.mediaKind, slot.mediaContentType), mastodonLimits);
-    return null;
+    return { status: 'ok', upload };
   } catch (error) {
     if (error instanceof PublishPlanError) return { status: 'failed', failure: error.message };
     throw error;
@@ -177,6 +180,6 @@ export async function validateBoundPlan(
     now,
     mastodonLimits,
   );
-  if (mediaCheck !== null) return mediaCheck;
-  return { status: 'ok', accountLimits };
+  if (mediaCheck.status !== 'ok') return mediaCheck;
+  return { status: 'ok', accountLimits, upload: mediaCheck.upload };
 }

@@ -1,7 +1,8 @@
 import { withCallSignal } from '@/lib/call-signal';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { touchSocialAccount } from '@/lib/social-accounts';
+import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 import { publishFacebookMedia, FACEBOOK_TEXT_MAX_CHARS, FACEBOOK_VIDEO_MAX_BYTES } from '@/lib/facebook';
 import { facebookScheduleParams, facebookScheduleUrl, type FacebookScheduledKind } from '@/lib/native/facebook';
 import { accountFailure } from '@/lib/upload/account-error';
@@ -137,7 +138,7 @@ interface FacebookAccountInput {
 async function publishFacebookAccount(input: FacebookAccountInput): Promise<FacebookAccountResult> {
   const { form, accountId, media, ownerUserId } = input;
   const supabase = createSupabaseServiceClient();
-  const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, 'facebook', accountId);
+  const { tokens } = await getFreshSocialAccountTokens(supabase, ownerUserId, 'facebook', accountId);
   const pageAccessToken = tokens.access_token;
   if (typeof pageAccessToken !== 'string' || pageAccessToken === '') {
     rememberDeadCredential('facebook', accountId, ownerUserId);

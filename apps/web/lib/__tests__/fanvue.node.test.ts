@@ -8,6 +8,7 @@ import {
   fetchFanvueProfile,
   generateFanvueCodeVerifier,
   refreshFanvueAccessToken,
+  refreshFanvueTokenFromPayload,
 } from '@/lib/fanvue';
 import { FANVUE_API_VERSION } from '@/lib/fanvue-http';
 import { FanvueError } from '@/lib/errors';
@@ -183,5 +184,29 @@ describe('fetchFanvueProfile', () => {
   it('throws on a non-JSON profile body', async () => {
     mockFetch.mockResolvedValueOnce(new Response('<html>proxy error</html>', { status: 200 }));
     await expect(fetchFanvueProfile('at-1')).rejects.toThrow('invalid response body');
+  });
+});
+
+describe('refreshFanvueTokenFromPayload', () => {
+  it('exchanges the stored refresh token and returns the rotated pair', async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ access_token: 'at-2', refresh_token: 'rt-2', expires_in: 3600 }),
+    );
+    const result = await refreshFanvueTokenFromPayload({ access_token: 'at-1', refresh_token: 'rt-1' });
+    expect(result).toEqual({ accessToken: 'at-2', refreshToken: 'rt-2', expiresInSeconds: 3600 });
+  });
+
+  it('keeps the stored refresh token when Fanvue does not rotate it', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ access_token: 'at-2', expires_in: 3600 }));
+    const result = await refreshFanvueTokenFromPayload({ refresh_token: 'rt-1' });
+    expect(result).toEqual({ accessToken: 'at-2', expiresInSeconds: 3600 });
+    expect(result).not.toHaveProperty('refreshToken');
+  });
+
+  it('fails 401 when no refresh token is stored, without calling Fanvue', async () => {
+    await expect(refreshFanvueTokenFromPayload({ access_token: 'at-1' })).rejects.toMatchObject({
+      statusCode: 401,
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });

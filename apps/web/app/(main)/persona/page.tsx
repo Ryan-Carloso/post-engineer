@@ -6,6 +6,7 @@ import { FormProvider } from 'react-hook-form';
 import { PersonaIdentityCardSection, PersonaMemorySection } from './persona-sections';
 import { PersonaPreferencesSection } from './persona-preferences-section';
 import { PersonaPublishingAccountsSection } from './persona-publishing-accounts-section';
+import { PersonaWhopSection } from './persona-whop-section';
 import { RouteLoading } from '@/components/ui/route-loading';
 import { PersonaFormSync } from './persona-form-sync';
 import { PersonaSubmit, resolveEditingPersonaId } from './persona-submit';
@@ -65,6 +66,7 @@ const PersonaPageContent = () => {
               <PersonaIdentityCardSection personaId={editingPersonaId} />
               <PersonaMemorySection key={`memory-${editingPersonaId ?? 'new'}`} personaId={editingPersonaId} />
               <PersonaPreferencesSection />
+              <PersonaWhopSection key={editingPersonaId ?? "none"} personaId={editingPersonaId ?? undefined} />
             </div>
           </details>
           <PersonaSubmit editId={editId} />

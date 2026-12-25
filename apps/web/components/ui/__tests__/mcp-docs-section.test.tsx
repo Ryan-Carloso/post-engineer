@@ -81,7 +81,7 @@ describe('McpDocsSection', () => {
     expect(within(tools).getByText('Available tools').closest('summary')).not.toBeNull();
   });
 
-  it('renders the tools grid with the 23 tools and the actions of each', () => {
+  it('renders the tools grid with the 25 tools and the actions of each', () => {
     render(<McpDocsSection />);
 
     const grid = screen.getByTestId('mcp-tools-grid');
@@ -110,6 +110,8 @@ describe('McpDocsSection', () => {
       'experiments_write',
       'live',
       'live_write',
+      'commerce',
+      'commerce_write',
       'skills',
     ]);
     const ACTIONS: Record<string, string> = {
@@ -135,6 +137,8 @@ describe('McpDocsSection', () => {
       experiments_write: 'queue, next_variant, stop',
       live: 'get',
       live_write: 'create, end, pairing_code',
+      commerce: 'status, products, sales',
+      commerce_write: 'create_product, checkout_link',
       skills: 'list, get',
     };
     for (const [tool, actions] of Object.entries(ACTIONS)) {

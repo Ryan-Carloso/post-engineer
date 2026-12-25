@@ -19,6 +19,7 @@ import { RouteLoading } from '@/components/ui/route-loading';
 import { PersonaBibleSection, PersonaIdentityCardSection, PersonaMemorySection } from '../../persona/persona-sections';
 import { PersonaPreferencesSection } from '../../persona/persona-preferences-section';
 import { PersonaPublishingAccountsSection } from '../../persona/persona-publishing-accounts-section';
+import { PersonaWhopSection } from '../../persona/persona-whop-section';
 import { PersonaSubmit } from '../../persona/persona-submit';
 import {
   PersonaAvatarSection,
@@ -154,8 +155,9 @@ function PersonaKitArea({ personaId, step }: { personaId: string; step: PersonaK
           </div>
         </details>
       </div>
-      <div hidden={step !== 'contas'} className="max-w-3xl">
+      <div hidden={step !== 'contas'} className="max-w-3xl space-y-5">
         <PersonaPublishingAccountsSection personaId={personaId} />
+        <PersonaWhopSection key={personaId} personaId={personaId} />
       </div>
       <PersonaKitSave personaId={personaId} step={step} />
     </>
