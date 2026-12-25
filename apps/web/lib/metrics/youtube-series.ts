@@ -2,7 +2,6 @@ import type { DailySeriesPoint } from '@/lib/youtube-analytics';
 import type { MetricsTarget } from './post-metrics';
 import {
   dispatchRefresh,
-  LIVE_BUDGET_MS,
   LIVE_MAX_POSTS,
   liveKey,
   liveTargets,
@@ -13,6 +12,7 @@ import {
   type LiveRefreshOptions,
   type LiveTarget,
 } from './live-counts';
+import { LIVE_BUDGET_MS } from './metrics-query';
 
 export interface StoredSeries {
   postId: string;

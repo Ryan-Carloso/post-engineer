@@ -7,7 +7,6 @@ import { isSocialProvider } from '@/lib/providers/registry';
 import { getAuthenticatedClient } from '@/lib/upload/handlers';
 import { analyticsDate, queryVideoDailySeries } from '@/lib/youtube-analytics';
 import {
-  METRICS_REFRESH_MIN_AGE_MS,
   readLiveCounts,
   type LiveCountsDeps,
   type LiveFilter,
@@ -17,7 +16,7 @@ import {
   type LiveRefreshOptions,
   type LiveTarget,
 } from './live-counts';
-import { METRICS_NONE, numericOrNull, type LiveCountView } from './metrics-query';
+import { METRICS_NONE, METRICS_REFRESH_MIN_AGE_MS, numericOrNull, type LiveCountView } from './metrics-query';
 import { postInPersonaScope } from './post-scope';
 import { fetchLiveCounters } from './provider-counters';
 import { parseDailySeries, readYouTubeSeries, type SeriesDeps, type TargetSeries } from './youtube-series';

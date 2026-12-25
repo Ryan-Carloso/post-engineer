@@ -34,7 +34,7 @@ export const metricsStrings = {
     tableCollected: 'Medido em',
     empty: 'Nenhum vídeo medido ainda. Medimos cada vídeo com 3 dias no ar e de novo aos 7 e aos 28 dias.',
     liveTitle: 'Contagem ao vivo',
-    liveCaption: 'Lida de cada rede agora, reaproveitada por até uma hora. Até 50 posts recentes.',
+    liveCaption: 'Última contagem lida de cada rede, atualizada quando passa de uma hora. Até 50 posts recentes.',
     liveRead: 'Lida em {date}',
     liveUnread: 'Ainda não lida',
     livePerDay: '{count} visualizações por dia',

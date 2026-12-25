@@ -34,7 +34,7 @@ export const metricsStrings = {
     tableCollected: 'Measured',
     empty: 'No measured videos yet. Each video is measured after 3 days live, and again at 7 and 28 days.',
     liveTitle: 'Live count',
-    liveCaption: 'Read from each network now, reused for up to an hour. Up to 50 recent posts.',
+    liveCaption: 'Last count read from each network, updated when it is over an hour old. Up to 50 recent posts.',
     liveRead: 'Read {date}',
     liveUnread: 'Not read yet',
     livePerDay: '{count} views a day',

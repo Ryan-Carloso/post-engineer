@@ -169,6 +169,7 @@ describe('GET /api/metrics', () => {
     expect(rpc).toHaveBeenCalledWith('get_metrics_coverage', expect.objectContaining({ p_post_id: postId }));
     expect(liveCountsFor).toHaveBeenCalledWith(
       expect.anything(), 'user-1', { personaId: null, personaIds: null, postId }, { provider: null, accountId: null },
+      { refresh: 'background' },
     );
   });
 
@@ -191,6 +192,7 @@ describe('GET /api/metrics', () => {
     expect(MetricsResponseSchema.safeParse(body).success).toBe(true);
     expect(liveCountsFor).toHaveBeenCalledWith(
       expect.anything(), 'user-1', { personaId: PERSONA, personaIds: null }, { provider: 'youtube', accountId: 'yt' },
+      { refresh: 'background' },
     );
   });
 
