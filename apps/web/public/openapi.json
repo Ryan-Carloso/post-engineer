@@ -11973,7 +11973,8 @@
                                   "type": "string"
                                 },
                                 "renewalPrice": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "nullable": true
                                 },
                                 "billingPeriodDays": {
                                   "type": "integer",
@@ -11990,7 +11991,6 @@
                                 "id",
                                 "currency",
                                 "initialPrice",
-                                "renewalPrice",
                                 "billingPeriodDays",
                                 "trialPeriodDays",
                                 "visibility"
@@ -12115,7 +12115,8 @@
                                 "type": "string"
                               },
                               "renewalPrice": {
-                                "type": "string"
+                                "type": "string",
+                                "nullable": true
                               },
                               "billingPeriodDays": {
                                 "type": "integer",
@@ -12132,7 +12133,6 @@
                               "id",
                               "currency",
                               "initialPrice",
-                              "renewalPrice",
                               "billingPeriodDays",
                               "trialPeriodDays",
                               "visibility"

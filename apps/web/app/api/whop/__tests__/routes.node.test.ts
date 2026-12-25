@@ -205,3 +205,60 @@ describe('whop routes', () => {
     expect(h.service.processWebhookEvent).not.toHaveBeenCalled();
   });
 });
+
+describe('whop route schema boundaries', () => {
+  it('rejects out-of-bound product variants and accepts edges', async () => {
+    const post = (body: unknown) => productsPost(jsonRequest('https://x.test/api/whop/products', body));
+    const base = { personaId: PERSONA, title: 'Alerts' };
+    expect((await post({ ...base, title: '', variants: [{ currency: 'usd', initialPrice: '9.00' }] })).status).toBe(400);
+    expect((await post({ ...base, title: 'x'.repeat(81), variants: [{ currency: 'usd', initialPrice: '9.00' }] })).status).toBe(400);
+    expect((await post({ ...base, variants: [{ currency: 'US', initialPrice: '9.00' }] })).status).toBe(400);
+    expect((await post({ ...base, variants: [{ currency: 'usdd', initialPrice: '9.00' }] })).status).toBe(400);
+    expect((await post({ ...base, variants: [{ currency: 'usd', initialPrice: '9.999' }] })).status).toBe(400);
+    expect((await post({ ...base, variants: [{ currency: 'usd', initialPrice: 'abc' }] })).status).toBe(400);
+    expect(
+      (await post({ ...base, variants: [{ currency: 'usd', initialPrice: '9.00', billingPeriodDays: 0 }] })).status,
+    ).toBe(400);
+    expect(
+      (await post({ ...base, variants: [{ currency: 'usd', initialPrice: '9.00', billingPeriodDays: 1096 }] })).status,
+    ).toBe(400);
+    expect(
+      (await post({ ...base, variants: [{ currency: 'usd', initialPrice: '9.00', trialPeriodDays: 366 }] })).status,
+    ).toBe(400);
+    expect(
+      (await post({
+        ...base,
+        variants: Array.from({ length: 11 }, () => ({ currency: 'usd', initialPrice: '9.00' })),
+      })).status,
+    ).toBe(400);
+    expect(
+      (await post({
+        ...base,
+        title: 'x'.repeat(80),
+        description: 'd'.repeat(1500),
+        variants: [{ currency: 'usd', initialPrice: '9.00', renewalPrice: '9.00', billingPeriodDays: 1095, trialPeriodDays: 365 }],
+      })).status,
+    ).toBe(201);
+  });
+
+  it('rejects bad checkout variant and sales days bounds', async () => {
+    const badVariant = await checkoutPost(
+      jsonRequest('https://x.test/api/whop/checkout-links', { personaId: PERSONA, postId: POST, variantId: 'variant_1' }),
+    );
+    expect(badVariant.status).toBe(400);
+    expect((await salesGet(new Request(`https://x.test/api/whop/sales?personaId=${PERSONA}&days=0`))).status).toBe(400);
+    expect((await salesGet(new Request(`https://x.test/api/whop/sales?personaId=${PERSONA}&days=91`))).status).toBe(400);
+    expect((await salesGet(new Request(`https://x.test/api/whop/sales?personaId=${PERSONA}&days=90`))).status).toBe(200);
+    expect((await salesGet(new Request(`https://x.test/api/whop/sales?personaId=${PERSONA}&days=1`))).status).toBe(200);
+  });
+
+  it('connect and pick-variant reject invalid bodies', async () => {
+    expect(
+      (await connectPost(jsonRequest('https://x.test/api/whop/connect', { personaId: PERSONA, businessId: '' }))).status,
+    ).toBe(400);
+    expect(
+      (await pickVariantPost(jsonRequest('https://x.test/api/whop/pick-variant', { personaId: PERSONA, variantId: 'x' })))
+        .status,
+    ).toBe(400);
+  });
+});

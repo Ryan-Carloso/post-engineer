@@ -13,12 +13,12 @@ export function whopOperationSchemas({ success, object, str }) {
       id: { type: 'string', description: 'Whop variant id (plan_ prefix).' },
       currency: str,
       initialPrice: str,
-      renewalPrice: str,
+      renewalPrice: { type: 'string', nullable: true },
       billingPeriodDays: { type: 'integer', nullable: true },
       trialPeriodDays: { type: 'integer' },
       visibility: str,
     },
-    ['id', 'currency', 'initialPrice', 'renewalPrice', 'billingPeriodDays', 'trialPeriodDays', 'visibility'],
+    ['id', 'currency', 'initialPrice', 'billingPeriodDays', 'trialPeriodDays', 'visibility'],
   );
   const product = object(
     {
