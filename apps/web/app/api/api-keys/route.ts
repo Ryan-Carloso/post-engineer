@@ -159,5 +159,5 @@ async function postHandler(request: Request): Promise<NextResponse> {
   );
 }
 
-export const GET = withApiErrorReporting('GET /api/api-keys', getHandler, { getUserId: resolveReportingUserId });
+export const GET = withApiErrorReporting('GET /api/api-keys', getHandler, { getUserId: resolveReportingUserId, reportSuccess: false });
 export const POST = withApiErrorReporting('POST /api/api-keys', postHandler, { getUserId: resolveReportingUserId });
